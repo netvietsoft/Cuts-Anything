@@ -17,7 +17,7 @@ use cuts::{
     dmg, dyld_cache, dyld_view, fileset_view, hfs,
     image::Image,
     img4, img4_decode, ipsw, jvm, jvm_store, jvm_sweep, macho_fileset, macho_slice_view,
-    pe_metadata, slb2, store, wasm,
+    pe_metadata, pyc, pyinstaller, slb2, store, wasm,
 };
 
 use super::{Outcome, Scratch, Seed, Verdict, bounded, classify, corpus, merge, remove_tree};
@@ -93,6 +93,8 @@ pub fn families() -> Vec<Family> {
         family("dex", corpus::dex_seeds, check_dex, 20_000),
         family("jvm_class", corpus::jvm_seeds, check_jvm_class, 20_000),
         family("wasm", corpus::wasm_seeds, check_wasm, 1_500),
+        family("pyc", corpus::pyc_seeds, check_pyc, 4_000),
+        family("pyinstaller", corpus::pyinstaller_seeds, check_pyinstaller, 1_500),
         Family {
             // The magic strings of the two derived descriptor kinds are not
             // part of the public interface, so only the dyld descriptor is
@@ -744,6 +746,46 @@ pub fn check_wasm(scratch: &Scratch, bytes: &[u8]) -> Verdict {
     merge(verdicts)
 }
 
+pub fn check_pyc(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let _ = pyc::has_magic(bytes);
+    let mut verdicts = vec![by_status(&Ok::<_, ()>(pyc::inspect_pyc(bytes, 0, 16)))];
+    for code_index in 0..3 {
+        let res = pyc::code_instructions(bytes, code_index, 0, 64);
+        if let Ok(page) = &res
+            && page.instructions.len() > 64
+        {
+            return Err("Python instruction page ignored its limit".into());
+        }
+        verdicts.push(by_status(&res));
+    }
+    let path = scratch.file("input.pyc", bytes);
+    verdicts.push(inspected(&artifact::inspect_page(&path, 0, 16)));
+    merge(verdicts)
+}
+
+pub fn check_pyinstaller(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("input.pyi", bytes);
+    let saved = scratch.path().join("pyi-saved");
+    let mut verdicts = vec![inspected(&artifact::inspect_page(&path, 0, 16))];
+    if let Ok(mut file) = fs::File::open(&path) {
+        let len = bytes.len() as u64;
+        if let Ok(Some(report)) = pyinstaller::inspect_embedded(&mut file, len, 0, 16) {
+            verdicts.push(by_status(&Ok::<_, ()>(report)));
+        }
+    }
+    for index in 0..2 {
+        let entry = artifact::materialize_entry(&path, index, &saved, 64 * 1024);
+        if let Ok(entry) = &entry
+            && entry.size > 64 * 1024
+        {
+            return Err("PyInstaller materialized member exceeds its byte limit".into());
+        }
+        verdicts.push(classify(&entry));
+    }
+    let _ = fs::remove_dir_all(&saved);
+    merge(verdicts)
+}
+
 fn view_seeds() -> Vec<Seed> {
     let mut seeds = corpus::view_seeds();
     // The other descriptor kinds share the layout: magic, digest, index.
@@ -785,6 +827,8 @@ fn dispatch_seeds() -> Vec<Seed> {
         corpus::dex_seeds(),
         corpus::jvm_seeds(),
         corpus::wasm_seeds(),
+        corpus::pyc_seeds(),
+        corpus::pyinstaller_seeds(),
         corpus::view_seeds(),
         corpus::hfs_seeds(),
         corpus::apfs_seeds(),
@@ -821,6 +865,8 @@ pub fn check_real(scratch: &Scratch, bytes: &[u8]) -> Verdict {
         ArtifactKind::JavaClass => check_jvm_class(scratch, bytes),
         ArtifactKind::Dex => check_dex(scratch, bytes),
         ArtifactKind::Wasm => check_wasm(scratch, bytes),
+        ArtifactKind::Pyc => check_pyc(scratch, bytes),
+        ArtifactKind::Pyz | ArtifactKind::PyInstallerPkg => check_pyinstaller(scratch, bytes),
         ArtifactKind::Img4 => check_img4(scratch, bytes),
         ArtifactKind::Dmg => check_dmg(scratch, bytes),
         ArtifactKind::Slb2 => check_slb2(scratch, bytes),

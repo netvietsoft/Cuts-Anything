@@ -32,6 +32,10 @@ use crate::playstation_sfo::{self, PlayStationSfoInfo};
 use crate::ps_tim;
 use crate::ps_vag;
 use crate::psx;
+use crate::pyc::{self, PycInstructionPage, PycReport};
+use crate::pyinstaller::{
+    self, MaterializedPyInstallerMember, PyInstallerReport, PyzReport,
+};
 use crate::slb2::{self, Slb2Info};
 use crate::wasm::{self, WasmModulePage};
 use crate::{xbe, xdvdfs};
@@ -64,6 +68,9 @@ pub enum ArtifactKind {
     MachOSliceView,
     Wasm,
     Dex,
+    Pyc,
+    Pyz,
+    PyInstallerPkg,
     Img4,
     Slb2,
     OrbisPkg,
@@ -221,6 +228,12 @@ pub struct ArtifactInfo {
     pub wasm: Option<WasmModulePage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dex: Option<DexInspection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pyc: Option<PycReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pyz: Option<PyzReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pyinstaller: Option<PyInstallerReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jvm: Option<JvmReport<JvmClass>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -498,6 +511,9 @@ pub struct MaterializedEntry {
     /// Original visible entry, table row, and metadata prefix in a PS4 CNT package.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub orbis_pkg_member: Option<OrbisPkgEntry>,
+    /// Metadata for a materialized Python module from a PyInstaller `CArchive` or `PYZ`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pyinstaller_member: Option<MaterializedPyInstallerMember>,
 }
 
 #[derive(Serialize)]
@@ -673,6 +689,10 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::Xbe
     } else if bytes.starts_with(b"\0asm") {
         ArtifactKind::Wasm
+    } else if pyinstaller::has_pyz_magic(bytes) {
+        ArtifactKind::Pyz
+    } else if pyc::has_magic(bytes) {
+        ArtifactKind::Pyc
     } else if bytes.starts_with(slb2::MAGIC) {
         ArtifactKind::Slb2
     } else if bytes.starts_with(orbis_pkg::MAGIC) {
@@ -746,7 +766,10 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         crate::coff_obj::probe(&head[..read], length).is_some()
     } {
         ArtifactKind::CoffObject
+    } else if pyinstaller::probe_standalone_pkg(file, length)? {
+        ArtifactKind::PyInstallerPkg
     } else {
+        file.seek(SeekFrom::Start(0))?;
         return detect_disc(file, length);
     };
     Ok((kind, None))
@@ -1118,6 +1141,42 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
+    let pyc = if kind == ArtifactKind::Pyc {
+        let report = match read_bounded(
+            path,
+            pyc::MAX_PYC_BYTES,
+            "Python .pyc input exceeds the 64 MiB inspection limit",
+        ) {
+            Ok(bytes) => pyc::inspect_pyc(&bytes, offset, limit),
+            Err(error) if error.kind() == io::ErrorKind::Unsupported => PycReport {
+                status: pyc::PycStatus::Unsupported,
+                issue: Some(error.to_string()),
+                header: None,
+                total_codes: 0,
+                offset,
+                codes: Vec::new(),
+                has_more: false,
+                next_offset: None,
+            },
+            Err(error) => return Err(error.into()),
+        };
+        Some(report)
+    } else {
+        None
+    };
+    let pyz = if kind == ArtifactKind::Pyz {
+        Some(pyinstaller::inspect_pyz(&mut File::open(path)?, file_len, offset, limit)?)
+    } else {
+        None
+    };
+    let pyinstaller = if matches!(
+        kind,
+        ArtifactKind::PyInstallerPkg | ArtifactKind::Pe | ArtifactKind::Elf | ArtifactKind::MachO
+    ) {
+        pyinstaller::inspect_embedded(&mut File::open(path)?, file_len, offset, limit)?
+    } else {
+        None
+    };
     let dex = if kind == ArtifactKind::Dex {
         Some(match open_dex_bytes(path) {
             Ok(bytes) => dex::inspect(&bytes, offset, limit, offset, limit),
@@ -1223,6 +1282,9 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         ps_vag,
         wasm,
         dex,
+        pyc,
+        pyz,
+        pyinstaller,
         jvm,
         clr,
         ar_archive,
@@ -1307,6 +1369,20 @@ fn is_io_failure(error: &anyhow::Error) -> bool {
 /// Read a bounded standalone DEX into the parser's address space.
 pub fn open_dex_bytes(path: &Path) -> io::Result<Vec<u8>> {
     read_bounded(path, MAX_DEX_BYTES, DEX_INPUT_LIMIT)
+}
+
+pub fn read_pyc_code(
+    path: &Path,
+    code_index: usize,
+    offset: usize,
+    limit: usize,
+) -> Result<PycInstructionPage> {
+    let bytes = read_bounded(
+        path,
+        pyc::MAX_PYC_BYTES,
+        "Python .pyc input exceeds the 64 MiB inspection limit",
+    )?;
+    pyc::code_instructions(&bytes, code_index, offset, limit).map_err(Into::into)
 }
 
 pub fn read_jvm_method(
@@ -1790,6 +1866,16 @@ pub fn materialize_entry(
             )
             .into());
         }
+        if pyinstaller::has_pyz_magic(&magic) {
+            return materialize_pyz_member(
+                archive_path,
+                probe,
+                file_len,
+                index,
+                output_dir,
+                max_bytes,
+            );
+        }
         if !has_zip_magic(&magic) {
             probe.seek(SeekFrom::Start(0))?;
             match classify(&mut probe, file_len)?.1 {
@@ -1816,6 +1902,16 @@ pub fn materialize_entry(
                     );
                 }
                 None => {}
+            }
+            if pyinstaller::inspect_embedded(&mut probe, file_len, 0, 1)?.is_some() {
+                return materialize_pyinstaller_member(
+                    archive_path,
+                    probe,
+                    file_len,
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
             }
         }
     }
@@ -1866,6 +1962,67 @@ pub fn materialize_entry(
         disc_member: None,
         xdvdfs_member: None,
         orbis_pkg_member: None,
+        pyinstaller_member: None,
+    })
+}
+
+fn materialize_pyz_member(
+    archive_path: &Path,
+    mut file: File,
+    file_len: u64,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let extracted = pyinstaller::extract_pyz_member(
+        &mut file,
+        file_len,
+        index,
+        max_bytes.min(pyinstaller::MAX_EXTRACTED_MEMBER_BYTES),
+    )?;
+    persist_pyinstaller_extracted(archive_path, index, extracted, output_dir)
+}
+
+fn materialize_pyinstaller_member(
+    archive_path: &Path,
+    mut file: File,
+    file_len: u64,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let extracted = pyinstaller::extract_carchive_member(
+        &mut file,
+        file_len,
+        index,
+        max_bytes.min(pyinstaller::MAX_EXTRACTED_MEMBER_BYTES),
+    )?;
+    persist_pyinstaller_extracted(archive_path, index, extracted, output_dir)
+}
+
+fn persist_pyinstaller_extracted(
+    archive_path: &Path,
+    index: usize,
+    extracted: pyinstaller::ExtractedMember,
+    output_dir: &Path,
+) -> Result<MaterializedEntry> {
+    let expected = extracted.bytes.len() as u64;
+    let mut cursor = io::Cursor::new(&extracted.bytes);
+    let (final_path, size, sha256) = persist_stream(&mut cursor, output_dir, expected)?;
+    Ok(MaterializedEntry {
+        archive: archive_path.display().to_string(),
+        entry_index: index,
+        entry_name: extracted.name,
+        path: final_path.display().to_string(),
+        size,
+        sha256,
+        kind: kind(&final_path)?,
+        source: None,
+        ar_member: None,
+        disc_member: None,
+        xdvdfs_member: None,
+        orbis_pkg_member: None,
+        pyinstaller_member: Some(extracted.meta),
     })
 }
 
@@ -1930,6 +2087,7 @@ fn materialize_orbis_pkg_member(
         disc_member: None,
         xdvdfs_member: None,
         orbis_pkg_member: Some(entry),
+        pyinstaller_member: None,
     })
 }
 
@@ -1961,6 +2119,7 @@ fn materialize_ar_member(
         disc_member: None,
         xdvdfs_member: None,
         orbis_pkg_member: None,
+        pyinstaller_member: None,
     })
 }
 
@@ -2012,6 +2171,7 @@ fn materialize_disc_member(
         }),
         xdvdfs_member: None,
         orbis_pkg_member: None,
+        pyinstaller_member: None,
     })
 }
 
@@ -2061,6 +2221,7 @@ fn materialize_xdvdfs_member(
             entry,
         }),
         orbis_pkg_member: None,
+        pyinstaller_member: None,
     })
 }
 

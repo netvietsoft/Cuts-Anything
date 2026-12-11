@@ -2733,6 +2733,11 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
             "this is Android DEX bytecode: use the DEX tools: CLI dex-sweep-prepare and \
              dex-decompile; MCP run_dex_sweep_slice, read_dex_sweep and decompile_dex_method"
         }
+        ArtifactKind::Pyc | ArtifactKind::Pyz | ArtifactKind::PyInstallerPkg => {
+            "this is Python bytecode or a PyInstaller archive: use the Python tools: CLI \
+             pyc-sweep-prepare, pyc-sweep-run and pyc-dump; MCP prepare_pyc_sweep, \
+             run_pyc_sweep_slice, read_pyc_sweep and decompile_pyc_code"
+        }
         ArtifactKind::DyldCache => {
             "this is a dyld shared cache: the main file holds hundreds of images. List them \
              with CLI dyld-cache <cache> images (MCP dyld_cache), pin one with CLI dyld-select \

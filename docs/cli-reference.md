@@ -55,6 +55,15 @@ cuts wasm-sweep-prepare <binary-id> [--store DIR]
 cuts wasm-sweep-run <binary-id> <sweep-id> [--store DIR] [--max-functions N]
 cuts wasm-sweep-progress <binary-id> <sweep-id> [--store DIR]
 cuts wasm-sweep-page <binary-id> <sweep-id> [--store DIR] [--offset N] [--limit N]
+cuts pyc-code <binary-id> <code-index> [--store DIR] [--offset N] [--limit N]
+cuts pyc-decompile <binary-id> <code-index> [--store DIR]
+cuts pyc-read-decompilation <binary-id> <code-index> <artifact-id> [--store DIR] [--offset N] [--limit N]
+cuts pyc-sweep-prepare <binary-id> [--store DIR]
+cuts pyc-sweep-run <binary-id> <sweep-id> [--store DIR] [--max-methods N]
+cuts pyc-sweep-progress <binary-id> <sweep-id> [--store DIR]
+cuts pyc-sweep-modules <binary-id> <sweep-id> [--store DIR] [--offset N] [--limit N]
+cuts pyc-sweep-page <binary-id> <sweep-id> [--store DIR] [--offset N] [--limit N]
+cuts pyc-dump <path-or-id> [--store DIR] [--module SUBSTR] [--scripts-only] [--code-index N] [--max-modules N] [--text]
 cuts source-import <directory> [--store DIR]
 cuts source-inventory <snapshot-id> [--store DIR] [--offset N] [--limit N]
 cuts source-search <snapshot-id> <query> [--store DIR] [--offset N] [--limit N]
@@ -122,6 +131,8 @@ A binding can also record original call-site evidence for a supported Android Bi
 For Java class files, use `inspect` to find method indexes and `jvm-decompile` to save stack-slot pseudocode, source byte spans, and ordered exception table entries. The current profile also renders standard lambda, string concatenation, and null constant bootstraps. Other bootstrap calls retain their metadata and report partial coverage when their stack effects can be determined. `jvm-read-decompilation` pages saved artifacts from both profile versions after restart. `jvm-method` pages structural instruction boundaries and encoded operands by byte offset.
 
 For a whole Java class, JAR, JMOD 1.0, or ZIP containing class files, prepare a sweep and run bounded slices using its `sweep_id`. Multiple processes can share the store and claim different methods. `jvm-sweep-classes` lists the original class members and class inventory diagnostics. `jvm-sweep-page` gives the class binary ID, method index, status, and saved pseudocode pin. Materialize a nested JAR before preparing its sweep.
+
+For Python bytecode (`.pyc`, Python 2.7 metadata & Python 3.6–3.14 wordcode), `PYZ` archives, and PyInstaller-packed executables (`.exe`, ELF, Mach-O, or standalone `.pkg` carrying an `MEI` `CArchive`), `inspect` lists code objects or `CArchive`/`PYZ` members, and `materialize` extracts any `CArchive` or `PYZ` entry with a synthesized valid `.pyc` header where stripped. Use `pyc-dump <target> --text` for one-call Python decompilation across a `.pyc`, `.pyz`, or PyInstaller executable (`--scripts-only` or `--module <substr>` filters large bundles), or use `pyc-code`, `pyc-decompile`, `pyc-read-decompilation`, `pyc-sweep-prepare`, `pyc-sweep-run`, `pyc-sweep-modules`, and `pyc-sweep-page` for incremental artifact-pinned sweeps.
 
 Use `dex-sweep-prepare` to get a sweep ID for one standard DEX. Run `dex-sweep-run --all` to process the sweep in one command, or use `--max-methods` for bounded slices. The full run accepts `--workers` from 1 to 16 and defaults to 1. On Linux and macOS, the effective batch size and worker count also depend on the process's open-file limit. Multiple CLI or MCP processes can share a sweep ID and claim different methods. If all remaining methods are claimed by other workers, the full run returns the current progress. Rerun it with the same sweep ID to resume unfinished work.
 

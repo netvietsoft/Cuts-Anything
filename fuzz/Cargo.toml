@@ -193,6 +193,20 @@ doc = false
 bench = false
 
 [[bin]]
+name = "pyc"
+path = "fuzz_targets/pyc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pyinstaller"
+path = "fuzz_targets/pyinstaller.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "wasm"
 path = "fuzz_targets/wasm.rs"
 test = false

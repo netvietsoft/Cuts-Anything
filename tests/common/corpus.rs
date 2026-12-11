@@ -2547,3 +2547,171 @@ pub fn view_seeds() -> Vec<Seed> {
             .cuts(&[8, 72, 80, 144]),
     ]
 }
+
+// ---------------------------------------------------------------------------
+// Python `.pyc` bytecode & PyInstaller `CArchive` / `PYZ`
+// ---------------------------------------------------------------------------
+
+fn py313_raw_code() -> Vec<u8> {
+    let hex = "e30200000000000000000000000200000003000000f30c000000950058012d0000006f22240029014ea9002903da0161da0162da01787303000000202020da04742e7079da0166720700000001000000730a00000080009031913588719828f300000000";
+    let mut out = Vec::with_capacity(hex.len() / 2);
+    for chunk in hex.as_bytes().chunks_exact(2) {
+        let s = std::str::from_utf8(chunk).expect("ascii hex");
+        out.push(u8::from_str_radix(s, 16).expect("hex byte"));
+    }
+    out
+}
+
+pub fn pyc_module_313() -> Vec<u8> {
+    let mut out = cuts::pyc::magic_for_version(3, 13).expect("3.13 magic").to_vec();
+    out.extend_from_slice(&0_u32.to_le_bytes());
+    out.extend_from_slice(&0_u32.to_le_bytes());
+    out.extend_from_slice(&0_u32.to_le_bytes());
+    out.extend_from_slice(&py313_raw_code());
+    out
+}
+
+pub fn pyc_module_38() -> Vec<u8> {
+    let mut out = cuts::pyc::magic_for_version(3, 8).expect("3.8 magic").to_vec();
+    out.resize(16, 0);
+    out.push(b'c');
+    out.extend_from_slice(&0_u32.to_le_bytes()); // argcount
+    out.extend_from_slice(&0_u32.to_le_bytes()); // posonlyargcount
+    out.extend_from_slice(&0_u32.to_le_bytes()); // kwonlyargcount
+    out.extend_from_slice(&0_u32.to_le_bytes()); // nlocals
+    out.extend_from_slice(&2_u32.to_le_bytes()); // stacksize
+    out.extend_from_slice(&0_u32.to_le_bytes()); // flags
+    // code: LOAD_CONST 0, RETURN_VALUE (100, 0, 83, 0)
+    out.push(b's');
+    out.extend_from_slice(&4_u32.to_le_bytes());
+    out.extend_from_slice(&[100, 0, 83, 0]);
+    // consts: (None,)
+    out.extend_from_slice(&[b')', 1, b'N']);
+    // names, varnames, freevars, cellvars: empty tuples
+    for _ in 0..4 {
+        out.extend_from_slice(&[b')', 0]);
+    }
+    // filename "p.py", name "<module>"
+    out.push(b'z');
+    out.push(4);
+    out.extend_from_slice(b"p.py");
+    out.push(b'z');
+    out.push(8);
+    out.extend_from_slice(b"<module>");
+    out.extend_from_slice(&1_u32.to_le_bytes()); // firstlineno
+    out.push(b's');
+    out.extend_from_slice(&0_u32.to_le_bytes()); // lnotab
+    out
+}
+
+pub fn pyc_seeds() -> Vec<Seed> {
+    let p313 = pyc_module_313();
+    let p38 = pyc_module_38();
+    let l1 = p313.len();
+    let l2 = p38.len();
+    vec![
+        Seed::new("pyc-313", p313).cuts(&[4, 16, 17, 36, l1]),
+        Seed::new("pyc-38", p38).cuts(&[4, 16, 17, 40, l2]),
+    ]
+}
+
+fn push_pyi_toc(toc: &mut Vec<u8>, dpos: u32, dlen: u32, ulen: u32, comp: u8, typecd: u8, name: &str) {
+    let raw_len = 18 + name.len() + 1;
+    let padded_len = (raw_len + 15) & !15;
+    toc.extend_from_slice(&(padded_len as u32).to_be_bytes());
+    toc.extend_from_slice(&dpos.to_be_bytes());
+    toc.extend_from_slice(&dlen.to_be_bytes());
+    toc.extend_from_slice(&ulen.to_be_bytes());
+    toc.push(comp);
+    toc.push(typecd);
+    toc.extend_from_slice(name.as_bytes());
+    toc.resize(toc.len() + (padded_len - 18 - name.len()), 0);
+}
+
+pub fn pyinstaller_archive_and_pyz() -> (Vec<u8>, Vec<u8>) {
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write;
+
+    let raw_code = py313_raw_code();
+    let magic = cuts::pyc::magic_for_version(3, 13).expect("3.13 magic");
+
+    let mut enc_mod = ZlibEncoder::new(Vec::new(), Compression::default());
+    enc_mod.write_all(&raw_code).expect("compress pyz mod");
+    let comp_mod = enc_mod.finish().expect("finish pyz mod");
+
+    let mut pyz = Vec::new();
+    pyz.extend_from_slice(b"PYZ\0");
+    pyz.extend_from_slice(&magic);
+    let mod_pos = 16_u32;
+    let mod_len = comp_mod.len() as u32;
+    let toc_offset = mod_pos + mod_len;
+    pyz.extend_from_slice(&toc_offset.to_be_bytes());
+    pyz.extend_from_slice(&0_u32.to_be_bytes());
+    pyz.extend_from_slice(&comp_mod);
+    pyz.push(b'{');
+    pyz.push(b'z');
+    pyz.push(9);
+    pyz.extend_from_slice(b"hello_mod");
+    pyz.push(b')');
+    pyz.push(3);
+    pyz.push(b'i');
+    pyz.extend_from_slice(&0_i32.to_le_bytes());
+    pyz.push(b'i');
+    pyz.extend_from_slice(&(mod_pos as i32).to_le_bytes());
+    pyz.push(b'i');
+    pyz.extend_from_slice(&(mod_len as i32).to_le_bytes());
+    pyz.push(b'0');
+
+    let mut enc_script = ZlibEncoder::new(Vec::new(), Compression::default());
+    enc_script.write_all(&raw_code).expect("compress script");
+    let comp_script = enc_script.finish().expect("finish script");
+
+    let mut pkg = Vec::new();
+    let script_off = 0_u32;
+    pkg.extend_from_slice(&comp_script);
+    let pyz_off = pkg.len() as u32;
+    pkg.extend_from_slice(&pyz);
+
+    let toc_off = pkg.len() as u32;
+    let mut toc = Vec::new();
+    push_pyi_toc(
+        &mut toc,
+        script_off,
+        comp_script.len() as u32,
+        raw_code.len() as u32,
+        1,
+        b's',
+        "main_app",
+    );
+    push_pyi_toc(&mut toc, pyz_off, pyz.len() as u32, pyz.len() as u32, 0, b'z', "PYZ-00.pyz");
+    let toc_len = toc.len() as u32;
+    pkg.extend_from_slice(&toc);
+
+    let pkg_len = (pkg.len() + 88) as u32;
+    pkg.extend_from_slice(cuts::pyinstaller::CARCHIVE_MAGIC);
+    pkg.extend_from_slice(&pkg_len.to_be_bytes());
+    pkg.extend_from_slice(&toc_off.to_be_bytes());
+    pkg.extend_from_slice(&toc_len.to_be_bytes());
+    pkg.extend_from_slice(&313_i32.to_be_bytes());
+    let mut lib = [0_u8; 64];
+    lib[..12].copy_from_slice(b"python313.dl");
+    pkg.extend_from_slice(&lib);
+
+    (pkg, pyz)
+}
+
+pub fn pyinstaller_seeds() -> Vec<Seed> {
+    let (pkg, pyz) = pyinstaller_archive_and_pyz();
+    let mut exe_with_carchive = pe_seeds().into_iter().next().expect("pe seed").bytes;
+    let exe_split = exe_with_carchive.len();
+    exe_with_carchive.extend_from_slice(&pkg);
+    let pyz_len = pyz.len();
+    let pkg_len = pkg.len();
+    let exe_len = exe_with_carchive.len();
+    vec![
+        Seed::new("pyz", pyz).cuts(&[4, 8, 12, 16, pyz_len]),
+        Seed::new("pyinstaller-pkg", pkg).cuts(&[pkg_len.saturating_sub(88), pkg_len]),
+        Seed::new("pyinstaller-pe", exe_with_carchive)
+            .cuts(&[exe_split, exe_len.saturating_sub(88), exe_len]),
+    ]
+}

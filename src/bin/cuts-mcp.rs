@@ -45,8 +45,9 @@ use cuts::{
     analysis, apfs, apple_archive, artifact, capsule, cil_pseudocode_store, cil_store, cil_sweep,
     clr, decomp_store, decompile, dex, dex_pseudocode_store, dex_store, dex_sweep, discovery,
     dyld_cache, dyld_view, fileset_view, image, jvm, jvm_store, jvm_sweep, macho_fileset,
-    macho_slice_view, native_preview, native_view, pe_metadata, references, source_index,
-    source_symbols, store, sweep, wasm, wasm_store, wasm_sweep,
+    macho_slice_view, native_preview, native_view, pe_metadata, pyc, pyc_store, pyc_sweep,
+    pyinstaller, references, source_index, source_symbols, store, sweep, wasm, wasm_store,
+    wasm_sweep,
 };
 use cuts::{catalog, function_index, lookup, onecall, strings, symbols};
 
@@ -160,6 +161,14 @@ enum FlightKey {
         limit: usize,
         budget: usize,
     },
+    ReadPycPseudocode {
+        binary_id: String,
+        code_index: usize,
+        artifact_id: String,
+        offset: usize,
+        limit: usize,
+        budget: usize,
+    },
     Analyze {
         binary_id: String,
         address: u64,
@@ -186,6 +195,9 @@ enum FlightKey {
         binary_id: String,
     },
     PrepareJvmSweep {
+        binary_id: String,
+    },
+    PreparePycSweep {
         binary_id: String,
     },
     BuildReferenceIndex {
@@ -219,6 +231,10 @@ enum FlightKey {
         binary_id: String,
         method_index: usize,
     },
+    PersistPycPseudocode {
+        binary_id: String,
+        code_index: usize,
+    },
     PersistCil {
         binary_id: String,
         token: u32,
@@ -251,7 +267,8 @@ impl FlightKey {
             | Self::ReadSemanticDocument { .. }
             | Self::ReadCilPseudocode { .. }
             | Self::ReadDexPseudocode { .. }
-            | Self::ReadJvmPseudocode { .. } => Lane::Read,
+            | Self::ReadJvmPseudocode { .. }
+            | Self::ReadPycPseudocode { .. } => Lane::Read,
             Self::Analyze { .. }
             | Self::Decompile { .. }
             | Self::PersistWasm { .. }
@@ -259,6 +276,7 @@ impl FlightKey {
             | Self::PersistDex { .. }
             | Self::PersistDexPseudocode { .. }
             | Self::PersistJvmPseudocode { .. }
+            | Self::PersistPycPseudocode { .. }
             | Self::PersistCil { .. }
             | Self::PersistCilPseudocode { .. }
             | Self::ReadApfsFileExtents { .. }
@@ -268,6 +286,7 @@ impl FlightKey {
             | Self::PrepareCilSweep { .. }
             | Self::PrepareDexSweep { .. }
             | Self::PrepareJvmSweep { .. }
+            | Self::PreparePycSweep { .. }
             | Self::BuildReferenceIndex { .. }
             | Self::BuildSourceSymbolIndex { .. } => Lane::Sweep,
         }
@@ -286,6 +305,7 @@ impl FlightKey {
             | Self::PrepareCilSweep { .. }
             | Self::PrepareDexSweep { .. }
             | Self::PrepareJvmSweep { .. }
+            | Self::PreparePycSweep { .. }
             | Self::BuildReferenceIndex { .. }
             | Self::BuildSourceSymbolIndex { .. }
             | Self::ReadApfsFileExtents { .. }
@@ -295,7 +315,8 @@ impl FlightKey {
             | Self::ReadSemanticDocument { .. }
             | Self::ReadCilPseudocode { .. }
             | Self::ReadDexPseudocode { .. }
-            | Self::ReadJvmPseudocode { .. } => None,
+            | Self::ReadJvmPseudocode { .. }
+            | Self::ReadPycPseudocode { .. } => None,
             Self::PersistWasm { binary_id, index }
             | Self::PersistWasmPseudocode { binary_id, index } => {
                 Some((binary_id.clone(), u64::from(*index)))
@@ -314,6 +335,10 @@ impl FlightKey {
                 binary_id,
                 method_index,
             } => Some((binary_id.clone(), *method_index as u64)),
+            Self::PersistPycPseudocode {
+                binary_id,
+                code_index,
+            } => Some((binary_id.clone(), *code_index as u64)),
             Self::PersistCil { binary_id, token }
             | Self::PersistCilPseudocode { binary_id, token } => {
                 Some((binary_id.clone(), u64::from(*token)))
@@ -1399,6 +1424,8 @@ struct State {
     dex_inputs: dex_pseudocode_store::DexInputCache,
     jvm_inputs: jvm_store::JvmInputCache,
     jvm_sweep_runner: Mutex<Option<(SweepKey, Arc<jvm_sweep::Runner>)>>,
+    pyc_inputs: pyc_store::PycInputCache,
+    pyc_sweep_runner: Mutex<Option<(SweepKey, Arc<pyc_sweep::Runner>)>>,
     dex_sweep_runner: Mutex<Option<(SweepKey, Arc<dex_sweep::Runner>)>>,
     dex_sweep_jobs: Mutex<HashMap<SweepKey, Arc<DexSweepJob>>>,
     semantic_cache: Mutex<HashMap<String, decomp_store::SavedDecompilation>>,
@@ -1757,6 +1784,8 @@ impl State {
             dex_inputs: dex_pseudocode_store::DexInputCache::default(),
             jvm_inputs: jvm_store::JvmInputCache::default(),
             jvm_sweep_runner: Mutex::new(None),
+            pyc_inputs: pyc_store::PycInputCache::default(),
+            pyc_sweep_runner: Mutex::new(None),
             dex_sweep_runner: Mutex::new(None),
             dex_sweep_jobs: Mutex::new(HashMap::new()),
             semantic_cache: Mutex::new(HashMap::new()),
@@ -2224,6 +2253,22 @@ impl State {
             return Ok(runner.clone());
         }
         let runner = Arc::new(jvm_sweep::Runner::open(&self.store, binary_id, sweep_id)?);
+        *cached = Some(((binary_id.to_owned(), sweep_id.to_owned()), runner.clone()));
+        Ok(runner)
+    }
+
+    fn pyc_sweep_runner(&self, binary_id: &str, sweep_id: &str) -> Result<Arc<pyc_sweep::Runner>> {
+        let mut cached = self
+            .pyc_sweep_runner
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Python sweep runner cache lock poisoned"))?;
+        if let Some(((binary, sweep), runner)) = cached.as_ref()
+            && binary == binary_id
+            && sweep == sweep_id
+        {
+            return Ok(runner.clone());
+        }
+        let runner = Arc::new(pyc_sweep::Runner::open(&self.store, binary_id, sweep_id)?);
         *cached = Some(((binary_id.to_owned(), sweep_id.to_owned()), runner.clone()));
         Ok(runner)
     }
@@ -2889,6 +2934,52 @@ struct ReadJvmDecompilationRequest {
     #[doc = " JSON reply bytes. Defaults to 16384. Continue at next_offset."]
     #[schemars(range(min = 1024, max = 1572864))]
     max_reply_bytes: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct PycCodeRequest {
+    /// SHA-256 of an imported Python `.pyc` module.
+    binary_id: String,
+    /// Zero-based code_index from inspect_artifact (0 = <module>).
+    code_index: usize,
+    /// Zero-based instruction index offset.
+    offset: Option<usize>,
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompilePycRequest {
+    /// SHA-256 of an imported Python `.pyc` module.
+    binary_id: String,
+    /// Zero-based code_index from inspect_artifact (0 = <module>).
+    code_index: usize,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ReadPycDecompilationRequest {
+    binary_id: String,
+    code_index: usize,
+    #[doc = " Saved Python pseudocode artifact pin."]
+    artifact_id: String,
+    #[doc = " Zero-based line ordinal. Continue at next_offset."]
+    offset: Option<usize>,
+    limit: Option<usize>,
+    #[doc = " JSON reply bytes. Defaults to 16384. Continue at next_offset."]
+    #[schemars(range(min = 1024, max = 1572864))]
+    max_reply_bytes: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct PreparePycSweepRequest {
+    /// SHA-256 of an imported `.pyc`, `.pyz`, standalone `.pkg`, or PyInstaller executable.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RunPycSweepRequest {
+    binary_id: String,
+    sweep_id: String,
+    max_code_objects: Option<usize>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -4618,7 +4709,7 @@ impl Cuts {
                     available
                         .iter()
                         .filter(|tool| {
-                            ["cil", "dex", "jvm", "wasm"]
+                            ["cil", "dex", "jvm", "pyc", "wasm"]
                                 .iter()
                                 .any(|kind| tool.split('_').any(|part| part == *kind))
                         })
@@ -5754,6 +5845,29 @@ impl Cuts {
                 },
                 artifact::ArtifactKind::JavaClass => {
                     info.jvm.as_ref().map_or("failed", |jvm| jvm.status)
+                }
+                artifact::ArtifactKind::Pyc => {
+                    info.pyc.as_ref().map_or("failed", |pyc| pyc.status.as_str())
+                }
+                artifact::ArtifactKind::Pyz => {
+                    info.pyz
+                        .as_ref()
+                        .map_or("failed", |pyz| match pyz.status {
+                            pyinstaller::PyInstallerStatus::Complete => "complete",
+                            pyinstaller::PyInstallerStatus::Partial => "partial",
+                            pyinstaller::PyInstallerStatus::Unsupported => "unsupported",
+                            pyinstaller::PyInstallerStatus::Failed => "failed",
+                        })
+                }
+                artifact::ArtifactKind::PyInstallerPkg => {
+                    info.pyinstaller
+                        .as_ref()
+                        .map_or("failed", |pkg| match pkg.status {
+                            pyinstaller::PyInstallerStatus::Complete => "complete",
+                            pyinstaller::PyInstallerStatus::Partial => "partial",
+                            pyinstaller::PyInstallerStatus::Unsupported => "unsupported",
+                            pyinstaller::PyInstallerStatus::Failed => "failed",
+                        })
                 }
                 artifact::ArtifactKind::Wasm => {
                     info.wasm
@@ -7554,6 +7668,267 @@ impl Cuts {
             let runner = state.jvm_sweep_runner(&id, &sweep_id)?;
             fit_reply_page(
                 serde_json::to_value(runner.read_classes(offset, limit)?)?,
+                "entries",
+                offset,
+                budget,
+            )
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Page decoded Python wordcode instructions and operands from a `.pyc` code object."
+    )]
+    async fn read_pyc_code(
+        &self,
+        Parameters(request): Parameters<PycCodeRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id.clone()), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let limit = bounded(request.limit, 64, pyc::MAX_INSTRUCTIONS_PAGE, "limit")?;
+            let page = artifact::read_pyc_code(
+                &path,
+                request.code_index,
+                request.offset.unwrap_or(0),
+                limit,
+            )?;
+            let mut result = serde_json::to_value(page)?;
+            result["binary_id"] = json!(id);
+            Ok(result)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            open_world_hint = false
+        ),
+        description = "Decompile and save structured Python pseudocode for one `.pyc` code object."
+    )]
+    async fn decompile_pyc_code(
+        &self,
+        Parameters(request): Parameters<DecompilePycRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run_coalesced(
+            FlightKey::PersistPycPseudocode {
+                binary_id: id.clone(),
+                code_index: request.code_index,
+            },
+            Some(id.clone()),
+            move |state, path| {
+                let path = path.context("missing verified snapshot")?;
+                Ok(serde_json::to_value(
+                    state.pyc_inputs.build_with_snapshot(
+                        &state.store,
+                        &id,
+                        request.code_index,
+                        &path,
+                    )?,
+                )?)
+            },
+        )
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Read verified Python pseudocode lines by artifact pin after restart."
+    )]
+    async fn read_pyc_decompilation(
+        &self,
+        Parameters(request): Parameters<ReadPycDecompilationRequest>,
+    ) -> CallToolResult {
+        let inputs = || {
+            Ok::<_, anyhow::Error>((
+                normalize_id(&request.binary_id)?,
+                normalize_id(&request.artifact_id)?,
+                request.offset.unwrap_or(0),
+                bounded(request.limit, 64, pyc_store::MAX_PAGE, "limit")?,
+                reply_budget(request.max_reply_bytes)?,
+            ))
+        };
+        let (id, artifact_id, offset, limit, budget) = match inputs() {
+            Ok(inputs) => inputs,
+            Err(error) => return failure(error),
+        };
+        self.run_coalesced(
+            FlightKey::ReadPycPseudocode {
+                binary_id: id.clone(),
+                code_index: request.code_index,
+                artifact_id: artifact_id.clone(),
+                offset,
+                limit,
+                budget,
+            },
+            None,
+            move |state, _| {
+                fit_reply_page(
+                    serde_json::to_value(pyc_store::page(
+                        &state.store,
+                        &id,
+                        request.code_index,
+                        &artifact_id,
+                        offset,
+                        limit,
+                    )?)?,
+                    "lines",
+                    offset,
+                    budget,
+                )
+            },
+        )
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            open_world_hint = false
+        ),
+        description = "Prepare a resumable Python bytecode sweep across a `.pyc`, `.pyz`, or PyInstaller executable."
+    )]
+    async fn prepare_pyc_sweep(
+        &self,
+        Parameters(request): Parameters<PreparePycSweepRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run_coalesced(
+            FlightKey::PreparePycSweep { binary_id: id.clone() },
+            Some(id.clone()),
+            move |state, path| {
+                let path = path.context("missing verified snapshot")?;
+                match pyc_sweep::prepare_with_snapshot(&state.pyc_inputs, &state.store, &id, &path) {
+                    Ok(progress) => Ok(serde_json::to_value(progress)?),
+                    Err(error)
+                        if error
+                            .downcast_ref::<io::Error>()
+                            .is_some_and(|source| source.kind() == io::ErrorKind::Unsupported) =>
+                    {
+                        Ok(json!({
+                            "status": "unsupported",
+                            "binary_id": id,
+                            "message": public_error_message(&error),
+                        }))
+                    }
+                    Err(error) => Err(error),
+                }
+            },
+        )
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            open_world_hint = false
+        ),
+        description = "Claim and decompile a bounded slice of a shared Python bytecode sweep."
+    )]
+    async fn run_pyc_sweep_slice(
+        &self,
+        Parameters(request): Parameters<RunPycSweepRequest>,
+    ) -> CallToolResult {
+        let identity = || {
+            Ok::<_, anyhow::Error>((
+                normalize_id(&request.binary_id)?,
+                normalize_id(&request.sweep_id)?,
+                bounded(
+                    request.max_code_objects,
+                    8,
+                    pyc_sweep::MAX_SLICE,
+                    "max_code_objects",
+                )?,
+            ))
+        };
+        let (id, sweep_id, limit) = match identity() {
+            Ok(identity) => identity,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Sweep, None, None, move |state, _| {
+            let runner = state.pyc_sweep_runner(&id, &sweep_id)?;
+            let progress = runner.run(&state.pyc_inputs, limit, |child_id| {
+                tokio::runtime::Handle::current().block_on(state.open_snapshot(child_id))
+            })?;
+            Ok(serde_json::to_value(progress)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Read durable Python bytecode sweep progress and module coverage counts."
+    )]
+    async fn pyc_sweep_progress(
+        &self,
+        Parameters(request): Parameters<SweepIdentityRequest>,
+    ) -> CallToolResult {
+        self.run(Lane::Read, None, None, move |state, _| {
+            let id = normalize_id(&request.binary_id)?;
+            let sweep_id = normalize_id(&request.sweep_id)?;
+            let runner = state.pyc_sweep_runner(&id, &sweep_id)?;
+            Ok(serde_json::to_value(runner.progress()?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Page Python code objects, status, and saved pseudocode pins across a sweep."
+    )]
+    async fn read_pyc_sweep(
+        &self,
+        Parameters(request): Parameters<SweepPageRequest>,
+    ) -> CallToolResult {
+        self.run(Lane::Read, None, None, move |state, _| {
+            let offset = request.offset.unwrap_or(0);
+            let budget = reply_budget(request.max_reply_bytes)?;
+            let id = normalize_id(&request.binary_id)?;
+            let sweep_id = normalize_id(&request.sweep_id)?;
+            let limit = bounded(request.limit, 32, pyc_sweep::MAX_PAGE, "limit")?;
+            let runner = state.pyc_sweep_runner(&id, &sweep_id)?;
+            fit_reply_page(
+                serde_json::to_value(runner.read_page(offset, limit)?)?,
+                "entries",
+                offset,
+                budget,
+            )
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Page module inputs, PyInstaller entry kinds, and diagnostics from a Python sweep."
+    )]
+    async fn read_pyc_sweep_modules(
+        &self,
+        Parameters(request): Parameters<SweepPageRequest>,
+    ) -> CallToolResult {
+        self.run(Lane::Read, None, None, move |state, _| {
+            let offset = request.offset.unwrap_or(0);
+            let budget = reply_budget(request.max_reply_bytes)?;
+            let id = normalize_id(&request.binary_id)?;
+            let sweep_id = normalize_id(&request.sweep_id)?;
+            let limit = bounded(request.limit, 32, pyc_sweep::MAX_MODULE_PAGE, "limit")?;
+            let runner = state.pyc_sweep_runner(&id, &sweep_id)?;
+            fit_reply_page(
+                serde_json::to_value(runner.read_modules(offset, limit)?)?,
                 "entries",
                 offset,
                 budget,

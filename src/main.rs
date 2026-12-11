@@ -11,8 +11,8 @@ use cuts::{
     analysis, apfs, artifact, cil_pseudocode_store, cil_store, cil_sweep, decomp_store, decompile,
     dex, dex_pseudocode_store, dex_store, dex_sweep, discovery, dyld_cache, dyld_view,
     fileset_view, img4, ipsw, jvm_store, jvm_sweep, macho_fileset, macho_slice_view,
-    native_preview, native_view, pe_metadata, references, source_index, source_symbols, store,
-    sweep, wasm, wasm_store, wasm_sweep,
+    native_preview, native_view, pe_metadata, pyc_store, pyc_sweep, references, source_index,
+    source_symbols, store, sweep, wasm, wasm_store, wasm_sweep,
 };
 use cuts::{capsule, catalog, function_index, lookup, onecall, strings, symbols};
 
@@ -149,6 +149,25 @@ struct JvmPseudocodeInput {
     method_index: usize,
     #[arg(long, default_value = ".cuts")]
     store: PathBuf,
+}
+
+#[derive(Args)]
+struct PycPseudocodeInput {
+    binary_id: String,
+    code_index: usize,
+    #[arg(long, default_value = ".cuts")]
+    store: PathBuf,
+}
+
+#[derive(Args)]
+struct PycPseudocodePageInput {
+    #[command(flatten)]
+    code: PycPseudocodeInput,
+    artifact_id: String,
+    #[arg(long, default_value_t = 0)]
+    offset: usize,
+    #[arg(long, default_value_t = 64)]
+    limit: usize,
 }
 
 #[derive(Args)]
@@ -1021,6 +1040,55 @@ enum Command {
     WasmSweepProgress(BytecodeSweepInput),
     /// Page through WebAssembly function results and their pinned artifacts.
     WasmSweepPage(BytecodeSweepPageInput),
+    /// Page decoded wordcode instructions in one Python `.pyc` code object.
+    PycCode {
+        binary_id: String,
+        code_index: usize,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 64)]
+        limit: usize,
+    },
+    /// Decompile one Python `.pyc` code object and save the result by digest.
+    PycDecompile(PycPseudocodeInput),
+    /// Read a verified page of pinned Python `.pyc` pseudocode.
+    PycReadDecompilation(PycPseudocodePageInput),
+    /// Prepare a resumable sweep of a `.pyc`, `.pyz`, or PyInstaller executable.
+    PycSweepPrepare(BytecodeSweepPrepareInput),
+    /// Run one bounded slice of a Python bytecode sweep.
+    PycSweepRun(MethodSweepRunInput),
+    /// Read saved Python bytecode sweep progress.
+    PycSweepProgress(BytecodeSweepInput),
+    /// Page Python sweep code objects and saved pseudocode pins.
+    PycSweepPage(BytecodeSweepPageInput),
+    /// Page module inventory records of a Python bytecode sweep.
+    PycSweepModules(BytecodeSweepPageInput),
+    /// Decompile a `.pyc`, `.pyz`, or PyInstaller executable in one call.
+    PycDump {
+        /// File path or SHA-256 binary_id.
+        target: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value_t = store::default_max_input_bytes())]
+        max_input_bytes: u64,
+        /// Filter modules whose name contains this substring.
+        #[arg(long)]
+        module: Option<String>,
+        /// Only decompile top-level PyInstaller entry scripts (`typecode == 's'`).
+        #[arg(long)]
+        scripts_only: bool,
+        /// Filter to a single zero-based code_index inside each matched module.
+        #[arg(long)]
+        code_index: Option<usize>,
+        /// Maximum number of matched modules to output.
+        #[arg(long, default_value_t = 64)]
+        max_modules: usize,
+        /// Print reconstructed Python pseudocode text instead of JSON.
+        #[arg(long)]
+        text: bool,
+    },
     /// Capture an immutable snapshot of the regular files in a directory.
     SourceImport {
         path: PathBuf,
@@ -3350,6 +3418,114 @@ fn run(command: Command) -> Result<()> {
             let progress = wasm_sweep::prepare_with_snapshot(&store, &binary_id, &path)?;
             println!("{}", serde_json::to_string(&progress)?);
         }
+        Command::PycCode {
+            binary_id,
+            code_index,
+            store,
+            offset,
+            limit,
+        } => {
+            let path = store::open_snapshot(&store, &binary_id)?;
+            let result = artifact::read_pyc_code(&path, code_index, offset, limit)?;
+            println!("{}", serde_json::to_string(&result)?);
+        }
+        Command::PycDecompile(PycPseudocodeInput {
+            binary_id,
+            code_index,
+            store,
+        }) => {
+            let path = store::open_snapshot(&store, &binary_id)?;
+            let artifact = pyc_store::build_with_snapshot(&store, &binary_id, code_index, &path)?;
+            println!("{}", serde_json::to_string(&artifact)?);
+        }
+        Command::PycReadDecompilation(PycPseudocodePageInput {
+            code:
+                PycPseudocodeInput {
+                    binary_id,
+                    code_index,
+                    store,
+                },
+            artifact_id,
+            offset,
+            limit,
+        }) => {
+            let page =
+                pyc_store::page(&store, &binary_id, code_index, &artifact_id, offset, limit)?;
+            println!("{}", serde_json::to_string(&page)?);
+        }
+        Command::PycSweepPrepare(BytecodeSweepPrepareInput { binary_id, store }) => {
+            let path = store::open_snapshot(&store, &binary_id)?;
+            let cache = pyc_store::PycInputCache::default();
+            let progress = pyc_sweep::prepare_with_snapshot(&cache, &store, &binary_id, &path)?;
+            println!("{}", serde_json::to_string(&progress)?);
+        }
+        Command::PycSweepRun(MethodSweepRunInput { sweep, max_methods }) => {
+            let BytecodeSweepInput {
+                binary: BytecodeSweepPrepareInput { binary_id, store },
+                sweep_id,
+            } = sweep;
+            let cache = pyc_store::PycInputCache::default();
+            let runner = pyc_sweep::Runner::open(&store, &binary_id, &sweep_id)?;
+            let progress =
+                runner.run(&cache, max_methods, |id| store::open_snapshot(&store, id))?;
+            println!("{}", serde_json::to_string(&progress)?);
+        }
+        Command::PycSweepProgress(BytecodeSweepInput {
+            binary: BytecodeSweepPrepareInput { binary_id, store },
+            sweep_id,
+        }) => {
+            let progress = pyc_sweep::Runner::open(&store, &binary_id, &sweep_id)?.progress()?;
+            println!("{}", serde_json::to_string(&progress)?);
+        }
+        Command::PycSweepPage(BytecodeSweepPageInput {
+            sweep,
+            offset,
+            limit,
+        }) => {
+            let BytecodeSweepInput {
+                binary: BytecodeSweepPrepareInput { binary_id, store },
+                sweep_id,
+            } = sweep;
+            let page =
+                pyc_sweep::Runner::open(&store, &binary_id, &sweep_id)?.read_page(offset, limit)?;
+            println!("{}", serde_json::to_string(&page)?);
+        }
+        Command::PycSweepModules(BytecodeSweepPageInput {
+            sweep,
+            offset,
+            limit,
+        }) => {
+            let BytecodeSweepInput {
+                binary: BytecodeSweepPrepareInput { binary_id, store },
+                sweep_id,
+            } = sweep;
+            let runner = pyc_sweep::Runner::open(&store, &binary_id, &sweep_id)?;
+            println!(
+                "{}",
+                serde_json::to_string(&runner.read_modules(offset, limit)?)?
+            );
+        }
+        Command::PycDump {
+            target,
+            store,
+            max_input_bytes,
+            module,
+            scripts_only,
+            code_index,
+            max_modules,
+            text,
+        } => {
+            run_pyc_dump(
+                &store,
+                &target,
+                max_input_bytes,
+                module.as_deref(),
+                scripts_only,
+                code_index,
+                max_modules,
+                text,
+            )?;
+        }
         Command::WasmSweepRun(input) => {
             let BytecodeSweepInput {
                 binary: BytecodeSweepPrepareInput { binary_id, store },
@@ -5280,6 +5456,156 @@ mod bootstrap_dispatch_tests {
         let (inspect, store) = parse_command(&argv(&["cuts", "inspect", "binary"]));
         assert!(store.is_none() && matches!(inspect, Command::Inspect(_)));
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_pyc_dump(
+    store_path: &Path,
+    target_arg: &str,
+    max_input_bytes: u64,
+    module_filter: Option<&str>,
+    scripts_only: bool,
+    code_filter: Option<usize>,
+    max_modules: usize,
+    text: bool,
+) -> Result<()> {
+    let target = onecall::resolve_cli_target(store_path, target_arg, max_input_bytes)?;
+    let path = store::open_snapshot(store_path, &target.binary_id)?;
+    let cache = pyc_store::PycInputCache::default();
+    let mut progress =
+        pyc_sweep::prepare_with_snapshot(&cache, store_path, &target.binary_id, &path)?;
+    let runner = pyc_sweep::Runner::open(store_path, &target.binary_id, &progress.sweep_id)?;
+    while progress.pending > 0 {
+        progress = runner.run(&cache, pyc_sweep::MAX_SLICE, |id| {
+            store::open_snapshot(store_path, id)
+        })?;
+        if progress.processed_this_call == Some(0) {
+            break;
+        }
+    }
+
+    let mut modules_meta = Vec::new();
+    let mut mod_off = 0usize;
+    while mod_off < progress.module_count {
+        let page = runner.read_modules(mod_off, pyc_sweep::MAX_MODULE_PAGE)?;
+        let len = page.entries.len();
+        modules_meta.extend_from_slice(page.entries);
+        match page.next_offset {
+            Some(next) if len > 0 => mod_off = next,
+            _ => break,
+        }
+    }
+
+    let mut page_entries = Vec::new();
+    let mut res_off = 0usize;
+    while res_off < progress.code_object_count {
+        let page = runner.read_page(res_off, pyc_sweep::MAX_PAGE)?;
+        let len = page.entries.len();
+        page_entries.extend(page.entries);
+        match page.next_offset {
+            Some(next) if len > 0 => res_off = next,
+            _ => break,
+        }
+    }
+
+    let mut selected_ordinals = Vec::new();
+    for (ord, m) in modules_meta.iter().enumerate() {
+        if scripts_only && m.source_kind != "carchive_script" {
+            continue;
+        }
+        if let Some(sub) = module_filter
+            && !m.module_name.contains(sub)
+        {
+            continue;
+        }
+        selected_ordinals.push(ord);
+        if selected_ordinals.len() >= max_modules.max(1) {
+            break;
+        }
+    }
+
+    let mut output_modules = Vec::new();
+    let mut rendered_text = String::new();
+    for ord in selected_ordinals {
+        let m = &modules_meta[ord];
+        let mut codes_json = Vec::new();
+        if text {
+            rendered_text.push_str(&format!(
+                "# ================================================================\n# Module: {} ({}) [code_objects: {}]\n# ================================================================\n",
+                m.module_name, m.source_kind, m.code_object_count
+            ));
+        }
+        for entry in page_entries
+            .iter()
+            .filter(|e| e.module_ordinal == ord && code_filter.is_none_or(|c| c == e.code_index))
+        {
+            let mut lines_all = Vec::new();
+            let mut status = "pending".to_owned();
+            if let Some(res) = &entry.result
+                && let Some(artifact_id) = &res.artifact_id
+            {
+                let mut loff = 0usize;
+                loop {
+                    let p = pyc_store::page(
+                        store_path,
+                        &entry.module_binary_id,
+                        entry.code_index,
+                        artifact_id,
+                        loff,
+                        pyc_store::MAX_PAGE,
+                    )?;
+                    status = p.artifact.metadata.status.clone();
+                    lines_all.extend(p.lines);
+                    match p.next_offset {
+                        Some(next) => loff = next,
+                        None => break,
+                    }
+                }
+            }
+            if text {
+                if entry.code_index > 0 {
+                    rendered_text.push('\n');
+                }
+                for line in &lines_all {
+                    rendered_text.push_str(&line.text);
+                    rendered_text.push('\n');
+                }
+            } else {
+                codes_json.push(serde_json::json!({
+                    "code_index": entry.code_index,
+                    "status": status,
+                    "lines": lines_all,
+                }));
+            }
+        }
+        if !text {
+            output_modules.push(serde_json::json!({
+                "module_ordinal": ord,
+                "module_name": m.module_name,
+                "source_kind": m.source_kind,
+                "binary_id": m.binary_id,
+                "issue": m.issue,
+                "codes": codes_json,
+            }));
+        } else {
+            rendered_text.push('\n');
+        }
+    }
+
+    if text {
+        print!("{rendered_text}");
+    } else {
+        let report = serde_json::json!({
+            "binary_id": progress.binary_id,
+            "sweep_id": progress.sweep_id,
+            "status": progress.status,
+            "module_count": progress.module_count,
+            "code_object_count": progress.code_object_count,
+            "modules": output_modules,
+        });
+        println!("{}", serde_json::to_string(&report)?);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

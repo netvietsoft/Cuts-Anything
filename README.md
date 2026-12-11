@@ -167,6 +167,7 @@ Cuts Anything keeps its analysis in `./.cuts` (or `--store DIR`) and reuses it i
 cuts find-function ./app parse_header        # where is it?
 cuts callers ./app parse_header              # who calls it?
 cuts decompile ./app parse_header --text     # what does it do?
+cuts pyc-dump ./packed_app.exe --text        # Python / PyInstaller -> Python pseudocode
 cuts find-string ./app 'usage:'              # who uses this string?
 cuts sweep-export ./app --output app.tsv     # decompile everything
 ```
@@ -184,8 +185,8 @@ cuts sweep-export ./app --output app.tsv     # decompile everything
 | **Executables and libraries** | ELF and `.so`; PE/PE32+ `.exe`, `.dll`, `.sys`, `.efi` and friends; Mach-O thin, universal and fileset |
 | **Instruction sets** | x86-64, i386, AArch64 (including arm64e), ARM32 and Thumb, RISC-V, PowerPC, MIPS32/64, R5900, Cell PPU and SPU |
 | **Apple** | IPSW, kernelcaches, dyld shared caches with subcaches, chained fixups, Objective-C and Swift metadata, IMG4/IM4P, iBoot, SEP, RTKit, DeviceTree, APFS, OTA and cryptex archives |
-| **Managed and bytecode** | .NET CIL, Android DEX, Java class, JAR and JMOD, WebAssembly |
-| **Containers** | ZIP, IPA, APK, UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`) and objects |
+| **Managed and bytecode** | .NET CIL, Android DEX, Python bytecode (`.pyc`, `PYZ`), Java class, JAR and JMOD, WebAssembly |
+| **Containers** | ZIP, IPA, APK, PyInstaller (`CArchive` executables/PKGs & `PYZ`), UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`) and objects |
 | **Consoles** | PS1, PS2 and PS3 executables, original Xbox XBE, and PlayStation 1–5 disc and package formats |
 | **Analysis** | Whole-binary function discovery; typed C pseudocode with recovered structs, arrays, switches and loops; cross-references; callers and callees; strings and their users; imports and exports; C++ classes and vtables; Go runtime tables; MSVC, Itanium, Rust and Swift demangling |
 

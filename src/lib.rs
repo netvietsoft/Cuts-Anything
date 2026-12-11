@@ -179,6 +179,12 @@ mod prospero_fixups;
 pub mod ps_tim;
 pub mod ps_vag;
 mod psx;
+pub mod pyc;
+mod pyc_ops;
+mod pyc_pseudocode;
+pub mod pyc_store;
+pub mod pyc_sweep;
+pub mod pyinstaller;
 pub mod xa_audio;
 // Objective-C and Swift metadata (objc-swift track).
 /// Saved annotations (batch 10, track annot).
