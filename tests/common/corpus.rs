@@ -2715,3 +2715,213 @@ pub fn pyinstaller_seeds() -> Vec<Seed> {
             .cuts(&[exe_split, exe_len.saturating_sub(88), exe_len]),
     ]
 }
+
+fn push_lua54_varint(mut n: usize, out: &mut Vec<u8>) {
+    let mut buf = [0u8; 10];
+    let mut i = 10;
+    loop {
+        i -= 1;
+        buf[i] = (n & 0x7f) as u8;
+        n >>= 7;
+        if n == 0 {
+            break;
+        }
+    }
+    buf[9] |= 0x80;
+    out.extend_from_slice(&buf[i..]);
+}
+
+pub fn lua_bytecode_seeds() -> Vec<Seed> {
+    let mut out = Vec::new();
+    out.extend_from_slice(b"\x1bLua\x54\x00\x19\x93\r\n\x1a\n");
+    out.extend_from_slice(&[4, 8, 8]);
+    out.extend_from_slice(&0x5678_i64.to_le_bytes());
+    out.extend_from_slice(&370.5_f64.to_le_bytes());
+    out.push(1); // 1 root upvalue
+    push_lua54_varint(7, &mut out);
+    out.extend_from_slice(b"@m.lua");
+    push_lua54_varint(0, &mut out);
+    push_lua54_varint(0, &mut out);
+    out.extend_from_slice(&[0, 1, 2]); // numparams=0, vararg=1, maxstack=2
+    let code = [
+        1u32 | ((65535 + 42) << 15), // LOADI r0, 42
+        72u32,                       // RETURN1 r0
+    ];
+    push_lua54_varint(code.len(), &mut out);
+    for w in code {
+        out.extend_from_slice(&w.to_le_bytes());
+    }
+    push_lua54_varint(0, &mut out); // constants
+    push_lua54_varint(1, &mut out); // upvals
+    out.extend_from_slice(&[1, 0, 0]);
+    push_lua54_varint(0, &mut out); // protos
+    push_lua54_varint(0, &mut out); // lines
+    push_lua54_varint(0, &mut out); // abslineinfo
+    push_lua54_varint(0, &mut out); // locvars
+    push_lua54_varint(0, &mut out); // upval names
+    let len = out.len();
+    vec![Seed::new("lua54-basic", out).cuts(&[4, 8, 12, 33, len])]
+}
+
+pub fn asar_seeds() -> Vec<Seed> {
+    let payload = b"return 1+2;\n";
+    let json = br#"{"files":{"index.js":{"offset":"0","size":12}}}"#;
+    let pad = (4 - (json.len() % 4)) % 4;
+    let inner_payload = 4 + json.len() + pad;
+    let header_size = 4 + inner_payload;
+    let mut out = Vec::new();
+    out.extend_from_slice(&4u32.to_le_bytes());
+    out.extend_from_slice(&(header_size as u32).to_le_bytes());
+    out.extend_from_slice(&(inner_payload as u32).to_le_bytes());
+    out.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    out.extend_from_slice(json);
+    out.resize(out.len() + pad, 0);
+    let data_off = out.len();
+    out.extend_from_slice(payload);
+    let len = out.len();
+    vec![Seed::new("asar-basic", out).cuts(&[8, 16, data_off, len])]
+}
+
+pub fn hermes_seeds() -> Vec<Seed> {
+    let strings_bytes = b"globalmain";
+    let bc = [106u8, 0, 7, 92, 0]; // LoadConstUInt8 r0, 7; Ret r0
+    let fh_base = 128usize;
+    let ss_base = fh_base + 16;
+    let storage_base = ss_base + 8;
+    let bc_base = (storage_base + strings_bytes.len() + 3) & !3;
+    let total = bc_base + bc.len();
+    let mut buf = vec![0u8; total];
+    buf[0..8].copy_from_slice(&0x1F19_03C1_03BC_1FC6u64.to_le_bytes());
+    buf[8..12].copy_from_slice(&96u32.to_le_bytes());
+    buf[32..36].copy_from_slice(&(total as u32).to_le_bytes());
+    buf[40..44].copy_from_slice(&1u32.to_le_bytes());
+    buf[52..56].copy_from_slice(&2u32.to_le_bytes());
+    buf[60..64].copy_from_slice(&(strings_bytes.len() as u32).to_le_bytes());
+    let w0 = (bc_base as u32 & 0x01ff_ffff) | (1u32 << 25);
+    let w1 = (bc.len() as u32 & 0x7fff) | (1u32 << 15);
+    let w2 = 4u32 << 25;
+    let w3 = 0x04u32 << 24;
+    buf[fh_base..fh_base + 4].copy_from_slice(&w0.to_le_bytes());
+    buf[fh_base + 4..fh_base + 8].copy_from_slice(&w1.to_le_bytes());
+    buf[fh_base + 8..fh_base + 12].copy_from_slice(&w2.to_le_bytes());
+    buf[fh_base + 12..fh_base + 16].copy_from_slice(&w3.to_le_bytes());
+    let ss0 = (0u32 << 1) | (6u32 << 24);
+    let ss1 = (6u32 << 1) | (4u32 << 24);
+    buf[ss_base..ss_base + 4].copy_from_slice(&ss0.to_le_bytes());
+    buf[ss_base + 4..ss_base + 8].copy_from_slice(&ss1.to_le_bytes());
+    buf[storage_base..storage_base + strings_bytes.len()].copy_from_slice(strings_bytes);
+    buf[bc_base..bc_base + bc.len()].copy_from_slice(&bc);
+    vec![Seed::new("hermes-v96", buf).cuts(&[12, 64, 128, ss_base, bc_base, total])]
+}
+
+pub fn il2cpp_metadata_seeds() -> Vec<Seed> {
+    let mut strings = Vec::new();
+    let mut add_str = |s: &str| -> u32 {
+        let off = strings.len() as u32;
+        strings.extend_from_slice(s.as_bytes());
+        strings.push(0);
+        off
+    };
+    let img_off = add_str("Game.dll");
+    let ns_off = add_str("Game");
+    let ty_off = add_str("Logic");
+    let fn_off = add_str("Tick");
+    let p_off = add_str("dt");
+    let lit = b"UnityOk\0";
+
+    let mut pr = [0u8; 12];
+    pr[0..4].copy_from_slice(&p_off.to_le_bytes());
+    let mut tr = [0u8; 32];
+    tr[0..4].copy_from_slice(&ty_off.to_le_bytes());
+    tr[4..8].copy_from_slice(&ns_off.to_le_bytes());
+    tr[12..14].copy_from_slice(&1u16.to_le_bytes());
+    let mut mr = [0u8; 32];
+    mr[0..4].copy_from_slice(&fn_off.to_le_bytes());
+    mr[16..20].copy_from_slice(&0x0600_0001u32.to_le_bytes());
+    mr[26..28].copy_from_slice(&1u16.to_le_bytes());
+    let mut ir = [0u8; 40];
+    ir[0..4].copy_from_slice(&img_off.to_le_bytes());
+    ir[12..16].copy_from_slice(&1u32.to_le_bytes());
+
+    let sl_off = 256usize;
+    let sld_off = sl_off + 8;
+    let str_off = sld_off + lit.len();
+    let methods_off = str_off + strings.len();
+    let params_off = methods_off + mr.len();
+    let types_off = params_off + pr.len();
+    let images_off = types_off + tr.len();
+    let total = images_off + ir.len();
+    let mut out = vec![0u8; total];
+    out[0..4].copy_from_slice(&0xFAB1_1BAFu32.to_le_bytes());
+    out[4..8].copy_from_slice(&29u32.to_le_bytes());
+    out[0x08..0x0c].copy_from_slice(&(sl_off as u32).to_le_bytes());
+    out[0x0c..0x10].copy_from_slice(&8u32.to_le_bytes());
+    out[0x10..0x14].copy_from_slice(&(sld_off as u32).to_le_bytes());
+    out[0x14..0x18].copy_from_slice(&(lit.len() as u32).to_le_bytes());
+    out[0x18..0x1c].copy_from_slice(&(str_off as u32).to_le_bytes());
+    out[0x1c..0x20].copy_from_slice(&(strings.len() as u32).to_le_bytes());
+    out[0x30..0x34].copy_from_slice(&(methods_off as u32).to_le_bytes());
+    out[0x34..0x38].copy_from_slice(&(mr.len() as u32).to_le_bytes());
+    out[0x58..0x5c].copy_from_slice(&(params_off as u32).to_le_bytes());
+    out[0x5c..0x60].copy_from_slice(&(pr.len() as u32).to_le_bytes());
+    out[0xa0..0xa4].copy_from_slice(&(types_off as u32).to_le_bytes());
+    out[0xa4..0xa8].copy_from_slice(&(tr.len() as u32).to_le_bytes());
+    out[0xa8..0xac].copy_from_slice(&(images_off as u32).to_le_bytes());
+    out[0xac..0xb0].copy_from_slice(&(ir.len() as u32).to_le_bytes());
+    out[sl_off..sl_off + 4].copy_from_slice(&(lit.len() as u32 - 1).to_le_bytes());
+    out[sld_off..sld_off + lit.len()].copy_from_slice(lit);
+    out[str_off..str_off + strings.len()].copy_from_slice(&strings);
+    out[methods_off..methods_off + mr.len()].copy_from_slice(&mr);
+    out[params_off..params_off + pr.len()].copy_from_slice(&pr);
+    out[types_off..types_off + tr.len()].copy_from_slice(&tr);
+    out[images_off..images_off + ir.len()].copy_from_slice(&ir);
+    vec![Seed::new("il2cpp-v29", out).cuts(&[8, 64, 184, methods_off, total])]
+}
+
+pub fn unreal_pak_seeds() -> Vec<Seed> {
+    let payload = b"cuts-unreal-pak\n";
+    let mut pak = vec![0u8; 53];
+    pak.extend_from_slice(payload);
+    let idx_off = pak.len() as i64;
+    let mut index = Vec::new();
+    let mp = b"../../../Game/\0";
+    index.extend_from_slice(&(mp.len() as i32).to_le_bytes());
+    index.extend_from_slice(mp);
+    index.extend_from_slice(&1i32.to_le_bytes());
+    let ename = b"Config/Default.ini\0";
+    index.extend_from_slice(&(ename.len() as i32).to_le_bytes());
+    index.extend_from_slice(ename);
+    index.extend_from_slice(&0i64.to_le_bytes());
+    index.extend_from_slice(&(payload.len() as i64).to_le_bytes());
+    index.extend_from_slice(&(payload.len() as i64).to_le_bytes());
+    index.extend_from_slice(&0u32.to_le_bytes());
+    index.extend_from_slice(&[0u8; 20]);
+    index.push(0);
+    index.extend_from_slice(&0u32.to_le_bytes());
+    pak.extend_from_slice(&index);
+    pak.extend_from_slice(&0x5A6F_12E1u32.to_le_bytes());
+    pak.extend_from_slice(&3i32.to_le_bytes());
+    pak.extend_from_slice(&idx_off.to_le_bytes());
+    pak.extend_from_slice(&(index.len() as i64).to_le_bytes());
+    pak.extend_from_slice(&[0u8; 20]);
+    let len = pak.len();
+    vec![Seed::new("unreal-pak-v3", pak).cuts(&[53, idx_off as usize, len.saturating_sub(44), len])]
+}
+
+pub fn spirv_seeds() -> Vec<Seed> {
+    let mut words = vec![0x0723_0203u32, 0x0001_0000, 0, 8, 0];
+    let mut push = |op: u16, ops: &[u32]| {
+        words.push((((1 + ops.len()) as u32) << 16) | u32::from(op));
+        words.extend_from_slice(ops);
+    };
+    push(15, &[4, 4, u32::from_le_bytes(*b"main"), 0]); // OpEntryPoint Fragment %4 "main"
+    push(19, &[2]);                                   // OpTypeVoid %2
+    push(33, &[3, 2]);                                // OpTypeFunction %3 %2
+    push(54, &[2, 4, 0, 3]);                          // OpFunction %4
+    push(248, &[5]);                                  // OpLabel %5
+    push(253, &[]);                                   // OpReturn
+    push(56, &[]);                                    // OpFunctionEnd
+    let bytes: Vec<u8> = words.into_iter().flat_map(|w| w.to_le_bytes()).collect();
+    let len = bytes.len();
+    vec![Seed::new("spirv-1.0", bytes).cuts(&[20, len])]
+}

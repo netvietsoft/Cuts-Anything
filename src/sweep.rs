@@ -2808,6 +2808,30 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::Ne => crate::pe_header::legacy::LegacyFormat::Ne.reason(),
         ArtifactKind::Le => crate::pe_header::legacy::LegacyFormat::Le.reason(),
         ArtifactKind::Lx => crate::pe_header::legacy::LegacyFormat::Lx.reason(),
+        ArtifactKind::LuaBytecode | ArtifactKind::LuaJit => {
+            "this is Lua/LuaJIT bytecode: inspect or decompile it directly with CLI lua-dump or MCP decompile_lua_bytecode"
+        }
+        ArtifactKind::Asar => {
+            "this is an Electron app.asar bundle: inspect its files with CLI inspect or MCP inspect_artifact, then materialize any entry by index"
+        }
+        ArtifactKind::Hermes => {
+            "this is React Native Hermes bytecode (.hbc): inspect or decompile functions directly with CLI hermes-dump or MCP decompile_hermes_bytecode"
+        }
+        ArtifactKind::Il2CppMetadata => {
+            "this is a Unity IL2CPP global-metadata.dat table: pair it with libil2cpp.so using CLI il2cpp-inspect / il2cpp-decompile or MCP recover_il2cpp_metadata"
+        }
+        ArtifactKind::DartSnapshot => {
+            "this is a standalone Flutter/Dart AOT snapshot: use CLI dart-inspect or MCP inspect_dart_aot (or pair with libapp.so for native symbol recovery)"
+        }
+        ArtifactKind::UnrealPak => {
+            "this is an Unreal Engine .pak archive: list entries with CLI unreal-dump / inspect or extract assets with CLI materialize"
+        }
+        ArtifactKind::UnrealAsset => {
+            "this is an Unreal Engine .uasset Blueprint/asset: decompile Kismet bytecode with CLI unreal-dump or MCP decompile_unreal_asset"
+        }
+        ArtifactKind::Spirv => {
+            "this is a SPIR-V or DXBC GPU shader module: decompile to GLSL with CLI spirv-dump or MCP decompile_spirv_shader"
+        }
         // MH_PRELOAD (filetype 5): firmware whose segments describe a
         // preloaded memory image rather than a file the Mach-O loader maps.
         ArtifactKind::MachO

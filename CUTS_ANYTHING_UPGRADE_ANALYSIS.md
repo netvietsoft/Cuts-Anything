@@ -159,3 +159,29 @@ Kiểm thử thư viện (`cargo test --lib --jobs 2 -- --test-threads=4` trên 
 - **Tự bóc PyInstaller (`src/pyinstaller.rs`):** Nhận diện cookie `CArchive` (`MEI\x0c\x0b\x0a\x0b\x0e`, cả bản `88` byte lẫn `24` byte) gắn ở cuối `.exe`/ELF/Mach-O hoặc `.pkg` độc lập, phân tích kho `PYZ\0` (nén zlib giới hạn kích thước) và tự tổng hợp header `.pyc` hợp lệ cho script `'s'` / module `'m'`/`'M'` / `PYZ` khi trích xuất (`materialize`) hoặc quét hàng loạt (`pyc_sweep.rs`, `pyc_store.rs`).
 - **CLI, MCP & Fuzz:** Bổ sung `cuts pyc-dump <target> --text` (giải mã một lệnh cho `.pyc`, `.pyz`, `.pkg`, hoặc `.exe` PyInstaller) cùng nhóm lệnh `pyc-code` / `pyc-decompile` / `pyc-sweep-*`, `8` MCP tool `*_pyc_*` trong nhóm `--tools bytecode`, và `2` parser/fuzz family mới (`pyc`, `pyinstaller`) có target khớp `100%` trong `fuzz/`.
 - **Kiểm thử sau nâng cấp:** `fuzz_targets` `4/4 passed`, `python_pyc_pyinstaller` `2/2 passed` (gồm `.pyc` biên dịch thật bởi Python `3.13.17` và PE `.exe` đóng gói `CArchive` + `PYZ`), `every_tool_declares_explicit_hints` `1/1 passed`, `8/8` test tích hợp khác `passed`, `cargo test --locked --lib -- --test-threads=4`: **`2.873 passed; 6 failed; 27 ignored`** (vẫn chỉ là `6` lỗi ACL `%LOCALAPPDATA%` vốn có trên Windows).
+
+## 7. Batch 14 — Nâng cấp toàn diện 3 nhóm (12 module mới, 12 lệnh CLI, 11 MCP tool, 6 fuzz family)
+
+Triển khai hoàn chỉnh 3 nhóm năng lực dịch ngược chuyên sâu với kiến trúc tái tạo mã thật, không sinh hàm rỗng hay mã stub:
+
+- **Nhóm 1 — Di động & Game Engine:**
+  - `src/lua_bc.rs`: Giải mã Lua 5.1–5.4 (`\x1bLua`), LuaJIT 2.0/2.1 (`\x1bLJ`) và bọc Cocos `.jsc`/`.luac` (zlib + XXTEA tường minh `--xxtea-key`/`--xxtea-sign`), khôi phục `local`, vòng lặp `for`, rẽ nhánh `if/else` và biểu thức.
+  - `src/asar.rs`: Phân tích header Chromium Pickle của Electron `app.asar` và giải nén an toàn qua `materialize` (`ArtifactKind::Asar`).
+  - `src/hermes.rs`: Parser + lifter React Native Hermes `.hbc` (v74–v120) -> mã nguồn JavaScript có cấu trúc.
+  - `src/il2cpp.rs`: Đọc Unity IL2CPP `global-metadata.dat` (`0xFAB11BAF`), dò bảng `Il2CppCodeGenModule`/`CodeRegistration` trong `libil2cpp.so`/`GameAssembly.dll`, ghi annotation vào `.cuts` và nối thẳng sang `onecall::decompile` (`il2cpp-inspect`, `il2cpp-decompile`, MCP `recover_il2cpp_metadata`).
+  - `src/dart_aot.rs`: Phát hiện snapshot Flutter/Dart AOT (`0xf5f5dcdc`, `_kDart*`), quét prologue ARM64/x64 & tham chiếu Object Pool (`x27`/`PP`), giải mã qua `onecall::decompile` (`dart-inspect`, MCP `inspect_dart_aot`).
+  - `src/unreal.rs`: Đọc/trích xuất Unreal `.pak` (`0x5A6F12E1`) qua `materialize` + dịch ngược `.uasset` (`0x9E2A83C1`) Kismet Blueprint VM (`EExprToken`) sang mã C#-style (`unreal-dump`, MCP `decompile_unreal_asset`).
+- **Nhóm 2 — Tự bóc UPX & Khử làm rối (De-obfuscation):**
+  - `src/upx.rs` + `src/pbzx_xz.rs`: Tự bóc tĩnh UPX (`UPX!`) hỗ trợ `NRV2B`/`NRV2D`/`NRV2E` (`le32`/`8`), `LZMA` và bỏ lọc `CT` (`E8`/`E9`) cho ELF/PE mà không chạy mã mẫu (`upx-unpack`, MCP `unpack_upx_binary`).
+  - `src/deobfuscate.rs`: Dỡ OLLVM/Hikari Control-Flow Flattening (`while/switch(state)`), rút gọn biểu thức Mixed Boolean-Arithmetic (MBA) & opaque predicate trên $Z_{2^{64}}$, kết hợp giả lập `.init_array` trong sandbox `crate::emulate` để giải mã chuỗi rồi nhúng lại vào mã C (`deobfuscate`, MCP `deobfuscate_function`).
+- **Nhóm 3 — Miền chuyên biệt:**
+  - `src/spirv.rs`: Dịch ngược shader `SPIR-V` (`0x07230203`) và Direct3D `DXBC` SM4/SM5 (`SHDR`/`SHEX`) -> GLSL 450 đầy đủ câu lệnh, thanh ghi và hàm (`spirv-dump`, MCP `decompile_spirv_shader`).
+  - `src/evm.rs`: Dịch ngược bytecode Ethereum `EVM` -> mã hợp đồng Solidity có selector dispatch, `require(...)` và ánh xạ `storage[map_N[...]]` (`evm-dump`, MCP `decompile_evm_contract`).
+  - `src/ebpf.rs`: Dịch ngược Linux `eBPF` / Solana `sBPF` (`EM_BPF = 247` & raw) -> mã C kèm tên helper Linux (`bpf_map_lookup_elem`, v.v.) (`ebpf-dump`, MCP `decompile_ebpf_program`).
+  - `src/legacy_x86.rs`: Nạp và dịch ngược 16-bit `NE` (Win16 với phân giải ordinal `KERNEL`/`USER`/`GDI`, bảo toàn địa chỉ segment khi phân nhánh) và 16/32-bit `LE`/`LX` qua `iced-x86` -> C (`legacy-dump`, MCP `decompile_legacy_executable`).
+- **Kiểm thử tổng lực sau nâng cấp (`task-5456`):**
+  - `fuzz_targets`: `4 passed; 0 failed` (bao gồm 6 family mới `lua_bytecode`, `asar`, `hermes`, `il2cpp_metadata`, `unreal_pak`, `spirv`).
+  - `all_three_groups_e2e`: `2 passed; 0 failed` (12 ca đầu-cuối chạy qua `cuts.exe`).
+  - `cuts-mcp every_tool_declares_explicit_hints`: `1 passed; 0 failed`.
+  - 8 suite tích hợp (`annotations`, `build_script`, `cli`, `cli_entry`, `interop_types`, `navigation`, `prototypes`, `python_pyc_pyinstaller`): `57 passed; 0 failed; 1 ignored`.
+  - Toàn bộ `--lib` (`cargo test --locked --lib -- --test-threads=4`): **`2.887 passed; 6 failed; 27 ignored`** (chỉ còn 6 test ACL `%LOCALAPPDATA%` `CodexSandboxUsers` vốn có từ bản gốc).

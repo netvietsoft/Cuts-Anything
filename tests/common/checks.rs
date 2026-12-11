@@ -95,6 +95,17 @@ pub fn families() -> Vec<Family> {
         family("wasm", corpus::wasm_seeds, check_wasm, 1_500),
         family("pyc", corpus::pyc_seeds, check_pyc, 4_000),
         family("pyinstaller", corpus::pyinstaller_seeds, check_pyinstaller, 1_500),
+        family("lua_bytecode", corpus::lua_bytecode_seeds, check_lua_bytecode, 8_000),
+        family("asar", corpus::asar_seeds, check_asar, 4_000),
+        family("hermes", corpus::hermes_seeds, check_hermes, 8_000),
+        family(
+            "il2cpp_metadata",
+            corpus::il2cpp_metadata_seeds,
+            check_il2cpp_metadata,
+            8_000,
+        ),
+        family("unreal_pak", corpus::unreal_pak_seeds, check_unreal_pak, 4_000),
+        family("spirv", corpus::spirv_seeds, check_spirv, 8_000),
         Family {
             // The magic strings of the two derived descriptor kinds are not
             // part of the public interface, so only the dyld descriptor is
@@ -808,6 +819,75 @@ pub fn check_views(scratch: &Scratch, bytes: &[u8]) -> Verdict {
     ])
 }
 
+pub fn check_lua_bytecode(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("input.luac", bytes);
+    let rep = cuts::lua_bc::inspect(bytes, &cuts::lua_bc::LuaOptions::default());
+    let _ = cuts::lua_bc::decompile(bytes, None, &cuts::lua_bc::LuaOptions::default());
+    merge([
+        by_status(&Ok::<_, ()>(rep)),
+        inspected(&artifact::inspect_page(&path, 0, 16)),
+    ])
+}
+
+pub fn check_asar(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("app.asar", bytes);
+    let saved = scratch.path().join("asar-saved");
+    let mut verdicts = vec![inspected(&artifact::inspect_page(&path, 0, 16))];
+    let entry = artifact::materialize_entry(&path, 0, &saved, 64 * 1024);
+    if let Ok(e) = &entry
+        && e.size > 64 * 1024
+    {
+        return Err("ASAR materialized member exceeds its byte limit".into());
+    }
+    verdicts.push(classify(&entry));
+    let _ = fs::remove_dir_all(&saved);
+    merge(verdicts)
+}
+
+pub fn check_hermes(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("index.hbc", bytes);
+    let rep = cuts::hermes::inspect(bytes, 0, 16);
+    let _ = cuts::hermes::decompile(bytes, None);
+    merge([
+        by_status(&Ok::<_, ()>(rep)),
+        inspected(&artifact::inspect_page(&path, 0, 16)),
+    ])
+}
+
+pub fn check_il2cpp_metadata(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("global-metadata.dat", bytes);
+    let rep = cuts::il2cpp::inspect_metadata(bytes, 0, 16);
+    merge([
+        by_status(&Ok::<_, ()>(rep)),
+        inspected(&artifact::inspect_page(&path, 0, 16)),
+    ])
+}
+
+pub fn check_unreal_pak(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("pakchunk0.pak", bytes);
+    let saved = scratch.path().join("pak-saved");
+    let mut verdicts = vec![inspected(&artifact::inspect_page(&path, 0, 16))];
+    let entry = artifact::materialize_entry(&path, 0, &saved, 64 * 1024);
+    if let Ok(e) = &entry
+        && e.size > 64 * 1024
+    {
+        return Err("Unreal .pak materialized member exceeds its byte limit".into());
+    }
+    verdicts.push(classify(&entry));
+    let _ = fs::remove_dir_all(&saved);
+    merge(verdicts)
+}
+
+pub fn check_spirv(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.file("shader.spv", bytes);
+    let rep = cuts::spirv::inspect(bytes);
+    let _ = cuts::spirv::decompile(bytes);
+    merge([
+        by_status(&Ok::<_, ()>(rep)),
+        inspected(&artifact::inspect_page(&path, 0, 16)),
+    ])
+}
+
 /// Every corpus entry, cut to its dispatch prefix, so mutations splice
 /// structure across format families.
 fn dispatch_seeds() -> Vec<Seed> {
@@ -829,6 +909,12 @@ fn dispatch_seeds() -> Vec<Seed> {
         corpus::wasm_seeds(),
         corpus::pyc_seeds(),
         corpus::pyinstaller_seeds(),
+        corpus::lua_bytecode_seeds(),
+        corpus::asar_seeds(),
+        corpus::hermes_seeds(),
+        corpus::il2cpp_metadata_seeds(),
+        corpus::unreal_pak_seeds(),
+        corpus::spirv_seeds(),
         corpus::view_seeds(),
         corpus::hfs_seeds(),
         corpus::apfs_seeds(),
@@ -873,6 +959,12 @@ pub fn check_real(scratch: &Scratch, bytes: &[u8]) -> Verdict {
         ArtifactKind::Apfs => check_apfs(scratch, bytes),
         ArtifactKind::MachOFileset => check_fileset(scratch, bytes),
         ArtifactKind::DyldCache => check_dyld_cache(scratch, bytes),
+        ArtifactKind::LuaBytecode | ArtifactKind::LuaJit => check_lua_bytecode(scratch, bytes),
+        ArtifactKind::Asar => check_asar(scratch, bytes),
+        ArtifactKind::Hermes => check_hermes(scratch, bytes),
+        ArtifactKind::Il2CppMetadata => check_il2cpp_metadata(scratch, bytes),
+        ArtifactKind::UnrealPak => check_unreal_pak(scratch, bytes),
+        ArtifactKind::Spirv => check_spirv(scratch, bytes),
         _ => check_dispatch(scratch, bytes),
     }
 }

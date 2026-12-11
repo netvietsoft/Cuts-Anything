@@ -682,6 +682,24 @@ impl LzmaDecoder {
     }
 }
 
+/// Decompress a raw range-coded LZMA1 stream (e.g., UPX `M_LZMA` method 14)
+/// given decoded `(lc, lp, pb)` properties and exact expected uncompressed byte length.
+pub(crate) fn decode_raw_lzma(
+    lc: u32,
+    lp: u32,
+    pb: u32,
+    packed: &[u8],
+    unpacked_len: usize,
+) -> Result<Vec<u8>, XzError> {
+    if lc > 8 || lp > 4 || pb > 4 || lc + lp > 8 {
+        return Err(invalid("LZMA properties out of range"));
+    }
+    let mut decoder = LzmaDecoder::new(lc, lp, pb);
+    let mut out = Vec::with_capacity(unpacked_len.min(64 * 1024 * 1024));
+    decoder.decode_chunk(packed, &mut out, 0, unpacked_len)?;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

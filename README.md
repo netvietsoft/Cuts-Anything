@@ -168,6 +168,17 @@ cuts find-function ./app parse_header        # where is it?
 cuts callers ./app parse_header              # who calls it?
 cuts decompile ./app parse_header --text     # what does it do?
 cuts pyc-dump ./packed_app.exe --text        # Python / PyInstaller -> Python pseudocode
+cuts lua-dump ./script.jsc --xxtea-key KEY   # Lua 5.1-5.4 / LuaJIT / Cocos .jsc -> Lua
+cuts hermes-dump ./index.android.bundle      # React Native Hermes .hbc -> JavaScript
+cuts il2cpp-decompile ./libil2cpp.so --metadata ./global-metadata.dat --method Update
+cuts dart-inspect ./libapp.so --decompile 0x...   # Flutter Dart AOT + Object Pool
+cuts unreal-dump ./Asset.uasset              # Unreal .pak & Kismet Blueprint VM
+cuts upx-unpack ./packed.elf                 # static UPX (NRV2B/2D/2E/LZMA + CT) unpacker
+cuts deobfuscate ./obf.elf --function sub_1000 --emulate-init   # OLLVM CFF/MBA + .init_array
+cuts spirv-dump ./shader.spv                 # SPIR-V / DXBC -> GLSL 450
+cuts evm-dump ./contract.bin                 # Ethereum EVM -> Solidity
+cuts ebpf-dump ./xdp_filter.o                # Linux eBPF / Solana sBPF -> typed C
+cuts legacy-dump ./win16.dll                 # Win16 16-bit NE & 16/32-bit LE/LX -> C
 cuts find-string ./app 'usage:'              # who uses this string?
 cuts sweep-export ./app --output app.tsv     # decompile everything
 ```
@@ -185,8 +196,10 @@ cuts sweep-export ./app --output app.tsv     # decompile everything
 | **Executables and libraries** | ELF and `.so`; PE/PE32+ `.exe`, `.dll`, `.sys`, `.efi` and friends; Mach-O thin, universal and fileset |
 | **Instruction sets** | x86-64, i386, AArch64 (including arm64e), ARM32 and Thumb, RISC-V, PowerPC, MIPS32/64, R5900, Cell PPU and SPU |
 | **Apple** | IPSW, kernelcaches, dyld shared caches with subcaches, chained fixups, Objective-C and Swift metadata, IMG4/IM4P, iBoot, SEP, RTKit, DeviceTree, APFS, OTA and cryptex archives |
-| **Managed and bytecode** | .NET CIL, Android DEX, Python bytecode (`.pyc`, `PYZ`), Java class, JAR and JMOD, WebAssembly |
-| **Containers** | ZIP, IPA, APK, PyInstaller (`CArchive` executables/PKGs & `PYZ`), UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`) and objects |
+| **Managed and bytecode** | .NET CIL, Android DEX, Python bytecode (`.pyc`, `PYZ`), Java class, JAR and JMOD, WebAssembly, Lua 5.1–5.4 / LuaJIT / Cocos `.jsc`, React Native Hermes `.hbc`, Unreal Kismet `.uasset`, Ethereum EVM, Linux eBPF / Solana sBPF, SPIR-V & Direct3D DXBC |
+| **Game & mobile engines** | Unity IL2CPP (`global-metadata.dat` + `libil2cpp.so`/`GameAssembly.dll`), Flutter/Dart AOT (`libapp.so` snapshots & `x27` Object Pool), Cocos2d-x XXTEA+zlib Lua, Electron `app.asar`, Unreal Engine `.pak` + Blueprint VM |
+| **Unpacking & de-obfuscation** | Static UPX unpacker (`NRV2B`/`2D`/`2E`/`LZMA` + `CT` x86 unfilter), PyInstaller `CArchive` + `PYZ`, OLLVM/Hikari CFF dispatcher unflattener, Z_{2^64} MBA & opaque-predicate reducer, `.init_array` sandboxed string decryptor |
+| **Containers & legacy binaries** | ZIP, IPA, APK, ASAR, `.pak`, UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`), objects, Win16 16-bit `NE` & 16/32-bit `LE`/`LX` executables with import ordinal resolution |
 | **Consoles** | PS1, PS2 and PS3 executables, original Xbox XBE, and PlayStation 1–5 disc and package formats |
 | **Analysis** | Whole-binary function discovery; typed C pseudocode with recovered structs, arrays, switches and loops; cross-references; callers and callees; strings and their users; imports and exports; C++ classes and vtables; Go runtime tables; MSVC, Itanium, Rust and Swift demangling |
 

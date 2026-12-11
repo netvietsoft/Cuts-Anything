@@ -99,6 +99,15 @@ pub enum ArtifactKind {
     Le,
     /// A 32-bit LX executable (OS/2 2.x and later).
     Lx,
+    LuaBytecode,
+    LuaJit,
+    Asar,
+    Hermes,
+    Il2CppMetadata,
+    DartSnapshot,
+    UnrealPak,
+    UnrealAsset,
+    Spirv,
     Unknown,
 }
 
@@ -256,6 +265,26 @@ pub struct ArtifactInfo {
     /// The header fields of an NE, LE or LX executable, which is unsupported.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub legacy_executable: Option<crate::pe_header::legacy::LegacyExecutable>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lua_bytecode: Option<crate::lua_bc::LuaReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asar: Option<crate::asar::AsarReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hermes: Option<crate::hermes::HermesReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub il2cpp_metadata: Option<crate::il2cpp::Il2CppMetadataReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dart_aot: Option<crate::dart_aot::DartAotReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unreal_pak: Option<crate::unreal::UnrealPakReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unreal_asset: Option<crate::unreal::UnrealAssetReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upx: Option<crate::upx::UpxReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spirv: Option<crate::spirv::SpirvReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ebpf: Option<crate::ebpf::EbpfReport>,
 }
 
 /// A relocatable object has no image layout until it is linked. `status`
@@ -768,6 +797,24 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::CoffObject
     } else if pyinstaller::probe_standalone_pkg(file, length)? {
         ArtifactKind::PyInstallerPkg
+    } else if crate::lua_bc::has_luajit_magic(bytes) {
+        ArtifactKind::LuaJit
+    } else if crate::lua_bc::has_lua_magic(bytes) {
+        ArtifactKind::LuaBytecode
+    } else if crate::hermes::has_magic(bytes) {
+        ArtifactKind::Hermes
+    } else if crate::il2cpp::has_metadata_magic(bytes) {
+        ArtifactKind::Il2CppMetadata
+    } else if crate::dart_aot::has_snapshot_magic(bytes) {
+        ArtifactKind::DartSnapshot
+    } else if crate::asar::has_magic(bytes) {
+        ArtifactKind::Asar
+    } else if crate::unreal::has_uasset_magic(bytes) {
+        ArtifactKind::UnrealAsset
+    } else if crate::spirv::has_magic(bytes) {
+        ArtifactKind::Spirv
+    } else if crate::unreal::probe_pak(file, length)? {
+        ArtifactKind::UnrealPak
     } else {
         file.seek(SeekFrom::Start(0))?;
         return detect_disc(file, length);
@@ -1249,6 +1296,224 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
+    let lua_bytecode = if matches!(kind, ArtifactKind::LuaBytecode | ArtifactKind::LuaJit) {
+        Some(
+            match read_bounded(
+                path,
+                crate::lua_bc::MAX_LUA_BYTES as u64,
+                "Lua bytecode exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::lua_bc::inspect(&bytes, &crate::lua_bc::LuaOptions::default()),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::lua_bc::LuaReport {
+                        status: "unsupported",
+                        dialect: None,
+                        container: None,
+                        proto_count: 0,
+                        total_instructions: 0,
+                        protos: Vec::new(),
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let asar = if kind == ArtifactKind::Asar {
+        Some(crate::asar::inspect_file(
+            &mut File::open(path)?,
+            file_len,
+            offset,
+            limit,
+        ))
+    } else {
+        None
+    };
+    let hermes = if kind == ArtifactKind::Hermes {
+        Some(
+            match read_bounded(
+                path,
+                crate::hermes::MAX_HERMES_BYTES as u64,
+                "Hermes bytecode exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::hermes::inspect(&bytes, offset, limit),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::hermes::HermesReport {
+                        status: "unsupported",
+                        version: 0,
+                        file_length: 0,
+                        global_code_index: 0,
+                        function_count: 0,
+                        string_count: 0,
+                        total_bytecode_bytes: 0,
+                        sample_strings: Vec::new(),
+                        functions: Vec::new(),
+                        offset,
+                        has_more: false,
+                        next_offset: None,
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let il2cpp_metadata = if kind == ArtifactKind::Il2CppMetadata {
+        Some(
+            match read_bounded(
+                path,
+                crate::il2cpp::MAX_METADATA_BYTES as u64,
+                "IL2CPP metadata exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::il2cpp::inspect_metadata(&bytes, offset, limit),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::il2cpp::Il2CppMetadataReport {
+                        status: "unsupported",
+                        version: 0,
+                        string_literal_count: 0,
+                        type_count: 0,
+                        method_count: 0,
+                        image_count: 0,
+                        sample_strings: Vec::new(),
+                        images: Vec::new(),
+                        methods: Vec::new(),
+                        offset,
+                        has_more: false,
+                        next_offset: None,
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let dart_aot = if kind == ArtifactKind::DartSnapshot {
+        Some(
+            match read_bounded(
+                path,
+                crate::dart_aot::MAX_DART_INSPECT_BYTES,
+                "Dart snapshot exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::dart_aot::inspect_standalone_snapshot(&bytes),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::dart_aot::DartAotReport {
+                        status: "unsupported",
+                        architecture: String::new(),
+                        vm_snapshot: None,
+                        isolate_snapshot: None,
+                        instructions_start: None,
+                        instructions_size: 0,
+                        discovered_functions: 0,
+                        functions: Vec::new(),
+                        strings: Vec::new(),
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else if matches!(kind, ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO) {
+        crate::dart_aot::probe_flutter_image(path)
+            .ok()
+            .flatten()
+            .filter(|r| r.status == "complete")
+    } else {
+        None
+    };
+    let unreal_pak = if kind == ArtifactKind::UnrealPak {
+        Some(crate::unreal::inspect_pak(
+            &mut File::open(path)?,
+            file_len,
+            offset,
+            limit,
+            None,
+        ))
+    } else {
+        None
+    };
+    let unreal_asset = if kind == ArtifactKind::UnrealAsset {
+        Some(
+            match read_bounded(
+                path,
+                crate::unreal::MAX_UASSET_BYTES as u64,
+                "Unreal .uasset exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::unreal::inspect_uasset(&bytes),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::unreal::UnrealAssetReport {
+                        status: "unsupported",
+                        ue4_version: 0,
+                        ue5_version: 0,
+                        folder_name: String::new(),
+                        total_header_size: 0,
+                        name_count: 0,
+                        import_count: 0,
+                        export_count: 0,
+                        sample_names: Vec::new(),
+                        imports: Vec::new(),
+                        exports: Vec::new(),
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let upx = if matches!(kind, ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO) {
+        crate::upx::probe_image(path)
+            .ok()
+            .flatten()
+            .filter(|r| r.status == "complete")
+    } else {
+        None
+    };
+    let spirv = if kind == ArtifactKind::Spirv {
+        Some(
+            match read_bounded(
+                path,
+                crate::spirv::MAX_SPIRV_BYTES as u64,
+                "SPIR-V/DXBC shader exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::spirv::inspect(&bytes),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::spirv::SpirvReport {
+                        status: "unsupported",
+                        kind: "spirv",
+                        version: String::new(),
+                        id_bound: 0,
+                        instruction_count: 0,
+                        entry_points: Vec::new(),
+                        dxbc_chunks: Vec::new(),
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let ebpf = if kind == ArtifactKind::Elf {
+        read_bounded(
+            path,
+            crate::ebpf::MAX_EBPF_BYTES as u64,
+            "ELF exceeds eBPF inspection limit",
+        )
+        .ok()
+        .filter(|bytes| crate::ebpf::is_elf_bpf(bytes))
+        .map(|bytes| crate::ebpf::inspect(&bytes))
+        .filter(|r| r.status == "complete")
+    } else {
+        None
+    };
     Ok(ArtifactInfo {
         path: path.display().to_string(),
         size: metadata.len(),
@@ -1295,6 +1560,16 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         .then_some(crate::pe_resources::RESOURCE_ONLY_MESSAGE),
         pe_header,
         legacy_executable,
+        lua_bytecode,
+        asar,
+        hermes,
+        il2cpp_metadata,
+        dart_aot,
+        unreal_pak,
+        unreal_asset,
+        upx,
+        spirv,
+        ebpf,
     })
 }
 
@@ -1604,6 +1879,25 @@ pub fn materialize_img4_payload(
     })
 }
 
+/// Statically unpack a UPX-compressed ELF/PE executable into the content-addressed directory.
+pub fn materialize_upx_unpacked(
+    source_path: &Path,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<(ArtifactKind, PathBuf, u64, String, crate::upx::UpxUnpackSummary)> {
+    let raw = read_bounded(
+        source_path,
+        crate::upx::MAX_UPX_BYTES as u64,
+        "UPX input exceeds limit",
+    )?;
+    let (unpacked, summary) = crate::upx::unpack_binary(&raw)?;
+    let expected = unpacked.len() as u64;
+    ensure!(expected <= max_bytes, "UPX unpacked binary exceeds limit");
+    let (final_path, size, sha256) =
+        persist_stream(&mut io::Cursor::new(&unpacked), output_dir, expected)?;
+    Ok((kind(&final_path)?, final_path, size, sha256, summary))
+}
+
 /// Read the observed file and channel numbers in an encoded CD-XA stream.
 pub fn inspect_xa_audio(path: &Path) -> Result<crate::xa_audio::Catalog> {
     Ok(crate::xa_audio::inspect(&mut io::BufReader::new(
@@ -1878,7 +2172,30 @@ pub fn materialize_entry(
         }
         if !has_zip_magic(&magic) {
             probe.seek(SeekFrom::Start(0))?;
-            match classify(&mut probe, file_len)?.1 {
+            let (classified_kind, disc_layout) = classify(&mut probe, file_len)?;
+            if classified_kind == ArtifactKind::Asar {
+                probe.seek(SeekFrom::Start(0))?;
+                return materialize_asar_member(
+                    archive_path,
+                    probe,
+                    file_len,
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
+            }
+            if classified_kind == ArtifactKind::UnrealPak {
+                probe.seek(SeekFrom::Start(0))?;
+                return materialize_unreal_pak_member(
+                    archive_path,
+                    probe,
+                    file_len,
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
+            }
+            match disc_layout {
                 Some(DiscLayout::Iso9660(layout)) => {
                     return materialize_disc_member(
                         archive_path,
@@ -1981,6 +2298,69 @@ fn materialize_pyz_member(
         max_bytes.min(pyinstaller::MAX_EXTRACTED_MEMBER_BYTES),
     )?;
     persist_pyinstaller_extracted(archive_path, index, extracted, output_dir)
+}
+
+fn materialize_asar_member(
+    archive_path: &Path,
+    mut file: File,
+    file_len: u64,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let (path, size, sha256, entry) = persist_generated(output_dir, max_bytes, |output| {
+        crate::asar::extract_entry(&mut file, file_len, &index.to_string(), max_bytes, output)
+    })?;
+    Ok(MaterializedEntry {
+        archive: archive_path.display().to_string(),
+        entry_index: index,
+        entry_name: entry.path,
+        path: path.display().to_string(),
+        size,
+        sha256,
+        kind: kind(&path)?,
+        source: None,
+        ar_member: None,
+        disc_member: None,
+        xdvdfs_member: None,
+        orbis_pkg_member: None,
+        pyinstaller_member: None,
+    })
+}
+
+fn materialize_unreal_pak_member(
+    archive_path: &Path,
+    mut file: File,
+    file_len: u64,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let (path, size, sha256, entry) = persist_generated(output_dir, max_bytes, |output| {
+        crate::unreal::extract_pak_entry(
+            &mut file,
+            file_len,
+            &index.to_string(),
+            max_bytes,
+            None,
+            output,
+        )
+    })?;
+    Ok(MaterializedEntry {
+        archive: archive_path.display().to_string(),
+        entry_index: index,
+        entry_name: entry.path,
+        path: path.display().to_string(),
+        size,
+        sha256,
+        kind: kind(&path)?,
+        source: None,
+        ar_member: None,
+        disc_member: None,
+        xdvdfs_member: None,
+        orbis_pkg_member: None,
+        pyinstaller_member: None,
+    })
 }
 
 fn materialize_pyinstaller_member(

@@ -350,3 +350,45 @@ path = "fuzz_targets/deep_zip_member.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "lua_bytecode"
+path = "fuzz_targets/lua_bytecode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "asar"
+path = "fuzz_targets/asar.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hermes"
+path = "fuzz_targets/hermes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "il2cpp_metadata"
+path = "fuzz_targets/il2cpp_metadata.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "unreal_pak"
+path = "fuzz_targets/unreal_pak.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "spirv"
+path = "fuzz_targets/spirv.rs"
+test = false
+doc = false
+bench = false

@@ -294,3 +294,16 @@ mod mips64_ir;
 pub mod libsig;
 // Text inside long string runs (batch 12, losses track).
 pub mod string_runs;
+// Group 1-3: Game engines, static unpack/deobfuscation, and specialized domains.
+pub mod asar;
+pub mod dart_aot;
+pub mod deobfuscate;
+pub mod ebpf;
+pub mod evm;
+pub mod hermes;
+pub mod il2cpp;
+pub mod legacy_x86;
+pub mod lua_bc;
+pub mod spirv;
+pub mod unreal;
+pub mod upx;

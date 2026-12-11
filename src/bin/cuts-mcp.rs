@@ -3534,6 +3534,102 @@ struct FunctionDataReferencesRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct DecompileLuaRequest {
+    /// SHA-256 of the imported Lua 5.1-5.4, LuaJIT, or Cocos `.jsc`/`.luac` file.
+    binary_id: String,
+    /// Optional proto index (defaults to full module chunk).
+    proto: Option<usize>,
+    /// Optional XXTEA key (UTF-8 or `0x`-prefixed hex) for Cocos Creator `.jsc` payloads.
+    xxtea_key: Option<String>,
+    /// Optional XXTEA signature prefix (defaults to `"XXTEA"`).
+    xxtea_sign: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileHermesRequest {
+    /// SHA-256 of the imported Hermes `.hbc` file.
+    binary_id: String,
+    /// Optional function index (defaults to entry globalCodeIndex).
+    function_index: Option<u32>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RecoverIl2cppRequest {
+    /// SHA-256 of the imported Unity IL2CPP `global-metadata.dat` file.
+    metadata_binary_id: String,
+    /// Optional SHA-256 of the native `libil2cpp.so` / `GameAssembly.dll` binary for VA recovery and annotation.
+    native_binary_id: Option<String>,
+    /// Optional method name substring or `0xVA` to decompile via Cuts Anything's native lifter.
+    method: Option<String>,
+    /// Persist recovered IL2CPP method names into the native binary's `.cuts` annotation store. Defaults to true when native_binary_id is set.
+    apply_annotations: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectDartAotRequest {
+    /// SHA-256 of the imported Flutter `libapp.so` / standalone Dart snapshot.
+    binary_id: String,
+    /// Optional Dart function name or `0xVA` to annotate and decompile.
+    decompile_target: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileUnrealAssetRequest {
+    /// SHA-256 of the imported `.uasset` (or `.pak` when `inspect_only` is true).
+    binary_id: String,
+    /// Optional `.uasset` export index (defaults to 0).
+    export_index: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackUpxRequest {
+    /// SHA-256 of the imported UPX-packed ELF or PE binary.
+    binary_id: String,
+    /// Skip writing an unpacked child snapshot into the store and return only header metadata.
+    inspect_only: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DeobfuscateFunctionRequest {
+    /// SHA-256 of the imported native binary.
+    binary_id: String,
+    /// Target function virtual address in hex (`0x...`), `"entry"`, or exact symbol name.
+    function: String,
+    /// Emulate `.init_array` constructors in Cuts Anything's sandboxed emulator to decrypt obfuscated global strings. Defaults to true.
+    emulate_init: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileSpirvRequest {
+    /// SHA-256 of the imported SPIR-V (`.spv`) or DXBC shader file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileEvmRequest {
+    /// SHA-256 of the imported raw or hex-encoded Ethereum EVM contract bytecode.
+    binary_id: String,
+    /// Optional 4-byte selector (`0xa9059cbb`) or signature filter.
+    selector: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileEbpfRequest {
+    /// SHA-256 of the imported `EM_BPF` ELF object or raw eBPF bytecode.
+    binary_id: String,
+    /// Optional ELF section filter.
+    section: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileLegacyRequest {
+    /// SHA-256 of the imported 16-bit NE or 16/32-bit LE/LX executable.
+    binary_id: String,
+    /// Optional exported function name or hex address filter.
+    selector: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct NativeBytesRequest {
     binary_id: String,
     /// Preferred file-backed virtual address in hexadecimal.
@@ -4709,9 +4805,26 @@ impl Cuts {
                     available
                         .iter()
                         .filter(|tool| {
-                            ["cil", "dex", "jvm", "pyc", "wasm"]
-                                .iter()
-                                .any(|kind| tool.split('_').any(|part| part == *kind))
+                            [
+                                "cil",
+                                "dex",
+                                "jvm",
+                                "pyc",
+                                "wasm",
+                                "lua",
+                                "hermes",
+                                "il2cpp",
+                                "dart",
+                                "unreal",
+                                "upx",
+                                "deobfuscate",
+                                "spirv",
+                                "evm",
+                                "ebpf",
+                                "legacy",
+                            ]
+                            .iter()
+                            .any(|kind| tool.split('_').any(|part| part == *kind))
                         })
                         .cloned(),
                 );
@@ -5949,6 +6062,28 @@ impl Cuts {
                         (_, Some("unsupported")) => "unsupported",
                         _ => "failed",
                     }
+                }
+                artifact::ArtifactKind::LuaBytecode | artifact::ArtifactKind::LuaJit => {
+                    info.lua_bytecode.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::Asar => info.asar.as_ref().map_or("failed", |r| r.status),
+                artifact::ArtifactKind::Hermes => {
+                    info.hermes.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::Il2CppMetadata => {
+                    info.il2cpp_metadata.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::DartSnapshot => {
+                    info.dart_aot.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::UnrealPak => {
+                    info.unreal_pak.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::UnrealAsset => {
+                    info.unreal_asset.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::Spirv => {
+                    info.spirv.as_ref().map_or("failed", |r| r.status)
                 }
                 _ => "complete",
             };
@@ -13569,6 +13704,415 @@ impl Cuts {
             None,
             move |session| cuts::libsig::matches(session, &listing, full),
         )
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect and decompile Lua 5.1-5.4, LuaJIT 2.0/2.1, or Cocos Creator .jsc/.luac bytecode into structured Lua source."
+    )]
+    async fn decompile_lua_bytecode(
+        &self,
+        Parameters(request): Parameters<DecompileLuaRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let parse_opt = |s: Option<String>| -> Result<Option<Vec<u8>>> {
+                s.map(|raw| {
+                    if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
+                        ensure!(hex.len() % 2 == 0, "hex key must have even length");
+                        let mut out = Vec::with_capacity(hex.len() / 2);
+                        for ch in hex.as_bytes().chunks_exact(2) {
+                            out.push(u8::from_str_radix(std::str::from_utf8(ch)?, 16)?);
+                        }
+                        Ok(out)
+                    } else {
+                        Ok(raw.into_bytes())
+                    }
+                })
+                .transpose()
+            };
+            let opts = cuts::lua_bc::LuaOptions {
+                xxtea_key: parse_opt(request.xxtea_key)?,
+                xxtea_sign: parse_opt(request.xxtea_sign)?,
+            };
+            let dec = cuts::lua_bc::decompile(&bytes, request.proto, &opts)?;
+            Ok(serde_json::to_value(dec)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect and decompile React Native Hermes .hbc bytecode into structured JavaScript."
+    )]
+    async fn decompile_hermes_bytecode(
+        &self,
+        Parameters(request): Parameters<DecompileHermesRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let dec = cuts::hermes::decompile(&bytes, request.function_index)?;
+            Ok(serde_json::to_value(dec)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect Unity IL2CPP global-metadata.dat, recover method VAs from libil2cpp.so/GameAssembly.dll, persist annotations, and optionally decompile a named or hex-addressed IL2CPP method."
+    )]
+    async fn recover_il2cpp_metadata(
+        &self,
+        Parameters(request): Parameters<RecoverIl2cppRequest>,
+    ) -> CallToolResult {
+        let meta_id = match normalize_id(&request.metadata_binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let native_id = match request.native_binary_id.map(|s| normalize_id(&s)).transpose() {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(meta_id), move |state, meta_path| {
+            let meta_path = meta_path.context("missing verified IL2CPP metadata snapshot")?;
+            let meta_bytes = std::fs::read(&meta_path)?;
+            if let Some(ref bin_id) = native_id {
+                let bin_path = store::open_snapshot(&state.store, bin_id)?;
+                if let Some(ref method) = request.method {
+                    return cuts::il2cpp::decompile_method(&state.store, &bin_path, &meta_path, method);
+                }
+                let parsed = cuts::il2cpp::recover_method_addresses(&bin_path, &meta_bytes)?;
+                let applied = if request.apply_annotations.unwrap_or(true) {
+                    cuts::il2cpp::apply_to_store(&state.store, bin_id, &parsed)?
+                } else {
+                    0
+                };
+                let resolved_count = parsed.methods.iter().filter(|m| m.va.is_some()).count();
+                let methods: Vec<cuts::il2cpp::Il2CppMethodInfo> = parsed
+                    .methods
+                    .iter()
+                    .take(64)
+                    .map(|m| cuts::il2cpp::Il2CppMethodInfo {
+                        index: m.index,
+                        image: m.image_name.clone(),
+                        namespace: m.namespace.clone(),
+                        declaring_type: m.declaring_type.clone(),
+                        name: m.name.clone(),
+                        full_name: m.display_name(),
+                        token: m.token,
+                        parameter_count: m.param_names.len() as u16,
+                        parameters: m.param_names.clone(),
+                        va: m.va.map(|v| format!("0x{v:x}")),
+                    })
+                    .collect();
+                let report = cuts::il2cpp::Il2CppRecoveryReport {
+                    status: "complete",
+                    metadata_version: parsed.version,
+                    total_methods: parsed.methods.len(),
+                    resolved_methods: resolved_count,
+                    matched_modules: parsed.images.len(),
+                    applied_annotations: applied,
+                    methods,
+                    message: None,
+                };
+                return Ok(serde_json::to_value(report)?);
+            }
+            let report = cuts::il2cpp::inspect_metadata(&meta_bytes, 0, 64);
+            Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect Flutter/Dart AOT snapshots (kDartVmSnapshot/kDartIsolateSnapshot) or libapp.so and optionally decompile a discovered Dart function."
+    )]
+    async fn inspect_dart_aot(
+        &self,
+        Parameters(request): Parameters<InspectDartAotRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            if let Some(ref target) = request.decompile_target {
+                return cuts::dart_aot::decompile_dart_function(&state.store, &path, target);
+            }
+            let rep = if let Some(r) = cuts::dart_aot::probe_flutter_image(&path)? {
+                r
+            } else {
+                cuts::dart_aot::inspect_standalone_snapshot(&std::fs::read(&path)?)
+            };
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect Unreal .pak/.uasset files or decompile Kismet Blueprint VM bytecode in a .uasset export into C#-style code."
+    )]
+    async fn decompile_unreal_asset(
+        &self,
+        Parameters(request): Parameters<DecompileUnrealAssetRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let dec = cuts::unreal::decompile_uasset_export(&bytes, request.export_index)?;
+            Ok(serde_json::to_value(dec)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Statically unpack a UPX-compressed ELF or PE executable (NRV2B/2D/2E/LZMA + CT unfilter) and import the unpacked binary_id into the store."
+    )]
+    async fn unpack_upx_binary(
+        &self,
+        Parameters(request): Parameters<UnpackUpxRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id.clone()), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            if request.inspect_only.unwrap_or(false) {
+                let rep = cuts::upx::probe_image(&path)?
+                    .context("input does not contain a UPX signature")?;
+                return Ok(serde_json::to_value(rep)?);
+            }
+            let staging = store::Materialization::new(&state.store)?;
+            let (child_kind, _final_path, size, sha256, summary) =
+                artifact::materialize_upx_unpacked(
+                    &path,
+                    staging.directory(),
+                    state.max_input_bytes,
+                )?;
+            let child = store::adopt_materialized(staging, &sha256, size)?;
+            state.remember_snapshot(&child.binary_id, child.path);
+            Ok(json!({
+                "status": "complete",
+                "parent_binary_id": id,
+                "binary_id": child.binary_id,
+                "kind": child_kind,
+                "size": child.size,
+                "container": summary.container,
+                "method": summary.method,
+                "block_count": summary.block_count,
+                "unpacked_size": summary.unpacked_size,
+                "adler_verified": summary.adler_verified,
+            }))
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "De-obfuscate OLLVM/Hikari control-flow flattening (CFF), simplify Mixed Boolean-Arithmetic (MBA) expressions, and optionally emulate .init_array to decrypt obfuscated strings."
+    )]
+    async fn deobfuscate_function(
+        &self,
+        Parameters(request): Parameters<DeobfuscateFunctionRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let va = if let Some(hex) = request
+                .function
+                .strip_prefix("0x")
+                .or_else(|| request.function.strip_prefix("0X"))
+            {
+                u64::from_str_radix(hex, 16)?
+            } else {
+                let img = cuts::image::Image::open(&path)?;
+                if request.function.eq_ignore_ascii_case("entry") {
+                    img.info.entry.context("image has no entry point")?
+                } else {
+                    let raw = std::fs::read(&path)?;
+                    let obj = object::File::parse(&*raw)?;
+                    use object::{Object, ObjectSymbol};
+                    obj.symbols()
+                        .chain(obj.dynamic_symbols())
+                        .find_map(|sym| {
+                            let nm = sym.name().ok()?;
+                            let trimmed = nm.strip_prefix('_').unwrap_or(nm);
+                            ((nm == request.function || trimmed == request.function)
+                                && sym.address() != 0)
+                                .then(|| sym.address())
+                        })
+                        .with_context(|| format!("function '{}' not found", request.function))?
+                }
+            };
+            let rep = cuts::deobfuscate::deobfuscate_function(
+                &state.store,
+                &path,
+                va,
+                request.emulate_init.unwrap_or(true),
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Decompile binary SPIR-V or Direct3D DXBC SM4/SM5 shader bytecode into readable GLSL 450 source."
+    )]
+    async fn decompile_spirv_shader(
+        &self,
+        Parameters(request): Parameters<DecompileSpirvRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let dec = cuts::spirv::decompile(&bytes)?;
+            Ok(serde_json::to_value(dec)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Decompile Ethereum EVM smart contract bytecode (raw or hex) into readable Solidity-like functions, require checks, and storage mappings."
+    )]
+    async fn decompile_evm_contract(
+        &self,
+        Parameters(request): Parameters<DecompileEvmRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let dec = cuts::evm::decompile(&bytes, request.selector.as_deref())?;
+            Ok(serde_json::to_value(dec)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Decompile Linux eBPF / Solana sBPF bytecode into typed C with kernel helper resolution."
+    )]
+    async fn decompile_ebpf_program(
+        &self,
+        Parameters(request): Parameters<DecompileEbpfRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let dec = cuts::ebpf::decompile(&bytes, request.section.as_deref())?;
+            Ok(serde_json::to_value(dec)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Decompile classic 16-bit NE (Windows 3.x) or 16/32-bit LE/LX executables with Win16 import ordinal recovery into C pseudocode."
+    )]
+    async fn decompile_legacy_executable(
+        &self,
+        Parameters(request): Parameters<DecompileLegacyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = std::fs::read(&path)?;
+            let dec = cuts::legacy_x86::decompile_bytes(&bytes, request.selector.as_deref())?;
+            Ok(serde_json::to_value(dec)?)
+        })
         .await
     }
 }

@@ -2299,6 +2299,142 @@ enum Command {
         #[command(flatten)]
         args: cuts::libsig::cli::MatchesArgs,
     },
+    /// Inspect or decompile Lua 5.1-5.4 / LuaJIT / Cocos `.jsc`/`.luac` bytecode.
+    LuaDump {
+        path: PathBuf,
+        #[arg(long)]
+        proto: Option<usize>,
+        #[arg(long)]
+        xxtea_key: Option<String>,
+        #[arg(long)]
+        xxtea_sign: Option<String>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or decompile React Native Hermes `.hbc` bytecode into JavaScript.
+    HermesDump {
+        path: PathBuf,
+        #[arg(long)]
+        function: Option<u32>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect Unity IL2CPP `global-metadata.dat` and optionally recover native method VAs.
+    Il2cppInspect {
+        metadata: PathBuf,
+        #[arg(long)]
+        binary: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 64)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile a Unity IL2CPP method from `libil2cpp.so` / `GameAssembly.dll` using `global-metadata.dat`.
+    Il2cppDecompile {
+        binary: PathBuf,
+        #[arg(long)]
+        metadata: PathBuf,
+        #[arg(long)]
+        method: String,
+        #[arg(long)]
+        apply_annotations: bool,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect Flutter/Dart AOT snapshot or `libapp.so` and optionally decompile a Dart function.
+    DartInspect {
+        path: PathBuf,
+        #[arg(long)]
+        decompile: Option<String>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect/extract an Unreal Engine `.pak` or decompile an `.uasset` Kismet Blueprint VM export.
+    UnrealDump {
+        path: PathBuf,
+        #[arg(long)]
+        export: Option<usize>,
+        #[arg(long)]
+        extract: Option<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        aes_key: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 64)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Statically detect or unpack a UPX-compressed ELF/PE executable (NRV2B/2D/2E/LZMA + CT).
+    UpxUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// De-obfuscate OLLVM/Hikari control-flow flattening, MBA math, and `.init_array` encrypted strings.
+    Deobfuscate {
+        path: PathBuf,
+        #[arg(long)]
+        function: String,
+        #[arg(long)]
+        emulate_init: bool,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or decompile SPIR-V / DXBC GPU shaders to GLSL 450.
+    SpirvDump {
+        path: PathBuf,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or decompile Ethereum EVM bytecode into Solidity-like source.
+    EvmDump {
+        path: PathBuf,
+        #[arg(long)]
+        function: Option<String>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or decompile Linux eBPF / Solana sBPF bytecode into typed C.
+    EbpfDump {
+        path: PathBuf,
+        #[arg(long)]
+        section: Option<String>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile classic 16-bit NE (Windows 3.x) or 16/32-bit LE/LX executables into C.
+    LegacyDump {
+        path: PathBuf,
+        #[arg(long)]
+        function: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn parse_address(s: &str) -> Result<u64, String> {
@@ -4907,6 +5043,109 @@ fn run(command: Command) -> Result<()> {
         Command::LibsigMatches { target, args } => {
             target.run(|session| cuts::libsig::cli::matches(session, &args))?
         }
+        Command::LuaDump {
+            path,
+            proto,
+            xxtea_key,
+            xxtea_sign,
+            inspect_only,
+            json,
+        } => run_lua_dump(
+            &path,
+            proto,
+            xxtea_key.as_deref(),
+            xxtea_sign.as_deref(),
+            inspect_only,
+            json,
+        )?,
+        Command::HermesDump {
+            path,
+            function,
+            inspect_only,
+            json,
+        } => run_hermes_dump(&path, function, inspect_only, json)?,
+        Command::Il2cppInspect {
+            metadata,
+            binary,
+            offset,
+            limit,
+            json,
+        } => run_il2cpp_inspect(&metadata, binary.as_deref(), offset, limit, json)?,
+        Command::Il2cppDecompile {
+            binary,
+            metadata,
+            method,
+            apply_annotations,
+            store,
+            json,
+        } => run_il2cpp_decompile(
+            &binary,
+            &metadata,
+            &method,
+            apply_annotations,
+            &store,
+            json,
+        )?,
+        Command::DartInspect {
+            path,
+            decompile,
+            store,
+            json,
+        } => run_dart_inspect(&path, decompile.as_deref(), &store, json)?,
+        Command::UnrealDump {
+            path,
+            export,
+            extract,
+            output,
+            aes_key,
+            offset,
+            limit,
+            json,
+        } => run_unreal_dump(
+            &path,
+            export,
+            extract.as_deref(),
+            output.as_deref(),
+            aes_key.as_deref(),
+            offset,
+            limit,
+            json,
+        )?,
+        Command::UpxUnpack {
+            path,
+            output,
+            inspect_only,
+            json,
+        } => run_upx_unpack(&path, output.as_deref(), inspect_only, json)?,
+        Command::Deobfuscate {
+            path,
+            function,
+            emulate_init,
+            store,
+            json,
+        } => run_deobfuscate(&path, &function, emulate_init, &store, json)?,
+        Command::SpirvDump {
+            path,
+            inspect_only,
+            json,
+        } => run_spirv_dump(&path, inspect_only, json)?,
+        Command::EvmDump {
+            path,
+            function,
+            inspect_only,
+            json,
+        } => run_evm_dump(&path, function.as_deref(), inspect_only, json)?,
+        Command::EbpfDump {
+            path,
+            section,
+            inspect_only,
+            json,
+        } => run_ebpf_dump(&path, section.as_deref(), inspect_only, json)?,
+        Command::LegacyDump {
+            path,
+            function,
+            json,
+        } => run_legacy_dump(&path, function.as_deref(), json)?,
     }
     Ok(())
 }
@@ -5604,6 +5843,496 @@ fn run_pyc_dump(
             "modules": output_modules,
         });
         println!("{}", serde_json::to_string(&report)?);
+    }
+    Ok(())
+}
+
+fn parse_cli_key_bytes(raw: &str) -> Result<Vec<u8>> {
+    if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
+        anyhow::ensure!(hex.len() % 2 == 0, "hex key must have an even number of digits");
+        let mut out = Vec::with_capacity(hex.len() / 2);
+        for chunk in hex.as_bytes().chunks_exact(2) {
+            let s = std::str::from_utf8(chunk)?;
+            out.push(u8::from_str_radix(s, 16)?);
+        }
+        return Ok(out);
+    }
+    Ok(raw.as_bytes().to_vec())
+}
+
+fn parse_aes256_key(raw: &str) -> Result<[u8; 32]> {
+    let bytes = parse_cli_key_bytes(raw)?;
+    let arr: [u8; 32] = bytes
+        .try_into()
+        .map_err(|v: Vec<u8>| anyhow::anyhow!("AES-256 key must be 32 bytes (got {})", v.len()))?;
+    Ok(arr)
+}
+
+fn resolve_cli_function_va(path: &Path, func: &str) -> Result<u64> {
+    if let Some(hex) = func.strip_prefix("0x").or_else(|| func.strip_prefix("0X")) {
+        return Ok(u64::from_str_radix(hex, 16)?);
+    }
+    let img = cuts::image::Image::open(path)?;
+    if func.eq_ignore_ascii_case("entry") {
+        if let Some(entry) = img.info.entry {
+            return Ok(entry);
+        }
+    }
+    let raw = std::fs::read(path)?;
+    if let Ok(obj) = object::File::parse(&*raw) {
+        use object::{Object, ObjectSymbol};
+        for sym in obj.symbols().chain(obj.dynamic_symbols()) {
+            if let Ok(name) = sym.name() {
+                let trimmed = name.strip_prefix('_').unwrap_or(name);
+                if (name == func || trimmed == func) && sym.address() != 0 {
+                    return Ok(sym.address());
+                }
+            }
+        }
+    }
+    anyhow::bail!("function '{func}' not found in {}", path.display());
+}
+
+fn print_pseudocode_lines(val: &serde_json::Value) {
+    if let Some(code) = val.get("pseudocode").and_then(|v| v.as_str()) {
+        print!("{code}");
+        if !code.ends_with('\n') {
+            println!();
+        }
+        return;
+    }
+    let arr = val
+        .get("lines")
+        .or_else(|| val.get("pseudocode").and_then(|p| p.get("lines")))
+        .and_then(|v| v.as_array());
+    if let Some(lines) = arr {
+        for l in lines {
+            if let Some(t) = l.as_str().or_else(|| l.get("text").and_then(|v| v.as_str())) {
+                println!("{t}");
+            }
+        }
+    } else {
+        println!("{}", serde_json::to_string_pretty(val).unwrap_or_default());
+    }
+}
+
+fn run_lua_dump(
+    path: &Path,
+    proto: Option<usize>,
+    xxtea_key: Option<&str>,
+    xxtea_sign: Option<&str>,
+    inspect_only: bool,
+    json: bool,
+) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    let opts = cuts::lua_bc::LuaOptions {
+        xxtea_key: xxtea_key.map(parse_cli_key_bytes).transpose()?,
+        xxtea_sign: xxtea_sign.map(parse_cli_key_bytes).transpose()?,
+    };
+    if inspect_only {
+        let rep = cuts::lua_bc::inspect(&bytes, &opts);
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+        return Ok(());
+    }
+    let dec = cuts::lua_bc::decompile(&bytes, proto, &opts)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.source);
+    }
+    Ok(())
+}
+
+fn run_hermes_dump(
+    path: &Path,
+    function: Option<u32>,
+    inspect_only: bool,
+    json: bool,
+) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    if inspect_only {
+        let rep = cuts::hermes::inspect(&bytes, 0, 128);
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+        return Ok(());
+    }
+    let dec = cuts::hermes::decompile(&bytes, function)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.javascript);
+    }
+    Ok(())
+}
+
+fn run_il2cpp_inspect(
+    metadata: &Path,
+    binary: Option<&Path>,
+    offset: usize,
+    limit: usize,
+    json: bool,
+) -> Result<()> {
+    let meta_bytes = std::fs::read(metadata)?;
+    if let Some(bin_path) = binary {
+        let parsed = cuts::il2cpp::recover_method_addresses(bin_path, &meta_bytes)?;
+        let resolved: Vec<cuts::il2cpp::Il2CppMethodInfo> = parsed
+            .methods
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .map(|m| cuts::il2cpp::Il2CppMethodInfo {
+                index: m.index,
+                image: m.image_name.clone(),
+                namespace: m.namespace.clone(),
+                declaring_type: m.declaring_type.clone(),
+                name: m.name.clone(),
+                full_name: m.display_name(),
+                token: m.token,
+                parameter_count: m.param_names.len() as u16,
+                parameters: m.param_names.clone(),
+                va: m.va.map(|v| format!("0x{v:x}")),
+            })
+            .collect();
+        let resolved_count = parsed.methods.iter().filter(|m| m.va.is_some()).count();
+        let report = cuts::il2cpp::Il2CppRecoveryReport {
+            status: "complete",
+            metadata_version: parsed.version,
+            total_methods: parsed.methods.len(),
+            resolved_methods: resolved_count,
+            matched_modules: parsed.images.len(),
+            applied_annotations: 0,
+            methods: resolved,
+            message: None,
+        };
+        if json {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        } else {
+            println!(
+                "IL2CPP v{}: {}/{} methods recovered across {} assemblies",
+                report.metadata_version,
+                report.resolved_methods,
+                report.total_methods,
+                report.matched_modules
+            );
+            for m in &report.methods {
+                println!(
+                    "  {}  {} ({})",
+                    m.va.as_deref().unwrap_or("unresolved"),
+                    m.full_name,
+                    m.parameters.join(", ")
+                );
+            }
+        }
+    } else {
+        let rep = cuts::il2cpp::inspect_metadata(&meta_bytes, offset, limit);
+        if json {
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        } else {
+            println!(
+                "IL2CPP metadata v{}: {} images, {} types, {} methods, {} strings",
+                rep.version,
+                rep.image_count,
+                rep.type_count,
+                rep.method_count,
+                rep.string_literal_count
+            );
+            for m in &rep.methods {
+                println!("  [{}] {} ({})", m.index, m.full_name, m.parameters.join(", "));
+            }
+        }
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+    }
+    Ok(())
+}
+
+fn run_il2cpp_decompile(
+    binary: &Path,
+    metadata: &Path,
+    method: &str,
+    _apply_annotations: bool,
+    store: &Path,
+    json: bool,
+) -> Result<()> {
+    let val = cuts::il2cpp::decompile_method(store, binary, metadata, method)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&val)?);
+    } else {
+        if let Some(meta) = val.get("il2cpp") {
+            println!(
+                "// IL2CPP {} [{} @ {}]",
+                meta.get("full_name").and_then(|v| v.as_str()).unwrap_or(method),
+                meta.get("image").and_then(|v| v.as_str()).unwrap_or(""),
+                meta.get("va").and_then(|v| v.as_str()).unwrap_or("")
+            );
+        }
+        print_pseudocode_lines(&val);
+    }
+    Ok(())
+}
+
+fn run_dart_inspect(
+    path: &Path,
+    decompile: Option<&str>,
+    store: &Path,
+    json: bool,
+) -> Result<()> {
+    if let Some(target) = decompile {
+        let val = cuts::dart_aot::decompile_dart_function(store, path, target)?;
+        if json {
+            println!("{}", serde_json::to_string_pretty(&val)?);
+        } else {
+            print_pseudocode_lines(&val);
+        }
+        return Ok(());
+    }
+    let rep = if let Some(found) = cuts::dart_aot::probe_flutter_image(path)? {
+        found
+    } else {
+        let bytes = std::fs::read(path)?;
+        cuts::dart_aot::inspect_standalone_snapshot(&bytes)
+    };
+    if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        println!(
+            "Dart AOT ({}): {} discovered functions, {} strings",
+            rep.architecture,
+            rep.discovered_functions,
+            rep.strings.len()
+        );
+        for f in &rep.functions {
+            println!("  {}  {}", f.address, f.name);
+        }
+    }
+    if rep.status != "complete" {
+        anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_unreal_dump(
+    path: &Path,
+    export: Option<usize>,
+    extract: Option<&str>,
+    output: Option<&Path>,
+    aes_key: Option<&str>,
+    offset: usize,
+    limit: usize,
+    json: bool,
+) -> Result<()> {
+    let aes = aes_key.map(parse_aes256_key).transpose()?;
+    let mut file = std::fs::File::open(path)?;
+    let file_len = file.metadata()?.len();
+    if cuts::unreal::probe_pak(&mut file, file_len)? {
+        if let Some(sel) = extract {
+            let mut buf = Vec::new();
+            let entry = cuts::unreal::extract_pak_entry(
+                &mut file,
+                file_len,
+                sel,
+                crate::store::default_max_input_bytes(),
+                aes.as_ref(),
+                &mut buf,
+            )?;
+            let out_path = output
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(Path::new(&entry.path).file_name().unwrap_or_default()));
+            std::fs::write(&out_path, &buf)?;
+            let summary = serde_json::json!({
+                "status": "complete",
+                "extracted": entry.path,
+                "size": buf.len(),
+                "output": out_path,
+            });
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+            return Ok(());
+        }
+        let rep = cuts::unreal::inspect_pak(&mut file, file_len, offset, limit, aes.as_ref());
+        if json {
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        } else {
+            println!(
+                "Unreal .pak v{} ({} entries, mount='{}'):",
+                rep.version, rep.total_entries, rep.mount_point
+            );
+            for e in &rep.entries {
+                println!(
+                    "  [{}] {} ({}B, {})",
+                    e.index, e.path, e.uncompressed_size, e.compression
+                );
+            }
+        }
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+        return Ok(());
+    }
+
+    let bytes = std::fs::read(path)?;
+    let dec = cuts::unreal::decompile_uasset_export(&bytes, export)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.code);
+    }
+    Ok(())
+}
+
+fn run_upx_unpack(
+    path: &Path,
+    output: Option<&Path>,
+    inspect_only: bool,
+    json: bool,
+) -> Result<()> {
+    if inspect_only {
+        let rep = cuts::upx::probe_image(path)?
+            .ok_or_else(|| anyhow::anyhow!("{} does not contain a UPX signature", path.display()))?;
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        return Ok(());
+    }
+    let raw = std::fs::read(path)?;
+    let (unpacked, summary) = cuts::upx::unpack_binary(&raw)?;
+    let out_path = output.map(PathBuf::from).unwrap_or_else(|| {
+        let mut s = path.as_os_str().to_os_string();
+        s.push(".unpacked");
+        PathBuf::from(s)
+    });
+    std::fs::write(&out_path, &unpacked)?;
+    if json {
+        let val = serde_json::json!({
+            "status": "complete",
+            "container": summary.container,
+            "method": summary.method,
+            "block_count": summary.block_count,
+            "unpacked_size": summary.unpacked_size,
+            "adler_verified": summary.adler_verified,
+            "output": out_path,
+        });
+        println!("{}", serde_json::to_string_pretty(&val)?);
+    } else {
+        println!(
+            "Unpacked {} ({}, method={}, blocks={}, adler_verified={}) -> {}",
+            path.display(),
+            summary.container,
+            summary.method,
+            summary.block_count,
+            summary.adler_verified,
+            out_path.display()
+        );
+    }
+    Ok(())
+}
+
+fn run_deobfuscate(
+    path: &Path,
+    function: &str,
+    emulate_init: bool,
+    store: &Path,
+    json: bool,
+) -> Result<()> {
+    let va = resolve_cli_function_va(path, function)?;
+    let rep = cuts::deobfuscate::deobfuscate_function(store, path, va, emulate_init)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        println!(
+            "// Deobfuscated {} (CFF unflattened={}, states={}, MBA simplified={}, strings decrypted={})",
+            rep.function,
+            rep.cff_unflattened,
+            rep.recovered_states,
+            rep.mba_expressions_simplified,
+            rep.decrypted_strings.len()
+        );
+        for ds in &rep.decrypted_strings {
+            println!("//   {} -> \"{}\" (from {})", ds.address, ds.value, ds.init_function);
+        }
+        print!("{}", rep.clean_c);
+    }
+    Ok(())
+}
+
+fn run_spirv_dump(path: &Path, inspect_only: bool, json: bool) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    if inspect_only {
+        let rep = cuts::spirv::inspect(&bytes);
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+        return Ok(());
+    }
+    let dec = cuts::spirv::decompile(&bytes)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.glsl);
+    }
+    Ok(())
+}
+
+fn run_evm_dump(
+    path: &Path,
+    function: Option<&str>,
+    inspect_only: bool,
+    json: bool,
+) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    if inspect_only {
+        let rep = cuts::evm::inspect(&bytes);
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+        return Ok(());
+    }
+    let dec = cuts::evm::decompile(&bytes, function)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.solidity);
+    }
+    Ok(())
+}
+
+fn run_ebpf_dump(
+    path: &Path,
+    section: Option<&str>,
+    inspect_only: bool,
+    json: bool,
+) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    if inspect_only {
+        let rep = cuts::ebpf::inspect(&bytes);
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        if rep.status != "complete" {
+            anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+        }
+        return Ok(());
+    }
+    let dec = cuts::ebpf::decompile(&bytes, section)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.c_code);
+    }
+    Ok(())
+}
+
+fn run_legacy_dump(path: &Path, function: Option<&str>, json: bool) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    let dec = cuts::legacy_x86::decompile_bytes(&bytes, function)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&dec)?);
+    } else {
+        print!("{}", dec.c_code);
     }
     Ok(())
 }
