@@ -1,0 +1,356 @@
+binary: elf-a64-gofmt
+function: 0x115570
+borer listing: {'address': '0x115570', 'size': 240, 'blocks': 16, 'instrs': 60, 'callers': 3, 'callees': 3, 'src': 'sym', 'name': 'compress/flate.(*compressor).writeBlock'}
+zword: status=partial instructions=60 lines=286
+
+============================== zword ==============================
+function sub_115570() {
+    d0 = live_in(Register { root: "sp" });
+    d1 = live_in(Register { root: "x0" });
+    d2 = live_in(Register { root: "x1" });
+    d3 = live_in(Register { root: "x10" });
+    d4 = live_in(Register { root: "x11" });
+    d5 = live_in(Register { root: "x16" });
+    d6 = live_in(Register { root: "x2" });
+    d7 = live_in(Register { root: "x27" });
+    d8 = live_in(Register { root: "x28" });
+    d9 = live_in(Register { root: "x29" });
+    d10 = live_in(Register { root: "x3" });
+    d11 = live_in(Register { root: "x30" });
+    d12 = live_in(Register { root: "x4" });
+    d13 = live_in(Register { root: "x5" });
+    d14 = live_in(Register { root: "x6" });
+    d15 = live_in(Register { root: "x7" });
+    d16 = live_in(Register { root: "x8" });
+    d17 = live_in(Register { root: "x9" });
+    d18 = live_in(Nzcv);
+    d19 = live_in(Memory);
+    goto L_115570;
+L_115570:
+    d20 = phi(entry: d0, L_11563c: d66);
+    d21 = phi(entry: d1, L_11563c: d86);
+    d22 = phi(entry: d2, L_11563c: d87);
+    d23 = phi(entry: d3, L_11563c: d69);
+    d24 = phi(entry: d4, L_11563c: d70);
+    d25 = phi(entry: d5, L_11563c: d71);
+    d26 = phi(entry: d6, L_11563c: d88);
+    d27 = phi(entry: d7, L_11563c: d73);
+    d28 = phi(entry: d8, L_11563c: d74);
+    d29 = phi(entry: d9, L_11563c: d75);
+    d30 = phi(entry: d10, L_11563c: d89);
+    d31 = phi(entry: d11, L_11563c: d77);
+    d32 = phi(entry: d12, L_11563c: d78);
+    d33 = phi(entry: d13, L_11563c: d79);
+    d34 = phi(entry: d14, L_11563c: d80);
+    d35 = phi(entry: d15, L_11563c: d81);
+    d36 = phi(entry: d16, L_11563c: d82);
+    d37 = phi(entry: d17, L_11563c: d83);
+    d38 = phi(entry: d18, L_11563c: d84);
+    d39 = phi(entry: d19, L_11563c: d85);
+    d40 = load64(d39, wrap64(d28 + 16));
+    d41 = aarch64_sub_nzcv(64, Subtract, d20, d40);
+    if (aarch64_condition(9, d41)) goto L_11563c;
+    goto L_11557c;
+L_11557c:
+    d90 = store64(d39, wrap64(d20 + -80), d31);
+    d91 = u64(wrap64(d20 + -80));
+    d92 = store64(d90, wrap64(d91 + -8), d29);
+    d93 = u64(d91 - u64(0x8));
+    d94 = aarch64_sub_nzcv(32, Subtract, extract_bits(d26, 0, 32), u32(0x0));
+    if (aarch64_condition(12, d94)) goto L_115594;
+    goto L_115590;
+L_115590:
+    if (bit(extract_bits(d30, 0, 32), 0) == 0) goto L_11561c;
+    goto L_115594;
+L_115594:
+    d95 = phi(L_11557c: d91, L_115590: d91);
+    d96 = phi(L_11557c: d21, L_115590: d21);
+    d97 = phi(L_11557c: d22, L_115590: d22);
+    d98 = phi(L_11557c: d23, L_115590: d23);
+    d99 = phi(L_11557c: d24, L_115590: d24);
+    d100 = phi(L_11557c: d40, L_115590: d40);
+    d101 = phi(L_11557c: d26, L_115590: d26);
+    d102 = phi(L_11557c: d27, L_115590: d27);
+    d103 = phi(L_11557c: d28, L_115590: d28);
+    d104 = phi(L_11557c: d93, L_115590: d93);
+    d105 = phi(L_11557c: d30, L_115590: d30);
+    d106 = phi(L_11557c: d31, L_115590: d31);
+    d107 = phi(L_11557c: d32, L_115590: d32);
+    d108 = phi(L_11557c: d33, L_115590: d33);
+    d109 = phi(L_11557c: d34, L_115590: d34);
+    d110 = phi(L_11557c: d35, L_115590: d35);
+    d111 = phi(L_11557c: d36, L_115590: d36);
+    d112 = phi(L_11557c: d37, L_115590: d37);
+    d113 = phi(L_11557c: d94, L_115590: d94);
+    d114 = phi(L_11557c: d92, L_115590: d92);
+    d115 = sext64(load32(d114, wrap64(d96 + 84)));
+    d116 = aarch64_sub_nzcv(32, Subtract, extract_bits(d101, 0, 32), extract_bits(d115, 0, 32));
+    if (aarch64_condition(11, d116)) goto L_1155d4;
+    goto L_1155a0;
+L_1155a0:
+    d120 = load64(d114, wrap64(d96 + 72));
+    d121 = asr(64, shl(64, d101, u64(0x20)), u64(0x20));
+    d122 = aarch64_sub_nzcv(64, Subtract, d121, d120);
+    if (aarch64_condition(8, d122)) goto L_115634;
+    goto L_1155b0;
+L_1155b0:
+    d220 = aarch64_sub_nzcv(64, Subtract, d115, d121);
+    if (aarch64_condition(8, d220)) goto L_115630;
+    goto L_1155b8;
+L_1155b8:
+    d241 = load64(d114, wrap64(d96 + 56));
+    d242 = u64(d115 - d120);
+    d243 = u64(d115 & asr(64, d242, u64(0x3f)));
+    d244 = u64(d121 - d115);
+    d245 = u64(d120 - d115);
+    d246 = u64(d241 + d243);
+    goto L_1155e0;
+L_1155d4:
+    d117 = u64(u64(0x0) | u64(0x0));
+    d118 = u64(u64(0x0) | u64(0x0));
+    d119 = u64(u64(0x0) | u64(0x0));
+    goto L_1155e0;
+L_1155e0:
+    d128 = phi(L_1155b8: d95, L_1155d4: d95);
+    d129 = phi(L_1155b8: d96, L_1155d4: d96);
+    d130 = phi(L_1155b8: d97, L_1155d4: d97);
+    d131 = phi(L_1155b8: d241, L_1155d4: d98);
+    d132 = phi(L_1155b8: d243, L_1155d4: d99);
+    d133 = phi(L_1155b8: d100, L_1155d4: d100);
+    d134 = phi(L_1155b8: d101, L_1155d4: d101);
+    d135 = phi(L_1155b8: d102, L_1155d4: d102);
+    d136 = phi(L_1155b8: d103, L_1155d4: d103);
+    d137 = phi(L_1155b8: d104, L_1155d4: d104);
+    d138 = phi(L_1155b8: d105, L_1155d4: d105);
+    d139 = phi(L_1155b8: d106, L_1155d4: d106);
+    d140 = phi(L_1155b8: d244, L_1155d4: d118);
+    d141 = phi(L_1155b8: d245, L_1155d4: d117);
+    d142 = phi(L_1155b8: d109, L_1155d4: d109);
+    d143 = phi(L_1155b8: d246, L_1155d4: d119);
+    d144 = phi(L_1155b8: d120, L_1155d4: d111);
+    d145 = phi(L_1155b8: d121, L_1155d4: d112);
+    d146 = phi(L_1155b8: d220, L_1155d4: d116);
+    d147 = phi(L_1155b8: d114, L_1155d4: d114);
+    d148 = store64(d147, wrap64(d128 + 88), d129);
+    d149 = store32(d148, wrap64(d129 + 84), extract_bits(d134, 0, 32));
+    d150 = load64(d149, wrap64(d129 + 32));
+    d151 = u64(d129 + u64(0x40000));
+    d152 = zext64(zext32(load8(d149, wrap64(d151 + 784))));
+    d153 = u64(u64(0x0) | d150);
+    d154 = u64(u64(0x0) | d138);
+    d155 = u64(u64(0x0) | d143);
+    call(0x1198a0); /* inferred go_internal_arm64 ABI */ d156 = u64(0x115604); /* x30 link */
+    d157 = unknown_value();
+    d158 = unknown_value();
+    d159 = unknown_value();
+    d160 = unknown_value();
+    d161 = unknown_value();
+    d162 = unknown_value();
+    d163 = unknown_value();
+    d164 = unknown_value();
+    d165 = unknown_value();
+    d166 = unknown_value();
+    d167 = unknown_value();
+    d168 = unknown_value();
+    d169 = unknown_value();
+    d170 = unknown_value();
+    d171 = unknown_value();
+    d172 = unknown_value();
+    d173 = load64(d172, wrap64(d128 + 88));
+    d174 = load64(d172, wrap64(d173 + 32));
+    d175 = load64(d172, wrap64(d174 + 64));
+    d176 = load64(d172, wrap64(d174 + 72));
+    d177 = load64(d172, wrap64(d128 + -8));
+    d178 = load64(d172, wrap64(d128 + 0));
+    d179 = u64(wrap64(d128 + 80));
+    return_to_address(d178); /* x0 = d175 at return */ /* memory = d172 at return */
+L_11561c:
+    d123 = u64(u64(0x0) | u64(0x0));
+    d124 = u64(u64(0x0) | u64(0x0));
+    d125 = load64(d92, wrap64(d91 + -8));
+    d126 = load64(d92, wrap64(d91 + 0));
+    d127 = u64(wrap64(d91 + 80));
+    return_to_address(d126); /* x0 = d123 at return */ /* memory = d92 at return */
+L_115630:
+    call(0x91490); /* Go calling convention unresolved */
+    d221 = unknown_value();
+    d222 = unknown_value();
+    d223 = unknown_value();
+    d224 = unknown_value();
+    d225 = unknown_value();
+    d226 = unknown_value();
+    d227 = unknown_value();
+    d228 = unknown_value();
+    d229 = unknown_value();
+    d230 = unknown_value();
+    d231 = unknown_value();
+    d232 = unknown_value();
+    d233 = unknown_value();
+    d234 = unknown_value();
+    d235 = unknown_value();
+    d236 = unknown_value();
+    d237 = unknown_value();
+    d238 = unknown_value();
+    d239 = unknown_value();
+    d240 = unknown_value();
+    goto L_115634;
+L_115634:
+    d180 = phi(L_1155a0: d95, L_115630: d221);
+    d181 = phi(L_1155a0: d96, L_115630: d222);
+    d182 = phi(L_1155a0: d97, L_115630: d223);
+    d183 = phi(L_1155a0: d98, L_115630: d224);
+    d184 = phi(L_1155a0: d99, L_115630: d225);
+    d185 = phi(L_1155a0: d100, L_115630: d226);
+    d186 = phi(L_1155a0: d101, L_115630: d227);
+    d187 = phi(L_1155a0: d102, L_115630: d228);
+    d188 = phi(L_1155a0: d103, L_115630: d229);
+    d189 = phi(L_1155a0: d104, L_115630: d230);
+    d190 = phi(L_1155a0: d105, L_115630: d231);
+    d191 = phi(L_1155a0: d106, L_115630: d232);
+    d192 = phi(L_1155a0: d107, L_115630: d233);
+    d193 = phi(L_1155a0: d108, L_115630: d234);
+    d194 = phi(L_1155a0: d109, L_115630: d235);
+    d195 = phi(L_1155a0: d115, L_115630: d236);
+    d196 = phi(L_1155a0: d120, L_115630: d237);
+    d197 = phi(L_1155a0: d121, L_115630: d238);
+    d198 = phi(L_1155a0: d122, L_115630: d239);
+    d199 = phi(L_1155a0: d114, L_115630: d240);
+    call(0x91490); /* Go calling convention unresolved */
+    d200 = unknown_value();
+    d201 = unknown_value();
+    d202 = unknown_value();
+    d203 = unknown_value();
+    d204 = unknown_value();
+    d205 = unknown_value();
+    d206 = unknown_value();
+    d207 = unknown_value();
+    d208 = unknown_value();
+    d209 = unknown_value();
+    d210 = unknown_value();
+    d211 = unknown_value();
+    d212 = unknown_value();
+    d213 = unknown_value();
+    d214 = unknown_value();
+    d215 = unknown_value();
+    d216 = unknown_value();
+    d217 = unknown_value();
+    d218 = unknown_value();
+    d219 = unknown_value();
+    /* nop */
+    goto L_11563c;
+L_11563c:
+    d42 = phi(L_115570: d20, L_115634: d200);
+    d43 = phi(L_115570: d21, L_115634: d201);
+    d44 = phi(L_115570: d22, L_115634: d202);
+    d45 = phi(L_115570: d23, L_115634: d203);
+    d46 = phi(L_115570: d24, L_115634: d204);
+    d47 = phi(L_115570: d40, L_115634: d205);
+    d48 = phi(L_115570: d26, L_115634: d206);
+    d49 = phi(L_115570: d27, L_115634: d207);
+    d50 = phi(L_115570: d28, L_115634: d208);
+    d51 = phi(L_115570: d29, L_115634: d209);
+    d52 = phi(L_115570: d30, L_115634: d210);
+    d53 = phi(L_115570: d31, L_115634: d211);
+    d54 = phi(L_115570: d32, L_115634: d212);
+    d55 = phi(L_115570: d33, L_115634: d213);
+    d56 = phi(L_115570: d34, L_115634: d214);
+    d57 = phi(L_115570: d35, L_115634: d215);
+    d58 = phi(L_115570: d36, L_115634: d216);
+    d59 = phi(L_115570: d37, L_115634: d217);
+    d60 = phi(L_115570: d41, L_115634: d218);
+    d61 = phi(L_115570: d39, L_115634: d219);
+    d62 = store_pair64(d61, wrap64(d42 + 8), d43, d44);
+    d63 = store32(d62, wrap64(d42 + 24), extract_bits(d48, 0, 32));
+    d64 = store8(d63, wrap64(d42 + 28), extract_bits(d52, 0, 8));
+    d65 = u64(u64(0x0) | d53);
+    call(0x8f3b0); /* Go calling convention unresolved */
+    d66 = unknown_value();
+    d67 = unknown_value();
+    d68 = unknown_value();
+    d69 = unknown_value();
+    d70 = unknown_value();
+    d71 = unknown_value();
+    d72 = unknown_value();
+    d73 = unknown_value();
+    d74 = unknown_value();
+    d75 = unknown_value();
+    d76 = unknown_value();
+    d77 = unknown_value();
+    d78 = unknown_value();
+    d79 = unknown_value();
+    d80 = unknown_value();
+    d81 = unknown_value();
+    d82 = unknown_value();
+    d83 = unknown_value();
+    d84 = unknown_value();
+    d85 = unknown_value();
+    d86 = load64(d85, wrap64(d66 + 8));
+    d87 = load64(d85, wrap64(d66 + 16));
+    d88 = sext64(load32(d85, wrap64(d66 + 24)));
+    d89 = zext64(zext32(load8(d85, wrap64(d66 + 28))));
+    goto L_115570;
+}
+
+============================== borer ==============================
+// compress/flate.(*compressor).writeBlock @ 0x115570: 60 instructions, 16 blocks
+// checked vs binary: statements as emitted, 0/16 blocks: 0 proved vs lift, 16 unknown; unchecked: 16 stack unknown, C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t compress/flate.(*compressor).writeBlock(void *a1, uint64_t a2, uint64_t a3, uint64_t a4)
+// source: compress/flate/deflate.go:162
+// effects: 10 other stores
+// hands back x1: a caller reads it after the call
+// layout sp: -0x58 u64, -0x50 u64, 0x8 u64, 0x10 u64, 0x18 i32, 0x1c u8, 0x58 u64
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+extern void runtime_panicBounds(void *, ...);
+uint64_t var1, var2, var3, var4, var5, var6, var7, var8, var9, var10, x1, x4, x5, x6, x29, sp;
+
+var1 = a1;
+var2 = a2;
+var3 = a3;
+var4 = a4;
+while (1) {
+  if (sp > *(uint64_t*)(x28 + 0x10)) {
+    sp->field_neg0x50 = x30;
+    sp->field_neg0x58 = x29;
+    x29 = &sp->field_neg0x58;
+    sp -= 80;
+    if ((int32_t)var3 <= 0 && (var4 & 1) == 0) {
+      x1 = 0;
+      return 0;
+    }
+    if ((int32_t)var3 < (int32_t)*(int32_t*)(var1 + 0x54)) {
+      var5 = var6 = var7 = 0;
+      sp->field_0x58 = var1;
+      *(uint32_t*)(var1 + 0x54) = var3;
+      compress/flate.(*huffmanBitWriter).writeBlockDynamic(*(uint64_t*)(var1 + 0x20), var2, var4, var7, var5, var6, *(uint8_t*)(var1 + runtime.(*gcControllerState).findRunnableGCWorker));
+      x1 = *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x48);
+      return *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x40);
+    } else {
+      var8 = *(int32_t*)(var1 + 0x54);
+      var9 = *(uint64_t*)(var1 + 0x48);
+      if ((uint64_t)(int64_t)(int32_t)var3 <= var9) {
+        if (var8 <= (uint64_t)(int64_t)(int32_t)var3) {
+          var10 = *(uint64_t*)(var1 + 0x38) + (var8 & ((int64_t)(var8 - var9) >> 0x3f));
+          sp->field_0x58 = var1;
+          *(uint32_t*)(var1 + 0x54) = var3;
+          compress/flate.(*huffmanBitWriter).writeBlockDynamic(*(uint64_t*)(var1 + 0x20), var2, var4, var10, (int64_t)(int32_t)var3 - var8, var9 - var8, *(uint8_t*)(var1 + runtime.(*gcControllerState).findRunnableGCWorker));
+          x1 = *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x48);
+          return *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x40);
+        }
+        runtime_panicBounds(var9, var1, var2, var3, var4, x4, x5, x6, var8);
+      }
+      var1 = runtime_panicBounds(var9);
+    }
+  }
+  sp->field_0x8 = var1;
+  sp->field_0x10 = var2;
+  sp->field_0x18 = var3;
+  sp->field_0x1c = var4;
+  runtime_morestack_noctxt(var1, var2, var3, x30);
+  var1 = sp->field_0x8;
+  var2 = sp->field_0x10;
+  var3 = sp->field_0x18;
+  var4 = sp->field_0x1c;
+}
+# since=3172ca9d
+# evidence: 5-1a869f9f

@@ -1,0 +1,103 @@
+before: 9199 functions; result status {'partial': 4200, 'complete': 4999}; graph status {'partial': 4539, 'complete': 4660}
+after: 9199 functions; result status {'complete': 7855, 'partial': 1344}; graph status {'complete': 7350, 'partial': 1849}
+
+before: 4064 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+    3975  Windows exception metadata: unsupported PE x64 language handler
+      88  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+    1995  Windows exception metadata: unsupported PE x64 language handler
+      88  Windows exception continuation entry state is unmodeled
+
+after: 1117 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     500  Windows exception continuation entry state is unmodeled
+     289  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+     206  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data has catch continuations that are not decoded
+      89  Windows FH4 metadata: FH4 catch has no verified protected state interval
+      84  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      68  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      54  Windows FH4 metadata: FH4 catch has no explicit continuation address
+      39  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception callback at <address> has no unwind row of its own and is not a decoded frameless veneer (N such callbacks)
+       1  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data has catch continuations that are not decoded
+
+after: ...whose only graph warning is that one
+     288  Windows exception continuation entry state is unmodeled
+     138  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data has catch continuations that are not decoded
+      59  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      46  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+      45  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address
+
+result status, before -> after
+    4652  complete -> complete
+    3203  partial -> complete
+     997  partial -> partial
+     347  complete -> partial
+control (no exception metadata read): 9199 functions; result status {'complete': 8905, 'partial': 294}; graph status {'complete': 8304, 'partial': 895}
+
+result status, control -> after
+    7855  complete -> complete
+    1050  complete -> partial
+     294  partial -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+     398  Windows exception continuation entry state is unmodeled
+     198  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data has catch continuations that are not decoded
+     173  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+      80  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      68  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      51  Windows FH4 metadata: FH4 catch has no explicit continuation address
+      37  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported + Windows exception continuation entry state is unmodeled
+      34  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported + Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+       6  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows exception continuation entry state is unmodeled
+       2  Windows FH4 metadata: FH4 catch has no explicit continuation address + Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address + Windows exception continuation entry state is unmodeled
+       1  Windows exception callback at <address> has no unwind row of its own and is not a decoded frameless veneer (N such callbacks)
+       1  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data has catch continuations that are not decoded
+
+after: functions with exception evidence, by kind
+    3833  fh4
+     142  gs_cookie_check
+      94  c_scope
+
+after: functions with exception evidence, by handler
+    3374  fh4 handler 0x1800a808c (import slot 0x1801eac58)
+     459  fh4 handler 0x1800db874 (import slot 0x1801eac58)
+     142  gs_cookie_check handler 0x1800a7b50
+      93  c_scope handler 0x1800a8098 (import slot 0x1801eac60)
+       1  c_scope handler 0x1800db970 (import slot 0x1801eace0)
+
+after: functions whose handler is not identified
+
+after: functions that carry a handler provenance warning: {'complete': 3234, 'partial': 863}
+after: ...by what the identification rests on (complete / partial / other)
+    3074      857      0  import name (observed metadata, code in another module)
+     160        6      0  code: every path continues the search
+     245      214      0  code: cookie wrapper in front of a named handler
+     405      220      0  failure report: assumes named system imports behave as documented
+      26        2      0  the code is a chained fragment or an inner entry of the owner
+
+after: continuations
+     763  detached blocks decoded
+     649  in-owner continuation addresses
+     500  ...of those functions, detached traversal complete
+     500  functions with an in-owner continuation
+
+after: catch funclets, by what the callback is in the sweep (one per naming function)
+     552  complete
+
+after: unwind actions, by what the callback is in the sweep (one per naming function)
+    1519  complete
+     179  frameless veneer decoded in the owner's graph
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      89  complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+       6  complete

@@ -1,0 +1,1175 @@
+{
+ "binary": "elf-x64-python3.12",
+ "address": "0x4a282f",
+ "load_average_1m": 18.37841796875,
+ "named_function": {
+  "address": "0x4467fb",
+  "name": "PyCell_Get",
+  "src": "sym",
+  "zword_names": []
+ },
+ "string": {
+  "function": "0x650b40",
+  "text": "mode out of range",
+  "function_name": "sub_650b40"
+ },
+ "inside_address": "0x4a2833",
+ "zword_cli_commands": [
+  "inspect",
+  "dyld-image",
+  "dyld-select",
+  "dyld-cache",
+  "macho-slice-select",
+  "macho-slice-bytes",
+  "fileset-image",
+  "fileset-select",
+  "fileset-bytes",
+  "pe-imports",
+  "pe-delay-imports",
+  "pe-exports",
+  "cil-instructions",
+  "cil-control-flow",
+  "cil-persist",
+  "cil-read",
+  "cil-decompile",
+  "cil-read-decompilation",
+  "cil-sweep-prepare",
+  "cil-sweep-run",
+  "cil-sweep-progress",
+  "cil-sweep-page",
+  "dex-class-methods",
+  "dex-method-code",
+  "dex-method-instructions",
+  "dex-persist",
+  "dex-read",
+  "dex-decompile",
+  "dex-read-decompilation",
+  "dex-sweep-prepare",
+  "dex-sweep-run",
+  "dex-sweep-progress",
+  "dex-sweep-page",
+  "jvm-method",
+  "jvm-decompile",
+  "jvm-read-decompilation",
+  "jvm-sweep-prepare",
+  "jvm-sweep-run",
+  "jvm-sweep-progress",
+  "jvm-sweep-page",
+  "jvm-sweep-classes",
+  "wasm-function",
+  "wasm-persist",
+  "wasm-read",
+  "wasm-decompile",
+  "wasm-read-decompilation",
+  "wasm-sweep-prepare",
+  "wasm-sweep-run",
+  "wasm-sweep-progress",
+  "wasm-sweep-page",
+  "source-import",
+  "source-inventory",
+  "source-search",
+  "source-read",
+  "source-build-symbols",
+  "source-symbols",
+  "ipsw-inventory",
+  "firmware",
+  "img4-inspect",
+  "materialize",
+  "materialize-slice",
+  "materialize-img4-payload",
+  "decode-img4-payload",
+  "child-origin",
+  "materialize-dmg-volume",
+  "hfs-catalog",
+  "apfs-directory",
+  "apfs-file-extents",
+  "materialize-apfs-file",
+  "apple",
+  "materialize-hfs-file",
+  "import",
+  "analyze",
+  "analyze-id",
+  "decompile-id",
+  "read-decompilation",
+  "read-decompilation-diagnostics",
+  "read-semantic-document",
+  "read",
+  "sweep-prepare",
+  "sweep-run",
+  "sweep-progress",
+  "sweep-page",
+  "sweep-integrity",
+  "sweep-ranges",
+  "xref-build",
+  "xref-to",
+  "xref-from",
+  "read-native-bytes",
+  "strings-build",
+  "strings",
+  "strings-xrefs",
+  "functions",
+  "symbols",
+  "catalog",
+  "decompile-at",
+  "find-function",
+  "metadata",
+  "function-at",
+  "decompile",
+  "xrefs",
+  "callers",
+  "callees",
+  "find-string",
+  "prepare",
+  "kernel",
+  "kernel-sweep",
+  "help",
+  "zword",
+  "zword",
+  "zword",
+  "zword",
+  "zword"
+ ],
+ "zword_has_one_call_tools": true,
+ "peak_rss_note": "peak_rss_kib comes from wait4 on a child of the Python driver. Linux folds the forking process's own high-water mark into the child's at exec, so that figure never reads below the driver's resident size (tens of MiB) and overstates a small process. peak_rss_kib_gnu_time is one extra, untimed run of the same command under GNU time, whose own resident size is about 1 MiB.",
+ "tasks": {
+  "find_function_by_name": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer functions /root/zword-bench/corpus/elf-x64-python3.12 PyCell_Get",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 1.2952249649679288,
+     "median_cpu_s": 1.240206,
+     "peak_rss_kib": 133948,
+     "answer_correct": true,
+     "answer_head": "# showing 1 of 1 functions; 483 import thunks left out, filter=thunk lists them\n# entry size blocks instrs callers callees src name\n0x4467fb 58 8 21 0 1 sym PyCell_Get\n",
+     "peak_rss_kib_gnu_time": 133964
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 1.2717083720490336,
+     "median_cpu_s": 1.2177660000000001,
+     "peak_rss_kib": 131796,
+     "answer_correct": true,
+     "answer_head": "# showing 1 of 1 functions; 483 import thunks left out, filter=thunk lists them\n# entry size blocks instrs callers callees src name\n0x4467fb 58 8 21 0 1 sym PyCell_Get\n",
+     "peak_rss_kib_gnu_time": 131868
+    },
+    "mcp_tool": "functions {\"filter\": \"PyCell_Get\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0011032669572159648,
+     "first_call_wall_s": 1.2623526379466057,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "# showing 1 of 1 functions; 483 import thunks left out, filter=thunk lists them\n# entry size blocks instrs callers callees src name\n0x4467fb 58 8 21 0 1 sym PyCell_Get\n# evidence: 7-0f2a1ed6\n"
+    }
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "absent",
+    "reason": "baseline route: no command took a function or symbol name against a binary without a prepared sweep (source-symbols covers Rust source snapshots only)",
+    "workaround": "PE only: page pe-exports and filter client-side (many calls); otherwise none"
+   },
+   "zword_one_call": {
+    "cli_command": "zword find-function <path> PyCell_Get",
+    "mcp_tool": "find_function {\"name\": \"PyCell_Get\", \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.18431783898267895,
+     "median_cpu_s": 0.138969,
+     "peak_rss_kib": 21544,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"functions\":[{\"address\":\"0x4467fb\",\"confidence\":\"symbol_table\",\"end\":\"0x446835\",\"extent\":\"declared\",\"kind\":\"function\",\"name\":\"PyCell_Get\",\"size\":58}],\"index\":{\"candidates_truncated\":false,\"discovery_status\":\"partial\",\"fu",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 21684
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "find-function",
+      "/root/zword-bench/corpus/elf-x64-python3.12",
+      "PyCell_Get",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/onecall-cold/store"
+     ],
+     "wall_s": 0.24008353694807738,
+     "user_s": 0.07556299999999999,
+     "sys_s": 0.041145,
+     "cpu_s": 0.11670799999999999,
+     "peak_rss_kib": 21400,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 1108,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.004246812895871699,
+     "median_cpu_s": 0.003928,
+     "peak_rss_kib": 9580,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"functions\":[{\"address\":\"0x4467fb\",\"confidence\":\"symbol_table\",\"end\":\"0x446835\",\"extent\":\"declared\",\"kind\":\"function\",\"name\":\"PyCell_Get\",\"size\":58}],\"index\":{\"candidates_truncated\":false,\"discovery_status\":\"partial\",\"fu",
+     "peak_rss_kib_gnu_time": 9504
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005174160469323397,
+     "first_call_wall_s": 0.0006724810227751732,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"binary_id\": \"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\", \"functions\": [{\"address\": \"0x4467fb\", \"confidence\": \"symbol_table\", \"end\": \"0x446835\", \"extent\": \"declared\", \"kind\": \"function\", \"name\": \"PyCell_Get\", \"size\": 58}], \"index\": {\"candidates_truncated\": false, \"discovery_s"
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    }
+   }
+  },
+  "find_by_string": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer findstr /root/zword-bench/corpus/elf-x64-python3.12 mode out of range",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 1.3005408979952335,
+     "median_cpu_s": 1.245712,
+     "peak_rss_kib": 130412,
+     "answer_correct": true,
+     "answer_head": "# showing 7 of 7 rows: 7 function/string pairs match 'mode out of range' across 1 string in 7 functions\n# strings: 1=\"mode out of range\"\n# entry name: string numbers\n0x460762 sub_460762: 1\n0x461017 sub_461017: 1\n0x5166d1 sub_5166d1: 1\n0x516708 sub_516708: 1\n0x650b40 sub_650b40: 1\n0x650b70 sub_650b70",
+     "peak_rss_kib_gnu_time": 130216,
+     "legacy_check": true
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 1.30395846394822,
+     "median_cpu_s": 1.249042,
+     "peak_rss_kib": 128600,
+     "answer_correct": true,
+     "answer_head": "# showing 7 of 7 rows: 7 function/string pairs match 'mode out of range' across 1 string in 7 functions\n# strings: 1=\"mode out of range\"\n# entry name: string numbers\n0x460762 sub_460762: 1\n0x461017 sub_461017: 1\n0x5166d1 sub_5166d1: 1\n0x516708 sub_516708: 1\n0x650b40 sub_650b40: 1\n0x650b70 sub_650b70",
+     "peak_rss_kib_gnu_time": 128364,
+     "legacy_check": true
+    },
+    "mcp_tool": "find_function_by_string {\"filter\": \"mode out of range\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.001034296932630241,
+     "first_call_wall_s": 0.012779493001289666,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "# showing 7 of 7 rows: 7 function/string pairs match 'mode out of range' across 1 string in 7 functions\n# strings: 1=\"mode out of range\"\n# entry name: string numbers\n0x460762 sub_460762: 1\n0x461017 sub_461017: 1\n0x5166d1 sub_5166d1: 1\n0x516708 sub_516708: 1\n0x650b40 sub_650b40: 1\n0x650b70 sub_650b70",
+     "legacy_check": true
+    },
+    "judged_by": "gate reference (the CLI answer's listing; the MCP answer is the same query)"
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "absent",
+    "reason": "baseline route: string references need strings-build, a prepared and run sweep, and xref-build --include-data before strings-xrefs answers",
+    "workaround": "none in one call"
+   },
+   "zword_one_call": {
+    "cli_command": "zword find-string <path> mode out of range --max-references 128 --limit 32",
+    "mcp_tool": "find_string {\"text\": \"mode out of range\", \"max_references\": 128, \"limit\": 32, \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.33765225403476506,
+     "median_cpu_s": 0.24981199999999998,
+     "peak_rss_kib": 31692,
+     "answer_correct": true,
+     "answer_head": "{\"anchored_total\":0,\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"indexed_total\":1,\"input\":{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"imported\":true,\"path\":\"/root/zword-bench/corpus/elf-x64-python3.12\",\"path_check\":\"full_digest\"",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 31620,
+     "legacy_check": true
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "find-string",
+      "/root/zword-bench/corpus/elf-x64-python3.12",
+      "mode out of range",
+      "--max-references",
+      "128",
+      "--limit",
+      "32",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/onecall-cold/store"
+     ],
+     "wall_s": 0.33408629207406193,
+     "user_s": 0.19755,
+     "sys_s": 0.062781,
+     "cpu_s": 0.260331,
+     "peak_rss_kib": 35276,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 2451,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.013173684943467379,
+     "median_cpu_s": 0.012396999999999998,
+     "peak_rss_kib": 15684,
+     "answer_correct": true,
+     "answer_head": "{\"anchored_total\":0,\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"indexed_total\":1,\"input\":{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"imported\":false,\"path\":\"/root/zword-bench/corpus/elf-x64-python3.12\",\"path_check\":\"sampled\"},\"",
+     "peak_rss_kib_gnu_time": 15620,
+     "legacy_check": true
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005529379704967141,
+     "first_call_wall_s": 0.0013574279146268964,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"anchored_total\": 0, \"binary_id\": \"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\", \"indexed_total\": 1, \"next\": \"Pass a functions[].address to decompile, or a string address to xrefs for every reference row.\", \"next_offset\": null, \"note\": \"String bytes and offsets are observed. Th",
+     "legacy_check": true
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    },
+    "judged_by": "gate reference"
+   }
+  },
+  "find_by_address": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer addr /root/zword-bench/corpus/elf-x64-python3.12 0x4a2833",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 1.305634708958678,
+     "median_cpu_s": 1.250172,
+     "peak_rss_kib": 131152,
+     "answer_correct": true,
+     "answer_head": "va:       0x4a2833\nrva:      0x4a2833\noffset:   0xa2833\nsection:  .text\nfunction: sub_4a282f+0x4 (entry 0x4a282f)\n",
+     "peak_rss_kib_gnu_time": 130560
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 1.3107929129619151,
+     "median_cpu_s": 1.25515,
+     "peak_rss_kib": 129236,
+     "answer_correct": true,
+     "answer_head": "va:       0x4a2833\nrva:      0x4a2833\noffset:   0xa2833\nsection:  .text\nfunction: sub_4a282f+0x4 (entry 0x4a282f)\n",
+     "peak_rss_kib_gnu_time": 128500
+    },
+    "mcp_tool": "function {\"address\": \"0x4a2833\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0008794390596449375,
+     "first_call_wall_s": 0.0013845489593222737,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "name:    sub_4a282f\nentry:   0x4a282f\nrange:   0x4a282f..0x4a2909 (218 bytes)\ninstrs:  73  blocks: 24\ncallees: PyMem_Malloc, PyMem_Free, PyErr_NoMemory\ncallers: _PyCompile_Assemble\n# showing 24 of 24 blocks\n# start size term successors\n0x4a282f 20 fall 0x4a2843\n0x4a2843 5 cond 0x4a2856 0x4a2848\n0x4a"
+    }
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "absent",
+    "reason": "baseline route: functions --containing needs a prepared and run sweep; analyze at an interior address starts a new graph there",
+    "workaround": "page every sweep row and every graph to test ranges client-side"
+   },
+   "zword_one_call": {
+    "cli_command": "zword function-at <path> 0x4a2833",
+    "mcp_tool": "function_at {\"address\": \"0x4a2833\", \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.1724224170902744,
+     "median_cpu_s": 0.120167,
+     "peak_rss_kib": 21704,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x4a2833\",\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"function\":{\"address\":\"0x4a282f\",\"confidence\":\"unwind_table\",\"end\":\"0x4a2909\",\"evidence\":[\"unwind_table\",\"direct_call\"],\"extent\":\"next_start\",\"size\":218},\"index\":{\"candidates_truncated\":false,\"discov",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 21476
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "function-at",
+      "/root/zword-bench/corpus/elf-x64-python3.12",
+      "0x4a2833",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/onecall-cold/store"
+     ],
+     "wall_s": 0.2061050459742546,
+     "user_s": 0.093711,
+     "sys_s": 0.04859,
+     "cpu_s": 0.142301,
+     "peak_rss_kib": 21464,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 979,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.004166515078395605,
+     "median_cpu_s": 0.0038659999999999996,
+     "peak_rss_kib": 9576,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x4a2833\",\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"function\":{\"address\":\"0x4a282f\",\"confidence\":\"unwind_table\",\"end\":\"0x4a2909\",\"evidence\":[\"unwind_table\",\"direct_call\"],\"extent\":\"next_start\",\"size\":218},\"index\":{\"candidates_truncated\":false,\"discov",
+     "peak_rss_kib_gnu_time": 9200
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0004700280260294676,
+     "first_call_wall_s": 0.000793968909420073,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"address\": \"0x4a2833\", \"binary_id\": \"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\", \"function\": {\"address\": \"0x4a282f\", \"confidence\": \"unwind_table\", \"end\": \"0x4a2909\", \"evidence\": [\"unwind_table\", \"direct_call\"], \"extent\": \"next_start\", \"size\": 218}, \"index\": {\"candidates_trunc"
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    }
+   }
+  },
+  "decompile": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer decompile /root/zword-bench/corpus/elf-x64-python3.12 0x4a282f",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 1.3484321549767628,
+     "median_cpu_s": 1.29138,
+     "peak_rss_kib": 130852,
+     "answer_correct": true,
+     "answer_head": "// sub_4a282f @ 0x4a282f: 73 instructions, 24 blocks\n// checked vs binary: statements as emitted, 23/24 blocks: 20 proved vs lift, 3 tested x3 states, 1 unknown; unchecked: 1 flags across blocks, C spelling, later text passes\n// next: borer://solve/0x4a282f (compares against 0x1ff: not shown to be a",
+     "peak_rss_kib_gnu_time": 130432
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 1.3395320809213445,
+     "median_cpu_s": 1.272158,
+     "peak_rss_kib": 128968,
+     "answer_correct": true,
+     "answer_head": "// sub_4a282f @ 0x4a282f: 73 instructions, 24 blocks\n// checked vs binary: statements as emitted, 23/24 blocks: 20 proved vs lift, 3 tested x3 states, 1 unknown; unchecked: 1 flags across blocks, C spelling, later text passes\n// next: borer://solve/0x4a282f (compares against 0x1ff: not shown to be a",
+     "peak_rss_kib_gnu_time": 128964
+    },
+    "mcp_tool": "decompile {\"address\": \"0x4a282f\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0013316910481080413,
+     "first_call_wall_s": 0.050421691965311766,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "// sub_4a282f @ 0x4a282f: 73 instructions, 24 blocks\n// checked vs binary: statements as emitted, 23/24 blocks: 20 proved vs lift, 3 tested x3 states, 1 unknown; unchecked: 1 flags across blocks, C spelling, later text passes\n// next: borer://solve/0x4a282f (compares against 0x1ff: not shown to be a"
+    }
+   },
+   "zword": {
+    "one_call": true,
+    "one_call_truncated": false,
+    "mcp_tool": "preview_native_function {path, address: 0x4a282f, max_lines: 128, max_instructions: 1024}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.01208206603769213,
+     "first_call_wall_s": 0.01343056804034859,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "// assumes: sysv_amd64 at 3 calls with inferred arguments; saves of rbp, r12, rbx not shown\nuint64_t sub_4a282f(uint64_t rdi, uint64_t rsi, uint64_t rdx) {\n    uint64_t v9, v12;\n    uint64_t v1 = rdi;\n    uint64_t v2 = 0xffffffff;\n    uint64_t v3 = rdx;\n    while (v1 != 0) {\n        uint32_t v4 = *("
+    },
+    "preview_lines": 46,
+    "full_pseudocode_lines": 46,
+    "status": "complete",
+    "cli_command": null,
+    "cli_note": "baseline CLI route: analyze + decompile-id + read-decompilation (one more per 128 lines); see metric 2 for its latency"
+   },
+   "zword_one_call": {
+    "cli_command": "zword decompile <path> 0x4a282f",
+    "mcp_tool": "decompile {\"address\": \"0x4a282f\", \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.22769467602483928,
+     "median_cpu_s": 0.12931900000000002,
+     "peak_rss_kib": 23488,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x4a282f\",\"address_match\":\"entry\",\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"complete_text\":true,\"decompilation\":{\"artifact_id\":\"56b903b6756a2a3995f6451c95662ae08d0fee7f96cb8e2f89dccb77eb47541d\",\"boundary_confidence\":\"inferred\",\"cached\":false,\"coverag",
+     "statuses": [
+      "complete",
+      "complete",
+      "complete"
+     ],
+     "peak_rss_kib_gnu_time": 23252
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "decompile",
+      "/root/zword-bench/corpus/elf-x64-python3.12",
+      "0x4a282f",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/onecall-cold/store"
+     ],
+     "wall_s": 0.2246517239836976,
+     "user_s": 0.104283,
+     "sys_s": 0.028114,
+     "cpu_s": 0.132397,
+     "peak_rss_kib": 25816,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 3711,
+     "status": "complete"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.004882560926489532,
+     "median_cpu_s": 0.004541,
+     "peak_rss_kib": 11244,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x4a282f\",\"address_match\":\"entry\",\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"complete_text\":true,\"decompilation\":{\"artifact_id\":\"56b903b6756a2a3995f6451c95662ae08d0fee7f96cb8e2f89dccb77eb47541d\",\"boundary_confidence\":\"inferred\",\"cached\":true,\"coverage",
+     "peak_rss_kib_gnu_time": 11200
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005935210501775146,
+     "first_call_wall_s": 0.04621518694330007,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"address\": \"0x4a282f\", \"address_match\": \"entry\", \"binary_id\": \"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\", \"complete_text\": true, \"decompilation\": {\"artifact_id\": \"56b903b6756a2a3995f6451c95662ae08d0fee7f96cb8e2f89dccb77eb47541d\", \"boundary_confidence\": \"inferred\", \"cached\": "
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    }
+   }
+  },
+  "xrefs_to": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer xrefs /root/zword-bench/corpus/elf-x64-python3.12 0x4a282f",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 1.3552151479525492,
+     "median_cpu_s": 1.297498,
+     "peak_rss_kib": 131116,
+     "answer_correct": true,
+     "answer_head": "# 1 xrefs to 0x4a282f in 1 group, showing 1 of 1 from 0\n# not seen: 11820 indirect calls or jumps in 3651 functions in the program were not resolved to a target, so what they reach is not in this answer\n# function: site kind, ...\n_PyCompile_Assemble: 0x49f550 call\n",
+     "peak_rss_kib_gnu_time": 130508,
+     "legacy_check": true
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 1.3198808269808069,
+     "median_cpu_s": 1.262036,
+     "peak_rss_kib": 129080,
+     "answer_correct": true,
+     "answer_head": "# 1 xrefs to 0x4a282f in 1 group, showing 1 of 1 from 0\n# not seen: 11820 indirect calls or jumps in 3651 functions in the program were not resolved to a target, so what they reach is not in this answer\n# function: site kind, ...\n_PyCompile_Assemble: 0x49f550 call\n",
+     "peak_rss_kib_gnu_time": 128880,
+     "legacy_check": true
+    },
+    "mcp_tool": "xrefs {\"address\": \"0x4a282f\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.000762630021199584,
+     "first_call_wall_s": 0.04436425608582795,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "# 1 xrefs to 0x4a282f in 1 group, showing 1 of 1 from 0\n# not seen: 11820 indirect calls or jumps in 3651 functions in the program were not resolved to a target, so what they reach is not in this answer\n# function: site kind, ...\n_PyCompile_Assemble: 0x49f550 call\n# evidence: v-5bf0d870\n",
+     "legacy_check": true
+    },
+    "judged_by": "gate reference (the CLI answer's listing; the MCP answer is the same query)"
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "needs_setup",
+    "reason": "baseline route: xref-to needs an index_id from xref-build, which needs a prepared and run sweep (import, sweep-prepare, sweep-run, xref-build)",
+    "xref_build": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "xref-build",
+      "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+      "b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/zword-store"
+     ],
+     "wall_s": 1.9999574959510937,
+     "user_s": 1.7232020000000001,
+     "sys_s": 0.156931,
+     "cpu_s": 1.880133,
+     "peak_rss_kib": 31392,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 597
+    },
+    "index_status": "partial",
+    "index_coverage": {
+     "candidate_count": 12221,
+     "pending_candidates": 0,
+     "missing_graphs": 0,
+     "graphs_indexed": 10142,
+     "partial_graphs": 1989,
+     "unreadable_graphs": 0,
+     "instructions_indexed": 998124,
+     "references": 256500,
+     "indirect_sites": 5339,
+     "unresolved_direct_sites": 0,
+     "unexplored_bytes": 54714,
+     "discovery_status": "partial",
+     "budget_limited": true
+    },
+    "one_call_with_prebuilt_index": true,
+    "cli_command": "zword xref-to <binary-id> <index-id> 0x4a282f",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.005794456927105784,
+     "median_cpu_s": 0.00543,
+     "peak_rss_kib": 9556,
+     "answer_correct": true,
+     "answer_head": "{\"index\":{\"index_id\":\"0e6d9b2e35866c3329bcfdfba4399e1fcd704bd04bf5fdad0669e67f316a4cdb\",\"schema_version\":1,\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"sweep_id\":\"b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842\",\"status\":\"partial\",\"coverage\":{\"cand"
+    },
+    "zword_reference_total": 1,
+    "zword_call_source_functions": [
+     "0x49f4f5"
+    ],
+    "borer_xref_count": 1
+   },
+   "zword_one_call": {
+    "cli_command": "zword xrefs <path> 0x4a282f --limit 256",
+    "mcp_tool": "xrefs {\"address\": \"0x4a282f\", \"limit\": 256, \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.23619077494367957,
+     "median_cpu_s": 0.186728,
+     "peak_rss_kib": 32532,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"by_kind\":{\"call\":1},\"input\":{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"imported\":true,\"path\":\"/root/zword-bench/corpus/elf-x64-python3.12\",\"path_check\":\"full_digest\"},\"next\":\"source",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 32556,
+     "legacy_check": true
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "xrefs",
+      "/root/zword-bench/corpus/elf-x64-python3.12",
+      "0x4a282f",
+      "--limit",
+      "256",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/onecall-cold/store"
+     ],
+     "wall_s": 0.2395111690275371,
+     "user_s": 0.138534,
+     "sys_s": 0.026785,
+     "cpu_s": 0.165319,
+     "peak_rss_kib": 32472,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 1504,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.008547024917788804,
+     "median_cpu_s": 0.007965,
+     "peak_rss_kib": 14592,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"by_kind\":{\"call\":1},\"input\":{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"imported\":false,\"path\":\"/root/zword-bench/corpus/elf-x64-python3.12\",\"path_check\":\"sampled\"},\"next\":\"source is",
+     "peak_rss_kib_gnu_time": 14348,
+     "legacy_check": true
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005289950640872121,
+     "first_call_wall_s": 0.0007001799531280994,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"binary_id\": \"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\", \"by_kind\": {\"call\": 1}, \"next\": \"source is the instruction or data slot that encodes the target. Pass a references[].function.address to decompile, or use callers for one row per calling function.\", \"next_offset\": null",
+     "legacy_check": true
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    },
+    "judged_by": "gate reference"
+   }
+  },
+  "callers": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer callgraph /root/zword-bench/corpus/elf-x64-python3.12 0x4a282f callers",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 1.3479586750036106,
+     "median_cpu_s": 1.289465,
+     "peak_rss_kib": 130228,
+     "answer_correct": true,
+     "answer_head": "graph TD\n  n0[\"sub_4a282f\"]\n  n1[\"_PyCompile_Assemble\"]\n  n1 --> n0\n%% 2 nodes, 0 imports (callers of the root, transitively; cap 30); use function(address) for details\n%% not seen: 11820 indirect calls or jumps in 3651 functions in the program were not resolved to a target, so what they reach is no",
+     "peak_rss_kib_gnu_time": 129348,
+     "legacy_check": true
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 1.43900421296712,
+     "median_cpu_s": 1.3776069999999998,
+     "peak_rss_kib": 131984,
+     "answer_correct": true,
+     "answer_head": "graph TD\n  n0[\"sub_4a282f\"]\n  n1[\"_PyCompile_Assemble\"]\n  n1 --> n0\n%% 2 nodes, 0 imports (callers of the root, transitively; cap 30); use function(address) for details\n%% not seen: 11820 indirect calls or jumps in 3651 functions in the program were not resolved to a target, so what they reach is no",
+     "peak_rss_kib_gnu_time": 131636,
+     "legacy_check": true
+    },
+    "mcp_tool": "callgraph {\"address\": \"0x4a282f\", \"callers\": true}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0008385860128328204,
+     "first_call_wall_s": 0.0013104659738019109,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "graph TD\n  n0[\"sub_4a282f\"]\n  n1[\"_PyCompile_Assemble\"]\n  n1 --> n0\n%% 2 nodes, 0 imports (callers of the root, transitively; cap 30); use function(address) for details\n%% not seen: 11820 indirect calls or jumps in 3651 functions in the program were not resolved to a target, so what they reach is no",
+     "legacy_check": true
+    },
+    "judged_by": "gate reference (the CLI answer's listing; the MCP answer is the same query)"
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "needs_setup",
+    "reason": "baseline route: xref-to needs an index_id from xref-build, which needs a prepared and run sweep (import, sweep-prepare, sweep-run, xref-build)",
+    "xref_build": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "xref-build",
+      "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+      "b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/zword-store"
+     ],
+     "wall_s": 1.9999574959510937,
+     "user_s": 1.7232020000000001,
+     "sys_s": 0.156931,
+     "cpu_s": 1.880133,
+     "peak_rss_kib": 31392,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 597
+    },
+    "index_status": "partial",
+    "index_coverage": {
+     "candidate_count": 12221,
+     "pending_candidates": 0,
+     "missing_graphs": 0,
+     "graphs_indexed": 10142,
+     "partial_graphs": 1989,
+     "unreadable_graphs": 0,
+     "instructions_indexed": 998124,
+     "references": 256500,
+     "indirect_sites": 5339,
+     "unresolved_direct_sites": 0,
+     "unexplored_bytes": 54714,
+     "discovery_status": "partial",
+     "budget_limited": true
+    },
+    "one_call_with_prebuilt_index": true,
+    "cli_command": "zword xref-to <binary-id> <index-id> 0x4a282f",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.005794456927105784,
+     "median_cpu_s": 0.00543,
+     "peak_rss_kib": 9556,
+     "answer_correct": true,
+     "answer_head": "{\"index\":{\"index_id\":\"0e6d9b2e35866c3329bcfdfba4399e1fcd704bd04bf5fdad0669e67f316a4cdb\",\"schema_version\":1,\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"sweep_id\":\"b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842\",\"status\":\"partial\",\"coverage\":{\"cand"
+    },
+    "zword_reference_total": 1,
+    "zword_call_source_functions": [
+     "0x49f4f5"
+    ],
+    "borer_xref_count": 1,
+    "note": "same xref-to call; rows with kind=call carry function_address"
+   },
+   "zword_one_call": {
+    "cli_command": "zword callers <path> 0x4a282f --limit 256",
+    "mcp_tool": "callers {\"address\": \"0x4a282f\", \"limit\": 256, \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.221857822034508,
+     "median_cpu_s": 0.18098599999999998,
+     "peak_rss_kib": 32800,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"callers\":[{\"address\":\"0x49f4f5\",\"call_site_count\":1,\"call_sites\":[\"0x49f550\"],\"confidence\":\"symbol_table\",\"end\":\"0x49f86f\",\"evidence\":[\"unwind_table\",\"symbol\"],\"extent\":\"declared\",\"name\":\"_PyCompile_Assemble\",\"size\":890",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 32500,
+     "legacy_check": true
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "callers",
+      "/root/zword-bench/corpus/elf-x64-python3.12",
+      "0x4a282f",
+      "--limit",
+      "256",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/elf-x64-python3.12/onecall-cold/store"
+     ],
+     "wall_s": 0.2187556269345805,
+     "user_s": 0.11764899999999999,
+     "sys_s": 0.053968999999999996,
+     "cpu_s": 0.171618,
+     "peak_rss_kib": 32464,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 1491,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.008450060966424644,
+     "median_cpu_s": 0.007674,
+     "peak_rss_kib": 14816,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\",\"callers\":[{\"address\":\"0x49f4f5\",\"call_site_count\":1,\"call_sites\":[\"0x49f550\"],\"confidence\":\"symbol_table\",\"end\":\"0x49f86f\",\"evidence\":[\"unwind_table\",\"symbol\"],\"extent\":\"declared\",\"name\":\"_PyCompile_Assemble\",\"size\":890",
+     "peak_rss_kib_gnu_time": 14600,
+     "legacy_check": true
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005321180215105414,
+     "first_call_wall_s": 0.0005984019953757524,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"binary_id\": \"e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f\", \"callers\": [{\"address\": \"0x49f4f5\", \"call_site_count\": 1, \"call_sites\": [\"0x49f550\"], \"confidence\": \"symbol_table\", \"end\": \"0x49f86f\", \"evidence\": [\"unwind_table\", \"symbol\"], \"extent\": \"declared\", \"name\": \"_PyCompile_A",
+     "legacy_check": true
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    },
+    "judged_by": "gate reference"
+   }
+  }
+ },
+ "borer_xref_count": 1,
+ "zword_full_pseudocode_lines": 46,
+ "zword_one_call_checks": {
+  "find_function_by_name": {
+   "basis": "symbol table address of the name",
+   "want": "0x4467fb",
+   "zword": [
+    "0x4467fb"
+   ]
+  },
+  "find_by_string": {
+   "basis": "the function the string was sampled from (the sample is Borer's own fstrings answer); else every string zword returns contains the query and zword's users of it share a function with Borer's list for the query",
+   "zword_via_fragment": [
+    "0x589670",
+    "0x650b40",
+    "0x650b70"
+   ],
+   "want": "0x650b40",
+   "sampled_function_listed": true,
+   "zword_texts_hold_query": true,
+   "agreed_with_borer": [
+    "0x460762",
+    "0x461017",
+    "0x5166d1",
+    "0x516708",
+    "0x650b40",
+    "0x650b70",
+    "0x69bbe0"
+   ],
+   "zword": [
+    "0x460762",
+    "0x461017",
+    "0x5166d1",
+    "0x516708",
+    "0x589670",
+    "0x650b40",
+    "0x650b70",
+    "0x69bbe0"
+   ],
+   "borer": [
+    "0x460762",
+    "0x461017",
+    "0x5166d1",
+    "0x516708",
+    "0x650b40",
+    "0x650b70",
+    "0x69bbe0"
+   ],
+   "borer_not_in_zword": [],
+   "zword_not_in_borer": [
+    "0x589670"
+   ]
+  },
+  "find_by_address": {
+   "basis": "the function start the interior address was sampled from",
+   "want": "0x4a282f",
+   "zword": "0x4a282f",
+   "match": "body"
+  },
+  "decompile": {
+   "basis": "whole function in one answer: next_offset is null, the line count equals the artifact's, and it equals the multi-call route's line count when that route ran",
+   "lines": 46,
+   "artifact_line_count": 46,
+   "multi_call_route_lines": 46,
+   "status": "complete",
+   "address": "0x4a282f"
+  },
+  "xrefs_to": {
+   "basis": "every reference site Borer lists must be listed by zword",
+   "zword_total": 1,
+   "zword_by_kind": {
+    "call": 1
+   },
+   "zword_sites": [
+    "0x49f550"
+   ],
+   "borer_sites": [
+    "0x49f550"
+   ],
+   "borer_shown_of": [
+    1,
+    1
+   ],
+   "borer_not_in_zword": [],
+   "zword_not_in_borer": []
+  },
+  "callers": {
+   "basis": "every direct caller in Borer's call graph must be a zword caller, compared by entry address: each Borer label is resolved through Borer's own function listing (sub_<hex> labels carry the address); a label the listing does not resolve is compared by name",
+   "borer_label_addresses": {
+    "_PyCompile_Assemble": [
+     "0x49f4f5"
+    ]
+   },
+   "zword_total": 1,
+   "zword_callers": [
+    {
+     "address": "0x49f4f5",
+     "name": "_PyCompile_Assemble"
+    }
+   ],
+   "borer_direct_callers": [
+    "_PyCompile_Assemble"
+   ],
+   "borer_not_in_zword": []
+  }
+ },
+ "zword_one_call_server": {
+  "cpu_s": 0.26742699999999997,
+  "peak_rss_kib": 132444
+ },
+ "reference_checks": {
+  "xrefs_to": {
+   "zword_cli_cold": {
+    "pass": true,
+    "reference_sites": 1,
+    "matched": 1,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   },
+   "zword_cli_warm": {
+    "pass": true,
+    "reference_sites": 1,
+    "matched": 1,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   },
+   "zword_mcp_live": {
+    "pass": true,
+    "reference_sites": 1,
+    "matched": 1,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   },
+   "borer_cli": {
+    "pass": true,
+    "reference_sites": 1,
+    "matched": 1,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   }
+  },
+  "callers": {
+   "zword_cli_cold": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "zword_cli_warm": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "zword_mcp_live": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "borer_cli": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   }
+  },
+  "find_by_string": {
+   "zword_cli_cold": {
+    "pass": true,
+    "reference_sites": 2,
+    "covered": 2,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [
+     "0x460762",
+     "0x461017",
+     "0x589670",
+     "0x69bbe0"
+    ],
+    "truncated": false
+   },
+   "zword_cli_warm": {
+    "pass": true,
+    "reference_sites": 2,
+    "covered": 2,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [
+     "0x460762",
+     "0x461017",
+     "0x589670",
+     "0x69bbe0"
+    ],
+    "truncated": false
+   },
+   "zword_mcp_live": {
+    "pass": true,
+    "reference_sites": 2,
+    "covered": 2,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [
+     "0x460762",
+     "0x461017",
+     "0x589670",
+     "0x69bbe0"
+    ],
+    "truncated": false
+   },
+   "borer_cli": {
+    "pass": true,
+    "reference_sites": 2,
+    "covered": 2,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [
+     "0x460762",
+     "0x461017",
+     "0x69bbe0"
+    ],
+    "truncated": false
+   }
+  }
+ },
+ "reference": {
+  "target": 4859951,
+  "format": "elf",
+  "architecture": "x86-64",
+  "disassembler": "objdump -d --no-show-raw-insn -w",
+  "disassembler_version": "GNU objdump (GNU Binutils for Ubuntu) 2.42",
+  "ownership_basis": "ELF .eh_frame FDE ranges and sized FUNC symbols",
+  "metadata_functions": 11416,
+  "call_sites": [
+   "0x49f550"
+  ],
+  "jump_sites": [],
+  "string_occurrences": [
+   "0x716380"
+  ],
+  "string_target_ranges": 1,
+  "seconds": 1.21,
+  "string_sites": [
+   [
+    "0x5166e2",
+    "0x716380"
+   ],
+   [
+    "0x516719",
+    "0x716380"
+   ]
+  ],
+  "rules": "- xrefs_to T: every site where the disassembly has a direct call or jump to T must be\n  listed. A listed site where the disassembly decodes a direct branch to another target\n  contradicts the reference. A tool that says its list is cut short must list every\n  reference site it can (min(reference, listed) matches).\n- callers T: every direct call site to T must be covered by a listed caller. A caller\n  covers a site when its entry is the metadata function holding the site (or a function\n  that function's unwind chain names), or when its entry is at or below the site and no\n  metadata function starts between them.\n- find_by_string S: every code site that references S (directly, or through one pointer)\n  must be covered by a listed function under the same rule; with no such site the\n  reference cannot judge and both tools only need a non-empty answer.\n\nLinear disassembly can misread data in code and the metadata can be incomplete, so the\nreference is itself inferred. It is recorded beside each verdict."
+ }
+}

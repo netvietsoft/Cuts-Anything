@@ -1,0 +1,171 @@
+{
+ "binary": "elf-x64-tar",
+ "address": "0x2d810",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.035439849001704715,
+   "median_cpu_s": 0.023683999999999997,
+   "median_peak_rss_kib": 20480,
+   "min_wall_s": 0.03508954599965364,
+   "max_wall_s": 0.036053161005838774
+  },
+  "trials": [
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.035439849001704715,
+    "outer_wall_s": 0.06493060300999787,
+    "cpu_s": 0.02292,
+    "gnu_time": {
+     "wall_s": 0.03,
+     "cpu_s": 0.01
+    },
+    "peak_rss_kib_gnu_time": 20964,
+    "peak_rss_kib_tree_sampled": 18828,
+    "peak_rss_kib": 20964,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.036053161005838774,
+    "outer_wall_s": 0.06511621001118328,
+    "cpu_s": 0.023683999999999997,
+    "gnu_time": {
+     "wall_s": 0.03,
+     "cpu_s": 0.01
+    },
+    "peak_rss_kib_gnu_time": 20172,
+    "peak_rss_kib_tree_sampled": 19208,
+    "peak_rss_kib": 20172,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.03508954599965364,
+    "outer_wall_s": 0.06463372400321532,
+    "cpu_s": 0.023711999999999997,
+    "gnu_time": {
+     "wall_s": 0.03,
+     "cpu_s": 0.01
+    },
+    "peak_rss_kib_gnu_time": 20480,
+    "peak_rss_kib_tree_sampled": 18600,
+    "peak_rss_kib": 20480,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.13436453499889467,
+   "median_cpu_s": 0.128721,
+   "median_peak_rss_kib": 51616,
+   "min_wall_s": 0.10190394399978686,
+   "max_wall_s": 0.13580587098840624
+  },
+  "trials": [
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.13580587098840624,
+    "outer_wall_s": 0.17442454100819305,
+    "cpu_s": 0.130239,
+    "gnu_time": {
+     "wall_s": 0.13,
+     "cpu_s": 0.12
+    },
+    "peak_rss_kib_gnu_time": 51616,
+    "peak_rss_kib_tree_sampled": 43344,
+    "peak_rss_kib": 51616,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.13436453499889467,
+    "outer_wall_s": 0.16563890100223944,
+    "cpu_s": 0.128721,
+    "gnu_time": {
+     "wall_s": 0.13,
+     "cpu_s": 0.11
+    },
+    "peak_rss_kib_gnu_time": 51120,
+    "peak_rss_kib_tree_sampled": 48020,
+    "peak_rss_kib": 51120,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.10190394399978686,
+    "outer_wall_s": 0.16559455699461978,
+    "cpu_s": 0.097603,
+    "gnu_time": {
+     "wall_s": 0.1,
+     "cpu_s": 0.09
+    },
+    "peak_rss_kib_gnu_time": 53080,
+    "peak_rss_kib_tree_sampled": 52568,
+    "peak_rss_kib": 53080,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ }
+}

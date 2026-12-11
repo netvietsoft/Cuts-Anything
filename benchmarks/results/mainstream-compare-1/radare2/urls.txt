@@ -1,0 +1,6 @@
+radare2-6.2.6.tar.xz https://github.com/radareorg/radare2/releases/download/6.2.6/radare2-6.2.6.tar.xz
+radare2-6.2.6-checksums.txt https://github.com/radareorg/radare2/releases/download/6.2.6/checksums.txt
+r2ghidra-6.2.6.tar.xz https://github.com/radareorg/r2ghidra/releases/download/6.2.6/r2ghidra-6.2.6.tar.xz
+r2ghidra_sleigh-6.2.6.zip https://github.com/radareorg/r2ghidra/releases/download/6.2.6/r2ghidra_sleigh-6.2.6.zip
+r2dec-6.2.0-src-with-deps.zip https://github.com/wargio/r2dec-js/releases/download/6.2.0/r2dec-6.2.0-src-with-deps.zip
+radare2-mcp-1.9.0.tar.gz https://github.com/radareorg/radare2-mcp/archive/refs/tags/1.9.0.tar.gz

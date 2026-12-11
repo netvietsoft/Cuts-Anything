@@ -1,0 +1,61 @@
+before: 5281 functions; result status {'partial': 1689, 'complete': 3592}; graph status {'partial': 3651, 'complete': 1630}
+after: 5281 functions; result status {'complete': 4516, 'partial': 765}; graph status {'complete': 1993, 'partial': 3288}
+
+before: 1410 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+    1410  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+     322  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+after: 229 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     204  Windows exception continuation entry state is unmodeled
+      35  Windows exception continuation: <a warning of the detached traversal>
+      25  Windows exception metadata: PE C protected range is outside its exception owner
+
+after: ...whose only graph warning is that one
+      20  Windows exception continuation entry state is unmodeled
+       2  Windows exception metadata: PE C protected range is outside its exception owner
+
+result status, before -> after
+    3592  complete -> complete
+     924  partial -> complete
+     765  partial -> partial
+control (no exception metadata read): 5281 functions; result status {'complete': 4664, 'partial': 617}; graph status {'complete': 2018, 'partial': 3263}
+
+result status, control -> after
+    4516  complete -> complete
+     617  partial -> partial
+     148  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+     111  Windows exception continuation entry state is unmodeled
+      19  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+      18  Windows exception metadata: PE C protected range is outside its exception owner
+
+after: functions with exception evidence, by kind
+     995  c_scope
+     390  gs_cookie_check
+
+after: functions with exception evidence, by handler
+     714  c_scope handler 0x14003e75d (import slot 0x1400ad4d8)
+     390  gs_cookie_check handler 0x140057848
+     281  c_scope handler 0x1400578d4 (import slot 0x1400ad4d8)
+
+after: functions whose handler is not identified
+
+after: continuations
+    2249  detached blocks decoded
+     295  in-owner continuation addresses
+     204  functions with an in-owner continuation
+     169  ...of those functions, detached traversal complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+     977  complete
+      37  partial
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+     263  complete

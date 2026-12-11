@@ -1,0 +1,201 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "address": "0x180060fbc",
+ "zword": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 0.008792325999820605,
+    "median_cpu_s": 0.007831,
+    "median_peak_rss_kib": 16456,
+    "min_wall_s": 0.008689527996466495,
+    "max_wall_s": 0.009420190006494522
+   },
+   "trials": [
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/pe-x64-ntdll.dll",
+      "0x180060fbc",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.008689527996466495,
+     "outer_wall_s": 0.03276577399810776,
+     "cpu_s": 0.007687,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 16752,
+     "peak_rss_kib_tree_sampled": 8528,
+     "peak_rss_kib": 16752,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/pe-x64-ntdll.dll",
+      "0x180060fbc",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.009420190006494522,
+     "outer_wall_s": 0.03284851698845159,
+     "cpu_s": 0.008379,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 16436,
+     "peak_rss_kib_tree_sampled": 6632,
+     "peak_rss_kib": 16436,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/pe-x64-ntdll.dll",
+      "0x180060fbc",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.008792325999820605,
+     "outer_wall_s": 0.03258175900555216,
+     "cpu_s": 0.007831,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 16456,
+     "peak_rss_kib_tree_sampled": 8852,
+     "peak_rss_kib": 16456,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.00013900399790145457,
+   "min_wall_s": 0.0001281059958273545,
+   "max_wall_s": 0.00026754499413073063,
+   "ok": true,
+   "server": {
+    "cpu_s": 0.0,
+    "peak_rss_kib_gnu_time": 21348,
+    "peak_rss_kib_tree_sampled": 13816,
+    "peak_rss_kib": 21348
+   }
+  }
+ },
+ "borer": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 0.4165668299974641,
+    "median_cpu_s": 0.39320299999999997,
+    "median_peak_rss_kib": 75736,
+    "min_wall_s": 0.3875481840077555,
+    "max_wall_s": 0.42194509200635366
+   },
+   "trials": [
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/pe-x64-ntdll.dll",
+      "0x180060fbc",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 0.42194509200635366,
+     "outer_wall_s": 0.46662795600423124,
+     "cpu_s": 0.39320299999999997,
+     "gnu_time": {
+      "wall_s": 0.41,
+      "cpu_s": 0.38
+     },
+     "peak_rss_kib_gnu_time": 73844,
+     "peak_rss_kib_tree_sampled": 74092,
+     "peak_rss_kib": 74092,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/pe-x64-ntdll.dll",
+      "0x180060fbc",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 0.3875481840077555,
+     "outer_wall_s": 0.47985853400314227,
+     "cpu_s": 0.37311399999999995,
+     "gnu_time": {
+      "wall_s": 0.38,
+      "cpu_s": 0.37
+     },
+     "peak_rss_kib_gnu_time": 75604,
+     "peak_rss_kib_tree_sampled": 75736,
+     "peak_rss_kib": 75736,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/pe-x64-ntdll.dll",
+      "0x180060fbc",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 0.4165668299974641,
+     "outer_wall_s": 0.46785035099310335,
+     "cpu_s": 0.40110599999999996,
+     "gnu_time": {
+      "wall_s": 0.41,
+      "cpu_s": 0.39
+     },
+     "peak_rss_kib_gnu_time": 76136,
+     "peak_rss_kib_tree_sampled": 73840,
+     "peak_rss_kib": 76136,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.0006990859983488917,
+   "min_wall_s": 0.0005529640038730577,
+   "max_wall_s": 0.0010545300028752536,
+   "ok": true,
+   "server": {
+    "cpu_s": 0.44,
+    "peak_rss_kib_gnu_time": 83160,
+    "peak_rss_kib_tree_sampled": 93252,
+    "peak_rss_kib": 93252
+   }
+  }
+ }
+}

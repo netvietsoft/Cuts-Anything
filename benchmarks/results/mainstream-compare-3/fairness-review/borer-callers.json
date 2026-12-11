@@ -1,0 +1,125 @@
+{
+ "meta": {
+  "cpu": "16",
+  "started_load_1m": 2.15185546875,
+  "what": "borer-callers",
+  "zword_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+  "zword_bin": "/root/zword-bench/b12-rebase-3a7c67b8/target/dist",
+  "started": "2026-11-26 03:42:09"
+ },
+ "data": {
+  "pe-x64-notepad.exe": {
+   "address": "0x140023e28",
+   "callgraph_bytes": 345,
+   "labels": [
+    "sub_14000da7c"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 345,
+   "calls_total": 1
+  },
+  "pe-x64-ntdll.dll": {
+   "address": "0x180060fbc",
+   "callgraph_bytes": 1501,
+   "labels": [
+    "sub_18005f570"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 1501,
+   "calls_total": 1
+  },
+  "pe-x64-shell32.dll": {
+   "address": "0x18038ee30",
+   "callgraph_bytes": 416,
+   "labels": [
+    "sub_1801e1378"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 416,
+   "calls_total": 1
+  },
+  "elf-x64-tar": {
+   "address": "0x2d810",
+   "callgraph_bytes": 344,
+   "labels": [
+    "sub_2db20",
+    "sub_bbe0"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 344,
+   "calls_total": 1
+  },
+  "elf-x64-python3.12": {
+   "address": "0x510fb1",
+   "callgraph_bytes": 308,
+   "labels": [
+    "sub_6f86d0"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 308,
+   "calls_total": 1
+  },
+  "elf-a64-gofmt": {
+   "address": "0xa7480",
+   "callgraph_bytes": 352,
+   "labels": [
+    "time.loadLocation"
+   ],
+   "named": [
+    "time.loadLocation"
+   ],
+   "follow_ups": [
+    {
+     "name": "time.loadLocation",
+     "bytes": 182,
+     "cpu": 0.16
+    }
+   ],
+   "bytes_total": 534,
+   "calls_total": 2
+  },
+  "macho-arm64-BootabilityBrain": {
+   "address": "0x10a2bc",
+   "callgraph_bytes": 544,
+   "labels": [
+    "AMSupportRsaCreateKeyFromPEMBuffer"
+   ],
+   "named": [
+    "AMSupportRsaCreateKeyFromPEMBuffer"
+   ],
+   "follow_ups": [
+    {
+     "name": "AMSupportRsaCreateKeyFromPEMBuffer",
+     "bytes": 196,
+     "cpu": 0.56
+    }
+   ],
+   "bytes_total": 740,
+   "calls_total": 2
+  },
+  "macho-arm64-gofmt": {
+   "address": "0x1000b9020",
+   "callgraph_bytes": 337,
+   "labels": [
+    "flag.(*FlagSet).PrintDefaults.func1"
+   ],
+   "named": [
+    "flag.(*FlagSet).PrintDefaults.func1"
+   ],
+   "follow_ups": [
+    {
+     "name": "flag.(*FlagSet).PrintDefaults.func1",
+     "bytes": 201,
+     "cpu": 0.19
+    }
+   ],
+   "bytes_total": 538,
+   "calls_total": 2
+  }
+ }
+}

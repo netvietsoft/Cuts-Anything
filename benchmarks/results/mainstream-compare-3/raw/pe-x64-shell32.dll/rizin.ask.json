@@ -1,0 +1,494 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795625553.1778507,
+ "load_average_1m": 9.08642578125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 58.251,
+   "result": {
+    "wall": 0.72,
+    "cpu": 0.7000000000000001,
+    "rss": 126364,
+    "runs": [
+     {
+      "wall": 0.74,
+      "cpu": 0.73,
+      "rss": 126364,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "af @ 0x18038ee30; pdg @ 0x18038ee30",
+     "/corpus/pe-x64-shell32.dll"
+    ],
+    "status": "complete",
+    "analysis": "af @ 0x18038ee30",
+    "persisted": false,
+    "processes": 1,
+    "full": {
+     "wall": 18.58,
+     "cpu": 18.229999999999997,
+     "rss": 571152,
+     "runs": [
+      {
+       "wall": 19.37,
+       "cpu": 19.8,
+       "rss": 571388,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "command": [
+      "rizin",
+      "-q",
+      "-e",
+      "scr.color=0",
+      "-c",
+      "aaa; pdg @ 0x18038ee30",
+      "/corpus/pe-x64-shell32.dll"
+     ],
+     "status": "complete",
+     "analysis": "aaa"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.72,
+      "cpu": 0.7000000000000001,
+      "rss": 126468,
+      "status": "complete"
+     },
+     {
+      "wall": 0.7,
+      "cpu": 0.6900000000000001,
+      "rss": 126172,
+      "status": "complete"
+     },
+     {
+      "wall": 0.74,
+      "cpu": 0.73,
+      "rss": 126364,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 36,
+    "text_bytes": 1142,
+    "text_head": "[redacted: third-party code listing, 36 lines, 1142 bytes, sha256 b4992742790dd48367f1a9b1b31de1a27fed95a13c64451c3a5b896c6cb4e13e; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 89.089,
+   "result": {
+    "wall": 4.18,
+    "cpu": 4.07,
+    "rss": 646088,
+    "runs": [
+     {
+      "wall": 4.15,
+      "cpu": 4.0600000000000005,
+      "rss": 646308,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-p",
+     "/out/proj/pe-x64-shell32.dll.rzdb",
+     "-c",
+     "pdg @ 0x18038ee30"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "pseudocode_cached": false,
+    "disk": 80634989,
+    "project_built_here": false,
+    "live": {
+     "wall": 0.021999999999999888,
+     "cpu": 0.03399999999999999,
+     "calls": 5,
+     "method": "difference of 1-line and 1+N-line -i scripts"
+    },
+    "mcp_live": {
+     "wall": 0.025038751002284698,
+     "cpu": 0.029999999999997584,
+     "requests": 5,
+     "open": {
+      "open_wall": 17.71701310799108,
+      "open_cpu": 17.16,
+      "ready_s": 0.01124294700275641,
+      "error": null,
+      "analysis": "full"
+     },
+     "engine": "ghidra",
+     "error": null,
+     "via": "rizin-mcp decompile"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 4.26,
+      "cpu": 4.14,
+      "rss": 646088,
+      "status": "complete"
+     },
+     {
+      "wall": 4.18,
+      "cpu": 4.07,
+      "rss": 645956,
+      "status": "complete"
+     },
+     {
+      "wall": 4.15,
+      "cpu": 4.0600000000000005,
+      "rss": 646308,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 41,
+    "text_bytes": 1456,
+    "text_head": "[redacted: third-party code listing, 41 lines, 1456 bytes, sha256 c4079061b4889273a10d656e1cf0ab0a048b485851f930669e238e50dca2ee83; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 12.488,
+   "result": {
+    "answer": "0x18021d0e0",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18021d0e0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.07,
+     "cpu": 4.01,
+     "rss": 646024,
+     "wall_driver": 4.10640636800963
+    },
+    "agent": {
+     "bytes_median": 2130395,
+     "bytes_reps": [
+      2130395,
+      2130395,
+      2130395
+     ],
+     "tokens_approx": 532599,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c afl; echo RZBENCHSEP; isj",
+       "bytes": 2130395,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.07,
+     "cpu": 4.01,
+     "rss": 645216,
+     "processes": 1,
+     "mode": "project",
+     "matched": "symbol"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 24.367,
+   "result": {
+    "answer": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 8.260000000000002,
+     "cpu": 8.02,
+     "rss": 646040,
+     "wall_driver": 8.32733374700183
+    },
+    "agent": {
+     "bytes_median": 3192271,
+     "bytes_reps": [
+      3192271,
+      3192271,
+      3192271
+     ],
+     "tokens_approx": 798068,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c izj",
+       "bytes": 2411081,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c axt @ 0x180684ff8; axt @ 0x180729e74; echo RZBENCHSEP; afl",
+       "bytes": 781190,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.640000000000001,
+     "cpu": 8.23,
+     "rss": 646040,
+     "processes": 2,
+     "mode": "project",
+     "string_addresses": [
+      "0x180684ff8",
+      "0x180729e74"
+     ],
+     "unattributed_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 12.437,
+   "result": {
+    "answer": [
+     "0x18038ee30",
+     "fcn.18038ee30"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18038ee30"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.17,
+     "cpu": 4.0,
+     "rss": 646032,
+     "wall_driver": 4.180836204992374
+    },
+    "agent": {
+     "bytes_median": 1697,
+     "bytes_reps": [
+      1697,
+      1697,
+      1697
+     ],
+     "tokens_approx": 424,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c afij @ 0x18038ee34",
+       "bytes": 1697,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.17,
+     "cpu": 4.0,
+     "rss": 646024,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 11.503,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 41,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.01,
+     "cpu": 4.01,
+     "rss": 645740,
+     "wall_driver": 4.116825865989085
+    },
+    "agent": {
+     "bytes_median": 1458,
+     "bytes_reps": [
+      1458,
+      1458,
+      1458
+     ],
+     "tokens_approx": 364,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c pdg @ 0x18038ee30",
+       "bytes": 1458,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.35,
+     "cpu": 4.04,
+     "rss": 646092,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 11.793,
+   "result": {
+    "answer": [
+     "0x1801e1420"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1420"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.93,
+     "cpu": 3.77,
+     "rss": 645968,
+     "wall_driver": 3.9542508570011705
+    },
+    "agent": {
+     "bytes_median": 52,
+     "bytes_reps": [
+      52,
+      52,
+      52
+     ],
+     "tokens_approx": 13,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c axtj @ 0x18038ee30",
+       "bytes": 52,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.94,
+     "cpu": 3.7800000000000002,
+     "rss": 646068,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 11.715,
+   "result": {
+    "answer": [
+     "0x1801e1378"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1378"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.96,
+     "cpu": 4.04,
+     "rss": 645736,
+     "wall_driver": 4.197637485995074
+    },
+    "agent": {
+     "bytes_median": 781110,
+     "bytes_reps": [
+      781110,
+      781110,
+      781110
+     ],
+     "tokens_approx": 195278,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-shell32.dll.rzdb -c axt @ 0x18038ee30; echo RZBENCHSEP; afl",
+       "bytes": 781110,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.96,
+     "cpu": 3.91,
+     "rss": 645688,
+     "processes": 1,
+     "mode": "project",
+     "jump_holders": [],
+     "unattributed_call_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 6.103,
+   "result": {
+    "count": 17323,
+    "distinct_addresses": 17323,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795625790.9329026,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 237.9,
+ "unit_limit_s": 10800.0
+}

@@ -1,0 +1,171 @@
+{
+ "binary": "pe-x64-notepad.exe",
+ "address": "0x140023e28",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.04895742700318806,
+   "median_cpu_s": 0.026050999999999998,
+   "median_peak_rss_kib": 22936,
+   "min_wall_s": 0.04796553299820516,
+   "max_wall_s": 0.0828866560041206
+  },
+  "trials": [
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.04796553299820516,
+    "outer_wall_s": 0.11548762499296572,
+    "cpu_s": 0.025589999999999998,
+    "gnu_time": {
+     "wall_s": 0.04,
+     "cpu_s": 0.01
+    },
+    "peak_rss_kib_gnu_time": 23208,
+    "peak_rss_kib_tree_sampled": 22920,
+    "peak_rss_kib": 23208,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.0828866560041206,
+    "outer_wall_s": 0.1321586750127608,
+    "cpu_s": 0.026081,
+    "gnu_time": {
+     "wall_s": 0.08,
+     "cpu_s": 0.01
+    },
+    "peak_rss_kib_gnu_time": 22860,
+    "peak_rss_kib_tree_sampled": 22880,
+    "peak_rss_kib": 22880,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.04895742700318806,
+    "outer_wall_s": 0.11558413499733433,
+    "cpu_s": 0.026050999999999998,
+    "gnu_time": {
+     "wall_s": 0.04,
+     "cpu_s": 0.01
+    },
+    "peak_rss_kib_gnu_time": 22936,
+    "peak_rss_kib_tree_sampled": 22900,
+    "peak_rss_kib": 22936,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.05694283101183828,
+   "median_cpu_s": 0.054062,
+   "median_peak_rss_kib": 60560,
+   "min_wall_s": 0.05671086300571915,
+   "max_wall_s": 0.05773357300495263
+  },
+  "trials": [
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.05671086300571915,
+    "outer_wall_s": 0.11545856500742957,
+    "cpu_s": 0.053945,
+    "gnu_time": {
+     "wall_s": 0.05,
+     "cpu_s": 0.04
+    },
+    "peak_rss_kib_gnu_time": 60696,
+    "peak_rss_kib_tree_sampled": 56472,
+    "peak_rss_kib": 60696,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.05694283101183828,
+    "outer_wall_s": 0.11550219400669448,
+    "cpu_s": 0.054062,
+    "gnu_time": {
+     "wall_s": 0.05,
+     "cpu_s": 0.05
+    },
+    "peak_rss_kib_gnu_time": 60560,
+    "peak_rss_kib_tree_sampled": 56200,
+    "peak_rss_kib": 60560,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.05773357300495263,
+    "outer_wall_s": 0.12122540600830689,
+    "cpu_s": 0.054782,
+    "gnu_time": {
+     "wall_s": 0.05,
+     "cpu_s": 0.04
+    },
+    "peak_rss_kib_gnu_time": 60076,
+    "peak_rss_kib_tree_sampled": 59224,
+    "peak_rss_kib": 60076,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ }
+}

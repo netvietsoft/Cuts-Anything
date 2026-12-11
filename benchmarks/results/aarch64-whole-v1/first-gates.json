@@ -1,0 +1,16 @@
+{
+  "function_discovery": {
+    "/first/address": "0x2101c4",
+    "/first/name": "_start"
+  },
+  "semantic_correctness": {
+    "/first/self_loop": true,
+    "/first/branch_target": "0x2101c4"
+  },
+  "source_evidence": {
+    "/first/bytes": "00000014"
+  },
+  "coverage": {
+    "/first/width": 4
+  }
+}

@@ -1,0 +1,39 @@
+{
+ "binary": "macho-arm64-BootabilityBrain",
+ "import": {
+  "instructions": 18089763,
+  "task_clock_ms": 9.78,
+  "peak_rss_kib": 11696,
+  "wall_s": 0.06,
+  "cpu_s": 0.01
+ },
+ "prepare": {
+  "instructions": 1198325473,
+  "task_clock_ms": 81.52,
+  "peak_rss_kib": 22196,
+  "wall_s": 0.11,
+  "cpu_s": 0.08
+ },
+ "run": {
+  "instructions": 105492366836,
+  "task_clock_ms": 12333.22,
+  "peak_rss_kib": 49012,
+  "wall_s": 14.46,
+  "cpu_s": 12.32
+ },
+ "wall_s": 14.63,
+ "cpu_s": 12.41,
+ "instructions": 106708782072,
+ "peak_rss_kib": 49012,
+ "counts": {
+  "candidate_count": 13957,
+  "complete": 13425,
+  "partial": 532,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 13957,
+ "store_bytes": 20568151,
+ "store_files": 879
+}

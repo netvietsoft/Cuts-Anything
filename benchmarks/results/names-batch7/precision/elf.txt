@@ -1,0 +1,33 @@
+c-clang-O0.stripped          0x10e0 deregister_tm_clones     gcc_crtstuff     agrees
+c-clang-O0.stripped          0x1110 register_tm_clones       gcc_crtstuff     agrees
+c-clang-O0.stripped          0x1150 __do_global_dtors_aux    gcc_crtstuff     agrees
+c-clang-O0.stripped          0x1190 frame_dummy              gcc_crtstuff     agrees
+c-clang-O0.stripped          named 4; crtstuff routines in the symbol table 4, recovered 4
+c-clang-O2.stripped          0x10e0 deregister_tm_clones     gcc_crtstuff     agrees
+c-clang-O2.stripped          0x1110 register_tm_clones       gcc_crtstuff     agrees
+c-clang-O2.stripped          0x1150 __do_global_dtors_aux    gcc_crtstuff     agrees
+c-clang-O2.stripped          0x1190 frame_dummy              gcc_crtstuff     agrees
+c-clang-O2.stripped          named 4; crtstuff routines in the symbol table 4, recovered 4
+c-gcc-O0.stripped            0x1150 deregister_tm_clones     gcc_crtstuff     agrees
+c-gcc-O0.stripped            0x1180 register_tm_clones       gcc_crtstuff     agrees
+c-gcc-O0.stripped            0x11c0 __do_global_dtors_aux    gcc_crtstuff     agrees
+c-gcc-O0.stripped            0x1200 frame_dummy              gcc_crtstuff     agrees
+c-gcc-O0.stripped            named 4; crtstuff routines in the symbol table 4, recovered 4
+c-gcc-O2-nopie.stripped      named 0; crtstuff routines in the symbol table 4, recovered 0
+c-gcc-O2-static.stripped     named 0; crtstuff routines in the symbol table 4, recovered 0
+c-gcc-O2.stripped            0x11f0 deregister_tm_clones     gcc_crtstuff     agrees
+c-gcc-O2.stripped            0x1220 register_tm_clones       gcc_crtstuff     agrees
+c-gcc-O2.stripped            0x1260 __do_global_dtors_aux    gcc_crtstuff     agrees
+c-gcc-O2.stripped            0x12a0 frame_dummy              gcc_crtstuff     agrees
+c-gcc-O2.stripped            named 4; crtstuff routines in the symbol table 4, recovered 4
+cc-clangxx-O2.stripped       0x1140 deregister_tm_clones     gcc_crtstuff     agrees
+cc-clangxx-O2.stripped       0x1170 register_tm_clones       gcc_crtstuff     agrees
+cc-clangxx-O2.stripped       0x11b0 __do_global_dtors_aux    gcc_crtstuff     agrees
+cc-clangxx-O2.stripped       0x11f0 frame_dummy              gcc_crtstuff     agrees
+cc-clangxx-O2.stripped       named 4; crtstuff routines in the symbol table 4, recovered 4
+cc-gxx-O2.stripped           0x13e0 deregister_tm_clones     gcc_crtstuff     agrees
+cc-gxx-O2.stripped           0x1410 register_tm_clones       gcc_crtstuff     agrees
+cc-gxx-O2.stripped           0x1450 __do_global_dtors_aux    gcc_crtstuff     agrees
+cc-gxx-O2.stripped           0x1490 frame_dummy              gcc_crtstuff     agrees
+cc-gxx-O2.stripped           named 4; crtstuff routines in the symbol table 4, recovered 4
+summary: 24 agree, 0 wrong of 24

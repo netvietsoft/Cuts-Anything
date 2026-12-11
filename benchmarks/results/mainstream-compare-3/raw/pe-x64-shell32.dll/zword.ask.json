@@ -1,0 +1,472 @@
+{
+ "tool": "zword",
+ "base": "zword",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu) (/root/zword-bench/b12-rebase-3a7c67b8/target/dist)",
+ "started": 1795637804.6050503,
+ "reported_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+ "load_average_1m": 2.94189453125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.415,
+   "result": {
+    "wall": 0.12,
+    "cpu": 0.09,
+    "rss": 29980,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "route": "zword decompile <path> <addr> --budget-ms 600000 (empty store)",
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.14,
+      "cpu": 0.11,
+      "rss": 30024,
+      "ok": true
+     }
+    ],
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.12,
+      "cpu": 0.09,
+      "rss": 29964,
+      "status": null
+     },
+     {
+      "wall": 0.12,
+      "cpu": 0.09,
+      "rss": 29980,
+      "status": null
+     },
+     {
+      "wall": 0.14,
+      "cpu": 0.11,
+      "rss": 30024,
+      "status": null
+     }
+    ],
+    "text_lines": 19,
+    "text_bytes": 968,
+    "text_head": "[redacted: third-party code listing, 20 lines, 968 bytes, sha256 6346f3fc7573186d4af2db98bc75445b40b630343afbf40fd558ea460b284f4d; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.098,
+   "result": {
+    "wall": 0,
+    "cpu": 0,
+    "rss": 16880,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16708,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.00012491800589486957,
+     "cpu": 7.596979999999997e-05,
+     "rss": 21700,
+     "repeats": 5
+    },
+    "route": "zword decompile <binary-id> <addr> on the persisted sweep store",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16904,
+      "status": null
+     },
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16880,
+      "status": null
+     },
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16708,
+      "status": null
+     }
+    ],
+    "text_lines": 19,
+    "text_bytes": 968,
+    "text_head": "[redacted: third-party code listing, 20 lines, 968 bytes, sha256 6346f3fc7573186d4af2db98bc75445b40b630343afbf40fd558ea460b284f4d; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.749,
+   "result": {
+    "answer": [
+     "0x18021d0e0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18021d0e0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 13044,
+     "wall_driver": 0.24191945600614417,
+     "cold": {
+      "wall": 0.22,
+      "cpu": 0.19,
+      "rss": 47900
+     }
+    },
+    "agent": {
+     "bytes_median": 225,
+     "bytes_reps": [
+      225,
+      225,
+      225
+     ],
+     "tokens_approx": 56,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-function c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 Ordinal_205 --store /out/store/pe-x64-shell32.dll",
+       "bytes": 225,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 13064,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.21,
+      "cpu": 0.19,
+      "rss": 47996
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 1.351,
+   "result": {
+    "answer": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.01,
+     "cpu": 0.01,
+     "rss": 18960,
+     "wall_driver": 0.439736243992229,
+     "cold": {
+      "wall": 0.4,
+      "cpu": 0.36000000000000004,
+      "rss": 68356
+     }
+    },
+    "agent": {
+     "bytes_median": 368,
+     "bytes_reps": [
+      368,
+      368,
+      368
+     ],
+     "tokens_approx": 92,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-string c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 DesktopWindow --max-references 128 --limit 32 --store /out/store/pe-x64",
+       "bytes": 368,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.01,
+     "cpu": 0.01,
+     "rss": 18756,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.4,
+      "cpu": 0.37,
+      "rss": 68356
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.843,
+   "result": {
+    "answer": "0x18038ee30",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18038ee30"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15088,
+     "wall_driver": 0.28050568800244946,
+     "cold": {
+      "wall": 0.26,
+      "cpu": 0.24,
+      "rss": 47828
+     }
+    },
+    "agent": {
+     "bytes_median": 211,
+     "bytes_reps": [
+      211,
+      211,
+      211
+     ],
+     "tokens_approx": 53,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword function-at c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x18038ee34 --store /out/store/pe-x64-shell32.dll",
+       "bytes": 211,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15088,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.26,
+      "cpu": 0.24,
+      "rss": 47812
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.039,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 19,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 16880,
+     "wall_driver": 0.012872808001702651
+    },
+    "agent": {
+     "bytes_median": 1488,
+     "bytes_reps": [
+      1488,
+      1488,
+      1488
+     ],
+     "tokens_approx": 372,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x18038ee30 --store /out/store/pe-x64-shell32.dll",
+       "bytes": 1488,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 16880,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 1.027,
+   "result": {
+    "answer": [
+     "0x1801e1420"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1420"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 18180,
+     "wall_driver": 0.3414656100067077,
+     "cold": {
+      "wall": 0.31,
+      "cpu": 0.28,
+      "rss": 63636
+     }
+    },
+    "agent": {
+     "bytes_median": 265,
+     "bytes_reps": [
+      265,
+      265,
+      265
+     ],
+     "tokens_approx": 66,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword xrefs c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x18038ee30 --limit 256 --store /out/store/pe-x64-shell32.dll",
+       "bytes": 265,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 18108,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.3,
+      "cpu": 0.28,
+      "rss": 63824
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 1.175,
+   "result": {
+    "answer": [
+     "0x1801e1378"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1378"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.01,
+     "cpu": 0.0,
+     "rss": 18592,
+     "wall_driver": 0.3903953389963135,
+     "cold": {
+      "wall": 0.34,
+      "cpu": 0.31,
+      "rss": 63320
+     }
+    },
+    "agent": {
+     "bytes_median": 230,
+     "bytes_reps": [
+      230,
+      230,
+      230
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword callers c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x18038ee30 --limit 256 --store /out/store/pe-x64-shell32.dll",
+       "bytes": 230,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 27012,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.34,
+      "cpu": 0.31,
+      "rss": 63592
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 3.74,
+   "result": {
+    "count": 34280,
+    "distinct_addresses": 34280,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637814.0490096,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 9.5,
+ "unit_limit_s": 10800.0
+}

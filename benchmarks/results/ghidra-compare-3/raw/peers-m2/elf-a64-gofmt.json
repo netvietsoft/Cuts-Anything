@@ -1,0 +1,171 @@
+{
+ "binary": "elf-a64-gofmt",
+ "address": "0xa7480",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.07745178799086716,
+   "median_cpu_s": 0.054089,
+   "median_peak_rss_kib": 23736,
+   "min_wall_s": 0.07663890700496268,
+   "max_wall_s": 0.08119431301020086
+  },
+  "trials": [
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.07745178799086716,
+    "outer_wall_s": 0.11745612500817515,
+    "cpu_s": 0.054089,
+    "gnu_time": {
+     "wall_s": 0.07,
+     "cpu_s": 0.05
+    },
+    "peak_rss_kib_gnu_time": 23760,
+    "peak_rss_kib_tree_sampled": 22780,
+    "peak_rss_kib": 23760,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.07663890700496268,
+    "outer_wall_s": 0.11521898400678765,
+    "cpu_s": 0.05325099999999999,
+    "gnu_time": {
+     "wall_s": 0.07,
+     "cpu_s": 0.05
+    },
+    "peak_rss_kib_gnu_time": 23244,
+    "peak_rss_kib_tree_sampled": 22216,
+    "peak_rss_kib": 23244,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.08119431301020086,
+    "outer_wall_s": 0.11549869200098328,
+    "cpu_s": 0.055267,
+    "gnu_time": {
+     "wall_s": -2.95,
+     "cpu_s": 0.04
+    },
+    "peak_rss_kib_gnu_time": 23736,
+    "peak_rss_kib_tree_sampled": 22752,
+    "peak_rss_kib": 23736,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.2591633970005205,
+   "median_cpu_s": 0.244083,
+   "median_peak_rss_kib": 65256,
+   "min_wall_s": 0.2482088959950488,
+   "max_wall_s": 0.2654617379885167
+  },
+  "trials": [
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.2591633970005205,
+    "outer_wall_s": 0.3160706289927475,
+    "cpu_s": 0.244083,
+    "gnu_time": {
+     "wall_s": 0.25,
+     "cpu_s": 0.23
+    },
+    "peak_rss_kib_gnu_time": 65256,
+    "peak_rss_kib_tree_sampled": 63436,
+    "peak_rss_kib": 65256,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.2654617379885167,
+    "outer_wall_s": 0.3161114819959039,
+    "cpu_s": 0.255214,
+    "gnu_time": {
+     "wall_s": 0.26,
+     "cpu_s": 0.24
+    },
+    "peak_rss_kib_gnu_time": 65600,
+    "peak_rss_kib_tree_sampled": 61432,
+    "peak_rss_kib": 65600,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.2482088959950488,
+    "outer_wall_s": 0.3159888430091087,
+    "cpu_s": 0.238525,
+    "gnu_time": {
+     "wall_s": 0.24,
+     "cpu_s": 0.22
+    },
+    "peak_rss_kib_gnu_time": 64796,
+    "peak_rss_kib_tree_sampled": 62892,
+    "peak_rss_kib": 64796,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ }
+}

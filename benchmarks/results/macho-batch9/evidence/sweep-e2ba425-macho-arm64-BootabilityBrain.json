@@ -1,0 +1,36 @@
+{
+ "label": "e2ba425",
+ "binary": "macho-arm64-BootabilityBrain",
+ "binary_id": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058",
+ "sweep_id": "b074336cd17417c335f7cbf0e23cf3b1b9f135484745d625ba10153bc26e6c66",
+ "store": "/root/zword-bench/b9-macho/runs/e2ba425/macho-arm64-BootabilityBrain/store",
+ "prepare_s": 0.19,
+ "sweep_s": 10.95,
+ "sweep_peak_rss_kib": 61320,
+ "plan": {
+  "candidate_count": 13905,
+  "inferred_macho_data_count": 52,
+  "discovery_status": "partial",
+  "unexplored_bytes": 20276,
+  "decoded_instructions": 693596,
+  "discovery_warnings": [
+   "invalid Mach-O symbol names skipped",
+   "control flow has unresolved successors",
+   "indirect calls have unresolved targets",
+   "reachable instruction has unsupported control flow",
+   "trap has unresolved successors",
+   "undecoded gaps that decode as code were decoded speculatively"
+  ]
+ },
+ "progress": {
+  "status": "partial",
+  "candidate_count": 13905,
+  "complete": 13372,
+  "partial": 533,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0,
+  "complete_zero_assumptions": 2188,
+  "complete_under_assumptions": 11184
+ }
+}

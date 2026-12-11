@@ -1,0 +1,1906 @@
+use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
+
+use crate::analysis::{Block, FunctionGraph, InstructionRecord};
+use crate::image::Image;
+use crate::jump_table::{Dispatch, JumpTableEntry, JumpTableEvidence};
+
+const MAX_ENTRIES: u32 = 128;
+const ABSOLUTE_ROW_BYTES: usize = 8;
+const NOP: u32 = 0xd503_201f;
+
+pub(crate) fn infer(image: &Image, graph: &FunctionGraph) -> Option<Dispatch> {
+    if !matches!(image.info.format.as_str(), "elf" | "macho" | "pe")
+        || image.info.architecture != "aarch64"
+    {
+        return None;
+    }
+    let entry = graph
+        .blocks
+        .iter()
+        .find(|block| block.start == graph.entry)?;
+    let mut guard = entry.instructions.as_slice();
+    let mut compare_address = graph.entry;
+    if let [first, rest @ ..] = guard {
+        if word(first, graph.entry) == Some(NOP) {
+            guard = rest;
+            compare_address = compare_address.checked_add(4)?;
+        }
+    }
+    let [compare, branch] = guard else {
+        return None;
+    };
+    let blocks = BlockLookup::new(&graph.blocks);
+    infer_guarded(
+        image,
+        &blocks,
+        compare,
+        branch,
+        compare_address,
+        graph.entry,
+    )
+}
+
+/// Blocks of one graph by start address. Dispatch inference looks up the
+/// fall-through block once per candidate block, so a linear find was
+/// quadratic in the block count (about 4e8 comparisons at the 20,000-block
+/// graph ceiling). Sorted graphs use binary search; others a map. Both
+/// return the first block with the start, as the linear find did.
+enum BlockLookup<'a> {
+    Sorted(&'a [Block]),
+    Map(HashMap<u64, &'a Block>),
+}
+
+impl<'a> BlockLookup<'a> {
+    fn new(blocks: &'a [Block]) -> Self {
+        if blocks.is_sorted_by_key(|block| block.start) {
+            return Self::Sorted(blocks);
+        }
+        let mut map = HashMap::with_capacity(blocks.len());
+        for block in blocks {
+            map.entry(block.start).or_insert(block);
+        }
+        Self::Map(map)
+    }
+
+    fn at(&self, start: u64) -> Option<&'a Block> {
+        match self {
+            Self::Sorted(blocks) => {
+                let index = blocks.partition_point(|block| block.start < start);
+                blocks.get(index).filter(|block| block.start == start)
+            }
+            Self::Map(map) => map.get(&start).copied(),
+        }
+    }
+}
+
+/// Every guarded dispatch in the function: any block that ends in the bounds
+/// comparison and its branch, followed by the dispatch sequence. The caller
+/// verifies that nothing reaches the dispatch except through its guard.
+pub(crate) fn infer_all(
+    image: &Image,
+    graph: &FunctionGraph,
+    allow_frozen_absolute: bool,
+) -> Vec<Dispatch> {
+    if !matches!(image.info.format.as_str(), "elf" | "macho" | "pe")
+        || image.info.architecture != "aarch64"
+    {
+        return Vec::new();
+    }
+    let blocks = BlockLookup::new(&graph.blocks);
+    graph
+        .blocks
+        .iter()
+        .filter_map(|block| {
+            let [before @ .., compare, branch] = block.instructions.as_slice() else {
+                return None;
+            };
+            infer_guarded(
+                image,
+                &blocks,
+                compare,
+                branch,
+                compare.address,
+                compare.address,
+            )
+            .or_else(|| {
+                infer_general(
+                    image,
+                    graph,
+                    &blocks,
+                    block.start,
+                    before,
+                    compare,
+                    branch,
+                    allow_frozen_absolute,
+                )
+            })
+        })
+        .collect()
+}
+
+/// Go's type-switch dispatcher bounds the index with UBFX or a low-bit AND.
+/// Every possible index has a table row.
+pub(crate) fn infer_bounded_absolute(
+    image: &Image,
+    graph: &FunctionGraph,
+    allow_masked_and: bool,
+) -> Vec<Dispatch> {
+    if !matches!(image.info.format.as_str(), "elf" | "macho")
+        || image.info.architecture != "aarch64"
+    {
+        return Vec::new();
+    }
+    let Some(owner) = verified_go_extent(image, graph.entry) else {
+        return Vec::new();
+    };
+    graph
+        .blocks
+        .iter()
+        .filter_map(|block| {
+            let proof = bounded_absolute_suffix(&block.instructions, allow_masked_and)?;
+            let end = proof.jump_address.checked_add(4)?;
+            if proof.bounds_address < owner.start || end > owner.end {
+                return None;
+            }
+            let size = proof.count * ABSOLUTE_ROW_BYTES;
+            let (file_offset, bytes) = image
+                .read_verified_bounded_dispatch_table(proof.table_address, size)
+                .ok()?;
+            if bytes.len() != size {
+                return None;
+            }
+            let mut targets = BTreeSet::new();
+            let mut entries = Vec::with_capacity(proof.count);
+            for (index, row) in bytes.chunks_exact(ABSOLUTE_ROW_BYTES).enumerate() {
+                let target = u64::from_le_bytes(row.try_into().ok()?);
+                if (proof.bounds_address..end).contains(&target) {
+                    return None;
+                }
+                verify_local_target(image, &owner, &mut targets, target)?;
+                let delta = (index * ABSOLUTE_ROW_BYTES) as u64;
+                entries.push(JumpTableEntry {
+                    index: index as u32,
+                    entry_address: proof.table_address.checked_add(delta)?,
+                    file_offset: file_offset.checked_add(delta)?,
+                    bytes: row.iter().map(|byte| format!("{byte:02x}")).collect(),
+                    target_address: target,
+                });
+            }
+            Some(Dispatch {
+                jump_address: proof.jump_address,
+                protected_start: proof.bounds_address.checked_add(4)?,
+                compare_address: proof.bounds_address,
+                evidence: JumpTableEvidence {
+                    encoding: "aarch64_absolute_u64".to_owned(),
+                    selector: format!("x{}", proof.selector),
+                    guard_address: proof.bounds_address,
+                    alternate_guard_address: None,
+                    index_remap: None,
+                    selector_proof: None,
+                    reentry_guards: Vec::new(),
+                    default_address: None,
+                    table_address: proof.table_address,
+                    table_file_offset: file_offset,
+                    target_base: None,
+                    entries,
+                    assumptions: Vec::new(),
+                },
+            })
+        })
+        .collect()
+}
+
+fn verified_go_extent(image: &Image, entry: u64) -> Option<Range<u64>> {
+    let functions = &image.go_call_index()?.table.entries;
+    let index = functions
+        .binary_search_by_key(&entry, |function| function.address)
+        .ok()?;
+    Some(entry..functions[index].end)
+}
+
+fn verify_local_target(
+    image: &Image,
+    owner: &Range<u64>,
+    verified: &mut BTreeSet<u64>,
+    target: u64,
+) -> Option<()> {
+    if !target.is_multiple_of(4)
+        || target < owner.start
+        || target.checked_add(4)? > owner.end
+        || (verified.insert(target) && image.read_code(target, 4).ok()?.len() != 4)
+    {
+        return None;
+    }
+    Some(())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct BoundedAbsoluteSuffix {
+    bounds_address: u64,
+    selector: usize,
+    count: usize,
+    table_address: u64,
+    jump_address: u64,
+}
+
+fn bounded_absolute_suffix(
+    records: &[InstructionRecord],
+    allow_masked_and: bool,
+) -> Option<BoundedAbsoluteSuffix> {
+    let [.., bound, page, add, load, branch] = records else {
+        return None;
+    };
+    if branch.flow != "indirect_branch" {
+        return None;
+    }
+    let address = bound.address;
+    let page_address = address.checked_add(4)?;
+    let jump_address = address.checked_add(16)?;
+    let bound = word(bound, address)?;
+    let immr = (bound >> 16) & 63;
+    let imms = (bound >> 10) & 63;
+    let bits = match bound & 0xffc0_0000 {
+        // Non-wrapping UBFM Xd, Xn, #lsb, #last (UBFX).
+        0xd340_0000 => imms.checked_sub(immr)? + 1,
+        // AND Xd, Xn, #mask with N = 1 and no rotation: a single
+        // 64-bit element with exactly imms + 1 low bits set.
+        0x9240_0000 if allow_masked_and && immr == 0 => imms + 1,
+        _ => return None,
+    };
+    let count = 1u32.checked_shl(bits)?;
+    if count > MAX_ENTRIES {
+        return None;
+    }
+    let selector = register(bound)?;
+    // XZR is a constant source, so this table's full index domain would be spurious.
+    register(bound >> 5)?;
+    let page = word(page, page_address)?;
+    let add = word(add, address.checked_add(8)?)?;
+    let load = word(load, address.checked_add(12)?)?;
+    let branch = word(branch, jump_address)?;
+    let base = register(page)?;
+    let target = register(load)?;
+    if page & 0x9f00_0000 != 0x9000_0000
+        || add & 0xffc0_0000 != 0x9100_0000
+        || base == selector
+        || register(add)? != base
+        || register(add >> 5)? != base
+        || load & 0xffe0_fc00 != 0xf860_7800
+        || register(load >> 5)? != base
+        || register(load >> 16)? != selector
+        || branch != 0xd61f_0000 | ((target as u32) << 5)
+    {
+        return None;
+    }
+    let table_page = (page_address & !0xfff).checked_add_signed(adr_immediate(page) * 4096)?;
+    let table_address = table_page.checked_add(u64::from((add >> 10) & 0xfff))?;
+    if !table_address.is_multiple_of(ABSOLUTE_ROW_BYTES as u64) {
+        return None;
+    }
+    Some(BoundedAbsoluteSuffix {
+        bounds_address: address,
+        selector,
+        count: count as usize,
+        table_address,
+        jump_address,
+    })
+}
+
+/// Instruction classes whose only register write is Rd (bits 4:0), and
+/// whether that write is a 32-bit one, which clears bits 63:32 of the X
+/// register: data processing (immediate and register classes) and loads
+/// with an unsigned offset. `None` for every other class.
+fn single_destination(word: u32) -> Option<bool> {
+    let data_processing = word & 0x1f00_0000 == 0x1100_0000 // ADD/SUB immediate
+        || word & 0x1f80_0000 == 0x1200_0000 // logical immediate
+        || word & 0x1f80_0000 == 0x1280_0000 // move wide
+        || word & 0x1f80_0000 == 0x1300_0000 // bitfield
+        || word & 0x1f00_0000 == 0x0a00_0000 // logical shifted register
+        || word & 0x1f20_0000 == 0x0b00_0000 // ADD/SUB shifted register
+        || word & 0x1fe0_0000 == 0x1a80_0000; // conditional select
+    if data_processing {
+        return Some(word >> 31 == 0);
+    }
+    // LDRB, LDRH, LDR (32-bit) zero-extend; LDR (64-bit) does not.
+    match word & 0xffc0_0000 {
+        0x3940_0000 | 0x7940_0000 | 0xb940_0000 => Some(true),
+        0xf940_0000 => Some(false),
+        _ => None,
+    }
+}
+
+fn writes_register_32(word: u32, reg: usize) -> Option<bool> {
+    if let Some(narrow) = single_destination(word) {
+        if (word & 31) as usize == reg {
+            return Some(narrow);
+        }
+    }
+    // LDURB / LDURH / LDUR (unscaled offset).
+    if word & 0x3fe0_0c00 == 0x3840_0000 && (word & 31) as usize == reg {
+        return Some((word >> 30) & 3 != 3);
+    }
+    // LDRB / LDRH / LDR (register offset).
+    if word & 0x3fe0_0c00 == 0x3860_0800 && (word & 31) as usize == reg {
+        return Some((word >> 30) & 3 != 3);
+    }
+    // LDR (literal): 32-bit Wt (`0x18...`) zero-extends, 64-bit Xt (`0x58...`) does not.
+    if word & 0xbf00_0000 == 0x1800_0000 && (word & 31) as usize == reg {
+        return Some((word >> 30) & 1 == 0);
+    }
+    // LDP / LDNP (pair load): both targets zero-extend when bit 31 is clear;
+    // writeback modifies the 64-bit base register.
+    if word & 0x3a40_0000 == 0x2840_0000 {
+        let rt = (word & 31) as usize;
+        let rt2 = ((word >> 10) & 31) as usize;
+        let rn = ((word >> 5) & 31) as usize;
+        let writeback = ((word >> 23) & 3) != 2;
+        if writeback && rn == reg {
+            return Some(false);
+        }
+        if rt == reg || rt2 == reg {
+            return Some(word >> 31 == 0);
+        }
+    }
+    None
+}
+
+/// Whether the last write of X`register` reaching the guard in `before`, or along
+/// up to four unique predecessor blocks when `before` does not overwrite it, is a
+/// 32-bit write that clears bits 63:32.
+fn upper_half_is_zero(
+    graph: &FunctionGraph,
+    guard_block_start: u64,
+    before: &[InstructionRecord],
+    register: usize,
+) -> bool {
+    let scan = |insns: &[InstructionRecord]| -> Option<bool> {
+        for record in insns.iter().rev() {
+            if record.size != 4 || record.bytes.len() != 8 {
+                return Some(false);
+            }
+            let Ok(word) = u32::from_str_radix(&record.bytes, 16).map(u32::swap_bytes) else {
+                return Some(false);
+            };
+            if let Some(narrow) = writes_register_32(word, register) {
+                return Some(narrow);
+            }
+            if !preserves_gpr(record, word, register) {
+                return Some(false);
+            }
+        }
+        None
+    };
+    if let Some(known) = scan(before) {
+        return known;
+    }
+    let mut cur = guard_block_start;
+    let mut seen = Vec::with_capacity(4);
+    for _ in 0..4 {
+        seen.push(cur);
+        let mut preds = graph
+            .blocks
+            .iter()
+            .filter(|block| block.successors.contains(&cur));
+        let Some(pred) = preds.next() else {
+            return false;
+        };
+        if preds.next().is_some() || seen.contains(&pred.start) {
+            return false;
+        }
+        if let Some(known) = scan(&pred.instructions) {
+            return known;
+        }
+        cur = pred.start;
+    }
+    false
+}
+
+/// STR, STRB, STRH (unsigned offset), STUR forms and STP (signed offset):
+/// stores that write no register.
+fn is_plain_store(word: u32) -> bool {
+    word & 0x3fc0_0000 == 0x3900_0000
+        || word & 0x3fe0_0c00 == 0x3800_0000
+        || word & 0x7fc0_0000 == 0x2900_0000
+}
+
+/// Whether executing `word` (`record`) preserves physical GPR `reg`
+/// (`0..31`, not SP/ZR).
+fn preserves_gpr(record: &InstructionRecord, word: u32, reg: usize) -> bool {
+    if reg >= 31 {
+        return false;
+    }
+    if is_plain_store(word)
+        || word == NOP
+        || word & 0xfc00_0000 == 0x1400_0000 // B (unconditional direct)
+        || word & 0xff00_0010 == 0x5400_0000 // B.cond
+        || word & 0x7e00_0000 == 0x3400_0000 // CBZ / CBNZ
+        || word & 0x7e00_0000 == 0x3600_0000
+    // TBZ / TBNZ
+    {
+        return true;
+    }
+    if record.flow == "call" || record.flow == "indirect_call" {
+        return (19..=28).contains(&reg);
+    }
+    if single_destination(word).is_some()
+        || word & 0x1f00_0000 == 0x1000_0000 // ADR / ADRP
+        || word & 0x3f00_0000 == 0x1800_0000 // LDR literal
+        || word & 0xffc0_0000 == 0xb980_0000 // LDRSW (unsigned offset)
+        || (word & 0x3fa0_0c00 == 0x3800_0000 && (word >> 22) & 3 != 0) // LDUR*
+    {
+        return (word & 31) as usize != reg;
+    }
+    if word & 0x3e00_0000 == 0x2800_0000 && (word >> 23) & 3 != 0 {
+        let writeback = ((word >> 23) & 3) != 2;
+        let load = word & (1 << 22) != 0;
+        let base_ok = !writeback || ((word >> 5) & 31) as usize != reg;
+        let target_ok = !load
+            || (((word & 31) as usize != reg) && (((word >> 10) & 31) as usize != reg));
+        return base_ok && target_ok;
+    }
+    if word & 0x3e00_0000 == 0x2c00_0000
+        || word & 0x3f00_0000 == 0x3d00_0000
+        || word & 0x3f20_0000 == 0x3c00_0000
+    {
+        return ((word >> 5) & 31) as usize != reg;
+    }
+    false
+}
+
+/// Seed `Value::Table` (`ADRP + ADD`) and `Value::TargetBase` (`ADR`) from blocks
+/// strictly dominating `guard_block_start`, when every path from the setup to the
+/// guard preserves the register.
+fn seed_dominating_bases(
+    graph: &FunctionGraph,
+    guard_block_start: u64,
+    selector: usize,
+    registers: &mut [Value; 31],
+) {
+    let n = graph.blocks.len();
+    if !(2..=2048).contains(&n) {
+        return;
+    }
+    let mut index_by_start = HashMap::with_capacity(n);
+    for (idx, block) in graph.blocks.iter().enumerate() {
+        index_by_start.entry(block.start).or_insert(idx);
+    }
+    let Some(&entry_idx) = index_by_start.get(&graph.entry) else {
+        return;
+    };
+    let Some(&guard_idx) = index_by_start.get(&guard_block_start) else {
+        return;
+    };
+    if entry_idx == guard_idx {
+        return;
+    }
+
+    let mut reachable = vec![false; n];
+    let mut order = Vec::with_capacity(n);
+    let mut stack = vec![entry_idx];
+    reachable[entry_idx] = true;
+    while let Some(b) = stack.pop() {
+        order.push(b);
+        for succ in &graph.blocks[b].successors {
+            if let Some(&s) = index_by_start.get(succ)
+                && !reachable[s]
+            {
+                reachable[s] = true;
+                stack.push(s);
+            }
+        }
+    }
+    if !reachable[guard_idx] {
+        return;
+    }
+
+    let mut preds = vec![Vec::new(); n];
+    for &b in &order {
+        for succ in &graph.blocks[b].successors {
+            if let Some(&s) = index_by_start.get(succ)
+                && reachable[s]
+            {
+                preds[s].push(b);
+            }
+        }
+    }
+
+    let words = n.div_ceil(64);
+    let mut all_mask = vec![0_u64; words];
+    for &b in &order {
+        all_mask[b / 64] |= 1_u64 << (b % 64);
+    }
+    let mut dom = vec![all_mask.clone(); n];
+    dom[entry_idx] = vec![0_u64; words];
+    dom[entry_idx][entry_idx / 64] |= 1_u64 << (entry_idx % 64);
+
+    let mut temp = vec![0_u64; words];
+    for _ in 0..=n {
+        let mut changed = false;
+        for &b in &order {
+            if b == entry_idx || preds[b].is_empty() {
+                continue;
+            }
+            temp.copy_from_slice(&dom[preds[b][0]]);
+            for &p in &preds[b][1..] {
+                for w in 0..words {
+                    temp[w] &= dom[p][w];
+                }
+            }
+            temp[b / 64] |= 1_u64 << (b % 64);
+            if temp != dom[b] {
+                dom[b].copy_from_slice(&temp);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let mut strict_doms: Vec<(u32, usize)> = order
+        .iter()
+        .copied()
+        .filter(|&d| d != guard_idx && (dom[guard_idx][d / 64] >> (d % 64)) & 1 != 0)
+        .map(|d| (dom[d].iter().map(|w| w.count_ones()).sum::<u32>(), d))
+        .collect();
+    // Outermost (entry) to nearest dominator so inner setups override outer ones.
+    strict_doms.sort_unstable();
+
+    for (_, dom_idx) in strict_doms {
+        let mut between = vec![false; n];
+        let mut work = Vec::new();
+        for &p in &preds[guard_idx] {
+            if p != dom_idx && p != guard_idx && !between[p] {
+                between[p] = true;
+                work.push(p);
+            }
+        }
+        while let Some(cur) = work.pop() {
+            for &p in &preds[cur] {
+                if p != dom_idx && p != guard_idx && !between[p] {
+                    between[p] = true;
+                    work.push(p);
+                }
+            }
+        }
+
+        let insns = &graph.blocks[dom_idx].instructions;
+        let mut idx = 0;
+        while idx < insns.len() {
+            let rec = &insns[idx];
+            let pc = rec.address;
+            let Some(w) = word(rec, pc) else {
+                idx += 1;
+                continue;
+            };
+            let candidate = if w & 0x9f00_0000 == 0x9000_0000
+                && idx + 1 < insns.len()
+                && let Some(next_w) = word(&insns[idx + 1], pc.wrapping_add(4))
+                && next_w & 0xffc0_0000 == 0x9100_0000
+                && let Some(reg) = register(w)
+                && register(next_w >> 5) == Some(reg)
+                && register(next_w) == Some(reg)
+            {
+                let page = (pc & !0xfff).checked_add_signed(adr_immediate(w) * 4096);
+                page.and_then(|p| p.checked_add(u64::from((next_w >> 10) & 0xfff)))
+                    .map(|addr| (reg, Value::Table(addr), idx + 2))
+            } else if w & 0x9f00_0000 == 0x1000_0000
+                && let Some(reg) = register(w)
+                && let Some(addr) = adr(w, pc)
+            {
+                Some((reg, Value::TargetBase(addr), idx + 1))
+            } else {
+                None
+            };
+            if let Some((dst, val, next_idx)) = candidate {
+                if dst != selector {
+                    let preserved_in_dom = insns[next_idx..].iter().all(|later| {
+                        word(later, later.address)
+                            .is_some_and(|lw| preserves_gpr(later, lw, dst))
+                    });
+                    let preserved_between = preserved_in_dom
+                        && between.iter().enumerate().all(|(b_idx, &in_set)| {
+                            !in_set
+                                || graph.blocks[b_idx].instructions.iter().all(|rec_b| {
+                                    word(rec_b, rec_b.address)
+                                        .is_some_and(|bw| preserves_gpr(rec_b, bw, dst))
+                                })
+                        });
+                    if preserved_between {
+                        registers[dst] = val;
+                    }
+                }
+                idx = next_idx;
+            } else {
+                idx += 1;
+            }
+        }
+    }
+}
+
+/// The dispatch forms of Go and of Clang with speculative load hardening,
+/// which [`infer_guarded`] does not accept: a 64-bit bounds comparison, a
+/// 32-bit comparison whose register the guard block zero-extends, the
+/// re-clamp `cmp xN, #max; csel xN, xN, xzr, ls` inside the dispatch,
+/// stores to the stack interleaved with the setup, and rows that hold
+/// absolute 8-byte addresses (`ldr xT, [xB, xN, lsl #3]; br xT`).
+#[allow(clippy::too_many_arguments)]
+fn infer_general(
+    image: &Image,
+    graph: &FunctionGraph,
+    blocks: &BlockLookup<'_>,
+    guard_block_start: u64,
+    before: &[InstructionRecord],
+    compare_record: &InstructionRecord,
+    branch_record: &InstructionRecord,
+    allow_frozen_absolute: bool,
+) -> Option<Dispatch> {
+    let compare_address = compare_record.address;
+    let compare = word(compare_record, compare_address)?;
+    // CMP Wn|Xn, #imm12 (SUBS ZR, Rn, #imm12, no shift), then B.HI.
+    if compare & 0x7fc0_001f != 0x7100_001f {
+        return None;
+    }
+    let wide = compare >> 31 == 1;
+    let selector = register(compare >> 5)?;
+    let limit = (compare >> 10) & 0xfff;
+    let count = limit + 1;
+    if count > MAX_GENERAL_ENTRIES {
+        return None;
+    }
+    let guard_address = compare_address.checked_add(4)?;
+    let branch = word(branch_record, guard_address)?;
+    if branch & 0xff00_001f != 0x5400_0008 {
+        return None;
+    }
+    let default_address =
+        guard_address.checked_add_signed(signed((branch >> 5) & 0x7ffff, 19) * 4)?;
+    let fallthrough = guard_address.checked_add(4)?;
+    let dispatch = blocks.at(fallthrough)?;
+    if dispatch.instructions.len() > 12 {
+        return None;
+    }
+    let mut registers = [Value::Unknown; 31];
+    seed_dominating_bases(graph, guard_block_start, selector, &mut registers);
+    let mut zero_ext = [false; 31];
+    let mut b_idx = 0;
+    while b_idx < before.len() {
+        let rec = &before[b_idx];
+        let pc = rec.address;
+        let Some(w) = word(rec, pc) else {
+            registers
+                .iter_mut()
+                .enumerate()
+                .filter(|(r, _)| *r != selector)
+                .for_each(|(_, v)| *v = Value::Unknown);
+            zero_ext = [false; 31];
+            b_idx += 1;
+            continue;
+        };
+        if w & 0x9f00_0000 == 0x9000_0000
+            && b_idx + 1 < before.len()
+            && let Some(next_w) = word(&before[b_idx + 1], pc.wrapping_add(4))
+            && next_w & 0xffc0_0000 == 0x9100_0000
+            && let Some(reg) = register(w)
+            && register(next_w >> 5) == Some(reg)
+            && register(next_w) == Some(reg)
+        {
+            if let Some(page) = (pc & !0xfff).checked_add_signed(adr_immediate(w) * 4096)
+                && let Some(addr) = page.checked_add(u64::from((next_w >> 10) & 0xfff))
+                && reg != selector
+            {
+                registers[reg] = Value::Table(addr);
+                zero_ext[reg] = false;
+            }
+            if reg == selector {
+                zero_ext = [false; 31];
+            }
+            b_idx += 2;
+            continue;
+        }
+        if w & 0x9f00_0000 == 0x1000_0000
+            && let Some(reg) = register(w)
+            && let Some(addr) = adr(w, pc)
+        {
+            if reg == selector {
+                zero_ext = [false; 31];
+            } else {
+                registers[reg] = Value::TargetBase(addr);
+                zero_ext[reg] = false;
+            }
+            b_idx += 1;
+            continue;
+        }
+        let zext_pair = if w & 0xffe0_ffe0 == 0x2a00_03e0 {
+            register(w).zip(register(w >> 16))
+        } else if w & 0xffff_fc00 == 0xd340_7c00 || w & 0xffff_fc00 == 0x5300_7c00 {
+            register(w).zip(register(w >> 5))
+        } else {
+            None
+        };
+        if !preserves_gpr(rec, w, selector) {
+            zero_ext = [false; 31];
+        }
+        for r in 0..31 {
+            if r != selector && !preserves_gpr(rec, w, r) {
+                registers[r] = Value::Unknown;
+                zero_ext[r] = false;
+            }
+        }
+        if let Some((dst, src)) = zext_pair
+            && (src == selector || zero_ext[src])
+            && dst != selector
+        {
+            zero_ext[dst] = true;
+        }
+        b_idx += 1;
+    }
+    let self_zero_ext = before.iter().any(|rec| {
+        word(rec, rec.address).is_some_and(|w| {
+            (w & 0xffff_fc00 == 0xd340_7c00 || w & 0xffff_fc00 == 0x5300_7c00)
+                && register(w) == Some(selector)
+                && register(w >> 5) == Some(selector)
+        })
+    }) && !before
+        .iter()
+        .rev()
+        .take_while(|rec| {
+            word(rec, rec.address).is_none_or(|w| {
+                !((w & 0xffff_fc00 == 0xd340_7c00 || w & 0xffff_fc00 == 0x5300_7c00)
+                    && register(w) == Some(selector))
+            })
+        })
+        .any(|rec| {
+            word(rec, rec.address).is_none_or(|w| !preserves_gpr(rec, w, selector))
+        });
+    registers[selector] =
+        if wide || upper_half_is_zero(graph, guard_block_start, before, selector) || self_zero_ext
+        {
+            Value::Selector64
+        } else {
+            Value::Selector
+        };
+    for (r, &is_zext) in zero_ext.iter().enumerate() {
+        if is_zext && r != selector {
+            registers[r] = Value::ZeroExtendedSelector;
+        }
+    }
+    let mut address = fallthrough;
+    let mut table_setup = false;
+    let mut target_setup = false;
+    let mut loaded: Option<(u64, GeneralRow, usize)> = None;
+    let mut computed: Option<(usize, u64)> = None;
+    let mut jump = None;
+    let mut instructions = dispatch.instructions.iter().peekable();
+    while let Some(record) = instructions.next() {
+        let instruction = word(record, address)?;
+        let pc = address;
+        address = address.checked_add(4)?;
+        if instructions.peek().is_none() {
+            // BR Xn.
+            if instruction & 0xffff_fc1f != 0xd61f_0000 {
+                return None;
+            }
+            jump = Some((pc, register(instruction >> 5)?));
+            break;
+        }
+        if is_plain_store(instruction) {
+            continue;
+        }
+        // CMP Xs, #limit; CSEL Xs, Xs, XZR, LS clamps the selector.
+        if instruction == (0xf100_001f | (limit << 10) | ((selector as u32) << 5)) {
+            let next = word(instructions.next()?, address)?;
+            address = address.checked_add(4)?;
+            let s = selector as u32;
+            if next != 0x9a9f_9000 | (s << 5) | s {
+                return None;
+            }
+            registers[selector] = Value::Selector64;
+            continue;
+        }
+        let relaxed_macho = image.info.format == "macho"
+            && instruction & 0x9f00_0000 == 0x1000_0000
+            && instructions.peek().and_then(|next| word(next, address)) == Some(NOP);
+        if instruction == NOP && (table_setup || loaded.is_some()) {
+            continue;
+        }
+        if (instruction & 0x9f00_0000 == 0x9000_0000) && loaded.is_some() {
+            let dst = register(instruction)?;
+            if dst != selector
+                && loaded.is_none_or(|(_, _, row)| computed.is_some() || row != dst)
+                && computed.is_none_or(|(target, _)| target != dst)
+            {
+                registers[dst] = Value::Unknown;
+                continue;
+            }
+            return None;
+        }
+        if instruction & 0x9f00_0000 == 0x9000_0000 || instruction == NOP || relaxed_macho {
+            if table_setup || loaded.is_some() {
+                return None;
+            }
+            let second = word(instructions.next()?, address)?;
+            let (destination, table_address) = if relaxed_macho {
+                (register(instruction)?, adr(instruction, pc)?)
+            } else if instruction == NOP {
+                (register(second)?, adr(second, address)?)
+            } else {
+                let reg = register(instruction)?;
+                if second & 0xffc0_0000 != 0x9100_0000
+                    || register(second >> 5)? != reg
+                    || register(second)? != reg
+                {
+                    return None;
+                }
+                let page = (pc & !0xfff).checked_add_signed(adr_immediate(instruction) * 4096)?;
+                (reg, page.checked_add(u64::from((second >> 10) & 0xfff))?)
+            };
+            registers[destination] = Value::Table(table_address);
+            table_setup = true;
+            address = address.checked_add(4)?;
+            continue;
+        }
+        if instruction & 0x9f00_0000 == 0x1000_0000 {
+            let destination = register(instruction)?;
+            if target_setup {
+                if computed.is_some()
+                    && destination != selector
+                    && computed.is_none_or(|(target, _)| target != destination)
+                {
+                    registers[destination] = Value::Unknown;
+                    continue;
+                }
+                return None;
+            }
+            if loaded.is_some_and(|(_, _, row)| row == destination) {
+                return None;
+            }
+            registers[destination] = Value::TargetBase(adr(instruction, pc)?);
+            target_setup = true;
+            continue;
+        }
+        let zero_ext_src = if instruction & 0xffe0_ffe0 == 0x2a00_03e0 {
+            register(instruction >> 16)
+        } else if instruction & 0xffff_fc00 == 0xd340_7c00
+            || instruction & 0xffff_fc00 == 0x5300_7c00
+        {
+            register(instruction >> 5)
+        } else {
+            None
+        };
+        if let Some(src) = zero_ext_src {
+            if !matches!(registers[src], Value::Selector | Value::Selector64) {
+                return None;
+            }
+            let destination = register(instruction)?;
+            if loaded.is_some_and(|(_, _, row)| row == destination) {
+                return None;
+            }
+            registers[destination] = Value::ZeroExtendedSelector;
+            continue;
+        }
+        let row = match instruction & 0xffe0_fc00 {
+            0x3860_4800 => Some((GeneralRow::Byte, true)), // LDRB Wt, [Xn, Wm, UXTW]
+            0x3860_6800 => Some((GeneralRow::Byte, false)), // LDRB Wt, [Xn, Xm]
+            0x7860_5800 => Some((GeneralRow::Half, true)), // LDRH Wt, [Xn, Wm, UXTW #1]
+            0x7860_7800 => Some((GeneralRow::Half, false)), // LDRH Wt, [Xn, Xm, LSL #1]
+            0xb8a0_7800 => Some((GeneralRow::Word, false)), // LDRSW Xt, [Xn, Xm, LSL #2]
+            0xf860_7800 => Some((GeneralRow::Absolute, false)), // LDR Xt, [Xn, Xm, LSL #3]
+            _ => None,
+        };
+        if let Some((row, uses_w)) = row {
+            let Value::Table(table_address) = registers[register(instruction >> 5)?] else {
+                return None;
+            };
+            let index = registers[register(instruction >> 16)?];
+            let valid_index = if uses_w {
+                matches!(index, Value::Selector | Value::Selector64)
+            } else {
+                matches!(index, Value::Selector64 | Value::ZeroExtendedSelector)
+            };
+            if loaded.is_some() || !valid_index {
+                return None;
+            }
+            let destination = register(instruction)?;
+            loaded = Some((table_address, row, destination));
+            registers[destination] = Value::Unknown;
+            continue;
+        }
+        // ADD Xd, Xbase, Xrow with the row encoding's shift.
+        let matched_add = if let (Some((_, row, row_register)), true) = (loaded, computed.is_none())
+        {
+            let shift = match row {
+                GeneralRow::Byte | GeneralRow::Half => Some(0x8b00_0800),
+                GeneralRow::Word => Some(0x8b00_0000),
+                GeneralRow::Absolute => None,
+            };
+            if let Some(shift) = shift
+                && instruction & 0xffe0_fc00 == shift
+                && let Some(rn) = register(instruction >> 5)
+                && let Some(rm) = register(instruction >> 16)
+            {
+                let base_reg = if rm == row_register {
+                    Some(rn)
+                } else if row == GeneralRow::Word && rn == row_register {
+                    Some(rm)
+                } else {
+                    None
+                };
+                if let Some(base_reg) = base_reg
+                    && let Value::TargetBase(base) | Value::Table(base) = registers[base_reg]
+                    && let Some(target) = register(instruction)
+                {
+                    registers[target] = Value::Unknown;
+                    computed = Some((target, base));
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if matched_add {
+            continue;
+        }
+        // Unrelated scheduled GPR instruction inside the dispatch block.
+        if single_destination(instruction).is_some()
+            && let Some(dst) = register(instruction)
+            && dst != selector
+            && loaded.is_none_or(|(_, _, row)| computed.is_some() || row != dst)
+            && computed.is_none_or(|(target, _)| target != dst)
+        {
+            registers[dst] = Value::Unknown;
+            continue;
+        }
+        return None;
+    }
+    let (jump_address, jump_register) = jump?;
+    let (table_address, row, row_register) = loaded?;
+    let (target_base, width, encoding_name) = match row {
+        GeneralRow::Absolute => {
+            if computed.is_some() || row_register != jump_register {
+                return None;
+            }
+            (None, 8, "aarch64_absolute_u64")
+        }
+        _ => {
+            let (target, base) = computed?;
+            if target != jump_register {
+                return None;
+            }
+            let (width, name) = match row {
+                GeneralRow::Byte => (1, "aarch64_pc_relative_u8_scaled4"),
+                GeneralRow::Half => (2, "aarch64_pc_relative_u16_scaled4"),
+                _ => (4, "aarch64_pc_relative_i32"),
+            };
+            (Some(base), width, name)
+        }
+    };
+    let dispatch_end = jump_address.checked_add(4)?;
+    let valid_destination = |address: u64| {
+        address % 4 == 0
+            && !(compare_address..dispatch_end).contains(&address)
+            && image.is_executable_address(address)
+    };
+    if !valid_destination(default_address)
+        || target_base.is_some_and(|base| base % 4 != 0)
+        || table_address % width as u64 != 0
+    {
+        return None;
+    }
+    let size = count as usize * width;
+    let mut frozen_extent = None;
+    let (table_file_offset, bytes) = match image.read_static_dispatch_table(table_address, size) {
+        Ok(table) => table,
+        Err(_) if allow_frozen_absolute && matches!(row, GeneralRow::Absolute) => {
+            let extent = verified_go_extent(image, graph.entry)?;
+            if compare_address < extent.start || dispatch_end > extent.end {
+                return None;
+            }
+            frozen_extent = Some(extent);
+            image
+                .read_verified_bounded_dispatch_table(table_address, size)
+                .ok()?
+        }
+        Err(_) => return None,
+    };
+    if bytes.len() != size {
+        return None;
+    }
+    let mut verified = BTreeSet::new();
+    if let Some(extent) = &frozen_extent {
+        verify_local_target(image, extent, &mut verified, default_address)?;
+    }
+    let mut entries = Vec::with_capacity(count as usize);
+    for (index, row) in bytes.chunks_exact(width).enumerate() {
+        let target_address = match (row, target_base) {
+            ([low], Some(base)) => base.checked_add(u64::from(*low) * 4)?,
+            ([low, high], Some(base)) => {
+                base.checked_add(u64::from(u16::from_le_bytes([*low, *high])) * 4)?
+            }
+            ([a, b, c, d], Some(base)) => {
+                base.checked_add_signed(i64::from(i32::from_le_bytes([*a, *b, *c, *d])))?
+            }
+            (row, None) if row.len() == 8 => u64::from_le_bytes(row.try_into().ok()?),
+            _ => return None,
+        };
+        if !valid_destination(target_address) {
+            return None;
+        }
+        if let Some(extent) = &frozen_extent {
+            verify_local_target(image, extent, &mut verified, target_address)?;
+        }
+        let row_offset = (index * width) as u64;
+        entries.push(JumpTableEntry {
+            index: index as u32,
+            entry_address: table_address.checked_add(row_offset)?,
+            file_offset: table_file_offset.checked_add(row_offset)?,
+            bytes: row.iter().map(|byte| format!("{byte:02x}")).collect(),
+            target_address,
+        });
+    }
+    Some(Dispatch {
+        jump_address,
+        protected_start: compare_address.checked_add(4)?,
+        compare_address,
+        evidence: JumpTableEvidence {
+            encoding: encoding_name.to_owned(),
+            selector: format!("{}{selector}", if wide { "x" } else { "w" }),
+            guard_address,
+            alternate_guard_address: None,
+            index_remap: None,
+            selector_proof: None,
+            reentry_guards: Vec::new(),
+            default_address: Some(default_address),
+            table_address,
+            table_file_offset,
+            target_base,
+            entries,
+            assumptions: Vec::new(),
+        },
+    })
+}
+
+const MAX_GENERAL_ENTRIES: u32 = 4096;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GeneralRow {
+    Byte,
+    Half,
+    Word,
+    Absolute,
+}
+
+/// Recover the table behind one guard. Destinations may not lie between
+/// `guarded_start` and the end of the dispatch sequence, and the range after
+/// the instruction at `guarded_start` is the one no other transfer may enter.
+fn infer_guarded(
+    image: &Image,
+    blocks: &BlockLookup<'_>,
+    compare: &InstructionRecord,
+    branch: &InstructionRecord,
+    compare_address: u64,
+    guarded_start: u64,
+) -> Option<Dispatch> {
+    // CMP Wn, #imm12 (SUBS WZR, Wn, #imm12) and B.HI.
+    let compare = word(compare, compare_address)?;
+    if compare & 0xffc0_001f != 0x7100_001f {
+        return None;
+    }
+    let selector = register(compare >> 5)?;
+    let count = ((compare >> 10) & 0xfff) + 1;
+    if count > MAX_ENTRIES {
+        return None;
+    }
+    let guard_address = compare_address.checked_add(4)?;
+    let branch = word(branch, guard_address)?;
+    if branch & 0xff00_001f != 0x5400_0008 {
+        return None;
+    }
+    let default_address =
+        guard_address.checked_add_signed(signed((branch >> 5) & 0x7ffff, 19) * 4)?;
+    let fallthrough = guard_address.checked_add(4)?;
+    let dispatch = blocks.at(fallthrough)?;
+    let [setup @ .., add, jump] = dispatch.instructions.as_slice() else {
+        return None;
+    };
+    if !(3..=5).contains(&setup.len()) {
+        return None;
+    }
+    let mut address = fallthrough;
+    let mut registers = [Value::Unknown; 31];
+    registers[selector] = Value::Selector;
+    let mut table_setup = false;
+    let mut target_setup = false;
+    let mut copied = false;
+    let mut loaded = false;
+    let mut instructions = setup.iter().peekable();
+    while let Some(record) = instructions.next() {
+        let instruction = word(record, address)?;
+        let pc = address;
+        address = address.checked_add(4)?;
+        // Mach-O linker optimization hints can relax ADRP+ADD to ADR+NOP.
+        // ELF LLD emits the same address calculation as NOP+ADR.
+        let relaxed_macho = image.info.format == "macho"
+            && instruction & 0x9f00_0000 == 0x1000_0000
+            && instructions.peek().and_then(|next| word(next, address)) == Some(NOP);
+        if instruction & 0x9f00_0000 == 0x9000_0000 || instruction == NOP || relaxed_macho {
+            if table_setup || loaded {
+                return None;
+            }
+            let second = word(instructions.next()?, address)?;
+            let (destination, table_address) = if relaxed_macho {
+                (register(instruction)?, adr(instruction, pc)?)
+            } else if instruction == NOP {
+                (register(second)?, adr(second, address)?)
+            } else {
+                let reg = register(instruction)?;
+                if second & 0xffc0_0000 != 0x9100_0000
+                    || register(second >> 5)? != reg
+                    || register(second)? != reg
+                {
+                    return None;
+                }
+                let page = (pc & !0xfff).checked_add_signed(adr_immediate(instruction) * 4096)?;
+                (reg, page.checked_add(u64::from((second >> 10) & 0xfff))?)
+            };
+            registers[destination] = Value::Table(table_address);
+            table_setup = true;
+            address = address.checked_add(4)?;
+        } else if instruction & 0x9f00_0000 == 0x1000_0000 {
+            if target_setup {
+                return None;
+            }
+            registers[register(instruction)?] = Value::TargetBase(adr(instruction, pc)?);
+            target_setup = true;
+        } else if instruction & 0xffe0_ffe0 == 0x2a00_03e0 {
+            // MOV Wd, Wn zeroes the high half of the physical register.
+            if loaded || copied || registers[register(instruction >> 16)?] != Value::Selector {
+                return None;
+            }
+            registers[register(instruction)?] = Value::ZeroExtendedSelector;
+            copied = true;
+        } else {
+            let (encoding, uses_w) = match instruction & 0xffe0_fc00 {
+                0x3860_4800 => (Encoding::Byte, true), // LDRB Wt, [Xn, Wm, UXTW]
+                0x3860_6800 => (Encoding::Byte, false), // LDRB Wt, [Xn, Xm]
+                0x7860_5800 => (Encoding::Half, true), // LDRH Wt, [Xn, Wm, UXTW #1]
+                0x7860_7800 => (Encoding::Half, false), // LDRH Wt, [Xn, Xm, LSL #1]
+                0xb8a0_7800 => (Encoding::Word, false), // LDRSW Xt, [Xn, Xm, LSL #2]
+                _ => return None,
+            };
+            let Value::Table(table_address) = registers[register(instruction >> 5)?] else {
+                return None;
+            };
+            let index = registers[register(instruction >> 16)?];
+            let valid_index = matches!(
+                (uses_w, index, copied),
+                (true, Value::Selector, false) | (false, Value::ZeroExtendedSelector, true)
+            );
+            if loaded || !valid_index {
+                return None;
+            }
+            registers[register(instruction)?] = Value::Row {
+                table_address,
+                encoding,
+            };
+            loaded = true;
+        }
+    }
+    // ADD Xd, Xbase, Xrow with the row encoding's shift, followed by BR Xd.
+    let add = word(add, address)?;
+    let Value::TargetBase(target_base) = registers[register(add >> 5)?] else {
+        return None;
+    };
+    let Value::Row {
+        table_address,
+        encoding,
+    } = registers[register(add >> 16)?]
+    else {
+        return None;
+    };
+    let (width, add_opcode, encoding_name) = match encoding {
+        Encoding::Byte => (1, 0x8b00_0800, "aarch64_pc_relative_u8_scaled4"),
+        Encoding::Half => (2, 0x8b00_0800, "aarch64_pc_relative_u16_scaled4"),
+        Encoding::Word => (4, 0x8b00_0000, "aarch64_pc_relative_i32"),
+    };
+    if add & 0xffe0_fc00 != add_opcode {
+        return None;
+    }
+    let jump_address = address.checked_add(4)?;
+    let jump = word(jump, jump_address)?;
+    if jump & 0xffff_fc1f != 0xd61f_0000 || register(jump >> 5)? != register(add)? {
+        return None;
+    }
+    let dispatch_end = jump_address.checked_add(4)?;
+    let valid_destination = |address| {
+        address % 4 == 0
+            && !(guarded_start..dispatch_end).contains(&address)
+            && image.is_executable_address(address)
+    };
+    if !valid_destination(default_address)
+        || target_base % 4 != 0
+        || table_address % width as u64 != 0
+    {
+        return None;
+    }
+    let (table_file_offset, bytes) = image
+        .read_static_jump_table(table_address, count as usize * width)
+        .ok()?;
+    let mut entries = Vec::with_capacity(count as usize);
+    for (index, row) in bytes.chunks_exact(width).enumerate() {
+        let (offset, bytes) = match row {
+            [low] => (i64::from(*low) * 4, format!("{low:02x}")),
+            [low, high] => (
+                i64::from(u16::from_le_bytes([*low, *high])) * 4,
+                format!("{low:02x}{high:02x}"),
+            ),
+            [a, b, c, d] => (
+                i64::from(i32::from_le_bytes([*a, *b, *c, *d])),
+                format!("{a:02x}{b:02x}{c:02x}{d:02x}"),
+            ),
+            _ => return None,
+        };
+        let target_address = target_base.checked_add_signed(offset)?;
+        if !valid_destination(target_address) {
+            return None;
+        }
+        let row_offset = (index * width) as u64;
+        entries.push(JumpTableEntry {
+            index: index as u32,
+            entry_address: table_address.checked_add(row_offset)?,
+            file_offset: table_file_offset.checked_add(row_offset)?,
+            bytes,
+            target_address,
+        });
+    }
+
+    Some(Dispatch {
+        jump_address,
+        protected_start: guarded_start.checked_add(4)?,
+        compare_address,
+        evidence: JumpTableEvidence {
+            encoding: encoding_name.to_owned(),
+            selector: format!("w{selector}"),
+            guard_address,
+            alternate_guard_address: None,
+            index_remap: None,
+            selector_proof: None,
+            reentry_guards: Vec::new(),
+            default_address: Some(default_address),
+            table_address,
+            table_file_offset,
+            target_base: Some(target_base),
+            entries,
+            assumptions: Vec::new(),
+        },
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Value {
+    Unknown,
+    /// The W register holds the bounded selector; the X register's upper
+    /// half is unknown.
+    Selector,
+    /// The whole X register holds the bounded selector.
+    Selector64,
+    ZeroExtendedSelector,
+    Table(u64),
+    TargetBase(u64),
+    Row {
+        table_address: u64,
+        encoding: Encoding,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Encoding {
+    Byte,
+    Half,
+    Word,
+}
+
+fn word(record: &InstructionRecord, address: u64) -> Option<u32> {
+    if record.address != address || address % 4 != 0 || record.size != 4 || record.bytes.len() != 8
+    {
+        return None;
+    }
+    Some(u32::from_str_radix(&record.bytes, 16).ok()?.swap_bytes())
+}
+
+fn register(bits: u32) -> Option<usize> {
+    let reg = (bits & 31) as usize;
+    (reg < 31).then_some(reg)
+}
+
+fn signed(bits: u32, width: u32) -> i64 {
+    i64::from(((bits << (32 - width)) as i32) >> (32 - width))
+}
+
+fn adr_immediate(instruction: u32) -> i64 {
+    signed(
+        ((instruction >> 3) & 0x1f_fffc) | ((instruction >> 29) & 3),
+        21,
+    )
+}
+
+fn adr(instruction: u32, address: u64) -> Option<u64> {
+    if instruction & 0x9f00_0000 != 0x1000_0000 {
+        return None;
+    }
+    address.checked_add_signed(adr_immediate(instruction))
+}
+
+#[cfg(test)]
+mod bounded_absolute_tests {
+    use super::*;
+
+    const ADDRESS: u64 = 0x1000_e0260;
+    // Go 1.27.4, go/parser.(*resolver).Visit, arm64 Mach-O.
+    const WORDS: [u32; 5] = [
+        0xd346_2d4a,
+        0xd000_0ae3,
+        0x912b_0063,
+        0xf86a_787b,
+        0xd61f_0360,
+    ];
+
+    fn records(words: [u32; 5], address: u64) -> Vec<InstructionRecord> {
+        words
+            .into_iter()
+            .enumerate()
+            .map(|(index, word)| InstructionRecord {
+                address: address + index as u64 * 4,
+                size: 4,
+                bytes: format!("{:08x}", word.swap_bytes()),
+                text: String::new(),
+                flow: if index == 4 {
+                    "indirect_branch".to_owned()
+                } else {
+                    String::new()
+                },
+                successors: Vec::new(),
+                thumb_it: None,
+                jump_table: None,
+                go_call: None,
+                pe_import: None,
+                xbe_kernel_import: None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn accepts_observed_six_and_seven_bit_go_dispatches() {
+        assert_eq!(
+            bounded_absolute_suffix(&records(WORDS, ADDRESS), false),
+            Some(BoundedAbsoluteSuffix {
+                bounds_address: ADDRESS,
+                selector: 10,
+                count: 64,
+                table_address: 0x1002_3eac0,
+                jump_address: ADDRESS + 16,
+            })
+        );
+        // go/printer.(*printer).expr1 uses all seven extracted selector bits.
+        let address = 0x1000_f21cc;
+        let words = [
+            0xd34d_4ca5,
+            0xb000_0a62,
+            0x910d_8042,
+            0xf865_785b,
+            0xd61f_0360,
+        ];
+        assert_eq!(
+            bounded_absolute_suffix(&records(words, address), false),
+            Some(BoundedAbsoluteSuffix {
+                bounds_address: address,
+                selector: 5,
+                count: 128,
+                table_address: 0x1002_3f360,
+                jump_address: address + 16,
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_unbounded_or_inconsistent_dispatch_inputs() {
+        let reject = |index: usize, word: u32| {
+            let mut words = WORDS;
+            words[index] = word;
+            assert_eq!(
+                bounded_absolute_suffix(&records(words, ADDRESS), false),
+                None
+            );
+        };
+        reject(0, WORDS[0] & !(63 << 10) | (5 << 10)); // Wrapping UBFM.
+        reject(0, WORDS[0] & !(63 << 10) | (13 << 10)); // 256 rows.
+        reject(0, WORDS[0] | (31 << 5)); // The index is always zero.
+        reject(0, WORDS[0] & !31 | 3); // ADRP overwrites the index.
+        reject(2, WORDS[2] ^ 1); // ADD writes a different register.
+        reject(3, WORDS[3] ^ (1 << 16)); // LDR uses a different index.
+        reject(3, WORDS[3] ^ (1 << 12)); // Unscaled register offset.
+        reject(4, WORDS[4] ^ (1 << 5)); // BR uses a different pointer.
+        let mut gap = records(WORDS, ADDRESS);
+        gap[2].address += 4;
+        assert_eq!(bounded_absolute_suffix(&gap, false), None);
+    }
+
+    #[test]
+    fn accepts_observed_low_masked_go_dispatches_under_current_profile() {
+        // go/ast.(*Object).Pos and go/printer.getLastComment on arm64 Mach-O.
+        let cases = [
+            (
+                0x1000_c72b0,
+                [
+                    0x9240_0cc6,
+                    0xd000_0ba0,
+                    0x9137_8000,
+                    0xf866_781b,
+                    0xd61f_0360,
+                ],
+                6,
+                16,
+                0x1002_3dde0,
+            ),
+            (
+                0x1000_fb378,
+                [
+                    0x9240_0842,
+                    0xd000_0a03,
+                    0x9111_0063,
+                    0xf862_787b,
+                    0xd61f_0360,
+                ],
+                2,
+                8,
+                0x1002_3d440,
+            ),
+        ];
+        for (address, words, selector, count, table_address) in cases {
+            let records = records(words, address);
+            assert_eq!(bounded_absolute_suffix(&records, false), None);
+            assert_eq!(
+                bounded_absolute_suffix(&records, true),
+                Some(BoundedAbsoluteSuffix {
+                    bounds_address: address,
+                    selector,
+                    count,
+                    table_address,
+                    jump_address: address + 16,
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_masks_or_operands_without_a_bounded_low_bit_domain() {
+        let address = 0x1000_c72b0;
+        let words = [
+            0x9240_0cc6,
+            0xd000_0ba0,
+            0x9137_8000,
+            0xf866_781b,
+            0xd61f_0360,
+        ];
+        let bound = words[0];
+        for invalid in [
+            bound | (1 << 16),               // A rotated mask includes the top bit.
+            bound & !(1 << 22),              // A replicated mask sets bits in both halves.
+            bound & !(1 << 31 | 1 << 22),    // AND Wd, Wn.
+            bound | (1 << 29),               // ORR retains unbounded source bits.
+            bound & !(63 << 10) | (7 << 10), // 256 rows.
+            bound | (31 << 5),               // XZR admits only one possible index.
+            bound | 31,                      // Writes SP rather than the index.
+            bound ^ 1,                       // Writes a different register.
+        ] {
+            let mut candidate = words;
+            candidate[0] = invalid;
+            assert_eq!(
+                bounded_absolute_suffix(&records(candidate, address), true),
+                None
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod block_lookup_tests {
+    use super::*;
+
+    fn block(start: u64, tag: u64) -> Block {
+        Block {
+            start,
+            instructions: Vec::new(),
+            successors: vec![tag],
+        }
+    }
+
+    /// P2-L2: the indexed lookup returns exactly what the linear find did,
+    /// first block for a repeated start included, sorted or not.
+    #[test]
+    fn block_lookup_matches_linear_find() {
+        let sorted = vec![
+            block(0x10, 0),
+            block(0x20, 1),
+            block(0x20, 2),
+            block(0x40, 3),
+        ];
+        let unsorted = vec![
+            block(0x40, 0),
+            block(0x10, 1),
+            block(0x20, 2),
+            block(0x10, 3),
+        ];
+        for blocks in [&sorted, &unsorted] {
+            let lookup = BlockLookup::new(blocks);
+            for start in [0, 0x10, 0x18, 0x20, 0x40, 0x50] {
+                let linear = blocks.iter().find(|block| block.start == start);
+                assert_eq!(
+                    lookup.at(start).map(|block| block.successors[0]),
+                    linear.map(|block| block.successors[0]),
+                    "start {start:#x}"
+                );
+            }
+        }
+        assert!(matches!(BlockLookup::new(&sorted), BlockLookup::Sorted(_)));
+        assert!(matches!(BlockLookup::new(&unsorted), BlockLookup::Map(_)));
+    }
+}
+
+#[cfg(test)]
+mod hoisted_and_scheduled_tests {
+    use super::*;
+    use crate::analysis::{AnalysisStatus, BoundaryConfidence, Limits};
+
+    fn arm64_elf(words: &[(u64, u32)], rodata: &[(u64, &[u8])], name: &str) -> Image {
+        let mut bytes = vec![0_u8; 0x3000];
+        let mut put = |at: usize, data: &[u8]| bytes[at..at + data.len()].copy_from_slice(data);
+        put(0, b"\x7fELF\x02\x01\x01");
+        put(16, &3_u16.to_le_bytes());
+        put(18, &183_u16.to_le_bytes());
+        put(20, &1_u32.to_le_bytes());
+        put(24, &0x1000_u64.to_le_bytes());
+        put(32, &64_u64.to_le_bytes());
+        put(52, &64_u16.to_le_bytes());
+        put(54, &56_u16.to_le_bytes());
+        put(56, &2_u16.to_le_bytes());
+        // LOAD 0: R+X code at vaddr 0..0x2000; LOAD 1: R rodata at vaddr 0x2000..0x3000.
+        for (idx, (flags, vaddr, size)) in [(5_u32, 0_u64, 0x2000_u64), (4, 0x2000, 0x1000)]
+            .into_iter()
+            .enumerate()
+        {
+            let at = 64 + idx * 56;
+            put(at, &1_u32.to_le_bytes());
+            put(at + 4, &flags.to_le_bytes());
+            for (field, val) in [vaddr, vaddr, vaddr, size, size, 0x1000]
+                .into_iter()
+                .enumerate()
+            {
+                put(at + 8 + field * 8, &val.to_le_bytes());
+            }
+        }
+        for &(addr, word) in words {
+            put(addr as usize, &word.to_le_bytes());
+        }
+        for &(addr, data) in rodata {
+            put(addr as usize, data);
+        }
+        let path = std::env::temp_dir().join(format!(
+            "cuts-a64-jt-{}-{name}.so",
+            std::process::id()
+        ));
+        std::fs::write(&path, &bytes).unwrap();
+        let image = Image::open(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        image
+    }
+
+    fn rec(addr: u64, word: u32, flow: &str, successors: Vec<u64>) -> InstructionRecord {
+        InstructionRecord {
+            address: addr,
+            size: 4,
+            bytes: format!("{:08x}", word.swap_bytes()),
+            text: String::new(),
+            flow: flow.to_owned(),
+            successors,
+            thumb_it: None,
+            jump_table: None,
+            go_call: None,
+            pe_import: None,
+            xbe_kernel_import: None,
+        }
+    }
+
+    #[test]
+    fn resolves_hoisted_adrp_table_across_dominating_block_and_rejects_clobber() {
+        // Table at 0x2000: [-0x1f90, -0x1f8c] -> targets 0x70, 0x74? Relative to table 0x2000:
+        // let targets = [0x1100, 0x1120], relative to 0x2000: [-0xf00, -0xee0].
+        let mut table = Vec::new();
+        table.extend_from_slice(&(-0xf00_i32).to_le_bytes());
+        table.extend_from_slice(&(-0xee0_i32).to_le_bytes());
+        // Entry at 0x1000: adrp x23, +0x2000 (immhi=1 -> page 0x2000); add x23, x23, #0; b 0x1020
+        // Guard at 0x1020: ubfx x9, x8, #0, #32; cmp w8, #1; b.hi 0x1060
+        // Dispatch at 0x102c: ldrsw x8, [x23, x9, lsl #2]; add x8, x8, x23; br x8
+        let code_words: Vec<(u64, u32)> = vec![
+            (0x1000, 0xb000_0017), // adrp x23, +0x1000 (from 0x1000 -> page 0x2000: immlo=1 -> bit 30..29 = 01 -> 0xb000_0017)
+            (0x1004, 0x9100_02f7), // add x23, x23, #0
+            (0x1008, 0x1400_0006), // b 0x1020
+            (0x1020, 0xd340_7d09), // ubfx x9, x8, #0, #32
+            (0x1024, 0x7100_051f), // cmp w8, #1
+            (0x1028, 0x5400_01c8), // b.hi 0x1060
+            (0x102c, 0xb8a9_7ae8), // ldrsw x8, [x23, x9, lsl #2]
+            (0x1030, 0x8b17_0108), // add x8, x8, x23
+            (0x1034, 0xd61f_0100), // br x8
+            (0x1060, 0xd65f_03c0),
+            (0x1100, 0xd65f_03c0),
+            (0x1120, 0xd65f_03c0),
+        ];
+        // Verify adrp at 0x1000 computes 0x2000: immlo=1, immhi=0 -> page = 0x1000 + 1*4096 = 0x2000.
+        let image = arm64_elf(&code_words, &[(0x2000, &table)], "hoisted");
+        let graph = FunctionGraph {
+            schema_version: 2,
+            stage: String::new(),
+            format: "elf".to_owned(),
+            architecture: "aarch64".to_owned(),
+            arm_mode: None,
+            entry: 0x1000,
+            limits: Limits {
+                max_instructions: 64,
+                max_blocks: 16,
+            },
+            status: AnalysisStatus::Partial,
+            boundary_confidence: BoundaryConfidence::Verified,
+            instruction_count: 9,
+            blocks: vec![
+                Block {
+                    start: 0x1000,
+                    instructions: vec![
+                        rec(0x1000, 0xb000_0017, "next", vec![0x1004]),
+                        rec(0x1004, 0x9100_02f7, "next", vec![0x1008]),
+                        rec(0x1008, 0x1400_0006, "jump", vec![0x1020]),
+                    ],
+                    successors: vec![0x1020],
+                },
+                Block {
+                    start: 0x1020,
+                    instructions: vec![
+                        rec(0x1020, 0xd340_7d09, "next", vec![0x1024]),
+                        rec(0x1024, 0x7100_051f, "next", vec![0x1028]),
+                        rec(0x1028, 0x5400_01c8, "cond_jump", vec![0x102c, 0x1060]),
+                    ],
+                    successors: vec![0x102c, 0x1060],
+                },
+                Block {
+                    start: 0x102c,
+                    instructions: vec![
+                        rec(0x102c, 0xb8a9_7ae8, "next", vec![0x1030]),
+                        rec(0x1030, 0x8b17_0108, "next", vec![0x1034]),
+                        rec(0x1034, 0xd61f_0100, "indirect_branch", Vec::new()),
+                    ],
+                    successors: Vec::new(),
+                },
+            ],
+            exception_cleanup: None,
+            call_targets: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let dispatches = infer_all(&image, &graph, false);
+        assert_eq!(dispatches.len(), 1);
+        assert_eq!(
+            dispatches[0]
+                .evidence
+                .entries
+                .iter()
+                .map(|entry| entry.target_address)
+                .collect::<Vec<_>>(),
+            vec![0x1100, 0x1120]
+        );
+        assert_eq!(dispatches[0].evidence.encoding, "aarch64_pc_relative_i32");
+
+        // Clobbering x23 in an intermediate block rejects the hoisted base.
+        let mut clobbered = graph;
+        clobbered.blocks[0].successors = vec![0x1010];
+        clobbered.blocks[0].instructions[2] = rec(0x1008, 0x1400_0002, "jump", vec![0x1010]);
+        clobbered.blocks.insert(
+            1,
+            Block {
+                start: 0x1010,
+                instructions: vec![rec(0x1010, 0xd280_0017, "next", vec![0x1020])], // mov x23, #0
+                successors: vec![0x1020],
+            },
+        );
+        assert!(infer_all(&image, &clobbered, false).is_empty());
+    }
+
+    #[test]
+    fn resolves_scheduled_dispatch_block_with_interleaved_gpr_moves() {
+        // Table at 0x2000: u16 scaled by 4 from base 0x1040 (addr 0x1028 + 0x18 = 0x1040):
+        // entries [0x30 (0x1040 + 0xc0 = 0x1100), 0x38 (0x1040 + 0xe0 = 0x1120)].
+        let mut table = Vec::new();
+        table.extend_from_slice(&0x30_u16.to_le_bytes());
+        table.extend_from_slice(&0x38_u16.to_le_bytes());
+        // Guard at 0x1000: sub w8, w9, #1; cmp w8, #1; b.hi 0x1060
+        // Dispatch at 0x100c:
+        //   0x100c: adrp x9, +0x1000 (0xb000_0009 -> 0x2000)
+        //   0x1010: add x9, x9, #0   (0x9100_0129)
+        //   0x1014: mov x20, x1      (0xaa01_03f4)
+        //   0x1018: adr x10, 0x1040  (+0x28: immhi=5, immlo=0 -> 0x1000_014a)
+        //   0x101c: ldrh w11, [x9, x8, lsl #1] (0x7868_792b)
+        //   0x1020: add x10, x10, x11, lsl #2  (0x8b0b_094a)
+        //   0x1024: mov x19, x0      (0xaa00_03f3)
+        //   0x1028: br x10           (0xd61f_0140)
+        let code_words: Vec<(u64, u32)> = vec![
+            (0x1000, 0x5100_0528),
+            (0x1004, 0x7100_051f),
+            (0x1008, 0x5400_02c8),
+            (0x100c, 0xb000_0009),
+            (0x1010, 0x9100_0129),
+            (0x1014, 0xaa01_03f4),
+            (0x1018, 0x1000_014a),
+            (0x101c, 0x7868_792b),
+            (0x1020, 0x8b0b_094a),
+            (0x1024, 0xaa00_03f3),
+            (0x1028, 0xd61f_0140),
+            (0x1060, 0xd65f_03c0),
+            (0x1100, 0xd65f_03c0),
+            (0x1120, 0xd65f_03c0),
+        ];
+        let image = arm64_elf(&code_words, &[(0x2000, &table)], "scheduled");
+        let graph = FunctionGraph {
+            schema_version: 2,
+            stage: String::new(),
+            format: "elf".to_owned(),
+            architecture: "aarch64".to_owned(),
+            arm_mode: None,
+            entry: 0x1000,
+            limits: Limits {
+                max_instructions: 64,
+                max_blocks: 16,
+            },
+            status: AnalysisStatus::Partial,
+            boundary_confidence: BoundaryConfidence::Verified,
+            instruction_count: 11,
+            blocks: vec![
+                Block {
+                    start: 0x1000,
+                    instructions: vec![
+                        rec(0x1000, 0x5100_0528, "next", vec![0x1004]),
+                        rec(0x1004, 0x7100_051f, "next", vec![0x1008]),
+                        rec(0x1008, 0x5400_02c8, "cond_jump", vec![0x100c, 0x1060]),
+                    ],
+                    successors: vec![0x100c, 0x1060],
+                },
+                Block {
+                    start: 0x100c,
+                    instructions: vec![
+                        rec(0x100c, 0xb000_0009, "next", vec![0x1010]),
+                        rec(0x1010, 0x9100_0129, "next", vec![0x1014]),
+                        rec(0x1014, 0xaa01_03f4, "next", vec![0x1018]),
+                        rec(0x1018, 0x1000_014a, "next", vec![0x101c]),
+                        rec(0x101c, 0x7868_792b, "next", vec![0x1020]),
+                        rec(0x1020, 0x8b0b_094a, "next", vec![0x1024]),
+                        rec(0x1024, 0xaa00_03f3, "next", vec![0x1028]),
+                        rec(0x1028, 0xd61f_0140, "indirect_branch", Vec::new()),
+                    ],
+                    successors: Vec::new(),
+                },
+            ],
+            exception_cleanup: None,
+            call_targets: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let dispatches = infer_all(&image, &graph, false);
+        assert_eq!(dispatches.len(), 1);
+        assert_eq!(
+            dispatches[0]
+                .evidence
+                .entries
+                .iter()
+                .map(|entry| entry.target_address)
+                .collect::<Vec<_>>(),
+            vec![0x1100, 0x1120]
+        );
+        assert_eq!(
+            dispatches[0].evidence.encoding,
+            "aarch64_pc_relative_u16_scaled4"
+        );
+    }
+
+    #[test]
+    fn resolves_large_tables_over_512_and_scheduled_adrp_after_target() {
+        // 600 u16 entries (> 512) at 0x2000, scaled by 4 from base 0x1040.
+        let mut table = Vec::with_capacity(600 * 2);
+        for _ in 0..600 {
+            table.extend_from_slice(&0x30_u16.to_le_bytes()); // 0x1040 + 0xc0 = 0x1100
+        }
+        // Guard in pred block 0x0ff8: ldr w8, [x0]; b 0x1000
+        // Guard block 0x1000: adrp x20, +0x1000 (preserves w8); cmp w8, #599; b.hi 0x1060
+        // Dispatch block 0x100c:
+        //   0x100c: adrp x9, +0x1000 -> 0x2000
+        //   0x1010: add x9, x9, #0
+        //   0x1014: adr x10, 0x1040 (+0x2c)
+        //   0x1018: ldrh w11, [x9, x8, lsl #1]
+        //   0x101c: add x10, x10, x11, lsl #2
+        //   0x1020: adrp x12, +0x1000 (scheduled unrelated setup after target compute)
+        //   0x1024: add x12, x12, #8
+        //   0x1028: br x10
+        let code_words: Vec<(u64, u32)> = vec![
+            (0x0ff8, 0xb940_0008),
+            (0x0ffc, 0x1400_0001),
+            (0x1000, 0xb000_0014),
+            (0x1004, 0x7109_5d1f), // cmp w8, #599 (0x257 << 10)
+            (0x1008, 0x5400_02c8),
+            (0x100c, 0xb000_0009),
+            (0x1010, 0x9100_0129),
+            (0x1014, 0x1000_016a),
+            (0x1018, 0x7868_792b),
+            (0x101c, 0x8b0b_094a),
+            (0x1020, 0xb000_000c),
+            (0x1024, 0x9100_218c),
+            (0x1028, 0xd61f_0140),
+            (0x1060, 0xd65f_03c0),
+            (0x1100, 0xd65f_03c0),
+        ];
+        let image = arm64_elf(&code_words, &[(0x2000, &table)], "large-scheduled");
+        let graph = FunctionGraph {
+            schema_version: 2,
+            stage: String::new(),
+            format: "elf".to_owned(),
+            architecture: "aarch64".to_owned(),
+            arm_mode: None,
+            entry: 0x0ff8,
+            limits: Limits {
+                max_instructions: 64,
+                max_blocks: 16,
+            },
+            status: AnalysisStatus::Partial,
+            boundary_confidence: BoundaryConfidence::Verified,
+            instruction_count: 13,
+            blocks: vec![
+                Block {
+                    start: 0x0ff8,
+                    instructions: vec![
+                        rec(0x0ff8, 0xb940_0008, "next", vec![0x0ffc]),
+                        rec(0x0ffc, 0x1400_0001, "jump", vec![0x1000]),
+                    ],
+                    successors: vec![0x1000],
+                },
+                Block {
+                    start: 0x1000,
+                    instructions: vec![
+                        rec(0x1000, 0xb000_0014, "next", vec![0x1004]),
+                        rec(0x1004, 0x7109_5d1f, "next", vec![0x1008]),
+                        rec(0x1008, 0x5400_02c8, "cond_jump", vec![0x100c, 0x1060]),
+                    ],
+                    successors: vec![0x100c, 0x1060],
+                },
+                Block {
+                    start: 0x100c,
+                    instructions: vec![
+                        rec(0x100c, 0xb000_0009, "next", vec![0x1010]),
+                        rec(0x1010, 0x9100_0129, "next", vec![0x1014]),
+                        rec(0x1014, 0x1000_016a, "next", vec![0x1018]),
+                        rec(0x1018, 0x7868_792b, "next", vec![0x101c]),
+                        rec(0x101c, 0x8b0b_094a, "next", vec![0x1020]),
+                        rec(0x1020, 0xb000_000c, "next", vec![0x1024]),
+                        rec(0x1024, 0x9100_218c, "next", vec![0x1028]),
+                        rec(0x1028, 0xd61f_0140, "indirect_branch", Vec::new()),
+                    ],
+                    successors: Vec::new(),
+                },
+            ],
+            exception_cleanup: None,
+            call_targets: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let dispatches = infer_all(&image, &graph, false);
+        assert_eq!(dispatches.len(), 1);
+        assert_eq!(dispatches[0].evidence.entries.len(), 600);
+        assert_eq!(dispatches[0].evidence.entries[0].target_address, 0x1100);
+    }
+}

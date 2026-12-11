@@ -1,0 +1,12 @@
+    3374  0x1800a808c  fh4 import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4
+     459  0x1800db874  fh4 cookie@data+4 import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4
+     142  0x1800a7b50  gs_cookie_check cookie@data
+      93  0x1800a8098  c_scope import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+       1  0x1800db970  c_scope import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler_noexcept
+earlier reader  0x1800a7b50     142  refused: unsupported PE x64 language handler
+earlier reader  0x1800a808c    3374  refused: unsupported PE x64 language handler
+earlier reader  0x1800a8098      88  accepted as c_scope
+earlier reader  0x1800a8098       5  no record made (no continuation row)
+earlier reader  0x1800db874     458  refused: unsupported PE x64 language handler
+earlier reader  0x1800db874       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1800db970       1  refused: unsupported PE x64 language handler

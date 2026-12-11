@@ -1,0 +1,972 @@
+{
+  "first": {
+    "oracle_sha256": "2dd98893141d8bfad468fb5cf344916ff1812273914e5d110e5ba405e406d9d6",
+    "trials": [
+      {
+        "engine": "borer",
+        "trial": 1,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "borer",
+        "trial": 2,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "borer",
+        "trial": 3,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "ghidra",
+        "trial": 1,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "ghidra",
+        "trial": 2,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "ghidra",
+        "trial": 3,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "kuna",
+        "trial": 1,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "kuna",
+        "trial": 2,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "kuna",
+        "trial": 3,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "rea",
+        "trial": 1,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "rea",
+        "trial": 2,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "rea",
+        "trial": 3,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "zword",
+        "trial": 1,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "zword",
+        "trial": 2,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      },
+      {
+        "engine": "zword",
+        "trial": 3,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        }
+      }
+    ]
+  },
+  "whole": {
+    "oracle_sha256": "af3d97cc185cbdefeda51eb978dc286ca7e163d7b58889224b94e45994e5dea8",
+    "trials": [
+      {
+        "engine": "borer",
+        "trial": 1,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "borer",
+        "trial": 2,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "borer",
+        "trial": 3,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "ghidra",
+        "trial": 1,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "ghidra",
+        "trial": 2,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "ghidra",
+        "trial": 3,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "kuna",
+        "trial": 1,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "kuna",
+        "trial": 2,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "kuna",
+        "trial": 3,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "rea",
+        "trial": 1,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "rea",
+        "trial": 2,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "rea",
+        "trial": 3,
+        "qualifies": false,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 3,
+          "matched": 2,
+          "failures": [
+            {
+              "pointer": "/semantic_correctness/vectors_passed",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "zword",
+        "trial": 1,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "zword",
+        "trial": 2,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      },
+      {
+        "engine": "zword",
+        "trial": 3,
+        "qualifies": true,
+        "execution_ok": true,
+        "function_discovery": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 3,
+          "matched": 3,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 5,
+          "matched": 5,
+          "failures": []
+        }
+      }
+    ]
+  }
+}

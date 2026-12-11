@@ -1,0 +1,98 @@
+binary: macho-arm64-gofmt
+function: 0x1001013f0
+borer listing: {'address': '0x1001013f0', 'size': 156, 'blocks': 14, 'instrs': 39, 'callers': 2, 'callees': 4, 'src': 'sym', 'name': 'math/rand.(*lockedSource).seed'}
+zword: status=partial instructions=39 lines=47
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 5 calls with inferred arguments
+void sub_1001013f0(uint64_t x0, uint64_t x1) {
+    uint64_t v1, v2, v3, v4, v5, v6, v10, v11;
+    v1 = x28;
+    v2 = sp;
+    v3 = x30;
+    v4 = x29;
+    v5 = x0;
+    v6 = x1;
+    while (v2 <= *(uint64_t*)(v1 + 0x10)) {
+        *(uint64_t*)(v2 + 8) = v5;
+        *(uint64_t*)(v2 + 0x10) = v6;
+        runtime_morestack_noctxt();
+        v5 = *(uint64_t*)(unknown_sp_100101480 + 8);
+        v6 = *(uint64_t*)(unknown_sp_100101480 + 0x10);
+        v1 = unknown_x28_100101480;
+        v2 = unknown_sp_100101480;
+        v3 = unknown_x30_100101480;
+        v4 = unknown_x29_100101480;
+    }
+    *(uint64_t*)(v2 - 0x30) = v3;
+    *(uint64_t*)(v2 - 0x38) = v4;
+    uint64_t v7 = *(uint64_t*)(v5 + 8);
+    if (v7 != 0) {
+        math_rand_rngSource_Seed(v7, v6, v7);
+        return;
+    }
+    uint64_t v8 = v2 + 8;
+    *(uint64_t*)v8 = v5;
+    *(uint64_t*)(v2 + 0x10) = v6;
+    runtime_newobject(0x10026e888, v6, v7);
+    uint64_t v9 = v2 - 0x10;
+    *(uint64_t*)v9 = unknown_x0_10010142c;
+    math_rand_rngSource_Seed();
+    if (*(uint32_t*)0x1002b9700 != 0) {
+        runtime_gcWriteBarrier2();
+        v10 = *(uint64_t*)(unknown_sp_10010145c + 0x20);
+        *(uint64_t*)unknown_x25_10010145c = v10;
+        *(uint64_t*)(unknown_x25_10010145c + 8) = unknown_x1_10010145c;
+        v11 = unknown_x0_10010145c;
+    } else {
+        v11 = *(uint64_t*)v8;
+        v10 = *(uint64_t*)v9;
+    }
+    *(uint64_t*)(v11 + 8) = v10;
+    return;
+}
+
+============================== borer ==============================
+// math/rand.(*lockedSource).seed @ 0x1001013f0: 39 instructions, 14 blocks
+// checked vs binary: statements as emitted, 14/14 blocks: 0 proved vs lift, 14 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30, g64_10026e888, x25: read but declared nowhere
+// signature: void math/rand.(*lockedSource).seed(void *a1, uint64_t a2)
+// source: math/rand/rand.go:545
+// effects: reads g64_10026e888; 4 other stores
+// note: &local_10 escapes; locals from there up are reloaded after calls
+extern void runtime_gcWriteBarrier2(void *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+extern uint64_t runtime_newobject(uint64_t);
+uint64_t var1, var2, var3, var4, var5, var6, local_10, arg_8, arg_10, x2, x3, x4, x5, x6, x7, x8, arg_0;
+uint32_t runtime_writeBarrier; // @ 0x1002b9700
+
+var1 = a1;
+var2 = a2;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  arg_10 = var2;
+  runtime_morestack_noctxt_abi0(var1, var2, x2, x30);
+  var1 = arg_8;
+  var2 = arg_10;
+}
+var3 = *(uint64_t*)(var1 + 8);
+if (var3 != 0) {
+  math/rand.(*rngSource).Seed(var3, var2);
+  return;
+}
+arg_8 = var1;
+arg_10 = var2;
+var4 = runtime_newobject(&g64_10026e888);
+local_10 = var4;
+math/rand.(*rngSource).Seed(var4, arg_10);
+if (runtime_writeBarrier == 0) {
+  var5 = arg_8;
+  *(uint64_t*)(var5 + 8) = local_10;
+  return;
+}
+var6 = runtime_gcWriteBarrier2(x8, arg_8, *(uint64_t*)(arg_8 + 8), var3, x3, x4, x5, x6, x7);
+*(uint64_t*)x25 = local_10;
+*(uint64_t*)(x25 + 8) = var2;
+*(uint64_t*)(var6 + 8) = local_10;
+# since=7c5f5cbe
+# evidence: 5-e67d2a6e

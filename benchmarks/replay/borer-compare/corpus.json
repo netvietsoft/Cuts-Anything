@@ -1,0 +1,13 @@
+{
+ "note": "Real binaries already present on the benchmark host. 'origin' is where the file was copied from; the gate reads the copy under $BENCH_CORPUS and refuses a SHA-256 mismatch.",
+ "corpus": [
+  {"name": "pe-x64-notepad.exe", "class": "x86-64 PE", "size_class": "small", "origin": "/mnt/c/Windows/System32/notepad.exe", "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e"},
+  {"name": "pe-x64-ntdll.dll", "class": "x86-64 PE", "size_class": "medium", "origin": "/mnt/c/Windows/System32/ntdll.dll", "sha256": "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c"},
+  {"name": "pe-x64-shell32.dll", "class": "x86-64 PE", "size_class": "large (>10k functions)", "origin": "/mnt/c/Windows/System32/shell32.dll", "sha256": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6"},
+  {"name": "elf-x64-tar", "class": "x86-64 ELF", "size_class": "small", "origin": "/usr/bin/tar", "sha256": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c"},
+  {"name": "elf-x64-python3.12", "class": "x86-64 ELF", "size_class": "large (>10k functions)", "origin": "/usr/bin/python3.12", "sha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f"},
+  {"name": "elf-a64-gofmt", "class": "AArch64 ELF", "size_class": "medium", "origin": "/tmp/cuts-go-runtime-20261119/gofmt-linux-arm64", "sha256": "40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900"},
+  {"name": "macho-arm64-BootabilityBrain", "class": "ARM64 Mach-O (arm64e)", "size_class": "large (>10k functions)", "origin": "/tmp/cuts-replay-apple-ranges-v1/mac-BootabilityBrain", "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058"},
+  {"name": "macho-arm64-gofmt", "class": "ARM64 Mach-O", "size_class": "medium", "origin": "/tmp/cuts-macho-code-20261119/gofmt-arm64", "sha256": "c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b"}
+ ]
+}

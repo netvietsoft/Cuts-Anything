@@ -1,0 +1,141 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "macho-arm64-gofmt",
+ "cpu": "30",
+ "started": "2026-11-20T21:33:58",
+ "load_avg_start": [
+  10.84033203125,
+  10.69921875,
+  13.6708984375
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "MachO AARCH64"
+ },
+ "analyse_once": {
+  "wall": 835.79,
+  "cpu": 207.98000000000002,
+  "rss": 694340,
+  "wall_outer": 854.3485832629958,
+  "runs": [
+   {
+    "wall": 835.79,
+    "wall_outer": 854.3485832629958,
+    "cpu": 207.98000000000002,
+    "rss": 694340,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 8.6395,
+    "cpu": 2.0954
+   },
+   "load": {
+    "wall": 1.009,
+    "cpu": 0.2305
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 827.0995,
+    "cpu": 201.3698
+   },
+   "pickle": {
+    "wall": 11.2539,
+    "cpu": 2.774
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/macho-arm64-gofmt",
+   "/out/state/macho-arm64-gofmt"
+  ],
+  "functions": 3585,
+  "functions_total": 4584,
+  "kinds": {
+   "code": 3585,
+   "alignment": 997,
+   "simprocedure": 2
+  },
+  "xrefs": 32886,
+  "arch": "AARCH64",
+  "loader": "MachO",
+  "disk": 40185368,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 3585,
+  "cost": {
+   "wall": 12.02,
+   "cpu": 2.9,
+   "rss": 413696,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "warm_read_once": {
+  "wall": 11.02,
+  "cpu": 2.86,
+  "rss": 413736,
+  "wall_outer": 11.855475688935257,
+  "runs": [
+   {
+    "wall": 11.02,
+    "wall_outer": 11.855475688935257,
+    "cpu": 2.86,
+    "rss": 413736,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 4.0458,
+    "cpu": 0.9805
+   },
+   "unpickle": {
+    "wall": 4.9372,
+    "cpu": 1.2044
+   },
+   "decompile": {
+    "wall": 0.0419,
+    "cpu": 0.0119
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/macho-arm64-gofmt",
+   "0x10007ee5c",
+   "/out/state/macho-arm64-gofmt"
+  ],
+  "text": null,
+  "status": "failed",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.030043,
+   "repeat_median": 0.016162,
+   "requests": 2,
+   "session_cpu": 2.9,
+   "session_rss": 413732,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 40185368,
+  "error": "<AnalysisLogEntry 'exception occurred' with AttributeError: 'CryptSentinel' object has no attribute '_is_encrypted'>; <AnalysisLogEntry 'exception occurred' with AttributeError: 'CryptSentinel' object has no attribute '_is_encrypted'>",
+  "target": "0x10007ee5c"
+ },
+ "load_avg_end": [
+  12.0400390625,
+  12.37109375,
+  13.17724609375
+ ]
+}

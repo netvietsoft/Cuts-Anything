@@ -1,0 +1,39 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "import": {
+  "instructions": 9171856,
+  "task_clock_ms": 19.85,
+  "peak_rss_kib": 12180,
+  "wall_s": 0.07,
+  "cpu_s": 0.02
+ },
+ "prepare": {
+  "instructions": 745908565,
+  "task_clock_ms": 76.29,
+  "peak_rss_kib": 21668,
+  "wall_s": 0.13,
+  "cpu_s": 0.1
+ },
+ "run": {
+  "instructions": 70648173496,
+  "task_clock_ms": 8505.25,
+  "peak_rss_kib": 43680,
+  "wall_s": 9.59,
+  "cpu_s": 8.48
+ },
+ "wall_s": 9.79,
+ "cpu_s": 8.6,
+ "instructions": 71403253917,
+ "peak_rss_kib": 43680,
+ "counts": {
+  "candidate_count": 6352,
+  "complete": 5956,
+  "partial": 396,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 6352,
+ "store_bytes": 12532013,
+ "store_files": 403
+}

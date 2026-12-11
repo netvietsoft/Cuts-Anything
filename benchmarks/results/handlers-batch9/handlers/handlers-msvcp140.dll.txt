@@ -1,0 +1,10 @@
+     434  0x1800607c0  fh4 import VCRUNTIME140_1.dll!__CxxFrameHandler4
+      91  0x18005fed0  fh4 cookie@data+4 import VCRUNTIME140_1.dll!__CxxFrameHandler4
+      47  0x18005fbe0  gs_cookie_check cookie@data
+       6  0x18006080a  c_scope import VCRUNTIME140.dll!__C_specific_handler
+earlier reader  0x18005fbe0      44  refused: unsupported PE x64 language handler
+earlier reader  0x18005fbe0       3  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x18005fed0      91  refused: unsupported PE x64 language handler
+earlier reader  0x1800607c0     434  accepted as fh4
+earlier reader  0x18006080a       3  accepted as c_scope
+earlier reader  0x18006080a       3  no record made (no continuation row)

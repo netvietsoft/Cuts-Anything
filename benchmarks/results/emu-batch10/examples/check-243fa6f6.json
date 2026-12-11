@@ -1,0 +1,1551 @@
+{
+ "libraries": {
+  "examples-x64-O2.so": {
+   "passed": 14,
+   "cases": 14,
+   "rows": [
+    {
+     "function": "xor_decode",
+     "args": [
+      "hex:7d48485d5f571c5d481c585d4b521d",
+      "15",
+      "0x3c"
+     ],
+     "options": [],
+     "describe": "string decoder, in place",
+     "ok": true,
+     "expected": "Attack at dawn!",
+     "got": "Attack at dawn!",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 47,
+     "seconds": 0.032,
+     "partial_reasons": []
+    },
+    {
+     "function": "rolling_decode",
+     "args": [
+      "hex:20d6a7bdd25d41c66735e1f30147",
+      "14",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "rolling-key decoder into an output buffer",
+     "ok": true,
+     "expected": [
+      14,
+      "zword emulator"
+     ],
+     "got": [
+      14,
+      "zword emulator"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 135,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "str:123456789",
+      "9"
+     ],
+     "options": [],
+     "describe": "bitwise CRC-32",
+     "ok": true,
+     "expected": "0xcbf43926",
+     "got": "0xcbf43926",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 647,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "256"
+     ],
+     "options": [],
+     "describe": "CRC-32 of 0..255",
+     "ok": true,
+     "expected": "0x29058c73",
+     "got": "0x29058c73",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 18184,
+     "seconds": 0.01,
+     "partial_reasons": []
+    },
+    {
+     "function": "fnv1a64",
+     "args": [
+      "str:hello"
+     ],
+     "options": [],
+     "describe": "FNV-1a 64",
+     "ok": true,
+     "expected": "0xa430d84680aabd0b",
+     "got": "0xa430d84680aabd0b",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 38,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "base64_decode",
+     "args": [
+      "str:aGVsbG8gd29ybGQ=",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "table lookup: base64",
+     "ok": true,
+     "expected": [
+      11,
+      "hello world"
+     ],
+     "got": [
+      11,
+      "hello world"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 263,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "5"
+     ],
+     "options": [],
+     "describe": "jump table",
+     "ok": true,
+     "expected": 23,
+     "got": 23,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 8,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "9"
+     ],
+     "options": [],
+     "describe": "jump table default",
+     "ok": true,
+     "expected": -1,
+     "got": 4294967295,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 5,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "2"
+     ],
+     "options": [],
+     "describe": "relocated pointer table",
+     "ok": true,
+     "expected": "two",
+     "got": "two",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 8,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "7"
+     ],
+     "options": [],
+     "describe": "relocated pointer table, default",
+     "ok": true,
+     "expected": "many",
+     "got": "many",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 5,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "upper_dup",
+     "args": [
+      "str:MiXed case!"
+     ],
+     "options": [],
+     "describe": "strlen, malloc, memcpy built-ins",
+     "ok": true,
+     "expected": "MIXED CASE!",
+     "got": "MIXED CASE! via ['malloc', 'memcpy', 'strlen']",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 119,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "fib",
+     "args": [
+      "15"
+     ],
+     "options": [],
+     "describe": "recursion",
+     "ok": true,
+     "expected": 610,
+     "got": 610,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 13985,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [],
+     "describe": "stops at puts with its argument",
+     "ok": true,
+     "expected": "stopped_at_call puts('hello, world')",
+     "got": "stopped_at_call puts 'hello, world'",
+     "status": "partial",
+     "stop": "stopped_at_call",
+     "instructions": 27,
+     "seconds": 0.007,
+     "partial_reasons": [
+      "the run stopped: stopped_at_call"
+     ]
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [
+      "--stub",
+      "puts=12"
+     ],
+     "describe": "puts stubbed",
+     "ok": true,
+     "expected": 12,
+     "got": [
+      "complete",
+      12
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 33,
+     "seconds": 0.008,
+     "partial_reasons": []
+    }
+   ]
+  },
+  "examples-x64-O0.so": {
+   "passed": 14,
+   "cases": 14,
+   "rows": [
+    {
+     "function": "xor_decode",
+     "args": [
+      "hex:7d48485d5f571c5d481c585d4b521d",
+      "15",
+      "0x3c"
+     ],
+     "options": [],
+     "describe": "string decoder, in place",
+     "ok": true,
+     "expected": "Attack at dawn!",
+     "got": "Attack at dawn!",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 211,
+     "seconds": 0.027,
+     "partial_reasons": []
+    },
+    {
+     "function": "rolling_decode",
+     "args": [
+      "hex:20d6a7bdd25d41c66735e1f30147",
+      "14",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "rolling-key decoder into an output buffer",
+     "ok": true,
+     "expected": [
+      14,
+      "zword emulator"
+     ],
+     "got": [
+      14,
+      "zword emulator"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 313,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "str:123456789",
+      "9"
+     ],
+     "options": [],
+     "describe": "bitwise CRC-32",
+     "ok": true,
+     "expected": "0xcbf43926",
+     "got": "0xcbf43926",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 1005,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "256"
+     ],
+     "options": [],
+     "describe": "CRC-32 of 0..255",
+     "ok": true,
+     "expected": "0x29058c73",
+     "got": "0x29058c73",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 28175,
+     "seconds": 0.014,
+     "partial_reasons": []
+    },
+    {
+     "function": "fnv1a64",
+     "args": [
+      "str:hello"
+     ],
+     "options": [],
+     "describe": "FNV-1a 64",
+     "ok": true,
+     "expected": "0xa430d84680aabd0b",
+     "got": "0xa430d84680aabd0b",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 84,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "base64_decode",
+     "args": [
+      "str:aGVsbG8gd29ybGQ=",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "table lookup: base64",
+     "ok": true,
+     "expected": [
+      11,
+      "hello world"
+     ],
+     "got": [
+      11,
+      "hello world"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 534,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "5"
+     ],
+     "options": [],
+     "describe": "jump table",
+     "ok": true,
+     "expected": 23,
+     "got": 23,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 18,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "9"
+     ],
+     "options": [],
+     "describe": "jump table default",
+     "ok": true,
+     "expected": -1,
+     "got": 4294967295,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 9,
+     "seconds": 0.008,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "2"
+     ],
+     "options": [],
+     "describe": "relocated pointer table",
+     "ok": true,
+     "expected": "two",
+     "got": "two",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 13,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "7"
+     ],
+     "options": [],
+     "describe": "relocated pointer table, default",
+     "ok": true,
+     "expected": "many",
+     "got": "many",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 9,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "upper_dup",
+     "args": [
+      "str:MiXed case!"
+     ],
+     "options": [],
+     "describe": "strlen, malloc, memcpy built-ins",
+     "ok": true,
+     "expected": "MIXED CASE!",
+     "got": "MIXED CASE! via ['malloc', 'memcpy', 'strlen']",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 253,
+     "seconds": 0.009,
+     "partial_reasons": []
+    },
+    {
+     "function": "fib",
+     "args": [
+      "15"
+     ],
+     "options": [],
+     "describe": "recursion",
+     "ok": true,
+     "expected": 610,
+     "got": 610,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 33536,
+     "seconds": 0.014,
+     "partial_reasons": []
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [],
+     "describe": "stops at puts with its argument",
+     "ok": true,
+     "expected": "stopped_at_call puts('hello, world')",
+     "got": "stopped_at_call puts 'hello, world'",
+     "status": "partial",
+     "stop": "stopped_at_call",
+     "instructions": 33,
+     "seconds": 0.007,
+     "partial_reasons": [
+      "the run stopped: stopped_at_call"
+     ]
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [
+      "--stub",
+      "puts=12"
+     ],
+     "describe": "puts stubbed",
+     "ok": true,
+     "expected": 12,
+     "got": [
+      "complete",
+      12
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 38,
+     "seconds": 0.008,
+     "partial_reasons": []
+    }
+   ]
+  },
+  "examples-a64-O2.so": {
+   "passed": 10,
+   "cases": 14,
+   "rows": [
+    {
+     "function": "xor_decode",
+     "args": [
+      "hex:7d48485d5f571c5d481c585d4b521d",
+      "15",
+      "0x3c"
+     ],
+     "options": [],
+     "describe": "string decoder, in place",
+     "ok": true,
+     "expected": "Attack at dawn!",
+     "got": "Attack at dawn!",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 57,
+     "seconds": 0.029,
+     "partial_reasons": []
+    },
+    {
+     "function": "rolling_decode",
+     "args": [
+      "hex:20d6a7bdd25d41c66735e1f30147",
+      "14",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "rolling-key decoder into an output buffer",
+     "ok": true,
+     "expected": [
+      14,
+      "zword emulator"
+     ],
+     "got": [
+      14,
+      "zword emulator"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 119,
+     "seconds": 0.006,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "str:123456789",
+      "9"
+     ],
+     "options": [],
+     "describe": "bitwise CRC-32",
+     "ok": false,
+     "expected": null,
+     "got": "KeyError: 'return'; stop={'at': '0x10a10', 'bytes': '4298a04e', 'instruction': 'cmeq v2.4s, v2.4s, #0x0', 'lift_status': 'opaque', 'reason': 'unmodeled_instruction', 'why': 'AArch64 instruction semantics are not modeled'}",
+     "status": "partial",
+     "stop": "unmodeled_instruction",
+     "instructions": 22,
+     "seconds": 0.006,
+     "partial_reasons": [
+      "the run stopped: unmodeled_instruction"
+     ]
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "256"
+     ],
+     "options": [],
+     "describe": "CRC-32 of 0..255",
+     "ok": false,
+     "expected": null,
+     "got": "KeyError: 'return'; stop={'at': '0x10a10', 'bytes': '4298a04e', 'instruction': 'cmeq v2.4s, v2.4s, #0x0', 'lift_status': 'opaque', 'reason': 'unmodeled_instruction', 'why': 'AArch64 instruction semantics are not modeled'}",
+     "status": "partial",
+     "stop": "unmodeled_instruction",
+     "instructions": 22,
+     "seconds": 0.007,
+     "partial_reasons": [
+      "the run stopped: unmodeled_instruction"
+     ]
+    },
+    {
+     "function": "fnv1a64",
+     "args": [
+      "str:hello"
+     ],
+     "options": [],
+     "describe": "FNV-1a 64",
+     "ok": true,
+     "expected": "0xa430d84680aabd0b",
+     "got": "0xa430d84680aabd0b",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 36,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "base64_decode",
+     "args": [
+      "str:aGVsbG8gd29ybGQ=",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "table lookup: base64",
+     "ok": false,
+     "expected": null,
+     "got": "KeyError: 'return'; stop={'at': '0x10ad0', 'bytes': '4c49ec38', 'instruction': 'ldrsb w12, [x10, w12, uxtw]', 'lift_status': 'opaque', 'reason': 'unmodeled_instruction', 'why': 'AArch64 instruction semantics are not modeled'}",
+     "status": "partial",
+     "stop": "unmodeled_instruction",
+     "instructions": 9,
+     "seconds": 0.006,
+     "partial_reasons": [
+      "the run stopped: unmodeled_instruction"
+     ]
+    },
+    {
+     "function": "classify",
+     "args": [
+      "5"
+     ],
+     "options": [],
+     "describe": "jump table",
+     "ok": true,
+     "expected": 23,
+     "got": 23,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 6,
+     "seconds": 0.037,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "9"
+     ],
+     "options": [],
+     "describe": "jump table default",
+     "ok": true,
+     "expected": -1,
+     "got": 4294967295,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 4,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "2"
+     ],
+     "options": [],
+     "describe": "relocated pointer table",
+     "ok": true,
+     "expected": "two",
+     "got": "two",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 7,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "7"
+     ],
+     "options": [],
+     "describe": "relocated pointer table, default",
+     "ok": true,
+     "expected": "many",
+     "got": "many",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 5,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "upper_dup",
+     "args": [
+      "str:MiXed case!"
+     ],
+     "options": [],
+     "describe": "strlen, malloc, memcpy built-ins",
+     "ok": false,
+     "expected": null,
+     "got": "KeyError: 'return'; stop={'at': '0x10be0', 'bytes': '2334232e', 'instruction': 'cmhi v3.8b, v1.8b, v3.8b', 'lift_status': 'opaque', 'reason': 'unmodeled_instruction', 'why': 'AArch64 instruction semantics are not modeled'}",
+     "status": "partial",
+     "stop": "unmodeled_instruction",
+     "instructions": 31,
+     "seconds": 0.007,
+     "partial_reasons": [
+      "the run stopped: unmodeled_instruction"
+     ]
+    },
+    {
+     "function": "fib",
+     "args": [
+      "15"
+     ],
+     "options": [],
+     "describe": "recursion",
+     "ok": true,
+     "expected": 610,
+     "got": 610,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 21094,
+     "seconds": 0.01,
+     "partial_reasons": []
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [],
+     "describe": "stops at puts with its argument",
+     "ok": true,
+     "expected": "stopped_at_call puts('hello, world')",
+     "got": "stopped_at_call puts 'hello, world'",
+     "status": "partial",
+     "stop": "stopped_at_call",
+     "instructions": 29,
+     "seconds": 0.007,
+     "partial_reasons": [
+      "the run stopped: stopped_at_call"
+     ]
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [
+      "--stub",
+      "puts=12"
+     ],
+     "describe": "puts stubbed",
+     "ok": true,
+     "expected": 12,
+     "got": [
+      "complete",
+      12
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 40,
+     "seconds": 0.007,
+     "partial_reasons": []
+    }
+   ]
+  },
+  "examples-a64-O0.so": {
+   "passed": 13,
+   "cases": 14,
+   "rows": [
+    {
+     "function": "xor_decode",
+     "args": [
+      "hex:7d48485d5f571c5d481c585d4b521d",
+      "15",
+      "0x3c"
+     ],
+     "options": [],
+     "describe": "string decoder, in place",
+     "ok": true,
+     "expected": "Attack at dawn!",
+     "got": "Attack at dawn!",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 267,
+     "seconds": 0.028,
+     "partial_reasons": []
+    },
+    {
+     "function": "rolling_decode",
+     "args": [
+      "hex:20d6a7bdd25d41c66735e1f30147",
+      "14",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "rolling-key decoder into an output buffer",
+     "ok": true,
+     "expected": [
+      14,
+      "zword emulator"
+     ],
+     "got": [
+      14,
+      "zword emulator"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 341,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "str:123456789",
+      "9"
+     ],
+     "options": [],
+     "describe": "bitwise CRC-32",
+     "ok": true,
+     "expected": "0xcbf43926",
+     "got": "0xcbf43926",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 1572,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "256"
+     ],
+     "options": [],
+     "describe": "CRC-32 of 0..255",
+     "ok": true,
+     "expected": "0x29058c73",
+     "got": "0x29058c73",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 44303,
+     "seconds": 0.014,
+     "partial_reasons": []
+    },
+    {
+     "function": "fnv1a64",
+     "args": [
+      "str:hello"
+     ],
+     "options": [],
+     "describe": "FNV-1a 64",
+     "ok": true,
+     "expected": "0xa430d84680aabd0b",
+     "got": "0xa430d84680aabd0b",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 104,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "base64_decode",
+     "args": [
+      "str:aGVsbG8gd29ybGQ=",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "table lookup: base64",
+     "ok": false,
+     "expected": null,
+     "got": "KeyError: 'return'; stop={'at': '0x10b7c', 'bytes': '0869ea38', 'instruction': 'ldrsb w8, [x8, x10]', 'lift_status': 'opaque', 'reason': 'unmodeled_instruction', 'why': 'AArch64 instruction semantics are not modeled'}",
+     "status": "partial",
+     "stop": "unmodeled_instruction",
+     "instructions": 28,
+     "seconds": 0.011,
+     "partial_reasons": [
+      "the run stopped: unmodeled_instruction"
+     ]
+    },
+    {
+     "function": "classify",
+     "args": [
+      "5"
+     ],
+     "options": [],
+     "describe": "jump table",
+     "ok": true,
+     "expected": 23,
+     "got": 23,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 31,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "9"
+     ],
+     "options": [],
+     "describe": "jump table default",
+     "ok": true,
+     "expected": -1,
+     "got": 4294967295,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 40,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "2"
+     ],
+     "options": [],
+     "describe": "relocated pointer table",
+     "ok": true,
+     "expected": "two",
+     "got": "two",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 16,
+     "seconds": 0.007,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "7"
+     ],
+     "options": [],
+     "describe": "relocated pointer table, default",
+     "ok": true,
+     "expected": "many",
+     "got": "many",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 12,
+     "seconds": 0.006,
+     "partial_reasons": []
+    },
+    {
+     "function": "upper_dup",
+     "args": [
+      "str:MiXed case!"
+     ],
+     "options": [],
+     "describe": "strlen, malloc, memcpy built-ins",
+     "ok": true,
+     "expected": "MIXED CASE!",
+     "got": "MIXED CASE! via ['malloc', 'memcpy', 'strlen']",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 294,
+     "seconds": 0.006,
+     "partial_reasons": []
+    },
+    {
+     "function": "fib",
+     "args": [
+      "15"
+     ],
+     "options": [],
+     "describe": "recursion",
+     "ok": true,
+     "expected": 610,
+     "got": 610,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 45371,
+     "seconds": 0.014,
+     "partial_reasons": []
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [],
+     "describe": "stops at puts with its argument",
+     "ok": true,
+     "expected": "stopped_at_call puts('hello, world')",
+     "got": "stopped_at_call puts 'hello, world'",
+     "status": "partial",
+     "stop": "stopped_at_call",
+     "instructions": 33,
+     "seconds": 0.007,
+     "partial_reasons": [
+      "the run stopped: stopped_at_call"
+     ]
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [
+      "--stub",
+      "puts=12"
+     ],
+     "describe": "puts stubbed",
+     "ok": true,
+     "expected": 12,
+     "got": [
+      "complete",
+      12
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 44,
+     "seconds": 0.007,
+     "partial_reasons": []
+    }
+   ]
+  },
+  "examples-x64-O2.dll": {
+   "passed": 14,
+   "cases": 14,
+   "rows": [
+    {
+     "function": "xor_decode",
+     "args": [
+      "hex:7d48485d5f571c5d481c585d4b521d",
+      "15",
+      "0x3c"
+     ],
+     "options": [],
+     "describe": "string decoder, in place",
+     "ok": true,
+     "expected": "Attack at dawn!",
+     "got": "Attack at dawn!",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 46,
+     "seconds": 0.043,
+     "partial_reasons": []
+    },
+    {
+     "function": "rolling_decode",
+     "args": [
+      "hex:20d6a7bdd25d41c66735e1f30147",
+      "14",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "rolling-key decoder into an output buffer",
+     "ok": true,
+     "expected": [
+      14,
+      "zword emulator"
+     ],
+     "got": [
+      14,
+      "zword emulator"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 134,
+     "seconds": 0.011,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "str:123456789",
+      "9"
+     ],
+     "options": [],
+     "describe": "bitwise CRC-32",
+     "ok": true,
+     "expected": "0xcbf43926",
+     "got": "0xcbf43926",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 646,
+     "seconds": 0.013,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "256"
+     ],
+     "options": [],
+     "describe": "CRC-32 of 0..255",
+     "ok": true,
+     "expected": "0x29058c73",
+     "got": "0x29058c73",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 18183,
+     "seconds": 0.015,
+     "partial_reasons": []
+    },
+    {
+     "function": "fnv1a64",
+     "args": [
+      "str:hello"
+     ],
+     "options": [],
+     "describe": "FNV-1a 64",
+     "ok": true,
+     "expected": "0xa430d84680aabd0b",
+     "got": "0xa430d84680aabd0b",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 37,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "base64_decode",
+     "args": [
+      "str:aGVsbG8gd29ybGQ=",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "table lookup: base64",
+     "ok": true,
+     "expected": [
+      11,
+      "hello world"
+     ],
+     "got": [
+      11,
+      "hello world"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 265,
+     "seconds": 0.011,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "5"
+     ],
+     "options": [],
+     "describe": "jump table",
+     "ok": true,
+     "expected": 23,
+     "got": 23,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 7,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "9"
+     ],
+     "options": [],
+     "describe": "jump table default",
+     "ok": true,
+     "expected": -1,
+     "got": 4294967295,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 4,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "2"
+     ],
+     "options": [],
+     "describe": "relocated pointer table",
+     "ok": true,
+     "expected": "two",
+     "got": "two",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 7,
+     "seconds": 0.011,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "7"
+     ],
+     "options": [],
+     "describe": "relocated pointer table, default",
+     "ok": true,
+     "expected": "many",
+     "got": "many",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 4,
+     "seconds": 0.013,
+     "partial_reasons": []
+    },
+    {
+     "function": "upper_dup",
+     "args": [
+      "str:MiXed case!"
+     ],
+     "options": [],
+     "describe": "strlen, malloc, memcpy built-ins",
+     "ok": true,
+     "expected": "MIXED CASE!",
+     "got": "MIXED CASE! via ['malloc', 'memcpy', 'strlen']",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 120,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "fib",
+     "args": [
+      "15"
+     ],
+     "options": [],
+     "describe": "recursion",
+     "ok": true,
+     "expected": 610,
+     "got": 610,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 16259,
+     "seconds": 0.016,
+     "partial_reasons": []
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [],
+     "describe": "stops at puts with its argument",
+     "ok": true,
+     "expected": "stopped_at_call puts('hello, world')",
+     "got": "stopped_at_call puts 'hello, world'",
+     "status": "partial",
+     "stop": "stopped_at_call",
+     "instructions": 23,
+     "seconds": 0.012,
+     "partial_reasons": [
+      "the run stopped: stopped_at_call"
+     ]
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [
+      "--stub",
+      "puts=12"
+     ],
+     "describe": "puts stubbed",
+     "ok": true,
+     "expected": 12,
+     "got": [
+      "complete",
+      12
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 26,
+     "seconds": 0.012,
+     "partial_reasons": []
+    }
+   ]
+  },
+  "examples-x64-O0.dll": {
+   "passed": 14,
+   "cases": 14,
+   "rows": [
+    {
+     "function": "xor_decode",
+     "args": [
+      "hex:7d48485d5f571c5d481c585d4b521d",
+      "15",
+      "0x3c"
+     ],
+     "options": [],
+     "describe": "string decoder, in place",
+     "ok": true,
+     "expected": "Attack at dawn!",
+     "got": "Attack at dawn!",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 212,
+     "seconds": 0.042,
+     "partial_reasons": []
+    },
+    {
+     "function": "rolling_decode",
+     "args": [
+      "hex:20d6a7bdd25d41c66735e1f30147",
+      "14",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "rolling-key decoder into an output buffer",
+     "ok": true,
+     "expected": [
+      14,
+      "zword emulator"
+     ],
+     "got": [
+      14,
+      "zword emulator"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 314,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "str:123456789",
+      "9"
+     ],
+     "options": [],
+     "describe": "bitwise CRC-32",
+     "ok": true,
+     "expected": "0xcbf43926",
+     "got": "0xcbf43926",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 1006,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "crc32_bitwise",
+     "args": [
+      "hex:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "256"
+     ],
+     "options": [],
+     "describe": "CRC-32 of 0..255",
+     "ok": true,
+     "expected": "0x29058c73",
+     "got": "0x29058c73",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 28176,
+     "seconds": 0.016,
+     "partial_reasons": []
+    },
+    {
+     "function": "fnv1a64",
+     "args": [
+      "str:hello"
+     ],
+     "options": [],
+     "describe": "FNV-1a 64",
+     "ok": true,
+     "expected": "0xa430d84680aabd0b",
+     "got": "0xa430d84680aabd0b",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 85,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "base64_decode",
+     "args": [
+      "str:aGVsbG8gd29ybGQ=",
+      "buf:32"
+     ],
+     "options": [],
+     "describe": "table lookup: base64",
+     "ok": true,
+     "expected": [
+      11,
+      "hello world"
+     ],
+     "got": [
+      11,
+      "hello world"
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 535,
+     "seconds": 0.011,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "5"
+     ],
+     "options": [],
+     "describe": "jump table",
+     "ok": true,
+     "expected": 23,
+     "got": 23,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 17,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "classify",
+     "args": [
+      "9"
+     ],
+     "options": [],
+     "describe": "jump table default",
+     "ok": true,
+     "expected": -1,
+     "got": 4294967295,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 8,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "2"
+     ],
+     "options": [],
+     "describe": "relocated pointer table",
+     "ok": true,
+     "expected": "two",
+     "got": "two",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 12,
+     "seconds": 0.011,
+     "partial_reasons": []
+    },
+    {
+     "function": "name_of",
+     "args": [
+      "7"
+     ],
+     "options": [],
+     "describe": "relocated pointer table, default",
+     "ok": true,
+     "expected": "many",
+     "got": "many",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 8,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "upper_dup",
+     "args": [
+      "str:MiXed case!"
+     ],
+     "options": [],
+     "describe": "strlen, malloc, memcpy built-ins",
+     "ok": true,
+     "expected": "MIXED CASE!",
+     "got": "MIXED CASE! via ['malloc', 'memcpy', 'strlen']",
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 253,
+     "seconds": 0.012,
+     "partial_reasons": []
+    },
+    {
+     "function": "fib",
+     "args": [
+      "15"
+     ],
+     "options": [],
+     "describe": "recursion",
+     "ok": true,
+     "expected": 610,
+     "got": 610,
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 33536,
+     "seconds": 0.063,
+     "partial_reasons": []
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [],
+     "describe": "stops at puts with its argument",
+     "ok": true,
+     "expected": "stopped_at_call puts('hello, world')",
+     "got": "stopped_at_call puts 'hello, world'",
+     "status": "partial",
+     "stop": "stopped_at_call",
+     "instructions": 28,
+     "seconds": 0.012,
+     "partial_reasons": [
+      "the run stopped: stopped_at_call"
+     ]
+    },
+    {
+     "function": "greet",
+     "args": [
+      "str:world"
+     ],
+     "options": [
+      "--stub",
+      "puts=12"
+     ],
+     "describe": "puts stubbed",
+     "ok": true,
+     "expected": 12,
+     "got": [
+      "complete",
+      12
+     ],
+     "status": "complete",
+     "stop": "returned",
+     "instructions": 31,
+     "seconds": 0.014,
+     "partial_reasons": []
+    }
+   ]
+  }
+ },
+ "native_x86_64": {
+  "xor_decode": "Attack at dawn!",
+  "crc32": 3421780262,
+  "fnv1a64": 11831194018420276491,
+  "name_of": "two",
+  "fib": 610
+ }
+}

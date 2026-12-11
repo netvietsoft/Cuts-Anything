@@ -1,0 +1,223 @@
+{
+  "schema_version": 2,
+  "platform": "linux",
+  "architecture": "x86_64",
+  "gnu_time_version": "time (GNU Time) UNKNOWN",
+  "cache": "cold",
+  "rounds": 3,
+  "case": {
+    "name": "first correct function answer — sectionless PS5 ELF",
+    "workload": "Return the two-instruction function at 0x7110, which sets the return register to virtual address 0x30000 and returns.",
+    "host_conditions": "AMD Ryzen 9 9950X3D; WSL2 6.18.58.1; ext4 input/store and zword executable; CPU 0 affinity; OS cache warm; each trial starts fresh analysis.",
+    "input": {
+      "path": "/tmp/zword-ghidra.2K8Dip/libSceVshBrotli.sprx.elf",
+      "sha256": "039e3f62a14deb0f87b710a697215065a4d621d3552f69af7b6207e8d1c02c2c"
+    },
+    "commands": [
+      {
+        "name": "zword",
+        "version": "0.1.0 IR4 SSA3 release",
+        "workers": 1,
+        "settings": "Fresh ext4 store; import/analysis then render and retrieve persisted pseudocode through three CLI invocations",
+        "argv": [
+          "/usr/bin/taskset",
+          "-c",
+          "0",
+          "/bin/sh",
+          "-ec",
+          "store=$(mktemp -d /tmp/zword-run.XXXXXX)\n\"$1\" analyze \"$2\" --address \"$4\" --store \"$store\" >/dev/null\nresult=$(\"$1\" decompile-id \"$3\" --address \"$4\" --store \"$store\")\nid=$(printf \"%s\" \"$result\" | sed -n 's/.*\"artifact_id\":\"\\([0-9a-f]\\{64\\}\\)\".*/\\1/p')\ntest \"${#id}\" = 64\n\"$1\" read-decompilation \"$3\" \"$4\" \"$id\" --store \"$store\" --limit 32",
+          "bench",
+          "/tmp/zword-ghidra.2K8Dip/zword",
+          "/tmp/zword-ghidra.2K8Dip/libSceVshBrotli.sprx.elf",
+          "039e3f62a14deb0f87b710a697215065a4d621d3552f69af7b6207e8d1c02c2c",
+          "0x7110"
+        ],
+        "cwd": null,
+        "env": {},
+        "expect": {
+          "/address": 28944,
+          "/binary_id": "039e3f62a14deb0f87b710a697215065a4d621d3552f69af7b6207e8d1c02c2c",
+          "/coverage/blocks": 1,
+          "/coverage/recorded_instructions": 2,
+          "/coverage/rendered_exact": 2,
+          "/lines/4/source/bytes": "488d05e98e0200",
+          "/lines/4/text": "    d1 = u64(wrap64(0x30000));",
+          "/lines/5/source/bytes": "c3",
+          "/lines/5/text": "    return_to_caller(0);",
+          "/next_offset": null,
+          "/status": "complete"
+        }
+      },
+      {
+        "name": "REA/Ghidra",
+        "version": "REA 6.5.0 / Ghidra 12.1.4 / OpenJDK 21.0.13",
+        "workers": 1,
+        "settings": "Default ephemeral import and auto-analysis pinned to CPU 0, then one function dossier",
+        "argv": [
+          "/usr/bin/taskset",
+          "-c",
+          "0",
+          "/opt/node-v24.15.0-linux-x64/bin/node",
+          "/opt/rea-mcp-guarded/scripts/rea.mjs",
+          "function",
+          "/tmp/zword-ghidra.2K8Dip/libSceVshBrotli.sprx.elf",
+          "0x7110",
+          "--provider",
+          "ghidra",
+          "--format",
+          "json"
+        ],
+        "cwd": null,
+        "env": {
+          "GHIDRA_INSTALL_DIR": "/tmp/zword-ghidra.2K8Dip/ghidra_12.1.4_PUBLIC",
+          "JAVA_HOME": "/usr/lib/jvm/java-21-openjdk-amd64"
+        },
+        "expect": {
+          "/normalized_result/basic_blocks/0/start": "0x7110",
+          "/normalized_result/procedure/address": "0x7110",
+          "/normalized_result/procedure/body/contains_entry": true,
+          "/normalized_result/procedure/body/total_bytes": 8,
+          "/normalized_result/pseudocode": "\nundefined8 FUN_00007110(void)\n\n{\n  return 0x30000;\n}\n\n",
+          "/provider/version": "12.1.4",
+          "/subject/digest/sha256": "039e3f62a14deb0f87b710a697215065a4d621d3552f69af7b6207e8d1c02c2c"
+        }
+      }
+    ]
+  },
+  "input_sha256_after": "039e3f62a14deb0f87b710a697215065a4d621d3552f69af7b6207e8d1c02c2c",
+  "errors": [],
+  "trials": [
+    {
+      "command": "zword",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 1134,
+        "sha256": "0c2a1f51bfa81fe6c6812bd8717dd2a49c3e9158f9cf426d86920a702f8caf1b"
+      },
+      "metrics": {
+        "wall_seconds": 0.05,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 5576,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "REA/Ghidra",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 17028,
+        "sha256": "9c6d7c8e96ff698580203f7531d5ce18217584022a2fdae8ed1273aaf36e0a8f"
+      },
+      "metrics": {
+        "wall_seconds": 17.56,
+        "user_cpu_seconds": 14.97,
+        "system_cpu_seconds": 1.32,
+        "total_cpu_seconds": 16.29,
+        "peak_rss_kib": 648444,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "REA/Ghidra",
+      "round": 2,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 17028,
+        "sha256": "9c6d7c8e96ff698580203f7531d5ce18217584022a2fdae8ed1273aaf36e0a8f"
+      },
+      "metrics": {
+        "wall_seconds": 16.42,
+        "user_cpu_seconds": 14.26,
+        "system_cpu_seconds": 1.09,
+        "total_cpu_seconds": 15.35,
+        "peak_rss_kib": 647664,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "zword",
+      "round": 2,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 1134,
+        "sha256": "0c2a1f51bfa81fe6c6812bd8717dd2a49c3e9158f9cf426d86920a702f8caf1b"
+      },
+      "metrics": {
+        "wall_seconds": 0.05,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.01,
+        "total_cpu_seconds": 0.01,
+        "peak_rss_kib": 5688,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "zword",
+      "round": 3,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 1134,
+        "sha256": "0c2a1f51bfa81fe6c6812bd8717dd2a49c3e9158f9cf426d86920a702f8caf1b"
+      },
+      "metrics": {
+        "wall_seconds": 0.05,
+        "user_cpu_seconds": 0.01,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.01,
+        "peak_rss_kib": 5688,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "REA/Ghidra",
+      "round": 3,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 17028,
+        "sha256": "9c6d7c8e96ff698580203f7531d5ce18217584022a2fdae8ed1273aaf36e0a8f"
+      },
+      "metrics": {
+        "wall_seconds": 16.54,
+        "user_cpu_seconds": 14.71,
+        "system_cpu_seconds": 1.02,
+        "total_cpu_seconds": 15.73,
+        "peak_rss_kib": 653084,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    }
+  ]
+}

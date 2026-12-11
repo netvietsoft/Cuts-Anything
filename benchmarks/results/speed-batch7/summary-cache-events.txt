@@ -1,0 +1,8 @@
+elf-x64-python3.12
+{"pid":1510373,"label":"sweep_run","units":12221,"file_sync":[764,3482887251],"dir_sync":[2298,3952975780],"create":[1146,189343458],"mkdir":[382,4521751],"link":[764,65179774],"symlink":[0,0],"rename":[0,0],"remove":[1146,29992732],"lock":[382,813131],"read_dir":[570,8059304],"spawn":[0,0],"summary_hit":38169,"summary_miss":3701,"summary_uncached":0,"summary_stale":0}
+macho-arm64-BootabilityBrain
+{"pid":1510367,"label":"sweep_run","units":13957,"file_sync":[874,3648292498],"dir_sync":[2628,3696109222],"create":[1311,141632207],"mkdir":[437,5064946],"link":[874,74755443],"symlink":[0,0],"rename":[0,0],"remove":[1311,39239964],"lock":[437,962343],"read_dir":[654,8316019],"spawn":[0,0],"summary_hit":51230,"summary_miss":8258,"summary_uncached":0,"summary_stale":0}
+pe-x64-ntdll.dll
+{"pid":1510360,"label":"sweep_run","units":6352,"file_sync":[398,1685268900],"dir_sync":[1200,2296292957],"create":[597,74884609],"mkdir":[199,3187927],"link":[398,66714717],"symlink":[0,0],"rename":[0,0],"remove":[597,29099582],"lock":[199,442627],"read_dir":[299,6393436],"spawn":[0,0],"summary_hit":16799,"summary_miss":2795,"summary_uncached":0,"summary_stale":0}
+pe-x64-shell32.dll
+{"pid":1510400,"label":"sweep_run","units":34280,"file_sync":[2144,8757122795],"dir_sync":[6438,8582389034],"create":[3216,374181576],"mkdir":[1072,11540586],"link":[2144,156804413],"symlink":[0,0],"rename":[0,0],"remove":[3216,101024216],"lock":[1072,2189300],"read_dir":[1591,16452539],"spawn":[0,0],"summary_hit":63871,"summary_miss":16736,"summary_uncached":0,"summary_stale":0}

@@ -1,0 +1,166 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "analyse",
+ "cpu": "24",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795620347.5136135,
+ "load_average_1m": 11.05126953125,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 1.589,
+   "result": {
+    "status": "supported",
+    "detail": "PE AMD64; 484 code functions; analyse 15.7 s CPU, 0.41 GB; full sweep 484/484 in 250 s CPU (quiet)"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 47.343,
+   "result": {
+    "wall": 15.71,
+    "cpu": 15.83,
+    "rss": 406912,
+    "wall_outer": 16.404262557996844,
+    "runs": [
+     {
+      "wall": 16.16,
+      "wall_outer": 16.20662278799864,
+      "cpu": 15.65,
+      "rss": 407076,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.9005,
+      "cpu": 0.8725
+     },
+     "load": {
+      "wall": 0.0999,
+      "cpu": 0.0968
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 14.2759,
+      "cpu": 13.8307
+     },
+     "pickle": {
+      "wall": 0.1563,
+      "cpu": 0.1514
+     }
+    },
+    "command": [
+     "angr_driver",
+     "analyse",
+     "/corpus/pe-x64-notepad.exe",
+     "/out/state/pe-x64-notepad.exe"
+    ],
+    "functions": 484,
+    "functions_total": 891,
+    "kinds": {
+     "code": 484,
+     "alignment": 27,
+     "plt": 39,
+     "simprocedure": 341
+    },
+    "xrefs": 4569,
+    "arch": "AMD64",
+    "loader": "PE",
+    "disk": 6061787,
+    "persisted": true,
+    "decompiled": false,
+    "status": "complete",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 15.34,
+      "cpu": 15.83,
+      "rss": 406912,
+      "status": "complete"
+     },
+     {
+      "wall": 15.71,
+      "cpu": 16.04,
+      "rss": 406816,
+      "status": "complete"
+     },
+     {
+      "wall": 16.16,
+      "cpu": 15.65,
+      "rss": 407076,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 218.958,
+   "result": {
+    "wall": 218.86,
+    "cpu": 217.84,
+    "rss": 877064,
+    "wall_outer": 224.9766409359945,
+    "runs": [
+     {
+      "wall": 218.86,
+      "wall_outer": 224.9766409359945,
+      "cpu": 217.84,
+      "rss": 877064,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.914,
+      "cpu": 0.8853
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 0.1589,
+      "cpu": 0.154
+     },
+     "save_error": null
+    },
+    "command": [
+     "angr_driver",
+     "sweep",
+     "/corpus/pe-x64-notepad.exe",
+     "/out/state/pe-x64-notepad.exe",
+     "900.0",
+     "60.0"
+    ],
+    "functions": 484,
+    "counts": {
+     "complete": 484,
+     "failed": 0,
+     "timeout": 0,
+     "not_reached": 0
+    },
+    "decompiled": 484,
+    "error_kinds": {},
+    "budget_s": 900.0,
+    "func_timeout_s": 60.0,
+    "budget_hit": false,
+    "sweep_wall": 219.8,
+    "disk": 7440661,
+    "status": "complete",
+    "texts_seen": 484,
+    "texts_with_pseudocode": 484
+   }
+  }
+ },
+ "finished": 1795620615.404332,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 268.0,
+ "unit_limit_s": 14400.0
+}

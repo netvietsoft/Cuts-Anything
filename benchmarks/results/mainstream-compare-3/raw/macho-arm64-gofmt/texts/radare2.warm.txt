@@ -1,0 +1,132 @@
+
+uchar  [16] sym._flag.UnquoteUsage(int64_t arg1,uchar noname_1 [16],uchar noname_2 [16],int64_t arg2)
+
+{
+    int64_t arg4;
+    int64_t arg2_00;
+    bool bVar1;
+    ulong uVar2;
+    ulong uVar3;
+    uint64_t extraout_x1;
+    int64_t arg5;
+    uint64_t uVar4;
+    int64_t iVar5;
+    int64_t iVar6;
+    uint64_t uVar7;
+    int64_t unaff_x28;
+    uchar extraout_q0 [16];
+    uchar auVar8 [16];
+    uchar auVar9 [16];
+    int64_t in_stack_00000008;
+    
+    while (&stack0x00000000 <= *(unaff_x28 + 0x10)) {
+        in_stack_00000008 = arg1;
+        noname_1 = sym._runtime.morestack_noctxt.abi0(arg1);
+        arg1 = in_stack_00000008;
+    }
+    arg2_00 = *(arg1 + 0x10);
+    iVar5 = *(arg1 + 0x18);
+    iVar6 = 0;
+    while( true ) {
+        if (iVar5 <= iVar6) goto code_r0x0001000b9068;
+        if (*(arg2_00 + iVar6) == '`') break;
+        iVar6 = iVar6 + 1;
+    }
+    for (uVar4 = iVar6 + 1U; uVar4 < iVar5; uVar4 = uVar4 + 1) {
+        if (*(arg2_00 + uVar4) == '`') {
+            arg5 = (uVar4 - iVar6) + -1;
+            arg4 = arg2_00 + (iVar6 + 1U & -arg5 >> 0x3f);
+            iVar5 = (iVar5 - uVar4) + -1;
+            sym._runtime.concatstring3(0,arg2_00,iVar6,arg4,arg5,arg2_00 + (uVar4 + 1 & -iVar5 >> 0x3f),iVar5);
+            auVar9._8_8_ = arg5;
+            auVar9._0_8_ = arg4;
+            return auVar9;
+        }
+    }
+code_r0x0001000b9068:
+    iVar6 = *(arg1 + 0x20);
+    uVar3 = *(arg1 + 0x28);
+    if (iVar6 == 0) {
+        uVar2 = 5;
+        uVar3 = 0x100126345;
+        goto code_r0x0001000b917c;
+    }
+    uVar4 = *(iVar6 + 0x10);
+    switch(*(iVar6 + 0x10) >> 9 & 0xf) {
+    case 1:
+        if (iVar6 == 0x10027dc20) {
+code_r0x0001000b9140:
+            uVar2 = 3;
+            uVar3 = 0x1001260d9;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 6:
+        if (iVar6 == 0x10027db80) {
+            uVar2 = 5;
+            uVar3 = 0x10012634a;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 7:
+        if (iVar6 == 0x10027dbd0) {
+code_r0x0001000b90e0:
+            uVar2 = 4;
+            uVar3 = 0x1001261d6;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 8:
+        if (iVar6 == 0x10027dbf8) goto code_r0x0001000b90e0;
+        break;
+    case 0xb:
+        if (iVar6 == 0x10027dba8) {
+            uVar2 = 6;
+            uVar3 = 0x1001264cb;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 0xc:
+        if (iVar6 == 0x10027db58) {
+            uVar2 = 8;
+            uVar3 = 0x100126934;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 0xf:
+        if (iVar6 == 0x10027dc48) goto code_r0x0001000b9140;
+    }
+    do {
+        uVar7 = uVar4 & *_obj._flag..interfaceSwitch.0;
+        if (_obj._flag..interfaceSwitch.0[uVar7 * 3 + 1] == *(iVar6 + 8)) {
+            uVar4 = _obj._flag..interfaceSwitch.0[uVar7 * 3 + 2];
+            uVar7 = _obj._flag..interfaceSwitch.0[uVar7 * 3 + 3];
+            goto code_r0x0001000b91e0;
+        }
+        uVar4 = uVar4 + 1;
+    } while (_obj._flag..interfaceSwitch.0[uVar7 * 3 + 1] != 0);
+    uVar4 = sym._runtime.interfaceSwitch(0x10028b840,*(iVar6 + 8));
+    uVar7 = extraout_x1;
+    noname_1 = extraout_q0;
+code_r0x0001000b91e0:
+    if (uVar4 == 0) {
+        uVar4 = (**(uVar7 + 0x18))(noname_1,uVar3,*(uVar7 + 0x18),arg2_00,iVar5);
+        bVar1 = (uVar4 & 1) != 0;
+        uVar3 = 0x100126345;
+        if (bVar1) {
+            uVar3 = 0;
+        }
+        uVar2 = 5;
+        if (bVar1) {
+            uVar2 = 0;
+        }
+    }
+    else {
+        uVar2 = 5;
+        uVar3 = 0x100126345;
+    }
+code_r0x0001000b917c:
+    auVar8._8_8_ = uVar2;
+    auVar8._0_8_ = uVar3;
+    return auVar8;
+}

@@ -1,0 +1,47 @@
+binary: elf-a64-gofmt
+function: 0xbe450
+borer listing: {'address': '0xbe450', 'size': 72, 'blocks': 5, 'instrs': 18, 'callers': 0, 'callees': 2, 'src': 'sym', 'name': 'os.(*unixDirent).String'}
+zword: status=partial instructions=18 lines=22
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 2 calls with inferred arguments
+void sub_be450(uint64_t x0) {
+    uint64_t v1, v2, v3, v4, v5;
+    v1 = x28;
+    v2 = sp;
+    v3 = x30;
+    v4 = x29;
+    v5 = x0;
+    while (v2 <= *(uint64_t*)(v1 + 0x10)) {
+        *(uint64_t*)(v2 + 8) = v5;
+        runtime_morestack_noctxt();
+        v5 = *(uint64_t*)(unknown_sp_be48c + 8);
+        v1 = unknown_x28_be48c;
+        v2 = unknown_sp_be48c;
+        v3 = unknown_x30_be48c;
+        v4 = unknown_x29_be48c;
+    }
+    *(uint64_t*)(v2 - 0x20) = v3;
+    *(uint64_t*)(v2 - 0x28) = v4;
+    io_fs_FormatDirEntry(0x29a6e8, v5);
+    return;
+}
+
+============================== borer ==============================
+// os.(*unixDirent).String @ 0xbe450: 18 instructions, 5 blocks
+// checked vs binary: statements as emitted, 5/5 blocks: 0 proved vs lift, 5 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t os.(*unixDirent).String(uint64_t a1)
+// source: os/file_unix.go:465
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, arg_8, x1, x2, arg_0;
+
+var1 = a1;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  runtime_morestack_noctxt(var1, x1, x2, x30);
+  var1 = arg_8;
+}
+return io/fs_FormatDirEntry(0x29a6e8, var1);
+# since=34820206
+# evidence: 4-56bff2d9

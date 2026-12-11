@@ -1,0 +1,77 @@
+binary: elf-x64-python3.12
+function: 0x5372e0
+borer listing: {'address': '0x5372e0', 'blocks': 4, 'callees': 1, 'callers': 3, 'instrs': 52, 'name': 'sub_5372e0', 'size': 249, 'src': '-'}
+zword: status=complete instructions=52 lines=24
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 1 call with inferred arguments; saves of rbp not shown
+uint64_t sub_5372e0() {
+    uint64_t v1 = PyMem_Malloc(0x4380);
+    if (v1 != 0) {
+        *(uint64_t*)(v1 + 0x10) = *(uint64_t*)(v1 + 0x920) = 0;
+        *(uint32_t*)(v1 + 0x18) = *(uint32_t*)(v1 + 0x58) = 0;
+        *(uint64_t*)(v1 + 0xb20) = 0;
+        *(uint128_t*)v1 = *(uint128_t*)(v1 + 0x20) = *(uint128_t*)(v1 + 0x30) = *(uint128_t*)(v1 + 0x1f0) = *(uint128_t*)(v1 + 0xae0) = *(uint128_t*)(v1 + 0xaf0) = *(uint128_t*)(v1 + 0xb00) = 0;
+        *(uint32_t*)(v1 + 0x40) = 0xa;
+        *(uint64_t*)(v1 + 0x48) = 0;
+        *(uint64_t*)(v1 + 0x50) = 8;
+        *(uint64_t*)(v1 + 0x1e8) = 1;
+        *(uint32_t*)(v1 + 0x200) = 0;
+        *(uint64_t*)(v1 + 0x208) = 0xffffffffffffffff;
+        *(uint32_t*)(v1 + 0x210) = *(uint32_t*)(v1 + 0x928) = 0;
+        *(uint64_t*)(v1 + 0xab8) = *(uint64_t*)(v1 + 0xac0) = 0;
+        *(uint32_t*)(v1 + 0xac8) = 0;
+        *(uint32_t*)(v1 + 0xb28) = 1;
+        *(uint128_t*)(v1 + 0xb10) = 0;
+        __x86_string_element_bits32_store_count(rax=0, rcx=0x18, rdi=v1 + 0xb30, df=0);
+        *(uint128_t*)(v1 + 0x4370) = 0;
+    }
+    return v1;
+}
+
+============================== borer ==============================
+// sub_5372e0 @ 0x5372e0: 52 instructions, 4 blocks
+// checked vs binary: statements as emitted, 3/4 blocks: 3 proved vs lift, 1 unknown; unchecked: 1 flags across blocks, C spelling, later text passes
+// signature: uint64_t sub_5372e0()
+// effects: 26 other stores
+// layout var1: 0x0 u128, 0x10 u64, 0x18 u32, 0x20 u128, 0x30 u128, 0x40 u32, 0x48 u64, 0x50 u64
+//   0x58 u32, 0x1e8 u64, 0x1f0 u128, 0x200 u32, 0x208 u64, 0x210 u32, 0x920 u64, 0x928 u32
+//   0xab8 u64, 0xac0 u64, 0xac8 u32, 0xae0 u128, 0xaf0 u128, 0xb00 u128, 0xb10 u128, 0xb20 u64
+//   0xb28 u32, 0x4370 u128
+extern uint64_t PyMem_Malloc(uint64_t);
+extern void *memset(void *s, int c, size_t n);
+uint64_t var1;
+
+var1 = PyMem_Malloc(0x4380);
+if (var1 != 0) {
+  var1->field_0x10 = 0;
+  var1->field_0x920 = 0;
+  var1->field_0x18 = 0;
+  var1->field_0x58 = 0;
+  var1->field_0xb20 = 0;
+  var1->field_0x0 = 0;
+  var1->field_0x20 = 0;
+  var1->field_0x30 = 0;
+  var1->field_0x1f0 = 0;
+  var1->field_0xae0 = 0;
+  var1->field_0xaf0 = 0;
+  var1->field_0xb00 = 0;
+  var1->field_0x40 = 10;
+  var1->field_0x48 = 0;
+  var1->field_0x50 = 8;
+  var1->field_0x1e8 = 1;
+  var1->field_0x200 = 0;
+  var1->field_0x208 = -1;
+  var1->field_0x210 = 0;
+  var1->field_0x928 = 0;
+  var1->field_0xab8 = 0;
+  var1->field_0xac0 = 0;
+  var1->field_0xac8 = 0;
+  var1->field_0xb28 = 1;
+  var1->field_0xb10 = 0;
+  memset(var1 + 0xb30, /*32-bit pattern*/ 0, 96);
+  var1->field_0x4370 = 0;
+}
+return var1;
+# since=d19e335b
+# evidence: 8-8b8afc09

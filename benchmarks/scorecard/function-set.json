@@ -1,0 +1,658 @@
+{
+ "seed": "20261205",
+ "count_per_input": 20,
+ "reference_sha256": {
+  "ghidra-elf-x64-python3.12.json": "562f82bc42c583ba1ebfbe529bf2ff6b92062435c6e1e306cf073242a979916c",
+  "ghidra-elf-x64-tar.json": "e329f01ca997f1277f2727a2ba0cdf615d9573ac9ce0b01e3ca7e44d2a298ef0",
+  "ghidra-macho-arm64-BootabilityBrain.json": "b4b608c32e212fbb17763723c64b775a18b1a8197f7f0f02749eb5d90fee8d98",
+  "ghidra-pe-x64-notepad.exe.json": "89aa178358c348de1ece02f40be9bb7e7b4e042079d66fcc38f1ab7ad8c969ba",
+  "ghidra-pe-x64-ntdll.dll.json": "84cc8db11266c3bc72c6fd4f0169d9ac7ba9d746a053b221d3cc1a1546b24ccb"
+ },
+ "inputs": {
+  "elf-x64-python3.12": [
+   {
+    "entry": "0x4f1ac0",
+    "kind": "task",
+    "task": "python-method-table",
+    "ghidra_body_addresses": 38,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4bb355",
+    "kind": "sample",
+    "ghidra_body_addresses": 29,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x6a51d0",
+    "kind": "sample",
+    "ghidra_body_addresses": 25,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4fdece",
+    "kind": "sample",
+    "ghidra_body_addresses": 43,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x44ec74",
+    "kind": "sample",
+    "ghidra_body_addresses": 68,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4662ed",
+    "kind": "sample",
+    "ghidra_body_addresses": 171,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x435fed",
+    "kind": "sample",
+    "ghidra_body_addresses": 670,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x450a2e",
+    "kind": "sample",
+    "ghidra_body_addresses": 31,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4bc22e",
+    "kind": "sample",
+    "ghidra_body_addresses": 107,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x68ace0",
+    "kind": "sample",
+    "ghidra_body_addresses": 103,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x6f0e00",
+    "kind": "sample",
+    "ghidra_body_addresses": 126,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x5a8140",
+    "kind": "sample",
+    "ghidra_body_addresses": 639,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x5a6920",
+    "kind": "sample",
+    "ghidra_body_addresses": 381,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x69cda0",
+    "kind": "sample",
+    "ghidra_body_addresses": 94,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x49fe41",
+    "kind": "sample",
+    "ghidra_body_addresses": 167,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x675180",
+    "kind": "sample",
+    "ghidra_body_addresses": 104,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4a0cc5",
+    "kind": "sample",
+    "ghidra_body_addresses": 48,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x583ef0",
+    "kind": "sample",
+    "ghidra_body_addresses": 141,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x46cbf5",
+    "kind": "sample",
+    "ghidra_body_addresses": 52,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x606ac0",
+    "kind": "sample",
+    "ghidra_body_addresses": 1319,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x497117",
+    "kind": "sample",
+    "ghidra_body_addresses": 64,
+    "ghidra_status": "timeout"
+   }
+  ],
+  "elf-x64-tar": [
+   {
+    "entry": "0x501f0",
+    "kind": "task",
+    "task": "tar-syscall",
+    "ghidra_body_addresses": 3217,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x33ad0",
+    "kind": "sample",
+    "ghidra_body_addresses": 265,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x2a6a0",
+    "kind": "sample",
+    "ghidra_body_addresses": 341,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x38d20",
+    "kind": "sample",
+    "ghidra_body_addresses": 806,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4ae50",
+    "kind": "sample",
+    "ghidra_body_addresses": 117,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x39670",
+    "kind": "sample",
+    "ghidra_body_addresses": 670,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x177c0",
+    "kind": "sample",
+    "ghidra_body_addresses": 150,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x2a4c0",
+    "kind": "sample",
+    "ghidra_body_addresses": 269,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x45bd0",
+    "kind": "sample",
+    "ghidra_body_addresses": 19,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x21c90",
+    "kind": "sample",
+    "ghidra_body_addresses": 667,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4f1a0",
+    "kind": "sample",
+    "ghidra_body_addresses": 462,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4e8f0",
+    "kind": "sample",
+    "ghidra_body_addresses": 109,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x38640",
+    "kind": "sample",
+    "ghidra_body_addresses": 95,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x3e040",
+    "kind": "sample",
+    "ghidra_body_addresses": 115,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x47370",
+    "kind": "sample",
+    "ghidra_body_addresses": 251,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x3b7e0",
+    "kind": "sample",
+    "ghidra_body_addresses": 187,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x3a2c0",
+    "kind": "sample",
+    "ghidra_body_addresses": 219,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x3dc50",
+    "kind": "sample",
+    "ghidra_body_addresses": 277,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x539f0",
+    "kind": "sample",
+    "ghidra_body_addresses": 191,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x4c300",
+    "kind": "sample",
+    "ghidra_body_addresses": 669,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x18740",
+    "kind": "sample",
+    "ghidra_body_addresses": 772,
+    "ghidra_status": "ok"
+   }
+  ],
+  "macho-arm64-BootabilityBrain": [
+   {
+    "entry": "0x38194",
+    "kind": "task",
+    "task": "macho-asn1-depth",
+    "ghidra_body_addresses": 1440,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x3baa60",
+    "kind": "sample",
+    "ghidra_body_addresses": 24,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0xe8d80",
+    "kind": "sample",
+    "ghidra_body_addresses": 100,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1054a0",
+    "kind": "sample",
+    "ghidra_body_addresses": 564,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0xea030",
+    "kind": "sample",
+    "ghidra_body_addresses": 228,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x139a7c",
+    "kind": "sample",
+    "ghidra_body_addresses": 320,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0xbc138",
+    "kind": "sample",
+    "ghidra_body_addresses": 44,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x59cc0",
+    "kind": "sample",
+    "ghidra_body_addresses": 16,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x7ca2c",
+    "kind": "sample",
+    "ghidra_body_addresses": 64,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1af954",
+    "kind": "sample",
+    "ghidra_body_addresses": 56,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x49154",
+    "kind": "sample",
+    "ghidra_body_addresses": 64,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x153488",
+    "kind": "sample",
+    "ghidra_body_addresses": 44,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0xe5210",
+    "kind": "sample",
+    "ghidra_body_addresses": 300,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x23af78",
+    "kind": "sample",
+    "ghidra_body_addresses": 136,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x92be8",
+    "kind": "sample",
+    "ghidra_body_addresses": 92,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x2371e8",
+    "kind": "sample",
+    "ghidra_body_addresses": 132,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0xc42e0",
+    "kind": "sample",
+    "ghidra_body_addresses": 96,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x14e644",
+    "kind": "sample",
+    "ghidra_body_addresses": 340,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x72c80",
+    "kind": "sample",
+    "ghidra_body_addresses": 100,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1329fc",
+    "kind": "sample",
+    "ghidra_body_addresses": 88,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1da7a4",
+    "kind": "sample",
+    "ghidra_body_addresses": 28,
+    "ghidra_status": "ok"
+   }
+  ],
+  "pe-x64-notepad.exe": [
+   {
+    "entry": "0x14000ca10",
+    "kind": "task",
+    "task": "notepad-bom",
+    "ghidra_body_addresses": 354,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140006ef4",
+    "kind": "sample",
+    "ghidra_body_addresses": 46,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140007570",
+    "kind": "sample",
+    "ghidra_body_addresses": 939,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140002cf8",
+    "kind": "sample",
+    "ghidra_body_addresses": 121,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140021474",
+    "kind": "sample",
+    "ghidra_body_addresses": 1216,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140002800",
+    "kind": "sample",
+    "ghidra_body_addresses": 18,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x14000accc",
+    "kind": "sample",
+    "ghidra_body_addresses": 1164,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x14000cec0",
+    "kind": "sample",
+    "ghidra_body_addresses": 431,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1400236f8",
+    "kind": "sample",
+    "ghidra_body_addresses": 131,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140025f50",
+    "kind": "sample",
+    "ghidra_body_addresses": 97,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140022440",
+    "kind": "sample",
+    "ghidra_body_addresses": 347,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140002f80",
+    "kind": "sample",
+    "ghidra_body_addresses": 27,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140008bb8",
+    "kind": "sample",
+    "ghidra_body_addresses": 107,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140005230",
+    "kind": "sample",
+    "ghidra_body_addresses": 121,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1400027a4",
+    "kind": "sample",
+    "ghidra_body_addresses": 31,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140001500",
+    "kind": "sample",
+    "ghidra_body_addresses": 99,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x140001bf4",
+    "kind": "sample",
+    "ghidra_body_addresses": 41,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x14002739c",
+    "kind": "sample",
+    "ghidra_body_addresses": 133,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1400087e0",
+    "kind": "sample",
+    "ghidra_body_addresses": 235,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x14000bfe0",
+    "kind": "sample",
+    "ghidra_body_addresses": 92,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1400052e0",
+    "kind": "sample",
+    "ghidra_body_addresses": 364,
+    "ghidra_status": "ok"
+   }
+  ],
+  "pe-x64-ntdll.dll": [
+   {
+    "entry": "0x1800e78d0",
+    "kind": "task",
+    "task": "ntdll-rtluniform",
+    "ghidra_body_addresses": 65,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1801585e8",
+    "kind": "sample",
+    "ghidra_body_addresses": 87,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180003c50",
+    "kind": "sample",
+    "ghidra_body_addresses": 201,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180169c10",
+    "kind": "sample",
+    "ghidra_body_addresses": 26,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180169aa6",
+    "kind": "sample",
+    "ghidra_body_addresses": 68,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1800f43a4",
+    "kind": "sample",
+    "ghidra_body_addresses": 104,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180107f60",
+    "kind": "sample",
+    "ghidra_body_addresses": 24,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1800c0700",
+    "kind": "sample",
+    "ghidra_body_addresses": 141,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180056258",
+    "kind": "sample",
+    "ghidra_body_addresses": 143,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1800bd6d0",
+    "kind": "sample",
+    "ghidra_body_addresses": 243,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1801209a0",
+    "kind": "sample",
+    "ghidra_body_addresses": 138,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180161fc0",
+    "kind": "sample",
+    "ghidra_body_addresses": 24,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x18007c6d0",
+    "kind": "sample",
+    "ghidra_body_addresses": 111,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x1800f0830",
+    "kind": "sample",
+    "ghidra_body_addresses": 64,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x18011c340",
+    "kind": "sample",
+    "ghidra_body_addresses": 192,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180060f18",
+    "kind": "sample",
+    "ghidra_body_addresses": 154,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x18014a1f0",
+    "kind": "sample",
+    "ghidra_body_addresses": 22,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180164e50",
+    "kind": "sample",
+    "ghidra_body_addresses": 24,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180126740",
+    "kind": "sample",
+    "ghidra_body_addresses": 23,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x180169601",
+    "kind": "sample",
+    "ghidra_body_addresses": 29,
+    "ghidra_status": "ok"
+   },
+   {
+    "entry": "0x18012dbb0",
+    "kind": "sample",
+    "ghidra_body_addresses": 191,
+    "ghidra_status": "ok"
+   }
+  ]
+ }
+}

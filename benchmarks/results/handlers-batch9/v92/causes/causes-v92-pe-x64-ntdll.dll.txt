@@ -1,0 +1,287 @@
+statuses: {"Complete": 5884, "Partial": 468}
+
+## partial functions carrying each diagnostic
+    190  instruction is not modeled; its results are unknown
+    181  N unknown values are read
+    131  source IR coverage is partial
+     52  block continuation is unresolved
+     13  an edge leaves the recovered blocks
+     11  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+    124  source IR coverage is partial
+    116  N unknown values are read
+     98  instruction is not modeled; its results are unknown
+     11  block continuation is unresolved
+      9  indirect jump may continue outside its inferred destinations
+      5  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+     67  btr
+     51  int
+     28  crc32
+     28  monitorx
+     28  mwaitx
+     28  vmovaps
+     24  vmovups
+     22  bt
+     18  pcmpeqb
+     17  vpxord
+     14  shr
+     13  lock
+     13  movntdq
+     13  vpclmullqlqdq
+     12  mov
+     12  vzeroupper
+     11  vmovdqu32
+     11  vpclmulhqhqdq
+     10  cvtdq2pd
+     10  pclmullqlqdq
+     10  pcmpistri
+     10  stmxcsr
+      9  pcmpeqw
+      9  vmovdqa
+      9  vxorps
+      8  movnti
+      8  pclmulhqhqdq
+      8  rdtscp
+      8  vinsertf128
+      6  ldmxcsr
+      4  bts
+      4  fnstcw
+      4  movntps
+      4  pmaddubsw
+      4  pmaddwd
+      4  psadbw
+      4  pushfq
+      4  rol
+      4  xrstor
+      3  fxsave
+      3  vandps
+      3  vextracti32x4
+      3  vpmovmskb
+      3  vpxor
+      2  fxrstor
+      2  iretq
+      2  lsl
+      2  pclmullqhqdq
+      2  psubusw
+      2  rdpid
+      2  rdrand
+      2  vpclmullqhqdq
+      2  vpcmpeqw
+      2  vpsrldq
+      2  xsave
+      1  clflush
+      1  clflushopt
+      1  clwb
+      1  cvtpd2dq
+      1  fldcw
+      1  fnclex
+      1  rdpmc
+      1  rdsspq
+      1  vmovd
+      1  vmovq
+      1  vpcmpeqb
+      1  vpextrd
+      1  xsavec
+
+## partial functions with an unmodeled mnemonic
+     34  btr
+     29  int
+     28  monitorx
+     28  mwaitx
+     14  bt
+     12  lock
+     10  stmxcsr
+      8  vzeroupper
+      7  cvtdq2pd
+      6  crc32
+      6  ldmxcsr
+      6  shr
+      5  pcmpeqb
+      5  rdtscp
+      4  bts
+      4  fnstcw
+      4  pcmpeqw
+      4  pcmpistri
+      4  pushfq
+      4  rol
+      4  vinsertf128
+      4  vmovaps
+      4  vmovups
+      3  fxsave
+      3  vpmovmskb
+      3  vpxor
+      3  xrstor
+      2  fxrstor
+      2  iretq
+      2  lsl
+      2  mov
+      2  movntdq
+      2  movnti
+      2  pmaddubsw
+      2  pmaddwd
+      2  psadbw
+      2  rdpid
+      2  rdrand
+      2  vpcmpeqw
+      1  clflush
+      1  clflushopt
+      1  clwb
+      1  cvtpd2dq
+      1  fldcw
+      1  fnclex
+      1  movntps
+      1  pclmulhqhqdq
+      1  pclmullqhqdq
+      1  pclmullqlqdq
+      1  psubusw
+      1  rdpmc
+      1  rdsspq
+      1  vandps
+      1  vextracti32x4
+      1  vmovd
+      1  vmovdqa
+      1  vmovdqu32
+      1  vmovq
+      1  vpclmulhqhqdq
+      1  vpclmullqhqdq
+      1  vpclmullqlqdq
+      1  vpcmpeqb
+      1  vpextrd
+      1  vpsrldq
+      1  vpxord
+      1  vxorps
+      1  xsave
+      1  xsavec
+
+## partial functions whose only cause is one unmodeled mnemonic
+     34  btr
+      6  shr
+      4  bts
+      4  rol
+      3  lock
+      2  cvtdq2pd
+      2  ldmxcsr
+      2  stmxcsr
+      1  fxsave
+      1  movntps
+
+## lifter reasons of unmodeled instructions
+    515  instruction semantics are not implemented
+     51  trap or transactional control flow is not modeled
+     14  a zero shift count may suppress a memory write
+     12  mov source is not modeled
+      7  atomic instruction form is not modeled
+      2  non-near x86 return semantics are not modeled
+
+## graph warnings of partial functions with a partial graph
+    131  Windows exception continuation entry state is unmodeled
+     99  Windows language handler provenance: 0x180124b00 is named by this image's own export ntdll.dll!__C_specific_handler #2346 (a name the loader does not check), whose code has the dispatcher's shape, which is not a proof (calls RtlUnwindEx by name, 2 computed calls with unproved targets)
+     35  Windows language handler provenance: 0x180161820 is a cookie wrapper, by its code, in front of this image's own export ntdll.dll!__C_specific_handler #2346 (a name the loader does not check), whose code has the dispatcher's shape, which is not a proof (calls RtlUnwindEx by name, 2 computed calls with unproved targets); a cookie mismatch goes to 0x180123d10, which ends the process on every path, assuming the own exports it calls are the system routines they are named after
+     20  callee preserves: 0x180085ef0 r8 r11
+     20  callee preserves: 0x1800d86f0 r10
+     20  callee writes: 0x180085ef0 r10 r9 flags
+     19  unresolved indirect branch at 0x180167310
+     16  callee writes: 0x1800d86f0 flags r9 rdx r8 rcx; 0x180161f20 rcx r10 flags r8 r9 rdx; 0x1801621a0 rcx r10 flags r8 r9 rdx; 0x180162740 rcx r10 flags r8 r9 rdx
+     12  Windows language handler provenance: 0x18012b74c is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x180123d10, which ends the process on every path, assuming the own exports it calls are the system routines they are named after
+      9  interrupt or exception at 0x1800842a9
+      9  interrupt or exception at 0x1800844d8
+      8  interrupt or exception at 0x180083bbc
+      8  interrupt or exception at 0x180083e5e
+      5  callee writes: 0x1800448c0 flags
+      4  callee preserves: 0x1800448c0 rcx rdx r8 r9 r10 r11
+      4  callee preserves: 0x1800483e0 rdx r9; 0x18005e8b0 r8; 0x18005f260 r8
+      4  callee preserves: 0x18005d490 rcx rdx r8 r9; 0x180162880 rcx rdx r8 r9
+      4  callee writes: 0x180067010 flags
+      3  callee preserves: 0x1800448c0 rcx rdx r8 r9 r11
+      3  callee preserves: 0x1800483e0 rdx r9
+      3  callee preserves: 0x1801260d0 r10 r11
+      3  callee writes: 0x1800483e0 rcx flags r8 r11; 0x18005e8b0 rcx r10 rdx r11 flags r9; 0x18005f260 r11 rcx r10 r9 flags
+      3  callee writes: 0x18005d490 flags; 0x1801620c0 rcx flags r8 r9 rdx; 0x180162880 flags
+      3  callee writes: 0x18009ef10 r8 rdx r9 flags rcx r10 r11; 0x18009f4b0 flags rcx r10 rdx r11 r8 r9; 0x1801260d0 rcx r8 rdx r9 flags
+      3  callee writes: 0x1800d86f0 flags r9 rdx r8 rcx; 0x180161f20 rcx r10 flags r8 r9 rdx; 0x1801621a0 rcx r10 flags r8 r9 rdx; 0x180162740 rcx r10 flags r8 r9 rdx; 0x180163010 rcx r10 flags r8 r9 rdx
+      3  callee writes: 0x1800f1278 flags
+      3  interrupt or exception at 0x180020160
+      3  interrupt or exception at 0x18003fbd2
+      3  interrupt or exception at 0x18004752a
+      3  interrupt or exception at 0x180047794
+
+## continuation diagnostics by mnemonic
+     51  block continuation is unresolved: int
+     24  block continuation is unresolved: jmp
+     14  an edge leaves the recovered blocks: jmp
+     13  an edge leaves the recovered blocks: <none>
+      2  block continuation is unresolved: iretq
+
+## used unknown values: variable after the cause's mnemonic
+    119  r8 after call
+     81  rdx after call
+     72  r9 after call
+     22  flags after bt
+     15  rcx after call
+      9  r11 after call
+      9  xmm0 after pcmpeqb
+      8  r10 after call
+      7  flags after lock
+      7  flags after pcmpistri
+      7  r8 after crc32
+      7  xmm1 after pcmpeqb
+      6  rax after rdtscp
+      6  rdx after rdtscp
+      5  rax after crc32
+      5  rcx after pcmpistri
+      4  xmm0 after pcmpeqw
+      4  xmm1 after call
+      3  r8 after xrstor
+      3  rax after vpmovmskb
+      3  rdx after lock
+      3  xmm1 after pcmpeqw
+      3  xmm3 after cvtdq2pd
+      2  flags after call
+      2  flags after lsl
+      2  flags after rdrand
+      2  rax after lsl
+      2  rbx after xrstor
+      2  rcx after fxrstor
+      2  rcx after rdpid
+      2  rsp after fxrstor
+      2  rsp after pushfq
+      2  xmm0 after psadbw
+      2  xmm0 after psubusw
+      2  xmm1 after psadbw
+      2  xmm2 after pmaddwd
+      2  xmm3 after pmaddwd
+      1  rax after rdpmc
+      1  rax after rdrand
+      1  rcx after xrstor
+      1  xmm0 after call
+      1  xmm1 after cvtdq2pd
+      1  xmm1 after pclmullqhqdq
+      1  xmm1 after pclmullqlqdq
+      1  xmm2 after pclmullqlqdq
+      1  xmm2 after pcmpeqb
+      1  xmm2 after pcmpeqw
+      1  xmm4 after cvtdq2pd
+      1  xmm4 after cvtpd2dq
+      1  xmm6 after cvtdq2pd
+
+## functions whose only diagnostic is unknown reads, by unknown
+     46  r8 after call  e.g. 0x1800015dc 0x180006b5c 0x180008640 0x180009450
+     35  rdx after call  e.g. 0x180011660 0x180013f60 0x180013fe0 0x180014017
+     21  r9 after call  e.g. 0x1800146d0 0x180034070 0x180053f9c 0x180080ce4
+     13  rcx after call  e.g. 0x18009bd80 0x1800d376c 0x18010b5e0 0x180115d50
+      5  r11 after call  e.g. 0x1800574e0 0x1800875d0 0x1800bccf4 0x1800d2f60
+      4  r10 after call  e.g. 0x1800bccf4 0x1800bdbcc 0x1800d2f60 0x1800ed970
+      2  flags after call  e.g. 0x1800f1650 0x1801248b0
+      2  xmm1 after call  e.g. 0x180028a90 0x18004acf0
+      1  xmm0 after call  e.g. 0x180134e10
+
+## examples
+N unknown values are read: 0x1800015dc 0x180006b5c 0x180008640 0x180009450 0x18000d570 0x18000d5b7
+an edge leaves the recovered blocks: 0x1800b694c 0x1800e01e0 0x1800f4d10 0x18010ff40 0x180124a10 0x180124a70
+block continuation is unresolved: 0x18000cd8d 0x18000cf2a 0x180020395 0x1800259a0 0x18003efb4 0x180064cc0
+indirect jump may continue outside its inferred destinations: 0x18000c9d0 0x18000c9f1 0x18000ca74 0x18000cc41 0x18000ce20 0x18000ce5d
+instruction is not modeled; its results are unknown: 0x18001a070 0x18001b8e0 0x18001bb30 0x18001bb5c 0x18001bc7a 0x18001bd93
+source IR coverage is partial: 0x180009c20 0x18000a518 0x18000dc20 0x18000e5d0 0x18000fc30 0x180010160

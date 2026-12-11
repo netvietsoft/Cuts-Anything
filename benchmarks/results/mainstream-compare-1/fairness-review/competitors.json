@@ -1,0 +1,228 @@
+{
+ "meta": {
+  "cpu": "31",
+  "started_load_1m": 1.0078125,
+  "what": "competitors",
+  "zword_version": "zword 0.1.0 (commit bbf46c8, x86_64-unknown-linux-gnu)",
+  "zword_bin": "/root/zword-bench/src-bbf46c8/target/release",
+  "started": "2026-11-21 19:34:44"
+ },
+ "data": {
+  "elf-x64-tar": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 1.02,
+      "wall": 1.14,
+      "rss": 69204,
+      "functions": 624
+     },
+     {
+      "cpu": 0.96,
+      "wall": 1.03,
+      "rss": 69408,
+      "functions": 624
+     },
+     {
+      "cpu": 0.97,
+      "wall": 1.04,
+      "rss": 69240,
+      "functions": 624
+     }
+    ],
+    "cpu": 0.97,
+    "wall": 1.04,
+    "rss": 69240,
+    "functions": 624
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 1.1400000000000001,
+      "wall": 1.24,
+      "rss": 68664,
+      "functions": 620
+     },
+     {
+      "cpu": 1.15,
+      "wall": 1.23,
+      "rss": 69940,
+      "functions": 620
+     },
+     {
+      "cpu": 1.12,
+      "wall": 1.2,
+      "rss": 69944,
+      "functions": 620
+     }
+    ],
+    "cpu": 1.1400000000000001,
+    "wall": 1.23,
+    "rss": 69940,
+    "functions": 620
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 8.66,
+      "wall": 9.22,
+      "rss": 205220,
+      "functions": 4095
+     },
+     {
+      "cpu": 8.59,
+      "wall": 9.16,
+      "rss": 205200,
+      "functions": 4095
+     },
+     {
+      "cpu": 8.78,
+      "wall": 7.45,
+      "rss": 205192,
+      "functions": 4095
+     }
+    ],
+    "cpu": 8.66,
+    "wall": 9.16,
+    "rss": 205200,
+    "functions": 4095
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 6.029999999999999,
+      "wall": 6.46,
+      "rss": 220980,
+      "functions": 4095
+     },
+     {
+      "cpu": 5.97,
+      "wall": 6.4,
+      "rss": 220724,
+      "functions": 4095
+     },
+     {
+      "cpu": 5.970000000000001,
+      "wall": 6.39,
+      "rss": 220788,
+      "functions": 4095
+     }
+    ],
+    "cpu": 5.970000000000001,
+    "wall": 6.4,
+    "rss": 220788,
+    "functions": 4095
+   }
+  },
+  "elf-x64-python3.12": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 15.209999999999999,
+      "wall": 14.25,
+      "rss": 330372,
+      "functions": 4319
+     },
+     {
+      "cpu": 15.18,
+      "wall": 16.19,
+      "rss": 330376,
+      "functions": 4319
+     },
+     {
+      "cpu": 15.16,
+      "wall": 14.26,
+      "rss": 330332,
+      "functions": 4319
+     }
+    ],
+    "cpu": 15.18,
+    "wall": 14.26,
+    "rss": 330372,
+    "functions": 4319
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 11.19,
+      "wall": 11.93,
+      "rss": 414048,
+      "functions": 4304
+     },
+     {
+      "cpu": 11.209999999999999,
+      "wall": 10.04,
+      "rss": 415340,
+      "functions": 4304
+     },
+     {
+      "cpu": 11.16,
+      "wall": 11.92,
+      "rss": 414104,
+      "functions": 4304
+     }
+    ],
+    "cpu": 11.19,
+    "wall": 11.92,
+    "rss": 414104,
+    "functions": 4304
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 19.509999999999998,
+      "wall": 18.87,
+      "rss": 523828,
+      "functions": 17320
+     },
+     {
+      "cpu": 19.470000000000002,
+      "wall": 20.76,
+      "rss": 523816,
+      "functions": 17320
+     },
+     {
+      "cpu": 19.51,
+      "wall": 18.9,
+      "rss": 523844,
+      "functions": 17320
+     }
+    ],
+    "cpu": 19.509999999999998,
+    "wall": 18.9,
+    "rss": 523828,
+    "functions": 17320
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 20.5,
+      "wall": 19.99,
+      "rss": 695860,
+      "functions": 17323
+     },
+     {
+      "cpu": 20.57,
+      "wall": 21.96,
+      "rss": 695716,
+      "functions": 17323
+     },
+     {
+      "cpu": 20.53,
+      "wall": 20.02,
+      "rss": 695600,
+      "functions": 17323
+     }
+    ],
+    "cpu": 20.53,
+    "wall": 20.02,
+    "rss": 695716,
+    "functions": 17323
+   }
+  }
+ }
+}

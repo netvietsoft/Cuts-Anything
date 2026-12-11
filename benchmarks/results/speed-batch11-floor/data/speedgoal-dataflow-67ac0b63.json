@@ -1,0 +1,886 @@
+{
+ "conditions": {
+  "zdir": "/root/zword-bench/b11-floor-67ac0b63/target/dist",
+  "version": "zword 0.1.0 (commit 67ac0b63, x86_64-unknown-linux-gnu)",
+  "cpu": "7",
+  "runs": 5,
+  "work": "/root/zword-bench/b11-floor-work/speedgoal-1795622803",
+  "load_start": [
+   "9.02",
+   "13.12",
+   "13.19"
+  ],
+  "started": "2026-11-25 23:06:43",
+  "host": "<host> 6.18.58.1-microsoft-standard-WSL2, 32 CPUs",
+  "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "load_after_dataflow": [
+   "8.64",
+   "12.84",
+   "13.10"
+  ],
+  "load_end": [
+   "8.64",
+   "12.84",
+   "13.10"
+  ],
+  "elapsed_s": 11.93741512298584,
+  "load_over_2": [
+   "load_start",
+   "load_after_dataflow",
+   "load_end"
+  ]
+ },
+ "rows": [
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "warm (value_origin)",
+   "call": "value_origin {\"at\": \"0x180051cbe\", \"what\": \"arg:1\"} on shell32",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 0.3510770038701594,
+   "min": 0.335008000547532,
+   "max": 0.4211150007904507,
+   "values": [
+    0.3510770038701594,
+    0.4211150007904507,
+    0.335008000547532,
+    0.37100299960002303,
+    0.340493003022857
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.35 ms)",
+   "notes": "",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "cold (value_origin)",
+   "call": "CLI value-origin 0x180051cbe --what arg:1 --budget-ms 600000; fresh store",
+   "target": "under 300 ms",
+   "unit": "ms",
+   "median": 342.34726800059434,
+   "min": 315.87897399731446,
+   "max": 364.70431499765255,
+   "values": [
+    364.70431499765255,
+    342.34726800059434,
+    315.87897399731446,
+    352.00412700214656,
+    334.53155299503123
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "NOT met (342.3 ms)",
+   "notes": "CLI peak 50.0 MiB (callers cold 61.8 MiB, 0.363 s)",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses (value_origin)",
+   "cell": "peak RSS",
+   "call": "value_origin process VmHWM vs callers CoCreateInstance process",
+   "target": "at most reference (reference median 36.3 MiB)",
+   "unit": "MiB",
+   "median": 33.3671875,
+   "min": 32.984375,
+   "max": 33.5546875,
+   "values": [
+    33.3671875,
+    33.37109375,
+    33.3125,
+    32.984375,
+    33.5546875
+   ],
+   "statuses": [],
+   "verdict": "met (33.4 MiB)",
+   "notes": "over reference -3.0 MiB; ",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "warm (value_uses)",
+   "call": "value_uses {\"at\": \"0x180051b40\", \"what\": \"param:1\"} on shell32",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 0.4707690022769384,
+   "min": 0.36995399568695575,
+   "max": 0.5101729984744452,
+   "values": [
+    0.5101729984744452,
+    0.4707690022769384,
+    0.36995399568695575,
+    0.4714919996331446,
+    0.4123030012124218
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.47 ms)",
+   "notes": "",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "cold (value_uses)",
+   "call": "CLI value-uses 0x180051b40 --what param:1 --budget-ms 600000; fresh store",
+   "target": "under 300 ms",
+   "unit": "ms",
+   "median": 365.2935940044699,
+   "min": 341.81136499682907,
+   "max": 381.85687600343954,
+   "values": [
+    367.525977002515,
+    342.1266180012026,
+    365.2935940044699,
+    341.81136499682907,
+    381.85687600343954
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "NOT met (365.3 ms)",
+   "notes": "CLI peak 50.0 MiB (callers cold 61.8 MiB, 0.363 s)",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses (value_uses)",
+   "cell": "peak RSS",
+   "call": "value_uses process VmHWM vs callers CoCreateInstance process",
+   "target": "at most reference (reference median 36.3 MiB)",
+   "unit": "MiB",
+   "median": 33.25390625,
+   "min": 32.89453125,
+   "max": 33.4296875,
+   "values": [
+    33.35546875,
+    33.25390625,
+    33.09375,
+    32.89453125,
+    33.4296875
+   ],
+   "statuses": [],
+   "verdict": "met (33.3 MiB)",
+   "notes": "over reference -3.1 MiB; ",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: caller_args, 32 call sites",
+   "cell": "warm (caller_args)",
+   "call": "caller_args {\"name\": \"CoCreateInstance\", \"arg\": 1, \"limit\": 32, \"offset\": 8} on shell32",
+   "target": "under 200 ms",
+   "unit": "ms",
+   "median": 36.00959600589704,
+   "min": 33.991175005212426,
+   "max": 62.523902000975795,
+   "values": [
+    62.523902000975795,
+    37.100225999893155,
+    33.991175005212426,
+    35.88417400169419,
+    36.00959600589704
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (36.0 ms)",
+   "notes": "call sites in the page: 32",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: caller_args, 32 call sites",
+   "cell": "cold (caller_args)",
+   "call": "CLI caller-args CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000; fresh store",
+   "target": "under 1 s",
+   "unit": "ms",
+   "median": 737.4984640046023,
+   "min": 701.0637929997756,
+   "max": 759.4180579981185,
+   "values": [
+    746.6933860050631,
+    728.6421460012207,
+    737.4984640046023,
+    759.4180579981185,
+    701.0637929997756
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (737.5 ms)",
+   "notes": "CLI peak 61.8 MiB (callers cold 61.8 MiB, 0.363 s)",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: caller_args, 32 call sites (caller_args)",
+   "cell": "peak RSS",
+   "call": "caller_args process VmHWM vs callers CoCreateInstance process",
+   "target": "at most reference (reference median 36.3 MiB)",
+   "unit": "MiB",
+   "median": 46.56640625,
+   "min": 46.4609375,
+   "max": 54.5703125,
+   "values": [
+    54.5703125,
+    46.78515625,
+    46.4609375,
+    46.56640625,
+    46.546875
+   ],
+   "statuses": [],
+   "verdict": "NOT met (46.6 MiB)",
+   "notes": "over reference +10.2 MiB; ",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  }
+ ],
+ "raw": {
+  "groups": {
+   "dataflow": {
+    "setup": {
+     "site": "0x180051cbe",
+     "caller": "0x180051b40",
+     "sites_first_page": 8,
+     "status": "partial"
+    },
+    "value_origin": {
+     "warm": [
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.06464177899761125,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.0003510770038701594,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 34168
+      },
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.06840575599926524,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.0004211150007904507,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 34172
+      },
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.062374847002502065,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.000335008000547532,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 34112
+      },
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.06415095100237522,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.00037100299960002303,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 33776
+      },
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.0630627530044876,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.000340493003022857,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 34360
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.36470431499765255,
+       "time_e": 0.36,
+       "user_s": 0.24,
+       "sys_s": 0.07,
+       "maxrss_kib": 51264,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.34234726800059434,
+       "time_e": 0.34,
+       "user_s": 0.25,
+       "sys_s": 0.07,
+       "maxrss_kib": 51204,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.31587897399731446,
+       "time_e": 0.31,
+       "user_s": 0.24,
+       "sys_s": 0.05,
+       "maxrss_kib": 50940,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.35200412700214656,
+       "time_e": 0.35,
+       "user_s": 0.28,
+       "sys_s": 0.05,
+       "maxrss_kib": 51180,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.33453155299503123,
+       "time_e": 0.33,
+       "user_s": 0.24,
+       "sys_s": 0.07,
+       "maxrss_kib": 51268,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "call_sites_in_page": null
+    },
+    "value_uses": {
+     "warm": [
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.0634268779976992,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.0005101729984744452,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 34156
+      },
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.0943812110053841,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.0004707690022769384,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 34052
+      },
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.06307446800201433,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.00036995399568695575,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 33888
+      },
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.06282273800024996,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.0004714919996331446,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 33684
+      },
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.06507029000204057,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.0004123030012124218,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 34232
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.367525977002515,
+       "time_e": 0.36,
+       "user_s": 0.24,
+       "sys_s": 0.06,
+       "maxrss_kib": 51196,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.3421266180012026,
+       "time_e": 0.34,
+       "user_s": 0.24,
+       "sys_s": 0.06,
+       "maxrss_kib": 50912,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.3652935940044699,
+       "time_e": 0.36,
+       "user_s": 0.26,
+       "sys_s": 0.06,
+       "maxrss_kib": 51120,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.34181136499682907,
+       "time_e": 0.34,
+       "user_s": 0.24,
+       "sys_s": 0.06,
+       "maxrss_kib": 51260,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.38185687600343954,
+       "time_e": 0.38,
+       "user_s": 0.28,
+       "sys_s": 0.06,
+       "maxrss_kib": 51200,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "call_sites_in_page": null
+    },
+    "caller_args": {
+     "warm": [
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.3928066160005983,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.0625239020009758,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 55880
+      },
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.14415272799669765,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.037100225999893155,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 47908
+      },
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.14135992599767633,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.033991175005212426,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 47576
+      },
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.1383284910043585,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.03588417400169419,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 47684
+      },
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.1593975279974984,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.03600959600589704,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 47664
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7466933860050631,
+       "time_e": 0.74,
+       "user_s": 0.38,
+       "sys_s": 0.15,
+       "maxrss_kib": 63304,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7286421460012207,
+       "time_e": 0.72,
+       "user_s": 0.39,
+       "sys_s": 0.13,
+       "maxrss_kib": 63256,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7374984640046023,
+       "time_e": 0.73,
+       "user_s": 0.42,
+       "sys_s": 0.14,
+       "maxrss_kib": 63288,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7594180579981185,
+       "time_e": 0.75,
+       "user_s": 0.38,
+       "sys_s": 0.14,
+       "maxrss_kib": 63264,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7010637929997756,
+       "time_e": 0.7,
+       "user_s": 0.38,
+       "sys_s": 0.12,
+       "maxrss_kib": 63252,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      }
+     ],
+     "call_sites_in_page": 32
+    }
+   },
+   "references": {
+    "shell32 callers CoCreateInstance": [
+     {
+      "s": 0.00031484899955103174,
+      "hwm_kib": 37012,
+      "status": "partial",
+      "first_s": 0.06853386299917474
+     },
+     {
+      "s": 0.00033427000016672537,
+      "hwm_kib": 37240,
+      "status": "partial",
+      "first_s": 0.04194659199856687
+     },
+     {
+      "s": 0.00031285099976230413,
+      "hwm_kib": 37236,
+      "status": "partial",
+      "first_s": 0.039996324994717725
+     },
+     {
+      "s": 0.00032927300344454125,
+      "hwm_kib": 37196,
+      "status": "partial",
+      "first_s": 0.039844856000854634
+     },
+     {
+      "s": 0.0003028880018973723,
+      "hwm_kib": 37108,
+      "status": "partial",
+      "first_s": 0.03882958400208736
+     }
+    ]
+   },
+   "references_cold": {
+    "shell32 callers CoCreateInstance": [
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.32570889800263103,
+      "time_e": 0.32,
+      "user_s": 0.23,
+      "sys_s": 0.08,
+      "maxrss_kib": 63088,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.36349658600374823,
+      "time_e": 0.36,
+      "user_s": 0.27,
+      "sys_s": 0.07,
+      "maxrss_kib": 63112,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.3658341520058457,
+      "time_e": 0.36,
+      "user_s": 0.28,
+      "sys_s": 0.06,
+      "maxrss_kib": 63300,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.33257318600226426,
+      "time_e": 0.33,
+      "user_s": 0.26,
+      "sys_s": 0.05,
+      "maxrss_kib": 63328,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.3655017089986359,
+      "time_e": 0.36,
+      "user_s": 0.27,
+      "sys_s": 0.08,
+      "maxrss_kib": 63324,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     }
+    ]
+   }
+  }
+ }
+}

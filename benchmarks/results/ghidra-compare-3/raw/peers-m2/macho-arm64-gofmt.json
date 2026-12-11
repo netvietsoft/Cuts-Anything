@@ -1,0 +1,171 @@
+{
+ "binary": "macho-arm64-gofmt",
+ "address": "0x1000b9020",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.1025432229944272,
+   "median_cpu_s": 0.076487,
+   "median_peak_rss_kib": 24348,
+   "min_wall_s": 0.09938134699768852,
+   "max_wall_s": 0.10859876799804624
+  },
+  "trials": [
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.1025432229944272,
+    "outer_wall_s": 0.17388675900292583,
+    "cpu_s": 0.076487,
+    "gnu_time": {
+     "wall_s": 0.1,
+     "cpu_s": 0.07
+    },
+    "peak_rss_kib_gnu_time": 24320,
+    "peak_rss_kib_tree_sampled": 24348,
+    "peak_rss_kib": 24348,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.09938134699768852,
+    "outer_wall_s": 0.16548011600389145,
+    "cpu_s": 0.075217,
+    "gnu_time": {
+     "wall_s": 0.09,
+     "cpu_s": 0.07
+    },
+    "peak_rss_kib_gnu_time": 24148,
+    "peak_rss_kib_tree_sampled": 24048,
+    "peak_rss_kib": 24148,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.10859876799804624,
+    "outer_wall_s": 0.16583187099604402,
+    "cpu_s": 0.07649299999999999,
+    "gnu_time": {
+     "wall_s": 0.1,
+     "cpu_s": 0.07
+    },
+    "peak_rss_kib_gnu_time": 24328,
+    "peak_rss_kib_tree_sampled": 24420,
+    "peak_rss_kib": 24420,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.264213539994671,
+   "median_cpu_s": 0.253714,
+   "median_peak_rss_kib": 68700,
+   "min_wall_s": 0.2635177509946516,
+   "max_wall_s": 0.28480480099096894
+  },
+  "trials": [
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.264213539994671,
+    "outer_wall_s": 0.3164343149983324,
+    "cpu_s": 0.253714,
+    "gnu_time": {
+     "wall_s": 0.26,
+     "cpu_s": 0.24
+    },
+    "peak_rss_kib_gnu_time": 69052,
+    "peak_rss_kib_tree_sampled": 67508,
+    "peak_rss_kib": 69052,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.28480480099096894,
+    "outer_wall_s": 0.32017128299048636,
+    "cpu_s": 0.273925,
+    "gnu_time": {
+     "wall_s": 0.28,
+     "cpu_s": 0.27
+    },
+    "peak_rss_kib_gnu_time": 67224,
+    "peak_rss_kib_tree_sampled": 63888,
+    "peak_rss_kib": 67224,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.2635177509946516,
+    "outer_wall_s": 0.3163488790014526,
+    "cpu_s": 0.253121,
+    "gnu_time": {
+     "wall_s": 0.26,
+     "cpu_s": 0.24000000000000002
+    },
+    "peak_rss_kib_gnu_time": 68700,
+    "peak_rss_kib_tree_sampled": 67312,
+    "peak_rss_kib": 68700,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ }
+}

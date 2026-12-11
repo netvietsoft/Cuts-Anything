@@ -1,0 +1,201 @@
+{
+ "binary": "elf-x64-python3.12",
+ "address": "0x510fb1",
+ "zword": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 0.00987564999377355,
+    "median_cpu_s": 0.008846999999999999,
+    "median_peak_rss_kib": 17288,
+    "min_wall_s": 0.009873743008938618,
+    "max_wall_s": 0.009982196992496029
+   },
+   "trials": [
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/elf-x64-python3.12",
+      "0x510fb1",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.00987564999377355,
+     "outer_wall_s": 0.03289378801127896,
+     "cpu_s": 0.008846999999999999,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 17512,
+     "peak_rss_kib_tree_sampled": 8688,
+     "peak_rss_kib": 17512,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/elf-x64-python3.12",
+      "0x510fb1",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.009982196992496029,
+     "outer_wall_s": 0.06464530099765398,
+     "cpu_s": 0.00891,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 17288,
+     "peak_rss_kib_tree_sampled": 5796,
+     "peak_rss_kib": 17288,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/elf-x64-python3.12",
+      "0x510fb1",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.009873743008938618,
+     "outer_wall_s": 0.032715587003622204,
+     "cpu_s": 0.008688999999999999,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 17224,
+     "peak_rss_kib_tree_sampled": 8936,
+     "peak_rss_kib": 17224,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.00014696799917146564,
+   "min_wall_s": 0.00012640499335248023,
+   "max_wall_s": 0.00033352799073327333,
+   "ok": true,
+   "server": {
+    "cpu_s": 0.01,
+    "peak_rss_kib_gnu_time": 22824,
+    "peak_rss_kib_tree_sampled": 13652,
+    "peak_rss_kib": 22824
+   }
+  }
+ },
+ "borer": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 1.2616069249925204,
+    "median_cpu_s": 1.216466,
+    "median_peak_rss_kib": 135292,
+    "min_wall_s": 1.2506221809890121,
+    "max_wall_s": 1.2670856970071327
+   },
+   "trials": [
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/elf-x64-python3.12",
+      "0x510fb1",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 1.2616069249925204,
+     "outer_wall_s": 1.3336285229888745,
+     "cpu_s": 1.216466,
+     "gnu_time": {
+      "wall_s": 1.25,
+      "cpu_s": 1.2
+     },
+     "peak_rss_kib_gnu_time": 135528,
+     "peak_rss_kib_tree_sampled": 133176,
+     "peak_rss_kib": 135528,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/elf-x64-python3.12",
+      "0x510fb1",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 1.2670856970071327,
+     "outer_wall_s": 1.332339086002321,
+     "cpu_s": 1.2217090000000002,
+     "gnu_time": {
+      "wall_s": 1.26,
+      "cpu_s": 1.21
+     },
+     "peak_rss_kib_gnu_time": 135224,
+     "peak_rss_kib_tree_sampled": 135224,
+     "peak_rss_kib": 135224,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/elf-x64-python3.12",
+      "0x510fb1",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 1.2506221809890121,
+     "outer_wall_s": 1.3209892330050934,
+     "cpu_s": 1.2051049999999999,
+     "gnu_time": {
+      "wall_s": 1.24,
+      "cpu_s": 1.2
+     },
+     "peak_rss_kib_gnu_time": 135288,
+     "peak_rss_kib_tree_sampled": 135292,
+     "peak_rss_kib": 135292,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.0007380929891951382,
+   "min_wall_s": 0.0005807730049127713,
+   "max_wall_s": 0.0012595400039572269,
+   "ok": true,
+   "server": {
+    "cpu_s": 1.32,
+    "peak_rss_kib_gnu_time": 144784,
+    "peak_rss_kib_tree_sampled": 143640,
+    "peak_rss_kib": 144784
+   }
+  }
+ }
+}

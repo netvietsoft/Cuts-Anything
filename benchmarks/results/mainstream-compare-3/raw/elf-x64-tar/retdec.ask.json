@@ -1,0 +1,458 @@
+{
+ "tool": "retdec",
+ "base": "retdec",
+ "binary": "elf-x64-tar",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "started": 1795620945.0555096,
+ "load_average_1m": 11.0810546875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 15.525,
+   "result": {
+    "wall": 5.13,
+    "cpu": 5.02,
+    "rss": 479428,
+    "samples": [
+     {
+      "wall": 5.15,
+      "cpu": 4.99,
+      "rss": 479552,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0x2d810-0x2d811",
+    "fast": {
+     "wall": 0.19,
+     "cpu": 0.18,
+     "rss": 64308,
+     "samples": [
+      {
+       "wall": 0.18,
+       "cpu": 0.18,
+       "rss": 64308,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "processes": 1,
+     "retried_with_static_detection_off": false,
+     "mode": "--select-ranges 0x2d630-0x2d953 --select-decode-only",
+     "text_bytes": 8518,
+     "ok": true,
+     "needs_extent": true
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 4.54,
+      "cpu": 5.02,
+      "rss": 479056,
+      "status": null
+     },
+     {
+      "wall": 5.13,
+      "cpu": 5.04,
+      "rss": 479428,
+      "status": null
+     },
+     {
+      "wall": 5.15,
+      "cpu": 4.99,
+      "rss": 479552,
+      "status": null
+     }
+    ],
+    "text_lines": 262,
+    "text_bytes": 8622,
+    "text_head": "// Address range: 0x2d630 - 0x2d954\nint64_t function_2d630(int64_t a1, int64_t a2, int64_t a3, int64_t a4) {\n    // 0x2d630\n    int128_t v1; // 0x2d630\n    int128_t v2 = v1;\n    int64_t v3; // 0x2d630\n    if (g9 == 0) {\n        int64_t v4 = 0; // 0x2d678\n        int64_t v5 = 0; // 0x2d678\n        int64_t v6 = 0; // 0x2d678\n        int64_t result; // 0x2d630\n        if (v3 != 0) {\n            int64_t v7 = 0;\n            int64_t v8; // 0x2d630\n            int64_t v9 = *(int64_t *)(v8 + 24); // 0x2d654\n            int64_t v10 = v9; // 0x2d658\n            int64_t v11 = 0; // 0x2d658\n            int64_t v12 = v7; // 0x2d658\n            int64_t v13 = v9; // 0x2d658\n            int64_t v14; // 0x2d630\n            int64_t v15; // 0x2d666\n            int64_t v16; // 0x2d654\n            if (*(int32_t *)(v8 + 16) == 1) {\n                v15 = function_266c0(function_4b220(v10, a2, a3));\n                v14 = v15 & 0xffffffff;\n                v4 = v7;\n                result = v15;\n                v5 = v15;\n                v6 = v14;\n                if (v15 == 0) {\n                    // break (via goto) -> 0x2d67a\n                    goto lab_0x2d67a;\n                }\n                // 0x2d650\n                v16 = *(int64_t *)(v15 + 24);\n                v10 = v16;\n                v11 = v14;\n                v12 = v15;\n                v13 = v16;\n                while (*(int32_t *)(v15 + 16) == 1) {\n                    // 0x2d65e\n                    v15 = function_266c0(function_4b220(v10",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.646,
+   "result": {
+    "wall": 0.18,
+    "cpu": 0.18,
+    "rss": 64104,
+    "samples": [
+     {
+      "wall": 0.18,
+      "cpu": 0.18,
+      "rss": 64068,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0x2d630-0x2d953 --select-decode-only",
+    "persisted": true,
+    "warm_cache_used": true,
+    "tool_process": true,
+    "via": "retdec-decompiler --select-decode-only (extent from the persisted config.json)",
+    "extent": [
+     "0x2d630",
+     "0x2d954"
+    ],
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.18,
+      "cpu": 0.18,
+      "rss": 64104,
+      "status": null
+     },
+     {
+      "wall": 0.21,
+      "cpu": 0.2,
+      "rss": 64332,
+      "status": null
+     },
+     {
+      "wall": 0.18,
+      "cpu": 0.18,
+      "rss": 64068,
+      "status": null
+     }
+    ],
+    "text_lines": 261,
+    "text_bytes": 8518,
+    "text_head": "// Address range: 0x2d630 - 0x2d953\nint64_t function_2d630(int64_t a1, int64_t a2, int64_t a3, int64_t a4) {\n    // 0x2d630\n    int128_t v1; // 0x2d630\n    int128_t v2 = v1;\n    int64_t v3 = function_2c850(0);\n    int64_t result; // 0x2d630\n    if (g7 == 0) {\n        int64_t v4 = 0; // 0x2d678\n        int64_t v5 = 0; // 0x2d678\n        int64_t v6 = 0; // 0x2d678\n        int64_t v7 = v3; // 0x2d678\n        if (v3 != 0) {\n            int64_t v8 = 0;\n            int64_t v9 = *(int64_t *)(v3 + 24); // 0x2d654\n            int64_t v10 = v9; // 0x2d658\n            int64_t v11 = 0; // 0x2d658\n            int64_t v12 = v9; // 0x2d658\n            int64_t v13; // 0x2d630\n            int64_t v14; // 0x2d666\n            int64_t v15; // 0x2d670\n            int64_t v16; // 0x2d654\n            if (*(int32_t *)(v3 + 16) == 1) {\n                v14 = function_266c0(function_4b220(v10));\n                v13 = v14 & 0xffffffff;\n                v15 = function_2c850(0);\n                v4 = v8;\n                v5 = v14;\n                v6 = v13;\n                v7 = v15;\n                if (v15 == 0) {\n                    // break (via goto) -> 0x2d67a\n                    goto lab_0x2d67a;\n                }\n                // 0x2d650\n                v16 = *(int64_t *)(v15 + 24);\n                v10 = v16;\n                v11 = v13;\n                v12 = v16;\n                while (*(int32_t *)(v15 + 16) == 1) {\n                    // 0x2d65e\n                    v14 = function_266c0(function_4b220(",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.116,
+   "result": {
+    "answer": [
+     "0x460a0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x460a0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.03,
+     "cpu": 0.02,
+     "rss": 20416,
+     "wall_driver": 0.038453150998975616
+    },
+    "agent": {
+     "bytes_median": 9,
+     "bytes_reps": [
+      9,
+      9,
+      9
+     ],
+     "tokens_approx": 2,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 /usr/bin/python3 -I -c \nimport json, re, sys\ndef h(v): return int(v, 16) if isinstance(v, str) else v\ndef funcs(cfg):\n    out = []\n ",
+       "bytes": 9,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.03,
+     "cpu": 0.03,
+     "rss": 20416,
+     "processes": 1,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 0.549,
+   "result": {
+    "answer": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 0.15,
+     "cpu": 0.13,
+     "rss": 23404,
+     "wall_driver": 0.16902386799483793
+    },
+    "agent": {
+     "bytes_median": 75,
+     "bytes_reps": [
+      75,
+      75,
+      75
+     ],
+     "tokens_approx": 19,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 sh -c /tool/bin/retdec-fileinfo --json --verbose --strings \"$1\" > \"$2\" sh /corpus/elf-x64-tar /out/strings/elf-x64-tar/fileinfo.json",
+       "bytes": 0,
+       "new": true
+      },
+      {
+       "argv": "timeout --kill-after=10 900 /usr/bin/python3 -I -c \nimport json, re, sys\ndef h(v): return int(v, 16) if isinstance(v, str) else v\ndef funcs(cfg):\n    out = []\n ",
+       "bytes": 75,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.19,
+     "cpu": 0.16,
+     "rss": 23520,
+     "processes": 2,
+     "mode": "warm",
+     "strings_matched": 1,
+     "ref_sites": 2,
+     "agent_side_scan": true
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.115,
+   "result": {
+    "answer": {
+     "address": "0x2d630",
+     "name": "function_2d630"
+    },
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2d630"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.03,
+     "cpu": 0.02,
+     "rss": 20440,
+     "wall_driver": 0.03851609300181735
+    },
+    "agent": {
+     "bytes_median": 107,
+     "bytes_reps": [
+      107,
+      107,
+      107
+     ],
+     "tokens_approx": 27,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 /usr/bin/python3 -I -c \nimport json, re, sys\ndef h(v): return int(v, 16) if isinstance(v, str) else v\ndef funcs(cfg):\n    out = []\n ",
+       "bytes": 107,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.03,
+     "cpu": 0.02,
+     "rss": 20460,
+     "processes": 1,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.033,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 262,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.010998326004482806,
+     "cpu": null,
+     "rss": null,
+     "wall_driver": 0.010998326004482806
+    },
+    "agent": {
+     "bytes_median": 8668,
+     "bytes_reps": [
+      8668,
+      8668,
+      8668
+     ],
+     "tokens_approx": 2167,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the answer read from the tool's output file (no process ran)",
+     "calls": 1,
+     "processes_first_rep": []
+    },
+    "cost_detail": {
+     "wall": 0.011776326995459385,
+     "cpu": null,
+     "rss": null,
+     "processes": 0,
+     "note": "answered from the tool's persisted output file without a tool process"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.414,
+   "result": {
+    "answer": [
+     "0xd9e9",
+     "0xda15",
+     "0x2dcaf"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2dcaf",
+     "0xd9e9",
+     "0xda15"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.13,
+     "cpu": 0.13,
+     "rss": 11172,
+     "wall_driver": 0.14398515100037912
+    },
+    "agent": {
+     "bytes_median": 96,
+     "bytes_reps": [
+      96,
+      96,
+      96
+     ],
+     "tokens_approx": 24,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 /usr/bin/python3 -I -c \nimport json, re, sys\ndef h(v): return int(v, 16) if isinstance(v, str) else v\ndef funcs(cfg):\n    out = []\n ",
+       "bytes": 96,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.13,
+     "cpu": 0.13,
+     "rss": 11172,
+     "processes": 1,
+     "mode": "warm",
+     "by_kind": {
+      "call": 3
+     },
+     "agent_side_scan": true
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.436,
+   "result": {
+    "answer": [
+     "0xbbe0",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2db20",
+     "0xbbe0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.13,
+     "cpu": 0.12,
+     "rss": 20468,
+     "wall_driver": 0.1389529010048136
+    },
+    "agent": {
+     "bytes_median": 96,
+     "bytes_reps": [
+      96,
+      96,
+      96
+     ],
+     "tokens_approx": 24,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 /usr/bin/python3 -I -c \nimport json, re, sys\ndef h(v): return int(v, 16) if isinstance(v, str) else v\ndef funcs(cfg):\n    out = []\n ",
+       "bytes": 96,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.13,
+     "cpu": 0.12,
+     "rss": 20472,
+     "processes": 1,
+     "mode": "warm",
+     "call_sites": 3,
+     "via_import_name": 0,
+     "call_sites_without_function": 0,
+     "agent_side_scan": true
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.009,
+   "result": {
+    "count": 746,
+    "distinct_addresses": 746,
+    "target_listed": false
+   }
+  }
+ },
+ "finished": 1795620962.902266,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 17.9,
+ "unit_limit_s": 10800.0
+}

@@ -1,0 +1,18 @@
+rows 283 283 non-timing rows that differ: 0
+facts zword_regressed: 4 vs 4; only int8 0, only branch 0
+facts zword_changed: 532 vs 532; only int8 0, only branch 0
+facts competitor_changed: 0 vs 0; only int8 0, only branch 0
+facts other_changed: 71 vs 71; only int8 0, only branch 0
+facts missing_now: 4 vs 4; only int8 0, only branch 0
+facts new_now: 96 vs 96; only int8 0, only branch 0
+tally {'tie': 66, 'borer': 15, 'zword': 88, 'n/a': 2} {'tie': 66, 'borer': 15, 'zword': 88, 'n/a': 2}
+reasons equal: True 8 8
+speed:
+  elf-a64-gofmt                  instr 35504677777 -> 35314484500 (-0.536%)  rss 30704 -> 30840 KiB
+  elf-x64-python3.12             instr 140838849649 -> 140287340335 (-0.392%)  rss 39588 -> 38676 KiB
+  elf-x64-tar                    instr 12036167837 -> 11982987255 (-0.442%)  rss 30036 -> 30092 KiB
+  macho-arm64-BootabilityBrain   instr 90217069803 -> 89670863164 (-0.605%)  rss 49728 -> 49736 KiB
+  macho-arm64-gofmt              instr 34890984218 -> 34693465831 (-0.566%)  rss 31736 -> 32032 KiB
+  pe-x64-notepad.exe             instr 4327342999 -> 4305181439 (-0.512%)  rss 42140 -> 42392 KiB
+  pe-x64-ntdll.dll               instr 65003782678 -> 64749780722 (-0.391%)  rss 39716 -> 40780 KiB
+  pe-x64-shell32.dll             instr 179284986693 -> 178564445345 (-0.402%)  rss 64380 -> 64432 KiB

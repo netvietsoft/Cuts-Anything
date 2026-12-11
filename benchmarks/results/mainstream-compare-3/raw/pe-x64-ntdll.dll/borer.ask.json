@@ -1,0 +1,470 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "pe-x64-ntdll.dll",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795637855.6611602,
+ "load_average_1m": 3.18798828125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 1.262,
+   "result": {
+    "wall": 0.41,
+    "cpu": 0.38,
+    "rss": 77416,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.41,
+      "cpu": 0.38,
+      "rss": 78380,
+      "ok": true
+     }
+    ],
+    "route": "borer decompile <path> <addr> full (empty state)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.41,
+      "cpu": 0.38,
+      "rss": 75952,
+      "status": null
+     },
+     {
+      "wall": 0.4,
+      "cpu": 0.38,
+      "rss": 77416,
+      "status": null
+     },
+     {
+      "wall": 0.41,
+      "cpu": 0.38,
+      "rss": 78380,
+      "status": null
+     }
+    ],
+    "text_lines": 30,
+    "text_bytes": 1401,
+    "text_head": "[redacted: third-party code listing, 31 lines, 1401 bytes, sha256 f3173dabec3853d6bbd1bfd1c3faf880288a2951c5201163eee8c4994f62dd47; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 1.431,
+   "result": {
+    "wall": 0.4258726639964152,
+    "cpu": 0.38,
+    "rss": 78208,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.4258726639964152,
+      "cpu": null,
+      "rss": 0,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0006257560016820207,
+     "cpu": 0.0004481851999999953,
+     "rss": 86708,
+     "repeats": 5
+    },
+    "route": "borer decompile on the indexed state",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.38,
+      "cpu": 0.36,
+      "rss": 78208,
+      "status": null
+     },
+     {
+      "wall": 0.43,
+      "cpu": 0.4,
+      "rss": 78728,
+      "status": null
+     },
+     {
+      "wall": 0.4258726639964152,
+      "cpu": null,
+      "rss": 0,
+      "status": null
+     }
+    ],
+    "text_lines": 30,
+    "text_bytes": 1401,
+    "text_head": "[redacted: third-party code listing, 31 lines, 1401 bytes, sha256 f3173dabec3853d6bbd1bfd1c3faf880288a2951c5201163eee8c4994f62dd47; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 2.439,
+   "result": {
+    "answer": [
+     "0x180144670"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x180144670"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.39,
+     "cpu": 0.37,
+     "rss": 79596,
+     "wall_driver": 0.8123487230041064,
+     "cold": {
+      "wall": 0.39,
+      "cpu": 0.36,
+      "rss": 74088
+     }
+    },
+    "agent": {
+     "bytes_median": 190,
+     "bytes_reps": [
+      190,
+      190,
+      190
+     ],
+     "tokens_approx": 48,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer functions /corpus/pe-x64-ntdll.dll RtlValidateProcessHeaps",
+       "bytes": 190,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.42,
+     "cpu": 0.39,
+     "rss": 79596,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.39,
+      "cpu": 0.36,
+      "rss": 73988
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 8.475,
+   "result": {
+    "answer": [
+     "0x1800b18c8"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1800b18c8"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.39,
+     "cpu": 0.37,
+     "rss": 80396,
+     "wall_driver": 0.8094124819908757,
+     "cold": {
+      "wall": 0.39,
+      "cpu": 0.36000000000000004,
+      "rss": 79776
+     }
+    },
+    "agent": {
+     "bytes_median": 374,
+     "bytes_reps": [
+      374,
+      374,
+      374
+     ],
+     "tokens_approx": 94,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer findstr /corpus/pe-x64-ntdll.dll RtlGetAssemblyStorageRoot",
+       "bytes": 374,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.37,
+     "cpu": 0.35,
+     "rss": 80396,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.39,
+      "cpu": 0.37,
+      "rss": 79776
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 2.396,
+   "result": {
+    "answer": "0x180060fbc",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x180060fbc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.38,
+     "cpu": 0.36,
+     "rss": 79108,
+     "wall_driver": 0.8000352920062141,
+     "cold": {
+      "wall": 0.39,
+      "cpu": 0.36,
+      "rss": 74796
+     }
+    },
+    "agent": {
+     "bytes_median": 122,
+     "bytes_reps": [
+      122,
+      122,
+      122
+     ],
+     "tokens_approx": 30,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer addr /corpus/pe-x64-ntdll.dll 0x180060fc0",
+       "bytes": 122,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.36,
+     "cpu": 0.34,
+     "rss": 79108,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.39,
+      "cpu": 0.36,
+      "rss": 73884
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 1.252,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 30,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.4,
+     "cpu": 0.38,
+     "rss": 78436,
+     "wall_driver": 0.4131540039961692
+    },
+    "agent": {
+     "bytes_median": 1672,
+     "bytes_reps": [
+      1672,
+      1672,
+      1672
+     ],
+     "tokens_approx": 418,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer decompile /corpus/pe-x64-ntdll.dll 0x180060fbc full 0 1000000",
+       "bytes": 1672,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.39,
+     "cpu": 0.36,
+     "rss": 78680,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 2.467,
+   "result": {
+    "answer": [
+     "0x18005fb6f"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18005fb6f"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.39,
+     "cpu": 0.37,
+     "rss": 74804,
+     "wall_driver": 0.8111134119972121,
+     "cold": {
+      "wall": 0.41,
+      "cpu": 0.38,
+      "rss": 76776
+     }
+    },
+    "agent": {
+     "bytes_median": 262,
+     "bytes_reps": [
+      262,
+      262,
+      262
+     ],
+     "tokens_approx": 66,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer xrefs /corpus/pe-x64-ntdll.dll 0x180060fbc",
+       "bytes": 262,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.38,
+     "cpu": 0.36,
+     "rss": 79544,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.41,
+      "cpu": 0.38,
+      "rss": 79344
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 2.442,
+   "result": {
+    "answer": [
+     "0x18005f570"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18005f570"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.39,
+     "cpu": 0.36,
+     "rss": 76620,
+     "wall_driver": 0.8161300609936006,
+     "cold": {
+      "wall": 0.38,
+      "cpu": 0.36,
+      "rss": 77724
+     }
+    },
+    "agent": {
+     "bytes_median": 1501,
+     "bytes_reps": [
+      1501,
+      1501,
+      1501
+     ],
+     "tokens_approx": 375,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer callgraph /corpus/pe-x64-ntdll.dll 0x180060fbc callers",
+       "bytes": 1501,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.37,
+     "cpu": 0.35000000000000003,
+     "rss": 76620,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.4,
+      "cpu": 0.38,
+      "rss": 77724
+     },
+     "truncated": true
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 6.0,
+   "result": {
+    "count": 4441,
+    "distinct_addresses": 4441,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637883.8389504,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 28.3,
+ "unit_limit_s": 10800.0
+}

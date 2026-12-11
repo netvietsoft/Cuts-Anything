@@ -1,0 +1,50 @@
+{
+ "conditions": {
+  "host": "AMD Ryzen 9 9950X3D (16 cores / 32 threads), 61 GiB RAM, WSL2 Ubuntu 24.04, Linux 6.18.58.1-microsoft-standard-WSL2, work directory on ext4",
+  "builds": "before: worktree base 6bac40e (zword code of 9eb9aa2); final: 8bb45fd (this branch). Both built in WSL with cargo build --release --locked --offline",
+  "jobs": "8 files at a time, each job pinned with taskset to one CPU of 3-10; every zword process of a job runs on that one CPU; sweeps use sweep-run --all --workers 1",
+  "limits": "20 min wall per file (all steps), 4 GiB resident-memory cap per process (watchdog over /proc VmRSS, SIGKILL on crossing). Final run passes --time-budget to sweep-run (remaining time minus 120 s, minus 360 s for files over 32 MiB) so zword stops itself with stop_reason time_budget",
+  "measurement": "wall: around each process; CPU: wait4 rusage of GNU time and its child; peak RSS: GNU time %M (max with sampled VmHWM). Other agents ran builds and benchmarks on CPUs 0-2 and 11-31 at the same time, and the before run shared the disk with them: wall times are noisy, CPU times are the comparable figure. Sweep wall is often 1.5-4x its CPU: per-result publication is storage-bound with 8 concurrent sweeps on one disk",
+  "steps per file": "inspect; import into a fresh store; sweep-prepare; sweep-run --all --workers 1; sweep-progress; reopen and warm reads in new processes: functions pages at offsets 0, mid and end; find-function (a name the index lists, then an exact lookup of it); decompile of a mid function; callers; function-at. MCP subset (60 files, round-robin over strata): zword-mcp --jobs 1 --sweep-jobs 1 on a fresh store, import_artifact, inspect_artifact, start_sweep + sweep_job_status (long poll) to the end, find_function, decompile, callers",
+  "silent-problem checks (independent of zword status)": "architecture versus the header (classify.py), zero candidates with executable bytes, sweep counts that do not add up, function addresses outside every segment, empty pseudocode with a complete or partial status, a name lookup that does not round-trip, a computed PE entry outside every section, and (independent_counts.py) candidate counts against .pdata RUNTIME_FUNCTION starts (chained entries excluded) and ELF STT_FUNC symbols",
+  "corpus": "632 inputs: 607 files copied from this machine (Windows System32, SysWOW64, drivers, .NET, Program Files apps, the six ARM PE found on the host, WSL /usr/bin, /usr/sbin, shared objects, static, Go, Rust, kernel modules, JVM, wasm, peer tool binaries as data, AArch64 ELF and objects, qemu-aarch64; Apple IM4P payloads, the kernelcache and restore ramdisks materialized from the iOS 27.2.1 IPSW with zword itself; 40 synthetic hostile files), 24 kext views pinned from the kernelcache with fileset-select, and the decrypted dyld shared cache main file. Nothing was downloaded",
+  "before-run table": "the 9 silent_problem rows of the before run are a runner false positive (a CPU type unknown to both the header classifier and zword was counted as a mismatch; fixed in the runner); its 4 timeouts are the runner's hard limit killing one-worker sweeps of the four largest images, which the final run gives zword's own --time-budget instead. R1 shows there as a failed_explicit select (id 607), R2 and R3 were found in triage of the step records",
+  "runner bug in the before run": "the MCP find_function call of the before run passed its name argument twice (Python TypeError), so the before run's MCP rows cover import, inspect and the sweep job only. Fixed in the runner before the final run",
+  "gate": "benchmarks/replay/borer-compare run_gate.sh manifest m1_sweep inventory summarize on the eight gate binaries, BENCH_CPU=3, build 8bb45fd: see gate-m1-inventory.md beside this file"
+ },
+ "defects": [
+  {
+   "title": "R1. XNU could not be selected from the iOS kernelcache fileset",
+   "found in": "id 607 (kernelcache.release.v53, fileset ordinal 0, com.apple.kernel): fileset-select exited 1 with 'selected fileset entry point is outside file-backed executable memory'",
+   "root cause": "the kernel image's LC_UNIXTHREAD pc is 0xfffffc000ebb4000, outside every segment of the image; image.rs fileset_entry refused the whole selection",
+   "fix": "src/image.rs fileset_entry: an LC_UNIXTHREAD pc that maps to no file-backed segment is left out (entry null) instead of failing; LC_MAIN keeps its check. Commit 9844e17",
+   "after": "the kernel selects and sweeps: 21849 candidates, partial, 238 s on one CPU",
+   "regression test": "tests/robustness_sweep.rs fileset_image_with_unmapped_thread_pc_opens_without_entry and fileset_image_with_mapped_thread_pc_keeps_entry (synthetic MH_FILESET built from loader.h)"
+  },
+  {
+   "title": "R2. PE without an entry point reported entry = ImageBase (silent wrong value)",
+   "found in": "24 sampled PE files (resource-only and /NOENTRY DLLs, for example Windows.UI.Xaml.Resources.win8rtm.dll, kbd*.dll, mfc*enu.dll, Chrome eventlog_provider.dll): inspect reported entry 0x180000000 (the DOS header). Found by an entry-versus-segment check over every inspect result of the before build during triage; the check was then added to the runner, so it does not appear in the before run's table",
+   "root cause": "object::File::entry() returns ImageBase + AddressOfEntryPoint even when the field is 0, which the PE/COFF specification defines as no entry point",
+   "fix": "src/image.rs parse_object/pe_entry: AddressOfEntryPoint 0 gives entry null. Discovery already ignored the non-executable value, so sweep artifacts do not change. Commit 9844e17",
+   "after": "zero PE entries outside every section in the final run",
+   "regression test": "tests/robustness_sweep.rs pe_without_entry_point_reports_none (PE32+ built from the PE/COFF layout)"
+  },
+  {
+   "title": "R3. An unfiltered functions page read the whole sweep (7 s to 58 s per 32-row page)",
+   "found in": "warm reads of large images: functions --offset N --limit 32 took 6-9 s of CPU at 127k candidates (libwireshark, a 136 MiB shared object) and 23-58 s at 257k-718k (xul.dll, Mullvad VPN.exe, chrome.dll), so an agent paging the function list saw minutes of latency and the runner's hard limit killed later reads (counted as timeouts in the first pass of the fixed build)",
+   "root cause": "lookup::find_functions visits every candidate page (read_sweep_page over the whole sweep) before applying offset and limit, even when no filter is given",
+   "fix": "src/lookup.rs find_functions: with no filter every candidate matches in index order, so it reads only the sweep page at the requested offset and reports the candidate count as total. Filtered queries are unchanged. Commit 8bb45fd",
+   "after": "0.08-0.20 s of CPU per page at 127k-718k candidates (final run ids 271, 413, 235, 258, 277)",
+   "regression test": "tests/robustness_sweep.rs unfiltered_function_pages_match_the_sweep_pages (pages equal the sweep pages, total = candidate count, every called leaf of a synthetic PE listed, offset past total refused)"
+  }
+ ],
+ "open": [
+  "Very large images do not finish a one-worker sweep in 20 minutes: chrome.dll (299 MiB, 718425 candidates, 103184 published), libcef.dll (213 MiB, 581672), Mullvad VPN.exe (Electron, 222 MiB, 497232), xul.dll (172 MiB, 257521). zword stops with status partial, stop_reason time_budget, pending counted, published rows readable, and every warm read answers; a rerun of sweep-run resumes. Out of scope for a single pinned CPU; the default sweep uses all cores.",
+  "MCP sweeps with --jobs 1 are 1.3x to 5.3x slower than the CLI with one worker on the same CPU (final run: 7-Zip 2825 candidates 7.3 s CLI vs 31.9 s MCP; a 32196-candidate System32 DLL 91 s vs 484 s; a 73238-candidate DLL 237 s vs 885 s; qemu-aarch64 303 s vs 399 s). The --jobs 1 mode runs the job in one-second slices; the per-slice cost looks like reopening and rescanning sweep state. Not fixed here (src/bin/zword-mcp.rs and the sweep job driver belong to other tracks).",
+  "Relocatable ELF objects (30 Linux kernel modules, 5 AArch64 .o files) are an explicit unsupported state, 'image has no file-backed executable ranges': ET_REL has no program headers, and zword has no section-based mapping with relocations for objects.",
+  "A managed .NET assembly under the native sweep yields one candidate (the CLR stub, partial) and no pointer to the CIL tools (prepare_cil_sweep over MCP). The state is partial, not complete, but the user is not told the code is CIL. Recommendation: a response-level note in sweep-prepare/start_sweep when the image has a CLI header, without changing persisted discovery documents (v45 compatibility).",
+  "wasm modules, the JDK jimage (lib/modules), IM4P payloads with unknown contents and the dyld cache main file given alone return sweep status failed with 'Unknown file magic' or 'Unsupported file format', although inspect identifies wasm and dyld caches. Explicit, but unsupported plus the matching tool name would be more accurate.",
+  "The sealed APFS volumes of the IPSW (restore ramdisks and the decrypted SystemCryptex) return an explicit unsupported state from apfs-directory, so no Mach-O executable could be extracted from a filesystem with zword; the Apple sample is IM4P firmware payloads, the kernelcache and 24 kexts. dyld cache images were not swept per image (81 subcaches; the dyld track owns that path).",
+  "Firmware Mach-O with CPU type 0x18 (Apple AVE video encoder) reports architecture unknown and an explicit unsupported sweep; ARM32 firmware Mach-O is an explicit unsupported discovery ('function discovery does not support macho images for arm')."
+ ]
+}

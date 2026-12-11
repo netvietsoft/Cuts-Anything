@@ -1,0 +1,11 @@
+     434  0x1800607c0  fh4: named by the import VCRUNTIME140_1.dll!__CxxFrameHandler4, slot 0x1800632e8 (observed metadata; its code is in that module and is not examined)
+      91  0x18005fed0  fh4 cookie@data+4: a cookie wrapper, by its code, in front of the import VCRUNTIME140_1.dll!__CxxFrameHandler4, slot 0x1800632e8 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1800605d0, which ends in int 0x29 on every path
+      47  0x18005fbe0  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x1800605d0, which ends in int 0x29 on every path
+       6  0x18006080a  c_scope: named by the import VCRUNTIME140.dll!__C_specific_handler, slot 0x180063260 (observed metadata; its code is in that module and is not examined)
+earlier reader  0x18005fbe0      44  refused: unsupported PE x64 language handler
+earlier reader  0x18005fbe0       3  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x18005fed0      91  refused: unsupported PE x64 language handler
+earlier reader  0x1800607c0     434  accepted as fh4
+earlier reader  0x18006080a       3  accepted as c_scope
+earlier reader  0x18006080a       3  no record made (no continuation row)
+other rows      34  first 0x1800080a5  fragment: note, no continuation

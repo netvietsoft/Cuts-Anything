@@ -1,0 +1,199 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "cpu": "31",
+ "load_average_1m_start": 18.08,
+ "inputs": {
+  "address": "0x1800dfbf0",
+  "inside_address": "0x1800dfbf4",
+  "name": "RtlAreLongPathsEnabled",
+  "string": "LdrpDetectDetour"
+ },
+ "expected": {
+  "name": "0x1800e7200",
+  "string_function": "0x1800e36a0"
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "pe x86 64-bit",
+   "info": {
+    "bintype": "pe",
+    "class": "PE32+",
+    "arch": "x86",
+    "bits": 64,
+    "machine": "AMD 64",
+    "os": "windows",
+    "stripped": false,
+    "lang": "c"
+   }
+  },
+  "cost": {},
+  "outer_s": 0.6564294849522412
+ },
+ "ensure_project": {
+  "result": {
+   "argv": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "aaa; Ps /out/proj/pe-x64-ntdll.dll.rzdb",
+    "/corpus/pe-x64-ntdll.dll"
+   ],
+   "wall": 17.13,
+   "outer_wall": 17.152080585015938,
+   "cpu": 8.31,
+   "rss": 220676,
+   "exit": 0,
+   "timed_out": false,
+   "stdout": "",
+   "stderr": "\rERROR: Cannot peek memory without specifying an address (esil address: 0x1801660f5)\nERROR: Cannot peek memory without specifying an address (esil address: 0x180166108)\nERROR: Cannot peek memory without specifying an address (esil address: 0x18016610e)\n"
+  },
+  "cost": {},
+  "outer_s": 17.152594854007475
+ },
+ "decompile": {
+  "result": "[redacted: third-party code listing, 98 lines, 4016 bytes, sha256 1516f23908348a08cd9025b53212d5a79325544d08c9b0bac99a256a54c5e913; original in the private archive]",
+  "cost": {
+   "wall": 3.13,
+   "cpu": 1.5499999999999998,
+   "rss": 195596,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 3.1589037450030446
+ },
+ "list_functions": {
+  "result": {
+   "count": 4095,
+   "imports": 0,
+   "head": [
+    [
+     "0x180001007",
+     "fcn.180001007"
+    ],
+    [
+     "0x180001008",
+     "fcn.180001008"
+    ],
+    [
+     "0x180001164",
+     "fcn.180001164"
+    ],
+    [
+     "0x180001388",
+     "fcn.180001388"
+    ],
+    [
+     "0x180001470",
+     "fcn.180001470"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 3.7,
+   "cpu": 1.8499999999999999,
+   "rss": 215100,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 3.833047541906126
+ },
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    "0x1800e7200",
+    1
+   ],
+   "cost": {
+    "wall": 3.16,
+    "cpu": 1.5999999999999999,
+    "rss": 195212,
+    "processes": 1,
+    "mode": "project",
+    "matched": "symbol"
+   },
+   "outer_s": 3.2000719649950042
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x1800e36a0"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 4.88,
+    "cpu": 2.79,
+    "rss": 195732,
+    "processes": 2,
+    "mode": "project",
+    "string_addresses": [
+     "0x1801814b0"
+    ],
+    "unattributed_sites": 0
+   },
+   "outer_s": 5.556365460040979
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x1800dfbf0",
+     "fcn.1800dfbf0"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.91,
+    "cpu": 1.46,
+    "rss": 195180,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 2.9384906550403684
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x180027606",
+     "0x1800356e1",
+     "0x180035dd1",
+     "0x18003876b",
+     "0x1800d5aba"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.77,
+    "cpu": 1.42,
+    "rss": 202676,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 2.796958777005784
+  },
+  "callers": {
+   "result": [
+    [
+     "0x180035470",
+     "0x180035b30",
+     "0x180037f70",
+     "0x1800d5798"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.71,
+    "cpu": 1.37,
+    "rss": 195460,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [],
+    "unattributed_call_sites": 1
+   },
+   "outer_s": 2.794396306038834
+  }
+ },
+ "load_average_1m_end": 20.82
+}

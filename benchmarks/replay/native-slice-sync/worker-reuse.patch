@@ -1,0 +1,237 @@
+--- a/src/store.rs
++++ b/src/store.rs
+@@ -1,10 +1,11 @@
+ use std::{
+     fs::{self, File, OpenOptions},
+-    io::{BufReader, BufWriter, ErrorKind, Read, Seek, SeekFrom, Write},
++    io::{self, BufReader, BufWriter, ErrorKind, Read, Seek, SeekFrom, Write},
+     path::{Path, PathBuf},
+     sync::{
+         Arc,
+         atomic::{AtomicU64, Ordering},
++        mpsc,
+     },
+     time::{SystemTime, UNIX_EPOCH},
+ };
+@@ -1192,6 +1193,37 @@
+     }
+ }
+ 
++pub(crate) struct GraphSyncWorker {
++    requests: mpsc::SyncSender<File>,
++    replies: mpsc::Receiver<io::Result<()>>,
++}
++
++pub(crate) fn with_graph_sync_worker<T>(body: impl FnOnce(Option<&mut GraphSyncWorker>) -> T) -> T {
++    std::thread::scope(|scope| {
++        let (requests, files) = mpsc::sync_channel::<File>(1);
++        let (responses, replies) = mpsc::sync_channel(1);
++        let sync = std::thread::Builder::new().spawn_scoped(scope, move || {
++            while let Ok(file) = files.recv() {
++                let result = file.sync_all();
++                drop(file);
++                if responses.send(result).is_err() {
++                    break;
++                }
++            }
++        });
++        match sync {
++            Ok(sync) => {
++                let mut worker = GraphSyncWorker { requests, replies };
++                let result = body(Some(&mut worker));
++                drop(worker);
++                let _ = sync.join();
++                result
++            }
++            Err(_) => body(None),
++        }
++    })
++}
++
+ pub(crate) struct UnflushedFunction {
+     // Close the file before the staging guard removes an abandoned pack.
+     file: File,
+@@ -1228,6 +1260,25 @@
+         })?;
+         drop(self.file);
+         Ok((self.staged, companion))
++    }
++
++    pub(crate) fn sync_with_worker<T>(
++        self,
++        worker: &mut GraphSyncWorker,
++        stage: impl FnOnce() -> T,
++    ) -> Result<(StagedFunction, T)> {
++        let Self { file, staged } = self;
++        if let Err(mpsc::SendError(file)) = worker.requests.send(file) {
++            let staged = Self { file, staged }.sync()?;
++            return Ok((staged, stage()));
++        }
++
++        // Receive the reply before an unwind can remove the temporary graph.
++        let companion = std::panic::catch_unwind(std::panic::AssertUnwindSafe(stage));
++        let result = worker.replies.recv();
++        let companion = companion.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
++        result.map_err(|_| anyhow!("graph pack sync worker stopped"))??;
++        Ok((staged, companion))
+     }
+ }
+ 
+@@ -2044,6 +2095,57 @@
+         Ok(())
+     }
+ 
++    #[cfg(target_os = "linux")]
++    #[test]
++    fn graph_sync_worker_drains_reply_when_semantic_stage_panics() -> Result<()> {
++        let root = std::env::temp_dir().join(format!("zword-graph-sync-{}", unique_suffix()?));
++        let binary_id = "a".repeat(64);
++        let graph = FunctionGraph {
++            schema_version: 1,
++            stage: "disassembly".to_owned(),
++            format: "elf".to_owned(),
++            architecture: "x86_64".to_owned(),
++            arm_mode: None,
++            entry: 0x1000,
++            limits: Limits {
++                max_instructions: 1,
++                max_blocks: 1,
++            },
++            status: AnalysisStatus::Partial,
++            boundary_confidence: BoundaryConfidence::Unknown,
++            instruction_count: 0,
++            blocks: Vec::new(),
++            call_targets: Vec::new(),
++            warnings: Vec::new(),
++        };
++        let stage_pack =
++            || stage_function_unflushed(&root, &binary_id, &graph, AnalysisProfile::Current);
++        with_graph_sync_worker(|worker| -> Result<()> {
++            let worker = worker.context("expected a graph sync worker")?;
++            let first = stage_pack()?;
++            let first_path = first.staged.temporary.0.clone();
++            let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++                let _ = first.sync_with_worker(worker, || panic!("semantic stage unwinds"));
++            }));
++            assert!(panic.is_err());
++            assert!(!first_path.exists());
++
++            let mut second = stage_pack()?;
++            second.file = File::open("/dev/null")?;
++            let expected = second.file.sync_all().unwrap_err().kind();
++            let mut staged_semantics = false;
++            let error = second
++                .sync_with_worker(worker, || staged_semantics = true)
++                .err()
++                .context("expected the second graph sync to fail")?;
++            assert!(staged_semantics);
++            assert_eq!(error.downcast::<io::Error>()?.kind(), expected);
++            Ok(())
++        })?;
++        fs::remove_dir_all(root)?;
++        Ok(())
++    }
++
+     #[test]
+     fn snapshot_id_tracks_stored_bytes_and_rejects_corruption() -> Result<()> {
+         let root = std::env::temp_dir().join(format!(
+--- a/src/sweep.rs
++++ b/src/sweep.rs
+@@ -39,7 +39,10 @@
+ };
+ use crate::native_view::ImageSource;
+ use crate::ssa::{SSA_SCHEMA_VERSION, build_ssa};
+-use crate::store::{cached_graph_with_profile, open_snapshot, stage_function_unflushed};
++use crate::store::{
++    GraphSyncWorker, cached_graph_with_profile, open_snapshot, stage_function_unflushed,
++    with_graph_sync_worker,
++};
+ use crate::sweep_results;
+ 
+ pub use crate::sweep_results::{
+@@ -787,21 +790,29 @@
+             {
+                 image.reuse_pe_import_index(&self.pe_imports);
+             }
+-            let rows: Vec<_> = claims
+-                .iter()
+-                .map(|(_, reservation)| {
+-                    let index = reservation.index;
+-                    let result = analyze_candidate(
+-                        &self.root,
+-                        &self.summary.binary_id,
+-                        &image,
+-                        self.addresses[index],
+-                        self.analysis_profile,
+-                        self.ir_schema_version,
+-                    );
+-                    (index, result)
+-                })
+-                .collect();
++            let analyze_claims = |mut sync_worker: Option<&mut GraphSyncWorker>| {
++                claims
++                    .iter()
++                    .map(|(_, reservation)| {
++                        let index = reservation.index;
++                        let result = analyze_candidate(
++                            &self.root,
++                            &self.summary.binary_id,
++                            &image,
++                            self.addresses[index],
++                            self.analysis_profile,
++                            self.ir_schema_version,
++                            sync_worker.as_deref_mut(),
++                        );
++                        (index, result)
++                    })
++                    .collect::<Vec<_>>()
++            };
++            let rows = if processed > 1 {
++                with_graph_sync_worker(analyze_claims)
++            } else {
++                analyze_claims(None)
++            };
+             sweep_results::publish_batch(&results, &rows)?;
+             for (index, result) in rows {
+                 completed[index] = Some(result.status);
+@@ -863,6 +874,7 @@
+                 candidate,
+                 self.analysis_profile,
+                 self.ir_schema_version,
++                None,
+             );
+             publish_json(
+                 &result_path(&results, index, result.status),
+@@ -1032,6 +1044,7 @@
+     candidate: (u64, Option<ArmMode>),
+     profile: AnalysisProfile,
+     ir_schema_version: u32,
++    sync_worker: Option<&mut GraphSyncWorker>,
+ ) -> SweepResult {
+     let (address, arm_mode) = candidate;
+     let mut result = SweepResult {
+@@ -1085,10 +1098,14 @@
+         };
+         let saved = match (staged_graph, cached) {
+             (Some(graph), Ok(None)) => {
+-                let (graph, semantics) = graph.sync_with(|| {
++                let stage_semantics = || {
+                     let (ir, ssa, rendered) = render_graph();
+                     stage_decompilation(root, binary_id, &artifact_id, &ir, &ssa, &rendered)
+-                })?;
++                };
++                let (graph, semantics) = match sync_worker {
++                    Some(worker) => graph.sync_with_worker(worker, stage_semantics),
++                    None => graph.sync_with(stage_semantics),
++                }?;
+                 let (saved_graph, linked) = graph.publish_with(|| semantics?.publish_pack(root))?;
+                 result.graph_artifact_id = Some(saved_graph.artifact_id);
+                 linked?.finish()?
+@@ -1895,6 +1912,7 @@
+             (failed.address, None),
+             AnalysisProfile::Current,
+             IR_SCHEMA_VERSION,
++            None,
+         );
+         assert_eq!(retried.status, expected.status);
+         assert_eq!(

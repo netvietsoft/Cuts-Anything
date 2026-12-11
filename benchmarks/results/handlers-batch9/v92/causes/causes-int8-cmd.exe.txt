@@ -1,0 +1,87 @@
+statuses: {"Complete": 763, "Partial": 154}
+
+## partial functions carrying each diagnostic
+    136  source IR coverage is partial
+     12  N unknown values are read
+      8  block continuation is unresolved
+      2  indirect jump may continue outside its inferred destinations
+      1  an edge leaves the recovered blocks
+      1  instruction is not modeled; its results are unknown
+
+## partial functions whose only diagnostic is this one
+    134  source IR coverage is partial
+      7  block continuation is unresolved
+      6  N unknown values are read
+      1  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+
+## lifter reasons of unmodeled instructions
+      1  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+    127  Windows exception metadata: unsupported PE x64 language handler
+      8  Windows exception continuation entry state is unmodeled
+      7  callee preserves: 0x140038800 rcx rdx r8 r9
+      6  callee writes: 0x1400040a0 rdx r9 flags r8 rcx
+      6  callee writes: 0x140038800 flags
+      4  callee writes: 0x1400040a0 rdx r9 flags r11 r8 rcx; 0x14000e3f0 flags
+      3  callee preserves: 0x140002820 rdx r8 r9
+      3  callee writes: 0x140002820 flags
+      3  callee writes: 0x1400040a0 rdx r9 flags r8 rcx; 0x14000e3f0 flags
+      3  callee writes: 0x14000e3f0 flags
+      2  callee preserves: 0x140002820 rdx r8 r9 r11
+      2  callee preserves: 0x140019970 rcx r8 r9
+      2  callee preserves: 0x1400309c8 rdx r9 r11
+      2  callee writes: 0x140002820 flags; 0x1400040a0 rdx r9 flags r8 rcx; 0x14000e3f0 flags
+      2  callee writes: 0x1400040a0 rdx flags r11 r8 rcx; 0x14000e3f0 flags
+      2  callee writes: 0x1400040a0 rdx flags r8 rcx
+      2  callee writes: 0x1400040a0 rdx r9 flags r10 r11 r8 rcx
+      2  callee writes: 0x1400040a0 rdx r9 flags r10 r8 rcx
+      2  callee writes: 0x140007838 rdx rcx flags
+      2  callee writes: 0x1400309c8 r8 flags rcx
+      1  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+      1  callee preserves: 0x140002808 rcx rdx r8 r9 r10 r11; 0x140002820 rdx r8 r9 r10 r11
+      1  callee preserves: 0x140002820 rdx r8 r9 r10 r11
+      1  callee preserves: 0x140002820 rdx r8 r9 r10 r11; 0x140019970 rcx r8 r9 r10 r11; 0x14001ce30 r10 r11
+      1  callee preserves: 0x140002820 rdx r8 r9 r11; 0x140015958 rcx rdx r8 r9 r11
+      1  callee preserves: 0x140002820 rdx r8 r9 r11; 0x140036df0 r8 r9 r11
+      1  callee preserves: 0x140007838 r8 r9
+      1  callee preserves: 0x140007838 r8 r9 r11
+      1  callee preserves: 0x14000e810 rcx r9 r10 r11; 0x14001fca0 rdx r8 r9 r10 r11
+      1  callee preserves: 0x14000e810 rcx r9 r11
+
+## continuation diagnostics by mnemonic
+      9  block continuation is unresolved: jmp
+      3  an edge leaves the recovered blocks: jmp
+      1  an edge leaves the recovered blocks: <none>
+
+## used unknown values: variable after the cause's mnemonic
+     11  rcx after call
+      4  r8 after call
+      3  rdx after call
+      2  r11 after call
+      2  r9 after call
+      1  rax after xgetbv
+      1  rdx after xgetbv
+
+## functions whose only diagnostic is unknown reads, by unknown
+      3  rcx after call  e.g. 0x1400093d0 0x14000fbbc 0x14002a834
+      2  r8 after call  e.g. 0x14002e270 0x140030dd8
+      1  r11 after call  e.g. 0x140029998
+      1  r9 after call  e.g. 0x140029998
+      1  rdx after call  e.g. 0x1400093d0
+
+## examples
+N unknown values are read: 0x1400093d0 0x14000ea50 0x14000ea8e 0x14000eb86 0x14000fbbc 0x140027a00
+an edge leaves the recovered blocks: 0x14002d590
+block continuation is unresolved: 0x1400060f0 0x14000eb86 0x140028d8e 0x140028e82 0x140028f62 0x1400290d1
+indirect jump may continue outside its inferred destinations: 0x14000ea50 0x14000ea8e
+instruction is not modeled; its results are unknown: 0x1400285b8
+source IR coverage is partial: 0x140001008 0x1400012e8 0x1400013c0 0x140001488 0x140001740 0x140001a40

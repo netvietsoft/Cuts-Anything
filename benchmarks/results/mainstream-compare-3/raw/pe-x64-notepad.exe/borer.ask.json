@@ -1,0 +1,470 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795637820.2562273,
+ "load_average_1m": 3.18798828125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.31,
+   "result": {
+    "wall": 0.06,
+    "cpu": 0.05,
+    "rss": 61760,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 61760,
+      "ok": true
+     }
+    ],
+    "route": "borer decompile <path> <addr> full (empty state)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.16,
+      "cpu": 0.15,
+      "rss": 60272,
+      "status": null
+     },
+     {
+      "wall": 0.06,
+      "cpu": 0.05,
+      "rss": 62872,
+      "status": null
+     },
+     {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 61760,
+      "status": null
+     }
+    ],
+    "text_lines": 63,
+    "text_bytes": 2206,
+    "text_head": "[redacted: third-party code listing, 39 lines, 1500 bytes, sha256 bdec48ae7bb560d5e4ac9f7c6806642c3f2a018f023d588f954f020e519c3449; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.485,
+   "result": {
+    "wall": 0.05,
+    "cpu": 0.04,
+    "rss": 61212,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 60840,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0008037899970076978,
+     "cpu": 0.0005145418000000012,
+     "rss": 73128,
+     "repeats": 5
+    },
+    "route": "borer decompile on the indexed state",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 61212,
+      "status": null
+     },
+     {
+      "wall": 0.05,
+      "cpu": 0.05,
+      "rss": 61468,
+      "status": null
+     },
+     {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 60840,
+      "status": null
+     }
+    ],
+    "text_lines": 63,
+    "text_bytes": 2206,
+    "text_head": "[redacted: third-party code listing, 39 lines, 1500 bytes, sha256 bdec48ae7bb560d5e4ac9f7c6806642c3f2a018f023d588f954f020e519c3449; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.298,
+   "result": {
+    "answer": [
+     "0x140027440"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140027440"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 45776,
+     "wall_driver": 0.0988383479998447,
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 46004
+     }
+    },
+    "agent": {
+     "bytes_median": 226,
+     "bytes_reps": [
+      226,
+      226,
+      226
+     ],
+     "tokens_approx": 56,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer functions /corpus/pe-x64-notepad.exe __chkstk",
+       "bytes": 226,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 48068,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 46012
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 0.436,
+   "result": {
+    "answer": [
+     "0x140006634"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140006634"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 46060,
+     "wall_driver": 0.14196660299785435,
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 46248
+     }
+    },
+    "agent": {
+     "bytes_median": 217,
+     "bytes_reps": [
+      217,
+      217,
+      217
+     ],
+     "tokens_approx": 54,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer findstr /corpus/pe-x64-notepad.exe RtlDisownModuleHeapAllocation",
+       "bytes": 217,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 46060,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 46148
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.317,
+   "result": {
+    "answer": "0x140023e28",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140023e28"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 46236,
+     "wall_driver": 0.10191825900983531,
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 46028
+     }
+    },
+    "agent": {
+     "bytes_median": 122,
+     "bytes_reps": [
+      122,
+      122,
+      122
+     ],
+     "tokens_approx": 30,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer addr /corpus/pe-x64-notepad.exe 0x140023e2c",
+       "bytes": 122,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 47848,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 47856
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.207,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 63,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.05,
+     "cpu": 0.04,
+     "rss": 62624,
+     "wall_driver": 0.06451252198894508
+    },
+    "agent": {
+     "bytes_median": 2709,
+     "bytes_reps": [
+      2709,
+      2709,
+      2709
+     ],
+     "tokens_approx": 677,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer decompile /corpus/pe-x64-notepad.exe 0x140023e28 full 0 1000000",
+       "bytes": 2709,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.05,
+     "cpu": 0.04,
+     "rss": 63700,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.303,
+   "result": {
+    "answer": [
+     "0x14000e048"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000e048"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 46332,
+     "wall_driver": 0.1011507920047734,
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 45828
+     }
+    },
+    "agent": {
+     "bytes_median": 262,
+     "bytes_reps": [
+      262,
+      262,
+      262
+     ],
+     "tokens_approx": 66,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer xrefs /corpus/pe-x64-notepad.exe 0x140023e28",
+       "bytes": 262,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 46332,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 45828
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.343,
+   "result": {
+    "answer": [
+     "0x14000da7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000da7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 47736,
+     "wall_driver": 0.10294291000172962,
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 46396
+     }
+    },
+    "agent": {
+     "bytes_median": 345,
+     "bytes_reps": [
+      345,
+      345,
+      345
+     ],
+     "tokens_approx": 86,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer callgraph /corpus/pe-x64-notepad.exe 0x140023e28 callers",
+       "bytes": 345,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.04,
+     "cpu": 0.03,
+     "rss": 48520,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 48200
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.099,
+   "result": {
+    "count": 481,
+    "distinct_addresses": 481,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637823.0583677,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 2.9,
+ "unit_limit_s": 10800.0
+}

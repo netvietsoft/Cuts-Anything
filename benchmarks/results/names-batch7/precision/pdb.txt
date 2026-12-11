@@ -1,0 +1,26 @@
+== cargo.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== clippy-driver.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== lld-link.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== rust-analyzer-proc-macro-srv.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== rustdoc.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== rustfmt.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== wasm-component-ld.exe
+summary: 0 agree, 0 wrong, 0 without a PDB name
+== FvSDK_x64.dll
+0x18002f00c operator_delete                  msvc_sized_delete      agrees       ['??3@YAXPEAXAEBUnothrow_t@std@@@Z', '??3@YAXPEAX_K@Z', '??_V@YAXPEAX@Z', 'operator delete', 'operator delete', 'operator delete[]', 'void __cdecl operator delete(void *, struct std::nothrow_t const &)']
+0x18002f368 _onexit                          msvc_onexit            agrees       ['_onexit', '_onexit']
+0x18002f3a4 atexit                           msvc_atexit            agrees       ['atexit', 'atexit']
+0x18002f95c operator_delete                  msvc_delete_forward    agrees       ['??3@YAXPEAX@Z', 'operator delete', 'operator delete', 'void __cdecl operator delete(void *)']
+summary: 4 agree, 0 wrong, 0 without a PDB name
+== conpty.dll
+0x18000dc30 operator_delete                  msvc_sized_delete      agrees       ['??3@YAXPEAX_K@Z', '??_V@YAXPEAX@Z', 'operator delete', 'operator delete[]', 'operator delete', 'operator delete[]', 'void __cdecl operator delete(void *, unsigned __int64)']
+0x18000e61c operator_delete                  msvc_delete_forward    agrees       ['??3@YAXPEAX@Z', 'operator delete', 'operator delete', 'void __cdecl operator delete(void *)']
+summary: 2 agree, 0 wrong, 0 without a PDB name
+== conpty_console_list.dll
+summary: 0 agree, 0 wrong, 0 without a PDB name

@@ -1,0 +1,90 @@
+{
+ "tool": "zword",
+ "base": "zword",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "analyse",
+ "cpu": "16",
+ "version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu) (/root/zword-bench/b12-rebase-3a7c67b8/target/dist)",
+ "started": 1795637696.4571419,
+ "reported_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+ "load_average_1m": 2.9150390625,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 0.0,
+   "result": {
+    "status": "supported",
+    "detail": "ELF/PE/Mach-O x86-64 and AArch64"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 29.75,
+   "result": {
+    "wall": 10.219999999999999,
+    "cpu": 9.629999999999999,
+    "rss": 45740,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "functions": 13905,
+    "disk": 29409181,
+    "status": "complete",
+    "decompiled": 13905,
+    "complete": 13456,
+    "partial": 449,
+    "failed": 0,
+    "unsupported": 0,
+    "processes": 4,
+    "route": "import + sweep-prepare + sweep-run --all --workers 1 + prepare --wait",
+    "samples": [
+     {
+      "processes": 4,
+      "wall": 10.34,
+      "cpu": 9.48,
+      "rss": 45800,
+      "ok": true
+     }
+    ],
+    "error": null,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 8.870000000000001,
+      "cpu": 9.64,
+      "rss": 45556,
+      "status": "complete"
+     },
+     {
+      "wall": 10.219999999999999,
+      "cpu": 9.629999999999999,
+      "rss": 45740,
+      "status": "complete"
+     },
+     {
+      "wall": 10.34,
+      "cpu": 9.48,
+      "rss": 45800,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 0.001,
+   "result": {
+    "status": "same_as_analyse",
+    "note": "this tool's analysis decompiles every function; see analyse",
+    "texts_seen": 0,
+    "texts_with_pseudocode": 0
+   }
+  }
+ },
+ "finished": 1795637726.2118957,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 29.8,
+ "unit_limit_s": 14400.0
+}

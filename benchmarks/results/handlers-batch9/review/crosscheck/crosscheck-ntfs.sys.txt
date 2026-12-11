@@ -1,0 +1,22 @@
+    1410  functions with a handler
+     390  kind agrees: gs_cookie_check
+     295  except_targets: script
+     295  except_targets: zword
+     295  except_targets: in both
+    1014  finally: script
+    1014  finally: zword
+    1014  finally: in both
+       0  unwind_actions: script
+       0  unwind_actions: zword
+       0  unwind_actions: in both
+       0  catch_funclets: script
+       0  catch_funclets: zword
+       0  catch_funclets: in both
+       0  continuations: script
+       0  continuations: zword
+       0  continuations: in both
+     995  kind agrees: c_scope
+      25  zword: partial with reason
+      25    reason: PE C protected range is outside its exception owner
+
+differences: 0

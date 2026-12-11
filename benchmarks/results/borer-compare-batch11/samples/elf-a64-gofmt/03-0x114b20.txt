@@ -1,0 +1,63 @@
+binary: elf-a64-gofmt
+function: 0x114b20
+borer listing: {'address': '0x114b20', 'blocks': 7, 'callees': 2, 'callers': 0, 'instrs': 22, 'name': 'encoding/binary.littleEndian.Uint16', 'size': 88, 'src': 'sym'}
+zword: status=complete instructions=21 lines=19
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 2 calls with inferred arguments; saves of x30, x29 not shown
+uint64_t encoding_binary_littleEndian_Uint16(uint64_t x0, uint64_t x1, uint64_t x2) {
+    uint64_t v1 = x0;
+    uint64_t v2 = x1;
+    uint64_t v3 = x2;
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v1;
+        *(uint64_t*)(sp + 0x10) = v2;
+        *(uint64_t*)(sp + 0x18) = v3;
+        runtime_morestack_noctxt(x3=x30);
+        v1 = *(uint64_t*)(sp + 8);
+        v2 = *(uint64_t*)(sp + 0x10);
+        v3 = *(uint64_t*)(sp + 0x18);
+    }
+    *(uint64_t*)(sp + 8) = v1;
+    if (v2 > 1) return (uint64_t)*(uint16_t*)v1;
+    runtime_panicBounds(v1, v2, v3);
+    __trap();
+}
+
+============================== borer ==============================
+// encoding/binary.littleEndian.Uint16 @ 0x114b20: 22 instructions, 7 blocks
+// checked vs binary: statements as emitted, 0/7 blocks: 0 proved vs lift, 7 unknown; unchecked: 7 stack unknown, C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint32_t encoding/binary_littleEndian_Uint16(uint16_t *a1, uint64_t a2, uint64_t a3)
+// source: encoding/binary/binary.go:69
+// effects: 6 other stores
+// layout sp: -0x18 u64, -0x10 u64, 0x8 u64, 0x10 u64, 0x18 u64
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+extern void runtime_panicBounds(void *, ...);
+uint64_t var1, var2, var3, x8, x29, sp;
+
+var1 = a1;
+var2 = a2;
+var3 = a3;
+while (1) {
+  if (sp > *(uint64_t*)(x28 + 0x10)) {
+    sp->field_neg0x10 = x30;
+    sp->field_neg0x18 = x29;
+    sp->field_0x8 = var1;
+    x29 = &sp->field_neg0x18;
+    sp -= 16;
+    if (var2 > 1) {
+      return *(uint16_t*)var1;
+    }
+    var1 = runtime_panicBounds(x8);
+  }
+  sp->field_0x8 = var1;
+  sp->field_0x10 = var2;
+  sp->field_0x18 = var3;
+  runtime_morestack_noctxt(var1, var2, var3, x30);
+  var1 = sp->field_0x8;
+  var2 = sp->field_0x10;
+  var3 = sp->field_0x18;
+}
+# since=af44fb39
+# evidence: 8-64000216

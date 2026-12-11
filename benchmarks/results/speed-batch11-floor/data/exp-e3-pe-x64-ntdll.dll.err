@@ -1,0 +1,48 @@
+HWMUP before graph 0 -> 13788 rss 13788
+HWMUP graph analyzed 13788 -> 17212 rss 17212
+HWMUP graph staged 17212 -> 17468 rss 17468
+HWMUP before lift 17468 -> 18616 rss 18616
+HWMUP lifted 18616 -> 18872 rss 18872
+HWMUP before simplify 18936 -> 19388 rss 19388
+HWMUP before graph 19516 -> 20156 rss 20156
+HWMUP graph analyzed 20156 -> 20540 rss 20540
+HWMUP before emit 20540 -> 21564 rss 21564
+HWMUP before emit 21696 -> 21824 rss 21824
+HWMUP graph analyzed 21824 -> 22176 rss 22176
+HWMUP before emit 22408 -> 22588 rss 22588
+HWMUP graph analyzed 22600 -> 22784 rss 22784
+HWMUP graph analyzed 22788 -> 22928 rss 22928
+HWMUP before graph 22928 -> 23668 rss 23668
+HWMUP graph analyzed 23668 -> 24376 rss 24376
+{"candidate_count":6352,"elapsed_ms":319,"event":"sweep_progress","in_flight":128,"pending":6288,"published":64}
+HWMUP before graph 24188 -> 24412 rss 24412
+HWMUP before graph 24276 -> 24512 rss 24512
+HWMUP before graph 24276 -> 24556 rss 24556
+HWMUP before graph 24440 -> 24672 rss 24672
+HWMUP simplified 24496 -> 24748 rss 24748
+HWMUP graph analyzed 24748 -> 24856 rss 24856
+HWMUP before graph 24540 -> 24852 rss 24852
+HWMUP before graph 24736 -> 24908 rss 24908
+HWMUP simplified 24776 -> 24852 rss 24852
+HWMUP before graph 24852 -> 25040 rss 25040
+HWMUP before graph 25040 -> 25144 rss 25144
+{"candidate_count":6352,"elapsed_ms":1392,"event":"sweep_progress","in_flight":128,"pending":5776,"published":576}
+HWMUP graph staged 24928 -> 25300 rss 25300
+HWMUP simplified 25300 -> 25404 rss 25404
+HWMUP before graph 25404 -> 26312 rss 26312
+HWMUP before graph 26312 -> 26420 rss 26420
+HWMUP before graph 26448 -> 26560 rss 26560
+{"candidate_count":6352,"elapsed_ms":2443,"event":"sweep_progress","in_flight":128,"pending":5328,"published":1024}
+{"candidate_count":6352,"elapsed_ms":3458,"event":"sweep_progress","in_flight":96,"pending":4656,"published":1696}
+HWMUP simplified 26612 -> 26684 rss 26684
+{"candidate_count":6352,"elapsed_ms":4483,"event":"sweep_progress","in_flight":128,"pending":4112,"published":2240}
+HWMUP graph analyzed 26720 -> 26900 rss 26900
+HWMUP simplified 26904 -> 27492 rss 27492
+{"candidate_count":6352,"elapsed_ms":5642,"event":"sweep_progress","in_flight":96,"pending":3440,"published":2912}
+HWMUP graph analyzed 27520 -> 28720 rss 27540
+HWMUP graph analyzed 28720 -> 34624 rss 31612
+HWMUP graph staged 34624 -> 36108 rss 36108
+HWMUP before graph 36156 -> 36684 rss 36684
+{"candidate_count":6352,"elapsed_ms":6854,"event":"sweep_progress","in_flight":128,"pending":2448,"published":3904}
+{"candidate_count":6352,"elapsed_ms":7888,"event":"sweep_progress","in_flight":128,"pending":1424,"published":4928}
+{"candidate_count":6352,"elapsed_ms":8822,"event":"sweep_progress","in_flight":0,"pending":0,"published":6352}

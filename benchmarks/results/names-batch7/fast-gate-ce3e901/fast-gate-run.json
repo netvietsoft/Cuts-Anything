@@ -1,0 +1,587 @@
+{
+ "conditions": {
+  "started": "2026-11-21T21:43:07+0700",
+  "finished": "2026-11-21T21:47:57+0700",
+  "wall_s": 289.4,
+  "jobs_wall_s": 283.2,
+  "cpus": [
+   12,
+   13,
+   14,
+   15
+  ],
+  "driver_affinity": [
+   12,
+   13,
+   14,
+   15
+  ],
+  "run_label": "fast gate fast-b7-names-ce3e901 2026-11-21T21:43:07+0700",
+  "jobs": 81,
+  "load_average_start": [
+   6.14208984375,
+   7.65087890625,
+   12.03466796875
+  ],
+  "load_average_end": [
+   8.16259765625,
+   8.8271484375,
+   11.4072265625
+  ],
+  "zword_bin": "/root/zword-bench/b7-names-ce3e901/target/release/zword",
+  "zword_src": "/root/zword-bench/b7-names-ce3e901",
+  "borer_bin": "/root/zword-bench/peers/borer-v0.3.0/borer",
+  "cache": "/root/zword-bench/competitor-cache",
+  "borer_baseline": "/root/zword-bench/b7-names-ce3e901/benchmarks/results/borer-compare-batch6",
+  "ghidra_baseline": "/root/zword-bench/b7-names-ce3e901/benchmarks/results/ghidra-compare-2",
+  "seeds": [
+   20261119,
+   20261120
+  ],
+  "binaries": [
+   "pe-x64-notepad.exe",
+   "pe-x64-ntdll.dll",
+   "pe-x64-shell32.dll",
+   "elf-x64-tar",
+   "elf-x64-python3.12",
+   "elf-a64-gofmt",
+   "macho-arm64-BootabilityBrain",
+   "macho-arm64-gofmt"
+  ],
+  "summarize_exit": 0,
+  "ghidra_steps": {
+   "/root/zword-bench/b7-names-ce3e901/benchmarks/replay/ghidra-compare/compare.py quality": 0,
+   "/root/zword-bench/b7-names-ce3e901/benchmarks/replay/ghidra-compare/summarize.py": 0
+  },
+  "speed_guard": true,
+  "cache_events": {
+   "ghidra_m1.counts": {
+    "reused": 8
+   },
+   "ghidra_texts": {
+    "reused": 3001
+   },
+   "ghidra_m6": {
+    "reused": 47
+   },
+   "peers_m1.borer": {
+    "reused": 8
+   },
+   "inventory.functions": {
+    "reused": 8
+   },
+   "inventory.pick_string": {
+    "reused": 8
+   },
+   "m1_sweep.borer_index": {
+    "reused": 8
+   },
+   "m4_quality.decompile": {
+    "reused": 1600
+   },
+   "m5_native.decompile": {
+    "reused": 1600
+   },
+   "m5_native.replay": {
+    "reused": 3199
+   },
+   "m6_agent.cli": {
+    "reused": 141
+   },
+   "m6_agent.mcp": {
+    "reused": 94
+   },
+   "m5_fixture.capture": {
+    "reused": 1
+   }
+  }
+ },
+ "jobs": {
+  "m1:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 1.01,
+   "returncode": 0
+  },
+  "speed:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.95,
+   "returncode": 0
+  },
+  "inv:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 0.15,
+   "returncode": 0
+  },
+  "ghidra-cache:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.75,
+   "returncode": 0
+  },
+  "m5:pe-x64-notepad.exe:20261119": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 27.04,
+   "returncode": 0
+  },
+  "m5:pe-x64-notepad.exe:20261120": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 22.52,
+   "returncode": 0
+  },
+  "m4:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 3.16,
+   "returncode": 0
+  },
+  "m2:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 0.3,
+   "returncode": 0
+  },
+  "m3:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.11,
+   "returncode": 0
+  },
+  "m6:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.91,
+   "returncode": 0
+  },
+  "m1:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 10.26,
+   "returncode": 0
+  },
+  "speed:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 10.44,
+   "returncode": 0
+  },
+  "inv:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 0.4,
+   "returncode": 0
+  },
+  "ghidra-cache:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 1.02,
+   "returncode": 0
+  },
+  "m5:pe-x64-ntdll.dll:20261119": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 29.46,
+   "returncode": 0
+  },
+  "m5:pe-x64-ntdll.dll:20261120": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 32.87,
+   "returncode": 0
+  },
+  "m4:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 1.63,
+   "returncode": 0
+  },
+  "m2:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 0.55,
+   "returncode": 0
+  },
+  "m3:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.22,
+   "returncode": 0
+  },
+  "m6:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 3.57,
+   "returncode": 0
+  },
+  "m1:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 42.64,
+   "returncode": 0
+  },
+  "speed:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 42.39,
+   "returncode": 0
+  },
+  "inv:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 2.05,
+   "returncode": 0
+  },
+  "ghidra-cache:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 1.92,
+   "returncode": 0
+  },
+  "m5:pe-x64-shell32.dll:20261119": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 69.68,
+   "returncode": 0
+  },
+  "m5:pe-x64-shell32.dll:20261120": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 71.2,
+   "returncode": 0
+  },
+  "m4:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 3.55,
+   "returncode": 0
+  },
+  "m2:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 1.43,
+   "returncode": 0
+  },
+  "m3:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.74,
+   "returncode": 0
+  },
+  "m6:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 11.29,
+   "returncode": 0
+  },
+  "m1:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 2.6,
+   "returncode": 0
+  },
+  "speed:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 2.57,
+   "returncode": 0
+  },
+  "inv:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.17,
+   "returncode": 0
+  },
+  "ghidra-cache:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.81,
+   "returncode": 0
+  },
+  "m5:elf-x64-tar:20261119": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 28.65,
+   "returncode": 0
+  },
+  "m5:elf-x64-tar:20261120": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 30.93,
+   "returncode": 0
+  },
+  "m4:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 3.36,
+   "returncode": 0
+  },
+  "m2:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 0.32,
+   "returncode": 0
+  },
+  "m3:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.12,
+   "returncode": 0
+  },
+  "m6:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 1.04,
+   "returncode": 0
+  },
+  "m1:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 20.78,
+   "returncode": 0
+  },
+  "speed:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 21.74,
+   "returncode": 0
+  },
+  "inv:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.7,
+   "returncode": 0
+  },
+  "ghidra-cache:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 1.25,
+   "returncode": 0
+  },
+  "m5:elf-x64-python3.12:20261119": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 58.32,
+   "returncode": 0
+  },
+  "m5:elf-x64-python3.12:20261120": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 55.56,
+   "returncode": 0
+  },
+  "m4:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 2.2,
+   "returncode": 0
+  },
+  "m2:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.65,
+   "returncode": 0
+  },
+  "m3:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 0.33,
+   "returncode": 0
+  },
+  "m6:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 5.92,
+   "returncode": 0
+  },
+  "m1:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 5.47,
+   "returncode": 0
+  },
+  "speed:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 5.65,
+   "returncode": 0
+  },
+  "inv:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.27,
+   "returncode": 0
+  },
+  "ghidra-cache:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.91,
+   "returncode": 0
+  },
+  "m5:elf-a64-gofmt:20261119": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 68.43,
+   "returncode": 0
+  },
+  "m5:elf-a64-gofmt:20261120": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 60.87,
+   "returncode": 0
+  },
+  "m4:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 2.12,
+   "returncode": 0
+  },
+  "m2:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 0.47,
+   "returncode": 0
+  },
+  "m3:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 0.22,
+   "returncode": 0
+  },
+  "m6:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 2.38,
+   "returncode": 0
+  },
+  "m1:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 19.07,
+   "returncode": 0
+  },
+  "speed:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 19.71,
+   "returncode": 0
+  },
+  "inv:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.79,
+   "returncode": 0
+  },
+  "ghidra-cache:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 1.83,
+   "returncode": 0
+  },
+  "m5:macho-arm64-BootabilityBrain:20261119": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 102.12,
+   "returncode": 0
+  },
+  "m5:macho-arm64-BootabilityBrain:20261120": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 99.5,
+   "returncode": 0
+  },
+  "m4:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 2.76,
+   "returncode": 0
+  },
+  "m2:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 0.71,
+   "returncode": 0
+  },
+  "m3:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.4,
+   "returncode": 0
+  },
+  "m6:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 5.89,
+   "returncode": 0
+  },
+  "m1:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 5.55,
+   "returncode": 0
+  },
+  "speed:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 5.56,
+   "returncode": 0
+  },
+  "inv:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.29,
+   "returncode": 0
+  },
+  "ghidra-cache:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 13,
+   "seconds": 1.23,
+   "returncode": 0
+  },
+  "m5:macho-arm64-gofmt:20261119": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 77.0,
+   "returncode": 0
+  },
+  "m5:macho-arm64-gofmt:20261120": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 71.09,
+   "returncode": 0
+  },
+  "m4:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 2.03,
+   "returncode": 0
+  },
+  "m2:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 14,
+   "seconds": 0.58,
+   "returncode": 0
+  },
+  "m3:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 0.22,
+   "returncode": 0
+  },
+  "m6:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 15,
+   "seconds": 2.9,
+   "returncode": 0
+  },
+  "m5-fixture": {
+   "status": "ok",
+   "cpu": 12,
+   "seconds": 7.31,
+   "returncode": 0
+  }
+ }
+}

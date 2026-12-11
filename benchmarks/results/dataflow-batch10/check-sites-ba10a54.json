@@ -1,0 +1,2232 @@
+{
+ "binaries": [
+  {
+   "name": "elf-x64-tar",
+   "abi": "sysv",
+   "binary_id": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c",
+   "candidates": {
+    "clobbered": 764,
+    "constant": 1609,
+    "address": 827,
+    "load": 213,
+    "call_result": 30
+   },
+   "index_s": 0.05
+  },
+  {
+   "name": "elf-x64-python3.12",
+   "abi": "sysv",
+   "binary_id": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+   "candidates": {
+    "clobbered": 3558,
+    "constant": 18000,
+    "load": 4725,
+    "call_result": 56
+   },
+   "index_s": 0.18
+  },
+  {
+   "name": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "binary_id": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e",
+   "candidates": {
+    "address": 315,
+    "clobbered": 205,
+    "constant": 818,
+    "load": 281,
+    "call_result": 20
+   },
+   "index_s": 0.04
+  },
+  {
+   "name": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "binary_id": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+   "candidates": {
+    "address": 15719,
+    "clobbered": 10039,
+    "constant": 25390,
+    "load": 1006,
+    "call_result": 479
+   },
+   "index_s": 0.43
+  },
+  {
+   "name": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "binary_id": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058",
+   "candidates": {
+    "call_result": 17885,
+    "constant": 10240,
+    "address": 6696
+   },
+   "index_s": 0.23
+  }
+ ],
+ "rows": [
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x1f432",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x5572f",
+    "defined_at": "0x1f42b"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x5572f",
+     "string": "TAR_UNAME"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.073,
+   "reply_bytes": 2101
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x41599",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x5724e",
+    "defined_at": "0x4158b"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x5724e",
+     "string": "argp-help.c"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.043,
+   "reply_bytes": 2172
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x3bd38",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x38040",
+    "defined_at": "0x3bd31"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x38040"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.052,
+   "reply_bytes": 2019
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x3618c",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x6b7d0",
+    "defined_at": "0x36185"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x6b7d0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.154,
+   "reply_bytes": 2140
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x2b990",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x2b97e",
+    "defined_at": "0x2b983"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x2b97e"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.074,
+   "reply_bytes": 2282
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x2f867",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x2f85f",
+    "defined_at": "0x2f864"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x2f85f"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.114,
+   "reply_bytes": 2358
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x2150a",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x214ff",
+    "defined_at": "0x21504"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x214ff"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.046,
+   "reply_bytes": 1956
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x353c9",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x353be",
+    "defined_at": "0x353c3"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x353be"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.055,
+   "reply_bytes": 1986
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x33d1b",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x33d06",
+    "defined_at": "0x33d06"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rsi at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.062,
+   "reply_bytes": 1950
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x1e6b3",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x1e6a7",
+    "defined_at": "0x1e6a7"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rsi at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.032,
+   "reply_bytes": 2219
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0xd1d2",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0xd1cd",
+    "defined_at": "0xd1cd"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rsi at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.153,
+   "reply_bytes": 2473
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0xd618",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0xd5fd",
+    "defined_at": "0xd5fd"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rsi at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.083,
+   "reply_bytes": 2471
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x44378",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x44374"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.064,
+   "reply_bytes": 1801
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x1b0cf",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x1b0cd"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.182,
+   "reply_bytes": 2114
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x14aa3",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x14aa1"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.075,
+   "reply_bytes": 1986
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x2105f",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x1",
+    "defined_at": "0x21056"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x1"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.076,
+   "reply_bytes": 1943
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0xd67d",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x6b098",
+    "defined_at": "0xd676"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x6b098"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.084,
+   "reply_bytes": 2452
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x15c0d",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x6b2d0",
+    "defined_at": "0x15bfb"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x6b2d0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.172,
+   "reply_bytes": 2538
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0x16765",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x6b2d8",
+    "defined_at": "0x1675e"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x6b2d8"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.074,
+   "reply_bytes": 2411
+  },
+  {
+   "binary": "elf-x64-tar",
+   "abi": "sysv",
+   "call": "0xe6f4",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x6afa8",
+    "defined_at": "0xe6ed"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x6afa8"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.043,
+   "reply_bytes": 1841
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x5e3ae3",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x5e3ad8",
+    "defined_at": "0x5e3add"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x5e3ad8"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.065,
+   "reply_bytes": 1997
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x6a5ae8",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x6a5adc",
+    "defined_at": "0x6a5ae1"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x6a5adc"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.062,
+   "reply_bytes": 1904
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x4df0f6",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x4df0ea",
+    "defined_at": "0x4df0ef"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x4df0ea"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.05,
+   "reply_bytes": 2008
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x6d57b6",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x6d57ae",
+    "defined_at": "0x6d57b3"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x6d57ae"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.054,
+   "reply_bytes": 1878
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x432a53",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x432a47",
+    "defined_at": "0x432a47"
+   },
+   "status": "not_found",
+   "sources": [],
+   "partial_reasons": null,
+   "message": "The function at 0x4329a6 has no instruction at 0x432a53 in its recovered graph: either the address is not the start of an instruction (decompile with_evidence lists them), or the graph never reaches it from that entry (often a part of another function split off and entered by a jump; function_at then reports the ownership as unresolved). Nothing is traced, which is not evidence about the values there.",
+   "verdict": "differ",
+   "seconds": 0.042,
+   "reply_bytes": 603
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x4b44cd",
+   "arg": 1,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x4b44c8",
+    "defined_at": "0x4b44c8"
+   },
+   "status": "not_found",
+   "sources": [],
+   "partial_reasons": null,
+   "message": "The function at 0x4b40b2 has no instruction at 0x4b44cd in its recovered graph: either the address is not the start of an instruction (decompile with_evidence lists them), or the graph never reaches it from that entry (often a part of another function split off and entered by a jump; function_at then reports the ownership as unresolved). Nothing is traced, which is not evidence about the values there.",
+   "verdict": "differ",
+   "seconds": 0.062,
+   "reply_bytes": 603
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x70067b",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x700671",
+    "defined_at": "0x700671"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rsi at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.101,
+   "reply_bytes": 1928
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x6317a4",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x631798",
+    "defined_at": "0x631798"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rsi at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.098,
+   "reply_bytes": 2197
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x4873fb",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x728338",
+    "defined_at": "0x4873f1"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x728338",
+     "string": "Try field \"body\" must be a list, not a %.200s"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.216,
+   "reply_bytes": 1926
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x459839",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x459832"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.066,
+   "reply_bytes": 2017
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x6e02f9",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x711457",
+    "defined_at": "0x6e02f1"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x711457",
+     "string": "MAX_WBITS"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.051,
+   "reply_bytes": 1743
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x5450b6",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x1",
+    "defined_at": "0x5450b1"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x1"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.054,
+   "reply_bytes": 1781
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x4c4f63",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0xa37200",
+    "defined_at": "0x4c4f55"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0xa37200"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.093,
+   "reply_bytes": 1831
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x46e15e",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0xa37200",
+    "defined_at": "0x46e150"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0xa37200"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.051,
+   "reply_bytes": 1831
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x451f48",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0xa32940",
+    "defined_at": "0x451f37"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0xa32940"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.056,
+   "reply_bytes": 1953
+  },
+  {
+   "binary": "elf-x64-python3.12",
+   "abi": "sysv",
+   "call": "0x5a31a9",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0xa36e40",
+    "defined_at": "0x5a31a2"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0xa36e40"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.066,
+   "reply_bytes": 1918
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14000d92a",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x14002b238",
+    "defined_at": "0x14000d91a"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x14002b238"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.043,
+   "reply_bytes": 1913
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140002eea",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x140030480",
+    "defined_at": "0x140002ee3"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x140030480"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, unresolved_continuation): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.043,
+   "reply_bytes": 1957
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x1400233d5",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x14002ec0c",
+    "defined_at": "0x140023357"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x14002ec0c"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.031,
+   "reply_bytes": 1738
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14002603b",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x14002e2c0",
+    "defined_at": "0x140026034"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x14002e2c0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.038,
+   "reply_bytes": 2054
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14000b9d4",
+   "arg": 2,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x14000b9c7",
+    "defined_at": "0x14000b9cc"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x14000b9c7"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.067,
+   "reply_bytes": 2188
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140022c69",
+   "arg": 2,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x140022c5d",
+    "defined_at": "0x140022c62"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x140022c5d"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.068,
+   "reply_bytes": 2020
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140018a88",
+   "arg": 2,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x140018a79",
+    "defined_at": "0x140018a7e"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x140018a79"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.276,
+   "reply_bytes": 2193
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140012861",
+   "arg": 2,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x140012854",
+    "defined_at": "0x140012859"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x140012854"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.051,
+   "reply_bytes": 2188
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140025bfa",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x140025bf1",
+    "defined_at": "0x140025bf1"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.046,
+   "reply_bytes": 2013
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14001928a",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x140019277",
+    "defined_at": "0x140019277"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.136,
+   "reply_bytes": 2192
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14000e02d",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x14000dffb",
+    "defined_at": "0x14000dffb"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.073,
+   "reply_bytes": 2156
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x1400261c1",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x1400261b6",
+    "defined_at": "0x1400261b6"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.008,
+   "reply_bytes": 2158
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140011743",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0xb7",
+    "defined_at": "0x140011737"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0xb7"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.041,
+   "reply_bytes": 2032
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14001578a",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x8",
+    "defined_at": "0x14001577c"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x8"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.108,
+   "reply_bytes": 2031
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140021dd2",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0xc2",
+    "defined_at": "0x140021dcd"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0xc2"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.045,
+   "reply_bytes": 1863
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14000f378",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x303",
+    "defined_at": "0x14000f370"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x303"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.065,
+   "reply_bytes": 1868
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14001107a",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x1400356c0",
+    "defined_at": "0x140011073"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x1400356c0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.021,
+   "reply_bytes": 2105
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14000cd28",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x140036648",
+    "defined_at": "0x14000cd0f"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x140036648"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.035,
+   "reply_bytes": 2109
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x14000e4af",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x1400356c0",
+    "defined_at": "0x14000e4a8"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x1400356c0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.022,
+   "reply_bytes": 2106
+  },
+  {
+   "binary": "pe-x64-notepad.exe",
+   "abi": "win64",
+   "call": "0x140011e16",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x140035538",
+    "defined_at": "0x140011df8"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x140035538"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.054,
+   "reply_bytes": 2106
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1801b4c69",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x1807333d0",
+    "defined_at": "0x1801b4c62"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x1807333d0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.211,
+   "reply_bytes": 2075
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1802bac38",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x1806518a0",
+    "defined_at": "0x1802bac31"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x1806518a0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.166,
+   "reply_bytes": 1915
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x18014f7d7",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x1806690f0",
+    "defined_at": "0x18014f797"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x1806690f0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.218,
+   "reply_bytes": 2076
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180283d76",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x1807333d0",
+    "defined_at": "0x180283d6f"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x1807333d0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.24,
+   "reply_bytes": 2075
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1803523ce",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x1803523bc",
+    "defined_at": "0x1803523c1"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x1803523bc"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.257,
+   "reply_bytes": 2163
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180538a8d",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x180538a85",
+    "defined_at": "0x180538a8a"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x180538a85"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.281,
+   "reply_bytes": 2194
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180427266",
+   "arg": 2,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x18042725b",
+    "defined_at": "0x180427260"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x18042725b"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.202,
+   "reply_bytes": 2175
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x18034fa39",
+   "arg": 2,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x18034fa29",
+    "defined_at": "0x18034fa2e"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x18034fa29"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.269,
+   "reply_bytes": 2158
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1805091ff",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x1805091ef",
+    "defined_at": "0x1805091ef"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.255,
+   "reply_bytes": 2182
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1801a55e3",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x1801a55d1",
+    "defined_at": "0x1801a55d1"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.221,
+   "reply_bytes": 2182
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x18001c870",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x18001c861",
+    "defined_at": "0x18001c861"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.274,
+   "reply_bytes": 2089
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180441bfc",
+   "arg": 2,
+   "class": "clobbered",
+   "expected": {
+    "call_site": "0x180441be5",
+    "defined_at": "0x180441be5"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "unknown",
+     "reason": "the state of rdx at the call is not recorded"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer",
+    "1 source(s) are unknown"
+   ],
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.207,
+   "reply_bytes": 2088
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1805130a9",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x1805130a0"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.173,
+   "reply_bytes": 1835
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1801cbb2d",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x1801cbb28"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.322,
+   "reply_bytes": 2030
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180428f80",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x11",
+    "defined_at": "0x180428f79"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x11"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.241,
+   "reply_bytes": 2070
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180144193",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x4",
+    "defined_at": "0x180144189"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x4"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.522,
+   "reply_bytes": 2063
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1803612ad",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x180733068",
+    "defined_at": "0x180361296"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x180733068"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.175,
+   "reply_bytes": 2109
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1804f8b80",
+   "arg": 2,
+   "class": "load",
+   "expected": {
+    "address": "0x180733068",
+    "defined_at": "0x1804f8b75"
+   },
+   "status": "partial",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x180733068"
+    }
+   ],
+   "partial_reasons": [
+    "the function's decompiled form is partial (inferred_call_abi, source_partial): paths through its missing or unmodelled parts are not in this answer"
+   ],
+   "message": null,
+   "verdict": "agree_partial",
+   "seconds": 0.199,
+   "reply_bytes": 2036
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x1804fa893",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x180734f78",
+    "defined_at": "0x1804fa87f"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x180734f78"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.833,
+   "reply_bytes": 1850
+  },
+  {
+   "binary": "pe-x64-shell32.dll",
+   "abi": "win64",
+   "call": "0x180267de0",
+   "arg": 1,
+   "class": "load",
+   "expected": {
+    "address": "0x180733068",
+    "defined_at": "0x180267dd9"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "load",
+     "address": "0x180733068"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.155,
+   "reply_bytes": 1802
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x277148",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x38d96c",
+    "defined_at": "0x277138"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x38d96c",
+     "string": "AMAuthInstallProvisioningSetItem"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.057,
+   "reply_bytes": 1815
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0xfab0c",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x374647",
+    "defined_at": "0xfab08"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x374647",
+     "string": "Library"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.079,
+   "reply_bytes": 2123
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0xf0174",
+   "arg": 1,
+   "class": "address",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0xf0158"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.185,
+   "reply_bytes": 1971
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x2522f0",
+   "arg": 2,
+   "class": "address",
+   "expected": {
+    "value": "0x3f3ff0",
+    "defined_at": "0x2522ec"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x3f3ff0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.074,
+   "reply_bytes": 1878
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x2340dc",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x2340c4",
+    "defined_at": "0x2340c4"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x2340c4"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.067,
+   "reply_bytes": 1934
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x7a40",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x7a3c",
+    "defined_at": "0x7a3c"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x7a3c"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.111,
+   "reply_bytes": 1891
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0xf584",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0xf580",
+    "defined_at": "0xf580"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0xf580"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.094,
+   "reply_bytes": 1995
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x81dc",
+   "arg": 1,
+   "class": "call_result",
+   "expected": {
+    "call_site": "0x81d4",
+    "defined_at": "0x81d4"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "call_result",
+     "call_site": "0x81d4"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.04,
+   "reply_bytes": 1910
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0xaf3b0",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x4",
+    "defined_at": "0xaf3a4"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x4"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.088,
+   "reply_bytes": 1832
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x8368c",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x26",
+    "defined_at": "0x8367c"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x26"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.059,
+   "reply_bytes": 1715
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x237980",
+   "arg": 2,
+   "class": "constant",
+   "expected": {
+    "value": "0x0",
+    "defined_at": "0x23797c"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x0"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.053,
+   "reply_bytes": 2036
+  },
+  {
+   "binary": "macho-arm64-BootabilityBrain",
+   "abi": "arm64",
+   "call": "0x26c684",
+   "arg": 1,
+   "class": "constant",
+   "expected": {
+    "value": "0x6",
+    "defined_at": "0x26c67c"
+   },
+   "status": "complete",
+   "sources": [
+    {
+     "kind": "constant",
+     "value": "0x6"
+    }
+   ],
+   "partial_reasons": null,
+   "message": null,
+   "verdict": "agree",
+   "seconds": 0.09,
+   "reply_bytes": 1941
+  }
+ ],
+ "summary": {
+  "sysv/address": {
+   "agree": 4
+  },
+  "sysv/call_result": {
+   "agree": 7,
+   "agree_partial": 1
+  },
+  "sysv/clobbered": {
+   "agree": 6,
+   "differ": 2
+  },
+  "sysv/constant": {
+   "agree": 6,
+   "agree_partial": 2
+  },
+  "sysv/load": {
+   "agree_partial": 3,
+   "agree": 5
+  },
+  "win64/address": {
+   "agree": 3,
+   "agree_partial": 5
+  },
+  "win64/call_result": {
+   "agree_partial": 7,
+   "agree": 1
+  },
+  "win64/clobbered": {
+   "agree": 8
+  },
+  "win64/constant": {
+   "agree_partial": 5,
+   "agree": 3
+  },
+  "win64/load": {
+   "agree_partial": 6,
+   "agree": 2
+  },
+  "arm64/address": {
+   "agree": 4
+  },
+  "arm64/call_result": {
+   "agree": 4
+  },
+  "arm64/constant": {
+   "agree": 4
+  }
+ }
+}

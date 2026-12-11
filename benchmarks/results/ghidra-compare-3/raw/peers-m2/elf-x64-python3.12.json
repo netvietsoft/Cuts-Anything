@@ -1,0 +1,171 @@
+{
+ "binary": "elf-x64-python3.12",
+ "address": "0x510fb1",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.1519964820035966,
+   "median_cpu_s": 0.12404499999999999,
+   "median_peak_rss_kib": 35040,
+   "min_wall_s": 0.14917402699938975,
+   "max_wall_s": 0.15430513200408313
+  },
+  "trials": [
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.1519964820035966,
+    "outer_wall_s": 0.2199359249934787,
+    "cpu_s": 0.12404499999999999,
+    "gnu_time": {
+     "wall_s": 0.15,
+     "cpu_s": 0.11000000000000001
+    },
+    "peak_rss_kib_gnu_time": 35124,
+    "peak_rss_kib_tree_sampled": 32244,
+    "peak_rss_kib": 35124,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.14917402699938975,
+    "outer_wall_s": 0.23325529199792072,
+    "cpu_s": 0.123286,
+    "gnu_time": {
+     "wall_s": 0.14,
+     "cpu_s": 0.12
+    },
+    "peak_rss_kib_gnu_time": 34880,
+    "peak_rss_kib_tree_sampled": 32936,
+    "peak_rss_kib": 34880,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.15430513200408313,
+    "outer_wall_s": 0.21962117499788292,
+    "cpu_s": 0.12486,
+    "gnu_time": {
+     "wall_s": 0.15,
+     "cpu_s": 0.11000000000000001
+    },
+    "peak_rss_kib_gnu_time": 35040,
+    "peak_rss_kib_tree_sampled": 33224,
+    "peak_rss_kib": 35040,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 1.2799927169980947,
+   "median_cpu_s": 1.2338699999999998,
+   "median_peak_rss_kib": 135452,
+   "min_wall_s": 1.2453052630007733,
+   "max_wall_s": 1.3092176339996513
+  },
+  "trials": [
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 1.2799927169980947,
+    "outer_wall_s": 1.3325537569908192,
+    "cpu_s": 1.2338699999999998,
+    "gnu_time": {
+     "wall_s": 1.27,
+     "cpu_s": 1.23
+    },
+    "peak_rss_kib_gnu_time": 135452,
+    "peak_rss_kib_tree_sampled": 135452,
+    "peak_rss_kib": 135452,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 1.3092176339996513,
+    "outer_wall_s": 1.3771333080076147,
+    "cpu_s": 1.249512,
+    "gnu_time": {
+     "wall_s": 1.3,
+     "cpu_s": 1.24
+    },
+    "peak_rss_kib_gnu_time": 134984,
+    "peak_rss_kib_tree_sampled": 130632,
+    "peak_rss_kib": 134984,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 1.2453052630007733,
+    "outer_wall_s": 1.2810944759985432,
+    "cpu_s": 1.199884,
+    "gnu_time": {
+     "wall_s": 1.24,
+     "cpu_s": 1.19
+    },
+    "peak_rss_kib_gnu_time": 135488,
+    "peak_rss_kib_tree_sampled": 135552,
+    "peak_rss_kib": 135552,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,31 @@
+binary: elf-x64-tar
+function: 0x48be0
+borer listing: {'address': '0x48be0', 'blocks': 3, 'callees': 3, 'callers': 11, 'instrs': 17, 'name': 'sub_48be0', 'size': 59, 'src': '-'}
+zword: status=complete instructions=17 lines=7
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 3 calls with inferred arguments; saves of rbp, r12, rbx not shown
+void sub_48be0(uint64_t rdi) {
+    uint64_t v1 = (uint64_t)*(uint32_t*)0x68c90;
+    error(v1, (uint64_t)(uint32_t)rdi, dcgettext(0, 0x5bce0, 5));
+    abort();
+    __trap();
+}
+
+============================== borer ==============================
+// sub_48be0 @ 0x48be0: 17 instructions, 3 blocks
+// checked vs binary: statements as emitted, 3/3 blocks: 2 proved vs lift, 1 tested x3 states; unchecked: C spelling, later text passes
+// signature: void sub_48be0(int32_t a1)
+// effects: reads g32_68c90
+// clones: 2 functions run this code, the first at 0x48be0
+extern void abort(void);
+char *format;
+int32_t status;
+uint32_t g32_68c90; // @ 0x68c90
+
+status = g32_68c90;
+format = dcgettext(NULL, "unable to record current working directory", 5);
+error(status, a1, format);
+abort();
+# since=8755c685
+# evidence: 9-d4b5e700

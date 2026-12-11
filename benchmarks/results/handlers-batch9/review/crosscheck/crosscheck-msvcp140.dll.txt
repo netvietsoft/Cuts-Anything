@@ -1,0 +1,23 @@
+     578  functions with a handler
+     525  kind agrees: fh4
+       3  except_targets: script
+       3  except_targets: zword
+       3  except_targets: in both
+       4  finally: script
+       4  finally: zword
+       4  finally: in both
+    1520  unwind_actions: script
+    1520  unwind_actions: zword
+    1520  unwind_actions: in both
+     138  catch_funclets: script
+     138  catch_funclets: zword
+     138  catch_funclets: in both
+     137  continuations: script
+     137  continuations: zword
+     137  continuations: in both
+      47  kind agrees: gs_cookie_check
+      91  handler shape unknown to this script; data decoded as zword's kind
+      91    fh4 at 0x5fed0
+       6  kind agrees: c_scope
+
+differences: 0

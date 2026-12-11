@@ -1,0 +1,26 @@
+     869  functions with a handler
+     525  kind agrees: c_scope
+      19  except_targets: script
+      19  except_targets: zword
+      19  except_targets: in both
+     514  finally: script
+     514  finally: zword
+     514  finally: in both
+       0  unwind_actions: script
+       0  unwind_actions: zword
+       0  unwind_actions: in both
+       0  catch_funclets: script
+       0  catch_funclets: zword
+       0  catch_funclets: in both
+       0  continuations: script
+       0  continuations: zword
+       0  continuations: in both
+     239  kind agrees: gs_cookie_check
+     105  zword: partial with reason
+       6    reason: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      52    reason: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      45    reason: language handler at 0x1800b1ea0 is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1    reason: PE C protected range is outside its exception owner
+       1    reason: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+differences: 0

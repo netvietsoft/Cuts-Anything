@@ -1,0 +1,154 @@
+binary: elf-x64-python3.12
+function: 0x608380
+borer listing: {'address': '0x608380', 'size': 95, 'blocks': 8, 'instrs': 25, 'callers': 4, 'callees': 3, 'src': 'sym', 'name': 'PyGILState_Check'}
+zword: status=partial instructions=27 lines=123
+
+============================== zword ==============================
+function sub_608380() {
+    d0 = live_in(Register { root: "r10" });
+    d1 = live_in(Register { root: "r8" });
+    d2 = live_in(Register { root: "r9" });
+    d3 = live_in(Register { root: "rax" });
+    d4 = live_in(Register { root: "rbp" });
+    d5 = live_in(Register { root: "rbx" });
+    d6 = live_in(Register { root: "rcx" });
+    d7 = live_in(Register { root: "rdi" });
+    d8 = live_in(Register { root: "rdx" });
+    d9 = live_in(Register { root: "rsi" });
+    d10 = live_in(Register { root: "rsp" });
+    d11 = live_in(SegmentBase { segment: "fs" });
+    d12 = live_in(Flags);
+    d13 = live_in(Memory);
+    goto L_608380;
+L_4b2989:
+    d23 = phi(L_608380: d0, L_60839b: d39);
+    d24 = phi(L_608380: d1, L_60839b: d40);
+    d25 = phi(L_608380: d2, L_60839b: d41);
+    d26 = phi(L_608380: d21, L_60839b: d42);
+    d27 = phi(L_608380: d16, L_60839b: d16);
+    d28 = phi(L_608380: d5, L_60839b: d5);
+    d29 = phi(L_608380: d6, L_60839b: d43);
+    d30 = phi(L_608380: d7, L_60839b: d44);
+    d31 = phi(L_608380: d8, L_60839b: d45);
+    d32 = phi(L_608380: d9, L_60839b: d46);
+    d33 = phi(L_608380: d19, L_60839b: d19);
+    d34 = phi(L_608380: d11, L_60839b: d47);
+    d35 = phi(L_608380: d22, L_60839b: d50);
+    d36 = phi(L_608380: d17, L_60839b: d49);
+    d37 = zext64(u32(0x1));
+    goto L_6083d2;
+L_4b2993:
+    d82 = zext64(u32(extract_bits(d42, 0, 32) ^ extract_bits(d42, 0, 32)));
+    d83 = x86_logic_flags(32, Xor, extract_bits(d42, 0, 32), extract_bits(d42, 0, 32));
+    goto L_6083d2;
+L_608380:
+    x86_endbranch64();
+    d14 = store64(d13, wrap64(d10 + -8), d4);
+    d15 = u64(d10 - u64(0x8));
+    d16 = d15;
+    d17 = store64(d14, wrap64(d15 + -8), d5);
+    d18 = u64(d15 - u64(0x8));
+    d19 = u64(d18 - u64(0x8));
+    d20 = x86_sub_flags(64, Subtract, d18, u64(0x8));
+    d21 = zext64(load32(d17, wrap64(0xb36dc0)));
+    d22 = x86_logic_flags(32, And, extract_bits(d21, 0, 32), extract_bits(d21, 0, 32));
+    if (x86_condition("e", d22)) goto L_4b2989;
+    goto L_60839b;
+L_60839b:
+    d38 = zext64(u32(0xb369c8));
+    call(0x6104d0); /* inferred sysv_amd64 ABI */
+    d39 = unknown_value();
+    d40 = unknown_value();
+    d41 = unknown_value();
+    d42 = unknown_value();
+    d43 = unknown_value();
+    d44 = unknown_value();
+    d45 = unknown_value();
+    d46 = unknown_value();
+    d47 = unknown_value();
+    d48 = unknown_value();
+    d49 = unknown_value();
+    d50 = x86_logic_flags(32, And, extract_bits(d42, 0, 32), extract_bits(d42, 0, 32));
+    if (x86_condition("e", d50)) goto L_4b2989;
+    goto L_6083ad;
+L_6083ad:
+    d80 = load64(d49, d47 + wrap64(0xfffffffffffffff8));
+    d81 = x86_logic_flags(64, And, d80, d80);
+    if (x86_condition("e", d81)) goto L_4b2993;
+    goto L_6083bf;
+L_6083bf:
+    d84 = zext64(u32(0xb369c8));
+    call(0x6104e0); /* inferred sysv_amd64 ABI */
+    d85 = unknown_value();
+    d86 = unknown_value();
+    d87 = unknown_value();
+    d88 = unknown_value();
+    d89 = unknown_value();
+    d90 = unknown_value();
+    d91 = unknown_value();
+    d92 = unknown_value();
+    d93 = unknown_value();
+    d94 = unknown_value();
+    d95 = unknown_value();
+    d96 = x86_sub_flags(64, Subtract, d80, d88);
+    d97 = insert_bits(d88, 0, 8, u8(select(x86_condition("e", d96), u8(0x1), u8(0x0))));
+    d98 = zext64(u32(extract_bits(d97, 0, 8) & u32(0xff)));
+    goto L_6083d2;
+L_6083d2:
+    d51 = phi(L_4b2989: d23, L_4b2993: d39, L_6083bf: d85);
+    d52 = phi(L_4b2989: d24, L_4b2993: d40, L_6083bf: d86);
+    d53 = phi(L_4b2989: d25, L_4b2993: d41, L_6083bf: d87);
+    d54 = phi(L_4b2989: d37, L_4b2993: d82, L_6083bf: d98);
+    d55 = phi(L_4b2989: d27, L_4b2993: d16, L_6083bf: d16);
+    d56 = phi(L_4b2989: d28, L_4b2993: d80, L_6083bf: d80);
+    d57 = phi(L_4b2989: d29, L_4b2993: d43, L_6083bf: d89);
+    d58 = phi(L_4b2989: d30, L_4b2993: d44, L_6083bf: d90);
+    d59 = phi(L_4b2989: d31, L_4b2993: d45, L_6083bf: d91);
+    d60 = phi(L_4b2989: d32, L_4b2993: d46, L_6083bf: d92);
+    d61 = phi(L_4b2989: d33, L_4b2993: d19, L_6083bf: d19);
+    d62 = phi(L_4b2989: d34, L_4b2993: d47, L_6083bf: d93);
+    d63 = phi(L_4b2989: d35, L_4b2993: d83, L_6083bf: d96);
+    d64 = phi(L_4b2989: d36, L_4b2993: d49, L_6083bf: d95);
+    d65 = load64(d64, wrap64(d55 + -8));
+    unknown_effects("instruction semantics are not implemented");
+    d66 = unknown_value();
+    d67 = unknown_value();
+    d68 = unknown_value();
+    d69 = unknown_value();
+    d70 = unknown_value();
+    d71 = unknown_value();
+    d72 = unknown_value();
+    d73 = unknown_value();
+    d74 = unknown_value();
+    d75 = unknown_value();
+    d76 = unknown_value();
+    d77 = unknown_value();
+    d78 = unknown_value();
+    d79 = unknown_value();
+    return_to_caller(0); /* rax = d69 at return */ /* memory = d79 at return */
+}
+
+============================== borer ==============================
+// PyGILState_Check @ 0x608380: 25 instructions, 8 blocks
+// checked vs binary: statements as emitted, 7/8 blocks: 6 proved vs lift, 1 tested x3 states, 1 unknown; unchecked: 1 fs/gs access, C spelling, later text passes
+// warn: goto * 2x: an indirect jump whose targets were not recovered; undeclared g64_b369c8: read but declared nowhere
+// signature: uint32_t PyGILState_Check()
+// effects: reads g32_b36dc0, g64_b369c8
+#define fs (*(uint64_t __seg_fs *)0)
+extern uint64_t PyThread_tss_get(uint64_t);
+extern uint64_t PyThread_tss_is_created(uint64_t);
+uint64_t var2, var3;
+uint32_t var1;
+uint32_t g32_b36dc0; // @ 0xb36dc0
+
+if (g32_b36dc0 == 0) goto *0x4b2989;
+var1 = PyThread_tss_is_created(&g64_b369c8);
+if (var1 == 0) goto *0x4b2989;
+if (*(uint64_t*)(fs - 8) == 0) {
+  return 0;
+}
+var2 = *(uint64_t*)(fs - 8);
+var3 = PyThread_tss_get(&g64_b369c8);
+return var2 == var3;
+# since=833f753d
+# evidence: 2-08719f86

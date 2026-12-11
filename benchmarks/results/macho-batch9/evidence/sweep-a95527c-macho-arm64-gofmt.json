@@ -1,0 +1,35 @@
+{
+ "label": "a95527c",
+ "binary": "macho-arm64-gofmt",
+ "binary_id": "c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b",
+ "sweep_id": "0790d0ee698189431fd1875acccc46a524396775ca38bed968aca5287730c00b",
+ "store": "/root/zword-bench/b9-macho/runs/a95527c/macho-arm64-gofmt/store",
+ "prepare_s": 0.11,
+ "sweep_s": 5.2,
+ "sweep_peak_rss_kib": 31732,
+ "plan": {
+  "candidate_count": 3254,
+  "inferred_macho_data_count": null,
+  "discovery_status": "partial",
+  "unexplored_bytes": 47312,
+  "decoded_instructions": 288170,
+  "discovery_warnings": [
+   "control flow has unresolved successors",
+   "function seed is not aligned to an AArch64 instruction boundary",
+   "indirect calls have unresolved targets",
+   "trap has unresolved successors",
+   "undecoded gaps that decode as code were decoded speculatively"
+  ]
+ },
+ "progress": {
+  "status": "partial",
+  "candidate_count": 3254,
+  "complete": 3142,
+  "partial": 112,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0,
+  "complete_zero_assumptions": 343,
+  "complete_under_assumptions": 2799
+ }
+}

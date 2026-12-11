@@ -1,0 +1,504 @@
+{
+ "tool": "radare2",
+ "base": "radare2",
+ "binary": "elf-x64-tar",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+ "started": 1795619197.812567,
+ "load_average_1m": 10.419921875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 3.868,
+   "result": {
+    "wall": 0.1,
+    "cpu": 0.09000000000000001,
+    "rss": 71980,
+    "runs": [
+     {
+      "wall": 0.14,
+      "cpu": 0.13,
+      "rss": 71980,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "r2",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-e",
+     "scr.interactive=false",
+     "-e",
+     "scr.utf8=false",
+     "-e",
+     "prj.vc=false",
+     "-e",
+     "log.level=1",
+     "-e",
+     "bin.relocs.apply=true",
+     "-e",
+     "dir.projects=/out/proj/_none",
+     "-i",
+     "/out/work/9fbf2133480440d2ab83b00fd3a50fef.r2",
+     "elf-x64-tar",
+     "-i <script>"
+    ],
+    "script": [
+     "af @ 0x2d810",
+     "?e R2BENCHMARK code",
+     "pdg @ 0x2d810"
+    ],
+    "status": "complete",
+    "mode": "af",
+    "decompiler": "pdg",
+    "persisted": false,
+    "variants": {
+     "aaa": {
+      "wall": 1.14,
+      "cpu": 1.0899999999999999,
+      "rss": 93588,
+      "status": "complete",
+      "error": null,
+      "text_bytes": 1299
+     }
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 71764,
+      "status": "complete"
+     },
+     {
+      "wall": 0.1,
+      "cpu": 0.09000000000000001,
+      "rss": 71992,
+      "status": "complete"
+     },
+     {
+      "wall": 0.14,
+      "cpu": 0.13,
+      "rss": 71980,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 43,
+    "text_bytes": 1224,
+    "text_head": "\n//WARNING: Variable defined which should be unmapped: var_8h\n\nbool fcn.0002d810(int64_t arg1)\n\n{\n    int64_t iVar1;\n    int64_t var_18h;\n    int64_t var_8h;\n    \n    if (*0x6b920 == 0) {\n        return true;\n    }\n    do {\n        if (**(*0x6b920 + 0x10) == '\\0') {\n            func_0x00026760(*(*0x6b920 + 0x28));\n            *0x6b920 = 0;\n            *0x6b918 = 0;\n            return true;\n        }\n        iVar1 = func_0x00023a40(arg1,0);\n        if (*0x6b9e0 == '\\0') {\njoined_r0x0002d8ea:\n            if (iVar1 != 0) {\n                if (((*(arg1 + *(iVar1 + 0x18)) != '/') || (*0x6b8c8 == 0)) || (*(iVar1 + 0x30) == 0)) {\n                    *(iVar1 + 0x30) = *(iVar1 + 0x30) + 1;\n                }\n                func_0x00026760(*(iVar1 + 0x28));\n                if (*0x6ba38 == 0) {\n                    return *(iVar1 + 0x30) != 0;\n                }\n                return *(iVar1 + 0x30) == *0x6ba38;\n            }\n        }\n        else if (*0x6b920 == iVar1) {\n            *0x6b9e0 = '\\0';\n            goto joined_r0x0002d8ea;\n        }\n        if (((*0x6b9e1 == '\\0') || (*(*0x6b920 + 0x30) == 0)) || (func_0x0002d630(), *(*0x6b920 + 0x30) != 0)) {\n            return false;\n        }\n    } while( true );\n}\n",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 3.969,
+   "result": {
+    "wall": 0.63,
+    "cpu": 0.61,
+    "rss": 93780,
+    "runs": [
+     {
+      "wall": 0.63,
+      "cpu": 0.6100000000000001,
+      "rss": 93824,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "r2",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-e",
+     "scr.interactive=false",
+     "-e",
+     "scr.utf8=false",
+     "-e",
+     "prj.vc=false",
+     "-e",
+     "log.level=1",
+     "-e",
+     "bin.relocs.apply=true",
+     "-e",
+     "dir.projects=/out/proj/elf-x64-tar",
+     "-i",
+     "/out/work/0e2664dd24aa4abab04e446ce4479ee0.r2",
+     "elf-x64-tar",
+     "-i <script>"
+    ],
+    "script": [
+     "Po bench",
+     "?e R2BENCHMARK code",
+     "pdg @ 0x2d810"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "disk": 2586697,
+    "decompiler": "pdg",
+    "note": "the project stores analysis (flags, functions, xrefs, types), not pseudocode",
+    "live": {
+     "wall": 0.006000000000000005,
+     "cpu": 0.005999999999999983,
+     "calls": 5,
+     "method": "difference of 1 and 1+N pdg in one process"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.59,
+      "cpu": 0.57,
+      "rss": 93780,
+      "status": "complete"
+     },
+     {
+      "wall": 0.64,
+      "cpu": 0.61,
+      "rss": 93408,
+      "status": "complete"
+     },
+     {
+      "wall": 0.63,
+      "cpu": 0.6100000000000001,
+      "rss": 93824,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 44,
+    "text_bytes": 1315,
+    "text_head": "\n//WARNING: Variable defined which should be unmapped: var_8h\n\nbool fcn.0002d810(int64_t arg1)\n\n{\n    int64_t iVar1;\n    int64_t var_18h;\n    int64_t var_8h;\n    \n    if (_global.0x6b920 == 0) {\n        return true;\n    }\n    do {\n        if (**(_global.0x6b920 + 0x10) == '\\0') {\n            fcn.00026760(*(_global.0x6b920 + 0x28));\n            _global.0x6b920 = 0;\n            _global.0x6b918 = 0;\n            return true;\n        }\n        iVar1 = fcn.00023a40(arg1,0);\n        if (global.0x6b9e0 == 0x0) {\njoined_r0x0002d8ea:\n            if (iVar1 != 0) {\n                if (((*(arg1 + *(iVar1 + 0x18)) != '/') || (_global.0x6b8c8 == 0)) || (*(iVar1 + 0x30) == 0)) {\n                    *(iVar1 + 0x30) = *(iVar1 + 0x30) + 1;\n                }\n                fcn.00026760(*(iVar1 + 0x28));\n                if (_global.0x6ba38 == 0) {\n                    return *(iVar1 + 0x30) != 0;\n                }\n                return *(iVar1 + 0x30) == _global.0x6ba38;\n            }\n        }\n        else if (_global.0x6b920 == iVar1) {\n            global.0x6b9e0 = 0x0;\n            goto joined_r0x0002d8ea;\n        }\n        if (((global.0x6b9e1 == 0x0) || (*(_global.0x6b920 + 0x30) == 0)) ||\n           (fcn.0002d630(), *(_global.0x6b920 + 0x30) != 0)) {\n            return false;\n        }\n    } while( true );\n}\n",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 1.956,
+   "result": {
+    "answer": "0x460a0",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x460a0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.65,
+     "cpu": 0.63,
+     "rss": 65808,
+     "wall_driver": 0.6669730719950167
+    },
+    "agent": {
+     "bytes_median": 301736,
+     "bytes_reps": [
+      301736,
+      301736,
+      301736
+     ],
+     "tokens_approx": 75434,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 301736,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.61,
+     "cpu": 0.58,
+     "rss": 65856,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 3.42,
+   "result": {
+    "answer": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 1.1,
+     "cpu": 1.06,
+     "rss": 65584,
+     "wall_driver": 1.1275467859959463
+    },
+    "agent": {
+     "bytes_median": 150877,
+     "bytes_reps": [
+      150877,
+      150877,
+      150877
+     ],
+     "tokens_approx": 37719,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 150455,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 422,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.17,
+     "cpu": 1.12,
+     "rss": 65584,
+     "processes": 2,
+     "task_mode": "warm",
+     "string_addresses": [
+      "0x5540e"
+     ],
+     "matched": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 1.692,
+   "result": {
+    "answer": [
+     "0x2d810",
+     "fcn.0002d810"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2d810"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.56,
+     "cpu": 0.53,
+     "rss": 65628,
+     "wall_driver": 0.570952057998511
+    },
+    "agent": {
+     "bytes_median": 548,
+     "bytes_reps": [
+      548,
+      548,
+      548
+     ],
+     "tokens_approx": 137,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 548,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.53,
+     "cpu": 0.51,
+     "rss": 65776,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 1.884,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 44,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.61,
+     "cpu": 0.58,
+     "rss": 93800,
+     "wall_driver": 0.6217475459998241
+    },
+    "agent": {
+     "bytes_median": 1393,
+     "bytes_reps": [
+      1393,
+      1393,
+      1393
+     ],
+     "tokens_approx": 348,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 1393,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.6,
+     "cpu": 0.57,
+     "rss": 93800,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 1.679,
+   "result": {
+    "answer": [
+     "0xd9e9",
+     "0xda15",
+     "0x2dcaf"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2dcaf",
+     "0xd9e9",
+     "0xda15"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.55,
+     "cpu": 0.53,
+     "rss": 65744,
+     "wall_driver": 0.563010937999934
+    },
+    "agent": {
+     "bytes_median": 518,
+     "bytes_reps": [
+      518,
+      518,
+      518
+     ],
+     "tokens_approx": 130,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 518,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.55,
+     "cpu": 0.53,
+     "rss": 65744,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 1.696,
+   "result": {
+    "answer": [
+     "0xbbe0",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2db20",
+     "0xbbe0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.56,
+     "cpu": 0.54,
+     "rss": 65564,
+     "wall_driver": 0.5708037320000585
+    },
+    "agent": {
+     "bytes_median": 518,
+     "bytes_reps": [
+      518,
+      518,
+      518
+     ],
+     "tokens_approx": 130,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 518,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.57,
+     "cpu": 0.5599999999999999,
+     "rss": 65564,
+     "processes": 1,
+     "task_mode": "warm",
+     "call_sites": 3,
+     "sites_outside_functions": [],
+     "other_ref_types": []
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.619,
+   "result": {
+    "count": 624,
+    "distinct_addresses": 624,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795619218.599701,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 20.8,
+ "unit_limit_s": 10800.0
+}

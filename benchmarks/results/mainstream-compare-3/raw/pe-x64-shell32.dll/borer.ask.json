@@ -1,0 +1,472 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795638100.2737815,
+ "load_average_1m": 2.13232421875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 5.835,
+   "result": {
+    "wall": 1.92,
+    "cpu": 1.84,
+    "rss": 221084,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 1.98,
+      "cpu": 1.8800000000000001,
+      "rss": 221644,
+      "ok": true
+     }
+    ],
+    "route": "borer decompile <path> <addr> full (empty state)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 1.89,
+      "cpu": 1.81,
+      "rss": 221084,
+      "status": null
+     },
+     {
+      "wall": 1.92,
+      "cpu": 1.84,
+      "rss": 220468,
+      "status": null
+     },
+     {
+      "wall": 1.98,
+      "cpu": 1.8800000000000001,
+      "rss": 221644,
+      "status": null
+     }
+    ],
+    "text_lines": 24,
+    "text_bytes": 1117,
+    "text_head": "[redacted: third-party code listing, 25 lines, 1117 bytes, sha256 334b79a56dfd516dca4878703bb71ac5df6583d344740ee9681c581d01ba946d; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 10.984,
+   "result": {
+    "wall": 1.87,
+    "cpu": 1.83,
+    "rss": 218176,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 1.93,
+      "cpu": 1.8499999999999999,
+      "rss": 218668,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0005455339996842667,
+     "cpu": 0.0005202794000000122,
+     "rss": 230456,
+     "repeats": 5
+    },
+    "route": "borer decompile on the indexed state",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.65,
+      "cpu": 1.83,
+      "rss": 218140,
+      "status": null
+     },
+     {
+      "wall": 1.87,
+      "cpu": 1.8,
+      "rss": 218176,
+      "status": null
+     },
+     {
+      "wall": 1.93,
+      "cpu": 1.8499999999999999,
+      "rss": 218668,
+      "status": null
+     }
+    ],
+    "text_lines": 24,
+    "text_bytes": 1117,
+    "text_head": "[redacted: third-party code listing, 25 lines, 1117 bytes, sha256 334b79a56dfd516dca4878703bb71ac5df6583d344740ee9681c581d01ba946d; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 11.286,
+   "result": {
+    "answer": [
+     "0x18021d0e0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18021d0e0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.88,
+     "cpu": 1.79,
+     "rss": 217976,
+     "wall_driver": 3.7513952199951746,
+     "cold": {
+      "wall": 1.84,
+      "cpu": 1.76,
+      "rss": 217760
+     }
+    },
+    "agent": {
+     "bytes_median": 234,
+     "bytes_reps": [
+      234,
+      234,
+      234
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer functions /corpus/pe-x64-shell32.dll Ordinal_205",
+       "bytes": 234,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.88,
+     "cpu": 1.8,
+     "rss": 216396,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 1.9,
+      "cpu": 1.79,
+      "rss": 218304
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 208.948,
+   "result": {
+    "answer": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.88,
+     "cpu": 1.77,
+     "rss": 219524,
+     "wall_driver": 3.7347623509995174,
+     "cold": {
+      "wall": 1.83,
+      "cpu": 1.75,
+      "rss": 220608
+     }
+    },
+    "agent": {
+     "bytes_median": 217,
+     "bytes_reps": [
+      217,
+      217,
+      217
+     ],
+     "tokens_approx": 54,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer findstr /corpus/pe-x64-shell32.dll DesktopWindow",
+       "bytes": 217,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.97,
+     "cpu": 1.87,
+     "rss": 221832,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 1.8,
+      "cpu": 1.72,
+      "rss": 220488
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 11.086,
+   "result": {
+    "answer": "0x18038ee30",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18038ee30"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.85,
+     "cpu": 1.75,
+     "rss": 220004,
+     "wall_driver": 3.6935439399967436,
+     "cold": {
+      "wall": 1.82,
+      "cpu": 1.74,
+      "rss": 219936
+     }
+    },
+    "agent": {
+     "bytes_median": 124,
+     "bytes_reps": [
+      124,
+      124,
+      124
+     ],
+     "tokens_approx": 31,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer addr /corpus/pe-x64-shell32.dll 0x18038ee34",
+       "bytes": 124,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.82,
+     "cpu": 1.74,
+     "rss": 219580,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 1.85,
+      "cpu": 1.77,
+      "rss": 219612
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 5.728,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 24,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.89,
+     "cpu": 1.81,
+     "rss": 218820,
+     "wall_driver": 1.9014244149875594
+    },
+    "agent": {
+     "bytes_median": 1347,
+     "bytes_reps": [
+      1347,
+      1347,
+      1347
+     ],
+     "tokens_approx": 337,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer decompile /corpus/pe-x64-shell32.dll 0x18038ee30 full 0 1000000",
+       "bytes": 1347,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.89,
+     "cpu": 1.81,
+     "rss": 218560,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 10.414,
+   "result": {
+    "answer": [
+     "0x1801e1420"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1420"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.91,
+     "cpu": 1.83,
+     "rss": 220544,
+     "wall_driver": 3.8884715879976284,
+     "cold": {
+      "wall": 1.96,
+      "cpu": 1.8800000000000001,
+      "rss": 219652
+     }
+    },
+    "agent": {
+     "bytes_median": 265,
+     "bytes_reps": [
+      265,
+      265,
+      265
+     ],
+     "tokens_approx": 66,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer xrefs /corpus/pe-x64-shell32.dll 0x18038ee30",
+       "bytes": 265,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.9,
+     "cpu": 1.83,
+     "rss": 221896,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.62,
+      "cpu": 1.84,
+      "rss": 219316
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 11.734,
+   "result": {
+    "answer": [
+     "0x1801e1378"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1378"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.96,
+     "cpu": 1.84,
+     "rss": 220232,
+     "wall_driver": 3.880200382001931,
+     "cold": {
+      "wall": 1.97,
+      "cpu": 1.8599999999999999,
+      "rss": 217444
+     }
+    },
+    "agent": {
+     "bytes_median": 416,
+     "bytes_reps": [
+      416,
+      416,
+      416
+     ],
+     "tokens_approx": 104,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer callgraph /corpus/pe-x64-shell32.dll 0x18038ee30 callers",
+       "bytes": 416,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.98,
+     "cpu": 1.8800000000000001,
+     "rss": 220976,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 1.88,
+      "cpu": 1.79,
+      "rss": 217444
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 198.451,
+   "result": {
+    "count": 33242,
+    "distinct_addresses": 33242,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795638574.7453184,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 474.5,
+ "unit_limit_s": 10800.0
+}

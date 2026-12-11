@@ -1,0 +1,509 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "macho-arm64-gofmt",
+ "phase": "ask",
+ "cpu": "28",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795620437.381304,
+ "load_average_1m": 10.720703125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 339.263,
+   "result": {
+    "wall": 112.17,
+    "wall_outer": 115.97775926400209,
+    "cpu": 111.78,
+    "rss": 692644,
+    "rss_sum": 745124,
+    "init_s": 4.610615268000402,
+    "answer_s": 111.58902564100572,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 115.08,
+      "wall_outer": 116.98966313599522,
+      "init_s": 4.768828387997928,
+      "ready_s": null,
+      "answer_s": 112.10682294199796,
+      "cpu": 114.96,
+      "rss": 694628,
+      "rss_sum": 760028,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x1000b9020",
+    "name": "flag.UnquoteUsage",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 111.88,
+      "cpu": 111.57000000000001,
+      "rss": 677672,
+      "status": null
+     },
+     {
+      "wall": 112.17,
+      "cpu": 111.78,
+      "rss": 692644,
+      "status": null
+     },
+     {
+      "wall": 115.08,
+      "cpu": 114.96,
+      "rss": 694628,
+      "status": null
+     }
+    ],
+    "text_lines": 124,
+    "text_bytes": 4006,
+    "text_head": "\nvoid flag_UnquoteUsage(flag_Flag *flag,string name,string usage)\n\n{\n  internal_abi_ITab *piVar1;\n  undefined **ppuVar2;\n  int extraout_x0;\n  void *pvVar3;\n  internal_abi_Type *t;\n  int extraout_x1;\n  uint8 *~r0;\n  internal_abi_ITab *~r1;\n  int iVar4;\n  uint uVar5;\n  int iVar6;\n  int in_x28;\n  undefined8 in_x29;\n  undefined8 in_x30;\n  undefined8 local_68 [9];\n  int local_20;\n  uint8 *fv_data;\n  int local_10 [2];\n  \n  for (; register0x00000008 <= *(undefined1 **)(in_x28 + 0x10);\n      register0x00000008 = (BADSPACEBASE *)((int)register0x00000008 + 8)) {\n    *(flag_Flag **)((int)register0x00000008 + 8) = flag;\n    in_x30 = 0x1000b92a8;\n    runtime_morestack_noctxt();\n    flag = *(flag_Flag **)((int)register0x00000008 + 0x10);\n  }\n  *(undefined8 *)((int)register0x00000008 + -0x60) = in_x30;\n  *(undefined8 *)((int)register0x00000008 + -0x68) = in_x29;\n  ~r0 = (flag->Usage).str;\n  ~r1 = (internal_abi_ITab *)(flag->Usage).len;\n                    /* Unresolved local var: int i@[???] */\n  iVar6 = 0;\nLAB_1000b9048:\n  if (iVar6 < (int)~r1) {\n    if (~r0[iVar6] != 0x60) goto LAB_1000b9044;\n                    /* Unresolved local var: int j@[???] */\n    for (uVar5 = iVar6 + 1U; (int)uVar5 < (int)~r1; uVar5 = uVar5 + 1) {\n      if (~r0[uVar5] == 0x60) {\n        iVar4 = (uVar5 - iVar6) + -1;\n        *(int *)((int)register0x00000008 + -0x20) = iVar4;\n        *(uint8 **)((int)register0x00000008 + -0x10) = ~r0 + (iVar6 + 1U & -iVar4 >> 0x3f);\n        runtime_concatstring3\n                  (",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 28.361,
+   "result": {
+    "wall": 9.49,
+    "wall_outer": 9.497775361000095,
+    "cpu": 7.84,
+    "rss": 430784,
+    "rss_sum": 443132,
+    "init_s": 4.520187617003103,
+    "answer_s": 0.573720473999856,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 9.31,
+      "wall_outer": 9.332795809001254,
+      "init_s": 4.545362626995484,
+      "ready_s": null,
+      "answer_s": 0.573720473999856,
+      "cpu": 7.83,
+      "rss": 430784,
+      "rss_sum": 443132,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 2.6397161790009704,
+    "live": 0.3280853649994242,
+    "live_samples": [
+     0.3433,
+     0.392,
+     0.3162,
+     0.3281,
+     0.3046
+    ],
+    "function": "0x1000b9020",
+    "name": "flag.UnquoteUsage",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 9.49,
+      "cpu": 7.859999999999999,
+      "rss": 451272,
+      "status": null
+     },
+     {
+      "wall": 9.5,
+      "cpu": 7.84,
+      "rss": 405368,
+      "status": null
+     },
+     {
+      "wall": 9.31,
+      "cpu": 7.83,
+      "rss": 430784,
+      "status": null
+     }
+    ],
+    "text_lines": 124,
+    "text_bytes": 4006,
+    "text_head": "\nvoid flag_UnquoteUsage(flag_Flag *flag,string name,string usage)\n\n{\n  internal_abi_ITab *piVar1;\n  undefined **ppuVar2;\n  int extraout_x0;\n  void *pvVar3;\n  internal_abi_Type *t;\n  int extraout_x1;\n  uint8 *~r0;\n  internal_abi_ITab *~r1;\n  int iVar4;\n  uint uVar5;\n  int iVar6;\n  int in_x28;\n  undefined8 in_x29;\n  undefined8 in_x30;\n  undefined8 local_68 [9];\n  int local_20;\n  uint8 *fv_data;\n  int local_10 [2];\n  \n  for (; register0x00000008 <= *(undefined1 **)(in_x28 + 0x10);\n      register0x00000008 = (BADSPACEBASE *)((int)register0x00000008 + 8)) {\n    *(flag_Flag **)((int)register0x00000008 + 8) = flag;\n    in_x30 = 0x1000b92a8;\n    runtime_morestack_noctxt();\n    flag = *(flag_Flag **)((int)register0x00000008 + 0x10);\n  }\n  *(undefined8 *)((int)register0x00000008 + -0x60) = in_x30;\n  *(undefined8 *)((int)register0x00000008 + -0x68) = in_x29;\n  ~r0 = (flag->Usage).str;\n  ~r1 = (internal_abi_ITab *)(flag->Usage).len;\n                    /* Unresolved local var: int i@[???] */\n  iVar6 = 0;\nLAB_1000b9048:\n  if (iVar6 < (int)~r1) {\n    if (~r0[iVar6] != 0x60) goto LAB_1000b9044;\n                    /* Unresolved local var: int j@[???] */\n    for (uVar5 = iVar6 + 1U; (int)uVar5 < (int)~r1; uVar5 = uVar5 + 1) {\n      if (~r0[uVar5] == 0x60) {\n        iVar4 = (uVar5 - iVar6) + -1;\n        *(int *)((int)register0x00000008 + -0x20) = iVar4;\n        *(uint8 **)((int)register0x00000008 + -0x10) = ~r0 + (iVar6 + 1U & -iVar4 >> 0x3f);\n        runtime_concatstring3\n                  (",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 21.632,
+   "result": {
+    "answer": [
+     "0x10005a780"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10005a780"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.4,
+     "cpu": 7.11,
+     "rss": 407600,
+     "wall_driver": 7.455555530999845
+    },
+    "agent": {
+     "bytes_median": 428,
+     "bytes_reps": [
+      428,
+      428,
+      428
+     ],
+     "tokens_approx": 107,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-gofmt --project /out/state/macho-arm64-gofmt/proj --ghidra-install-dir /tool/ghidra_12.1.4_PUB",
+       "bytes": 3476,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.58,
+     "cpu": 6.95,
+     "rss": 447536,
+     "processes": 1,
+     "setup_s": 6.961225803999696,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.105
+     ],
+     "call_s": 0.105,
+     "reply_bytes": [
+      428
+     ],
+     "reply_bytes_total": 428,
+     "rows_returned": 1,
+     "names_returned": [
+      "runtime.minitSignalMask"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 22.476,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.42,
+     "cpu": 7.34,
+     "rss": 439108,
+     "wall_driver": 7.506708181994327
+    },
+    "agent": {
+     "bytes_median": 274,
+     "bytes_reps": [
+      274,
+      274,
+      274
+     ],
+     "tokens_approx": 68,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-gofmt --project /out/state/macho-arm64-gofmt/proj --ghidra-install-dir /tool/ghidra_12.1.4_PUB",
+       "bytes": 3322,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.35,
+     "cpu": 7.16,
+     "rss": 445180,
+     "processes": 1,
+     "setup_s": 6.7693340059922775,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.5169
+     ],
+     "call_s": 0.5169,
+     "reply_bytes": [
+      274
+     ],
+     "reply_bytes_total": 274,
+     "strings_matched": 0,
+     "reference_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 20.186,
+   "result": {
+    "answer": "0x1000b9020",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b9020"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 6.93,
+     "cpu": 6.75,
+     "rss": 407424,
+     "wall_driver": 6.990989625999646
+    },
+    "agent": {
+     "bytes_median": 777,
+     "bytes_reps": [
+      777,
+      777,
+      777
+     ],
+     "tokens_approx": 194,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-gofmt --project /out/state/macho-arm64-gofmt/proj --ghidra-install-dir /tool/ghidra_12.1.4_PUB",
+       "bytes": 3825,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 5.83,
+     "cpu": 6.41,
+     "rss": 372520,
+     "processes": 1,
+     "setup_s": 6.397956716995395,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0793
+     ],
+     "call_s": 0.0793,
+     "reply_bytes": [
+      777
+     ],
+     "reply_bytes_total": 777
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 22.392,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 124,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.39,
+     "cpu": 7.25,
+     "rss": 437744,
+     "wall_driver": 7.657412663000287
+    },
+    "agent": {
+     "bytes_median": 8728,
+     "bytes_reps": [
+      8728,
+      8728,
+      8728
+     ],
+     "tokens_approx": 2182,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-gofmt --project /out/state/macho-arm64-gofmt/proj --ghidra-install-dir /tool/ghidra_12.1.4_PUB",
+       "bytes": 11776,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.69,
+     "cpu": 7.28,
+     "rss": 437744,
+     "processes": 1,
+     "setup_s": 7.07462443899567,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.561
+     ],
+     "call_s": 0.561,
+     "reply_bytes": [
+      8728
+     ],
+     "reply_bytes_total": 8728
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 21.2,
+   "result": {
+    "answer": [
+     "0x1000b92ac",
+     "0x1000ba8c0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b92ac",
+     "0x1000ba8c0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.06,
+     "cpu": 6.81,
+     "rss": 444168,
+     "wall_driver": 7.076123915998323
+    },
+    "agent": {
+     "bytes_median": 1123,
+     "bytes_reps": [
+      1123,
+      1123,
+      1123
+     ],
+     "tokens_approx": 281,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-gofmt --project /out/state/macho-arm64-gofmt/proj --ghidra-install-dir /tool/ghidra_12.1.4_PUB",
+       "bytes": 4171,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.26,
+     "cpu": 6.99,
+     "rss": 396708,
+     "processes": 1,
+     "setup_s": 7.137528544997622,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.089
+     ],
+     "call_s": 0.089,
+     "reply_bytes": [
+      1123
+     ],
+     "reply_bytes_total": 1123
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 21.165,
+   "result": {
+    "answer": [
+     "0x1000ba830"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000ba830"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 6.99,
+     "cpu": 7.0,
+     "rss": 420356,
+     "wall_driver": 7.186276118998649
+    },
+    "agent": {
+     "bytes_median": 933,
+     "bytes_reps": [
+      933,
+      933,
+      933
+     ],
+     "tokens_approx": 233,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-gofmt --project /out/state/macho-arm64-gofmt/proj --ghidra-install-dir /tool/ghidra_12.1.4_PUB",
+       "bytes": 3981,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.56,
+     "cpu": 7.0,
+     "rss": 420356,
+     "processes": 1,
+     "setup_s": 7.029641733002791,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0923
+     ],
+     "call_s": 0.0923,
+     "reply_bytes": [
+      933
+     ],
+     "reply_bytes_total": 933
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 7.218,
+   "result": {
+    "count": 3321,
+    "distinct_addresses": 3321,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795620941.2790027,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 504.0,
+ "unit_limit_s": 10800.0
+}

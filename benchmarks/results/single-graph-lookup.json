@@ -1,0 +1,155 @@
+{
+  "method": "Same WSL2 ext4 host and same 192-symbol x86-64/AArch64 fixture generator as function-corpus.md, with zword only, fresh stdio MCP, one analysis worker, CPU 0 affinity. Three paired rounds per ELF. Before and after binaries differ only by avoiding lookup hint writes when just one manifest is current.",
+  "variants": {
+    "before": {
+      "executable_sha256": "2463e47ba17aefeb385280894af105bea6bba5973786fa311bbc1dc9812cfbd4"
+    },
+    "after": {
+      "executable_sha256": "d4abda19ba4375a72e2459349ed0c613e504b7571e33e1f051915faec0f8dc54"
+    }
+  },
+  "fixtures": {
+    "x86_64": {
+      "input_sha256": "a2a519ac22ca52ce2f5ecc0653826a892539a856f88bf6574b1bd8544e5d2476",
+      "trials": [
+        {
+          "variant": "before",
+          "round": 1,
+          "wall_s": 3.913698452000972,
+          "warm_sample_count": 96,
+          "warm_median_ms": 4.680505,
+          "pinned_read_median_ms": 0.124133,
+          "retained_sha256": "6342721636760f63776fb3f69e52813be61f3c5dcb68ea8d0612040716684396",
+          "exact": 96,
+          "effect": 72
+        },
+        {
+          "variant": "after",
+          "round": 1,
+          "wall_s": 3.4117321190424263,
+          "warm_sample_count": 96,
+          "warm_median_ms": 0.36085849999999997,
+          "pinned_read_median_ms": 0.111907,
+          "retained_sha256": "6342721636760f63776fb3f69e52813be61f3c5dcb68ea8d0612040716684396",
+          "exact": 96,
+          "effect": 72
+        },
+        {
+          "variant": "after",
+          "round": 2,
+          "wall_s": 3.3424231429817155,
+          "warm_sample_count": 96,
+          "warm_median_ms": 0.360823,
+          "pinned_read_median_ms": 0.113428,
+          "retained_sha256": "6342721636760f63776fb3f69e52813be61f3c5dcb68ea8d0612040716684396",
+          "exact": 96,
+          "effect": 72
+        },
+        {
+          "variant": "before",
+          "round": 2,
+          "wall_s": 3.8642983050085604,
+          "warm_sample_count": 96,
+          "warm_median_ms": 4.779089,
+          "pinned_read_median_ms": 0.1327085,
+          "retained_sha256": "6342721636760f63776fb3f69e52813be61f3c5dcb68ea8d0612040716684396",
+          "exact": 96,
+          "effect": 72
+        },
+        {
+          "variant": "before",
+          "round": 3,
+          "wall_s": 3.8976869609905407,
+          "warm_sample_count": 96,
+          "warm_median_ms": 4.7561385000000005,
+          "pinned_read_median_ms": 0.13217299999999998,
+          "retained_sha256": "6342721636760f63776fb3f69e52813be61f3c5dcb68ea8d0612040716684396",
+          "exact": 96,
+          "effect": 72
+        },
+        {
+          "variant": "after",
+          "round": 3,
+          "wall_s": 3.36101969901938,
+          "warm_sample_count": 96,
+          "warm_median_ms": 0.350954,
+          "pinned_read_median_ms": 0.110423,
+          "retained_sha256": "6342721636760f63776fb3f69e52813be61f3c5dcb68ea8d0612040716684396",
+          "exact": 96,
+          "effect": 72
+        }
+      ]
+    },
+    "aarch64": {
+      "input_sha256": "d238b8b278948bde81a3dee5960c9b627833818afd75a9bd480d3c780f22f0cb",
+      "trials": [
+        {
+          "variant": "before",
+          "round": 1,
+          "wall_s": 3.979436927998904,
+          "warm_sample_count": 96,
+          "warm_median_ms": 5.381026,
+          "pinned_read_median_ms": 0.29428699999999997,
+          "retained_sha256": "080832625afbee1b3f55579bcc56e6b9fcacd419d7ebb3ae4e70c93aa51e91e9",
+          "exact": 96,
+          "effect": 59
+        },
+        {
+          "variant": "after",
+          "round": 1,
+          "wall_s": 3.6074578310362995,
+          "warm_sample_count": 96,
+          "warm_median_ms": 0.7629195,
+          "pinned_read_median_ms": 0.257461,
+          "retained_sha256": "080832625afbee1b3f55579bcc56e6b9fcacd419d7ebb3ae4e70c93aa51e91e9",
+          "exact": 96,
+          "effect": 59
+        },
+        {
+          "variant": "after",
+          "round": 2,
+          "wall_s": 3.660560626012739,
+          "warm_sample_count": 96,
+          "warm_median_ms": 0.8855535,
+          "pinned_read_median_ms": 0.3142705,
+          "retained_sha256": "080832625afbee1b3f55579bcc56e6b9fcacd419d7ebb3ae4e70c93aa51e91e9",
+          "exact": 96,
+          "effect": 59
+        },
+        {
+          "variant": "before",
+          "round": 2,
+          "wall_s": 4.71489958796883,
+          "warm_sample_count": 96,
+          "warm_median_ms": 7.15906,
+          "pinned_read_median_ms": 0.6884725,
+          "retained_sha256": "080832625afbee1b3f55579bcc56e6b9fcacd419d7ebb3ae4e70c93aa51e91e9",
+          "exact": 96,
+          "effect": 59
+        },
+        {
+          "variant": "before",
+          "round": 3,
+          "wall_s": 5.000429740000982,
+          "warm_sample_count": 96,
+          "warm_median_ms": 6.5147695,
+          "pinned_read_median_ms": 0.36309400000000003,
+          "retained_sha256": "080832625afbee1b3f55579bcc56e6b9fcacd419d7ebb3ae4e70c93aa51e91e9",
+          "exact": 96,
+          "effect": 59
+        },
+        {
+          "variant": "after",
+          "round": 3,
+          "wall_s": 4.034546871029306,
+          "warm_sample_count": 96,
+          "warm_median_ms": 1.145409,
+          "pinned_read_median_ms": 0.314171,
+          "retained_sha256": "080832625afbee1b3f55579bcc56e6b9fcacd419d7ebb3ae4e70c93aa51e91e9",
+          "exact": 96,
+          "effect": 59
+        }
+      ]
+    }
+  }
+}

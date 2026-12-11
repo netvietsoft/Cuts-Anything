@@ -1,0 +1,9 @@
+     239  0x180084d68  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x180056880, which ends the process on every path, assuming the named system imports it calls behave as documented
+     109  0x180056b9c  c_scope: named by the import ntdll.dll!__C_specific_handler, slot 0x18008d040 (observed metadata; its code is in that module and is not examined)
+      20  0x180084df0  c_scope cookie@after-scope-table: a cookie wrapper, by its code, in front of the import ntdll.dll!__C_specific_handler, slot 0x18008d040 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x180056880, which ends the process on every path, assuming the named system imports it calls behave as documented
+earlier reader  0x180056b9c      47  accepted as c_scope
+earlier reader  0x180056b9c      62  no record made (no continuation row)
+earlier reader  0x180084d68     239  refused: unsupported PE x64 language handler
+earlier reader  0x180084df0      10  accepted as c_scope
+earlier reader  0x180084df0      10  no record made (no continuation row)
+other rows      15  first 0x1800025a6  fragment: note, no continuation

@@ -1,0 +1,425 @@
+{
+ "tool": "retdec",
+ "base": "retdec",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "ask",
+ "cpu": "20",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "started": 1795625698.7336721,
+ "load_average_1m": 7.6552734375,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 1.498,
+   "result": {
+    "wall": 0.49,
+    "cpu": 0.45,
+    "rss": 94104,
+    "samples": [
+     {
+      "wall": 0.47,
+      "cpu": 0.43000000000000005,
+      "rss": 94256,
+      "exit": 1,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0x10a2bc-0x10a2bd",
+    "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.49,
+      "cpu": 0.45,
+      "rss": 93900,
+      "status": null
+     },
+     {
+      "wall": 0.5,
+      "cpu": 0.45999999999999996,
+      "rss": 94104,
+      "status": null
+     },
+     {
+      "wall": 0.47,
+      "cpu": 0.43000000000000005,
+      "rss": 94256,
+      "status": null
+     }
+    ],
+    "text_lines": null,
+    "text_bytes": null,
+    "text_head": null,
+    "text_ok": false
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 1.404,
+   "result": {
+    "wall": 0.46,
+    "cpu": 0.43,
+    "rss": 94132,
+    "samples": [
+     {
+      "wall": 0.43,
+      "cpu": 0.43,
+      "rss": 94184,
+      "exit": 1,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0x10a2bc-0x10a2bd",
+    "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+    "persisted": false,
+    "warm_cache_used": false,
+    "tool_process": true,
+    "via": "retdec-decompiler --select-ranges (no persisted extent, or the decode-only run gave no text)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.47,
+      "cpu": 0.43,
+      "rss": 93792,
+      "status": null
+     },
+     {
+      "wall": 0.46,
+      "cpu": 0.44,
+      "rss": 94132,
+      "status": null
+     },
+     {
+      "wall": 0.43,
+      "cpu": 0.43,
+      "rss": 94184,
+      "status": null
+     }
+    ],
+    "text_lines": null,
+    "text_bytes": null,
+    "text_head": null,
+    "text_ok": false
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 1.945,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "wall_driver": 0.6195898360019783
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 sh -c /tool/bin/retdec-fileinfo --json --verbose \"$1\" > \"$2\" sh /corpus/macho-arm64-BootabilityBrain /out/index/macho-arm64-Bootabil",
+       "bytes": 0,
+       "new": true
+      },
+      {
+       "argv": "timeout --kill-after=10 3600 /tool/bin/retdec-decompiler -s -o /out/index/macho-arm64-BootabilityBrain.tmp/macho-arm64-BootabilityBrain.c --select-ranges 0x18c0",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "processes": 0,
+     "mode": "warm",
+     "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 1.904,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "wall_driver": 0.6331245399924228
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 sh -c /tool/bin/retdec-fileinfo --json --verbose \"$1\" > \"$2\" sh /corpus/macho-arm64-BootabilityBrain /out/index/macho-arm64-Bootabil",
+       "bytes": 0,
+       "new": true
+      },
+      {
+       "argv": "timeout --kill-after=10 3600 /tool/bin/retdec-decompiler -s -o /out/index/macho-arm64-BootabilityBrain.tmp/macho-arm64-BootabilityBrain.c --select-ranges 0x18c0",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "processes": 0,
+     "mode": "warm",
+     "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 2.156,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "wall_driver": 0.7074194890010403
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 sh -c /tool/bin/retdec-fileinfo --json --verbose \"$1\" > \"$2\" sh /corpus/macho-arm64-BootabilityBrain /out/index/macho-arm64-Bootabil",
+       "bytes": 0,
+       "new": true
+      },
+      {
+       "argv": "timeout --kill-after=10 3600 /tool/bin/retdec-decompiler -s -o /out/index/macho-arm64-BootabilityBrain.tmp/macho-arm64-BootabilityBrain.c --select-ranges 0x18c0",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "processes": 0,
+     "mode": "warm",
+     "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 1.501,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": false,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "wall_driver": 0.5055512749968329
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 /tool/bin/retdec-decompiler -s -o /out/sel/s-5cn5v6cq/f.c --select-ranges 0x10a2bc-0x10a2bd /corpus/macho-arm64-BootabilityBrain",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "processes": 0,
+     "mode": "warm",
+     "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 2.065,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "wall_driver": 0.6744107330014231
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 sh -c /tool/bin/retdec-fileinfo --json --verbose \"$1\" > \"$2\" sh /corpus/macho-arm64-BootabilityBrain /out/index/macho-arm64-Bootabil",
+       "bytes": 0,
+       "new": true
+      },
+      {
+       "argv": "timeout --kill-after=10 3600 /tool/bin/retdec-decompiler -s -o /out/index/macho-arm64-BootabilityBrain.tmp/macho-arm64-BootabilityBrain.c --select-ranges 0x18c0",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "processes": 0,
+     "mode": "warm",
+     "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 1.943,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "wall_driver": 0.6350388540013228
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "timeout --kill-after=10 900 sh -c /tool/bin/retdec-fileinfo --json --verbose \"$1\" > \"$2\" sh /corpus/macho-arm64-BootabilityBrain /out/index/macho-arm64-Bootabil",
+       "bytes": 0,
+       "new": true
+      },
+      {
+       "argv": "timeout --kill-after=10 3600 /tool/bin/retdec-decompiler -s -o /out/index/macho-arm64-BootabilityBrain.tmp/macho-arm64-BootabilityBrain.c --select-ranges 0x18c0",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0,
+     "cpu": 0,
+     "rss": 0,
+     "processes": 0,
+     "mode": "warm",
+     "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)"
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "failed",
+   "error": "RuntimeError('RetDec produced no function list: [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)')",
+   "trace": "Traceback (most recent call last):\n  File \"/root/zword-bench/b12-rebase-msrun/src/benchmarks/replay/peer-compare/peers.py\", line 216, in step\n    value = fn()\n            ^^^^\n  File \"/root/zword-bench/b12-rebase-msrun/src/benchmarks/replay/mainstream-compare/runner.py\", line 440, in listing\n    rows = mod.list_functions(binary)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/zword-bench/b12-rebase-msrun/src/benchmarks/replay/mainstream-compare/adapters/retdec.py\", line 769, in list_functions\n    raise RuntimeError(f\"RetDec produced no function list: {err}\")\nRuntimeError: RetDec produced no function list: [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)\n",
+   "seconds": 0.709
+  }
+ },
+ "finished": 1795625713.8638806,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 15.2,
+ "unit_limit_s": 10800.0
+}

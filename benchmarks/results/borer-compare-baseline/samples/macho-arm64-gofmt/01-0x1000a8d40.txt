@@ -1,0 +1,149 @@
+binary: macho-arm64-gofmt
+function: 0x1000a8d40
+borer listing: {'address': '0x1000a8d40', 'size': 116, 'blocks': 6, 'instrs': 29, 'callers': 0, 'callees': 2, 'src': 'sym', 'name': 'os.(*SyscallError).Error'}
+zword: status=partial instructions=29 lines=121
+
+============================== zword ==============================
+function sub_1000a8d40() {
+    d0 = live_in(Register { root: "sp" });
+    d1 = live_in(Register { root: "x0" });
+    d2 = live_in(Register { root: "x1" });
+    d3 = live_in(Register { root: "x16" });
+    d4 = live_in(Register { root: "x2" });
+    d5 = live_in(Register { root: "x28" });
+    d6 = live_in(Register { root: "x29" });
+    d7 = live_in(Register { root: "x3" });
+    d8 = live_in(Register { root: "x30" });
+    d9 = live_in(Register { root: "x4" });
+    d10 = live_in(Register { root: "x5" });
+    d11 = live_in(Register { root: "x6" });
+    d12 = live_in(Nzcv);
+    d13 = live_in(Memory);
+    goto L_1000a8d40;
+L_1000a8d40:
+    d14 = d0;
+    d15 = d1;
+    d16 = d2;
+    d17 = d3;
+    d18 = d4;
+    d19 = d5;
+    d20 = d6;
+    d21 = d7;
+    d22 = d8;
+    d23 = d9;
+    d24 = d10;
+    d25 = d11;
+    d26 = d12;
+    d27 = d13;
+    while (true) {
+        d28 = load64(d27, wrap64(d19 + 16));
+        d29 = aarch64_sub_nzcv(64, Subtract, d14, d28);
+        if (!(aarch64_condition(9, d29))) break;
+        d30 = store64(d27, wrap64(d14 + 8), d15);
+        d31 = u64(u64(0x0) | d22);
+        call(0x10007bff0); /* Go calling convention unresolved */
+        d32 = unknown_value();
+        d33 = unknown_value();
+        d34 = unknown_value();
+        d35 = unknown_value();
+        d36 = unknown_value();
+        d37 = unknown_value();
+        d38 = unknown_value();
+        d39 = unknown_value();
+        d40 = unknown_value();
+        d41 = unknown_value();
+        d42 = unknown_value();
+        d43 = unknown_value();
+        d44 = unknown_value();
+        d45 = unknown_value();
+        d46 = load64(d45, wrap64(d32 + 8));
+        /* continue to 0x1000a8d40 */
+        d14 = d32;
+        d15 = d46;
+        d16 = d34;
+        d17 = d35;
+        d18 = d36;
+        d19 = d37;
+        d20 = d38;
+        d21 = d39;
+        d22 = d40;
+        d23 = d41;
+        d24 = d42;
+        d25 = d43;
+        d26 = d44;
+        d27 = d45;
+    }
+    goto L_1000a8d4c;
+L_1000a8d4c:
+    d47 = store64(d27, wrap64(d14 + -80), d22);
+    d48 = u64(wrap64(d14 + -80));
+    d49 = store64(d47, wrap64(d48 + -8), d20);
+    d50 = u64(d48 - u64(0x8));
+    d51 = store64(d49, wrap64(d48 + 88), d15);
+    d52 = load64(d51, wrap64(d15 + 16));
+    d53 = load64(d51, wrap64(d15 + 24));
+    d54 = load64(d51, wrap64(d52 + 24));
+    call(d54); /* Go calling convention unresolved */
+    d55 = unknown_value();
+    d56 = unknown_value();
+    d57 = unknown_value();
+    d58 = unknown_value();
+    d59 = unknown_value();
+    d60 = unknown_value();
+    d61 = unknown_value();
+    d62 = unknown_value();
+    d63 = unknown_value();
+    d64 = unknown_value();
+    d65 = unknown_value();
+    d66 = unknown_value();
+    d67 = unknown_value();
+    d68 = unknown_value();
+    d69 = load64(d68, wrap64(d55 + 88));
+    d70 = load64(d68, wrap64(d69 + 0));
+    d71 = load64(d68, wrap64(d69 + 8));
+    d72 = u64(u64(0x0) | u64(0x2));
+    d73 = u64(u64(0x0) | d56);
+    d74 = u64(u64(0x0) | d57);
+    d75 = u64(u64(0x0) | u64(0x0));
+    d76 = u64(u64(0x0) | d70);
+    d77 = u64(u64(0x0) | d71);
+    d78 = u64(0x100126000);
+    d79 = u64(d78 + u64(0x3d));
+    call(0x10005e510); /* inferred go_internal_arm64 ABI */ d80 = u64(0x1000a8d94); /* x30 link */
+    d81 = unknown_value();
+    d82 = unknown_value();
+    d83 = unknown_value();
+    d84 = unknown_value();
+    d85 = unknown_value();
+    d86 = unknown_value();
+    d87 = unknown_value();
+    d88 = unknown_value();
+    d89 = unknown_value();
+    d90 = unknown_value();
+    d91 = load64(d90, wrap64(d55 + -8));
+    d92 = load64(d90, wrap64(d55 + 0));
+    d93 = u64(wrap64(d55 + 80));
+    return_to_address(d92); /* x0 = d81 at return */ /* memory = d90 at return */
+}
+
+============================== borer ==============================
+// os.(*SyscallError).Error @ 0x1000a8d40: 29 instructions, 6 blocks
+// checked vs binary: statements as emitted, 6/6 blocks: 0 proved vs lift, 6 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t os.(*SyscallError).Error(void *a1)
+// source: os/error.go:54
+// note: &arg_8 escapes; locals from there up are reloaded after calls
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, arg_8, x1, x2, arg_0;
+
+var1 = a1;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  runtime_morestack_noctxt_abi0(var1, x1, x2, x30);
+  var1 = arg_8;
+}
+arg_8 = var1;
+var2 = ((uint64_t (*)(uint64_t, uint64_t))(*(uint64_t*)(*(uint64_t*)(var1 + 0x10) + 0x18)))(*(uint64_t*)(var1 + 0x18), *(uint64_t*)(*(uint64_t*)(var1 + 0x10) + 0x18));
+return runtime_concatstring3(0, *(uint64_t*)arg_8, *(uint64_t*)(arg_8 + 8), ": }\ngo. /**/.e0_0i0x0o0b\r\n<<>>&^+=-=*=/=%=&=|=^=&&||<-++--==!=<=>=:=if..>\n(\"\"))   ^ )\n +:\n @s  PB n=][]\n\\n\\r\\t\\x\\u\\U[  ]...", 2, var2, x1);
+# since=955a39dd
+# evidence: 4-f8b2ed33

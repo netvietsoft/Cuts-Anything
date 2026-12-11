@@ -1,0 +1,475 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795620615.8627672,
+ "load_average_1m": 11.3798828125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 48.327,
+   "result": {
+    "wall": 16.1,
+    "cpu": 16.57,
+    "rss": 406796,
+    "wall_outer": 16.162290836000466,
+    "runs": [
+     {
+      "wall": 17.4,
+      "wall_outer": 17.439734820000012,
+      "cpu": 16.66,
+      "rss": 406724,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8811,
+      "cpu": 0.8818
+     },
+     "load": {
+      "wall": 0.0911,
+      "cpu": 0.0911
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 14.0225,
+      "cpu": 14.4883
+     },
+     "decompile": {
+      "wall": 0.2647,
+      "cpu": 0.2676
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28"
+    ],
+    "status": "complete",
+    "persisted": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 16.1,
+      "cpu": 15.8,
+      "rss": 407200,
+      "status": "complete"
+     },
+     {
+      "wall": 14.71,
+      "cpu": 16.57,
+      "rss": 406796,
+      "status": "complete"
+     },
+     {
+      "wall": 17.4,
+      "cpu": 16.66,
+      "rss": 406724,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 88,
+    "text_bytes": 2213,
+    "text_head": "[redacted: third-party code listing, 66 lines, 1500 bytes, sha256 2f42e50d78d70f8b2df1d3a1b55f40a0c76db101d95e548eb8697ffe1a5d75c4; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 11.125,
+   "result": {
+    "wall": 1.73,
+    "cpu": 1.72,
+    "rss": 184180,
+    "wall_outer": 1.7740419729962014,
+    "runs": [
+     {
+      "wall": 1.72,
+      "wall_outer": 1.7740419729962014,
+      "cpu": 1.72,
+      "rss": 184336,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8917,
+      "cpu": 0.8896
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 0.175,
+      "cpu": 0.1688
+     },
+     "decompile": {
+      "wall": 0.2712,
+      "cpu": 0.2702
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/pe-x64-notepad.exe",
+     "0x140023e28",
+     "/out/state/pe-x64-notepad.exe"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+    "primed": false,
+    "live": {
+     "first_request": 0.2662689770004363,
+     "repeat_median": 0.0001444549998268485,
+     "requests": 5,
+     "server_side_median": 2.1000000000000002e-05,
+     "timing": "client round trip (request written to reply read)",
+     "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+    },
+    "disk": 7440661,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 1.97,
+      "cpu": 1.9,
+      "rss": 184180,
+      "status": "complete"
+     },
+     {
+      "wall": 1.73,
+      "cpu": 1.6600000000000001,
+      "rss": 183940,
+      "status": "complete"
+     },
+     {
+      "wall": 1.72,
+      "cpu": 1.72,
+      "rss": 184336,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 88,
+    "text_bytes": 2213,
+    "text_head": "[redacted: third-party code listing, 66 lines, 1500 bytes, sha256 2f42e50d78d70f8b2df1d3a1b55f40a0c76db101d95e548eb8697ffe1a5d75c4; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 3.793,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.43,
+     "cpu": 1.46,
+     "rss": 180504,
+     "wall_driver": 1.5193209389981348
+    },
+    "agent": {
+     "bytes_median": 224,
+     "bytes_reps": [
+      224,
+      224,
+      224
+     ],
+     "tokens_approx": 56,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-notepad.exe /out/state/pe-x64-notepad.exe name __chkstk",
+       "bytes": 224,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.43,
+     "cpu": 1.42,
+     "rss": 180516,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 4.877,
+   "result": {
+    "answer": [
+     "0x140006634"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140006634"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.59,
+     "cpu": 1.56,
+     "rss": 180548,
+     "wall_driver": 1.647524803003762
+    },
+    "agent": {
+     "bytes_median": 259,
+     "bytes_reps": [
+      258,
+      259,
+      259
+     ],
+     "tokens_approx": 65,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-notepad.exe /out/state/pe-x64-notepad.exe string RtlDisownModuleHeapAllocation",
+       "bytes": 258,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.52,
+     "cpu": 1.5,
+     "rss": 180512,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 4.808,
+   "result": {
+    "answer": [
+     "0x140023e28",
+     "sub_140023e28"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140023e28"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.56,
+     "cpu": 1.53,
+     "rss": 180540,
+     "wall_driver": 1.614915497993934
+    },
+    "agent": {
+     "bytes_median": 253,
+     "bytes_reps": [
+      252,
+      254,
+      253
+     ],
+     "tokens_approx": 63,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-notepad.exe /out/state/pe-x64-notepad.exe address 0x140023e2c",
+       "bytes": 252,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.62,
+     "cpu": 1.5799999999999998,
+     "rss": 180540,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 5.426,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 88,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.76,
+     "cpu": 1.7200000000000002,
+     "rss": 183976,
+     "wall_driver": 1.801421231997665
+    },
+    "agent": {
+     "bytes_median": 2564,
+     "bytes_reps": [
+      2564,
+      2563,
+      2564
+     ],
+     "tokens_approx": 641,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py decompile /corpus/pe-x64-notepad.exe 0x140023e28 /out/state/pe-x64-notepad.exe",
+       "bytes": 2564,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.76,
+     "cpu": 1.7200000000000002,
+     "rss": 183932,
+     "processes": 1,
+     "timed_out": false
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 4.641,
+   "result": {
+    "answer": [
+     "0x14000e048"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000e048"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.51,
+     "cpu": 1.5,
+     "rss": 180564,
+     "wall_driver": 1.5502660040001501
+    },
+    "agent": {
+     "bytes_median": 237,
+     "bytes_reps": [
+      237,
+      237,
+      235
+     ],
+     "tokens_approx": 59,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-notepad.exe /out/state/pe-x64-notepad.exe xrefs 0x140023e28",
+       "bytes": 237,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.5,
+     "cpu": 1.47,
+     "rss": 180564,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 4.626,
+   "result": {
+    "answer": [
+     "0x14000da7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000da7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.49,
+     "cpu": 1.49,
+     "rss": 180636,
+     "wall_driver": 1.5260534249973716
+    },
+    "agent": {
+     "bytes_median": 231,
+     "bytes_reps": [
+      230,
+      231,
+      231
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-notepad.exe /out/state/pe-x64-notepad.exe callers 0x140023e28",
+       "bytes": 230,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.52,
+     "cpu": 1.52,
+     "rss": 180636,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 1.522,
+   "result": {
+    "count": 523,
+    "distinct_addresses": 523,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795620705.01265,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 89.2,
+ "unit_limit_s": 10800.0
+}

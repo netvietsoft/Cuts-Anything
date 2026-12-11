@@ -1,0 +1,444 @@
+{
+ "meta": {
+  "cpu": "16",
+  "started_load_1m": 2.16552734375,
+  "what": "competitors",
+  "zword_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+  "zword_bin": "/root/zword-bench/b12-rebase-3a7c67b8/target/dist",
+  "started": "2026-11-26 03:42:03"
+ },
+ "data": {
+  "pe-x64-notepad.exe": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 0.6900000000000001,
+      "wall": 0.73,
+      "rss": 71272,
+      "functions": 344
+     },
+     {
+      "cpu": 0.61,
+      "wall": 0.65,
+      "rss": 73292,
+      "functions": 344
+     },
+     {
+      "cpu": 0.6000000000000001,
+      "wall": 0.63,
+      "rss": 73232,
+      "functions": 344
+     }
+    ],
+    "cpu": 0.61,
+    "wall": 0.65,
+    "rss": 73232,
+    "functions": 344
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 0.79,
+      "wall": 0.83,
+      "rss": 59356,
+      "functions": 341
+     },
+     {
+      "cpu": 0.75,
+      "wall": 0.78,
+      "rss": 59600,
+      "functions": 341
+     },
+     {
+      "cpu": 0.78,
+      "wall": 0.82,
+      "rss": 59040,
+      "functions": 341
+     }
+    ],
+    "cpu": 0.78,
+    "wall": 0.82,
+    "rss": 59356,
+    "functions": 341
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 9.75,
+      "wall": 8.85,
+      "rss": 205256,
+      "functions": 4095
+     },
+     {
+      "cpu": 9.469999999999999,
+      "wall": 9.86,
+      "rss": 205288,
+      "functions": 4095
+     },
+     {
+      "cpu": 9.72,
+      "wall": 10.14,
+      "rss": 205240,
+      "functions": 4095
+     }
+    ],
+    "cpu": 9.72,
+    "wall": 9.86,
+    "rss": 205256,
+    "functions": 4095
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 6.3,
+      "wall": 6.57,
+      "rss": 220748,
+      "functions": 4095
+     },
+     {
+      "cpu": 6.300000000000001,
+      "wall": 5.29,
+      "rss": 221128,
+      "functions": 4095
+     },
+     {
+      "cpu": 6.430000000000001,
+      "wall": 6.72,
+      "rss": 220768,
+      "functions": 4095
+     }
+    ],
+    "cpu": 6.300000000000001,
+    "wall": 6.57,
+    "rss": 220768,
+    "functions": 4095
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 22.08,
+      "wall": 21.75,
+      "rss": 523808,
+      "functions": 17320
+     },
+     {
+      "cpu": 21.95,
+      "wall": 22.89,
+      "rss": 523808,
+      "functions": 17320
+     },
+     {
+      "cpu": 22.21,
+      "wall": 21.85,
+      "rss": 523844,
+      "functions": 17320
+     }
+    ],
+    "cpu": 22.08,
+    "wall": 21.85,
+    "rss": 523808,
+    "functions": 17320
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 22.18,
+      "wall": 21.86,
+      "rss": 695916,
+      "functions": 17323
+     },
+     {
+      "cpu": 22.07,
+      "wall": 23.0,
+      "rss": 695616,
+      "functions": 17323
+     },
+     {
+      "cpu": 21.979999999999997,
+      "wall": 21.63,
+      "rss": 695564,
+      "functions": 17323
+     }
+    ],
+    "cpu": 22.07,
+    "wall": 21.86,
+    "rss": 695616,
+    "functions": 17323
+   }
+  },
+  "elf-x64-tar": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 1.05,
+      "wall": 1.1,
+      "rss": 69392,
+      "functions": 624
+     },
+     {
+      "cpu": 1.12,
+      "wall": 1.16,
+      "rss": 69132,
+      "functions": 624
+     },
+     {
+      "cpu": 1.04,
+      "wall": 1.09,
+      "rss": 69084,
+      "functions": 624
+     }
+    ],
+    "cpu": 1.05,
+    "wall": 1.1,
+    "rss": 69132,
+    "functions": 624
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 1.24,
+      "wall": 1.3,
+      "rss": 69944,
+      "functions": 620
+     },
+     {
+      "cpu": 1.21,
+      "wall": 1.27,
+      "rss": 70044,
+      "functions": 620
+     },
+     {
+      "cpu": 1.19,
+      "wall": 1.25,
+      "rss": 69928,
+      "functions": 620
+     }
+    ],
+    "cpu": 1.21,
+    "wall": 1.27,
+    "rss": 69944,
+    "functions": 620
+   }
+  },
+  "elf-x64-python3.12": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 17.19,
+      "wall": 16.62,
+      "rss": 330604,
+      "functions": 4319
+     },
+     {
+      "cpu": 17.04,
+      "wall": 17.77,
+      "rss": 330428,
+      "functions": 4319
+     },
+     {
+      "cpu": 17.32,
+      "wall": 16.75,
+      "rss": 330572,
+      "functions": 4319
+     }
+    ],
+    "cpu": 17.19,
+    "wall": 16.75,
+    "rss": 330572,
+    "functions": 4319
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 12.299999999999999,
+      "wall": 12.85,
+      "rss": 413960,
+      "functions": 4304
+     },
+     {
+      "cpu": 12.07,
+      "wall": 11.26,
+      "rss": 414116,
+      "functions": 4304
+     },
+     {
+      "cpu": 11.959999999999999,
+      "wall": 12.48,
+      "rss": 414072,
+      "functions": 4304
+     }
+    ],
+    "cpu": 12.07,
+    "wall": 12.48,
+    "rss": 414072,
+    "functions": 4304
+   }
+  },
+  "elf-a64-gofmt": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 5.97,
+      "wall": 6.23,
+      "rss": 166692,
+      "functions": 2935
+     },
+     {
+      "cpu": 5.85,
+      "wall": 4.81,
+      "rss": 166736,
+      "functions": 2935
+     },
+     {
+      "cpu": 5.91,
+      "wall": 6.17,
+      "rss": 166676,
+      "functions": 2935
+     }
+    ],
+    "cpu": 5.91,
+    "wall": 6.17,
+    "rss": 166692,
+    "functions": 2935
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 11.09,
+      "wall": 11.56,
+      "rss": 211780,
+      "functions": 3245
+     },
+     {
+      "cpu": 11.290000000000001,
+      "wall": 10.48,
+      "rss": 211880,
+      "functions": 3245
+     },
+     {
+      "cpu": 10.86,
+      "wall": 11.34,
+      "rss": 211912,
+      "functions": 3245
+     }
+    ],
+    "cpu": 11.09,
+    "wall": 11.34,
+    "rss": 211880,
+    "functions": 3245
+   }
+  },
+  "macho-arm64-BootabilityBrain": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 25.02,
+      "wall": 24.79,
+      "rss": 424252,
+      "functions": 13942
+     },
+     {
+      "cpu": 24.85,
+      "wall": 24.61,
+      "rss": 424504,
+      "functions": 13942
+     },
+     {
+      "cpu": 24.799999999999997,
+      "wall": 25.84,
+      "rss": 424528,
+      "functions": 13942
+     }
+    ],
+    "cpu": 24.85,
+    "wall": 24.79,
+    "rss": 424504,
+    "functions": 13942
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 28.0,
+      "wall": 27.88,
+      "rss": 653756,
+      "functions": 14968
+     },
+     {
+      "cpu": 28.01,
+      "wall": 27.91,
+      "rss": 653636,
+      "functions": 14968
+     },
+     {
+      "cpu": 27.68,
+      "wall": 27.55,
+      "rss": 675540,
+      "functions": 14968
+     }
+    ],
+    "cpu": 28.0,
+    "wall": 27.88,
+    "rss": 653756,
+    "functions": 14968
+   }
+  },
+  "macho-arm64-gofmt": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 7.220000000000001,
+      "wall": 7.58,
+      "rss": 183552,
+      "functions": 3298
+     },
+     {
+      "cpu": 7.3500000000000005,
+      "wall": 6.36,
+      "rss": 183724,
+      "functions": 3298
+     },
+     {
+      "cpu": 7.35,
+      "wall": 7.66,
+      "rss": 183736,
+      "functions": 3298
+     }
+    ],
+    "cpu": 7.35,
+    "wall": 7.58,
+    "rss": 183724,
+    "functions": 3298
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 9.33,
+      "wall": 9.73,
+      "rss": 211088,
+      "functions": 3365
+     },
+     {
+      "cpu": 9.39,
+      "wall": 9.8,
+      "rss": 210972,
+      "functions": 3365
+     },
+     {
+      "cpu": 9.450000000000001,
+      "wall": 9.85,
+      "rss": 211192,
+      "functions": 3365
+     }
+    ],
+    "cpu": 9.39,
+    "wall": 9.8,
+    "rss": 211088,
+    "functions": 3365
+   }
+  }
+ }
+}

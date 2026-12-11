@@ -1,0 +1,218 @@
+[
+ {
+  "label": "elf-x64-python3.12 callers cold (reference)",
+  "command": "zword callers /root/zword-bench/corpus/elf-x64-python3.12 PyErr_SetString",
+  "seconds": 0.28,
+  "peak_rss_mib": 36.8,
+  "reply_bytes": 3883,
+  "status": "partial"
+ },
+ {
+  "label": "elf-x64-python3.12 caller-args cold",
+  "command": "zword caller-args /root/zword-bench/corpus/elf-x64-python3.12 PyErr_SetString --arg 2",
+  "seconds": 0.47,
+  "peak_rss_mib": 36.7,
+  "reply_bytes": 4881,
+  "status": "partial"
+ },
+ {
+  "label": "elf-x64-python3.12 caller-args warm",
+  "command": "zword caller-args e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f PyErr_SetString --arg 2",
+  "seconds": 0.05,
+  "peak_rss_mib": 28.7,
+  "reply_bytes": 4696,
+  "status": "partial"
+ },
+ {
+  "label": "elf-x64-python3.12 caller-args warm limit 32",
+  "command": "zword caller-args e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f PyErr_SetString --arg 2 --limit 32 --offset 8",
+  "seconds": 0.89,
+  "peak_rss_mib": 31.1,
+  "reply_bytes": 14907,
+  "status": "partial"
+ },
+ {
+  "label": "elf-x64-python3.12 value-origin cold",
+  "command": "zword value-origin /root/zword-bench/corpus/elf-x64-python3.12 0x439b0d --what arg:2",
+  "seconds": 0.23,
+  "peak_rss_mib": 28.6,
+  "reply_bytes": 788,
+  "status": "not_found"
+ },
+ {
+  "label": "elf-x64-python3.12 value-origin warm",
+  "command": "zword value-origin e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x439b0d --what arg:2",
+  "seconds": 0.01,
+  "peak_rss_mib": 21.7,
+  "reply_bytes": 603,
+  "status": "not_found"
+ },
+ {
+  "label": "elf-x64-python3.12 value-origin full warm",
+  "command": "zword value-origin e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x439b0d --what arg:2 --detail full",
+  "seconds": 0.01,
+  "peak_rss_mib": 21.6,
+  "reply_bytes": 603,
+  "status": "not_found"
+ },
+ {
+  "label": "elf-x64-python3.12 value-uses param:1 warm",
+  "command": "zword value-uses e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x439ae8 --what param:1",
+  "seconds": 0.01,
+  "peak_rss_mib": 21.9,
+  "reply_bytes": 1298,
+  "status": "complete"
+ },
+ {
+  "label": "elf-x64-python3.12 value-origin return warm",
+  "command": "zword value-origin e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x439ae8 --what return",
+  "seconds": 0.01,
+  "peak_rss_mib": 21.5,
+  "reply_bytes": 1040,
+  "status": "complete"
+ },
+ {
+  "label": "pe-x64-shell32.dll callers cold (reference)",
+  "command": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance",
+  "seconds": 0.49,
+  "peak_rss_mib": 66.8,
+  "reply_bytes": 2980,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll caller-args cold",
+  "command": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1",
+  "seconds": 1.47,
+  "peak_rss_mib": 66.8,
+  "reply_bytes": 5493,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll caller-args warm",
+  "command": "zword caller-args c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 CoCreateInstance --arg 1",
+  "seconds": 0.19,
+  "peak_rss_mib": 45.0,
+  "reply_bytes": 5308,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll caller-args warm limit 32",
+  "command": "zword caller-args c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 CoCreateInstance --arg 1 --limit 32 --offset 8",
+  "seconds": 1.5,
+  "peak_rss_mib": 56.4,
+  "reply_bytes": 14628,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll value-origin cold",
+  "command": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1",
+  "seconds": 0.58,
+  "peak_rss_mib": 53.4,
+  "reply_bytes": 1538,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll value-origin warm",
+  "command": "zword value-origin c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x180051cbe --what arg:1",
+  "seconds": 0.1,
+  "peak_rss_mib": 28.8,
+  "reply_bytes": 1353,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll value-origin full warm",
+  "command": "zword value-origin c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x180051cbe --what arg:1 --detail full",
+  "seconds": 0.11,
+  "peak_rss_mib": 28.7,
+  "reply_bytes": 1990,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll value-uses param:1 warm",
+  "command": "zword value-uses c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x180051b40 --what param:1",
+  "seconds": 0.09,
+  "peak_rss_mib": 28.9,
+  "reply_bytes": 1706,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-shell32.dll value-origin return warm",
+  "command": "zword value-origin c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x180051b40 --what return",
+  "seconds": 0.1,
+  "peak_rss_mib": 28.8,
+  "reply_bytes": 3008,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-ntdll.dll callers cold (reference)",
+  "command": "zword callers /root/zword-bench/corpus/pe-x64-ntdll.dll RtlAllocateHeap",
+  "seconds": 0.15,
+  "peak_rss_mib": 25.1,
+  "reply_bytes": 3272,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-ntdll.dll caller-args cold",
+  "command": "zword caller-args /root/zword-bench/corpus/pe-x64-ntdll.dll RtlAllocateHeap --arg 3",
+  "seconds": 0.53,
+  "peak_rss_mib": 30.0,
+  "reply_bytes": 7604,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-ntdll.dll caller-args warm",
+  "command": "zword caller-args 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c RtlAllocateHeap --arg 3",
+  "seconds": 0.06,
+  "peak_rss_mib": 24.4,
+  "reply_bytes": 7421,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-ntdll.dll caller-args warm limit 32",
+  "command": "zword caller-args 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c RtlAllocateHeap --arg 3 --limit 32 --offset 8",
+  "seconds": 1.56,
+  "peak_rss_mib": 32.6,
+  "reply_bytes": 20709,
+  "status": "partial"
+ },
+ {
+  "label": "pe-x64-ntdll.dll value-origin cold",
+  "command": "zword value-origin /root/zword-bench/corpus/pe-x64-ntdll.dll 0x18000c7e4 --what arg:3",
+  "seconds": 0.18,
+  "peak_rss_mib": 28.8,
+  "reply_bytes": 2055,
+  "status": "complete"
+ },
+ {
+  "label": "pe-x64-ntdll.dll value-origin warm",
+  "command": "zword value-origin 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 0x18000c7e4 --what arg:3",
+  "seconds": 0.03,
+  "peak_rss_mib": 22.7,
+  "reply_bytes": 1872,
+  "status": "complete"
+ },
+ {
+  "label": "pe-x64-ntdll.dll value-origin full warm",
+  "command": "zword value-origin 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 0x18000c7e4 --what arg:3 --detail full",
+  "seconds": 0.04,
+  "peak_rss_mib": 22.6,
+  "reply_bytes": 2683,
+  "status": "complete"
+ },
+ {
+  "label": "pe-x64-ntdll.dll value-uses param:1 warm",
+  "command": "zword value-uses 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 0x18000c420 --what param:1",
+  "seconds": 0.03,
+  "peak_rss_mib": 22.9,
+  "reply_bytes": 2522,
+  "status": "complete"
+ },
+ {
+  "label": "pe-x64-ntdll.dll value-origin return warm",
+  "command": "zword value-origin 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 0x18000c420 --what return",
+  "seconds": 0.07,
+  "peak_rss_mib": 22.6,
+  "reply_bytes": 1896,
+  "status": "complete"
+ }
+]

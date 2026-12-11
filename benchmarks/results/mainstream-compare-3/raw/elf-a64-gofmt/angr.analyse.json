@@ -1,0 +1,165 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "elf-a64-gofmt",
+ "phase": "analyse",
+ "cpu": "30",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795620292.3393035,
+ "load_average_1m": 11.77001953125,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 1.329,
+   "result": {
+    "status": "supported",
+    "detail": "ELF AARCH64; 3477 code functions; CFGFast 186 s CPU (contended); Go ABI args not recovered"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 415.007,
+   "result": {
+    "wall": 138.69,
+    "cpu": 139.23999999999998,
+    "rss": 597900,
+    "wall_outer": 141.08915254900057,
+    "runs": [
+     {
+      "wall": 139.76,
+      "wall_outer": 141.08915254900057,
+      "cpu": 139.26000000000002,
+      "rss": 602672,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.9238,
+      "cpu": 0.8948
+     },
+     "load": {
+      "wall": 0.0211,
+      "cpu": 0.0205
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 136.3235,
+      "cpu": 134.6083
+     },
+     "pickle": {
+      "wall": 2.5625,
+      "cpu": 2.4825
+     }
+    },
+    "command": [
+     "angr_driver",
+     "analyse",
+     "/corpus/elf-a64-gofmt",
+     "/out/state/elf-a64-gofmt"
+    ],
+    "functions": 3477,
+    "functions_total": 4553,
+    "kinds": {
+     "code": 3477,
+     "alignment": 1046,
+     "simprocedure": 30
+    },
+    "xrefs": 33765,
+    "arch": "AARCH64",
+    "loader": "ELF",
+    "disk": 34564002,
+    "persisted": true,
+    "decompiled": false,
+    "status": "complete",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 136.43,
+      "cpu": 135.85999999999999,
+      "rss": 591044,
+      "status": "complete"
+     },
+     {
+      "wall": 138.69,
+      "cpu": 139.23999999999998,
+      "rss": 597900,
+      "status": "complete"
+     },
+     {
+      "wall": 139.76,
+      "cpu": 139.26000000000002,
+      "rss": 602672,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 912.485,
+   "result": {
+    "wall": 912.33,
+    "cpu": 912.45,
+    "rss": 1344452,
+    "wall_outer": 927.4311476399962,
+    "runs": [
+     {
+      "wall": 912.33,
+      "wall_outer": 927.4311476399962,
+      "cpu": 912.45,
+      "rss": 1344452,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8595,
+      "cpu": 0.8483
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 1.3162,
+      "cpu": 1.2993
+     },
+     "save_error": null
+    },
+    "command": [
+     "angr_driver",
+     "sweep",
+     "/corpus/elf-a64-gofmt",
+     "/out/state/elf-a64-gofmt",
+     "900.0",
+     "60.0"
+    ],
+    "functions": 3477,
+    "counts": {
+     "complete": 2540,
+     "failed": 0,
+     "timeout": 0,
+     "not_reached": 937
+    },
+    "decompiled": 2540,
+    "error_kinds": {},
+    "budget_s": 900.0,
+    "func_timeout_s": 60.0,
+    "budget_hit": true,
+    "sweep_wall": 918.13,
+    "disk": 42537497,
+    "status": "partial",
+    "texts_seen": 2540,
+    "texts_with_pseudocode": 2540
+   }
+  }
+ },
+ "finished": 1795621621.1616142,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1328.9,
+ "unit_limit_s": 14400.0
+}

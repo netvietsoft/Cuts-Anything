@@ -1,0 +1,151 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "analyse",
+ "cpu": "20",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795623272.5955606,
+ "load_average_1m": 9.0595703125,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 328.167,
+   "result": {
+    "wall": 328.11,
+    "wall_outer": 332.7687100780022,
+    "cpu": 325.37,
+    "rss": 805364,
+    "rss_sum": 929836,
+    "ready_s": 327.4500760969968,
+    "init_s": 4.459546487996704,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 328.11,
+      "wall_outer": 332.7687100780022,
+      "init_s": 4.459546487996704,
+      "ready_s": 327.4500760969968,
+      "answer_s": null,
+      "cpu": 325.37,
+      "rss": 805364,
+      "rss_sum": 929836,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 14228,
+    "functions_listed": 14228,
+    "disk": 90719299,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "macho-arm64-BootabilityBrain",
+     "project_path": "/macho-arm64-BootabilityBrain",
+     "executable_path": "/corpus/macho-arm64-BootabilityBrain",
+     "executable_format": "Mac OS X Mach-O",
+     "language_id": "AARCH64:LE:64:AppleSilicon",
+     "compiler_spec": "default",
+     "processor": "AARCH64",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "00000000",
+     "min_address": "00000000",
+     "max_address": "005d47ff",
+     "memory_size": 6113280,
+     "function_count": 14228,
+     "external_function_count": 766,
+     "entry_points": [
+      "0011a840",
+      "0009cb7c",
+      "001dcee8",
+      "002d1ef8",
+      "00097b28",
+      "003c9678",
+      "000d14c4",
+      "002a19c8",
+      "0002e670",
+      "0041a990",
+      "002d63b8",
+      "003c9248",
+      "0005b6f4",
+      "00151e20",
+      "00152408",
+      "001b7f08",
+      "003e1f90",
+      "003e1fc0",
+      "003e1fd0",
+      "00142c4c",
+      "002d2118",
+      "002d01a0",
+      "002d65d0",
+      "002d6d50",
+      "0019dc94",
+      "00420c70",
+      "00420c68",
+      "001e19cc",
+      "000bf604",
+      "002d12b0",
+      "001ddbac",
+      "0029d3b4"
+     ],
+     "md5": "5cd209f01511fe3459900673dccccc20",
+     "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058"
+    },
+    "not_ready_retries_at_default": 10,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 328.11,
+      "cpu": 325.37,
+      "rss": 805364,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 893.195,
+   "result": {
+    "wall_outer": 908.9813745039937,
+    "exit": 0,
+    "wall": 893.14,
+    "cpu": 102.16999999999999,
+    "rss": 536424,
+    "rss_sum": 1044592,
+    "processes_seen": 3366,
+    "gnu_time": {
+     "wall": 893.14,
+     "cpu": 102.16999999999999,
+     "rss": 536424
+    },
+    "functions": 14228,
+    "decompiled": 3356,
+    "failed": 0,
+    "budget_stopped": true,
+    "errors": {},
+    "mean_call_s": 0.26785740366831823,
+    "texts_seen": 3356,
+    "texts_with_pseudocode": 3356
+   }
+  }
+ },
+ "finished": 1795624493.9589627,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1221.4,
+ "unit_limit_s": 14400.0
+}

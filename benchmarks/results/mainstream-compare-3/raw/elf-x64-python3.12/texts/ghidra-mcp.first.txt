@@ -1,0 +1,40 @@
+
+long * FUN_00510fb1(long *param_1)
+
+{
+  long lVar1;
+  long *plVar2;
+  long unaff_RBX;
+  long unaff_R12;
+  
+  lVar1 = *param_1;
+  *(undefined8 *)(unaff_R12 + 0xa8) = 0;
+  *(undefined8 *)(unaff_R12 + 0xb0) = 0;
+  if ((-1 < (int)lVar1) && (lVar1 = lVar1 + -1, *param_1 = lVar1, lVar1 == 0)) {
+    _Py_Dealloc();
+  }
+  lVar1 = *(long *)(*(long *)(unaff_RBX + 0x20) + 8);
+  plVar2 = (long *)(**(code **)(lVar1 + 0x130))(lVar1,0);
+  if (plVar2 != (long *)0x0) {
+    lVar1 = PyThread_allocate_lock();
+    *(undefined1 *)(plVar2 + 4) = 0;
+    plVar2[2] = lVar1;
+    plVar2[3] = 0;
+    if (lVar1 != 0) {
+      lVar1 = PyWeakref_NewRef(plVar2,0);
+      if (lVar1 != 0) {
+        *(long *)(unaff_R12 + 0xb0) = lVar1;
+        *(code **)(unaff_R12 + 0xa8) = FUN_006f8790;
+        return plVar2;
+      }
+      plVar2 = (long *)FUN_00510fe5();
+      return plVar2;
+    }
+    if ((-1 < (int)*plVar2) && (lVar1 = *plVar2 + -1, *plVar2 = lVar1, lVar1 == 0)) {
+      _Py_Dealloc(plVar2);
+    }
+    PyErr_SetString(PyExc_RuntimeError,"can\'t allocate lock");
+  }
+  return (long *)0x0;
+}
+

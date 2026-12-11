@@ -1,0 +1,11 @@
+/target
+/.cuts
+*.log
+*.log.*
+logs/
+__pycache__/
+*.py[cod]
+/benchmarks/**/bin/
+/benchmarks/**/obj/
+/release/
+/scripts-local/

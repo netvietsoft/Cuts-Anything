@@ -1,0 +1,75 @@
+binary: elf-x64-tar
+function: 0x45bf0
+borer listing: {'address': '0x45bf0', 'size': 145, 'blocks': 13, 'instrs': 48, 'callers': 4, 'callees': 2, 'src': 'sym', 'name': 'argp_state_help'}
+zword: status=complete instructions=48 lines=31
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 4 calls with inferred arguments; saves of rbp, r12, rbx not shown
+// name: argp_state_help
+void sub_45bf0(uint64_t rdi, uint64_t rsi, uint64_t rdx) {
+    uint32_t v2;
+    uint64_t v1 = (uint64_t)(uint32_t)rdx;
+    if (rdi == 0) {
+        if (rsi == 0) return;
+        sub_44670(0, 0, rsi, v1, *(uint64_t*)(*(uint64_t*)0x67fe8));
+        v2 = (uint32_t)v1;
+        if ((v2 & 0x100) != 0) {
+            exit((uint64_t)*(uint32_t*)0x6ade0);
+            __trap();
+        }
+        if ((v2 & 0x200) == 0) return;
+        exit(0);
+        __trap();
+    }
+    uint8_t v3 = (uint8_t)*(uint32_t*)(rdi + 0x1c);
+    if ((uint8_t)(v3 & 2) != 0 || rsi == 0) return;
+    v1 = (uint64_t)((uint8_t)(v3 & 0x40) != 0 ? (uint32_t)((rdx & 0xffffffffffffff00) | (uint64_t)(uint8_t)((uint8_t)rdx | 0x80)) : (uint32_t)rdx);
+    sub_44670(*(uint64_t*)rdi, rdi, rsi, v1, *(uint64_t*)(rdi + 0x40));
+    if ((uint8_t)(*(uint8_t*)(rdi + 0x1c) & 0x20) != 0) return;
+    v2 = (uint32_t)v1;
+    if ((v2 & 0x100) != 0) {
+        exit((uint64_t)*(uint32_t*)0x6ade0);
+        __trap();
+    }
+    if ((v2 & 0x200) == 0) return;
+    exit(0);
+    __trap();
+}
+
+============================== borer ==============================
+// argp_state_help @ 0x45bf0: 48 instructions, 13 blocks
+// checked vs binary: statements as emitted, 13/13 blocks: 13 proved vs lift; unchecked: C spelling, later text passes
+// signature: void argp_state_help(void *a1, uint64_t a2, uint64_t a3)
+// layout a1: 0x0 u64, 0x40 u64
+#define nullptr ((void *)0)
+extern char* program_invocation_short_name;
+extern void exit(int status);
+extern void sub_44670(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1;
+uint32_t argp_err_exit_status; // @ 0x6ade0
+
+if (a1 == nullptr) {
+  if (a2 == 0) {
+    return;
+  }
+  sub_44670(0, 0, a2, a3, *(uint64_t*)program_invocation_short_name);
+  var1 = a3 & 0xffffffff;
+} else {
+  if ((*(uint32_t*)(a1 + 0x1c) & 2) != 0 || a2 == 0) {
+    return;
+  }
+  var1 = ((*(uint32_t*)(a1 + 0x1c) & 0x40) != 0 ? (a3 & ~0xff) | (a3 & 0xff) | 0x80 : a3);
+  sub_44670(a1->field_0x0, a1, a2, var1, a1->field_0x40);
+  if ((*(uint8_t*)(a1 + 0x1c) & 0x20) != 0) {
+    return;
+  }
+}
+if ((var1 & 0x100) != 0) {
+  exit(argp_err_exit_status);
+}
+if ((var1 & 0x200) == 0) {
+  return;
+}
+exit(0);
+# since=fa491114
+# evidence: g-4dba3537

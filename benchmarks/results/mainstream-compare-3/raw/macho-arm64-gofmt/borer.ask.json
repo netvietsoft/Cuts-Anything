@@ -1,0 +1,506 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "macho-arm64-gofmt",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795637827.9681284,
+ "load_average_1m": 3.306640625,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.861,
+   "result": {
+    "wall": 0.27,
+    "cpu": 0.25,
+    "rss": 70800,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.25,
+      "cpu": 0.23,
+      "rss": 70800,
+      "ok": true
+     }
+    ],
+    "route": "borer decompile <path> <addr> full (empty state)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.27,
+      "cpu": 0.25,
+      "rss": 68900,
+      "status": null
+     },
+     {
+      "wall": 0.28,
+      "cpu": 0.26,
+      "rss": 71444,
+      "status": null
+     },
+     {
+      "wall": 0.25,
+      "cpu": 0.23,
+      "rss": 70800,
+      "status": null
+     }
+    ],
+    "text_lines": 40,
+    "text_bytes": 1815,
+    "text_head": "// flag.UnquoteUsage @ 0x1000b9020: 71 instructions, 16 blocks\n// checked vs binary: statements as emitted, 16/16 blocks: 0 proved vs lift, 16 tested x3 states; unchecked: C spelling, later text passes\n// warn: goto * 1x: an indirect jump whose targets were not recovered; undeclared x28, x30: read but declared nowhere\n// signature: uint64_t flag_UnquoteUsage(void *a1)\n// source: flag/flag.go:568\n// effects: reads g64_10023dd60\n// hands back x1: a caller reads it after the call\nextern uint64_t runtime_concatstring3(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);\nextern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);\nuint64_t var1, var2, var3, i, local_20, local_10, arg_8, x1, x2, x8, arg_0;\n\nvar1 = a1;\nwhile (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {\n  arg_8 = var1;\n  runtime_morestack_noctxt_abi0(var1, x1, x2, x30);\n  var1 = arg_8;\n}\nvar2 = *(uint64_t*)(var1 + 0x10);\nvar3 = *(uint64_t*)(var1 + 0x18);\nfor (i = 0; (int64_t)i < (int64_t)var3; i += 1) {\n  if (*(uint8_t*)(var2 + i) == 96) {\n    x1 = i + 1;\n    for (x8 = i + 1; (int64_t)x8 < (int64_t)var3; x8 += 1) {\n      if (*(uint8_t*)(var2 + x8) == 96) {\n        local_20 = x8 - i - 1;\n        local_10 = var2 + (x1 & ((int64_t)-(x8 - i - 1) >> 0x3f));\n        runtime_concatstring3(0, var2, i, var2 + (x1 & ((int64_t)-(x8 - i - 1) >> 0x3f)), x8 - i - 1, var2 + ((x8 + 1) & ((int64_t)-(var3 - x8 - 1) >> 0x3f)), var3 - x8 - 1);\n        x1 = local_20;\n        return local_10;\n      }\n",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 1.909,
+   "result": {
+    "wall": 0.28,
+    "cpu": 0.26,
+    "rss": 72416,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.28,
+      "cpu": 0.26,
+      "rss": 72536,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0006283560069277883,
+     "cpu": 0.00041844520000000054,
+     "rss": 74420,
+     "repeats": 5
+    },
+    "route": "borer decompile on the indexed state",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.29,
+      "cpu": 0.27,
+      "rss": 72416,
+      "status": null
+     },
+     {
+      "wall": 0.28,
+      "cpu": 0.26,
+      "rss": 71624,
+      "status": null
+     },
+     {
+      "wall": 0.28,
+      "cpu": 0.26,
+      "rss": 72536,
+      "status": null
+     }
+    ],
+    "text_lines": 40,
+    "text_bytes": 1815,
+    "text_head": "// flag.UnquoteUsage @ 0x1000b9020: 71 instructions, 16 blocks\n// checked vs binary: statements as emitted, 16/16 blocks: 0 proved vs lift, 16 tested x3 states; unchecked: C spelling, later text passes\n// warn: goto * 1x: an indirect jump whose targets were not recovered; undeclared x28, x30: read but declared nowhere\n// signature: uint64_t flag_UnquoteUsage(void *a1)\n// source: flag/flag.go:568\n// effects: reads g64_10023dd60\n// hands back x1: a caller reads it after the call\nextern uint64_t runtime_concatstring3(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);\nextern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);\nuint64_t var1, var2, var3, i, local_20, local_10, arg_8, x1, x2, x8, arg_0;\n\nvar1 = a1;\nwhile (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {\n  arg_8 = var1;\n  runtime_morestack_noctxt_abi0(var1, x1, x2, x30);\n  var1 = arg_8;\n}\nvar2 = *(uint64_t*)(var1 + 0x10);\nvar3 = *(uint64_t*)(var1 + 0x18);\nfor (i = 0; (int64_t)i < (int64_t)var3; i += 1) {\n  if (*(uint8_t*)(var2 + i) == 96) {\n    x1 = i + 1;\n    for (x8 = i + 1; (int64_t)x8 < (int64_t)var3; x8 += 1) {\n      if (*(uint8_t*)(var2 + x8) == 96) {\n        local_20 = x8 - i - 1;\n        local_10 = var2 + (x1 & ((int64_t)-(x8 - i - 1) >> 0x3f));\n        runtime_concatstring3(0, var2, i, var2 + (x1 & ((int64_t)-(x8 - i - 1) >> 0x3f)), x8 - i - 1, var2 + ((x8 + 1) & ((int64_t)-(var3 - x8 - 1) >> 0x3f)), var3 - x8 - 1);\n        x1 = local_20;\n        return local_10;\n      }\n",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 1.257,
+   "result": {
+    "answer": [
+     "0x10005a780"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10005a780"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.18,
+     "cpu": 0.17,
+     "rss": 64520,
+     "wall_driver": 0.42100398799811956,
+     "cold": {
+      "wall": 0.18,
+      "cpu": 0.17,
+      "rss": 65852
+     }
+    },
+    "agent": {
+     "bytes_median": 185,
+     "bytes_reps": [
+      185,
+      185,
+      185
+     ],
+     "tokens_approx": 46,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer functions /corpus/macho-arm64-gofmt runtime.minitSignalMask",
+       "bytes": 185,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.21,
+     "cpu": 0.19,
+     "rss": 64520,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.18,
+      "cpu": 0.17,
+      "rss": 65852
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 3.547,
+   "result": {
+    "answer": [
+     "0x100001c80",
+     "0x10000be20",
+     "0x10000d590",
+     "0x1000a0ff0",
+     "0x1000ad740",
+     "0x1000b0060",
+     "0x1000b00e0",
+     "0x1000b06a0",
+     "0x1000b0810",
+     "0x1000b22c0",
+     "0x1000d8d40",
+     "0x1000d8f50",
+     "0x1000dbb70",
+     "0x1000df090",
+     "0x1000eda00",
+     "0x1000feab0",
+     "0x1000febb0",
+     "0x1001214c0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x100001c80",
+     "0x10000be20",
+     "0x10000d590",
+     "0x1000a0ff0",
+     "0x1000ad740",
+     "0x1000b0060",
+     "0x1000b00e0",
+     "0x1000b06a0",
+     "0x1000b0810",
+     "0x1000b22c0",
+     "0x1000d8d40",
+     "0x1000d8f50",
+     "0x1000dbb70",
+     "0x1000df090",
+     "0x1000eda00",
+     "0x1000feab0",
+     "0x1000febb0",
+     "0x1001214c0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.2,
+     "cpu": 0.19,
+     "rss": 65996,
+     "wall_driver": 0.44278493999445345,
+     "cold": {
+      "wall": 0.2,
+      "cpu": 0.19,
+      "rss": 67512
+     }
+    },
+    "agent": {
+     "bytes_median": 1858,
+     "bytes_reps": [
+      1858,
+      1858,
+      1858
+     ],
+     "tokens_approx": 464,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer findstr /corpus/macho-arm64-gofmt allowmultiple",
+       "bytes": 1858,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.2,
+     "cpu": 0.19,
+     "rss": 65996,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.21,
+      "cpu": 0.2,
+      "rss": 65660
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 1.233,
+   "result": {
+    "answer": "0x1000b9020",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b9020"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.19,
+     "cpu": 0.17,
+     "rss": 65008,
+     "wall_driver": 0.41812511200259905,
+     "cold": {
+      "wall": 0.19,
+      "cpu": 0.18000000000000002,
+      "rss": 67784
+     }
+    },
+    "agent": {
+     "bytes_median": 134,
+     "bytes_reps": [
+      134,
+      134,
+      134
+     ],
+     "tokens_approx": 34,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer addr /corpus/macho-arm64-gofmt 0x1000b9024",
+       "bytes": 134,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.19,
+     "cpu": 0.17,
+     "rss": 66056,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.2,
+      "cpu": 0.2,
+      "rss": 67824
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.849,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 40,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.27,
+     "cpu": 0.25,
+     "rss": 71616,
+     "wall_driver": 0.28606616899196524
+    },
+    "agent": {
+     "bytes_median": 2157,
+     "bytes_reps": [
+      2157,
+      2157,
+      2157
+     ],
+     "tokens_approx": 539,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer decompile /corpus/macho-arm64-gofmt 0x1000b9020 full 0 1000000",
+       "bytes": 2157,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.27,
+     "cpu": 0.25,
+     "rss": 71616,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 1.376,
+   "result": {
+    "answer": [
+     "0x1000b92ac",
+     "0x1000ba8c0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b92ac",
+     "0x1000ba8c0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.2,
+     "cpu": 0.18000000000000002,
+     "rss": 65852,
+     "wall_driver": 0.4537160929903621,
+     "cold": {
+      "wall": 0.2,
+      "cpu": 0.18000000000000002,
+      "rss": 67140
+     }
+    },
+    "agent": {
+     "bytes_median": 320,
+     "bytes_reps": [
+      320,
+      320,
+      320
+     ],
+     "tokens_approx": 80,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer xrefs /corpus/macho-arm64-gofmt 0x1000b9020",
+       "bytes": 320,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.24,
+     "cpu": 0.22,
+     "rss": 65852,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.19,
+      "cpu": 0.17,
+      "rss": 68096
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 1.29,
+   "result": {
+    "answer": [
+     "0x1000ba830"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000ba830"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.21,
+     "cpu": 0.19,
+     "rss": 64360,
+     "wall_driver": 0.4258125479973387,
+     "cold": {
+      "wall": 0.19,
+      "cpu": 0.18000000000000002,
+      "rss": 61912
+     }
+    },
+    "agent": {
+     "bytes_median": 337,
+     "bytes_reps": [
+      337,
+      337,
+      337
+     ],
+     "tokens_approx": 84,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer callgraph /corpus/macho-arm64-gofmt 0x1000b9020 callers",
+       "bytes": 337,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.19,
+     "cpu": 0.18,
+     "rss": 64888,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.19,
+      "cpu": 0.18000000000000002,
+      "rss": 65280
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 2.234,
+   "result": {
+    "count": 3185,
+    "distinct_addresses": 3185,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637842.5268247,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 14.6,
+ "unit_limit_s": 10800.0
+}

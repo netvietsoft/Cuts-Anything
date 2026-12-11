@@ -1,0 +1,6 @@
+     732  0x14003e75d  c_scope import ntoskrnl.exe!__C_specific_handler
+     390  0x140057848  gs_cookie_check cookie@data
+     288  0x1400578d4  c_scope cookie@after-scope-table import ntoskrnl.exe!__C_specific_handler
+earlier reader  0x14003e75d     732  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x140057848     390  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1400578d4     288  refused: unsupported or malformed PE x64 exception owner

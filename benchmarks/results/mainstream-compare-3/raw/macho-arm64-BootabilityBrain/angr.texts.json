@@ -1,0 +1,13 @@
+{
+ "tool": "angr",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "texts",
+ "steps": {
+  "text_sample": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  }
+ },
+ "unsupported": true,
+ "unit_seconds": 0
+}

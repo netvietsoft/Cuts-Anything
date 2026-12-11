@@ -1,0 +1,102 @@
+binary: elf-x64-tar
+function: 0x2d810
+borer listing: {'address': '0x2d810', 'blocks': 27, 'callees': 3, 'callers': 2, 'instrs': 74, 'name': 'sub_2d810', 'size': 312, 'src': '-'}
+zword: status=complete instructions=74 lines=39
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 4 calls with inferred arguments; saves of rbp, rbx not shown
+uint64_t sub_2d810(uint64_t rdi) {
+    uint64_t v3;
+    uint64_t v1 = *(uint64_t*)0x6b920;
+    if (v1 == 0) return 1;
+    while (true) {
+        uint64_t v2 = *(uint64_t*)(v1 + 0x10);
+        if (*(uint8_t*)v2 == 0) {
+            sub_26760((uint64_t)*(uint32_t*)(v1 + 0x28));
+            *(uint64_t*)0x6b920 = 0;
+            *(uint64_t*)0x6b918 = 0;
+            return 1;
+        }
+        v3 = sub_23a40(rdi, 0, v2);
+        if (*(uint8_t*)0x6b9e0 != 0) {
+            if (*(uint64_t*)0x6b920 == v3) {
+                *(uint8_t*)0x6b9e0 = 0;
+                if (v3 != 0) break;
+            }
+        } else if (v3 != 0) {
+            break;
+        }
+        if (*(uint8_t*)0x6b9e1 == 0 || *(uint64_t*)(*(uint64_t*)0x6b920 + 0x30) == 0) return 0;
+        sub_2d630();
+        v1 = *(uint64_t*)0x6b920;
+        if (*(uint64_t*)(v1 + 0x30) != 0) return 0;
+    }
+    uint64_t v4 = *(uint64_t*)(v3 + 0x30);
+    if (*(uint8_t*)(rdi + *(uint64_t*)(v3 + 0x18)) == 0x2f) {
+        if (*(uint32_t*)0x6b8c8 == 0 || v4 == 0) *(uint64_t*)(v3 + 0x30) = v4 + 1;
+    } else {
+        *(uint64_t*)(v3 + 0x30) = v4 + 1;
+    }
+    *(uint64_t*)(rsp - 0x20) = v3;
+    sub_26760((uint64_t)*(uint32_t*)(v3 + 0x28));
+    uint64_t v5 = *(uint64_t*)(rsp - 0x20);
+    if (*(uint64_t*)0x6ba38 != 0) return (v5 & 0xffffffffffffff00) | (uint64_t)(uint8_t)(*(uint64_t*)(v5 + 0x30) == *(uint64_t*)0x6ba38);
+    return (v5 & 0xffffffffffffff00) | (uint64_t)(uint8_t)(*(uint64_t*)(v5 + 0x30) != 0);
+}
+
+============================== borer ==============================
+// sub_2d810 @ 0x2d810: 74 instructions, 27 blocks
+// checked vs binary: statements as emitted, 25/27 blocks: 21 proved vs lift, 4 tested x3 states, 2 unknown; unchecked: 2 not in text, C spelling, later text passes
+// signature: uint32_t sub_2d810(uint8_t *a1)
+// effects: writes g8_6b9e0, g64_6b920; reads g32_6b8c8, g64_6b918, g64_6ba38, g8_6b9e1; 2 other stores
+// layout g64_6b920: 0x10 u64, 0x28 u32, 0x30 u64
+// layout var1: 0x18 u64, 0x28 u32, 0x30 u64
+extern uint64_t sub_23a40(uint64_t, uint64_t);
+extern void sub_26760(uint64_t);
+extern void sub_2d630(void);
+uint64_t var1, var2, var3, local_18;
+uint32_t g32_6b8c8; // @ 0x6b8c8
+uint64_t g64_6b918; // @ 0x6b918
+uint64_t g64_6b920; // @ 0x6b920
+uint8_t g8_6b9e0; // @ 0x6b9e0
+uint8_t g8_6b9e1; // @ 0x6b9e1
+uint64_t g64_6ba38; // @ 0x6ba38
+
+if (g64_6b920 == 0) {
+  return 1;
+}
+while (*(uint8_t*)g64_6b920->field_0x10 != 0) {
+  var1 = sub_23a40(a1, 0);
+  if (g8_6b9e0 == 0) {
+    if (var1 == 0) goto L_2d845;
+  } else {
+    if (g64_6b920 != var1) goto L_2d845;
+    g8_6b9e0 = 0;
+    if (var1 == 0) goto L_2d845;
+  }
+  var2 = var1->field_0x18;
+  var3 = var1->field_0x30;
+  if (!(*(uint8_t*)(a1 + var2) == 47) || (g32_6b8c8 == 0 || var3 == 0)) {
+    var1->field_0x30 = var3 + 1;
+    var3 += 1;
+  }
+  local_18 = var1;
+  sub_26760(var1->field_0x28);
+  if (g64_6ba38 != 0) {
+    return (local_18 & ~0xff) | *(uint64_t*)(local_18 + 0x30) == g64_6ba38;
+  }
+  return (local_18 & ~0xff) | *(uint64_t*)(local_18 + 0x30) != 0;
+  L_2d845:
+  if (!g8_6b9e1 || g64_6b920->field_0x30 == 0) {
+    return 0;
+  }
+  sub_2d630();
+  if (g64_6b920->field_0x30 != 0) {
+    return 0;
+  }
+}
+sub_26760(g64_6b920->field_0x28);
+g64_6b920 = g64_6b918 = 0;
+return 1;
+# since=ad7c7900
+# evidence: 6-11f2d181

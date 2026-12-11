@@ -1,0 +1,40 @@
+binary: elf-x64-python3.12
+function: 0x608380
+borer listing: {'address': '0x608380', 'size': 95, 'blocks': 8, 'instrs': 25, 'callers': 4, 'callees': 3, 'src': 'sym', 'name': 'PyGILState_Check'}
+zword: status=complete instructions=27 lines=9
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 2 calls with inferred arguments; saves of rbp, rbx not shown
+uint64_t sub_608380() {
+    if (*(uint32_t*)0xb36dc0 == 0) return 1;
+    if ((uint32_t)PyThread_tss_is_created(0xb369c8) == 0) return 1;
+    uint64_t v1 = *(uint64_t*)(fs_base - 8);
+    if (v1 == 0) return 0;
+    uint64_t v2 = PyThread_tss_get(0xb369c8);
+    return (uint64_t)(v1 == v2);
+}
+
+============================== borer ==============================
+// PyGILState_Check @ 0x608380: 25 instructions, 8 blocks
+// checked vs binary: statements as emitted, 7/8 blocks: 6 proved vs lift, 1 tested x3 states, 1 unknown; unchecked: 1 fs/gs access, C spelling, later text passes
+// warn: goto * 2x: an indirect jump whose targets were not recovered; undeclared g64_b369c8: read but declared nowhere
+// signature: uint32_t PyGILState_Check()
+// effects: reads g32_b36dc0, g64_b369c8
+#define fs (*(uint64_t __seg_fs *)0)
+extern uint64_t PyThread_tss_get(uint64_t);
+extern uint64_t PyThread_tss_is_created(uint64_t);
+uint64_t var2, var3;
+uint32_t var1;
+uint32_t g32_b36dc0; // @ 0xb36dc0
+
+if (g32_b36dc0 == 0) goto *0x4b2989;
+var1 = PyThread_tss_is_created(&g64_b369c8);
+if (var1 == 0) goto *0x4b2989;
+if (*(uint64_t*)(fs - 8) == 0) {
+  return 0;
+}
+var2 = *(uint64_t*)(fs - 8);
+var3 = PyThread_tss_get(&g64_b369c8);
+return var2 == var3;
+# since=833f753d
+# evidence: 2-08719f86

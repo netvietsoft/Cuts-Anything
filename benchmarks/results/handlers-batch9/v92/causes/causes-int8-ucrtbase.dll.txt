@@ -1,0 +1,318 @@
+statuses: {"Complete": 4860, "Partial": 1334}
+
+## partial functions carrying each diagnostic
+    843  source IR coverage is partial
+    357  N unknown values are read
+    336  instruction is not modeled; its results are unknown
+     80  block continuation is unresolved
+     15  an edge leaves the recovered blocks
+     12  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+    793  source IR coverage is partial
+    107  instruction is not modeled; its results are unknown
+    105  N unknown values are read
+     33  block continuation is unresolved
+      9  an edge leaves the recovered blocks
+      8  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+   1002  vmovaps
+    876  vmovsd
+    649  vmulsd
+    447  vaddsd
+    340  vfmadd213sd
+    294  vsubsd
+    251  vmovss
+    235  vxorpd
+    202  vcomisd
+    188  vmovq
+    171  vdivsd
+    135  vmulss
+    122  vxorps
+    116  vaddss
+     91  vfmadd231sd
+     85  pcmpeqb
+     83  vmovd
+     82  vzeroupper
+     78  vmovdqa
+     78  vpxor
+     74  vcomiss
+     72  vpmovmskb
+     69  pcmpeqw
+     64  vsubss
+     63  vmovapd
+     60  cvtdq2pd
+     58  vfnmadd231sd
+     47  vpcmpeqw
+     45  vucomisd
+     43  vcvtsi2sd
+     41  vdivss
+     40  stmxcsr
+     37  vfnmadd213sd
+     34  vmovdqu
+     30  vfmsub213sd
+     30  vmovntdq
+     28  vcvtsd2ss
+     28  vfmadd213ss
+     27  vcvtss2sd
+     25  cvtdq2ps
+     25  ldmxcsr
+     25  vcvttsd2si
+     25  vpcmpeqb
+     24  mulpd
+     22  vandpd
+     21  vucomiss
+     19  vmovups
+     17  vpand
+     16  cvtpd2ps
+     16  cvtps2pd
+     16  vfmsub213ss
+     15  bts
+     13  roundsd
+     13  roundss
+     13  vfmadd231ss
+     12  pcmpistri
+     10  vcvtdq2pd
+     10  vcvtsi2ss
+     10  vfmsub231sd
+      9  cvttpd2dq
+      9  vpor
+      8  vfnmadd213ss
+      7  addpd
+      7  vandps
+      7  vblendvpd
+      7  vpshufd
+      6  vfnmadd231ss
+      5  vpsrlq
+      4  fld
+      4  fstp
+      4  subps
+      4  vcvtdq2ps
+      4  vcvttpd2dq
+      4  vcvttss2si
+      4  vfmadd132sd
+      4  vfnmadd132sd
+      4  vpaddq
+      4  vpcmpeqq
+      4  vpsubd
+      4  vsqrtsd
+
+## partial functions with an unmodeled mnemonic
+    100  vmovaps
+     84  vmulsd
+     82  vmovsd
+     80  vsubsd
+     72  vaddsd
+     69  vxorpd
+     61  vcomisd
+     61  vpxor
+     61  vzeroupper
+     60  vmovq
+     58  vdivsd
+     57  vfmadd213sd
+     57  vpmovmskb
+     54  vxorps
+     49  pcmpeqw
+     45  pcmpeqb
+     43  vpcmpeqw
+     38  cvtdq2pd
+     38  vfmadd231sd
+     35  vmovss
+     33  stmxcsr
+     32  vmovd
+     31  vcvtsi2sd
+     27  vaddss
+     25  vmulss
+     23  vfnmadd231sd
+     23  vmovapd
+     23  vpcmpeqb
+     21  vcvttsd2si
+     21  vdivss
+     21  vucomisd
+     20  vsubss
+     19  vcvtsd2ss
+     18  ldmxcsr
+     18  vcvtss2sd
+     16  vandpd
+     16  vcomiss
+     15  bts
+     14  cvtdq2ps
+     13  roundsd
+     13  vfnmadd213sd
+     12  cvtpd2ps
+     12  cvtps2pd
+     12  vfmadd213ss
+     11  roundss
+     10  vfmsub213sd
+     10  vfmsub231sd
+     10  vmovdqa
+      9  cvttpd2dq
+      8  vfmadd231ss
+      8  vfmsub213ss
+      8  vucomiss
+      7  mulpd
+      7  vandps
+      7  vcvtdq2pd
+      6  vfnmadd231ss
+      6  vmovdqu
+      5  vblendvpd
+      5  vcvtsi2ss
+      5  vpand
+      5  vpor
+      4  pcmpistri
+      4  subps
+      4  vcvttpd2dq
+      4  vfnmadd213ss
+      4  vpaddq
+      4  vpsubd
+      4  vsqrtsd
+      4  vsqrtss
+      3  addpd
+      3  cvtpd2dq
+      3  fnclex
+      3  vcmpltsd
+      3  vcvttss2si
+      3  vfmadd132sd
+      3  vfnmadd132sd
+      3  vmovups
+      3  vpcmpeqq
+      3  vpmovsxdq
+      3  vpsllq
+
+## partial functions whose only cause is one unmodeled mnemonic
+     17  stmxcsr
+     15  cvtdq2pd
+     13  roundsd
+      9  roundss
+      6  cvtdq2ps
+      3  bts
+      3  cvtpd2ps
+      3  ldmxcsr
+      3  vmovaps
+      2  vfmadd213sd
+      1  cvtps2pd
+      1  mulpd
+      1  vfmadd213ss
+      1  vxorpd
+
+## lifter reasons of unmodeled instructions
+   6967  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+    857  Windows exception metadata: unsupported PE x64 language handler
+     15  callee preserves: 0x1800ed3a0 rcx rdx r8 r9
+     15  callee writes: 0x1800ed3a0 flags
+     13  unresolved indirect branch at 0x1800f51cb
+     12  Windows exception metadata: unsupported or malformed PE x64 exception owner
+     12  callee writes: 0x180036b14 flags
+     11  callee preserves: 0x180036b14 rcx rdx r8
+      9  unresolved indirect call at 0x18000fc85
+      8  unresolved indirect branch at 0x1800714f5
+      8  unresolved indirect call at 0x18000fbcc
+      7  interrupt or exception at 0x180016141
+      7  tail jump: jump at 0x18000fceb to 0x1800f1e3c, a function start the image declares
+      6  tail jump: jump at 0x180017423 to 0x1800f201c, a function start the image declares
+      6  unresolved indirect branch at 0x1800f1e80
+      5  interrupt or exception at 0x180014db5
+      5  unresolved indirect branch at 0x1800f32a8
+      4  callee writes: 0x1800ae920 rdx rcx flags r9 r8
+      4  interrupt or exception at 0x180011c09
+      4  interrupt or exception at 0x180011de5
+      4  unresolved indirect call at 0x180011d6b
+      4  unresolved indirect call at 0x180011d80
+      4  unresolved indirect call at 0x180011da1
+      4  unresolved indirect call at 0x180011e7a
+      4  unresolved indirect call at 0x180020977
+      3  callee preserves: 0x18005e3b0 rdx r8 r9 r10 r11; 0x18006f750 r8 r9 r10 r11
+      3  callee writes: 0x18002c420 flags
+      3  callee writes: 0x18005e3b0 flags; 0x18006f750 rcx flags
+      3  tail jump: jump at 0x18001582a to 0x1800f1ef8, a function start the image declares
+      3  unresolved indirect branch at 0x180040651
+      2  callee preserves: 0x180001e34 r8
+
+## continuation diagnostics by mnemonic
+     96  block continuation is unresolved: jmp
+     18  an edge leaves the recovered blocks: jmp
+     15  an edge leaves the recovered blocks: <none>
+
+## used unknown values: variable after the cause's mnemonic
+    235  rdx after call
+    200  flags after vcomisd
+     76  xmm0 after pcmpeqb
+     74  flags after vcomiss
+     74  r9 after call
+     63  r8 after call
+     55  rax after vpmovmskb
+     54  xmm0 after pcmpeqw
+     45  flags after vucomisd
+     26  r10 after call
+     26  xmm2 after vmovsd
+     21  flags after vucomiss
+     17  rcx after vpmovmskb
+     15  r11 after call
+     12  xmm3 after vmovsd
+     12  xmm6 after vmovaps
+     11  xmm1 after pcmpeqw
+      9  xmm1 after cvtdq2pd
+      8  flags after pcmpistri
+      8  xmm1 after vmovss
+      7  xmm1 after pcmpeqb
+      7  xmm2 after cvtdq2pd
+      6  xmm0 after cvttpd2dq
+      6  xmm6 after vmulsd
+      5  r8 after vcvttsd2si
+      5  rcx after pcmpistri
+      5  xmm1 after call
+      5  xmm1 after vaddsd
+      5  xmm2 after call
+      5  xmm2 after vdivsd
+      4  rax after vcvttsd2si
+      4  rcx after call
+      4  xmm0 after cvtps2pd
+      4  xmm2 after vmovaps
+      4  xmm3 after vmovaps
+      4  xmm4 after subps
+      4  xmm4 after vmovsd
+      3  rcx after vcvttsd2si
+      3  xmm0 after cvtdq2ps
+      3  xmm0 after vmovaps
+      3  xmm0 after vmovdqu
+      3  xmm2 after roundss
+      3  xmm2 after vmovss
+      3  xmm2 after vpand
+      3  xmm4 after cvtpd2dq
+      3  xmm6 after vmulss
+      2  flags after bt
+      2  rax after fnstsw
+      2  rax after xgetbv
+      2  rdx after vcvttss2si
+      2  rdx after xgetbv
+      2  xmm0 after vmovq
+      2  xmm0 after vmulsd
+      2  xmm0 after vmulss
+      2  xmm0 after vpsrldq
+      2  xmm1 after cvtps2pd
+      2  xmm1 after mulpd
+      2  xmm1 after vmovaps
+      2  xmm1 after vpaddq
+      2  xmm1 after vsubsd
+
+## functions whose only diagnostic is unknown reads, by unknown
+     48  r9 after call  e.g. 0x1800190dc 0x180020780 0x1800207f3 0x180020939
+     37  rdx after call  e.g. 0x1800190dc 0x18001a411 0x18001a426 0x18001a58f
+     25  r8 after call  e.g. 0x180036b30 0x18003b110 0x18003b19c 0x18003b4c1
+     12  r10 after call  e.g. 0x180020780 0x1800207f3 0x180020939 0x1800209df
+     11  r11 after call  e.g. 0x180013d74 0x18001426f 0x180014277 0x1800142f3
+      5  xmm2 after call  e.g. 0x1800555b0 0x1800a17c0 0x1800cd2d0 0x1800cdf00
+      2  rcx after call  e.g. 0x18003320c 0x1800dc7b0
+      2  xmm1 after call  e.g. 0x1800cd2d0 0x1800cdf00
+      2  xmm3 after call  e.g. 0x1800a17c0 0x1800cdf00
+
+## examples
+N unknown values are read: 0x180004a00 0x18000b610 0x18000c5c0 0x18000df50 0x18000e4c0 0x180012050
+an edge leaves the recovered blocks: 0x18000e248 0x18000ebaf 0x18002ea30 0x18002ea60 0x180031690 0x18007d9a0
+block continuation is unresolved: 0x180005490 0x18000df50 0x18000e388 0x18000e4c0 0x18000e977 0x18000eed0
+indirect jump may continue outside its inferred destinations: 0x18000fa00 0x18000fa37 0x180011890 0x180011909 0x180011c91 0x180011c99
+instruction is not modeled; its results are unknown: 0x180004a00 0x18000b610 0x18000c5c0 0x180012050 0x180015930 0x180015ab0
+source IR coverage is partial: 0x18000122c 0x1800012a0 0x180001304 0x180001558 0x180001968 0x180001bac

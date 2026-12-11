@@ -1,0 +1,71 @@
+before: 6352 functions; result status {'complete': 5275, 'partial': 1077}; graph status {'partial': 1326, 'complete': 5026}
+after: 6352 functions; result status {'complete': 5884, 'partial': 468}; graph status {'partial': 746, 'complete': 5606}
+
+before: 787 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+     759  Windows exception metadata: unsupported PE x64 language handler
+      28  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+     243  Windows exception metadata: unsupported PE x64 language handler
+       6  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+after: 135 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     131  Windows exception continuation entry state is unmodeled
+       1  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: language handler at 0x180165bd0 is not identified (it transfers to 0x1801657b0, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x180165ce0 is not identified (the routine exceeds the path exploration budget); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x180166470 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x1801664c0 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: ...whose only graph warning is that one
+      55  Windows exception continuation entry state is unmodeled
+
+result status, before -> after
+    5275  complete -> complete
+     609  partial -> complete
+     468  partial -> partial
+control (no exception metadata read): 6352 functions; result status {'complete': 6008, 'partial': 344}; graph status {'partial': 636, 'complete': 5716}
+
+result status, control -> after
+    5884  complete -> complete
+     344  partial -> partial
+     124  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+     119  Windows exception continuation entry state is unmodeled
+       1  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: language handler at 0x180165bd0 is not identified (it transfers to 0x1801657b0, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x180165ce0 is not identified (the routine exceeds the path exploration budget); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x180166470 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x1801664c0 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: functions with exception evidence, by kind
+     534  gs_cookie_check
+     244  c_scope
+
+after: functions with exception evidence, by handler
+     534  gs_cookie_check handler 0x18012b74c
+     193  c_scope handler 0x180124b00
+      51  c_scope handler 0x180161820
+
+after: functions whose handler is not identified
+       1  Windows exception metadata: language handler at 0x180165bd0 is not identified (it transfers to 0x1801657b0, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x180165ce0 is not identified (the routine exceeds the path exploration budget); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x180166470 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x1801664c0 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: continuations
+     190  detached blocks decoded
+     166  in-owner continuation addresses
+     131  functions with an in-owner continuation
+     130  ...of those functions, detached traversal complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+     178  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      77  complete

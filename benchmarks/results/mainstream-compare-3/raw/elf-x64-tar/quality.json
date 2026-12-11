@@ -1,0 +1,97 @@
+{
+ "binary": "elf-x64-tar",
+ "sample": "gate m4 sample",
+ "n": 200,
+ "rules": "Metric 4 for every tool alike: the borer-compare mechanical quality proxy (m4_quality.py)\nwith ONE parser and ONE fallback-marker list for every tool's text, so zword, Borer and\neach peer are scored by the same rules.\n\n- output: at least one code line after comments, `//` and `#` lines are dropped.\n- structured: a control keyword (if/while/for/switch/do), no `goto`, no raw fallback.\n- fallback markers (union of every dialect's): zword `unknown_effects`,\n  `unknown_continuation`, `unsupported*`, `opaque*`; Borer `/* asm`, `__asm`,\n  `halt_baddata`; inline assembly (`asm(`, `__asm__`), univdreams `@asm`/`@raw`,\n  Ghidra `halt_baddata`/`halt_unimplemented`, Ghidrust `/* unimplemented: <insn> */`\n  (an instruction it did not lift; added by the fairness review).\n- lines per instruction: code lines divided by Borer's instruction count for that entry\n  (the batch-3 inventory), one denominator for every tool.\n- named call targets / call arguments: borer-compare's c_calls() parser, with the\n  binary's own symbol names as `known` when the caller passes them (as the gate's metric 4\n  does: an import spelled `__errno_location` is then a named target for every tool alike).\n",
+ "known_symbols": 244,
+ "tools": {
+  "zword": {
+   "n": 200,
+   "with_output": 200,
+   "share_output": 1.0,
+   "share_structured": 0.675,
+   "share_goto_free": 0.84,
+   "median_lines_per_instr": 0.5802216748768473,
+   "share_named_calls": 0.8435754189944135,
+   "share_call_args": 0.9162011173184358,
+   "functions_with_calls": 179
+  },
+  "borer": {
+   "n": 200,
+   "with_output": 200,
+   "share_output": 1.0,
+   "share_structured": 0.53,
+   "share_goto_free": 0.7,
+   "median_lines_per_instr": 0.5617378048780488,
+   "share_named_calls": 0.8379888268156425,
+   "share_call_args": 0.9050279329608939,
+   "functions_with_calls": 179
+  },
+  "radare2": {
+   "n": 200,
+   "with_output": 199,
+   "share_output": 0.995,
+   "share_structured": 0.33,
+   "share_goto_free": 0.385,
+   "median_lines_per_instr": 0.9470588235294117,
+   "share_named_calls": 0.8888888888888888,
+   "share_call_args": 0.9523809523809523,
+   "functions_with_calls": 189
+  },
+  "rizin": {
+   "n": 200,
+   "with_output": 200,
+   "share_output": 1.0,
+   "share_structured": 0.385,
+   "share_goto_free": 0.45,
+   "median_lines_per_instr": 0.6931151241534989,
+   "share_named_calls": 0.8864864864864865,
+   "share_call_args": 0.9621621621621622,
+   "functions_with_calls": 185
+  },
+  "ghidra-mcp": {
+   "n": 200,
+   "with_output": 200,
+   "share_output": 1.0,
+   "share_structured": 0.455,
+   "share_goto_free": 0.605,
+   "median_lines_per_instr": 0.627386567834681,
+   "share_named_calls": 0.8617021276595744,
+   "share_call_args": 0.9042553191489362,
+   "functions_with_calls": 188
+  },
+  "angr": {
+   "n": 200,
+   "with_output": 187,
+   "share_output": 0.935,
+   "share_structured": 0.52,
+   "share_goto_free": 0.62,
+   "median_lines_per_instr": 0.7777777777777778,
+   "share_named_calls": 0.8502994011976048,
+   "share_call_args": 0.9640718562874252,
+   "functions_with_calls": 167
+  },
+  "retdec": {
+   "n": 200,
+   "with_output": 165,
+   "share_output": 0.825,
+   "share_structured": 0.27,
+   "share_goto_free": 0.48,
+   "median_lines_per_instr": 0.803921568627451,
+   "share_named_calls": 0.8741258741258742,
+   "share_call_args": 0.8881118881118881,
+   "functions_with_calls": 143
+  },
+  "radare2-pdd": {
+   "n": 200,
+   "with_output": 200,
+   "share_output": 1.0,
+   "share_structured": 0.155,
+   "share_goto_free": 0.24,
+   "median_lines_per_instr": 1.0,
+   "share_named_calls": 0.8830409356725146,
+   "share_call_args": 0.9122807017543859,
+   "functions_with_calls": 171
+  }
+ }
+}

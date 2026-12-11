@@ -1,0 +1,494 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "elf-x64-tar",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795620614.8538806,
+ "load_average_1m": 11.3798828125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 130.189,
+   "result": {
+    "wall": 43.79,
+    "cpu": 44.06,
+    "rss": 323048,
+    "wall_outer": 44.329822329003946,
+    "runs": [
+     {
+      "wall": 43.79,
+      "wall_outer": 44.329822329003946,
+      "cpu": 44.06,
+      "rss": 323204,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.9039,
+      "cpu": 0.884
+     },
+     "elf_pie_base": 0,
+     "load": {
+      "wall": 0.0878,
+      "cpu": 0.0873
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 41.4805,
+      "cpu": 41.2429
+     },
+     "decompile": {
+      "wall": 0.9264,
+      "cpu": 0.9051
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810"
+    ],
+    "status": "complete",
+    "persisted": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 41.96,
+      "cpu": 43.050000000000004,
+      "rss": 322792,
+      "status": "complete"
+     },
+     {
+      "wall": 44.37,
+      "cpu": 44.27,
+      "rss": 323048,
+      "status": "complete"
+     },
+     {
+      "wall": 43.79,
+      "cpu": 44.06,
+      "rss": 323204,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 69,
+    "text_bytes": 1738,
+    "text_head": "typedef struct st_2d810_0 {\n    char padding_0[1];\n    char field_1;\n    char padding_2[14];\n    struct st_2d810_1 *field_10;\n    unsigned long long field_18;\n    char padding_20[8];\n    unsigned int field_28;\n    char padding_2c[4];\n    struct st_2d810_0 *field_30;\n} st_2d810_0;\n\ntypedef struct st_2d810_1 {\n    struct st_2d810_0 *field_0;\n} st_2d810_1;\n\nextern st_2d810_0 *g_6b8c8;\nextern unsigned long long g_6b918;\nextern st_2d810_0 *g_6b920;\nextern st_2d810_0 *g_6b9e0;\nextern st_2d810_0 *g_6b9e1;\nextern st_2d810_0 *g_6ba38;\n\nst_2d810_0 * sub_2d810(char *a0)\n{\n    st_2d810_0 *v3;  // rax\n    unsigned long long v4;  // rbx\n    st_2d810_0 *v5;  // rax\n    st_2d810_0 *v0;  // [bp-0x20]\n    unsigned long long v1;  // [bp-0x10]\n\n    v3 = g_6b920;\n    if (!g_6b920)\n        return 1;\n    v1 = v4;\n    while (1)\n    {\n        if (!(char)v3->field_10->field_0)\n        {\n            sub_26760(v3->field_28);\n            g_6b920 = 0;\n            g_6b918 = 0;\n            return 1;\n        }\n        v5 = sub_23a40(a0, 0);\n        if ((char)g_6b9e0)\n        {\n            if (g_6b920 == v5 && !(*(char *)&g_6b9e0 = 0, !v5))\n                goto LABEL_2d8a0;\n        }\n        else\n        {\n            if (v5)\n            {\nLABEL_2d8a0:\n                if (a0[v5->field_18] != 47 || !(int)g_6b8c8 || !v5->field_30)\n                {\n                    v5->field_30 = &v5->field_30->field_1;\n                    break;\n                }\n            }\n        }\n        if (!(char)g_6b9e1 || !g_6b92",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 16.526,
+   "result": {
+    "wall": 2.71,
+    "cpu": 2.6799999999999997,
+    "rss": 297300,
+    "wall_outer": 2.738100360002136,
+    "runs": [
+     {
+      "wall": 2.71,
+      "wall_outer": 2.738100360002136,
+      "cpu": 2.62,
+      "rss": 297260,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.9383,
+      "cpu": 0.9363
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 0.9643,
+      "cpu": 0.9561
+     },
+     "decompile": {
+      "wall": 0.2576,
+      "cpu": 0.2464
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/elf-x64-tar",
+     "0x2d810",
+     "/out/state/elf-x64-tar"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+    "primed": false,
+    "live": {
+     "first_request": 0.28364805100136437,
+     "repeat_median": 0.0001537315001769457,
+     "requests": 5,
+     "server_side_median": 3.6e-05,
+     "timing": "client round trip (request written to reply read)",
+     "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+    },
+    "disk": 18559648,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 2.69,
+      "cpu": 2.6799999999999997,
+      "rss": 297368,
+      "status": "complete"
+     },
+     {
+      "wall": 2.74,
+      "cpu": 2.69,
+      "rss": 297300,
+      "status": "complete"
+     },
+     {
+      "wall": 2.71,
+      "cpu": 2.62,
+      "rss": 297260,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 69,
+    "text_bytes": 1738,
+    "text_head": "typedef struct st_2d810_0 {\n    char padding_0[1];\n    char field_1;\n    char padding_2[14];\n    struct st_2d810_1 *field_10;\n    unsigned long long field_18;\n    char padding_20[8];\n    unsigned int field_28;\n    char padding_2c[4];\n    struct st_2d810_0 *field_30;\n} st_2d810_0;\n\ntypedef struct st_2d810_1 {\n    struct st_2d810_0 *field_0;\n} st_2d810_1;\n\nextern st_2d810_0 *g_6b8c8;\nextern unsigned long long g_6b918;\nextern st_2d810_0 *g_6b920;\nextern st_2d810_0 *g_6b9e0;\nextern st_2d810_0 *g_6b9e1;\nextern st_2d810_0 *g_6ba38;\n\nst_2d810_0 * sub_2d810(char *a0)\n{\n    st_2d810_0 *v3;  // rax\n    unsigned long long v4;  // rbx\n    st_2d810_0 *v5;  // rax\n    st_2d810_0 *v0;  // [bp-0x20]\n    unsigned long long v1;  // [bp-0x10]\n\n    v3 = g_6b920;\n    if (!g_6b920)\n        return 1;\n    v1 = v4;\n    while (1)\n    {\n        if (!(char)v3->field_10->field_0)\n        {\n            sub_26760(v3->field_28);\n            g_6b920 = 0;\n            g_6b918 = 0;\n            return 1;\n        }\n        v5 = sub_23a40(a0, 0);\n        if ((char)g_6b9e0)\n        {\n            if (g_6b920 == v5 && !(*(char *)&g_6b9e0 = 0, !v5))\n                goto LABEL_2d8a0;\n        }\n        else\n        {\n            if (v5)\n            {\nLABEL_2d8a0:\n                if (a0[v5->field_18] != 47 || !(int)g_6b8c8 || !v5->field_30)\n                {\n                    v5->field_30 = &v5->field_30->field_1;\n                    break;\n                }\n            }\n        }\n        if (!(char)g_6b9e1 || !g_6b92",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 7.82,
+   "result": {
+    "answer": [
+     "0x460a0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x460a0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.53,
+     "cpu": 2.47,
+     "rss": 297260,
+     "wall_driver": 2.5676193549952586
+    },
+    "agent": {
+     "bytes_median": 232,
+     "bytes_reps": [
+      232,
+      232,
+      232
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-tar /out/state/elf-x64-tar name argp_parse",
+       "bytes": 232,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.68,
+     "cpu": 2.56,
+     "rss": 297260,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 6.731,
+   "result": {
+    "answer": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.37,
+     "cpu": 2.35,
+     "rss": 297348,
+     "wall_driver": 2.4325687759992434
+    },
+    "agent": {
+     "bytes_median": 265,
+     "bytes_reps": [
+      265,
+      265,
+      266
+     ],
+     "tokens_approx": 66,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-tar /out/state/elf-x64-tar string A lone zero block at %s",
+       "bytes": 265,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.51,
+     "cpu": 2.5,
+     "rss": 297296,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 7.41,
+   "result": {
+    "answer": [
+     "0x2d810",
+     "sub_2d810"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2d810"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.44,
+     "cpu": 2.39,
+     "rss": 297300,
+     "wall_driver": 2.4905854819953674
+    },
+    "agent": {
+     "bytes_median": 245,
+     "bytes_reps": [
+      246,
+      245,
+      245
+     ],
+     "tokens_approx": 61,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-tar /out/state/elf-x64-tar address 0x2d814",
+       "bytes": 246,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.44,
+     "cpu": 2.39,
+     "rss": 297300,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 8.118,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 69,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.66,
+     "cpu": 2.5700000000000003,
+     "rss": 297304,
+     "wall_driver": 2.7226148820045637
+    },
+    "agent": {
+     "bytes_median": 2069,
+     "bytes_reps": [
+      2069,
+      2069,
+      2070
+     ],
+     "tokens_approx": 517,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py decompile /corpus/elf-x64-tar 0x2d810 /out/state/elf-x64-tar",
+       "bytes": 2069,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.66,
+     "cpu": 2.5700000000000003,
+     "rss": 297256,
+     "processes": 1,
+     "timed_out": false
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 7.546,
+   "result": {
+    "answer": [
+     "0xd9e9",
+     "0xda15",
+     "0x2dcaf"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2dcaf",
+     "0xd9e9",
+     "0xda15"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.48,
+     "cpu": 2.45,
+     "rss": 297252,
+     "wall_driver": 2.5074546440009726
+    },
+    "agent": {
+     "bytes_median": 253,
+     "bytes_reps": [
+      253,
+      253,
+      252
+     ],
+     "tokens_approx": 63,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-tar /out/state/elf-x64-tar xrefs 0x2d810",
+       "bytes": 253,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.41,
+     "cpu": 2.39,
+     "rss": 297240,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 7.02,
+   "result": {
+    "answer": [
+     "0xd0f5",
+     "0x2d808",
+     "0x2d832",
+     "0x2d8f2",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2d808",
+     "0x2d832",
+     "0x2d8f2",
+     "0x2db20",
+     "0xd0f5"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.48,
+     "cpu": 2.45,
+     "rss": 297312,
+     "wall_driver": 2.5308702979964437
+    },
+    "agent": {
+     "bytes_median": 269,
+     "bytes_reps": [
+      269,
+      270,
+      269
+     ],
+     "tokens_approx": 67,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-tar /out/state/elf-x64-tar callers 0x2d810",
+       "bytes": 269,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.48,
+     "cpu": 2.45,
+     "rss": 297336,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 2.458,
+   "result": {
+    "count": 1005,
+    "distinct_addresses": 1005,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795620808.6784854,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 193.9,
+ "unit_limit_s": 10800.0
+}

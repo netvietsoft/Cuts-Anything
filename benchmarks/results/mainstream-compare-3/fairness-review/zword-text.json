@@ -1,0 +1,192 @@
+{
+ "meta": {
+  "cpu": "16",
+  "started_load_1m": 2.35107421875,
+  "what": "zword-text",
+  "zword_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+  "zword_bin": "/root/zword-bench/b12-rebase-3a7c67b8/target/dist",
+  "started": "2026-11-26 03:32:34"
+ },
+ "data": {
+  "pe-x64-notepad.exe": {
+   "address": "0x140023e28",
+   "json_bytes": 2003,
+   "text_bytes": 1463,
+   "pseudocode_bytes": 1463,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.0,
+   "json_cpu": 0.0
+  },
+  "pe-x64-ntdll.dll": {
+   "address": "0x180060fbc",
+   "json_bytes": 1640,
+   "text_bytes": 1222,
+   "pseudocode_bytes": 1222,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.0,
+   "json_cpu": 0.0
+  },
+  "pe-x64-shell32.dll": {
+   "address": "0x18038ee30",
+   "json_bytes": 1488,
+   "text_bytes": 968,
+   "pseudocode_bytes": 968,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.0,
+   "json_cpu": 0.0
+  },
+  "elf-x64-tar": {
+   "address": "0x2d810",
+   "json_bytes": 2094,
+   "text_bytes": 1555,
+   "pseudocode_bytes": 1555,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.0,
+   "json_cpu": 0.0
+  },
+  "elf-x64-python3.12": {
+   "address": "0x510fb1",
+   "json_bytes": 2047,
+   "text_bytes": 1503,
+   "pseudocode_bytes": 1503,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.0,
+   "json_cpu": 0.0
+  },
+  "elf-a64-gofmt": {
+   "address": "0xa7480",
+   "json_bytes": 1713,
+   "text_bytes": 1111,
+   "pseudocode_bytes": 1111,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "function",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.0,
+   "json_cpu": 0.0
+  },
+  "macho-arm64-BootabilityBrain": {
+   "address": "0x10a2bc",
+   "json_bytes": 2457,
+   "text_bytes": 1824,
+   "pseudocode_bytes": 1824,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "function",
+    "inferred",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.02,
+   "json_cpu": 0.01
+  },
+  "macho-arm64-gofmt": {
+   "address": "0x1000b9020",
+   "json_bytes": 4152,
+   "text_bytes": 3445,
+   "pseudocode_bytes": 3445,
+   "json_complete_text": true,
+   "json_next_offset": null,
+   "text_exit": 0,
+   "text_equals_pseudocode": true,
+   "json_keys": [
+    "address",
+    "complete_text",
+    "decompilation",
+    "detail",
+    "function",
+    "inferred",
+    "partial",
+    "pseudocode",
+    "status"
+   ],
+   "json_pretty": false,
+   "text_cpu": 0.01,
+   "json_cpu": 0.01
+  }
+ }
+}

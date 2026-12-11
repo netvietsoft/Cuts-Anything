@@ -1,0 +1,84 @@
+statuses: {"Complete": 504, "Partial": 19}
+
+## partial functions carrying each diagnostic
+      7  N unknown values are read
+      7  block continuation is unresolved
+      6  source IR coverage is partial
+      1  an edge leaves the recovered blocks
+      1  instruction is not modeled; its results are unknown
+
+## partial functions whose only diagnostic is this one
+      7  block continuation is unresolved
+      4  N unknown values are read
+      4  source IR coverage is partial
+      1  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+
+## lifter reasons of unmodeled instructions
+      1  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+      4  Windows exception continuation entry state is unmodeled
+      2  Windows language handler provenance: 0x14000288c is named by the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x14002a368 (observed metadata; its code is in that module and is not examined)
+      2  Windows language handler provenance: 0x1400029b8 is named by the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler3, slot 0x14002a2d8 (observed metadata; its code is in that module and is not examined)
+      1  Windows FH3 catch continuations are not decoded
+      1  Windows language handler provenance: 0x140027314 is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x140001cf0, which ends the process on every path, assuming the named system imports it calls behave as documented
+      1  Windows language handler provenance: 0x14002739c is a cookie wrapper, by its code, in front of the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x14002a368 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x140001cf0, which ends the process on every path, assuming the named system imports it calls behave as documented
+      1  additional warnings omitted after limit
+      1  callee preserves: 0x140001a14 rdx r8 r9; 0x140001bc8 rcx r8 r9; 0x1400020d0 rcx rdx r8 r9; 0x1400020e0 rcx rdx r8 r9
+      1  callee preserves: 0x140008384 r11
+      1  callee preserves: 0x14000bf34 rcx rdx r8 r9 r11; 0x140011abc r11
+      1  callee writes: 0x140001b28 flags rcx r8 rdx r9
+      1  callee writes: 0x140008384 r9 r8 r10 flags
+      1  callee writes: 0x14000bf34 flags; 0x140011abc rcx r9 r8 flags rdx
+      1  callee writes: 0x14001f5f0 flags rcx r8 r11 rdx r9
+      1  interrupt or exception at 0x1400019b0
+      1  unresolved indirect branch at 0x140002b1a
+      1  unresolved indirect branch at 0x140002bb7
+      1  unresolved indirect branch at 0x140002cd2
+      1  unresolved indirect branch at 0x140002d6f
+      1  unresolved indirect branch at 0x140002e78
+      1  unresolved indirect branch at 0x140002f27
+      1  unresolved indirect branch at 0x140027500
+      1  unresolved indirect call at 0x140005318
+      1  unresolved indirect call at 0x1400053db
+      1  unresolved indirect call at 0x14000994a
+      1  unresolved indirect call at 0x14000996c
+      1  unresolved indirect call at 0x140010fe0
+      1  unresolved indirect call at 0x140010ff6
+      1  unresolved indirect call at 0x140011023
+      1  unresolved indirect call at 0x14001107a
+
+## continuation diagnostics by mnemonic
+      7  block continuation is unresolved: jmp
+      1  an edge leaves the recovered blocks: <none>
+      1  an edge leaves the recovered blocks: jmp
+
+## used unknown values: variable after the cause's mnemonic
+      6  rdx after call
+      5  r8 after call
+      3  rcx after call
+      2  r10 after call
+      2  r11 after call
+      1  r9 after call
+      1  rax after xgetbv
+      1  rdx after xgetbv
+
+## functions whose only diagnostic is unknown reads, by unknown
+      2  r8 after call  e.g. 0x140009910 0x14001ed0c
+      1  rcx after call  e.g. 0x1400052e0
+      1  rdx after call  e.g. 0x140021474
+
+## examples
+N unknown values are read: 0x140001840 0x140002418 0x1400052e0 0x140009910 0x140013154 0x14001ed0c
+an edge leaves the recovered blocks: 0x140008e80
+block continuation is unresolved: 0x140002aa3 0x140002b40 0x140002c5b 0x140002cf8 0x140002e01 0x140002eb0
+instruction is not modeled; its results are unknown: 0x140002418
+source IR coverage is partial: 0x140001840 0x140001b28 0x140001c90 0x140010f48 0x140013154 0x14002756e

@@ -1,0 +1,190 @@
+{
+ "binary": "elf-a64-gofmt",
+ "cpu": "31",
+ "load_average_1m_start": 20.82,
+ "inputs": {
+  "address": "0x113e80",
+  "inside_address": "0x113e84",
+  "name": "syscall.Errno.Is",
+  "string": null
+ },
+ "expected": {
+  "name": "0x9a8f0",
+  "string_function": null
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "elf arm 64-bit",
+   "info": {
+    "bintype": "elf",
+    "class": "ELF64",
+    "arch": "arm",
+    "bits": 64,
+    "machine": "ARM aarch64",
+    "os": "linux",
+    "stripped": true,
+    "lang": "go"
+   }
+  },
+  "cost": {
+   "wall": 2.71,
+   "cpu": 1.37,
+   "rss": 195460,
+   "processes": 1,
+   "mode": "project",
+   "jump_holders": [],
+   "unattributed_call_sites": 1
+  },
+  "outer_s": 0.2834835929097608
+ },
+ "ensure_project": {
+  "result": {
+   "argv": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "aaa; Ps /out/proj/elf-a64-gofmt.rzdb",
+    "/corpus/elf-a64-gofmt"
+   ],
+   "wall": 28.64,
+   "outer_wall": 29.282637014985085,
+   "cpu": 14.34,
+   "rss": 201844,
+   "exit": 0,
+   "timed_out": false,
+   "stdout": "",
+   "stderr": "\r"
+  },
+  "cost": {
+   "wall": 2.71,
+   "cpu": 1.37,
+   "rss": 195460,
+   "processes": 1,
+   "mode": "project",
+   "jump_holders": [],
+   "unattributed_call_sites": 1
+  },
+  "outer_s": 29.283127669012174
+ },
+ "decompile": {
+  "result": "void sym.go.math_rand.__Rand_.Seed\n               (int64_t arg1, int64_t arg2, undefined placeholder_2 [16], undefined placeholder_3 [16], int64_t arg5,\n               int64_t arg_8h)\n{\n    int64_t unaff_x28;\n    int64_t in_stack_00000010;\n    int64_t in_stack_ffffffffffffffd8;\n    int64_t in_stack_ffffffffffffffe0;\n    int64_t in_stack_ffffffffffffffe8;\n    \n    while (&stack0x00000000 <= *(undefined **)(unaff_x28 + 0x10)) {\n        arg_8h = arg1;\n        in_stack_00000010 = arg2;\n        fcn.0008f3b0(arg1);\n        arg1 = arg_8h;\n        arg2 = in_stack_00000010;\n    }\n    if (*(int64_t *)arg1 == 0x299a80) {\n        sym.go.math_rand.__lockedSource_.seedPos\n                  (*(unsigned long *)(arg1 + 8), arg2, (int64_t)(arg1 + 0x28), in_stack_ffffffffffffffd8, \n                   in_stack_ffffffffffffffe0, in_stack_ffffffffffffffe8);\n        return;\n    }\n    arg_8h = arg1;\n    (**(code **)(*(int64_t *)arg1 + 0x20))(*(unsigned long *)(arg1 + 8));\n    *(undefined *)(arg_8h + 0x28) = 0;\n    return;\n}",
+  "cost": {
+   "wall": 2.34,
+   "cpu": 1.1400000000000001,
+   "rss": 178300,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 2.3688948720227927
+ },
+ "list_functions": {
+  "result": {
+   "count": 3245,
+   "imports": 0,
+   "head": [
+    [
+     "0x11000",
+     "sym.go.internal_abi.BoundsDecode"
+    ],
+    [
+     "0x110e0",
+     "sym.go.internal_abi.NoEscape"
+    ],
+    [
+     "0x110f0",
+     "sym.go.internal_abi.Kind.String"
+    ],
+    [
+     "0x11170",
+     "sym.go.internal_abi.TypeOf"
+    ],
+    [
+     "0x11184",
+     "fcn.00011184"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 9.15,
+   "cpu": 4.470000000000001,
+   "rss": 200452,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 9.682205824996345
+ },
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    "0x9a8f0",
+    1
+   ],
+   "cost": {
+    "wall": 5.5,
+    "cpu": 2.67,
+    "rss": 178404,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 5.715146414004266
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x113e80",
+     "sym.go.math_rand.__Rand_.Seed"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 1.69,
+    "cpu": 0.8200000000000001,
+    "rss": 178372,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 1.7089422889985144
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x113ef8",
+     "0x114370"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 3.62,
+    "cpu": 1.76,
+    "rss": 178116,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 3.6468835859559476
+  },
+  "callers": {
+   "result": [
+    [
+     "0x114170"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.78,
+    "cpu": 1.67,
+    "rss": 178412,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [
+     "sym.go.math_rand.__Rand_.Seed"
+    ],
+    "unattributed_call_sites": 0
+   },
+   "outer_s": 3.4925427770940587
+  }
+ },
+ "load_average_1m_end": 22.14
+}

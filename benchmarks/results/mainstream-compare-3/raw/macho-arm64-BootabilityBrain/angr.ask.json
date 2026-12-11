@@ -1,0 +1,45 @@
+{
+ "tool": "angr",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "ask",
+ "steps": {
+  "first_answer": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "warm_read": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "task:find_by_name": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "task:find_by_string": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "task:find_by_address": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "task:decompile": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "task:xrefs_to": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "task:callers": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  },
+  "list_functions": {
+   "status": "unsupported",
+   "error": "supports(): IndexError: list index out of range"
+  }
+ },
+ "unsupported": true,
+ "unit_seconds": 0
+}

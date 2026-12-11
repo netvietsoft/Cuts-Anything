@@ -1,0 +1,35 @@
+binary: elf-x64-python3.12
+function: 0x6fc5b0
+borer listing: {'address': '0x6fc5b0', 'size': 55, 'blocks': 3, 'instrs': 18, 'callers': 0, 'callees': 3, 'src': '-', 'name': 'sub_6fc5b0'}
+zword: status=complete instructions=32 lines=12
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 2 calls with inferred arguments; saves of rbp, rbx not shown
+uint64_t sub_6fc5b0(uint64_t rdi, uint64_t rsi) {
+    *(uint64_t*)(rsp - 0x18) = rdi;
+    uint64_t v1 = sub_650b40(rsi);
+    if ((uint32_t)v1 != 0xffffffff) {
+        uint64_t v2 = (0 & 0xffffffffffffff00) | (uint64_t)(uint8_t)(((uint32_t)v1 & 0xf000) == 0x1000);
+        return (uint64_t)(v2 != 0 ? 0xa2a360 : 0xa2a380);
+    }
+    uint64_t v3 = PyErr_Occurred();
+    if (v3 == 0) return (uint64_t)(((0 & 0xffffffffffffff00) | (uint64_t)(uint8_t)(((uint32_t)v1 & 0xf000) == 0x1000)) != 0 ? 0xa2a360 : 0xa2a380);
+    return 0;
+}
+
+============================== borer ==============================
+// sub_6fc5b0 @ 0x6fc5b0: 18 instructions, 3 blocks
+// checked vs binary: statements as emitted, 3/3 blocks: 2 proved vs lift, 1 tested x3 states; unchecked: C spelling, later text passes
+// warn: goto * 1x: an indirect jump whose targets were not recovered
+// next: borer://solve/0x6fc5b0 (compares against 0x5167f5: not shown to be a1)
+// signature: uint64_t sub_6fc5b0(uint64_t a1, uint64_t a2)
+// shape: 2 more run this code with other operands, e.g. 0x6fc340
+extern uint64_t PyBool_FromLong(uint64_t);
+extern uint64_t sub_650b40(void);
+uint32_t var1;
+
+var1 = sub_650b40();
+if (var1 == 0xffffffff) goto *0x5167f5;
+return PyBool_FromLong((var1 & 0xf000) == 0x1000);
+# since=ed9bee32
+# evidence: 9-8c9232d9

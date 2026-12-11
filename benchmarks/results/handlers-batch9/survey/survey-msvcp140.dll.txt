@@ -1,0 +1,15 @@
+runtime functions: 1365; with a language handler: 578
+
+functions  handler rva  kind          what it is
+      434  0x000607c0  fh4           import thunk -> VCRUNTIME140_1.dll!__CxxFrameHandler4
+                                   catch_funclets 138, continuations 137, unwind_actions 1346
+       91  0x0005fed0  unidentified  local code, 104 bytes, sha256 b43c8937c834, 1 direct calls
+       47  0x0005fbe0  gs_check      __GSHandlerCheck with the cookie computation inlined (117 bytes)
+        6  0x0006080a  c_scope       import thunk -> VCRUNTIME140.dll!__C_specific_handler
+                                   except_targets 3, filters 3, finally 4
+
+functions per handler kind: {'c_scope': 6, 'fh4': 434, 'gs_check': 47, 'unidentified': 91}
+language-data targets (distinct per function): {'catch_funclets': 138, 'continuations': 137, 'except_targets': 3, 'filters': 3, 'finally': 4, 'unwind_actions': 1346}
+functions naming at least one: {'catch_funclets': 130, 'continuations': 129, 'except_targets': 3, 'filters': 3, 'finally': 3, 'unwind_actions': 385}
+C scope rows: 10 FH3 states: 0 FH3 try blocks: 0 FH4 try blocks: 138
+undecodable language data: 0

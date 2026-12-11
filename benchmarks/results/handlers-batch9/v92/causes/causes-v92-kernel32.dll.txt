@@ -1,0 +1,86 @@
+statuses: {"Complete": 2635, "Partial": 89}
+
+## partial functions carrying each diagnostic
+     57  source IR coverage is partial
+     13  N unknown values are read
+      9  block continuation is unresolved
+      8  instruction is not modeled; its results are unknown
+      3  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+     57  source IR coverage is partial
+     12  N unknown values are read
+      9  block continuation is unresolved
+      7  instruction is not modeled; its results are unknown
+      3  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+      8  cvtdq2pd
+
+## partial functions with an unmodeled mnemonic
+      8  cvtdq2pd
+
+## partial functions whose only cause is one unmodeled mnemonic
+      7  cvtdq2pd
+
+## lifter reasons of unmodeled instructions
+      8  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+     57  Windows exception continuation entry state is unmodeled
+     47  Windows language handler provenance: 0x180056b9c is named by the import ntdll.dll!__C_specific_handler, slot 0x18008d040 (observed metadata; its code is in that module and is not examined)
+     11  Windows language handler provenance: 0x180084df0 is a cookie wrapper, by its code, in front of the import ntdll.dll!__C_specific_handler, slot 0x18008d040 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x180056880, which ends the process on every path, assuming the named system imports it calls behave as documented
+      6  Windows language handler provenance: 0x180084d68 is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x180056880, which ends the process on every path, assuming the named system imports it calls behave as documented
+      4  callee preserves: 0x1800011b0 r9
+      4  callee writes: 0x1800011b0 flags r8 rdx r11 rcx r10
+      4  unresolved indirect branch at 0x180004575
+      4  unresolved indirect call at 0x18000435a
+      2  callee preserves: 0x180012a70 rcx
+      2  callee preserves: 0x18004c510 rcx rdx r8 r9
+      2  callee preserves: 0x18007938c r8 r11
+      2  callee preserves: 0x18007ecb0 r8
+      2  callee writes: 0x18004c510 flags
+      2  callee writes: 0x18007938c rdx r9 rcx flags
+      2  callee writes: 0x18007ecb0 rdx r9 flags rcx
+      2  unresolved indirect call at 0x180049a85
+      2  unresolved indirect call at 0x180049d63
+      2  unresolved indirect call at 0x180049d74
+      2  unresolved indirect call at 0x180049dcf
+      1  Windows exception continuation: unresolved indirect call at 0x18004bc60
+      1  Windows exception continuation: unresolved indirect call at 0x18004c549
+      1  Windows exception continuation: unresolved indirect call at 0x18004c6ed
+      1  Windows exception continuation: unresolved indirect call at 0x18005f130
+      1  Windows language handler provenance: 0x180084d68 is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x180056880, which ends the process on every path, assuming the named system imports it calls behave as documented; this code is a chained fragment of the function at 0x180047ee0, whose handler data names no continuation
+      1  callee preserves: 0x180002470 r9 r10 r11; 0x180018470 rcx
+      1  callee preserves: 0x18000d1a0 rcx r8 r9
+      1  callee preserves: 0x180014b20 r11; 0x180017860 r11; 0x180035334 r11
+      1  callee preserves: 0x180018470 rcx
+      1  callee preserves: 0x1800326c4 rdx r9
+      1  callee preserves: 0x18004cfd4 r11; 0x18007ecb0 r8; 0x18007eda0 rdx
+
+## continuation diagnostics by mnemonic
+      9  block continuation is unresolved: jmp
+
+## used unknown values: variable after the cause's mnemonic
+      9  rcx after call
+      5  r8 after call
+      2  r9 after call
+      2  rdx after call
+      1  r11 after call
+      1  xmm0 after cvtdq2pd
+      1  xmm2 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+      5  r8 after call  e.g. 0x18001149c 0x180011d7c 0x18003fcd0 0x18006d1f0
+      5  rcx after call  e.g. 0x18000fed4 0x180023ca0 0x18005d184 0x18007469c
+      2  r9 after call  e.g. 0x18000fed4 0x180076658
+      2  rdx after call  e.g. 0x1800264c8 0x180076658
+      1  r11 after call  e.g. 0x180076658
+      1  xmm2 after call  e.g. 0x180017f80
+
+## examples
+N unknown values are read: 0x18000fed4 0x18001149c 0x180011d7c 0x180017f80 0x180023ca0 0x1800264c8
+block continuation is unresolved: 0x180003210 0x180004080 0x1800040c1 0x180004391 0x180005bcf 0x180057dd6
+indirect jump may continue outside its inferred destinations: 0x1800066c0 0x180047ee0 0x18004801b
+instruction is not modeled; its results are unknown: 0x180066834 0x180066acc 0x180066c00 0x180067c24 0x180067d40 0x180067dc0
+source IR coverage is partial: 0x18000cfa0 0x18000d090 0x18000d68c 0x18000dc88 0x180012a70 0x180018d78

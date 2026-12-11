@@ -1,0 +1,80 @@
+{
+ "tool": "retdec",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "cpu": "31",
+ "method": "supports(): retdec-fileinfo + one --select-ranges index run (whole-image decode, function detection, one function decompiled). shell32 and python3.12 come from retdec-support-large.json (index run under the 3600 s analyse budget); retdec-support.json ran them under the earlier 600 s call timeout and they timed out there.",
+ "support": {
+  "pe-x64-notepad.exe": {
+   "status": "supported",
+   "detail": "PE x86-64 functions=484 imports=340",
+   "cost": {
+    "wall": 5.14,
+    "cpu": 5.05,
+    "rss": 370876
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "status": "supported",
+   "detail": "PE x86-64 functions=4746 imports=0",
+   "cost": {
+    "wall": 47.59,
+    "cpu": 47.01,
+    "rss": 2854036
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "status": "supported",
+   "detail": "PE x86-64 functions=32763 imports=2923",
+   "cost": {
+    "wall": 1478.35,
+    "cpu": 753.45,
+    "rss": 8493560
+   }
+  },
+  "elf-x64-tar": {
+   "status": "supported",
+   "detail": "ELF x86-64 functions=746 imports=224",
+   "cost": {
+    "wall": 44.64,
+    "cpu": 21.060000000000002,
+    "rss": 478172
+   }
+  },
+  "elf-x64-python3.12": {
+   "status": "supported",
+   "detail": "ELF x86-64 functions=37288 imports=521",
+   "cost": {
+    "wall": 933.23,
+    "cpu": 514.86,
+    "rss": 4420356
+   }
+  },
+  "elf-a64-gofmt": {
+   "status": "failed",
+   "detail": "ELF ARM AARCH64: [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+   "cost": {
+    "wall": 1.83,
+    "cpu": 0.88,
+    "rss": 75200
+   }
+  },
+  "macho-arm64-BootabilityBrain": {
+   "status": "failed",
+   "detail": "Mach-O ARM (little endian, 64-bit mode): [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+   "cost": {
+    "wall": 2.91,
+    "cpu": 1.41,
+    "rss": 93916
+   }
+  },
+  "macho-arm64-gofmt": {
+   "status": "failed",
+   "detail": "Mach-O ARM (little endian, 64-bit mode): [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+   "cost": {
+    "wall": 1.93,
+    "cpu": 0.94,
+    "rss": 78036
+   }
+  }
+ }
+}

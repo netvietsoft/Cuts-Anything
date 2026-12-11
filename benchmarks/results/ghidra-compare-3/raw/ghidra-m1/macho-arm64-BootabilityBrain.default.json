@@ -1,0 +1,327 @@
+{
+ "binary": "macho-arm64-BootabilityBrain",
+ "config": "default",
+ "heap": "8G",
+ "launched_epoch_ms": 1795618177327.7485,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx8G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/macho-arm64-BootabilityBrain",
+   "macho-arm64-BootabilityBrain",
+   "-import",
+   "/corpus/macho-arm64-BootabilityBrain",
+   "-scriptPath",
+   "/scripts",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/macho-arm64-BootabilityBrain.all.json",
+   "/out/results/macho-arm64-BootabilityBrain.texts.jsonl.gz",
+   "0x10a2bc",
+   "i2d_RSA_OAEP_PARAMS",
+   "DeserializeVerifyPolicy",
+   "0x10a2c0"
+  ],
+  "wall_s": 395.0982217100027,
+  "outer_wall_s": 395.12683286899846,
+  "cpu_s": 379.24521000000004,
+  "gnu_time": {
+   "wall_s": 383.44,
+   "cpu_s": 379.24
+  },
+  "peak_rss_kib_gnu_time": 877932,
+  "peak_rss_kib_tree_sampled": 1061688,
+  "peak_rss_kib": 1061688,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 14228,
+  "thunks": 964,
+  "external_functions": 766,
+  "decompiled": 14228,
+  "timeouts": 0,
+  "failures": 0,
+  "statuses": {
+   "ok": 14228
+  },
+  "failure_examples": [],
+  "pseudocode_lines": 597552,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 91.308639889,
+  "script_seconds": 92.191916642,
+  "jvm_uptime_s": 394.429,
+  "instructions": 686587,
+  "language": "AARCH64:LE:64:AppleSilicon",
+  "compiler": "default",
+  "max_heap_bytes": 8303607808,
+  "decompile_all_start": {
+   "epoch_ms": 1795618471756,
+   "jvm_cpu_s": 169.18,
+   "children_cpu_s": 0.1,
+   "jvm_hwm_kib": 876812,
+   "jvm_rss_kib": 876812,
+   "children_rss_kib": 10000
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795618560134,
+   "jvm_cpu_s": 189.69,
+   "children_cpu_s": 68.12,
+   "jvm_hwm_kib": 877388,
+   "jvm_rss_kib": 877388,
+   "children_rss_kib": 53364
+  },
+  "cold_answers": {
+   "analysis_done": {
+    "epoch_ms": 1795618470895,
+    "jvm_cpu_s": 168.69,
+    "children_cpu_s": 0.1,
+    "jvm_hwm_kib": 876344,
+    "jvm_rss_kib": 876344,
+    "children_rss_kib": 3904
+   },
+   "decompile": {
+    "reply": {
+     "task": "decompile",
+     "argument": "0x10a2bc",
+     "result": {
+      "status": "ok",
+      "created": false,
+      "name": "_AMSupportRsaCreateDataFromPem",
+      "instructions": 66,
+      "body_bytes": 264,
+      "decompile_ms": 16.655706,
+      "c": "[redacted: third-party code listing, 59 lines, 1364 bytes, sha256 84dd8800fa90a80fcf86543aafffda0b8622f7a4c00f9fc9d92c9b2e62dbaf10; original in the private archive]"
+     },
+     "seconds": 0.246881306
+    },
+    "done": {
+     "epoch_ms": 1795618471144,
+     "jvm_cpu_s": 168.79,
+     "children_cpu_s": 0.1,
+     "jvm_hwm_kib": 876604,
+     "jvm_rss_kib": 876604,
+     "children_rss_kib": 10536
+    }
+   },
+   "find_function_by_name": {
+    "reply": {
+     "task": "find_function_by_name",
+     "argument": "i2d_RSA_OAEP_PARAMS",
+     "functions": [
+      {
+       "address": "0xb0a68",
+       "name": "_i2d_RSA_OAEP_PARAMS",
+       "qualified": "_i2d_RSA_OAEP_PARAMS",
+       "thunk": false,
+       "body_bytes": 12,
+       "instructions": 3,
+       "source": "IMPORTED"
+      }
+     ],
+     "seconds": 0.000551039
+    },
+    "done": {
+     "epoch_ms": 1795618471145,
+     "jvm_cpu_s": 168.79,
+     "children_cpu_s": 0.1,
+     "jvm_hwm_kib": 876608,
+     "jvm_rss_kib": 876608,
+     "children_rss_kib": 10536
+    }
+   },
+   "find_by_string": {
+    "reply": {
+     "task": "find_by_string",
+     "argument": "DeserializeVerifyPolicy",
+     "strings": [
+      {
+       "address": "0x39314a",
+       "text": "DeserializeVerifyPolicy",
+       "functions": []
+      },
+      {
+       "address": "0x529758",
+       "text": "_DeserializeVerifyPolicy",
+       "functions": []
+      }
+     ],
+     "seconds": 0.390329622
+    },
+    "done": {
+     "epoch_ms": 1795618471536,
+     "jvm_cpu_s": 169.16,
+     "children_cpu_s": 0.1,
+     "jvm_hwm_kib": 876808,
+     "jvm_rss_kib": 876808,
+     "children_rss_kib": 10536
+    }
+   },
+   "find_by_address": {
+    "reply": {
+     "task": "find_by_address",
+     "argument": "0x10a2c0",
+     "function": {
+      "address": "0x10a2bc",
+      "name": "_AMSupportRsaCreateDataFromPem",
+      "qualified": "_AMSupportRsaCreateDataFromPem",
+      "thunk": false,
+      "body_bytes": 264,
+      "instructions": 66,
+      "source": "IMPORTED"
+     },
+     "seconds": 0.000234832
+    },
+    "done": {
+     "epoch_ms": 1795618471537,
+     "jvm_cpu_s": 169.16,
+     "children_cpu_s": 0.1,
+     "jvm_hwm_kib": 876808,
+     "jvm_rss_kib": 876808,
+     "children_rss_kib": 10536
+    }
+   },
+   "xrefs_to": {
+    "reply": {
+     "task": "xrefs_to",
+     "argument": "0x10a2bc",
+     "references": [
+      {
+       "source": "0x0",
+       "type": "EXTERNAL",
+       "function": null
+      },
+      {
+       "source": "0x4c9ab3",
+       "type": "DATA",
+       "function": null
+      },
+      {
+       "source": "0x24a8b8",
+       "type": "UNCONDITIONAL_CALL",
+       "function": "0x24a864"
+      },
+      {
+       "source": "0x24a930",
+       "type": "UNCONDITIONAL_CALL",
+       "function": "0x24a864"
+      }
+     ],
+     "seconds": 0.000549514
+    },
+    "done": {
+     "epoch_ms": 1795618471538,
+     "jvm_cpu_s": 169.16,
+     "children_cpu_s": 0.1,
+     "jvm_hwm_kib": 876812,
+     "jvm_rss_kib": 876812,
+     "children_rss_kib": 10536
+    }
+   },
+   "callers": {
+    "reply": {
+     "task": "callers",
+     "argument": "0x10a2bc",
+     "callers": [
+      {
+       "address": "0x24a864",
+       "name": "_AMSupportRsaCreateKeyFromPEMBuffer"
+      }
+     ],
+     "function_found": true,
+     "seconds": 0.000160774
+    },
+    "done": {
+     "epoch_ms": 1795618471538,
+     "jvm_cpu_s": 169.16,
+     "children_cpu_s": 0.1,
+     "jvm_hwm_kib": 876812,
+     "jvm_rss_kib": 876812,
+     "children_rss_kib": 10536
+    }
+   }
+  }
+ },
+ "analysis": {
+  "analyzers_s": {
+   "AARCH64 ELF PLT Thunks": 0.0,
+   "ASCII Strings": 1.255,
+   "Apply Data Archives": 1.387,
+   "Basic Constant Reference Analyzer": 23.714,
+   "CFStrings": 0.567,
+   "Call Convention ID": 19.812,
+   "Call-Fixup Installer": 0.233,
+   "Create Address Tables": 1.025,
+   "Create Address Tables - One Time": 0.553,
+   "Create Function": 2.585,
+   "Data Reference": 1.318,
+   "Decompiler Switch Analysis": 7.256,
+   "Decompiler Switch Analysis - One Time": 24.986,
+   "Demangler GNU": 3.047,
+   "Disassemble": 2.338,
+   "Disassemble Entry Points": 11.649,
+   "Disassemble Entry Points - One Time": 0.835,
+   "Embedded Media": 0.122,
+   "External Entry References": 0.072,
+   "Function ID": 0.029,
+   "Function Start Search": 0.63,
+   "Function Start Search After Code": 0.406,
+   "Function Start Search After Data": 0.543,
+   "Function Start Search delayed - One Time": 0.305,
+   "Mach-O Function Starts": 0.773,
+   "Non-Returning Functions - Discovered": 2.556,
+   "Non-Returning Functions - Known": 0.092,
+   "Objective-C Message Analyzer": 121.721,
+   "Objective-C Type Metadata Analyzer": 11.974,
+   "Reference": 1.565,
+   "Shared Return Calls": 2.274,
+   "Source Language Support": 0.328,
+   "Stack": 17.95,
+   "Subroutine References": 1.181,
+   "Subroutine References - One Time": 0.008,
+   "Variadic Function Signature Override": 14.733
+  },
+  "total_analysis_s": 279.0
+ },
+ "options_log": [],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations."
+ ],
+ "project_bytes": 90178623,
+ "texts_bytes": 2422260,
+ "load_average_1m": 8.20458984375,
+ "retained_bytes": 92600883,
+ "status": "complete"
+}

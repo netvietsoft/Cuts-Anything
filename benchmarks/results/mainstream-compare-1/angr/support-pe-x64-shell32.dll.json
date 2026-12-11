@@ -1,0 +1,143 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "pe-x64-shell32.dll",
+ "cpu": "30",
+ "started": "2026-11-20T22:23:50",
+ "load_avg_start": [
+  9.048828125,
+  8.46533203125,
+  9.150390625
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "PE AMD64"
+ },
+ "analyse_once": {
+  "wall": 1725.9,
+  "cpu": 693.58,
+  "rss": 1892720,
+  "wall_outer": 1767.610641294974,
+  "runs": [
+   {
+    "wall": 1725.9,
+    "wall_outer": 1767.610641294974,
+    "cpu": 693.58,
+    "rss": 1892720,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 4.7433,
+    "cpu": 1.0205
+   },
+   "load": {
+    "wall": 2.2964,
+    "cpu": 0.5694
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 1739.1363,
+    "cpu": 671.2141
+   },
+   "pickle": {
+    "wall": 15.1634,
+    "cpu": 14.785
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-shell32.dll",
+   "/out/state/pe-x64-shell32.dll"
+  ],
+  "functions": 33945,
+  "functions_total": 37232,
+  "kinds": {
+   "code": 33945,
+   "alignment": 76,
+   "plt": 301,
+   "simprocedure": 2910
+  },
+  "xrefs": 109363,
+  "arch": "AMD64",
+  "loader": "PE",
+  "disk": 172166308,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 34246,
+  "cost": {
+   "wall": 8.02,
+   "cpu": 7.8100000000000005,
+   "rss": 1599784,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "warm_read_once": {
+  "wall": 7.28,
+  "cpu": 7.859999999999999,
+  "rss": 1599756,
+  "wall_outer": 8.090406144969165,
+  "runs": [
+   {
+    "wall": 7.28,
+    "wall_outer": 8.090406144969165,
+    "cpu": 7.859999999999999,
+    "rss": 1599756,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.8371,
+    "cpu": 0.8168
+   },
+   "crypt_sentinels_restored": 0,
+   "unpickle": {
+    "wall": 5.5385,
+    "cpu": 5.3965
+   },
+   "decompile": {
+    "wall": 0.0646,
+    "cpu": 0.0631
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/pe-x64-shell32.dll",
+   "0x18031b280",
+   "/out/state/pe-x64-shell32.dll"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.061143,
+   "repeat_median": 4.9e-05,
+   "requests": 2,
+   "session_cpu": 7.86,
+   "session_rss": 1599592,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 172166308,
+  "text_lines": 6,
+  "text_head": "void sub_18031b280(long long a0)\n{\n    sub_18031b250(a0 - 16);\n    return;\n}\n",
+  "target": "0x18031b280"
+ },
+ "load_avg_end": [
+  4.76025390625,
+  6.72216796875,
+  8.4609375
+ ]
+}

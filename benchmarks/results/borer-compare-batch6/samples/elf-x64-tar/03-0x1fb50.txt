@@ -1,0 +1,85 @@
+binary: elf-x64-tar
+function: 0x1fb50
+borer listing: {'address': '0x1fb50', 'size': 184, 'blocks': 14, 'instrs': 53, 'callers': 1, 'callees': 6, 'src': '-', 'name': 'sub_1fb50'}
+zword: status=complete instructions=53 lines=29
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 6 calls with inferred arguments; the stack canary at fs:0x28 is intact: its copy in the frame and its checks are not shown; saves of rbp, r13, r12, rbx not shown
+uint64_t sub_1fb50(uint64_t rdi, uint64_t rsi, uint64_t rdx) {
+    uint64_t v3;
+    uint64_t v1 = sub_26160(rdx, rsp - 0x38, 0);
+    uint64_t v2 = __result_rdx();
+    if ((int64_t)v2 < 0) {
+        v3 = *(uint64_t*)0x6b4f0;
+        if (v3 != 0) (*v3)();
+        error(0, 0, dcgettext(0, "Time stamp is out of allowed range" /* 0x58670 */, 5));
+        *(uint32_t*)0x6b094 = 2;
+        return 0;
+    }
+    if (*(uint8_t*)(*(uint64_t*)(rsp - 0x38)) != 0) {
+        v3 = *(uint64_t*)0x6b4f0;
+        if (v3 == 0) {
+            error(0, 0, dcgettext(0, "Time stamp is out of allowed range" /* 0x58670 */, 5));
+            *(uint32_t*)0x6b094 = 2;
+            return 0;
+        }
+        (*v3)();
+        error(0, 0, dcgettext(0, "Time stamp is out of allowed range" /* 0x58670 */, 5));
+        *(uint32_t*)0x6b094 = 2;
+        return 0;
+    }
+    *(uint64_t*)rsi = v1;
+    free(*(uint64_t*)rdi);
+    *(uint64_t*)rdi = sub_4b220(rdx);
+    return 0;
+}
+
+============================== borer ==============================
+// sub_1fb50 @ 0x1fb50: 53 instructions, 14 blocks
+// checked vs binary: statements as emitted, 14/14 blocks: 12 proved vs lift, 2 tested x3 states; unchecked: C spelling, later text passes
+// warn: callee sub_26160__rdx: no prototype in the text, so arguments and result are guesses
+// signature: void sub_1fb50(uint64_t *a1, uint64_t *a2, char *a3)
+// folded: stack canary in local_28, 1 check; calls to __stack_chk_fail are left out (still replayed)
+// effects: writes a2, a1, g32_6b094; reads g64_6b4f0
+// note: &local_30 escapes; locals from there up are reloaded after calls
+extern void free(void *ptr);
+extern uint64_t sub_26160(uint64_t, uint64_t, uint64_t);
+extern uint64_t sub_4b220(char *);
+uint64_t var1, var3, var4, local_30;
+int64_t var2;
+uint32_t g32_6b094; // @ 0x6b094
+uint64_t g64_6b4f0; // @ 0x6b4f0
+
+var1 = sub_26160(a3, &local_30, 0);
+var2 = sub_26160__rdx(a3, &local_30, 0);
+if (var2 < 0) {
+  if (g64_6b4f0 != 0) {
+    ((uint64_t (*)(void))g64_6b4f0)();
+  }
+  error(0, 0, dcgettext(NULL, "Time stamp is out of allowed range", 5));
+  g32_6b094 = 2;
+} else {
+  var3 = local_30;
+  if (*(uint8_t*)var3 != 0) {
+    if (g64_6b4f0 != 0) {
+      ((uint64_t (*)(void))g64_6b4f0)();
+    }
+    error(0, 0, dcgettext(NULL, "Time stamp is out of allowed range", 5));
+    g32_6b094 = 2;
+  } else {
+    *(uint64_t*)a2 = var1;
+    free(*(uint64_t*)a1);
+    var4 = sub_4b220(a3);
+    *(uint64_t*)a1 = var4;
+  }
+}
+while (1) {
+  return;
+  if (g64_6b4f0 != 0) {
+    ((uint64_t (*)(void))g64_6b4f0)();
+  }
+  error(0, 0, dcgettext(NULL, "Time stamp is out of allowed range", 5));
+  g32_6b094 = 2;
+}
+# since=3b17e1a3
+# evidence: d-3602b740

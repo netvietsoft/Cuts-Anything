@@ -1,0 +1,69 @@
+// before (--no-types)
+// assumes: saves of rbp not shown
+uint64_t sqlite3_column_count(uint64_t rdi) {
+    *(uint64_t*)(rsp - 0x20) = rdi;
+    *(uint64_t*)(rsp - 0x10) = *(uint64_t*)(rsp - 0x20);
+    if (*(uint64_t*)(rsp - 0x10) != 0) return (uint64_t)*(uint16_t*)(*(uint64_t*)(rsp - 0x10) + 0xc0);
+    return 0;
+}
+
+// after
+// assumes: saves of rbp not shown
+int sqlite3_column_count(sqlite3_stmt *pStmt) {
+    pStmt = pStmt;
+    pVm = pStmt;
+    if (pVm != 0) return (uint64_t)pVm->nResColumn;
+    return 0;
+}
+
+// types: {
+ "abi": "sysv-x86_64",
+ "applied": true,
+ "note": "Types were applied at read time: field names, parameter and local names and prototypes come from types and signatures a user or an agent declared or from a debug file the caller loaded (each listed with its source); zword did not infer them. Only exact matches are rewritten. Pass types false for the text without types.",
+ "revision": 1,
+ "signature": {
+  "decl": "int sqlite3_column_count(sqlite3_stmt *pStmt)",
+  "source": "debug_info"
+ },
+ "substitution_count": 7,
+ "substitutions": [
+  {
+   "kind": "signature",
+   "shown": "int sqlite3_column_count(sqlite3_stmt *pStmt)",
+   "was": "uint64_t sqlite3_column_count(uint64_t rdi)"
+  },
+  {
+   "kind": "local",
+   "shown": "pStmt",
+   "was": "*(uint64_t*)(rsp - 0x20)"
+  },
+  {
+   "kind": "parameter",
+   "shown": "pStmt",
+   "was": "rdi"
+  },
+  {
+   "kind": "local",
+   "shown": "pVm",
+   "was": "*(uint64_t*)(rsp - 0x10)"
+  },
+  {
+   "kind": "field",
+   "shown": "pVm->nResColumn",
+   "was": "*(uint16_t*)(*(uint64_t*)(rsp - 0x10) + 0xc0)"
+  }
+ ],
+ "types_used": [
+  {
+   "name": "typedef Vdbe",
+   "source": "debug_info"
+  },
+  {
+   "name": "typedef sqlite3_stmt",
+   "source": "debug_info"
+  }
+ ],
+ "variable_sources": [
+  "debug_info"
+ ]
+}

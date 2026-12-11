@@ -1,0 +1,83 @@
+statuses: {"Complete": 2692, "Partial": 32}
+
+## partial functions carrying each diagnostic
+     13  N unknown values are read
+      9  block continuation is unresolved
+      8  instruction is not modeled; its results are unknown
+      3  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+     12  N unknown values are read
+      9  block continuation is unresolved
+      7  instruction is not modeled; its results are unknown
+      3  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+      8  cvtdq2pd
+
+## partial functions with an unmodeled mnemonic
+      8  cvtdq2pd
+
+## partial functions whose only cause is one unmodeled mnemonic
+      7  cvtdq2pd
+
+## lifter reasons of unmodeled instructions
+      8  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+      4  callee preserves: 0x1800011b0 r9
+      4  callee writes: 0x1800011b0 flags r8 rdx r11 rcx r10
+      4  unresolved indirect branch at 0x180004575
+      4  unresolved indirect call at 0x18000435a
+      2  unresolved indirect call at 0x180049a85
+      2  unresolved indirect call at 0x180049d63
+      2  unresolved indirect call at 0x180049d74
+      2  unresolved indirect call at 0x180049dcf
+      1  callee preserves: 0x180002470 r9 r10 r11; 0x180018470 rcx
+      1  callee preserves: 0x180014b20 r11; 0x180017860 r11; 0x180035334 r11
+      1  callee preserves: 0x180018470 rcx
+      1  callee preserves: 0x1800326c4 rdx r9
+      1  callee writes: 0x180002470 rdx flags rcx r8; 0x180018470 r8 rdx flags r9 r10 r11
+      1  callee writes: 0x180014b20 rdx r10 flags; 0x180017860 r9 r8 r10 flags; 0x180035334 rdx flags r9 r8 r10
+      1  callee writes: 0x1800153f8 r8 r11 rdx rcx flags
+      1  callee writes: 0x180018470 r8 rdx flags r9 r10 r11
+      1  callee writes: 0x1800326c4 r8 flags rcx
+      1  unresolved indirect branch at 0x1800032cf
+      1  unresolved indirect branch at 0x180057e4d
+      1  unresolved indirect branch at 0x180057f3d
+      1  unresolved indirect branch at 0x18005809d
+      1  unresolved indirect branch at 0x180084ff0
+      1  unresolved indirect call at 0x18000ff12
+      1  unresolved indirect call at 0x18000ff20
+      1  unresolved indirect call at 0x18000ffa5
+      1  unresolved indirect call at 0x18000ffb3
+      1  unresolved indirect call at 0x180010016
+      1  unresolved indirect call at 0x180010024
+      1  unresolved indirect call at 0x180010039
+      1  unresolved indirect call at 0x180010049
+
+## continuation diagnostics by mnemonic
+      9  block continuation is unresolved: jmp
+
+## used unknown values: variable after the cause's mnemonic
+      9  rcx after call
+      5  r8 after call
+      2  r9 after call
+      2  rdx after call
+      1  r11 after call
+      1  xmm0 after cvtdq2pd
+      1  xmm2 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+      5  r8 after call  e.g. 0x18001149c 0x180011d7c 0x18003fcd0 0x18006d1f0
+      5  rcx after call  e.g. 0x18000fed4 0x180023ca0 0x18005d184 0x18007469c
+      2  r9 after call  e.g. 0x18000fed4 0x180076658
+      2  rdx after call  e.g. 0x1800264c8 0x180076658
+      1  r11 after call  e.g. 0x180076658
+      1  xmm2 after call  e.g. 0x180017f80
+
+## examples
+N unknown values are read: 0x18000fed4 0x18001149c 0x180011d7c 0x180017f80 0x180023ca0 0x1800264c8
+block continuation is unresolved: 0x180003210 0x180004080 0x1800040c1 0x180004391 0x180005bcf 0x180057dd6
+indirect jump may continue outside its inferred destinations: 0x1800066c0 0x180047ee0 0x18004801b
+instruction is not modeled; its results are unknown: 0x180066834 0x180066acc 0x180066c00 0x180067c24 0x180067d40 0x180067dc0

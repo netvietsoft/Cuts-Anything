@@ -1,0 +1,150 @@
+{
+ "tool": "rizin 0.9.1 + rz-ghidra 0.9.0 (+ rizin-mcp 4ee627c)",
+ "supported": 8,
+ "of": 8,
+ "binaries": {
+  "elf-a64-gofmt": {
+   "status": "supported",
+   "format": "elf arm 64-bit",
+   "aaa_functions": 3245,
+   "sym_imp": 0,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": null,
+   "smoke_kind": "support check (project, decompile, CLI tasks)"
+  },
+  "elf-x64-python3.12": {
+   "status": "supported",
+   "format": "elf x86 64-bit",
+   "aaa_functions": 4304,
+   "sym_imp": 502,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": true,
+   "smoke_kind": "support check (project, decompile, CLI tasks)"
+  },
+  "elf-x64-tar": {
+   "status": "supported",
+   "format": "elf x86 64-bit",
+   "aaa_functions": 620,
+   "sym_imp": 211,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": false,
+   "smoke_kind": "full (analyse, first_answer, warm_read, CLI + MCP tasks)"
+  },
+  "macho-arm64-BootabilityBrain": {
+   "status": "supported",
+   "format": "mach0 arm 64-bit",
+   "aaa_functions": 14968,
+   "sym_imp": 600,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": true,
+   "smoke_kind": "full (analyse, first_answer, warm_read, CLI + MCP tasks)"
+  },
+  "macho-arm64-gofmt": {
+   "status": "supported",
+   "format": "mach0 arm 64-bit",
+   "aaa_functions": 3365,
+   "sym_imp": 34,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": false,
+   "smoke_kind": "support check (project, decompile, CLI tasks)"
+  },
+  "pe-x64-notepad.exe": {
+   "status": "supported",
+   "format": "pe x86 64-bit",
+   "aaa_functions": 341,
+   "sym_imp": 0,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": false,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": false,
+   "address_correct": true,
+   "string_function_listed": true,
+   "smoke_kind": "full (analyse, first_answer, warm_read, CLI + MCP tasks)"
+  },
+  "pe-x64-ntdll.dll": {
+   "status": "supported",
+   "format": "pe x86 64-bit",
+   "aaa_functions": 4095,
+   "sym_imp": 0,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": true,
+   "smoke_kind": "support check (project, decompile, CLI tasks)"
+  },
+  "pe-x64-shell32.dll": {
+   "status": "supported",
+   "format": "pe x86 64-bit",
+   "aaa_functions": 17323,
+   "sym_imp": 0,
+   "pseudocode_for_sample": true,
+   "tasks_answered": {
+    "find_by_name": true,
+    "find_by_string": true,
+    "find_by_address": true,
+    "xrefs_to": true,
+    "callers": true
+   },
+   "name_correct": true,
+   "address_correct": true,
+   "string_function_listed": true,
+   "smoke_kind": "support check (project, decompile, CLI tasks)"
+  }
+ }
+}

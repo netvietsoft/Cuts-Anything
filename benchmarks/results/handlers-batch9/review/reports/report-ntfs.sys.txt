@@ -1,0 +1,79 @@
+before: 5281 functions; result status {'partial': 1689, 'complete': 3592}; graph status {'partial': 3651, 'complete': 1630}
+after: 5281 functions; result status {'complete': 4460, 'partial': 821}; graph status {'complete': 1965, 'partial': 3316}
+
+before: 1410 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+    1410  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+     322  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+after: 306 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     204  Windows exception continuation entry state is unmodeled
+      44  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      35  Windows exception continuation: <a warning of the detached traversal>
+      25  Windows exception metadata: PE C protected range is outside its exception owner
+      25  Windows exception metadata: this code is a chained fragment of the function at <address>: PE C protected range is outside its exception owner
+       8  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+
+after: ...whose only graph warning is that one
+      20  Windows exception continuation entry state is unmodeled
+      15  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+       7  Windows exception metadata: this code is a chained fragment of the function at <address>: PE C protected range is outside its exception owner
+       2  Windows exception metadata: PE C protected range is outside its exception owner
+       2  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+
+result status, before -> after
+    3536  complete -> complete
+     924  partial -> complete
+     765  partial -> partial
+      56  complete -> partial
+control (no exception metadata read): 5281 functions; result status {'complete': 4664, 'partial': 617}; graph status {'complete': 2018, 'partial': 3263}
+
+result status, control -> after
+    4460  complete -> complete
+     617  partial -> partial
+     204  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+     111  Windows exception continuation entry state is unmodeled
+      29  Windows exception metadata: this code is a chained fragment of the function at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+      19  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+      19  Windows exception metadata: this code is a chained fragment of the function at <address>: PE C protected range is outside its exception owner
+      18  Windows exception metadata: PE C protected range is outside its exception owner
+       8  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+
+after: functions with exception evidence, by kind
+     995  c_scope
+     390  gs_cookie_check
+
+after: functions with exception evidence, by handler
+     714  c_scope handler 0x14003e75d (import slot 0x1400ad4d8)
+     390  gs_cookie_check handler 0x140057848
+     281  c_scope handler 0x1400578d4 (import slot 0x1400ad4d8)
+
+after: functions whose handler is not identified
+
+after: functions that carry a handler provenance warning: {'complete': 1081, 'partial': 485}
+after: ...by what the identification rests on (complete / partial / other)
+     611      456      0  import name (observed metadata, code in another module)
+     470       29      0  code: every path continues the search
+     163      141      0  code: cookie wrapper in front of a named handler
+     633      170      0  failure report ends in int 0x29 on every path (proved)
+     157       24      0  the code is a chained fragment or an inner entry of the owner
+
+after: continuations
+    2249  detached blocks decoded
+     295  in-owner continuation addresses
+     204  functions with an in-owner continuation
+     169  ...of those functions, detached traversal complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+     977  complete
+      37  partial
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+     263  complete

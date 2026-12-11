@@ -1,0 +1,27 @@
+
+void fcn.000a7480(int64_t arg1,int64_t arg2,int64_t arg3,int64_t arg4)
+
+{
+    int64_t unaff_x28;
+    int64_t iStack0000000000000008;
+    int64_t in_stack_00000010;
+    int64_t iStack0000000000000018;
+    int64_t in_stack_00000020;
+    
+    iStack0000000000000008 = arg1;
+    iStack0000000000000018 = arg3;
+    while (&stack0x00000000 <= *(unaff_x28 + 0x10)) {
+        in_stack_00000010 = arg2;
+        in_stack_00000020 = arg4;
+        fcn.0008f3b0(iStack0000000000000008);
+        arg2 = in_stack_00000010;
+        arg4 = in_stack_00000020;
+    }
+    if (((5 < arg4) && (*(iStack0000000000000018 + arg4 + -6) == 0x61647a74)) &&
+       (*(iStack0000000000000018 + arg4 + -6 + 4) == 0x6174)) {
+        (**_global.0x2b2ec0)(iStack0000000000000018,arg4,iStack0000000000000008,arg2);
+        return;
+    }
+    fcn.000a6b60(iStack0000000000000018,arg4,iStack0000000000000008,arg2);
+    return;
+}

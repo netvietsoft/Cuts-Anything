@@ -1,0 +1,4463 @@
+{
+ "conditions": {
+  "zdir": "/root/zword-bench/b11-floor-5db97b0a/target/release",
+  "version": "zword 0.1.0 (commit 5db97b0a, x86_64-unknown-linux-gnu)",
+  "cpu": "5",
+  "runs": 3,
+  "work": "/root/zword-bench/b11-floor-work/speedgoal-rel",
+  "load_start": [
+   "4.61",
+   "8.60",
+   "9.08"
+  ],
+  "started": "2026-11-25 21:08:44",
+  "host": "<host> 6.18.58.1-microsoft-standard-WSL2, 32 CPUs",
+  "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "load_after_annot": [
+   "4.59",
+   "8.46",
+   "9.03"
+  ],
+  "load_after_decomp": [
+   "4.54",
+   "8.39",
+   "9.00"
+  ],
+  "load_after_search": [
+   "3.97",
+   "7.33",
+   "8.58"
+  ],
+  "load_after_dataflow": [
+   "3.90",
+   "7.21",
+   "8.53"
+  ],
+  "load_after_diff": [
+   "4.94",
+   "7.02",
+   "8.40"
+  ],
+  "load_after_emu": [
+   "4.94",
+   "7.02",
+   "8.40"
+  ],
+  "load_after_riscv": [
+   "4.56",
+   "6.76",
+   "8.28"
+  ],
+  "load_after_types": [
+   "4.21",
+   "6.58",
+   "8.19"
+  ],
+  "load_after_interop": [
+   "4.21",
+   "6.58",
+   "8.19"
+  ],
+  "load_after_libsig": [
+   "4.03",
+   "6.46",
+   "8.14"
+  ],
+  "load_end": [
+   "4.03",
+   "6.46",
+   "8.14"
+  ],
+  "elapsed_s": 189.72821927070618,
+  "load_over_2": [
+   "load_start",
+   "load_after_annot",
+   "load_after_decomp",
+   "load_after_search",
+   "load_after_dataflow",
+   "load_after_diff",
+   "load_after_emu",
+   "load_after_riscv",
+   "load_after_types",
+   "load_after_interop",
+   "load_after_libsig",
+   "load_end"
+  ]
+ },
+ "rows": [
+  {
+   "feature": "Saved annotations: read and set",
+   "cell": "warm (read)",
+   "call": "annotations {binary_id, limit 64} on shell32 with 90 entries",
+   "target": "under 10 ms",
+   "unit": "ms",
+   "median": 0.44515300396597013,
+   "min": 0.3591429995140061,
+   "max": 0.6552119957632385,
+   "values": [
+    0.3591429995140061,
+    0.44515300396597013,
+    0.6552119957632385
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.45 ms)",
+   "notes": "",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Saved annotations: read and set",
+   "cell": "warm (set)",
+   "call": "annotate one function_name at 0x1800d54b0",
+   "target": "under 10 ms",
+   "unit": "ms",
+   "median": 12.045130002661608,
+   "min": 11.400292001781054,
+   "max": 59.4594970025355,
+   "values": [
+    11.400292001781054,
+    12.045130002661608,
+    59.4594970025355
+   ],
+   "statuses": [
+    "applied",
+    "applied",
+    "applied"
+   ],
+   "verdict": "NOT met (12.0 ms)",
+   "notes": "",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Saved annotations: read and set",
+   "cell": "cold (read)",
+   "call": "CLI annotations <id>; fresh store, set written by an untimed annotations-import",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 6.199556999490596,
+   "min": 5.8701509988168254,
+   "max": 6.3812779990257695,
+   "values": [
+    6.199556999490596,
+    5.8701509988168254,
+    6.3812779990257695
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (6.20 ms)",
+   "notes": "CLI peak 12.4 MiB (callers cold 64.9 MiB)",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Saved annotations: read and set",
+   "cell": "cold (set)",
+   "call": "CLI annotate <shell32 path> --kind function_name; fresh store (the call imports)",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 45.46701999788638,
+   "min": 42.174559996055905,
+   "max": 49.13614500401309,
+   "values": [
+    49.13614500401309,
+    42.174559996055905,
+    45.46701999788638
+   ],
+   "statuses": [
+    "applied",
+    "applied",
+    "applied"
+   ],
+   "verdict": "met (45.5 ms)",
+   "notes": "CLI peak 13.1 MiB",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Saved annotations: read and set (read)",
+   "cell": "peak RSS",
+   "call": "annotations process VmHWM vs callers process",
+   "target": "at most reference + 2 MiB (reference median 41.6 MiB, so <= 43.6 MiB)",
+   "unit": "MiB",
+   "median": 19.08203125,
+   "min": 18.87109375,
+   "max": 19.171875,
+   "values": [
+    19.08203125,
+    18.87109375,
+    19.171875
+   ],
+   "statuses": [],
+   "verdict": "met (19.1 MiB)",
+   "notes": "over reference -22.5 MiB; ",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Saved annotations: read and set (set)",
+   "cell": "peak RSS",
+   "call": "annotate process VmHWM vs callers process",
+   "target": "at most reference + 2 MiB (reference median 41.6 MiB, so <= 43.6 MiB)",
+   "unit": "MiB",
+   "median": 19.21484375,
+   "min": 18.8515625,
+   "max": 19.26171875,
+   "values": [
+    19.21484375,
+    18.8515625,
+    19.26171875
+   ],
+   "statuses": [],
+   "verdict": "met (19.2 MiB)",
+   "notes": "over reference -22.3 MiB; ",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Saved annotations: read and set",
+   "cell": "large input (id 277)",
+   "call": "annotations pages of 256 over 1,000 address comments on chrome.dll (second full listing in the process, total of the pages)",
+   "target": "1,000 listed in under 50 ms",
+   "unit": "ms",
+   "median": 1.7185360047733411,
+   "min": 1.6560290023335256,
+   "max": 1.795617994503118,
+   "values": [
+    1.795617994503118,
+    1.6560290023335256,
+    1.7185360047733411
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (1.72 ms)",
+   "notes": "rows listed 1000, total 1000, set-up {'status': 'applied', 'revision': 1, 'rejected': None}",
+   "method": "annot-batch10 measure.sh/session.py (shell32, 0x1800d54b0)"
+  },
+  {
+   "feature": "Decompile with annotations applied",
+   "cell": "warm",
+   "call": "decompile {binary_id, address, annotations true|false} of 50 annotated functions, 2 rounds after a discarded one; per run median with / median without",
+   "target": "at most 5% slower than without (ratio <= 1.05)",
+   "unit": "ratio",
+   "median": 0.9703008374017382,
+   "min": 0.9632288705627645,
+   "max": 0.9809466836370627,
+   "values": [
+    0.9703008374017382,
+    0.9632288705627645,
+    0.9809466836370627
+   ],
+   "statuses": [],
+   "verdict": "met (0.970 ratio)",
+   "notes": "median with 0.524 ms, without 0.544 ms",
+   "method": "annot-batch10 session.py (50 annotated shell32 functions, with/without, max_bytes unique per call)"
+  },
+  {
+   "feature": "Decompile with annotations applied",
+   "cell": "cold",
+   "call": "CLI decompile <id> 0x1800d54b0 on a fresh store holding the annotation set (index built in the call), with vs --no-annotations; ratio of medians",
+   "target": "at most 5% slower (ratio <= 1.05)",
+   "unit": "ratio",
+   "median": 0.94185301946181,
+   "min": 0.94185301946181,
+   "max": 0.94185301946181,
+   "values": [
+    0.94185301946181
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.942 ratio)",
+   "notes": "with median 0.391 s (0.387-0.445), without 0.416 s (0.413-0.444); per-run ratios 0.882, 1.077, 0.932",
+   "method": "annot-batch10 session.py (50 annotated shell32 functions, with/without, max_bytes unique per call)"
+  },
+  {
+   "feature": "Decompile with annotations applied",
+   "cell": "peak RSS",
+   "call": "decompile 0x1800d54b0 (annotations) process VmHWM vs callers process",
+   "target": "at most reference + 2 MiB (reference median 41.6 MiB, so <= 43.6 MiB)",
+   "unit": "MiB",
+   "median": 43.09375,
+   "min": 43.05859375,
+   "max": 43.58984375,
+   "values": [
+    43.09375,
+    43.05859375,
+    43.58984375
+   ],
+   "statuses": [],
+   "verdict": "met (43.1 MiB)",
+   "notes": "over reference +1.5 MiB; session processes (100 decompiles) VmHWM median 54.4 MiB",
+   "method": "annot-batch10 session.py (50 annotated shell32 functions, with/without, max_bytes unique per call)"
+  },
+  {
+   "feature": "Code search: bytes",
+   "cell": "warm (bytes)",
+   "call": "search_bytes {\"pattern\": \"48 8b ?? 24 ??\"} on shell32 (budget 2000 ms)",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 8.922298999095801,
+   "min": 8.725414001673926,
+   "max": 9.235318000719417,
+   "values": [
+    9.235318000719417,
+    8.922298999095801,
+    8.725414001673926
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (8.92 ms)",
+   "notes": "",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: bytes",
+   "cell": "cold (bytes)",
+   "call": "CLI search-bytes 48 8b ?? 24 ??; fresh store (the call imports)",
+   "target": "under 200 ms",
+   "unit": "ms",
+   "median": 32.556402002228424,
+   "min": 32.17328399477992,
+   "max": 33.77467399695888,
+   "values": [
+    33.77467399695888,
+    32.556402002228424,
+    32.17328399477992
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (32.6 ms)",
+   "notes": "CLI peak 14.6 MiB",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: bytes (bytes)",
+   "cell": "peak RSS",
+   "call": "search_bytes process VmHWM vs callers 0x1800d54b0 process",
+   "target": "at most reference (reference median 41.5 MiB)",
+   "unit": "MiB",
+   "median": 22.98828125,
+   "min": 22.921875,
+   "max": 23.02734375,
+   "values": [
+    23.02734375,
+    22.921875,
+    22.98828125
+   ],
+   "statuses": [],
+   "verdict": "met (23.0 MiB)",
+   "notes": "over reference -18.5 MiB; ",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants",
+   "cell": "warm (instructions)",
+   "call": "search_instructions {\"pattern\": \"sub rsp, imm; mov r64, mem\", \"source\": \"linear\"} on shell32 (budget 2000 ms)",
+   "target": "under 200 ms",
+   "unit": "ms",
+   "median": 10.642282999469899,
+   "min": 10.624578993883915,
+   "max": 11.051733999920543,
+   "values": [
+    10.624578993883915,
+    10.642282999469899,
+    11.051733999920543
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (10.6 ms)",
+   "notes": "",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants",
+   "cell": "cold (instructions)",
+   "call": "CLI search-insns sub rsp, imm; mov r64, mem --source linear; fresh store (the call imports)",
+   "target": "under 1 s",
+   "unit": "ms",
+   "median": 258.8737569967634,
+   "min": 253.18892700306606,
+   "max": 270.9075640013907,
+   "values": [
+    253.18892700306606,
+    258.8737569967634,
+    270.9075640013907
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (258.9 ms)",
+   "notes": "CLI peak 29.6 MiB",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants (instructions)",
+   "cell": "peak RSS",
+   "call": "search_instructions process VmHWM vs callers 0x1800d54b0 process",
+   "target": "at most reference (reference median 41.5 MiB)",
+   "unit": "MiB",
+   "median": 26.26953125,
+   "min": 26.078125,
+   "max": 37.22265625,
+   "values": [
+    37.22265625,
+    26.078125,
+    26.26953125
+   ],
+   "statuses": [],
+   "verdict": "met (26.3 MiB)",
+   "notes": "over reference -15.2 MiB; ",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants",
+   "cell": "warm (constants)",
+   "call": "search_constants {\"name\": \"sha256_k\"} on shell32 (budget 600000 ms)",
+   "target": "under 200 ms",
+   "unit": "ms",
+   "median": 2.9186540050432086,
+   "min": 2.7691520008374937,
+   "max": 3.17364700458711,
+   "values": [
+    2.7691520008374937,
+    3.17364700458711,
+    2.9186540050432086
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (2.92 ms)",
+   "notes": "",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants",
+   "cell": "cold (constants)",
+   "call": "CLI search-const --name sha256_k --budget-ms 600000; fresh store (the call imports)",
+   "target": "under 1 s",
+   "unit": "ms",
+   "median": 242.84532100136857,
+   "min": 228.3192910035723,
+   "max": 265.4782480021822,
+   "values": [
+    265.4782480021822,
+    228.3192910035723,
+    242.84532100136857
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (242.8 ms)",
+   "notes": "CLI peak 29.3 MiB",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants (constants)",
+   "cell": "peak RSS",
+   "call": "search_constants process VmHWM vs callers 0x1800d54b0 process",
+   "target": "at most reference (reference median 41.5 MiB)",
+   "unit": "MiB",
+   "median": 27.5234375,
+   "min": 27.08984375,
+   "max": 27.62109375,
+   "values": [
+    27.5234375,
+    27.62109375,
+    27.08984375
+   ],
+   "statuses": [],
+   "verdict": "met (27.5 MiB)",
+   "notes": "over reference -14.0 MiB; ",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: bytes",
+   "cell": "large input (id 277, bytes)",
+   "call": "search_bytes {\"pattern\": \"48 8b ?? 24 ??\"} on chrome.dll, budget 600000 ms, second call in the process",
+   "target": "whole-image scan in under 1 s, one call",
+   "unit": "ms",
+   "median": 298.51992900512414,
+   "min": 297.4932319993968,
+   "max": 298.84900800243486,
+   "values": [
+    298.84900800243486,
+    297.4932319993968,
+    298.51992900512414
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (298.5 ms)",
+   "notes": "total 1825857, total_at_least None, stopped None, next_cursor yes; first call 315.9 ms",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants",
+   "cell": "large input (id 277, instructions)",
+   "call": "search_instructions {\"pattern\": \"sub rsp, imm; mov r64, mem\", \"source\": \"linear\"} on chrome.dll, budget 600000 ms, second call in the process",
+   "target": "one call, under 2 s",
+   "unit": "ms",
+   "median": 5961.820644995896,
+   "min": 5943.945431004977,
+   "max": 6103.430956005468,
+   "values": [
+    6103.430956005468,
+    5961.820644995896,
+    5943.945431004977
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "NOT met (5961.8 ms; answer not complete: partial)",
+   "notes": "total None, total_at_least 95782, stopped None, next_cursor yes; first call 6045.1 ms",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Code search: instructions, constants",
+   "cell": "large input (id 277, constants)",
+   "call": "search_constants {\"name\": \"sha256_k\"} on chrome.dll, budget 600000 ms, second call in the process",
+   "target": "one call, under 2 s",
+   "unit": "ms",
+   "median": 6727.874855001573,
+   "min": 6533.089550001023,
+   "max": 6817.588865000289,
+   "values": [
+    6817.588865000289,
+    6727.874855001573,
+    6533.089550001023
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "NOT met (6727.9 ms; answer not complete: partial)",
+   "notes": "total None, total_at_least 4, stopped None, next_cursor yes; first call 6557.4 ms",
+   "method": "search-batch10 scripts/perf.sh (shell32; chrome.dll id 277)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "warm (value_origin)",
+   "call": "value_origin {\"at\": \"0x180051cbe\", \"what\": \"arg:1\"} on shell32",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 0.37013399560237303,
+   "min": 0.3618520058807917,
+   "max": 0.44774499838240445,
+   "values": [
+    0.44774499838240445,
+    0.37013399560237303,
+    0.3618520058807917
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.37 ms)",
+   "notes": "",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "cold (value_origin)",
+   "call": "CLI value-origin 0x180051cbe --what arg:1 --budget-ms 600000; fresh store",
+   "target": "under 300 ms",
+   "unit": "ms",
+   "median": 384.003674997075,
+   "min": 375.1067109988071,
+   "max": 392.10785099567147,
+   "values": [
+    392.10785099567147,
+    375.1067109988071,
+    384.003674997075
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "NOT met (384.0 ms)",
+   "notes": "CLI peak 54.7 MiB (callers cold 64.9 MiB, 0.389 s)",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses (value_origin)",
+   "cell": "peak RSS",
+   "call": "value_origin process VmHWM vs callers CoCreateInstance process",
+   "target": "at most reference (reference median 41.6 MiB)",
+   "unit": "MiB",
+   "median": 39.515625,
+   "min": 39.453125,
+   "max": 39.828125,
+   "values": [
+    39.453125,
+    39.828125,
+    39.515625
+   ],
+   "statuses": [],
+   "verdict": "met (39.5 MiB)",
+   "notes": "over reference -2.0 MiB; ",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "warm (value_uses)",
+   "call": "value_uses {\"at\": \"0x180051b40\", \"what\": \"param:1\"} on shell32",
+   "target": "under 50 ms",
+   "unit": "ms",
+   "median": 0.538474996574223,
+   "min": 0.47358200390590355,
+   "max": 1.025546996970661,
+   "values": [
+    0.538474996574223,
+    0.47358200390590355,
+    1.025546996970661
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.54 ms)",
+   "notes": "",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses",
+   "cell": "cold (value_uses)",
+   "call": "CLI value-uses 0x180051b40 --what param:1 --budget-ms 600000; fresh store",
+   "target": "under 300 ms",
+   "unit": "ms",
+   "median": 373.8011440000264,
+   "min": 370.64539000130026,
+   "max": 416.7103549989406,
+   "values": [
+    370.64539000130026,
+    416.7103549989406,
+    373.8011440000264
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "NOT met (373.8 ms)",
+   "notes": "CLI peak 54.7 MiB (callers cold 64.9 MiB, 0.389 s)",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: value_origin, value_uses (value_uses)",
+   "cell": "peak RSS",
+   "call": "value_uses process VmHWM vs callers CoCreateInstance process",
+   "target": "at most reference (reference median 41.6 MiB)",
+   "unit": "MiB",
+   "median": 39.4765625,
+   "min": 39.12109375,
+   "max": 39.671875,
+   "values": [
+    39.12109375,
+    39.4765625,
+    39.671875
+   ],
+   "statuses": [],
+   "verdict": "met (39.5 MiB)",
+   "notes": "over reference -2.1 MiB; ",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: caller_args, 32 call sites",
+   "cell": "warm (caller_args)",
+   "call": "caller_args {\"name\": \"CoCreateInstance\", \"arg\": 1, \"limit\": 32, \"offset\": 8} on shell32",
+   "target": "under 200 ms",
+   "unit": "ms",
+   "median": 36.77618099754909,
+   "min": 34.360196004854515,
+   "max": 39.026040001772344,
+   "values": [
+    36.77618099754909,
+    39.026040001772344,
+    34.360196004854515
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (36.8 ms)",
+   "notes": "call sites in the page: 32",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: caller_args, 32 call sites",
+   "cell": "cold (caller_args)",
+   "call": "CLI caller-args CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000; fresh store",
+   "target": "under 1 s",
+   "unit": "ms",
+   "median": 785.2370469991001,
+   "min": 784.9463960010326,
+   "max": 785.3995450059301,
+   "values": [
+    784.9463960010326,
+    785.3995450059301,
+    785.2370469991001
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (785.2 ms)",
+   "notes": "CLI peak 65.0 MiB (callers cold 64.9 MiB, 0.389 s)",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Data flow: caller_args, 32 call sites (caller_args)",
+   "cell": "peak RSS",
+   "call": "caller_args process VmHWM vs callers CoCreateInstance process",
+   "target": "at most reference (reference median 41.6 MiB)",
+   "unit": "MiB",
+   "median": 53.5703125,
+   "min": 53.3359375,
+   "max": 61.859375,
+   "values": [
+    61.859375,
+    53.5703125,
+    53.3359375
+   ],
+   "statuses": [],
+   "verdict": "NOT met (53.6 MiB)",
+   "notes": "over reference +12.0 MiB; ",
+   "method": "dataflow-batch10 measure.py (shell32 CoCreateInstance --arg 1, its last call site and caller)"
+  },
+  {
+   "feature": "Comparing two binaries (ntdll-sized pair)",
+   "cell": "warm (summary)",
+   "call": "diff_binaries {old_binary_id, new_binary_id} once computed",
+   "target": "under 100 ms",
+   "unit": "ms",
+   "median": 5.144937000295613,
+   "min": 5.144872993696481,
+   "max": 5.257860000710934,
+   "values": [
+    5.257860000710934,
+    5.144872993696481,
+    5.144937000295613
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (5.14 ms)",
+   "notes": "",
+   "method": "diff-batch10 rss.sh (ntdll-8246 vs ntdll-9711, pair RtlLocateExtendedFeature)"
+  },
+  {
+   "feature": "Comparing two binaries (ntdll-sized pair)",
+   "cell": "warm (pair)",
+   "call": "diff_binaries view pair RtlLocateExtendedFeature once computed",
+   "target": "under 100 ms",
+   "unit": "ms",
+   "median": 10.03852400026517,
+   "min": 9.918424002535176,
+   "max": 10.156233998714015,
+   "values": [
+    10.156233998714015,
+    9.918424002535176,
+    10.03852400026517
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (10.0 ms)",
+   "notes": "first pair call in each process (after the summary): median 9.9 ms",
+   "method": "diff-batch10 rss.sh (ntdll-8246 vs ntdll-9711, pair RtlLocateExtendedFeature)"
+  },
+  {
+   "feature": "Comparing two binaries (ntdll-sized pair)",
+   "cell": "cold",
+   "call": "CLI diff <old> <new> --budget-ms 600000 on a fresh store, against import + sweep-prepare + sweep-run --all --workers 1 of both (fresh stores); ratio of medians",
+   "target": "whole diff under 2x the time of sweeping both (ratio < 2)",
+   "unit": "ratio",
+   "median": 0.018388585853921047,
+   "min": 0.018388585853921047,
+   "max": 0.018388585853921047,
+   "values": [
+    0.018388585853921047
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (0.018 ratio)",
+   "notes": "diff 0.272 s (0.256-0.287), sweeping both 14.805 s (14.630-16.203)",
+   "method": "diff-batch10 rss.sh (ntdll-8246 vs ntdll-9711, pair RtlLocateExtendedFeature)"
+  },
+  {
+   "feature": "Comparing two binaries (ntdll-sized pair)",
+   "cell": "peak RSS",
+   "call": "CLI diff cold peak RSS against the one-worker sweep (prepare and run) of the larger input (ntdll-9711.dll); ratio of medians",
+   "target": "under 2x a one-worker sweep of the larger input (ratio < 2)",
+   "unit": "ratio",
+   "median": 0.9939301972685888,
+   "min": 0.9939301972685888,
+   "max": 0.9939301972685888,
+   "values": [
+    0.9939301972685888
+   ],
+   "statuses": [],
+   "verdict": "met (0.994 ratio)",
+   "notes": "diff 40.9 MiB, sweep 41.2 MiB; warm process VmHWM 51.0 MiB",
+   "method": "diff-batch10 rss.sh (ntdll-8246 vs ntdll-9711, pair RtlLocateExtendedFeature)"
+  },
+  {
+   "feature": "Emulation",
+   "cell": "warm",
+   "call": "emulate_function RtlComputeCrc32(0, hex: 60 KiB of 0..255, 61440) on ntdll; instructions / call wall",
+   "target": "at least 5 million emulated instructions per second",
+   "unit": "M insn/s",
+   "median": 8.91207096712431,
+   "min": 8.531034081623908,
+   "max": 8.943732882912542,
+   "values": [
+    8.531034081623908,
+    8.943732882912542,
+    8.91207096712431
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (8.91 M insn/s)",
+   "notes": "instructions 439375; wall 49.3 ms (120 KB hex request inside); with buf:61440 instead: 9.03 M insn/s",
+   "method": "emu-batch10 NOTES (ntdll RtlComputeCrc32: 60 KiB warm throughput, 9-byte cold first run)"
+  },
+  {
+   "feature": "Emulation",
+   "cell": "cold",
+   "call": "CLI emulate ntdll RtlComputeCrc32 --arg 0 --arg str:123456789 --arg 9; fresh store (import and function index in the call)",
+   "target": "first run under 300 ms",
+   "unit": "ms",
+   "median": 106.77806499734288,
+   "min": 105.19625600136351,
+   "max": 127.29779500659788,
+   "values": [
+    127.29779500659788,
+    105.19625600136351,
+    106.77806499734288
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (106.8 ms)",
+   "notes": "CLI peak 29.4 MiB",
+   "method": "emu-batch10 NOTES (ntdll RtlComputeCrc32: 60 KiB warm throughput, 9-byte cold first run)"
+  },
+  {
+   "feature": "Emulation",
+   "cell": "peak RSS",
+   "call": "emulate_function (60 KiB) process VmHWM vs callers RtlComputeCrc32 process",
+   "target": "at most reference + 16 MiB (reference median 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 35.0546875,
+   "min": 35.0078125,
+   "max": 35.23828125,
+   "values": [
+    35.0078125,
+    35.0546875,
+    35.23828125
+   ],
+   "statuses": [],
+   "verdict": "met (35.1 MiB)",
+   "notes": "over reference +9.9 MiB; ",
+   "method": "emu-batch10 NOTES (ntdll RtlComputeCrc32: 60 KiB warm throughput, 9-byte cold first run)"
+  },
+  {
+   "feature": "RISC-V sweep",
+   "cell": "CPU per instruction",
+   "call": "user+sys CPU of sweep-prepare + sweep-run --all --workers 1 per decoded instruction, riscv64 / AArch64 (ratio of medians)",
+   "target": "within 1.5x AArch64",
+   "unit": "ratio",
+   "median": 0.7981735056362785,
+   "min": 0.7981735056362785,
+   "max": 0.7981735056362785,
+   "values": [
+    0.7981735056362785
+   ],
+   "statuses": [],
+   "verdict": "met (0.798 ratio)",
+   "notes": "riscv 3.190 s CPU / 317597 insns (3132 candidates); a64 3.680 s / 292436 insns (3181 candidates); run status partial / partial",
+   "method": "riscv-batch10 NOTES (go-gofmt-riscv64 vs elf-a64-gofmt; import, sweep-prepare, sweep-run --all --workers 1)"
+  },
+  {
+   "feature": "RISC-V sweep",
+   "cell": "peak RSS per function",
+   "call": "max(prepare, run) peak RSS per discovered candidate, riscv64 / AArch64 (ratio of medians)",
+   "target": "within 1.2x AArch64",
+   "unit": "ratio",
+   "median": 0.9981011938005978,
+   "min": 0.9981011938005978,
+   "max": 0.9981011938005978,
+   "values": [
+    0.9981011938005978
+   ],
+   "statuses": [],
+   "verdict": "met (0.998 ratio)",
+   "notes": "riscv 30.9 MiB, a64 31.4 MiB",
+   "method": "riscv-batch10 NOTES (go-gofmt-riscv64 vs elf-a64-gofmt; import, sweep-prepare, sweep-run --all --workers 1)"
+  },
+  {
+   "feature": "Types and debug info: apply a PDB or DWARF set",
+   "cell": "load (DWARF big20.so (python3.12-sized, .debug_info 29 MB))",
+   "call": "CLI types-load <id>  on a copy of the prepared store",
+   "target": "load under 2 s",
+   "unit": "s",
+   "median": 0.8839484839991201,
+   "min": 0.866245864002849,
+   "max": 0.89901800500229,
+   "values": [
+    0.8839484839991201,
+    0.866245864002849,
+    0.89901800500229
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "met (0.884 s)",
+   "notes": "status partial; {\"read_ms\": 356, \"revision\": 1, \"slimmed\": 1, \"status\": \"partial\", \"total_ms\": 786}",
+   "method": "types-batch10 NOTES 'Load time and peak memory' (store already holding the binary's index)"
+  },
+  {
+   "feature": "Types and debug info: apply a PDB or DWARF set",
+   "cell": "peak RSS while loading (DWARF big20.so (python3.12-sized, .debug_info 29 MB))",
+   "call": "types-load peak RSS vs CLI callers _init warm",
+   "target": "at most reference + 32 MiB (reference 37.2 MiB, so <= 69.2 MiB)",
+   "unit": "MiB",
+   "median": 378.72265625,
+   "min": 378.5703125,
+   "max": 378.94921875,
+   "values": [
+    378.5703125,
+    378.94921875,
+    378.72265625
+   ],
+   "statuses": [],
+   "verdict": "NOT met (378.7 MiB)",
+   "notes": "",
+   "method": "types-batch10 NOTES 'Load time and peak memory' (store already holding the binary's index)"
+  },
+  {
+   "feature": "Types and debug info: apply a PDB or DWARF set",
+   "cell": "load (PDB big.exe + big.pdb (42 MB, larger than ntdll's))",
+   "call": "CLI types-load <id> big.pdb on a copy of the prepared store",
+   "target": "load under 2 s",
+   "unit": "s",
+   "median": 2.388766404998023,
+   "min": 2.357750422001118,
+   "max": 2.6452091649989597,
+   "values": [
+    2.6452091649989597,
+    2.388766404998023,
+    2.357750422001118
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "NOT met (2.389 s)",
+   "notes": "status partial; {\"read_ms\": 890, \"revision\": 1, \"status\": \"partial\", \"total_ms\": 2312, \"truncated\": \"The import reached its size bound; the remaining items were not stored.\"}",
+   "method": "types-batch10 NOTES 'Load time and peak memory' (store already holding the binary's index)"
+  },
+  {
+   "feature": "Types and debug info: apply a PDB or DWARF set",
+   "cell": "peak RSS while loading (PDB big.exe + big.pdb (42 MB, larger than ntdll's))",
+   "call": "types-load peak RSS vs CLI callers 0x140001000 warm",
+   "target": "at most reference + 32 MiB (reference 16.8 MiB, so <= 48.8 MiB)",
+   "unit": "MiB",
+   "median": 936.4375,
+   "min": 936.12109375,
+   "max": 936.60546875,
+   "values": [
+    936.60546875,
+    936.12109375,
+    936.4375
+   ],
+   "statuses": [],
+   "verdict": "NOT met (936.4 MiB)",
+   "notes": "",
+   "method": "types-batch10 NOTES 'Load time and peak memory' (store already holding the binary's index)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "10,000 names (import)",
+   "call": "CLI interop-import <id> names.nm --allow-other-binary",
+   "target": "under 1 s",
+   "unit": "s",
+   "median": 0.039113937004003674,
+   "min": 0.038331567993736826,
+   "max": 0.040145806000509765,
+   "values": [
+    0.040145806000509765,
+    0.038331567993736826,
+    0.039113937004003674
+   ],
+   "statuses": [
+    "applied",
+    "applied",
+    "applied"
+   ],
+   "verdict": "met (0.039 s)",
+   "notes": "written {\"function_name\": 1546, \"global_name\": 8454}",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "peak RSS (import)",
+   "call": "CLI interop-import <id> names.nm --allow-other-binary vs CLI callers 0x436d2b warm",
+   "target": "at most reference + 16 MiB (reference 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 27.6875,
+   "min": 27.625,
+   "max": 27.77734375,
+   "values": [
+    27.6875,
+    27.77734375,
+    27.625
+   ],
+   "statuses": [],
+   "verdict": "met (27.7 MiB)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "10,000 names (export idapython)",
+   "call": "CLI interop-export <id> --format idapython --out FILE (10,000 names imported)",
+   "target": "under 1 s",
+   "unit": "s",
+   "median": 0.016193850002309773,
+   "min": 0.016017232999729458,
+   "max": 0.01647231600509258,
+   "values": [
+    0.016193850002309773,
+    0.016017232999729458,
+    0.01647231600509258
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.016 s)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "peak RSS (export idapython)",
+   "call": "CLI interop-export <id> --format idapython --out FILE (10,000 names imported) vs CLI callers 0x436d2b warm",
+   "target": "at most reference + 16 MiB (reference 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 20.31640625,
+   "min": 20.2578125,
+   "max": 20.44140625,
+   "values": [
+    20.2578125,
+    20.31640625,
+    20.44140625
+   ],
+   "statuses": [],
+   "verdict": "met (20.3 MiB)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "10,000 names (export ghidra_script)",
+   "call": "CLI interop-export <id> --format ghidra_script --out FILE (10,000 names imported)",
+   "target": "under 1 s",
+   "unit": "s",
+   "median": 0.017580874999111984,
+   "min": 0.01746557500155177,
+   "max": 0.01760478699725354,
+   "values": [
+    0.017580874999111984,
+    0.01746557500155177,
+    0.01760478699725354
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.018 s)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "peak RSS (export ghidra_script)",
+   "call": "CLI interop-export <id> --format ghidra_script --out FILE (10,000 names imported) vs CLI callers 0x436d2b warm",
+   "target": "at most reference + 16 MiB (reference 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 21.70703125,
+   "min": 21.4453125,
+   "max": 22.17578125,
+   "values": [
+    21.4453125,
+    22.17578125,
+    21.70703125
+   ],
+   "statuses": [],
+   "verdict": "met (21.7 MiB)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "10,000 names (export map)",
+   "call": "CLI interop-export <id> --format map --out FILE (10,000 names imported)",
+   "target": "under 1 s",
+   "unit": "s",
+   "median": 0.01760868600104004,
+   "min": 0.017477900997619145,
+   "max": 0.017617204997804947,
+   "values": [
+    0.01760868600104004,
+    0.017477900997619145,
+    0.017617204997804947
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.018 s)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "peak RSS (export map)",
+   "call": "CLI interop-export <id> --format map --out FILE (10,000 names imported) vs CLI callers 0x436d2b warm",
+   "target": "at most reference + 16 MiB (reference 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 20.56640625,
+   "min": 20.51953125,
+   "max": 20.75,
+   "values": [
+    20.75,
+    20.56640625,
+    20.51953125
+   ],
+   "statuses": [],
+   "verdict": "met (20.6 MiB)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "10,000 names (export symbols)",
+   "call": "CLI interop-export <id> --format symbols --out FILE (10,000 names imported)",
+   "target": "under 1 s",
+   "unit": "s",
+   "median": 0.015792976002558134,
+   "min": 0.015695100999437273,
+   "max": 0.0160903590003727,
+   "values": [
+    0.015695100999437273,
+    0.0160903590003727,
+    0.015792976002558134
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.016 s)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "peak RSS (export symbols)",
+   "call": "CLI interop-export <id> --format symbols --out FILE (10,000 names imported) vs CLI callers 0x436d2b warm",
+   "target": "at most reference + 16 MiB (reference 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 20.484375,
+   "min": 20.26953125,
+   "max": 20.58203125,
+   "values": [
+    20.484375,
+    20.58203125,
+    20.26953125
+   ],
+   "statuses": [],
+   "verdict": "met (20.5 MiB)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "10,000 names (export csv)",
+   "call": "CLI interop-export <id> --format csv --out FILE (10,000 names imported)",
+   "target": "under 1 s",
+   "unit": "s",
+   "median": 0.01651893500093138,
+   "min": 0.016120057000080124,
+   "max": 0.017414401001587976,
+   "values": [
+    0.01651893500093138,
+    0.016120057000080124,
+    0.017414401001587976
+   ],
+   "statuses": [
+    "complete",
+    "complete",
+    "complete"
+   ],
+   "verdict": "met (0.017 s)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "IDA/Ghidra import or export",
+   "cell": "peak RSS (export csv)",
+   "call": "CLI interop-export <id> --format csv --out FILE (10,000 names imported) vs CLI callers 0x436d2b warm",
+   "target": "at most reference + 16 MiB (reference 25.1 MiB, so <= 41.1 MiB)",
+   "unit": "MiB",
+   "median": 20.2578125,
+   "min": 20.23828125,
+   "max": 20.78515625,
+   "values": [
+    20.2578125,
+    20.78515625,
+    20.23828125
+   ],
+   "statuses": [],
+   "verdict": "met (20.3 MiB)",
+   "notes": "",
+   "method": "interop-batch10 proof/proof_speed.sh (python3.12, 10,000-name nm list, fresh store copy per import)"
+  },
+  {
+   "feature": "Library signatures (extra row; no SPEED-GOAL target)",
+   "cell": "warm (MCP)",
+   "call": "apply_signatures {binary_id, build_system_sets false}, second call in the process",
+   "target": "none (track: warm 0.58 s)",
+   "unit": "s",
+   "median": 0.4539328020036919,
+   "min": 0.44604047699976945,
+   "max": 0.5057613399985712,
+   "values": [
+    0.5057613399985712,
+    0.4539328020036919,
+    0.44604047699976945
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "no target",
+   "notes": "",
+   "method": "libsig-batch10 NOTES 'Time and memory' (big-gcc-13-O2.stripped, system sets, --budget-ms 600000)"
+  },
+  {
+   "feature": "Library signatures (extra row; no SPEED-GOAL target)",
+   "cell": "warm (CLI)",
+   "call": "CLI libsig-apply <id> --no-build-system, function index stored",
+   "target": "none (track: warm 0.58 s, 113 MB)",
+   "unit": "s",
+   "median": 0.5199509650046821,
+   "min": 0.4889021769995452,
+   "max": 0.5301840969987097,
+   "values": [
+    0.5301840969987097,
+    0.5199509650046821,
+    0.4889021769995452
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "no target",
+   "notes": "CLI peak 111.1 MiB",
+   "method": "libsig-batch10 NOTES 'Time and memory' (big-gcc-13-O2.stripped, system sets, --budget-ms 600000)"
+  },
+  {
+   "feature": "Library signatures (extra row; no SPEED-GOAL target)",
+   "cell": "cold",
+   "call": "CLI libsig-apply <path> on a fresh store holding only the system sets (import and index in the call)",
+   "target": "none (track: cold 0.73-1.05 s, 115 MB)",
+   "unit": "s",
+   "median": 0.7159353370007011,
+   "min": 0.715058992995182,
+   "max": 0.7418693940053345,
+   "values": [
+    0.7418693940053345,
+    0.715058992995182,
+    0.7159353370007011
+   ],
+   "statuses": [
+    "partial",
+    "partial",
+    "partial"
+   ],
+   "verdict": "no target",
+   "notes": "CLI peak 113.1 MiB",
+   "method": "libsig-batch10 NOTES 'Time and memory' (big-gcc-13-O2.stripped, system sets, --budget-ms 600000)"
+  },
+  {
+   "feature": "Library signatures (extra row; no SPEED-GOAL target)",
+   "cell": "peak RSS",
+   "call": "apply_signatures process VmHWM (MCP warm)",
+   "target": "none (track: about 115 MB)",
+   "unit": "MiB",
+   "median": 170.59375,
+   "min": 170.44140625,
+   "max": 170.625,
+   "values": [
+    170.44140625,
+    170.59375,
+    170.625
+   ],
+   "statuses": [],
+   "verdict": "no target",
+   "notes": "",
+   "method": "libsig-batch10 NOTES 'Time and memory' (big-gcc-13-O2.stripped, system sets, --budget-ms 600000)"
+  }
+ ],
+ "raw": {
+  "groups": {
+   "annot": {
+    "setup": {
+     "functions_named": 861,
+     "chosen": 50,
+     "edits": 90,
+     "annotate_status": "applied",
+     "annotate_s": 0.014277765003498644
+    },
+    "read_warm": [
+     {
+      "second": [
+       {
+        "tool": "annotations",
+        "s": 0.0003591429995140061,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 9291
+       }
+      ],
+      "first": [
+       {
+        "tool": "annotations",
+        "s": 0.0013163909970899113,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 9291
+       }
+      ],
+      "hwm_kib": 19540
+     },
+     {
+      "second": [
+       {
+        "tool": "annotations",
+        "s": 0.00044515300396597013,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 9291
+       }
+      ],
+      "first": [
+       {
+        "tool": "annotations",
+        "s": 0.0012195130038890056,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 9291
+       }
+      ],
+      "hwm_kib": 19324
+     },
+     {
+      "second": [
+       {
+        "tool": "annotations",
+        "s": 0.0006552119957632385,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 9291
+       }
+      ],
+      "first": [
+       {
+        "tool": "annotations",
+        "s": 0.0013228629977675155,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 9291
+       }
+      ],
+      "hwm_kib": 19632
+     }
+    ],
+    "set_warm": [
+     {
+      "first_s": 0.014049520003027283,
+      "s": 0.011400292001781054,
+      "status": "applied",
+      "hwm_kib": 19676
+     },
+     {
+      "first_s": 0.012491036999563221,
+      "s": 0.012045130002661608,
+      "status": "applied",
+      "hwm_kib": 19304
+     },
+     {
+      "first_s": 0.012817025002732407,
+      "s": 0.0594594970025355,
+      "status": "applied",
+      "hwm_kib": 19724
+     }
+    ],
+    "read_cold": [
+     {
+      "cmd": "zword annotations c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+      "rc": 0,
+      "wall_s": 0.006199556999490596,
+      "time_e": 0.0,
+      "user_s": 0.0,
+      "sys_s": 0.0,
+      "maxrss_kib": 12708,
+      "reply_bytes": 9292,
+      "status": "complete",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword annotations c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+      "rc": 0,
+      "wall_s": 0.0058701509988168254,
+      "time_e": 0.0,
+      "user_s": 0.0,
+      "sys_s": 0.0,
+      "maxrss_kib": 12952,
+      "reply_bytes": 9292,
+      "status": "complete",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword annotations c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+      "rc": 0,
+      "wall_s": 0.0063812779990257695,
+      "time_e": 0.0,
+      "user_s": 0.0,
+      "sys_s": 0.0,
+      "maxrss_kib": 12720,
+      "reply_bytes": 9292,
+      "status": "complete",
+      "stderr": ""
+     }
+    ],
+    "set_cold": [
+     {
+      "cmd": "zword annotate /root/zword-bench/corpus/pe-x64-shell32.dll --kind function_name --address 0x1800d54b0 --value sg_cold",
+      "rc": 0,
+      "wall_s": 0.04913614500401309,
+      "time_e": 0.04,
+      "user_s": 0.0,
+      "sys_s": 0.01,
+      "maxrss_kib": 13404,
+      "reply_bytes": 603,
+      "status": "applied",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword annotate /root/zword-bench/corpus/pe-x64-shell32.dll --kind function_name --address 0x1800d54b0 --value sg_cold",
+      "rc": 0,
+      "wall_s": 0.042174559996055905,
+      "time_e": 0.04,
+      "user_s": 0.0,
+      "sys_s": 0.01,
+      "maxrss_kib": 13376,
+      "reply_bytes": 603,
+      "status": "applied",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword annotate /root/zword-bench/corpus/pe-x64-shell32.dll --kind function_name --address 0x1800d54b0 --value sg_cold",
+      "rc": 0,
+      "wall_s": 0.04546701999788638,
+      "time_e": 0.04,
+      "user_s": 0.01,
+      "sys_s": 0.0,
+      "maxrss_kib": 13508,
+      "reply_bytes": 603,
+      "status": "applied",
+      "stderr": ""
+     }
+    ],
+    "chrome_setup": {
+     "status": "applied",
+     "s": 0.01665960300306324,
+     "edits": 1000,
+     "answer": {
+      "status": "applied",
+      "revision": 1,
+      "rejected": null
+     }
+    },
+    "large": [
+     {
+      "pass": [
+       {
+        "s": 0.006983364997722674,
+        "rows": 1000,
+        "statuses": [
+         "complete",
+         "complete",
+         "complete",
+         "complete"
+        ],
+        "total": 1000
+       },
+       {
+        "s": 0.001795617994503118,
+        "rows": 1000,
+        "statuses": [
+         "complete",
+         "complete",
+         "complete",
+         "complete"
+        ],
+        "total": 1000
+       }
+      ],
+      "hwm_kib": 20676
+     },
+     {
+      "pass": [
+       {
+        "s": 0.005653703003190458,
+        "rows": 1000,
+        "statuses": [
+         "complete",
+         "complete",
+         "complete",
+         "complete"
+        ],
+        "total": 1000
+       },
+       {
+        "s": 0.0016560290023335256,
+        "rows": 1000,
+        "statuses": [
+         "complete",
+         "complete",
+         "complete",
+         "complete"
+        ],
+        "total": 1000
+       }
+      ],
+      "hwm_kib": 20532
+     },
+     {
+      "pass": [
+       {
+        "s": 0.005359412003599573,
+        "rows": 1000,
+        "statuses": [
+         "complete",
+         "complete",
+         "complete",
+         "complete"
+        ],
+        "total": 1000
+       },
+       {
+        "s": 0.0017185360047733411,
+        "rows": 1000,
+        "statuses": [
+         "complete",
+         "complete",
+         "complete",
+         "complete"
+        ],
+        "total": 1000
+       }
+      ],
+      "hwm_kib": 20524
+     }
+    ]
+   },
+   "references": {
+    "shell32-annot callers 0x1800d54b0": [
+     {
+      "s": 0.0004382699989946559,
+      "hwm_kib": 42468,
+      "status": "partial",
+      "first_s": 0.04245764900406357
+     },
+     {
+      "s": 0.00046079700405243784,
+      "hwm_kib": 42548,
+      "status": "partial",
+      "first_s": 0.039363766998576466
+     },
+     {
+      "s": 0.00046803000441286713,
+      "hwm_kib": 42820,
+      "status": "partial",
+      "first_s": 0.040422956000838894
+     }
+    ],
+    "shell32 callers 0x1800d54b0": [
+     {
+      "s": 0.00044474400056060404,
+      "hwm_kib": 42508,
+      "status": "partial",
+      "first_s": 0.041138566004519816
+     },
+     {
+      "s": 0.00035766699875239283,
+      "hwm_kib": 42476,
+      "status": "partial",
+      "first_s": 0.04030755400162889
+     },
+     {
+      "s": 0.00032036000629886985,
+      "hwm_kib": 42232,
+      "status": "partial",
+      "first_s": 0.04017299900442595
+     }
+    ],
+    "shell32 callers CoCreateInstance": [
+     {
+      "s": 0.00034326800232520327,
+      "hwm_kib": 42524,
+      "status": "partial",
+      "first_s": 0.039477304999309126
+     },
+     {
+      "s": 0.0003490659946692176,
+      "hwm_kib": 42556,
+      "status": "partial",
+      "first_s": 0.0394732720014872
+     },
+     {
+      "s": 0.0003531769980327226,
+      "hwm_kib": 42832,
+      "status": "partial",
+      "first_s": 0.0396370599992224
+     }
+    ],
+    "ntdll callers RtlComputeCrc32": [
+     {
+      "s": 0.0002428759980830364,
+      "hwm_kib": 25960,
+      "status": "partial",
+      "first_s": 0.005355274995963555
+     },
+     {
+      "s": 0.00031148400012170896,
+      "hwm_kib": 25712,
+      "status": "partial",
+      "first_s": 0.005156122999323998
+     },
+     {
+      "s": 0.0002590949952718802,
+      "hwm_kib": 25628,
+      "status": "partial",
+      "first_s": 0.005085740005597472
+     }
+    ]
+   },
+   "references_cold": {
+    "shell32 callers 0x1800d54b0": [
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll 0x1800d54b0 --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.4360332100040978,
+      "time_e": 0.43,
+      "user_s": 0.33,
+      "sys_s": 0.07,
+      "maxrss_kib": 66428,
+      "reply_bytes": 331,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll 0x1800d54b0 --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.41983182600233704,
+      "time_e": 0.41,
+      "user_s": 0.29,
+      "sys_s": 0.09,
+      "maxrss_kib": 66160,
+      "reply_bytes": 331,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll 0x1800d54b0 --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.40260740899975644,
+      "time_e": 0.4,
+      "user_s": 0.27,
+      "sys_s": 0.09,
+      "maxrss_kib": 66648,
+      "reply_bytes": 331,
+      "status": "partial",
+      "stderr": ""
+     }
+    ],
+    "shell32 callers CoCreateInstance": [
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.36066788400057703,
+      "time_e": 0.35,
+      "user_s": 0.26,
+      "sys_s": 0.07,
+      "maxrss_kib": 66424,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.41319961800036253,
+      "time_e": 0.41,
+      "user_s": 0.3,
+      "sys_s": 0.08,
+      "maxrss_kib": 66424,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.38911940599791706,
+      "time_e": 0.38,
+      "user_s": 0.29,
+      "sys_s": 0.07,
+      "maxrss_kib": 66484,
+      "reply_bytes": 3000,
+      "status": "partial",
+      "stderr": ""
+     }
+    ]
+   },
+   "decomp": {
+    "warm_sessions": [
+     {
+      "with_ms": 0.5239770034677349,
+      "without_ms": 0.5400149966590106,
+      "calls": 100,
+      "hwm_kib": 55652
+     },
+     {
+      "with_ms": 0.5238919948169496,
+      "without_ms": 0.5438914995465893,
+      "calls": 100,
+      "hwm_kib": 55656
+     },
+     {
+      "with_ms": 0.5331715001375414,
+      "without_ms": 0.5435275015770458,
+      "calls": 100,
+      "hwm_kib": 55784
+     }
+    ],
+    "cold": {
+     "with": [
+      {
+       "cmd": "zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x1800d54b0 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.391484877000039,
+       "time_e": 0.39,
+       "user_s": 0.29,
+       "sys_s": 0.08,
+       "maxrss_kib": 65260,
+       "reply_bytes": 1907,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x1800d54b0 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.44487546399614075,
+       "time_e": 0.44,
+       "user_s": 0.27,
+       "sys_s": 0.1,
+       "maxrss_kib": 65180,
+       "reply_bytes": 1907,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x1800d54b0 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.38748130799649516,
+       "time_e": 0.38,
+       "user_s": 0.28,
+       "sys_s": 0.08,
+       "maxrss_kib": 65140,
+       "reply_bytes": 1907,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "without": [
+      {
+       "cmd": "zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x1800d54b0 --budget-ms 600000 --no-annotations",
+       "rc": 0,
+       "wall_s": 0.4439583040002617,
+       "time_e": 0.44,
+       "user_s": 0.32,
+       "sys_s": 0.09,
+       "maxrss_kib": 65336,
+       "reply_bytes": 1428,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x1800d54b0 --budget-ms 600000 --no-annotations",
+       "rc": 0,
+       "wall_s": 0.41310304899525363,
+       "time_e": 0.41,
+       "user_s": 0.29,
+       "sys_s": 0.09,
+       "maxrss_kib": 65364,
+       "reply_bytes": 1428,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword decompile c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6 0x1800d54b0 --budget-ms 600000 --no-annotations",
+       "rc": 0,
+       "wall_s": 0.41565389600145863,
+       "time_e": 0.41,
+       "user_s": 0.28,
+       "sys_s": 0.11,
+       "maxrss_kib": 65524,
+       "reply_bytes": 1428,
+       "status": "complete",
+       "stderr": ""
+      }
+     ]
+    },
+    "rss_process": [
+     {
+      "second": [
+       {
+        "tool": "decompile",
+        "s": 0.00035396299790591,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 1972
+       }
+      ],
+      "first": [
+       {
+        "tool": "decompile",
+        "s": 0.10642241200548597,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 1972
+       }
+      ],
+      "hwm_kib": 44128
+     },
+     {
+      "second": [
+       {
+        "tool": "decompile",
+        "s": 0.00044121099926996976,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 1972
+       }
+      ],
+      "first": [
+       {
+        "tool": "decompile",
+        "s": 0.14440699400438461,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 1972
+       }
+      ],
+      "hwm_kib": 44092
+     },
+     {
+      "second": [
+       {
+        "tool": "decompile",
+        "s": 0.0004905719979433343,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 1972
+       }
+      ],
+      "first": [
+       {
+        "tool": "decompile",
+        "s": 0.10417545700329356,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 1972
+       }
+      ],
+      "hwm_kib": 44636
+     }
+    ]
+   },
+   "search": {
+    "bytes": {
+     "warm": [
+      {
+       "second": [
+        {
+         "tool": "search_bytes",
+         "s": 0.009235318000719417,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 4774
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_bytes",
+         "s": 0.010959580999042373,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 4774
+        }
+       ],
+       "hwm_kib": 23580
+      },
+      {
+       "second": [
+        {
+         "tool": "search_bytes",
+         "s": 0.008922298999095801,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 4774
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_bytes",
+         "s": 0.010826501995325089,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 4774
+        }
+       ],
+       "hwm_kib": 23472
+      },
+      {
+       "second": [
+        {
+         "tool": "search_bytes",
+         "s": 0.008725414001673926,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 4774
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_bytes",
+         "s": 0.010794354995596223,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 4774
+        }
+       ],
+       "hwm_kib": 23540
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword search-bytes /root/zword-bench/corpus/pe-x64-shell32.dll 48 8b ?? 24 ??",
+       "rc": 0,
+       "wall_s": 0.03377467399695888,
+       "time_e": 0.03,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 14928,
+       "reply_bytes": 3395,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword search-bytes /root/zword-bench/corpus/pe-x64-shell32.dll 48 8b ?? 24 ??",
+       "rc": 0,
+       "wall_s": 0.032556402002228424,
+       "time_e": 0.03,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 14976,
+       "reply_bytes": 3395,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword search-bytes /root/zword-bench/corpus/pe-x64-shell32.dll 48 8b ?? 24 ??",
+       "rc": 0,
+       "wall_s": 0.03217328399477992,
+       "time_e": 0.03,
+       "user_s": 0.01,
+       "sys_s": 0.01,
+       "maxrss_kib": 14840,
+       "reply_bytes": 3395,
+       "status": "complete",
+       "stderr": ""
+      }
+     ]
+    },
+    "instructions": {
+     "warm": [
+      {
+       "second": [
+        {
+         "tool": "search_instructions",
+         "s": 0.010624578993883915,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 8606
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_instructions",
+         "s": 0.26520466699730605,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 8606
+        }
+       ],
+       "hwm_kib": 38116
+      },
+      {
+       "second": [
+        {
+         "tool": "search_instructions",
+         "s": 0.010642282999469899,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 8606
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_instructions",
+         "s": 0.01400008199561853,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 8606
+        }
+       ],
+       "hwm_kib": 26704
+      },
+      {
+       "second": [
+        {
+         "tool": "search_instructions",
+         "s": 0.011051733999920543,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 8606
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_instructions",
+         "s": 0.0140814810001757,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 8606
+        }
+       ],
+       "hwm_kib": 26900
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword search-insns /root/zword-bench/corpus/pe-x64-shell32.dll sub rsp, imm; mov r64, mem --source linear",
+       "rc": 0,
+       "wall_s": 0.25318892700306606,
+       "time_e": 0.25,
+       "user_s": 0.21,
+       "sys_s": 0.01,
+       "maxrss_kib": 30300,
+       "reply_bytes": 7227,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword search-insns /root/zword-bench/corpus/pe-x64-shell32.dll sub rsp, imm; mov r64, mem --source linear",
+       "rc": 0,
+       "wall_s": 0.2588737569967634,
+       "time_e": 0.25,
+       "user_s": 0.2,
+       "sys_s": 0.03,
+       "maxrss_kib": 29968,
+       "reply_bytes": 7227,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword search-insns /root/zword-bench/corpus/pe-x64-shell32.dll sub rsp, imm; mov r64, mem --source linear",
+       "rc": 0,
+       "wall_s": 0.2709075640013907,
+       "time_e": 0.26,
+       "user_s": 0.22,
+       "sys_s": 0.03,
+       "maxrss_kib": 30300,
+       "reply_bytes": 7227,
+       "status": "complete",
+       "stderr": ""
+      }
+     ]
+    },
+    "constants": {
+     "warm": [
+      {
+       "second": [
+        {
+         "tool": "search_constants",
+         "s": 0.0027691520008374937,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 205
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_constants",
+         "s": 0.006013363003148697,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 205
+        }
+       ],
+       "hwm_kib": 28184
+      },
+      {
+       "second": [
+        {
+         "tool": "search_constants",
+         "s": 0.00317364700458711,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 205
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_constants",
+         "s": 0.006038667997927405,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 205
+        }
+       ],
+       "hwm_kib": 28284
+      },
+      {
+       "second": [
+        {
+         "tool": "search_constants",
+         "s": 0.0029186540050432086,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 205
+        }
+       ],
+       "first": [
+        {
+         "tool": "search_constants",
+         "s": 0.005797000005259179,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 205
+        }
+       ],
+       "hwm_kib": 27740
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword search-const /root/zword-bench/corpus/pe-x64-shell32.dll --name sha256_k --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.2654782480021822,
+       "time_e": 0.26,
+       "user_s": 0.21,
+       "sys_s": 0.03,
+       "maxrss_kib": 29816,
+       "reply_bytes": 394,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword search-const /root/zword-bench/corpus/pe-x64-shell32.dll --name sha256_k --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.2283192910035723,
+       "time_e": 0.22,
+       "user_s": 0.19,
+       "sys_s": 0.01,
+       "maxrss_kib": 30244,
+       "reply_bytes": 394,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword search-const /root/zword-bench/corpus/pe-x64-shell32.dll --name sha256_k --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.24284532100136857,
+       "time_e": 0.24,
+       "user_s": 0.18,
+       "sys_s": 0.03,
+       "maxrss_kib": 30012,
+       "reply_bytes": 394,
+       "status": "complete",
+       "stderr": ""
+      }
+     ]
+    },
+    "large_bytes": [
+     {
+      "first": [
+       {
+        "tool": "search_bytes",
+        "s": 0.31590387300093425,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 3188
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_bytes",
+        "s": 0.29884900800243486,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 3188
+       }
+      ],
+      "hwm_kib": 22712
+     },
+     {
+      "first": [
+       {
+        "tool": "search_bytes",
+        "s": 0.3188660660016467,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 3188
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_bytes",
+        "s": 0.2974932319993968,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 3188
+       }
+      ],
+      "hwm_kib": 22748
+     },
+     {
+      "first": [
+       {
+        "tool": "search_bytes",
+        "s": 0.31943598500220105,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 3188
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_bytes",
+        "s": 0.29851992900512414,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 3188
+       }
+      ],
+      "hwm_kib": 22528
+     }
+    ],
+    "large_instructions": [
+     {
+      "first": [
+       {
+        "tool": "search_instructions",
+        "s": 6.045140686001105,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7009
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_instructions",
+        "s": 6.103430956005468,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7009
+       }
+      ],
+      "hwm_kib": 25492
+     },
+     {
+      "first": [
+       {
+        "tool": "search_instructions",
+        "s": 6.138712103005673,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7009
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_instructions",
+        "s": 5.961820644995896,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7009
+       }
+      ],
+      "hwm_kib": 25352
+     },
+     {
+      "first": [
+       {
+        "tool": "search_instructions",
+        "s": 6.166846516003716,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7009
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_instructions",
+        "s": 5.943945431004977,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7009
+       }
+      ],
+      "hwm_kib": 25208
+     }
+    ],
+    "large_constants": [
+     {
+      "first": [
+       {
+        "tool": "search_constants",
+        "s": 6.557374046002224,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 1339
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_constants",
+        "s": 6.817588865000289,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 1339
+       }
+      ],
+      "hwm_kib": 25136
+     },
+     {
+      "first": [
+       {
+        "tool": "search_constants",
+        "s": 6.6319198019991745,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 1339
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_constants",
+        "s": 6.7278748550015735,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 1339
+       }
+      ],
+      "hwm_kib": 25068
+     },
+     {
+      "first": [
+       {
+        "tool": "search_constants",
+        "s": 6.499464304004505,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 1339
+       }
+      ],
+      "second": [
+       {
+        "tool": "search_constants",
+        "s": 6.533089550001023,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 1339
+       }
+      ],
+      "hwm_kib": 25492
+     }
+    ]
+   },
+   "dataflow": {
+    "setup": {
+     "site": "0x180051cbe",
+     "caller": "0x180051b40",
+     "sites_first_page": 8,
+     "status": "partial"
+    },
+    "value_origin": {
+     "warm": [
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.07505439100350486,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.00044774499838240445,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 40400
+      },
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.07549485199706396,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.00037013399560237303,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 40784
+      },
+      {
+       "first": [
+        {
+         "tool": "value_origin",
+         "s": 0.07324476599751506,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_origin",
+         "s": 0.0003618520058807917,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1183
+        }
+       ],
+       "hwm_kib": 40464
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.39210785099567147,
+       "time_e": 0.39,
+       "user_s": 0.29,
+       "sys_s": 0.07,
+       "maxrss_kib": 56232,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.3751067109988071,
+       "time_e": 0.37,
+       "user_s": 0.27,
+       "sys_s": 0.08,
+       "maxrss_kib": 55956,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-origin /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051cbe --what arg:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.384003674997075,
+       "time_e": 0.38,
+       "user_s": 0.27,
+       "sys_s": 0.09,
+       "maxrss_kib": 55964,
+       "reply_bytes": 1369,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "call_sites_in_page": null
+    },
+    "value_uses": {
+     "warm": [
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.0741159079989302,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.000538474996574223,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 40060
+      },
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.07537844000034966,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.00047358200390590355,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 40424
+      },
+      {
+       "first": [
+        {
+         "tool": "value_uses",
+         "s": 0.11513619699690025,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "second": [
+        {
+         "tool": "value_uses",
+         "s": 0.001025546996970661,
+         "status": "complete",
+         "retries": 0,
+         "bytes": 1536
+        }
+       ],
+       "hwm_kib": 40624
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.37064539000130026,
+       "time_e": 0.36,
+       "user_s": 0.28,
+       "sys_s": 0.05,
+       "maxrss_kib": 56012,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.4167103549989406,
+       "time_e": 0.41,
+       "user_s": 0.31,
+       "sys_s": 0.07,
+       "maxrss_kib": 56520,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword value-uses /root/zword-bench/corpus/pe-x64-shell32.dll 0x180051b40 --what param:1 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.3738011440000264,
+       "time_e": 0.37,
+       "user_s": 0.26,
+       "sys_s": 0.08,
+       "maxrss_kib": 56012,
+       "reply_bytes": 1722,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "call_sites_in_page": null
+    },
+    "caller_args": {
+     "warm": [
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.4281496080002398,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.03677618099754909,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 63344
+      },
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.16440482700272696,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.039026040001772344,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 54856
+      },
+      {
+       "first": [
+        {
+         "tool": "caller_args",
+         "s": 0.15600937500130385,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "second": [
+        {
+         "tool": "caller_args",
+         "s": 0.034360196004854515,
+         "status": "partial",
+         "retries": 0,
+         "bytes": 10521
+        }
+       ],
+       "hwm_kib": 54616
+      }
+     ],
+     "cold": [
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7849463960010326,
+       "time_e": 0.78,
+       "user_s": 0.44,
+       "sys_s": 0.16,
+       "maxrss_kib": 67020,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7853995450059301,
+       "time_e": 0.76,
+       "user_s": 0.41,
+       "sys_s": 0.19,
+       "maxrss_kib": 66532,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword caller-args /root/zword-bench/corpus/pe-x64-shell32.dll CoCreateInstance --arg 1 --limit 32 --offset 8 --budget-ms 600000",
+       "rc": 0,
+       "wall_s": 0.7852370469991001,
+       "time_e": 0.78,
+       "user_s": 0.41,
+       "sys_s": 0.16,
+       "maxrss_kib": 66528,
+       "reply_bytes": 10707,
+       "status": "partial",
+       "stderr": ""
+      }
+     ],
+     "call_sites_in_page": 32
+    }
+   },
+   "diff": {
+    "setup": {
+     "diff": {
+      "cmd": "zword diff af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.24020977900363505,
+      "time_e": 0.23,
+      "user_s": 0.18,
+      "sys_s": 0.04,
+      "maxrss_kib": 42164,
+      "reply_bytes": 3861,
+      "status": "partial",
+      "stderr": ""
+     },
+     "pair": {
+      "cmd": "zword diff af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c --view pair --function RtlLocateExtendedFeature --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.12675944899820024,
+      "time_e": 0.12,
+      "user_s": 0.04,
+      "sys_s": 0.03,
+      "maxrss_kib": 36152,
+      "reply_bytes": 7432,
+      "status": "partial",
+      "stderr": ""
+     }
+    },
+    "warm": [
+     {
+      "second": [
+       {
+        "tool": "diff_binaries",
+        "s": 0.005257860000710934,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 3860
+       },
+       {
+        "tool": "diff_binaries",
+        "s": 0.010156233998714015,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7431
+       }
+      ],
+      "first": [
+       {
+        "tool": "diff_binaries",
+        "s": 0.012300485999730881,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 3860
+       },
+       {
+        "tool": "diff_binaries",
+        "s": 0.009888612003123853,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7431
+       }
+      ],
+      "hwm_kib": 52264
+     },
+     {
+      "second": [
+       {
+        "tool": "diff_binaries",
+        "s": 0.005144872993696481,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 3860
+       },
+       {
+        "tool": "diff_binaries",
+        "s": 0.009918424002535176,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7431
+       }
+      ],
+      "first": [
+       {
+        "tool": "diff_binaries",
+        "s": 0.01199639099650085,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 3860
+       },
+       {
+        "tool": "diff_binaries",
+        "s": 0.00957024399394868,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7431
+       }
+      ],
+      "hwm_kib": 52528
+     },
+     {
+      "second": [
+       {
+        "tool": "diff_binaries",
+        "s": 0.005144937000295613,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 3860
+       },
+       {
+        "tool": "diff_binaries",
+        "s": 0.01003852400026517,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7431
+       }
+      ],
+      "first": [
+       {
+        "tool": "diff_binaries",
+        "s": 0.011665238998830318,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 3860
+       },
+       {
+        "tool": "diff_binaries",
+        "s": 0.011381755997717846,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 7431
+       }
+      ],
+      "hwm_kib": 52100
+     }
+    ],
+    "cold": [
+     {
+      "cmd": "zword diff /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-8246.dll /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-9711.dll --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.25566285400418565,
+      "time_e": 0.25,
+      "user_s": 0.18,
+      "sys_s": 0.04,
+      "maxrss_kib": 41920,
+      "reply_bytes": 4285,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword diff /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-8246.dll /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-9711.dll --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.27224267199926544,
+      "time_e": 0.27,
+      "user_s": 0.2,
+      "sys_s": 0.04,
+      "maxrss_kib": 42048,
+      "reply_bytes": 4285,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword diff /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-8246.dll /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-9711.dll --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.28748624099534936,
+      "time_e": 0.28,
+      "user_s": 0.19,
+      "sys_s": 0.07,
+      "maxrss_kib": 41848,
+      "reply_bytes": 4285,
+      "status": "partial",
+      "stderr": ""
+     }
+    ],
+    "sweeps": [
+     {
+      "old": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-8246.dll",
+        "rc": 0,
+        "wall_s": 0.014857237998512574,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11100,
+        "reply_bytes": 338,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64",
+        "rc": 0,
+        "wall_s": 0.07960666100552771,
+        "time_e": 0.07,
+        "user_s": 0.05,
+        "sys_s": 0.01,
+        "maxrss_kib": 26704,
+        "reply_bytes": 905,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64 6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13 --all --workers 1",
+        "rc": 0,
+        "wall_s": 7.201753506997193,
+        "time_e": 7.2,
+        "user_s": 6.71,
+        "sys_s": 0.26,
+        "maxrss_kib": 43228,
+        "reply_bytes": 1058,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 365446,
+       "candidates": 6376,
+       "run_stop": "finished",
+       "wall_s": 7.296217406001233,
+       "cpu_s": 7.029999999999999,
+       "maxrss_kib": 43228
+      },
+      "new": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-9711.dll",
+        "rc": 0,
+        "wall_s": 0.015718991999165155,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11012,
+        "reply_bytes": 338,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c",
+        "rc": 0,
+        "wall_s": 0.08180378199904226,
+        "time_e": 0.08,
+        "user_s": 0.05,
+        "sys_s": 0.01,
+        "maxrss_kib": 26916,
+        "reply_bytes": 905,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13 --all --workers 1",
+        "rc": 0,
+        "wall_s": 7.236589929001639,
+        "time_e": 7.23,
+        "user_s": 6.64,
+        "sys_s": 0.35,
+        "maxrss_kib": 41912,
+        "reply_bytes": 1058,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 365941,
+       "candidates": 6352,
+       "run_stop": "finished",
+       "wall_s": 7.334112702999846,
+       "cpu_s": 7.049999999999999,
+       "maxrss_kib": 41912
+      }
+     },
+     {
+      "old": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-8246.dll",
+        "rc": 0,
+        "wall_s": 0.014905536998412572,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11168,
+        "reply_bytes": 338,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64",
+        "rc": 0,
+        "wall_s": 0.08291768499475438,
+        "time_e": 0.08,
+        "user_s": 0.06,
+        "sys_s": 0.0,
+        "maxrss_kib": 27104,
+        "reply_bytes": 905,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64 6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13 --all --workers 1",
+        "rc": 0,
+        "wall_s": 7.9886142809991725,
+        "time_e": 7.08,
+        "user_s": 7.32,
+        "sys_s": 0.39,
+        "maxrss_kib": 42816,
+        "reply_bytes": 1058,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 365446,
+       "candidates": 6376,
+       "run_stop": "finished",
+       "wall_s": 8.08643750299234,
+       "cpu_s": 7.77,
+       "maxrss_kib": 42816
+      },
+      "new": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-9711.dll",
+        "rc": 0,
+        "wall_s": 0.01784909200068796,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 10924,
+        "reply_bytes": 338,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c",
+        "rc": 0,
+        "wall_s": 0.0919778360039345,
+        "time_e": 0.09,
+        "user_s": 0.06,
+        "sys_s": 0.01,
+        "maxrss_kib": 26692,
+        "reply_bytes": 905,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13 --all --workers 1",
+        "rc": 0,
+        "wall_s": 8.006720258003043,
+        "time_e": 8.0,
+        "user_s": 7.32,
+        "sys_s": 0.41,
+        "maxrss_kib": 42176,
+        "reply_bytes": 1058,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 365941,
+       "candidates": 6352,
+       "run_stop": "finished",
+       "wall_s": 8.116547186007665,
+       "cpu_s": 7.800000000000001,
+       "maxrss_kib": 42176
+      }
+     },
+     {
+      "old": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-8246.dll",
+        "rc": 0,
+        "wall_s": 0.01598034299968276,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11076,
+        "reply_bytes": 338,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64",
+        "rc": 0,
+        "wall_s": 0.08410813199589029,
+        "time_e": 0.08,
+        "user_s": 0.04,
+        "sys_s": 0.02,
+        "maxrss_kib": 26568,
+        "reply_bytes": 905,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run af7ebbbb8bf664d1ac419d021514ad7492a798c59cd8b48f19340b82173ffe64 6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13 --all --workers 1",
+        "rc": 0,
+        "wall_s": 7.47671109699877,
+        "time_e": 7.47,
+        "user_s": 6.91,
+        "sys_s": 0.33,
+        "maxrss_kib": 42456,
+        "reply_bytes": 1058,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 365446,
+       "candidates": 6376,
+       "run_stop": "finished",
+       "wall_s": 7.576799571994343,
+       "cpu_s": 7.3,
+       "maxrss_kib": 42456
+      },
+      "new": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b11-floor-work/speedgoal-rel/pairs/ntdll-9711.dll",
+        "rc": 0,
+        "wall_s": 0.01678265500231646,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11184,
+        "reply_bytes": 338,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c",
+        "rc": 0,
+        "wall_s": 0.08174554799916223,
+        "time_e": 0.08,
+        "user_s": 0.06,
+        "sys_s": 0.01,
+        "maxrss_kib": 26996,
+        "reply_bytes": 905,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c 6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13 --all --workers 1",
+        "rc": 0,
+        "wall_s": 7.1296536500012735,
+        "time_e": 7.12,
+        "user_s": 6.62,
+        "sys_s": 0.26,
+        "maxrss_kib": 42204,
+        "reply_bytes": 1058,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 365941,
+       "candidates": 6352,
+       "run_stop": "finished",
+       "wall_s": 7.228181853002752,
+       "cpu_s": 6.95,
+       "maxrss_kib": 42204
+      }
+     }
+    ]
+   },
+   "emu": {
+    "warm": [
+     {
+      "second": [
+       {
+        "tool": "emulate_function",
+        "s": 0.051503135000530165,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2842
+       },
+       {
+        "tool": "emulate_function",
+        "s": 0.04863280100107659,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2773
+       }
+      ],
+      "first": [
+       {
+        "tool": "emulate_function",
+        "s": 0.0679304380028043,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2842
+       },
+       {
+        "tool": "emulate_function",
+        "s": 0.09452288199827308,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2773
+       }
+      ],
+      "hwm_kib": 35848,
+      "instructions": 439375,
+      "keys": [
+       "assumptions",
+       "binary_id",
+       "calls",
+       "detail",
+       "entry",
+       "function",
+       "inferred",
+       "instructions",
+       "memory_written",
+       "partial_reasons",
+       "return",
+       "status",
+       "stop"
+      ],
+      "return": [
+       {
+        "low32": "0x31e5b541",
+        "rax": "0x31e5b541",
+        "rdx": "0x77",
+        "signed": 837137729,
+        "xmm0_low64": "0x0"
+       },
+       {
+        "low32": "0xec1c6272",
+        "rax": "0xec1c6272",
+        "rdx": "0x18",
+        "signed": 3961283186,
+        "xmm0_low64": "0x0"
+       }
+      ],
+      "stop": [
+       {
+        "reason": "returned"
+       },
+       {
+        "reason": "returned"
+       }
+      ]
+     },
+     {
+      "second": [
+       {
+        "tool": "emulate_function",
+        "s": 0.0491265789969475,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2842
+       },
+       {
+        "tool": "emulate_function",
+        "s": 0.04793970000173431,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2773
+       }
+      ],
+      "first": [
+       {
+        "tool": "emulate_function",
+        "s": 0.0654588999968837,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2842
+       },
+       {
+        "tool": "emulate_function",
+        "s": 0.049056578005547635,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2773
+       }
+      ],
+      "hwm_kib": 35896,
+      "instructions": 439375,
+      "keys": [
+       "assumptions",
+       "binary_id",
+       "calls",
+       "detail",
+       "entry",
+       "function",
+       "inferred",
+       "instructions",
+       "memory_written",
+       "partial_reasons",
+       "return",
+       "status",
+       "stop"
+      ],
+      "return": [
+       {
+        "low32": "0x31e5b541",
+        "rax": "0x31e5b541",
+        "rdx": "0x77",
+        "signed": 837137729,
+        "xmm0_low64": "0x0"
+       },
+       {
+        "low32": "0xec1c6272",
+        "rax": "0xec1c6272",
+        "rdx": "0x18",
+        "signed": 3961283186,
+        "xmm0_low64": "0x0"
+       }
+      ],
+      "stop": [
+       {
+        "reason": "returned"
+       },
+       {
+        "reason": "returned"
+       }
+      ]
+     },
+     {
+      "second": [
+       {
+        "tool": "emulate_function",
+        "s": 0.049301111001113895,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2842
+       },
+       {
+        "tool": "emulate_function",
+        "s": 0.05606598900340032,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2773
+       }
+      ],
+      "first": [
+       {
+        "tool": "emulate_function",
+        "s": 0.06485189600061858,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2842
+       },
+       {
+        "tool": "emulate_function",
+        "s": 0.04940778099989984,
+        "status": "complete",
+        "retries": 0,
+        "bytes": 2773
+       }
+      ],
+      "hwm_kib": 36084,
+      "instructions": 439375,
+      "keys": [
+       "assumptions",
+       "binary_id",
+       "calls",
+       "detail",
+       "entry",
+       "function",
+       "inferred",
+       "instructions",
+       "memory_written",
+       "partial_reasons",
+       "return",
+       "status",
+       "stop"
+      ],
+      "return": [
+       {
+        "low32": "0x31e5b541",
+        "rax": "0x31e5b541",
+        "rdx": "0x77",
+        "signed": 837137729,
+        "xmm0_low64": "0x0"
+       },
+       {
+        "low32": "0xec1c6272",
+        "rax": "0xec1c6272",
+        "rdx": "0x18",
+        "signed": 3961283186,
+        "xmm0_low64": "0x0"
+       }
+      ],
+      "stop": [
+       {
+        "reason": "returned"
+       },
+       {
+        "reason": "returned"
+       }
+      ]
+     }
+    ],
+    "cold": [
+     {
+      "cmd": "zword emulate /root/zword-bench/corpus/pe-x64-ntdll.dll RtlComputeCrc32 --arg 0 --arg str:123456789 --arg 9 --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.12729779500659788,
+      "time_e": 0.11,
+      "user_s": 0.06,
+      "sys_s": 0.02,
+      "maxrss_kib": 30100,
+      "reply_bytes": 2186,
+      "status": "complete",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword emulate /root/zword-bench/corpus/pe-x64-ntdll.dll RtlComputeCrc32 --arg 0 --arg str:123456789 --arg 9 --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.10519625600136351,
+      "time_e": 0.1,
+      "user_s": 0.07,
+      "sys_s": 0.01,
+      "maxrss_kib": 30084,
+      "reply_bytes": 2186,
+      "status": "complete",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword emulate /root/zword-bench/corpus/pe-x64-ntdll.dll RtlComputeCrc32 --arg 0 --arg str:123456789 --arg 9 --budget-ms 600000",
+      "rc": 0,
+      "wall_s": 0.10677806499734288,
+      "time_e": 0.1,
+      "user_s": 0.07,
+      "sys_s": 0.01,
+      "maxrss_kib": 30680,
+      "reply_bytes": 2186,
+      "status": "complete",
+      "stderr": ""
+     }
+    ]
+   },
+   "riscv": {
+    "runs": [
+     {
+      "riscv": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b10-riscv-real/go-gofmt-riscv64",
+        "rc": 0,
+        "wall_s": 0.0431036160007352,
+        "time_e": 0.04,
+        "user_s": 0.0,
+        "sys_s": 0.03,
+        "maxrss_kib": 11056,
+        "reply_bytes": 319,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 1ce3c4caec674852a86edf7c8885c94f205cdfd66ef3b91de7978529eb511416",
+        "rc": 0,
+        "wall_s": 0.06417262699687853,
+        "time_e": 0.06,
+        "user_s": 0.04,
+        "sys_s": 0.01,
+        "maxrss_kib": 18332,
+        "reply_bytes": 806,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 1ce3c4caec674852a86edf7c8885c94f205cdfd66ef3b91de7978529eb511416 2c3ee2927f2025a2ccc25bf1745a5249024ba01080467ff1b65393abdf82aa63 --all --workers 1",
+        "rc": 0,
+        "wall_s": 3.267147822996776,
+        "time_e": 3.26,
+        "user_s": 3.03,
+        "sys_s": 0.11,
+        "maxrss_kib": 31608,
+        "reply_bytes": 959,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 317597,
+       "candidates": 3132,
+       "run_stop": "finished",
+       "wall_s": 3.37442406599439,
+       "cpu_s": 3.1899999999999995,
+       "maxrss_kib": 31608
+      },
+      "a64": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/corpus/elf-a64-gofmt",
+        "rc": 0,
+        "wall_s": 0.018957047002913896,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11008,
+        "reply_bytes": 309,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900",
+        "rc": 0,
+        "wall_s": 0.0636103409997304,
+        "time_e": 0.06,
+        "user_s": 0.02,
+        "sys_s": 0.02,
+        "maxrss_kib": 20796,
+        "reply_bytes": 931,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 b7b915b4c307731954a3b99868e53a739c1d2d2f120261f555b051c4535b3fbc --all --workers 1",
+        "rc": 0,
+        "wall_s": 3.783125554000435,
+        "time_e": 2.86,
+        "user_s": 3.5,
+        "sys_s": 0.14,
+        "maxrss_kib": 32188,
+        "reply_bytes": 1084,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 292436,
+       "candidates": 3181,
+       "run_stop": "finished",
+       "wall_s": 3.8656929420030792,
+       "cpu_s": 3.68,
+       "maxrss_kib": 32188
+      }
+     },
+     {
+      "riscv": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b10-riscv-real/go-gofmt-riscv64",
+        "rc": 0,
+        "wall_s": 0.01832012800150551,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11004,
+        "reply_bytes": 319,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 1ce3c4caec674852a86edf7c8885c94f205cdfd66ef3b91de7978529eb511416",
+        "rc": 0,
+        "wall_s": 0.04888480000226991,
+        "time_e": 0.04,
+        "user_s": 0.02,
+        "sys_s": 0.01,
+        "maxrss_kib": 18368,
+        "reply_bytes": 806,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 1ce3c4caec674852a86edf7c8885c94f205cdfd66ef3b91de7978529eb511416 2c3ee2927f2025a2ccc25bf1745a5249024ba01080467ff1b65393abdf82aa63 --all --workers 1",
+        "rc": 0,
+        "wall_s": 3.2394865410024067,
+        "time_e": 3.23,
+        "user_s": 2.96,
+        "sys_s": 0.16,
+        "maxrss_kib": 31684,
+        "reply_bytes": 959,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 317597,
+       "candidates": 3132,
+       "run_stop": "finished",
+       "wall_s": 3.306691469006182,
+       "cpu_s": 3.15,
+       "maxrss_kib": 31684
+      },
+      "a64": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/corpus/elf-a64-gofmt",
+        "rc": 0,
+        "wall_s": 0.01613307099614758,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 10928,
+        "reply_bytes": 309,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900",
+        "rc": 0,
+        "wall_s": 0.09972652500437107,
+        "time_e": 0.09,
+        "user_s": 0.03,
+        "sys_s": 0.02,
+        "maxrss_kib": 21068,
+        "reply_bytes": 931,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 b7b915b4c307731954a3b99868e53a739c1d2d2f120261f555b051c4535b3fbc --all --workers 1",
+        "rc": 0,
+        "wall_s": 3.8042222280055285,
+        "time_e": 3.8,
+        "user_s": 3.56,
+        "sys_s": 0.11,
+        "maxrss_kib": 32240,
+        "reply_bytes": 1084,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 292436,
+       "candidates": 3181,
+       "run_stop": "finished",
+       "wall_s": 3.920081824006047,
+       "cpu_s": 3.7199999999999998,
+       "maxrss_kib": 32240
+      }
+     },
+     {
+      "riscv": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/b10-riscv-real/go-gofmt-riscv64",
+        "rc": 0,
+        "wall_s": 0.018675826999242418,
+        "time_e": 0.01,
+        "user_s": 0.0,
+        "sys_s": 0.0,
+        "maxrss_kib": 11196,
+        "reply_bytes": 319,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 1ce3c4caec674852a86edf7c8885c94f205cdfd66ef3b91de7978529eb511416",
+        "rc": 0,
+        "wall_s": 0.04825190200062934,
+        "time_e": 0.04,
+        "user_s": 0.03,
+        "sys_s": 0.0,
+        "maxrss_kib": 18340,
+        "reply_bytes": 806,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 1ce3c4caec674852a86edf7c8885c94f205cdfd66ef3b91de7978529eb511416 2c3ee2927f2025a2ccc25bf1745a5249024ba01080467ff1b65393abdf82aa63 --all --workers 1",
+        "rc": 0,
+        "wall_s": 3.385400432998722,
+        "time_e": 3.38,
+        "user_s": 3.14,
+        "sys_s": 0.12,
+        "maxrss_kib": 31632,
+        "reply_bytes": 959,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 317597,
+       "candidates": 3132,
+       "run_stop": "finished",
+       "wall_s": 3.4523281619985937,
+       "cpu_s": 3.29,
+       "maxrss_kib": 31632
+      },
+      "a64": {
+       "import": {
+        "cmd": "zword import /root/zword-bench/corpus/elf-a64-gofmt",
+        "rc": 0,
+        "wall_s": 0.06664528499823064,
+        "time_e": 0.06,
+        "user_s": 0.0,
+        "sys_s": 0.02,
+        "maxrss_kib": 11368,
+        "reply_bytes": 309,
+        "status": "ok",
+        "stderr": ""
+       },
+       "prepare": {
+        "cmd": "zword sweep-prepare 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900",
+        "rc": 0,
+        "wall_s": 0.05948216999968281,
+        "time_e": 0.05,
+        "user_s": 0.02,
+        "sys_s": 0.02,
+        "maxrss_kib": 20804,
+        "reply_bytes": 931,
+        "status": "pending",
+        "stderr": ""
+       },
+       "run": {
+        "cmd": "zword sweep-run 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 b7b915b4c307731954a3b99868e53a739c1d2d2f120261f555b051c4535b3fbc --all --workers 1",
+        "rc": 0,
+        "wall_s": 3.680473489999713,
+        "time_e": 3.67,
+        "user_s": 3.41,
+        "sys_s": 0.14,
+        "maxrss_kib": 31972,
+        "reply_bytes": 1084,
+        "status": "partial",
+        "stderr": ""
+       },
+       "decoded_instructions": 292436,
+       "candidates": 3181,
+       "run_stop": "finished",
+       "wall_s": 3.8066009449976264,
+       "cpu_s": 3.5900000000000003,
+       "maxrss_kib": 31972
+      }
+     }
+    ]
+   },
+   "types": {
+    "big20": {
+     "ref_function": "_init",
+     "ref": [
+      {
+       "cmd": "zword callers 2a44aec3888d06d0af3702001fc3872ffc305a6df90ac9811369f04de3d98fe1 _init",
+       "rc": 0,
+       "wall_s": 0.05319762500585057,
+       "time_e": 0.05,
+       "user_s": 0.02,
+       "sys_s": 0.02,
+       "maxrss_kib": 38068,
+       "reply_bytes": 416,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword callers 2a44aec3888d06d0af3702001fc3872ffc305a6df90ac9811369f04de3d98fe1 _init",
+       "rc": 0,
+       "wall_s": 0.05536166399542708,
+       "time_e": 0.05,
+       "user_s": 0.01,
+       "sys_s": 0.03,
+       "maxrss_kib": 37852,
+       "reply_bytes": 416,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword callers 2a44aec3888d06d0af3702001fc3872ffc305a6df90ac9811369f04de3d98fe1 _init",
+       "rc": 0,
+       "wall_s": 0.054001479998987634,
+       "time_e": 0.05,
+       "user_s": 0.03,
+       "sys_s": 0.01,
+       "maxrss_kib": 38532,
+       "reply_bytes": 416,
+       "status": "partial",
+       "stderr": ""
+      }
+     ],
+     "loads": [
+      {
+       "cmd": "zword types-load 2a44aec3888d06d0af3702001fc3872ffc305a6df90ac9811369f04de3d98fe1",
+       "rc": 0,
+       "wall_s": 0.8839484839991201,
+       "time_e": 0.87,
+       "user_s": 0.66,
+       "sys_s": 0.18,
+       "maxrss_kib": 387656,
+       "reply_bytes": 1135,
+       "status": "partial",
+       "stderr": "",
+       "counts": {
+        "read_ms": 356,
+        "revision": 1,
+        "slimmed": 1,
+        "status": "partial",
+        "total_ms": 786
+       }
+      },
+      {
+       "cmd": "zword types-load 2a44aec3888d06d0af3702001fc3872ffc305a6df90ac9811369f04de3d98fe1",
+       "rc": 0,
+       "wall_s": 0.866245864002849,
+       "time_e": 0.86,
+       "user_s": 0.67,
+       "sys_s": 0.15,
+       "maxrss_kib": 388044,
+       "reply_bytes": 1135,
+       "status": "partial",
+       "stderr": "",
+       "counts": {
+        "read_ms": 373,
+        "revision": 1,
+        "slimmed": 1,
+        "status": "partial",
+        "total_ms": 774
+       }
+      },
+      {
+       "cmd": "zword types-load 2a44aec3888d06d0af3702001fc3872ffc305a6df90ac9811369f04de3d98fe1",
+       "rc": 0,
+       "wall_s": 0.89901800500229,
+       "time_e": 0.88,
+       "user_s": 0.68,
+       "sys_s": 0.16,
+       "maxrss_kib": 387812,
+       "reply_bytes": 1135,
+       "status": "partial",
+       "stderr": "",
+       "counts": {
+        "read_ms": 343,
+        "revision": 1,
+        "slimmed": 1,
+        "status": "partial",
+        "total_ms": 785
+       }
+      }
+     ]
+    },
+    "bigpdb": {
+     "ref_function": "0x140001000",
+     "ref": [
+      {
+       "cmd": "zword callers 4b8160ca5366c3481728e2e1324c1cb2fc43f2b38888ce24068edea6ed35b7da 0x140001000",
+       "rc": 0,
+       "wall_s": 0.007401201000902802,
+       "time_e": 0.0,
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kib": 17120,
+       "reply_bytes": 404,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword callers 4b8160ca5366c3481728e2e1324c1cb2fc43f2b38888ce24068edea6ed35b7da 0x140001000",
+       "rc": 0,
+       "wall_s": 0.008611110999481753,
+       "time_e": 0.0,
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kib": 17300,
+       "reply_bytes": 404,
+       "status": "partial",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword callers 4b8160ca5366c3481728e2e1324c1cb2fc43f2b38888ce24068edea6ed35b7da 0x140001000",
+       "rc": 0,
+       "wall_s": 0.007414111998514272,
+       "time_e": 0.0,
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kib": 17184,
+       "reply_bytes": 404,
+       "status": "partial",
+       "stderr": ""
+      }
+     ],
+     "loads": [
+      {
+       "cmd": "zword types-load 4b8160ca5366c3481728e2e1324c1cb2fc43f2b38888ce24068edea6ed35b7da /root/zword-bench/b10-types-pdb/big/big.pdb",
+       "rc": 0,
+       "wall_s": 2.6452091649989597,
+       "time_e": 2.64,
+       "user_s": 1.81,
+       "sys_s": 0.7,
+       "maxrss_kib": 959084,
+       "reply_bytes": 1161,
+       "status": "partial",
+       "stderr": "",
+       "counts": {
+        "read_ms": 890,
+        "revision": 1,
+        "status": "partial",
+        "total_ms": 2312,
+        "truncated": "The import reached its size bound; the remaining items were not stored."
+       }
+      },
+      {
+       "cmd": "zword types-load 4b8160ca5366c3481728e2e1324c1cb2fc43f2b38888ce24068edea6ed35b7da /root/zword-bench/b10-types-pdb/big/big.pdb",
+       "rc": 0,
+       "wall_s": 2.388766404998023,
+       "time_e": 2.38,
+       "user_s": 1.82,
+       "sys_s": 0.45,
+       "maxrss_kib": 958588,
+       "reply_bytes": 1161,
+       "status": "partial",
+       "stderr": "",
+       "counts": {
+        "read_ms": 629,
+        "revision": 1,
+        "status": "partial",
+        "total_ms": 2076,
+        "truncated": "The import reached its size bound; the remaining items were not stored."
+       }
+      },
+      {
+       "cmd": "zword types-load 4b8160ca5366c3481728e2e1324c1cb2fc43f2b38888ce24068edea6ed35b7da /root/zword-bench/b10-types-pdb/big/big.pdb",
+       "rc": 0,
+       "wall_s": 2.357750422001118,
+       "time_e": 2.35,
+       "user_s": 1.82,
+       "sys_s": 0.41,
+       "maxrss_kib": 958912,
+       "reply_bytes": 1161,
+       "status": "partial",
+       "stderr": "",
+       "counts": {
+        "read_ms": 642,
+        "revision": 1,
+        "status": "partial",
+        "total_ms": 2000,
+        "truncated": "The import reached its size bound; the remaining items were not stored."
+       }
+      }
+     ]
+    }
+   },
+   "interop": {
+    "ref_function": "0x436d2b",
+    "ref": [
+     {
+      "cmd": "zword callers e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x436d2b",
+      "rc": 0,
+      "wall_s": 0.02556849399843486,
+      "time_e": 0.01,
+      "user_s": 0.0,
+      "sys_s": 0.0,
+      "maxrss_kib": 25792,
+      "reply_bytes": 452,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x436d2b",
+      "rc": 0,
+      "wall_s": 0.024286959000164643,
+      "time_e": 0.02,
+      "user_s": 0.02,
+      "sys_s": 0.0,
+      "maxrss_kib": 25728,
+      "reply_bytes": 452,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword callers e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x436d2b",
+      "rc": 0,
+      "wall_s": 0.016731852003431413,
+      "time_e": 0.01,
+      "user_s": 0.0,
+      "sys_s": 0.01,
+      "maxrss_kib": 25488,
+      "reply_bytes": 452,
+      "status": "partial",
+      "stderr": ""
+     }
+    ],
+    "imports": [
+     {
+      "cmd": "zword interop-import e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f /root/zword-bench/b11-floor-work/speedgoal-rel/names.nm --allow-other-binary",
+      "rc": 0,
+      "wall_s": 0.040145806000509765,
+      "time_e": 0.03,
+      "user_s": 0.01,
+      "sys_s": 0.01,
+      "maxrss_kib": 28352,
+      "reply_bytes": 2675,
+      "status": "applied",
+      "stderr": "",
+      "written": {
+       "function_name": 1546,
+       "global_name": 8454
+      }
+     },
+     {
+      "cmd": "zword interop-import e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f /root/zword-bench/b11-floor-work/speedgoal-rel/names.nm --allow-other-binary",
+      "rc": 0,
+      "wall_s": 0.038331567993736826,
+      "time_e": 0.03,
+      "user_s": 0.02,
+      "sys_s": 0.0,
+      "maxrss_kib": 28444,
+      "reply_bytes": 2675,
+      "status": "applied",
+      "stderr": "",
+      "written": {
+       "function_name": 1546,
+       "global_name": 8454
+      }
+     },
+     {
+      "cmd": "zword interop-import e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f /root/zword-bench/b11-floor-work/speedgoal-rel/names.nm --allow-other-binary",
+      "rc": 0,
+      "wall_s": 0.039113937004003674,
+      "time_e": 0.03,
+      "user_s": 0.02,
+      "sys_s": 0.0,
+      "maxrss_kib": 28288,
+      "reply_bytes": 2675,
+      "status": "applied",
+      "stderr": "",
+      "written": {
+       "function_name": 1546,
+       "global_name": 8454
+      }
+     }
+    ],
+    "exports": {
+     "idapython": [
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format idapython --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.idapython",
+       "rc": 0,
+       "wall_s": 0.016193850002309773,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kib": 20744,
+       "reply_bytes": 426,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format idapython --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.idapython",
+       "rc": 0,
+       "wall_s": 0.016017232999729458,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kib": 20804,
+       "reply_bytes": 426,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format idapython --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.idapython",
+       "rc": 0,
+       "wall_s": 0.01647231600509258,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.01,
+       "maxrss_kib": 20932,
+       "reply_bytes": 426,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "ghidra_script": [
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format ghidra_script --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.ghidra_script",
+       "rc": 0,
+       "wall_s": 0.017580874999111984,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kib": 21960,
+       "reply_bytes": 480,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format ghidra_script --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.ghidra_script",
+       "rc": 0,
+       "wall_s": 0.01746557500155177,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 22708,
+       "reply_bytes": 480,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format ghidra_script --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.ghidra_script",
+       "rc": 0,
+       "wall_s": 0.01760478699725354,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.01,
+       "maxrss_kib": 22228,
+       "reply_bytes": 480,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "map": [
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format map --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.map",
+       "rc": 0,
+       "wall_s": 0.01760868600104004,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 21248,
+       "reply_bytes": 414,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format map --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.map",
+       "rc": 0,
+       "wall_s": 0.017477900997619145,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.01,
+       "maxrss_kib": 21060,
+       "reply_bytes": 414,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format map --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.map",
+       "rc": 0,
+       "wall_s": 0.017617204997804947,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 21012,
+       "reply_bytes": 414,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "symbols": [
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format symbols --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.symbols",
+       "rc": 0,
+       "wall_s": 0.015695100999437273,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 20976,
+       "reply_bytes": 422,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format symbols --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.symbols",
+       "rc": 0,
+       "wall_s": 0.0160903590003727,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 21076,
+       "reply_bytes": 422,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format symbols --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.symbols",
+       "rc": 0,
+       "wall_s": 0.015792976002558134,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 20756,
+       "reply_bytes": 422,
+       "status": "complete",
+       "stderr": ""
+      }
+     ],
+     "csv": [
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format csv --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.csv",
+       "rc": 0,
+       "wall_s": 0.01651893500093138,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 20744,
+       "reply_bytes": 414,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format csv --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.csv",
+       "rc": 0,
+       "wall_s": 0.016120057000080124,
+       "time_e": 0.01,
+       "user_s": 0.01,
+       "sys_s": 0.0,
+       "maxrss_kib": 21284,
+       "reply_bytes": 414,
+       "status": "complete",
+       "stderr": ""
+      },
+      {
+       "cmd": "zword interop-export e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f --format csv --out /root/zword-bench/b11-floor-work/speedgoal-rel/export.csv",
+       "rc": 0,
+       "wall_s": 0.017414401001587976,
+       "time_e": 0.01,
+       "user_s": 0.0,
+       "sys_s": 0.01,
+       "maxrss_kib": 20724,
+       "reply_bytes": 414,
+       "status": "complete",
+       "stderr": ""
+      }
+     ]
+    },
+    "names": 10000,
+    "text_names": 1546
+   },
+   "libsig": {
+    "setup": {
+     "build": {
+      "cmd": "zword libsig-build --system",
+      "rc": 0,
+      "wall_s": 1.2730756050004857,
+      "time_e": 0.35,
+      "user_s": 0.4,
+      "sys_s": 0.56,
+      "maxrss_kib": 39736,
+      "reply_bytes": 12853,
+      "status": "complete",
+      "stderr": ""
+     },
+     "first_apply": {
+      "cmd": "zword libsig-apply c0d5fe510c5b11631298b929f930f65c86ca9a35bed386ee359c094b9334eda7 --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.661822073001531,
+      "time_e": 0.66,
+      "user_s": 0.53,
+      "sys_s": 0.09,
+      "maxrss_kib": 115904,
+      "reply_bytes": 18958,
+      "status": "partial",
+      "stderr": ""
+     },
+     "first_counts": {
+      "already_named": 0,
+      "ambiguous": 1982,
+      "candidates": 13746,
+      "matched_high": 7739,
+      "matched_low": 584,
+      "matched_medium": 556,
+      "rejected_by_reference": 1299,
+      "shown": 8295,
+      "unreadable": 0,
+      "with_hits": 10865
+     }
+    },
+    "warm": [
+     {
+      "second": [
+       {
+        "tool": "apply_signatures",
+        "s": 0.5057613399985712,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 18957
+       }
+      ],
+      "first": [
+       {
+        "tool": "apply_signatures",
+        "s": 0.5125858789979247,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 18957
+       }
+      ],
+      "hwm_kib": 174532
+     },
+     {
+      "second": [
+       {
+        "tool": "apply_signatures",
+        "s": 0.4539328020036919,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 18957
+       }
+      ],
+      "first": [
+       {
+        "tool": "apply_signatures",
+        "s": 0.5057718660027604,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 18957
+       }
+      ],
+      "hwm_kib": 174688
+     },
+     {
+      "second": [
+       {
+        "tool": "apply_signatures",
+        "s": 0.44604047699976945,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 18957
+       }
+      ],
+      "first": [
+       {
+        "tool": "apply_signatures",
+        "s": 0.5230872059983085,
+        "status": "partial",
+        "retries": 0,
+        "bytes": 18957
+       }
+      ],
+      "hwm_kib": 174720
+     }
+    ],
+    "cli_warm": [
+     {
+      "cmd": "zword libsig-apply c0d5fe510c5b11631298b929f930f65c86ca9a35bed386ee359c094b9334eda7 --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.5301840969987097,
+      "time_e": 0.52,
+      "user_s": 0.42,
+      "sys_s": 0.08,
+      "maxrss_kib": 113756,
+      "reply_bytes": 18958,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword libsig-apply c0d5fe510c5b11631298b929f930f65c86ca9a35bed386ee359c094b9334eda7 --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.5199509650046821,
+      "time_e": 0.51,
+      "user_s": 0.38,
+      "sys_s": 0.1,
+      "maxrss_kib": 113788,
+      "reply_bytes": 18958,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword libsig-apply c0d5fe510c5b11631298b929f930f65c86ca9a35bed386ee359c094b9334eda7 --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.4889021769995452,
+      "time_e": 0.48,
+      "user_s": 0.39,
+      "sys_s": 0.06,
+      "maxrss_kib": 113484,
+      "reply_bytes": 18959,
+      "status": "partial",
+      "stderr": ""
+     }
+    ],
+    "cold": [
+     {
+      "cmd": "zword libsig-apply /root/zword-bench/b10-libsig-proof/out/x64/big-gcc-13-O2.stripped --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.7418693940053345,
+      "time_e": 0.74,
+      "user_s": 0.52,
+      "sys_s": 0.13,
+      "maxrss_kib": 115836,
+      "reply_bytes": 19165,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword libsig-apply /root/zword-bench/b10-libsig-proof/out/x64/big-gcc-13-O2.stripped --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.715058992995182,
+      "time_e": 0.71,
+      "user_s": 0.53,
+      "sys_s": 0.14,
+      "maxrss_kib": 115816,
+      "reply_bytes": 19165,
+      "status": "partial",
+      "stderr": ""
+     },
+     {
+      "cmd": "zword libsig-apply /root/zword-bench/b10-libsig-proof/out/x64/big-gcc-13-O2.stripped --budget-ms 600000 --no-build-system",
+      "rc": 0,
+      "wall_s": 0.7159353370007011,
+      "time_e": 0.71,
+      "user_s": 0.51,
+      "sys_s": 0.16,
+      "maxrss_kib": 115980,
+      "reply_bytes": 19165,
+      "status": "partial",
+      "stderr": ""
+     }
+    ]
+   }
+  }
+ }
+}

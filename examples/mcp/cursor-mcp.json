@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "cuts": {
+      "command": "/abs/path/to/cuts-mcp",
+      "args": ["--store", "/abs/path/to/cuts-store", "--import-root", "/abs/path/to/samples"]
+    },
+    "cuts-shared": {
+      "url": "http://127.0.0.1:8765/mcp",
+      "headers": { "Authorization": "Bearer TOKEN" }
+    }
+  }
+}

@@ -1,0 +1,9385 @@
+{
+ "binary": "elf-x64-python3.12",
+ "arch": "x86_64",
+ "abi": "sysv_amd64",
+ "image_notes": [
+  "ELF x86_64 lowest load 0x400000; 0 pages below 0x10000 not mapped"
+ ],
+ "sample_rule": {
+  "common_entries": 11396,
+  "eligible": 11396,
+  "rule": "uniform over entries both tools list whose address is mapped, executable and not an import thunk; the lowest SHA-256 ranks of '<seed>:<address>' (common.stable_sample)",
+  "seed": "native-replay:20261119:elf-x64-python3.12"
+ },
+ "seconds": 108.1,
+ "sampled": 100,
+ "replayable": 56,
+ "vectors_per_function": 8,
+ "tools": {
+  "zword": {
+   "sampled": 100,
+   "output_present": 100,
+   "structured": 67,
+   "compiled": 100,
+   "ran": 56,
+   "passed": 55,
+   "structured_and_passed": 42,
+   "failures": {
+    "not_replayable": 44,
+    "mismatch_calls": 1
+   },
+   "failure_examples": {
+    "mismatch_calls": [
+     {
+      "address": "0x66a9f0",
+      "detail": "native ['fn:0x44b751'] text []"
+     }
+    ]
+   }
+  },
+  "borer": {
+   "sampled": 100,
+   "output_present": 100,
+   "structured": 37,
+   "compiled": 98,
+   "ran": 53,
+   "passed": 51,
+   "structured_and_passed": 18,
+   "failures": {
+    "not_replayable": 42,
+    "stopped": 3,
+    "mismatch_args": 2,
+    "compile_error": 2
+   },
+   "failure_examples": {
+    "mismatch_args": [
+     {
+      "address": "0x5d4fe0",
+      "detail": "call 3 fn:0x54a650 arg 4: native 0xa49820@000000000000000000000000000000001013780000000000ca8b700000000000 text b0+0x3000"
+     },
+     {
+      "address": "0x7025c0",
+      "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+     }
+    ],
+    "stopped": [
+     {
+      "address": "0x5903e0",
+      "detail": "stopped borer_second_result_of_a_call_without_that_argument 0x0"
+     },
+     {
+      "address": "0x66a9f0",
+      "detail": "stopped borer_indirect_goto 0x0"
+     },
+     {
+      "address": "0x608e00",
+      "detail": "stopped borer_second_result_of_a_call_without_that_argument 0x0"
+     }
+    ],
+    "compile_error": [
+     {
+      "address": "0x6e2180",
+      "detail": "expected ')'"
+     },
+     {
+      "address": "0x46b629",
+      "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+     }
+    ]
+   }
+  },
+  "ghidra": {
+   "sampled": 100,
+   "output_present": 100,
+   "structured": 43,
+   "compiled": 100,
+   "ran": 54,
+   "passed": 53,
+   "structured_and_passed": 24,
+   "failures": {
+    "not_replayable": 45,
+    "mismatch_calls": 1,
+    "crash": 1
+   },
+   "failure_examples": {
+    "mismatch_calls": [
+     {
+      "address": "0x66a9f0",
+      "detail": "native ['fn:0x44b751'] text []"
+     }
+    ],
+    "crash": [
+     {
+      "address": "0x449b4f",
+      "detail": "fault segv 0x50000065a9"
+     }
+    ]
+   }
+  }
+ },
+ "functions": [
+  {
+   "address": "0x5c66e0",
+   "extent": 99,
+   "patches": 12249,
+   "native": {
+    "fault": 5,
+    "calls": 3
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x5245470000000300",
+    "fault segv 0x5c66ef",
+    "calls limit 0x100"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 5,
+     "calls": 3
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x47ab97",
+   "extent": 121,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    7
+   ],
+   "native_instructions": 19048505,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19046926,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19046918,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 19236219,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     7
+    ],
+    "native_instructions": 19231771
+   }
+  },
+  {
+   "address": "0x5d4fe0",
+   "extent": 408,
+   "patches": 12249,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3
+   ],
+   "native_instructions": 16476117,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 16461636,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 16463634,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x54a650 arg 4: native 0xa49820@000000000000000000000000000000001013780000000000ca8b700000000000 text b0+0x3000"
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 3 fn:0x54a650 arg 4: native 0xa49820@000000000000000000000000000000001013780000000000ca8b700000000000 text b0+0x3000"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "instructions": 16673702,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 3,
+     "fault": 5
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     3
+    ],
+    "native_instructions": 16659398
+   }
+  },
+  {
+   "address": "0x4a2909",
+   "extent": 27,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19038048,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038073,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038063,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221275,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19221308
+   }
+  },
+  {
+   "address": "0x6fa3a0",
+   "extent": 122,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x6fa3b9",
+    "fault segv 0x6fa3b5",
+    "fault segv 0x3e00013000"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x5903e0",
+   "extent": 184,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    5
+   ],
+   "native_instructions": 19070730,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19047422,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "stopped",
+       "detail": "stopped borer_second_result_of_a_call_without_that_argument 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped borer_second_result_of_a_call_without_that_argument 0x0"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19272131,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     5
+    ],
+    "native_instructions": 19254005
+   }
+  },
+  {
+   "address": "0x7025c0",
+   "extent": 153,
+   "patches": 12249,
+   "native": {
+    "fault": 3,
+    "ok": 5
+   },
+   "native_defined_vectors": [
+    1,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19061150,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19048946,
+     "vectors": [
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 19049444,
+     "vectors": [
+      {
+       "vector": 1,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 0 fn:0x5f7ef0 arg 1: native 0x703347@55002825732920756e6b6e6f776e206572726f72002725632720776173206e65 text 0x500000028d@550072380074696d656f75740063616c6c7300696d6167652d7472756e636174"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19265792,
+     "vectors": [
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 3,
+     "ok": 5
+    },
+    "native_defined_vectors": [
+     1,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19244418
+   }
+  },
+  {
+   "address": "0x493020",
+   "extent": 236,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14118,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x676650",
+   "extent": 20,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19043141,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038327,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038324,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226054,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19226409
+   }
+  },
+  {
+   "address": "0x43bca2",
+   "extent": 55,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x43bcad",
+    "fault segv 0x43bcad",
+    "fault segv 0x43bcad"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x462371",
+   "extent": 234,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    2
+   ],
+   "native_instructions": 16452503,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452525,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452513,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16635719,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     2
+    ],
+    "native_instructions": 16635762
+   }
+  },
+  {
+   "address": "0x6ae340",
+   "extent": 14,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19043197,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19041472,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19042081,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19230278,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19226456
+   }
+  },
+  {
+   "address": "0x505b9f",
+   "extent": 76,
+   "patches": 12249,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    5
+   ],
+   "native_instructions": 19038063,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038080,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038069,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 19221294,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 2,
+     "fault": 6
+    },
+    "native_defined_vectors": [
+     0,
+     5
+    ],
+    "native_instructions": 19221325
+   }
+  },
+  {
+   "address": "0x5032e7",
+   "extent": 43,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x5b9400",
+   "extent": 134,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    5
+   ],
+   "native_instructions": 19044510,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19041394,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19041393,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19236288,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     5
+    ],
+    "native_instructions": 19227781
+   }
+  },
+  {
+   "address": "0x47c3ce",
+   "extent": 143,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    7
+   ],
+   "native_instructions": 19042953,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038945,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038663,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19232128,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     7
+    ],
+    "native_instructions": 19226218
+   }
+  },
+  {
+   "address": "0x6e2180",
+   "extent": 176,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x6e2194",
+    "fault segv 0x6e2191",
+    "fault segv 0x5245470000000300"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "failure": "compile_error",
+     "detail": "expected ')'"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x48cf01",
+   "extent": 112,
+   "patches": 12249,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    6
+   ],
+   "native_instructions": 16457808,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16453200,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16453196,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16646767,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 3,
+     "fault": 5
+    },
+    "native_defined_vectors": [
+     0,
+     3,
+     6
+    ],
+    "native_instructions": 16641070
+   }
+  },
+  {
+   "address": "0x439552",
+   "extent": 12,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19040322,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 19039134,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226052,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19223583
+   }
+  },
+  {
+   "address": "0x6fae40",
+   "extent": 50,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    5
+   ],
+   "native_instructions": 19043009,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 19039066,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038331,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226077,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     5
+    ],
+    "native_instructions": 19226263
+   }
+  },
+  {
+   "address": "0x431f07",
+   "extent": 459,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x431f07",
+    "fault segv 0x431f07",
+    "fault segv 0x431f07"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14117,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x5ca1e0",
+   "extent": 54,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 19040378,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038612,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038607,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19227445,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     3,
+     5,
+     6
+    ],
+    "native_instructions": 19223638
+   }
+  },
+  {
+   "address": "0x669070",
+   "extent": 187,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    7
+   ],
+   "native_instructions": 19038062,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038082,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038068,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 19221295,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     7
+    ],
+    "native_instructions": 19221321
+   }
+  },
+  {
+   "address": "0x5d3590",
+   "extent": 210,
+   "patches": 12249,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    6
+   ],
+   "native_instructions": 16455070,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452845,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452845,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16641185,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 3,
+     "fault": 5
+    },
+    "native_defined_vectors": [
+     0,
+     3,
+     6
+    ],
+    "native_instructions": 16638341
+   }
+  },
+  {
+   "address": "0x66a9f0",
+   "extent": 28,
+   "patches": 12249,
+   "native": {
+    "ok": 4,
+    "fault": 4
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    5,
+    7
+   ],
+   "native_instructions": 19040212,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 19038069,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x44b751'] text []"
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x44b751'] text []"
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ],
+     "failure": "mismatch_calls",
+     "detail": "native ['fn:0x44b751'] text []"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped borer_indirect_goto 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped borer_indirect_goto 0x0"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 19221277,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x44b751'] text []"
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x44b751'] text []"
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ],
+     "failure": "mismatch_calls",
+     "detail": "native ['fn:0x44b751'] text []"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 4,
+     "fault": 4
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     5,
+     7
+    ],
+    "native_instructions": 19223468
+   }
+  },
+  {
+   "address": "0x51721a",
+   "extent": 11,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19038044,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038056,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038055,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "instructions": 19221422,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19221335
+   }
+  },
+  {
+   "address": "0x452657",
+   "extent": 33,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19038047,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038071,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038069,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221281,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19221310
+   }
+  },
+  {
+   "address": "0x4a52bb",
+   "extent": 5,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19038044,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038052,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038051,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221251,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19221302
+   }
+  },
+  {
+   "address": "0x47259b",
+   "extent": 231,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x67fb2c",
+    "fault segv 0x67fb2c",
+    "fault segv 0x67fb2c"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x679700",
+   "extent": 14,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19040282,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19039085,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19039084,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226048,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19223541
+   }
+  },
+  {
+   "address": "0x4a67e9",
+   "extent": 68,
+   "patches": 12249,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    5
+   ],
+   "native_instructions": 19038252,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038508,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038412,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221911,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 2,
+     "fault": 6
+    },
+    "native_defined_vectors": [
+     0,
+     5
+    ],
+    "native_instructions": 19221511
+   }
+  },
+  {
+   "address": "0x4fb271",
+   "extent": 87,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x6e98c3",
+    "fault segv 0x4fb271",
+    "fault segv 0x6e98c3"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14118,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4d0233",
+   "extent": 625,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    2
+   ],
+   "native_instructions": 16459764,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16455769,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16453146,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "instructions": 16651833,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     2
+    ],
+    "native_instructions": 16643022
+   }
+  },
+  {
+   "address": "0x583e40",
+   "extent": 118,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19038059,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 19038086,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038074,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221274,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19221321
+   }
+  },
+  {
+   "address": "0x6c20e0",
+   "extent": 13,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19040357,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038364,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038362,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226692,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19223624
+   }
+  },
+  {
+   "address": "0x4d8b36",
+   "extent": 133,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4d8b39",
+    "fault segv 0x4d8b39",
+    "fault segv 0x4d8b39"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x53f530",
+   "extent": 132,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    5
+   ],
+   "native_instructions": 19045550,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19044104,
+     "vectors": [
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19044649,
+     "vectors": [
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 19233399,
+     "vectors": [
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     5
+    ],
+    "native_instructions": 19228812
+   }
+  },
+  {
+   "address": "0x492478",
+   "extent": 117,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "in_/unaff_<register>: the register's value at entry",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x62a420",
+   "extent": 209,
+   "patches": 12249,
+   "native": {
+    "ok": 1,
+    "fault": 7
+   },
+   "native_defined_vectors": [
+    0
+   ],
+   "native_instructions": 16454619,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452812,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16453565,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16641145,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 1,
+     "fault": 7
+    },
+    "native_defined_vectors": [
+     0
+    ],
+    "native_instructions": 16637888
+   }
+  },
+  {
+   "address": "0x4e06db",
+   "extent": 9,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19040321,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038610,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038605,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226052,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19223587
+   }
+  },
+  {
+   "address": "0x700050",
+   "extent": 25,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19038047,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038056,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038052,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221263,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19221309
+   }
+  },
+  {
+   "address": "0x67e7c0",
+   "extent": 90,
+   "patches": 12249,
+   "native": {
+    "ok": 7,
+    "fault": 1
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19038049,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "`return;` in a function with a result: that path's result is not compared"
+     ],
+     "instructions": 19038062,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038056,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "register0x<offset> naming the stack pointer: a variable starting at its entry value"
+     ],
+     "instructions": 19222108,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 7,
+     "fault": 1
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19221312
+   }
+  },
+  {
+   "address": "0x69a6d0",
+   "extent": 81,
+   "patches": 12249,
+   "native": {
+    "ok": 1,
+    "fault": 6,
+    "calls": 1
+   },
+   "native_defined_vectors": [
+    0
+   ],
+   "native_instructions": 16452493,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452512,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452497,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 16635729,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 1,
+     "fault": 6,
+     "calls": 1
+    },
+    "native_defined_vectors": [
+     0
+    ],
+    "native_instructions": 16635752
+   }
+  },
+  {
+   "address": "0x44f574",
+   "extent": 82,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4ba185",
+   "extent": 92,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4c765a",
+   "extent": 36,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19050002,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19045695,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19045688,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19234976,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19233266
+   }
+  },
+  {
+   "address": "0x46268e",
+   "extent": 34,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x46268e",
+    "fault segv 0x46268e",
+    "fault segv 0x46268e"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x6d7980",
+   "extent": 49,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19040328,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038833,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038822,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19228135,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19223594
+   }
+  },
+  {
+   "address": "0x46094b",
+   "extent": 192,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x46094b",
+    "fault segv 0x46094b",
+    "fault segv 0x46094b"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14115,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x64f7b0",
+   "extent": 230,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x64f7cc",
+    "fault segv 0x64f7c8",
+    "fault segv 0x5245470000000300"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x49d86b",
+   "extent": 24,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x49d86b",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4fe36e",
+   "extent": 10,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "in_/unaff_<register>: the register's value at entry",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x6074d0",
+   "extent": 175,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    2
+   ],
+   "native_instructions": 16454788,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16453328,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "instructions": 16452916,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16641154,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     2
+    ],
+    "native_instructions": 16638055
+   }
+  },
+  {
+   "address": "0x492c57",
+   "extent": 59,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x492c57",
+    "fault segv 0x492c57",
+    "fault segv 0x492c57"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x677270",
+   "extent": 88,
+   "patches": 12249,
+   "native": {
+    "ok": 7,
+    "fault": 1
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19040550,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038406,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038396,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226732,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 7,
+     "fault": 1
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19223811
+   }
+  },
+  {
+   "address": "0x54fb10",
+   "extent": 78,
+   "patches": 12249,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    7
+   ],
+   "native_instructions": 19038085,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038463,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038143,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221344,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 6,
+     "ok": 2
+    },
+    "native_defined_vectors": [
+     2,
+     7
+    ],
+    "native_instructions": 19221339
+   }
+  },
+  {
+   "address": "0x500d8b",
+   "extent": 72,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x6ed81e",
+    "fault segv 0x6ed81e"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14118,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x558a70",
+   "extent": 98,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 19048464,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19044921,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19045604,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19239339,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     3,
+     5,
+     6
+    ],
+    "native_instructions": 19231731
+   }
+  },
+  {
+   "address": "0x4c18c6",
+   "extent": 1,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19038041,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038052,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038053,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221251,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19221300
+   }
+  },
+  {
+   "address": "0x4ac791",
+   "extent": 222,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4ac797",
+    "fault segv 0x4ac797",
+    "fault segv 0x4ac797"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4beb58",
+   "extent": 21,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4beb58",
+    "fault segv 0x4beb58",
+    "fault segv 0x4beb58"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x53c280",
+   "extent": 2130,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    2
+   ],
+   "native_instructions": 16461979,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "instructions": 16457065,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "callee bodies printed inline are not used: the call is recorded",
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "instructions": 16459366,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x636470",
+   "extent": 64,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    5
+   ],
+   "native_instructions": 19040346,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038376,
+     "vectors": [
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038373,
+     "vectors": [
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19226739,
+     "vectors": [
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     5
+    ],
+    "native_instructions": 19223609
+   }
+  },
+  {
+   "address": "0x69ad90",
+   "extent": 525,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19045729,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "instructions": 19043864,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "instructions": 19043858,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "recursive calls made through an unprototyped pointer",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x432fdd",
+   "extent": 26,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x65ce4b",
+    "fault segv 0x65ce4b",
+    "fault segv 0x65ce4b"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "in_/unaff_<register>: the register's value at entry",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x511e23",
+   "extent": 7,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x6ec170",
+   "extent": 105,
+   "patches": 12249,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    6
+   ],
+   "native_instructions": 16457688,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16456351,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16456432,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16646141,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 3,
+     "fault": 5
+    },
+    "native_defined_vectors": [
+     0,
+     3,
+     6
+    ],
+    "native_instructions": 16640955
+   }
+  },
+  {
+   "address": "0x608e00",
+   "extent": 552,
+   "patches": 12249,
+   "native": {
+    "ok": 1,
+    "fault": 7
+   },
+   "native_defined_vectors": [
+    0
+   ],
+   "native_instructions": 16462661,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16459386,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped borer_second_result_of_a_call_without_that_argument 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped borer_second_result_of_a_call_without_that_argument 0x0"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16649572,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 1,
+     "fault": 7
+    },
+    "native_defined_vectors": [
+     0
+    ],
+    "native_instructions": 16645933
+   }
+  },
+  {
+   "address": "0x638c80",
+   "extent": 347,
+   "patches": 12249,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    6
+   ],
+   "native_instructions": 16462981,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16456450,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16457938,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16650869,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 3,
+     "fault": 5
+    },
+    "native_defined_vectors": [
+     0,
+     3,
+     6
+    ],
+    "native_instructions": 16646252
+   }
+  },
+  {
+   "address": "0x43b912",
+   "extent": 34,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x43b912",
+    "fault segv 0x43b912",
+    "fault segv 0x43b912"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "in_/unaff_<register>: the register's value at entry",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4353ef",
+   "extent": 244,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x435464",
+    "fault segv 0x65ff7d",
+    "fault segv 0x65ff7d"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14118,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4666c4",
+   "extent": 50,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4c40f5",
+   "extent": 463,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 19038065,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 19038082,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19039436,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19221282,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     4,
+     5,
+     7
+    ],
+    "native_instructions": 19221323
+   }
+  },
+  {
+   "address": "0x4e03e0",
+   "extent": 203,
+   "patches": 12249,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 16463705,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16455014,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16456519,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16665668,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 2,
+     "fault": 6
+    },
+    "native_defined_vectors": [
+     0,
+     2
+    ],
+    "native_instructions": 16646973
+   }
+  },
+  {
+   "address": "0x44b59b",
+   "extent": 54,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x44b59d",
+    "fault segv 0x44b59d",
+    "fault segv 0x44b59d"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4af25b",
+   "extent": 77,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4cc44b",
+   "extent": 114,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4cc44e",
+    "fault segv 0x4cc44e",
+    "fault segv 0x4cc44e"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14114,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x507697",
+   "extent": 86,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    7
+   ],
+   "native_instructions": 19047669,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19039403,
+     "vectors": [
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19039401,
+     "vectors": [
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19237551,
+     "vectors": [
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     7
+    ],
+    "native_instructions": 19230945
+   }
+  },
+  {
+   "address": "0x4db0a6",
+   "extent": 411,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4db0a6",
+    "fault segv 0x4db0a6",
+    "fault segv 0x4db0a6"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14117,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4ba510",
+   "extent": 107,
+   "patches": 12249,
+   "native": {
+    "ok": 4,
+    "fault": 4
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    6
+   ],
+   "native_instructions": 16463824,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16461494,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16461494,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "extraout_<register>: what the last call left in the register",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 16657197,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 4,
+     "fault": 4
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     3,
+     6
+    ],
+    "native_instructions": 16647085
+   }
+  },
+  {
+   "address": "0x4d92c8",
+   "extent": 46,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x43360c",
+   "extent": 3888,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x43360c",
+    "fault segv 0x43360c",
+    "fault segv 0x43360c"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14111,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x45002e",
+   "extent": 25,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x450035",
+    "fault segv 0x450035",
+    "fault segv 0x450035"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4912c0",
+   "extent": 1145,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x5d0c78",
+    "fault segv 0x5d0c78",
+    "fault segv 0x5d0c78"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "instructions": 19227544,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14115,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19223195
+   }
+  },
+  {
+   "address": "0x69b860",
+   "extent": 42,
+   "patches": 12249,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 16454580,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared",
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "instructions": 16453854,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452955,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "recursive calls made through an unprototyped pointer"
+     ],
+     "instructions": 16640501,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 2,
+     "fault": 6
+    },
+    "native_defined_vectors": [
+     0,
+     2
+    ],
+    "native_instructions": 16637845
+   }
+  },
+  {
+   "address": "0x464460",
+   "extent": 2058,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x464473",
+    "fault segv 0x464473",
+    "fault segv 0x464473"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14106,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x5f1fe0",
+   "extent": 271,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x5f1fef",
+    "fault segv 0x5f1fef",
+    "fault segv 0x5f1fef"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x464e53",
+   "extent": 100,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "in_/unaff_<register>: the register's value at entry",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14118,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4ce85a",
+   "extent": 156,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x6ed330",
+   "extent": 451,
+   "patches": 12249,
+   "native": {
+    "ok": 1,
+    "fault": 7
+   },
+   "native_defined_vectors": [
+    0
+   ],
+   "native_instructions": 16457688,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 16457408,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16457500,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16650152,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 1,
+     "fault": 7
+    },
+    "native_defined_vectors": [
+     0
+    ],
+    "native_instructions": 16640941
+   }
+  },
+  {
+   "address": "0x4ee68f",
+   "extent": 65,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4ee697",
+    "fault segv 0x4ee697",
+    "fault segv 0x4ee697"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x449b4f",
+   "extent": 14,
+   "patches": 12249,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 19042415,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19040690,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19040689,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "crash",
+       "detail": "fault segv 0x50000065a9"
+      }
+     ],
+     "failure": "crash",
+     "detail": "fault segv 0x50000065a9"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 8
+    },
+    "native_defined_vectors": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "native_instructions": 19225673
+   }
+  },
+  {
+   "address": "0x6b8780",
+   "extent": 75,
+   "patches": 12249,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    6
+   ],
+   "native_instructions": 16468238,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16458849,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16458848,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "instructions": 16656251,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 3,
+     "fault": 5
+    },
+    "native_defined_vectors": [
+     0,
+     3,
+     6
+    ],
+    "native_instructions": 16651503
+   }
+  },
+  {
+   "address": "0x675230",
+   "extent": 260,
+   "patches": 12249,
+   "native": {
+    "fault": 5,
+    "ok": 3
+   },
+   "native_defined_vectors": [
+    2,
+    3,
+    5
+   ],
+   "native_instructions": 19050230,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19042667,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19044061,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "instructions": 19250331,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 5,
+     "ok": 3
+    },
+    "native_defined_vectors": [
+     2,
+     3,
+     5
+    ],
+    "native_instructions": 19233512
+   }
+  },
+  {
+   "address": "0x48af7b",
+   "extent": 80,
+   "patches": 12249,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 19040379,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038616,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19038616,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 19227455,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "ok": 5,
+     "fault": 3
+    },
+    "native_defined_vectors": [
+     0,
+     2,
+     3,
+     5,
+     6
+    ],
+    "native_instructions": 19223640
+   }
+  },
+  {
+   "address": "0x492e71",
+   "extent": 72,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4655aa",
+   "extent": 96,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x59eec9",
+    "fault segv 0x59eec9"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x46b629",
+   "extent": 452,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x46b7bb",
+    "fault segv 0x46b7bb",
+    "fault segv 0x46b7bb"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14113,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x4926c6",
+   "extent": 107,
+   "patches": 12249,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x4926ca",
+    "fault segv 0x4926ca",
+    "fault segv 0x4926ca"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "in_/unaff_<register>: the register's value at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   },
+   "ghidra_original": {
+    "patches": 14118,
+    "native": {
+     "fault": 8
+    },
+    "native_defined_vectors": []
+   }
+  },
+  {
+   "address": "0x6d60f0",
+   "extent": 54,
+   "patches": 12249,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    2
+   ],
+   "native_instructions": 16452620,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452524,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 16452505,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 16635734,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   },
+   "ghidra_original": {
+    "patches": 14119,
+    "native": {
+     "fault": 7,
+     "ok": 1
+    },
+    "native_defined_vectors": [
+     2
+    ],
+    "native_instructions": 16635752
+   }
+  }
+ ],
+ "original_runs": {
+  "budget": "instructions",
+  "instructions": 8000000000,
+  "cpu_ms": 20000,
+  "wall_s": 120,
+  "qemu_seed": "20261119",
+  "address_space_randomization": "off",
+  "original_executions": 2,
+  "second_execution": "under address-space randomization; a vector on which it differs is set aside",
+  "second_execution_seconds": 21.9,
+  "max_completed_instructions": 19272131
+ },
+ "set_aside": {
+  "functions": 0,
+  "vectors": 0,
+  "completed_vectors": 0,
+  "functions_without_a_reproducible_vector": 0,
+  "reasons": {},
+  "examples": []
+ },
+ "status": "ran"
+}

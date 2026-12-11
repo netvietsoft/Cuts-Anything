@@ -1,0 +1,465 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795629878.2917569,
+ "load_average_1m": 2.9716796875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 585.245,
+   "result": {
+    "wall": 585.19,
+    "cpu": 584.09,
+    "rss": 1335580,
+    "wall_outer": 605.8325923939992,
+    "runs": [
+     {
+      "wall": 585.19,
+      "wall_outer": 605.8325923939992,
+      "cpu": 584.09,
+      "rss": 1335580,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8211,
+      "cpu": 0.7925
+     },
+     "load": {
+      "wall": 0.5323,
+      "cpu": 0.4951
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 599.4127,
+      "cpu": 577.9739
+     },
+     "decompile": {
+      "wall": 2.2373,
+      "cpu": 2.1576
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/pe-x64-shell32.dll",
+     "0x18038ee30"
+    ],
+    "status": "complete",
+    "persisted": false,
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 585.19,
+      "cpu": 584.09,
+      "rss": 1335580,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 26,
+    "text_bytes": 630,
+    "text_head": "[redacted: third-party code listing, 27 lines, 630 bytes, sha256 dc1c0829703ed437bb287c0a3ec49d0cfcdaed689f903da5f1bc923feae2d1ab; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 47.462,
+   "result": {
+    "wall": 7.2,
+    "cpu": 7.97,
+    "rss": 1597800,
+    "wall_outer": 8.292112212002394,
+    "runs": [
+     {
+      "wall": 7.1,
+      "wall_outer": 8.292112212002394,
+      "cpu": 7.97,
+      "rss": 1597800,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8613,
+      "cpu": 0.8305
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 5.6989,
+      "cpu": 5.4956
+     },
+     "decompile": {
+      "wall": 0.1633,
+      "cpu": 0.1575
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/pe-x64-shell32.dll",
+     "0x18038ee30",
+     "/out/state/pe-x64-shell32.dll"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+    "primed": false,
+    "live": {
+     "first_request": 0.18517855000391137,
+     "repeat_median": 0.00012711450835922733,
+     "requests": 5,
+     "server_side_median": 1.95e-05,
+     "timing": "client round trip (request written to reply read)",
+     "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+    },
+    "disk": 179051963,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 7.2,
+      "cpu": 8.040000000000001,
+      "rss": 1597804,
+      "status": "complete"
+     },
+     {
+      "wall": 8.22,
+      "cpu": 7.890000000000001,
+      "rss": 1597780,
+      "status": "complete"
+     },
+     {
+      "wall": 7.1,
+      "cpu": 7.97,
+      "rss": 1597800,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 26,
+    "text_bytes": 630,
+    "text_head": "[redacted: third-party code listing, 27 lines, 630 bytes, sha256 dc1c0829703ed437bb287c0a3ec49d0cfcdaed689f903da5f1bc923feae2d1ab; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 22.851,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.98,
+     "cpu": 7.67,
+     "rss": 1597900,
+     "wall_driver": 7.99610715500603
+    },
+    "agent": {
+     "bytes_median": 223,
+     "bytes_reps": [
+      223,
+      223,
+      224
+     ],
+     "tokens_approx": 56,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-shell32.dll /out/state/pe-x64-shell32.dll name Ordinal_205",
+       "bytes": 223,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 8.11,
+     "cpu": 7.77,
+     "rss": 1597804,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 23.69,
+   "result": {
+    "answer": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.89,
+     "cpu": 7.6000000000000005,
+     "rss": 1597904,
+     "wall_driver": 7.907678632007446
+    },
+    "agent": {
+     "bytes_median": 273,
+     "bytes_reps": [
+      273,
+      273,
+      274
+     ],
+     "tokens_approx": 68,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-shell32.dll /out/state/pe-x64-shell32.dll string DesktopWindow",
+       "bytes": 273,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.91,
+     "cpu": 7.62,
+     "rss": 1597904,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 22.646,
+   "result": {
+    "answer": [
+     "0x18038ee30",
+     "sub_18038ee30"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18038ee30"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.85,
+     "cpu": 7.59,
+     "rss": 1597796,
+     "wall_driver": 7.945605353990686
+    },
+    "agent": {
+     "bytes_median": 254,
+     "bytes_reps": [
+      252,
+      254,
+      254
+     ],
+     "tokens_approx": 64,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-shell32.dll /out/state/pe-x64-shell32.dll address 0x18038ee34",
+       "bytes": 252,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.79,
+     "cpu": 7.640000000000001,
+     "rss": 1597796,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 23.414,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 26,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 8.16,
+     "cpu": 7.76,
+     "rss": 1597824,
+     "wall_driver": 8.174401805998059
+    },
+    "agent": {
+     "bytes_median": 919,
+     "bytes_reps": [
+      918,
+      919,
+      919
+     ],
+     "tokens_approx": 230,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py decompile /corpus/pe-x64-shell32.dll 0x18038ee30 /out/state/pe-x64-shell32.dll",
+       "bytes": 918,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 8.16,
+     "cpu": 7.76,
+     "rss": 1597876,
+     "processes": 1,
+     "timed_out": false
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 22.599,
+   "result": {
+    "answer": [
+     "0x1801e1420"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1420"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.82,
+     "cpu": 7.6,
+     "rss": 1597924,
+     "wall_driver": 7.932012561010197
+    },
+    "agent": {
+     "bytes_median": 237,
+     "bytes_reps": [
+      236,
+      237,
+      237
+     ],
+     "tokens_approx": 59,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-shell32.dll /out/state/pe-x64-shell32.dll xrefs 0x18038ee30",
+       "bytes": 236,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.89,
+     "cpu": 7.6,
+     "rss": 1597924,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 23.844,
+   "result": {
+    "answer": [
+     "0x1801e1378"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1378"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.87,
+     "cpu": 7.6000000000000005,
+     "rss": 1597912,
+     "wall_driver": 7.92399784400186
+    },
+    "agent": {
+     "bytes_median": 231,
+     "bytes_reps": [
+      231,
+      231,
+      230
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/pe-x64-shell32.dll /out/state/pe-x64-shell32.dll callers 0x18038ee30",
+       "bytes": 231,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.87,
+     "cpu": 7.609999999999999,
+     "rss": 1598056,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 6.991,
+   "result": {
+    "count": 34246,
+    "distinct_addresses": 34246,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795630657.041029,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 778.8,
+ "unit_limit_s": 10800.0
+}

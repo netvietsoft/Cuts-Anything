@@ -1,0 +1,102 @@
+binary: elf-a64-gofmt
+function: 0xb32b0
+borer listing: {'address': '0xb32b0', 'size': 64, 'blocks': 4, 'instrs': 16, 'callers': 0, 'callees': 2, 'src': 'sym', 'name': 'reflect.funcLayout.func1'}
+zword: status=partial instructions=17 lines=78
+
+============================== zword ==============================
+function sub_b32b0() {
+    d0 = live_in(Register { root: "sp" });
+    d1 = live_in(Register { root: "x0" });
+    d2 = live_in(Register { root: "x1" });
+    d3 = live_in(Register { root: "x16" });
+    d4 = live_in(Register { root: "x26" });
+    d5 = live_in(Register { root: "x28" });
+    d6 = live_in(Register { root: "x29" });
+    d7 = live_in(Register { root: "x3" });
+    d8 = live_in(Register { root: "x30" });
+    d9 = live_in(Nzcv);
+    d10 = live_in(Memory);
+    goto L_b32b0;
+L_b32b0:
+    d11 = d0;
+    d12 = d1;
+    d13 = d2;
+    d14 = d3;
+    d15 = d4;
+    d16 = d5;
+    d17 = d6;
+    d18 = d7;
+    d19 = d8;
+    d20 = d9;
+    d21 = d10;
+    while (true) {
+        d22 = load64(d21, wrap64(d16 + 16));
+        d23 = aarch64_sub_nzcv(64, Subtract, d11, d22);
+        if (!(aarch64_condition(9, d23))) break;
+        d24 = u64(u64(0x0) | d19);
+        call(0x8f330); /* Go calling convention unresolved */
+        d25 = unknown_value();
+        d26 = unknown_value();
+        d27 = unknown_value();
+        d28 = unknown_value();
+        d29 = unknown_value();
+        d30 = unknown_value();
+        d31 = unknown_value();
+        d32 = unknown_value();
+        d33 = unknown_value();
+        d34 = unknown_value();
+        d35 = unknown_value();
+        /* continue to 0xb32b0 */
+        d11 = d25;
+        d12 = d26;
+        d13 = d27;
+        d14 = d28;
+        d15 = d29;
+        d16 = d30;
+        d17 = d31;
+        d18 = d32;
+        d19 = d33;
+        d20 = d34;
+        d21 = d35;
+    }
+    goto L_b32bc;
+L_b32bc:
+    d36 = store64(d21, wrap64(d11 + -32), d19);
+    d37 = u64(wrap64(d11 + -32));
+    d38 = store64(d36, wrap64(d37 + -8), d17);
+    d39 = u64(d37 - u64(0x8));
+    d40 = load64(d38, wrap64(d15 + 8));
+    call(0x89c00); /* inferred go_internal_arm64 ABI */ d41 = u64(0xb32d0); /* x30 link */
+    d42 = unknown_value();
+    d43 = unknown_value();
+    d44 = unknown_value();
+    d45 = unknown_value();
+    d46 = unknown_value();
+    d47 = unknown_value();
+    d48 = unknown_value();
+    d49 = u64(u64(0x0) | d42);
+    d50 = u64(0x27d000);
+    d51 = u64(d50 + u64(0xf80));
+    d52 = load64(d48, wrap64(d37 + -8));
+    d53 = load64(d48, wrap64(d37 + 0));
+    d54 = u64(wrap64(d37 + 32));
+    return_to_address(d53); /* x0 = d51 at return */ /* memory = d48 at return */
+}
+
+============================== borer ==============================
+// reflect.funcLayout.func1 @ 0xb32b0: 16 instructions, 4 blocks
+// checked vs binary: statements as emitted, 4/4 blocks: 0 proved vs lift, 4 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30, x26: read but declared nowhere
+// signature: uint64_t reflect_funcLayout_func1()
+// source: reflect/type.go:2888
+extern uint64_t reflect_unsafe_New(uint64_t);
+extern uint64_t runtime_morestack(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t x0, x1, x2, arg_0;
+
+if (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  runtime_morestack(x0, x1, x2, x30);
+}
+reflect_unsafe_New(*(uint64_t*)(x26 + 8));
+return 0x27df80;
+# since=d3d9c1de
+# evidence: 2-18308925

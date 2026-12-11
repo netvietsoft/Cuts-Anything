@@ -1,0 +1,500 @@
+{
+ "binary": "pe-x64-notepad.exe",
+ "cpu": "31",
+ "load_average_1m_start": 18.66,
+ "inputs": {
+  "address": "0x140009798",
+  "inside_address": "0x14000979c",
+  "name": "__chkstk",
+  "string": "ntdll.dll"
+ },
+ "expected": {
+  "name": "0x140027440",
+  "string_function": "0x140009798"
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "pe x86 64-bit",
+   "info": {
+    "bintype": "pe",
+    "class": "PE32+",
+    "arch": "x86",
+    "bits": 64,
+    "machine": "AMD 64",
+    "os": "windows",
+    "stripped": false,
+    "lang": "c"
+   }
+  },
+  "cost": {},
+  "outer_s": 0.4119784729555249
+ },
+ "analyse": {
+  "result": {
+   "wall": 80.14,
+   "cpu": 40.18000000000001,
+   "rss": 942040,
+   "runs": [
+    {
+     "wall": 80.14,
+     "cpu": 40.18000000000001,
+     "rss": 942040
+    }
+   ],
+   "levels": {
+    "aa": {
+     "wall": 0.32,
+     "cpu": 0.16,
+     "rss": 37804,
+     "functions": 1,
+     "status": "complete",
+     "command": "aa; aflj"
+    },
+    "aaa": {
+     "wall": 2.86,
+     "cpu": 1.38,
+     "rss": 59564,
+     "functions": 341,
+     "command": "aaa; Ps PRJ; aflj"
+    }
+   },
+   "analysis_level": "aaa",
+   "persisted": true,
+   "budget_s": 900.0,
+   "fn_timeout_s": 60.0,
+   "functions": 341,
+   "imports": 0,
+   "disk": 3380920,
+   "discovery": {
+    "wall": 2.86,
+    "cpu": 1.38,
+    "rss": 59564
+   },
+   "counts": {
+    "decompiled": 340,
+    "failed": 1
+   },
+   "not_reached": 0,
+   "restarts": 1,
+   "fn_timeouts": 1,
+   "fn_timeout_addrs": [
+    "0x140013154"
+   ],
+   "decompiled": 340,
+   "sweep": {
+    "wall": 77.28,
+    "cpu": 38.800000000000004,
+    "rss": 942040,
+    "processes": 2
+   },
+   "status": "complete"
+  },
+  "cost": {
+   "wall": 80.14,
+   "cpu": 40.18000000000001,
+   "rss": 942040,
+   "processes": 3,
+   "mode": "project"
+  },
+  "outer_s": 82.51963360793889
+ },
+ "first_answer": {
+  "result": {
+   "wall": 0.48,
+   "cpu": 0.23,
+   "rss": 68824,
+   "runs": [
+    {
+     "wall": 0.48,
+     "cpu": 0.23,
+     "rss": 68824,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "af @ 0x140009798; pdg @ 0x140009798",
+    "/corpus/pe-x64-notepad.exe"
+   ],
+   "text": "[redacted: third-party code listing, 50 lines, 1892 bytes, sha256 a08c2e7dc8fbe9356412c7caeed085c8d2908131435746182a3cad4e847147b5; original in the private archive]",
+   "status": "complete",
+   "analysis": "af @ 0x140009798",
+   "persisted": false,
+   "processes": 1,
+   "full": {
+    "wall": 1.8,
+    "cpu": 0.8700000000000001,
+    "rss": 80972,
+    "runs": [
+     {
+      "wall": 1.8,
+      "cpu": 0.8700000000000001,
+      "rss": 80972,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "aaa; pdg @ 0x140009798",
+     "/corpus/pe-x64-notepad.exe"
+    ],
+    "status": "complete",
+    "analysis": "aaa"
+   }
+  },
+  "cost": {
+   "wall": 0.48,
+   "cpu": 0.23,
+   "rss": 68824,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 2.3261557400692254
+ },
+ "warm_read": {
+  "result": {
+   "wall": 0.85,
+   "cpu": 0.42000000000000004,
+   "rss": 75724,
+   "runs": [
+    {
+     "wall": 0.85,
+     "cpu": 0.42000000000000004,
+     "rss": 75724,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-p",
+    "/out/proj/pe-x64-notepad.exe.rzdb",
+    "-c",
+    "pdg @ 0x140009798"
+   ],
+   "text": "[redacted: third-party code listing, 50 lines, 1823 bytes, sha256 84e6967aa387965b28418709c7efca5e15d16f332076d5d1ca5b14392ccd0211; original in the private archive]",
+   "status": "complete",
+   "persisted": true,
+   "warm_cache_used": true,
+   "pseudocode_cached": false,
+   "disk": 3380920,
+   "project_built_here": false,
+   "live": {
+    "wall": 0.21999999999999992,
+    "cpu": 0.11000000000000001,
+    "calls": 5,
+    "method": "difference of 1-line and 1+N-line -i scripts"
+   },
+   "mcp_live": {
+    "wall": 0.12743274704553187,
+    "cpu": 0.06000000000000005,
+    "requests": 5,
+    "open": {
+     "open_wall": 4.039566101040691,
+     "open_cpu": 1.98,
+     "ready_s": 0.05053713289089501,
+     "error": null,
+     "analysis": "full"
+    },
+    "engine": "ghidra",
+    "error": null,
+    "via": "rizin-mcp decompile"
+   }
+  },
+  "cost": {
+   "wall": 0.85,
+   "cpu": 0.42000000000000004,
+   "rss": 75724,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 9.364951365045272
+ },
+ "list_functions": {
+  "result": {
+   "count": 341,
+   "imports": 0,
+   "head": [
+    [
+     "0x140001008",
+     "fcn.140001008"
+    ],
+    [
+     "0x140001094",
+     "fcn.140001094"
+    ],
+    [
+     "0x1400011bc",
+     "fcn.1400011bc"
+    ],
+    [
+     "0x1400012dc",
+     "fcn.1400012dc"
+    ],
+    [
+     "0x1400016f4",
+     "fcn.1400016f4"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 2.31,
+   "cpu": 1.2000000000000002,
+   "rss": 52700,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 2.4675700910156593
+ },
+ "mcp_server_exit_time": {
+  "pe-x64-notepad.exe": [
+   1.84,
+   0.8200000000000001,
+   58884
+  ]
+ },
+ "load_average_1m_end": 18.69,
+ "tasks_rerun_after_adapter_fix": "2026-11-20 19:57:50",
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    null,
+    1
+   ],
+   "cost": {
+    "wall": 0.77,
+    "cpu": 0.39,
+    "rss": 51536,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 0.78833944699727
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x140006634",
+     "0x140008bb8",
+     "0x140009798",
+     "0x1400099b4",
+     "0x140009a5c",
+     "0x140013154"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 1.19,
+    "cpu": 0.6,
+    "rss": 51364,
+    "processes": 2,
+    "mode": "project",
+    "string_addresses": [
+     "0x14002aa18"
+    ],
+    "unattributed_sites": 5
+   },
+   "outer_s": 1.2224465319886804
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x140009798",
+     "fcn.140009798"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.79,
+    "cpu": 0.41000000000000003,
+    "rss": 51564,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 0.8073592440923676
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x140005ee4",
+     "0x140005f1c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.71,
+    "cpu": 0.36,
+    "rss": 51488,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 0.7279025031020865
+  },
+  "callers": {
+   "result": [
+    [
+     "0x140005e90"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.73,
+    "cpu": 0.37,
+    "rss": 51304,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [],
+    "unattributed_call_sites": 0
+   },
+   "outer_s": 0.7482475870056078
+  }
+ },
+ "tasks_mcp": {
+  "find_by_name": {
+   "result": [
+    null,
+    1
+   ],
+   "cost": {
+    "wall": 0.0006429930217564106,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 1.6355081219226122,
+     "open_cpu": 0.8,
+     "ready_s": 0.026837831013835967,
+     "error": null,
+     "analysis": "full"
+    }
+   },
+   "outer_s": 1.6838057299610227
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x140006634",
+     "0x140008bb8",
+     "0x140009798",
+     "0x1400099b4",
+     "0x140009a5c",
+     "0x140013154"
+    ],
+    3
+   ],
+   "cost": {
+    "wall": 0.12602145492564887,
+    "cpu": 0.010000000000000009,
+    "rss": null,
+    "processes": 0,
+    "requests": 3,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 1.6355081219226122,
+     "open_cpu": 0.8,
+     "ready_s": 0.026837831013835967,
+     "error": null,
+     "analysis": "full"
+    },
+    "agent_side_filter": true,
+    "sites": 12,
+    "unattributed_sites": 5,
+    "hits": 1,
+    "error": null
+   },
+   "outer_s": 0.1338016779627651
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x140009798",
+     "fcn.140009798"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0010691790375858545,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 1.6355081219226122,
+     "open_cpu": 0.8,
+     "ready_s": 0.026837831013835967,
+     "error": null,
+     "analysis": "full"
+    }
+   },
+   "outer_s": 0.009332578047178686
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x140005ee4",
+     "0x140005f1c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0006146440282464027,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 1.6355081219226122,
+     "open_cpu": 0.8,
+     "ready_s": 0.026837831013835967,
+     "error": null,
+     "analysis": "full"
+    },
+    "truncated": false
+   },
+   "outer_s": 0.009221061947755516
+  },
+  "callers": {
+   "result": [
+    [
+     "0x140005e90"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.002108572982251644,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 1.6355081219226122,
+     "open_cpu": 0.8,
+     "ready_s": 0.026837831013835967,
+     "error": null,
+     "analysis": "full"
+    },
+    "unattributed_call_sites": 0,
+    "error": null
+   },
+   "outer_s": 0.011408154969103634
+  }
+ }
+}

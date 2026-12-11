@@ -1,0 +1,488 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795618822.6660867,
+ "load_average_1m": 13.740234375,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 2.89,
+   "result": {
+    "wall": 0.2,
+    "cpu": 0.19,
+    "rss": 68936,
+    "runs": [
+     {
+      "wall": 0.19,
+      "cpu": 0.18,
+      "rss": 68936,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "af @ 0x140023e28; pdg @ 0x140023e28",
+     "/corpus/pe-x64-notepad.exe"
+    ],
+    "status": "complete",
+    "analysis": "af @ 0x140023e28",
+    "persisted": false,
+    "processes": 1,
+    "full": {
+     "wall": 0.75,
+     "cpu": 0.73,
+     "rss": 80796,
+     "runs": [
+      {
+       "wall": 0.72,
+       "cpu": 0.6900000000000001,
+       "rss": 80796,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "command": [
+      "rizin",
+      "-q",
+      "-e",
+      "scr.color=0",
+      "-c",
+      "aaa; pdg @ 0x140023e28",
+      "/corpus/pe-x64-notepad.exe"
+     ],
+     "status": "complete",
+     "analysis": "aaa"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.2,
+      "cpu": 0.19,
+      "rss": 68960,
+      "status": "complete"
+     },
+     {
+      "wall": 0.2,
+      "cpu": 0.19,
+      "rss": 68860,
+      "status": "complete"
+     },
+     {
+      "wall": 0.19,
+      "cpu": 0.18,
+      "rss": 68936,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 58,
+    "text_bytes": 1817,
+    "text_head": "[redacted: third-party code listing, 47 lines, 1500 bytes, sha256 c640f967120c88c0de0d3a8e7945f9f31d89a2087a473cb680fccef6ebdd9ad0; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 5.816,
+   "result": {
+    "wall": 0.37,
+    "cpu": 0.35,
+    "rss": 75580,
+    "runs": [
+     {
+      "wall": 0.32,
+      "cpu": 0.30000000000000004,
+      "rss": 76528,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-p",
+     "/out/proj/pe-x64-notepad.exe.rzdb",
+     "-c",
+     "pdg @ 0x140023e28"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "pseudocode_cached": false,
+    "disk": 3380920,
+    "project_built_here": false,
+    "live": {
+     "wall": 0.012,
+     "cpu": 0.008000000000000007,
+     "calls": 5,
+     "method": "difference of 1-line and 1+N-line -i scripts"
+    },
+    "mcp_live": {
+     "wall": 0.013232851000793744,
+     "cpu": 0.010000000000000009,
+     "requests": 5,
+     "open": {
+      "open_wall": 0.5985529270037659,
+      "open_cpu": 0.56,
+      "ready_s": 0.011051702000258956,
+      "error": null,
+      "analysis": "full"
+     },
+     "engine": "ghidra",
+     "error": null,
+     "via": "rizin-mcp decompile"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.37,
+      "cpu": 0.35,
+      "rss": 75436,
+      "status": "complete"
+     },
+     {
+      "wall": 0.38,
+      "cpu": 0.36,
+      "rss": 75580,
+      "status": "complete"
+     },
+     {
+      "wall": 0.32,
+      "cpu": 0.30000000000000004,
+      "rss": 76528,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 65,
+    "text_bytes": 1979,
+    "text_head": "[redacted: third-party code listing, 50 lines, 1500 bytes, sha256 921ecd908b1dfb90705bdabc80d64b48316bf2e4e5f14c3160202cc367454920; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.856,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.26,
+     "cpu": 0.24000000000000002,
+     "rss": 51500,
+     "wall_driver": 0.2838741049999953
+    },
+    "agent": {
+     "bytes_median": 104230,
+     "bytes_reps": [
+      104230,
+      104230,
+      104230
+     ],
+     "tokens_approx": 26058,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c afl; echo RZBENCHSEP; isj",
+       "bytes": 104230,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.26,
+     "cpu": 0.24000000000000002,
+     "rss": 52132,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 1.884,
+   "result": {
+    "answer": [
+     "0x140006634"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140006634"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 0.61,
+     "cpu": 0.59,
+     "rss": 52820,
+     "wall_driver": 0.6426836559985531
+    },
+    "agent": {
+     "bytes_median": 273872,
+     "bytes_reps": [
+      273872,
+      273872,
+      273872
+     ],
+     "tokens_approx": 68468,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c izj",
+       "bytes": 257347,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c axt @ 0x14002aa30; echo RZBENCHSEP; afl",
+       "bytes": 16525,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.55,
+     "cpu": 0.51,
+     "rss": 52820,
+     "processes": 2,
+     "mode": "project",
+     "string_addresses": [
+      "0x14002aa30"
+     ],
+     "unattributed_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 1.016,
+   "result": {
+    "answer": [
+     "0x140023e28",
+     "fcn.140023e28"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140023e28"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.33,
+     "cpu": 0.32,
+     "rss": 51392,
+     "wall_driver": 0.34303679400181863
+    },
+    "agent": {
+     "bytes_median": 1867,
+     "bytes_reps": [
+      1867,
+      1867,
+      1867
+     ],
+     "tokens_approx": 467,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c afij @ 0x140023e2c",
+       "bytes": 1867,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.31,
+     "cpu": 0.29000000000000004,
+     "rss": 51392,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 1.183,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 65,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.38,
+     "cpu": 0.35,
+     "rss": 75604,
+     "wall_driver": 0.38896249900426483
+    },
+    "agent": {
+     "bytes_median": 1981,
+     "bytes_reps": [
+      1981,
+      1981,
+      1981
+     ],
+     "tokens_approx": 495,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c pdg @ 0x140023e28",
+       "bytes": 1981,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.38,
+     "cpu": 0.35,
+     "rss": 75800,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.914,
+   "result": {
+    "answer": [
+     "0x14000e048"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000e048"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.29,
+     "cpu": 0.28,
+     "rss": 51424,
+     "wall_driver": 0.308386752003571
+    },
+    "agent": {
+     "bytes_median": 52,
+     "bytes_reps": [
+      52,
+      52,
+      52
+     ],
+     "tokens_approx": 13,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c axtj @ 0x140023e28",
+       "bytes": 52,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.29,
+     "cpu": 0.28,
+     "rss": 51424,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.883,
+   "result": {
+    "answer": [
+     "0x14000da7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000da7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.28,
+     "cpu": 0.26,
+     "rss": 51628,
+     "wall_driver": 0.2912372080027126
+    },
+    "agent": {
+     "bytes_median": 16495,
+     "bytes_reps": [
+      16495,
+      16495,
+      16495
+     ],
+     "tokens_approx": 4124,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-notepad.exe.rzdb -c axt @ 0x140023e28; echo RZBENCHSEP; afl",
+       "bytes": 16495,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.28,
+     "cpu": 0.26,
+     "rss": 51508,
+     "processes": 1,
+     "mode": "project",
+     "jump_holders": [],
+     "unattributed_call_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.319,
+   "result": {
+    "count": 341,
+    "distinct_addresses": 341,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795618838.433833,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 15.9,
+ "unit_limit_s": 10800.0
+}

@@ -1,0 +1,214 @@
+{
+ "binary": "macho-arm64-gofmt",
+ "cpu": "31",
+ "load_average_1m_start": 22.14,
+ "inputs": {
+  "address": "0x10009bac0",
+  "inside_address": "0x10009bac4",
+  "name": "runtime.moveSlice",
+  "string": "lue specified for "
+ },
+ "expected": {
+  "name": "0x10005ad80",
+  "string_function": "0x1000167b0"
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "mach0 arm 64-bit",
+   "info": {
+    "bintype": "mach0",
+    "class": "MACH064",
+    "arch": "arm",
+    "bits": 64,
+    "machine": "all",
+    "os": "darwin",
+    "stripped": false,
+    "lang": "go"
+   }
+  },
+  "cost": {
+   "wall": 2.78,
+   "cpu": 1.67,
+   "rss": 178412,
+   "processes": 1,
+   "mode": "project",
+   "jump_holders": [
+    "sym.go.math_rand.__Rand_.Seed"
+   ],
+   "unattributed_call_sites": 0
+  },
+  "outer_s": 0.5002322519430891
+ },
+ "ensure_project": {
+  "result": {
+   "argv": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "aaa; Ps /out/proj/macho-arm64-gofmt.rzdb",
+    "/corpus/macho-arm64-gofmt"
+   ],
+   "wall": 37.78,
+   "outer_wall": 38.44954293302726,
+   "cpu": 18.83,
+   "rss": 202352,
+   "exit": 0,
+   "timed_out": false,
+   "stdout": "",
+   "stderr": "ERROR: .debug_abbrevs parse error: 0x3\t[(null)] invalid DW_CHILDREN value: 73\n\rERROR: __objc_stubs section not found for analysis\n"
+  },
+  "cost": {
+   "wall": 2.78,
+   "cpu": 1.67,
+   "rss": 178412,
+   "processes": 1,
+   "mode": "project",
+   "jump_holders": [
+    "sym.go.math_rand.__Rand_.Seed"
+   ],
+   "unattributed_call_sites": 0
+  },
+  "outer_s": 38.44994898396544
+ },
+ "decompile": {
+  "result": "undefined8 sym._reflect.specialChannelAssignability(int64_t arg1, int64_t arg2, int64_t arg_8h, int64_t arg_10h)\n{\n    uint8_t uVar1;\n    bool bVar2;\n    unsigned long arg1_00;\n    undefined8 uVar3;\n    int64_t extraout_x1;\n    int64_t extraout_x1_00;\n    int64_t iVar4;\n    int64_t unaff_x28;\n    int64_t unaff_x30;\n    undefined in_q0 [16];\n    undefined in_q1 [16];\n    int64_t in_stack_ffffffffffffffd8;\n    int64_t in_stack_ffffffffffffffe0;\n    int64_t in_stack_ffffffffffffffe8;\n    \n    while (&stack0x00000000 <= *(undefined **)(unaff_x28 + 0x10)) {\n        arg_8h = arg1;\n        arg_10h = arg2;\n        in_q0 = sym._runtime.morestack_noctxt.abi0(arg1, in_q0, in_q1, unaff_x30);\n        arg1 = arg_8h;\n        arg2 = arg_10h;\n        unaff_x30 = 0x10009bc20;\n    }\n    if (*(char *)(arg2 + 0x17) == '\\x12') {\n        iVar4 = *(int64_t *)(arg2 + 0x38);\n    } else {\n        iVar4 = 0;\n    }\n    if (iVar4 == 3) {\n        arg_8h = arg1;\n        arg_10h = arg2;\n        sym._reflect.__rtype_.Name(arg1, in_stack_ffffffffffffffd8);\n        if (extraout_x1 == 0) {\n            bVar2 = true;\n            arg1 = arg_8h;\n            arg2 = arg_10h;\n        } else {\n            sym._reflect.__rtype_.Name(arg_10h, in_stack_ffffffffffffffd8);\n            bVar2 = extraout_x1_00 == 0;\n            arg1 = arg_8h;\n            arg2 = arg_10h;\n        }\n    } else {\n        bVar2 = false;\n    }\n    if (!bVar2) {\n        return 0;\n    }\n    uVar1 = *(uint8_t *)(arg1 + 0x17);\n    if (uVar1 < 0x13) {\n        if (uVar1 == 0x11) {\n            arg1_00 = *(unsigned long *)(arg1 + 0x30);\n        } else if (uVar1 == 0x12) {\n            arg1_00 = *(unsigned long *)(arg1 + 0x30);\n        } else {\ncode_r0x00010009bb94:\n            arg1_00 = 0;\n        }\n    } else if (uVar1 == 0x15) {\n        arg1_00 = *(unsigned long *)(arg1 + 0x38);\n    } else if (uVar1 == 0x16) {\n        arg1_00 = *(unsigned long *)(arg1 + 0x30);\n    } else {\n        if (uVar1 != 0x17) goto code_r0x00010009bb94;\n        arg1_00 = *(unsigned long *)(arg1 + 0x30);\n    }\n    uVar1 = *(uint8_t *)(arg2 + 0x17);\n    if (uVar1 < 0x13) {\n        if (uVar1 == 0x11) {\n            iVar4 = *(int64_t *)(arg2 + 0x30);\n            goto code_r0x00010009bbf8;\n        }\n        if (uVar1 == 0x12) {\n            iVar4 = *(int64_t *)(arg2 + 0x30);\n            goto code_r0x00010009bbf8;\n        }\n    } else {\n        if (uVar1 == 0x15) {\n            iVar4 = *(int64_t *)(arg2 + 0x38);\n            goto code_r0x00010009bbf8;\n        }\n        if (uVar1 == 0x16) {\n            iVar4 = *(int64_t *)(arg2 + 0x30);\n            goto code_r0x00010009bbf8;\n        }\n        if (uVar1 == 0x17) {\n            iVar4 = *(int64_t *)(arg2 + 0x30);\n            goto code_r0x00010009bbf8;\n        }\n    }\n    iVar4 = 0;\ncode_r0x00010009bbf8:\n    uVar3 = sym._reflect.haveIdenticalType\n                      (arg1_00, iVar4, 1, in_stack_ffffffffffffffd8, in_stack_ffffffffffffffe0, \n                       in_stack_ffffffffffffffe8);\n    return uVar3;\n}",
+  "cost": {
+   "wall": 1.81,
+   "cpu": 0.87,
+   "rss": 178008,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 1.8317523750010878
+ },
+ "list_functions": {
+  "result": {
+   "count": 3365,
+   "imports": 34,
+   "head": [
+    [
+     "0x100001000",
+     "sym._go:buildid"
+    ],
+    [
+     "0x100001070",
+     "sym._internal_abi.BoundsDecode"
+    ],
+    [
+     "0x100001150",
+     "sym._internal_abi.NoEscape"
+    ],
+    [
+     "0x100001160",
+     "sym._internal_abi.Kind.String"
+    ],
+    [
+     "0x1000011e0",
+     "sym._internal_abi.TypeOf"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 3.3,
+   "cpu": 1.58,
+   "rss": 190544,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 3.4763813280733302
+ },
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    "0x10005ad80",
+    1
+   ],
+   "cost": {
+    "wall": 2.01,
+    "cpu": 0.97,
+    "rss": 178064,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 2.0889167439891025
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x10011db80"
+    ],
+    3
+   ],
+   "cost": {
+    "wall": 6.92,
+    "cpu": 3.38,
+    "rss": 185116,
+    "processes": 3,
+    "mode": "project",
+    "string_addresses": [
+     "0x10012bfd4"
+    ],
+    "unattributed_sites": 0
+   },
+   "outer_s": 7.126093548024073
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x10009bac0",
+     "sym._reflect.specialChannelAssignability"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 3.3,
+    "cpu": 1.6099999999999999,
+    "rss": 178092,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 3.357098266016692
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x10009bc24",
+     "0x10009bc90"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.94,
+    "cpu": 1.43,
+    "rss": 177848,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 2.9919544380391017
+  },
+  "callers": {
+   "result": [
+    [
+     "0x10009bc30"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 1.92,
+    "cpu": 1.23,
+    "rss": 178088,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [
+     "sym._reflect.specialChannelAssignability"
+    ],
+    "unattributed_call_sites": 0
+   },
+   "outer_s": 2.5788263679714873
+  }
+ },
+ "load_average_1m_end": 27.54
+}

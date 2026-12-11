@@ -1,0 +1,467 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "elf-x64-python3.12",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795636624.6150827,
+ "load_average_1m": 1.0,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 376.265,
+   "result": {
+    "wall": 376.23,
+    "cpu": 375.57,
+    "rss": 1286292,
+    "wall_outer": 391.54546987799404,
+    "runs": [
+     {
+      "wall": 376.23,
+      "wall_outer": 391.54546987799404,
+      "cpu": 375.57,
+      "rss": 1286292,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.7811,
+      "cpu": 0.7517
+     },
+     "load": {
+      "wall": 0.1867,
+      "cpu": 0.1797
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 388.5214,
+      "cpu": 372.7089
+     },
+     "decompile": {
+      "wall": 0.0,
+      "cpu": 0.0
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1"
+    ],
+    "status": "no-function",
+    "persisted": false,
+    "error": "no function starts at 0x510fb1",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 376.23,
+      "cpu": 375.57,
+      "rss": 1286292,
+      "status": "no-function"
+     }
+    ],
+    "text_lines": null,
+    "text_bytes": null,
+    "text_head": null,
+    "text_ok": false
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 28.649,
+   "result": {
+    "wall": 4.99,
+    "cpu": 4.81,
+    "rss": 924120,
+    "wall_outer": 5.04902236298949,
+    "runs": [
+     {
+      "wall": 3.7,
+      "wall_outer": 5.072090369998477,
+      "cpu": 4.81,
+      "rss": 924120,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8315,
+      "cpu": 0.7949
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 3.2669,
+      "cpu": 3.1236
+     },
+     "decompile": {
+      "wall": 0.0,
+      "cpu": 0.0
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/elf-x64-python3.12",
+     "0x510fb1",
+     "/out/state/elf-x64-python3.12"
+    ],
+    "status": "no-function",
+    "persisted": true,
+    "warm_cache_used": true,
+    "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+    "primed": false,
+    "live": {
+     "first_request": 0.002578857005573809,
+     "repeat_median": 0.00010842399933608249,
+     "requests": 5,
+     "server_side_median": 9.5e-06,
+     "timing": "client round trip (request written to reply read)",
+     "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+    },
+    "disk": 103012675,
+    "error": "no function starts at 0x510fb1",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 4.99,
+      "cpu": 4.76,
+      "rss": 924164,
+      "status": "no-function"
+     },
+     {
+      "wall": 5.04,
+      "cpu": 4.8100000000000005,
+      "rss": 924084,
+      "status": "no-function"
+     },
+     {
+      "wall": 3.7,
+      "cpu": 4.81,
+      "rss": 924120,
+      "status": "no-function"
+     }
+    ],
+    "text_lines": null,
+    "text_bytes": null,
+    "text_head": null,
+    "text_ok": false
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 14.926,
+   "result": {
+    "answer": [
+     "0x4486d9"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x4486d9"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.9,
+     "cpu": 4.69,
+     "rss": 924192,
+     "wall_driver": 4.956313012997271
+    },
+    "agent": {
+     "bytes_median": 233,
+     "bytes_reps": [
+      233,
+      234,
+      232
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-python3.12 /out/state/elf-x64-python3.12 name PyUnstable_Code_New",
+       "bytes": 233,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.9,
+     "cpu": 4.69,
+     "rss": 924364,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 13.846,
+   "result": {
+    "answer": [
+     "0x440a56",
+     "0x543c70"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x440a56",
+     "0x543c70"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.9,
+     "cpu": 4.6899999999999995,
+     "rss": 924116,
+     "wall_driver": 4.936438186996384
+    },
+    "agent": {
+     "bytes_median": 267,
+     "bytes_reps": [
+      267,
+      267,
+      267
+     ],
+     "tokens_approx": 67,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-python3.12 /out/state/elf-x64-python3.12 string cannot add more objects to bytearray",
+       "bytes": 267,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.9,
+     "cpu": 4.6899999999999995,
+     "rss": 924104,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 15.005,
+   "result": {
+    "answer": [
+     "0x6f86d0",
+     "sub_6f86d0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x6f86d0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.96,
+     "cpu": 4.760000000000001,
+     "rss": 924416,
+     "wall_driver": 5.0087125889986055
+    },
+    "agent": {
+     "bytes_median": 248,
+     "bytes_reps": [
+      248,
+      247,
+      248
+     ],
+     "tokens_approx": 62,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-python3.12 /out/state/elf-x64-python3.12 address 0x510fb5",
+       "bytes": 248,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.96,
+     "cpu": 4.760000000000001,
+     "rss": 924432,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 13.738,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": false,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.89,
+     "cpu": 4.72,
+     "rss": 924152,
+     "wall_driver": 4.980621590992087
+    },
+    "agent": {
+     "bytes_median": 290,
+     "bytes_reps": [
+      290,
+      289,
+      290
+     ],
+     "tokens_approx": 72,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py decompile /corpus/elf-x64-python3.12 0x510fb1 /out/state/elf-x64-python3.12",
+       "bytes": 290,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.89,
+     "cpu": 4.6899999999999995,
+     "rss": 924116,
+     "processes": 1,
+     "timed_out": false
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 15.09,
+   "result": {
+    "answer": [
+     "0x6f86f4"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x6f86f4"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 5.04,
+     "cpu": 4.82,
+     "rss": 924084,
+     "wall_driver": 5.0774269069952425
+    },
+    "agent": {
+     "bytes_median": 234,
+     "bytes_reps": [
+      233,
+      234,
+      234
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-python3.12 /out/state/elf-x64-python3.12 xrefs 0x510fb1",
+       "bytes": 233,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.89,
+     "cpu": 4.68,
+     "rss": 924272,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 13.844,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 4.99,
+     "cpu": 4.77,
+     "rss": 924108,
+     "wall_driver": 5.038892297001439
+    },
+    "agent": {
+     "bytes_median": 218,
+     "bytes_reps": [
+      218,
+      218,
+      218
+     ],
+     "tokens_approx": 54,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-x64-python3.12 /out/state/elf-x64-python3.12 callers 0x510fb1",
+       "bytes": 218,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 5.02,
+     "cpu": 4.800000000000001,
+     "rss": 924108,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 5.102,
+   "result": {
+    "count": 8562,
+    "distinct_addresses": 8562,
+    "target_listed": false
+   }
+  }
+ },
+ "finished": 1795637121.0867727,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 496.6,
+ "unit_limit_s": 10800.0
+}

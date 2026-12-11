@@ -1,0 +1,83 @@
+before: 9199 functions; result status {'partial': 4200, 'complete': 4999}; graph status {'partial': 4539, 'complete': 4660}
+after: 9199 functions; result status {'complete': 8202, 'partial': 997}; graph status {'complete': 7689, 'partial': 1510}
+
+before: 4064 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+    3975  Windows exception metadata: unsupported PE x64 language handler
+      88  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+    1995  Windows exception metadata: unsupported PE x64 language handler
+      88  Windows exception continuation entry state is unmodeled
+
+after: 758 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     500  Windows exception continuation entry state is unmodeled
+     289  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+      89  Windows FH4 metadata: FH4 catch has no verified protected state interval
+      54  Windows FH4 metadata: FH4 catch has no explicit continuation address
+      39  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception callback at <address> has no unwind row of its own and is not a decoded frameless veneer (N such callbacks)
+
+after: ...whose only graph warning is that one
+     288  Windows exception continuation entry state is unmodeled
+      46  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address
+
+result status, before -> after
+    4999  complete -> complete
+    3203  partial -> complete
+     997  partial -> partial
+control (no exception metadata read): 9199 functions; result status {'complete': 8905, 'partial': 294}; graph status {'complete': 8304, 'partial': 895}
+
+result status, control -> after
+    8202  complete -> complete
+     703  complete -> partial
+     294  partial -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+     398  Windows exception continuation entry state is unmodeled
+     173  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+      51  Windows FH4 metadata: FH4 catch has no explicit continuation address
+      37  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported + Windows exception continuation entry state is unmodeled
+      34  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported + Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+       6  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows exception continuation entry state is unmodeled
+       2  Windows FH4 metadata: FH4 catch has no explicit continuation address + Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address + Windows exception continuation entry state is unmodeled
+       1  Windows exception callback at <address> has no unwind row of its own and is not a decoded frameless veneer (N such callbacks)
+
+after: functions with exception evidence, by kind
+    3833  fh4
+     142  gs_cookie_check
+      94  c_scope
+
+after: functions with exception evidence, by handler
+    3374  fh4 handler 0x1800a808c (import slot 0x1801eac58)
+     459  fh4 handler 0x1800db874 (import slot 0x1801eac58)
+     142  gs_cookie_check handler 0x1800a7b50
+      93  c_scope handler 0x1800a8098 (import slot 0x1801eac60)
+       1  c_scope handler 0x1800db970 (import slot 0x1801eace0)
+
+after: functions whose handler is not identified
+
+after: continuations
+     763  detached blocks decoded
+     649  in-owner continuation addresses
+     500  ...of those functions, detached traversal complete
+     500  functions with an in-owner continuation
+
+after: catch funclets, by what the callback is in the sweep (one per naming function)
+     552  complete
+
+after: unwind actions, by what the callback is in the sweep (one per naming function)
+    1519  complete
+     179  frameless veneer decoded in the owner's graph
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      89  complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+       6  complete

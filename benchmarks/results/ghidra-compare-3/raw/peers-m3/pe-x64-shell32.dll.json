@@ -1,0 +1,201 @@
+{
+ "binary": "pe-x64-shell32.dll",
+ "address": "0x18038ee30",
+ "zword": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 0.009993438987294212,
+    "median_cpu_s": 0.009042999999999999,
+    "median_peak_rss_kib": 17384,
+    "min_wall_s": 0.009686466990387999,
+    "max_wall_s": 0.010337751999031752
+   },
+   "trials": [
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/pe-x64-shell32.dll",
+      "0x18038ee30",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.010337751999031752,
+     "outer_wall_s": 0.03278030799992848,
+     "cpu_s": 0.009261,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 17672,
+     "peak_rss_kib_tree_sampled": 9324,
+     "peak_rss_kib": 17672,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/pe-x64-shell32.dll",
+      "0x18038ee30",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.009993438987294212,
+     "outer_wall_s": 0.08560667900019325,
+     "cpu_s": 0.009042999999999999,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 17376,
+     "peak_rss_kib_tree_sampled": 0,
+     "peak_rss_kib": 17376,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/pe-x64-shell32.dll",
+      "0x18038ee30",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.009686466990387999,
+     "outer_wall_s": 0.032648815991706215,
+     "cpu_s": 0.00873,
+     "gnu_time": {
+      "wall_s": 0.0,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 17384,
+     "peak_rss_kib_tree_sampled": 10352,
+     "peak_rss_kib": 17384,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.0001639520050957799,
+   "min_wall_s": 0.000126069993712008,
+   "max_wall_s": 0.00032347800151910633,
+   "ok": true,
+   "server": {
+    "cpu_s": 0.01,
+    "peak_rss_kib_gnu_time": 24136,
+    "peak_rss_kib_tree_sampled": 13864,
+    "peak_rss_kib": 24136
+   }
+  }
+ },
+ "borer": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 1.9802388719981536,
+    "median_cpu_s": 1.90946,
+    "median_peak_rss_kib": 217120,
+    "min_wall_s": 1.9157292869931553,
+    "max_wall_s": 2.03107060000184
+   },
+   "trials": [
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/pe-x64-shell32.dll",
+      "0x18038ee30",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 1.9157292869931553,
+     "outer_wall_s": 1.9585946120059816,
+     "cpu_s": 1.8466369999999999,
+     "gnu_time": {
+      "wall_s": 1.91,
+      "cpu_s": 1.84
+     },
+     "peak_rss_kib_gnu_time": 217164,
+     "peak_rss_kib_tree_sampled": 216688,
+     "peak_rss_kib": 217164,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/pe-x64-shell32.dll",
+      "0x18038ee30",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 1.9802388719981536,
+     "outer_wall_s": 2.0287660470057745,
+     "cpu_s": 1.90946,
+     "gnu_time": {
+      "wall_s": 1.97,
+      "cpu_s": 1.9000000000000001
+     },
+     "peak_rss_kib_gnu_time": 217032,
+     "peak_rss_kib_tree_sampled": 217120,
+     "peak_rss_kib": 217120,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/pe-x64-shell32.dll",
+      "0x18038ee30",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 2.03107060000184,
+     "outer_wall_s": 2.099010547011858,
+     "cpu_s": 1.955352,
+     "gnu_time": {
+      "wall_s": 2.02,
+      "cpu_s": 1.9400000000000002
+     },
+     "peak_rss_kib_gnu_time": 216936,
+     "peak_rss_kib_tree_sampled": 214596,
+     "peak_rss_kib": 216936,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.0006689419969916344,
+   "min_wall_s": 0.0005323250079527497,
+   "max_wall_s": 0.0013693009968847036,
+   "ok": true,
+   "server": {
+    "cpu_s": 1.9600000000000002,
+    "peak_rss_kib_gnu_time": 229276,
+    "peak_rss_kib_tree_sampled": 234260,
+    "peak_rss_kib": 234260
+   }
+  }
+ }
+}

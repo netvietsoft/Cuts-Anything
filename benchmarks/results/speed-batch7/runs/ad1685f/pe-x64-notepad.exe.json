@@ -1,0 +1,31 @@
+{
+ "binary": "pe-x64-notepad.exe",
+ "import": {
+  "instructions": 3500493,
+  "task_clock_ms": 5.27,
+  "peak_rss_kib": 12324
+ },
+ "prepare": {
+  "instructions": 73894700,
+  "task_clock_ms": 11.33,
+  "peak_rss_kib": 14600
+ },
+ "run": {
+  "instructions": 4504227147,
+  "task_clock_ms": 520.93,
+  "peak_rss_kib": 39236
+ },
+ "instructions": 4581622340,
+ "peak_rss_kib": 39236,
+ "counts": {
+  "candidate_count": 523,
+  "complete": 506,
+  "partial": 17,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 523,
+ "store_bytes": 1078720,
+ "store_files": 39
+}

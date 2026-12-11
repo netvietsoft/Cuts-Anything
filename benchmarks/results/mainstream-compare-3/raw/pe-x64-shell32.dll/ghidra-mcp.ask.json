@@ -1,0 +1,501 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795627427.3788743,
+ "load_average_1m": 3.3779296875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 677.756,
+   "result": {
+    "wall": 677.7,
+    "wall_outer": 700.6042567209952,
+    "cpu": 676.71,
+    "rss": 1109796,
+    "rss_sum": 1508968,
+    "init_s": 4.040343879998545,
+    "answer_s": 696.3994132240041,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 677.7,
+      "wall_outer": 700.6042567209952,
+      "init_s": 4.040343879998545,
+      "ready_s": null,
+      "answer_s": 696.3994132240041,
+      "cpu": 676.71,
+      "rss": 1109796,
+      "rss_sum": 1508968,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x18038ee30",
+    "name": "FUN_18038ee30",
+    "truncated": false,
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 677.7,
+      "cpu": 676.71,
+      "rss": 1109796,
+      "status": null
+     }
+    ],
+    "text_lines": 35,
+    "text_bytes": 888,
+    "text_head": "[redacted: third-party code listing, 36 lines, 888 bytes, sha256 b92eef0cfec2a9fb83e2abbc1e9d739f31ec0298014b6e0961a252f205d1a054; original in the private archive]",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 27.429,
+   "result": {
+    "wall": 9.37,
+    "wall_outer": 9.431297016999451,
+    "cpu": 7.85,
+    "rss": 503704,
+    "rss_sum": 515100,
+    "init_s": 4.032430860999739,
+    "answer_s": 0.45772231300361454,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 8.35,
+      "wall_outer": 9.431297016999451,
+      "init_s": 4.004160755997873,
+      "ready_s": null,
+      "answer_s": 0.45772231300361454,
+      "cpu": 7.85,
+      "rss": 506032,
+      "rss_sum": 516584,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 3.307300315995235,
+    "live": 0.31191663700155914,
+    "live_samples": [
+     0.3239,
+     0.3159,
+     0.3161,
+     0.3029,
+     0.2889
+    ],
+    "function": "0x18038ee30",
+    "name": "FUN_18038ee30",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 9.57,
+      "cpu": 7.93,
+      "rss": 503704,
+      "status": null
+     },
+     {
+      "wall": 9.37,
+      "cpu": 7.78,
+      "rss": 500392,
+      "status": null
+     },
+     {
+      "wall": 8.35,
+      "cpu": 7.85,
+      "rss": 506032,
+      "status": null
+     }
+    ],
+    "text_lines": 35,
+    "text_bytes": 888,
+    "text_head": "[redacted: third-party code listing, 36 lines, 888 bytes, sha256 b92eef0cfec2a9fb83e2abbc1e9d739f31ec0298014b6e0961a252f205d1a054; original in the private archive]",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 22.972,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.65,
+     "cpu": 7.32,
+     "rss": 488204,
+     "wall_driver": 7.677555248999852
+    },
+    "agent": {
+     "bytes_median": 274,
+     "bytes_reps": [
+      274,
+      274,
+      274
+     ],
+     "tokens_approx": 68,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-shell32.dll --project /out/state/pe-x64-shell32.dll/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3312,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.65,
+     "cpu": 7.32,
+     "rss": 488204,
+     "processes": 1,
+     "setup_s": 7.175404405003064,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.3869
+     ],
+     "call_s": 0.3869,
+     "reply_bytes": [
+      274
+     ],
+     "reply_bytes_total": 274,
+     "rows_returned": 0,
+     "names_returned": []
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 23.523,
+   "result": {
+    "answer": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "calls": 3,
+    "repeats": 3,
+    "median": {
+     "wall": 7.84,
+     "cpu": 7.699999999999999,
+     "rss": 516856,
+     "wall_driver": 8.180148367013317
+    },
+    "agent": {
+     "bytes_median": 1850,
+     "bytes_reps": [
+      1850,
+      1850,
+      1850
+     ],
+     "tokens_approx": 462,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 3,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-shell32.dll --project /out/state/pe-x64-shell32.dll/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 4888,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.84,
+     "cpu": 7.54,
+     "rss": 516856,
+     "processes": 1,
+     "setup_s": 7.006933551005204,
+     "mcp_calls": 3,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.5981,
+      0.1,
+      0.0474
+     ],
+     "call_s": 0.7454,
+     "reply_bytes": [
+      734,
+      842,
+      274
+     ],
+     "reply_bytes_total": 1850,
+     "strings_matched": 2,
+     "reference_sites": 2
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 21.978,
+   "result": {
+    "answer": "0x18038ee30",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18038ee30"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.47,
+     "cpu": 7.390000000000001,
+     "rss": 503344,
+     "wall_driver": 7.7579915300011635
+    },
+    "agent": {
+     "bytes_median": 683,
+     "bytes_reps": [
+      683,
+      683,
+      683
+     ],
+     "tokens_approx": 171,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-shell32.dll --project /out/state/pe-x64-shell32.dll/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3721,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.47,
+     "cpu": 7.140000000000001,
+     "rss": 503344,
+     "processes": 1,
+     "setup_s": 7.3086642309936,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0729
+     ],
+     "call_s": 0.0729,
+     "reply_bytes": [
+      683
+     ],
+     "reply_bytes_total": 683
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 23.634,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 35,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.82,
+     "cpu": 7.31,
+     "rss": 500608,
+     "wall_driver": 7.850574500000221
+    },
+    "agent": {
+     "bytes_median": 2217,
+     "bytes_reps": [
+      2217,
+      2217,
+      2217
+     ],
+     "tokens_approx": 554,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-shell32.dll --project /out/state/pe-x64-shell32.dll/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 5255,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.76,
+     "cpu": 7.24,
+     "rss": 506080,
+     "processes": 1,
+     "setup_s": 7.246421638992615,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.4608
+     ],
+     "call_s": 0.4608,
+     "reply_bytes": [
+      2217
+     ],
+     "reply_bytes_total": 2217
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 20.807,
+   "result": {
+    "answer": [
+     "0x1801e1420",
+     "0x18075f03c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1420",
+     "0x18075f03c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.2,
+     "cpu": 6.94,
+     "rss": 494304,
+     "wall_driver": 7.302738710000995
+    },
+    "agent": {
+     "bytes_median": 748,
+     "bytes_reps": [
+      748,
+      748,
+      748
+     ],
+     "tokens_approx": 187,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-shell32.dll --project /out/state/pe-x64-shell32.dll/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3786,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.16,
+     "cpu": 6.94,
+     "rss": 494304,
+     "processes": 1,
+     "setup_s": 7.129773278997163,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0583
+     ],
+     "call_s": 0.0583,
+     "reply_bytes": [
+      748
+     ],
+     "reply_bytes_total": 748
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 21.908,
+   "result": {
+    "answer": [
+     "0x1801e1378"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1378"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.68,
+     "cpu": 7.34,
+     "rss": 501132,
+     "wall_driver": 7.7536336190096335
+    },
+    "agent": {
+     "bytes_median": 881,
+     "bytes_reps": [
+      881,
+      881,
+      881
+     ],
+     "tokens_approx": 220,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-shell32.dll --project /out/state/pe-x64-shell32.dll/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3919,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.75,
+     "cpu": 7.449999999999999,
+     "rss": 501540,
+     "processes": 1,
+     "setup_s": 7.601424542008317,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.075
+     ],
+     "call_s": 0.075,
+     "reply_bytes": [
+      881
+     ],
+     "reply_bytes_total": 881
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 9.393,
+   "result": {
+    "count": 32455,
+    "distinct_addresses": 32455,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795628276.7841759,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 849.5,
+ "unit_limit_s": 10800.0
+}

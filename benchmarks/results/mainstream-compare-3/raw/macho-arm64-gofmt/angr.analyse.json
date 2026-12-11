@@ -1,0 +1,165 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "macho-arm64-gofmt",
+ "phase": "analyse",
+ "cpu": "28",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795620942.4979348,
+ "load_average_1m": 11.2626953125,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 1.478,
+   "result": {
+    "status": "supported",
+    "detail": "MachO AARCH64; 3585 code functions; CFGFast 134 s CPU (quiet), 0.69 GB RSS"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 405.542,
+   "result": {
+    "wall": 135.44,
+    "cpu": 135.42,
+    "rss": 682948,
+    "wall_outer": 137.9598069040003,
+    "runs": [
+     {
+      "wall": 135.44,
+      "wall_outer": 138.02828849600337,
+      "cpu": 135.6,
+      "rss": 679916,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.878,
+      "cpu": 0.8668
+     },
+     "load": {
+      "wall": 0.086,
+      "cpu": 0.0849
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 132.399,
+      "cpu": 130.0727
+     },
+     "pickle": {
+      "wall": 2.6297,
+      "cpu": 2.5826
+     }
+    },
+    "command": [
+     "angr_driver",
+     "analyse",
+     "/corpus/macho-arm64-gofmt",
+     "/out/state/macho-arm64-gofmt"
+    ],
+    "functions": 3585,
+    "functions_total": 4584,
+    "kinds": {
+     "code": 3585,
+     "alignment": 997,
+     "simprocedure": 2
+    },
+    "xrefs": 32886,
+    "arch": "AARCH64",
+    "loader": "MachO",
+    "disk": 40185444,
+    "persisted": true,
+    "decompiled": false,
+    "status": "complete",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 135.6,
+      "cpu": 135.42,
+      "rss": 685960,
+      "status": "complete"
+     },
+     {
+      "wall": 134.41,
+      "cpu": 134.83,
+      "rss": 682948,
+      "status": "complete"
+     },
+     {
+      "wall": 135.44,
+      "cpu": 135.6,
+      "rss": 679916,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 910.582,
+   "result": {
+    "wall": 910.48,
+    "cpu": 909.91,
+    "rss": 1246840,
+    "wall_outer": 926.6396162769961,
+    "runs": [
+     {
+      "wall": 910.48,
+      "wall_outer": 926.6396162769961,
+      "cpu": 909.91,
+      "rss": 1246840,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.856,
+      "cpu": 0.8467
+     },
+     "crypt_sentinels_restored": 1,
+     "unpickle": {
+      "wall": 1.2131,
+      "cpu": 1.1868
+     },
+     "save_error": null
+    },
+    "command": [
+     "angr_driver",
+     "sweep",
+     "/corpus/macho-arm64-gofmt",
+     "/out/state/macho-arm64-gofmt",
+     "900.0",
+     "60.0"
+    ],
+    "functions": 3585,
+    "counts": {
+     "complete": 2486,
+     "failed": 0,
+     "timeout": 0,
+     "not_reached": 1099
+    },
+    "decompiled": 2486,
+    "error_kinds": {},
+    "budget_s": 900.0,
+    "func_timeout_s": 60.0,
+    "budget_hit": true,
+    "sweep_wall": 916.922,
+    "disk": 47853332,
+    "status": "partial",
+    "texts_seen": 2486,
+    "texts_with_pseudocode": 2486
+   }
+  }
+ },
+ "finished": 1795622260.1012948,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1317.7,
+ "unit_limit_s": 14400.0
+}

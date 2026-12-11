@@ -1,0 +1,42 @@
+
+bool FUN_0012d810(long param_1)
+
+{
+  long lVar1;
+  
+  if (DAT_0016b920 == 0) {
+    return true;
+  }
+  do {
+    if (**(char **)(DAT_0016b920 + 0x10) == '\0') {
+      FUN_00126760(*(undefined4 *)(DAT_0016b920 + 0x28));
+      DAT_0016b920 = 0;
+      DAT_0016b918 = 0;
+      return true;
+    }
+    lVar1 = FUN_00123a40(param_1,0);
+    if (DAT_0016b9e0 == '\0') {
+joined_r0x0012d8ea:
+      if (lVar1 != 0) {
+        if (((*(char *)(param_1 + *(long *)(lVar1 + 0x18)) != '/') || (DAT_0016b8c8 == 0)) ||
+           (*(long *)(lVar1 + 0x30) == 0)) {
+          *(long *)(lVar1 + 0x30) = *(long *)(lVar1 + 0x30) + 1;
+        }
+        FUN_00126760(*(undefined4 *)(lVar1 + 0x28));
+        if (DAT_0016ba38 == 0) {
+          return *(long *)(lVar1 + 0x30) != 0;
+        }
+        return *(long *)(lVar1 + 0x30) == DAT_0016ba38;
+      }
+    }
+    else if (DAT_0016b920 == lVar1) {
+      DAT_0016b9e0 = '\0';
+      goto joined_r0x0012d8ea;
+    }
+    if (((DAT_0016b9e1 == '\0') || (*(long *)(DAT_0016b920 + 0x30) == 0)) ||
+       (FUN_0012d630(), *(long *)(DAT_0016b920 + 0x30) != 0)) {
+      return false;
+    }
+  } while( true );
+}
+

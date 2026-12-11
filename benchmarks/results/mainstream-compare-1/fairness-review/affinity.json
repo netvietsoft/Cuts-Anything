@@ -1,0 +1,25 @@
+{
+ "meta": {
+  "cpu": "31",
+  "started_load_1m": 3.03564453125,
+  "what": "affinity"
+ },
+ "data": {
+  "radare2 aaa python3.12": {
+   "masks": [
+    "31"
+   ],
+   "max_threads": 1,
+   "time": "17.34 13.08 2.80 284576",
+   "driver_wall": 17.48
+  },
+  "rizin aaa python3.12": {
+   "masks": [
+    "31"
+   ],
+   "max_threads": 3,
+   "time": "6.48 7.60 0.22 326460",
+   "driver_wall": 8.42
+  }
+ }
+}

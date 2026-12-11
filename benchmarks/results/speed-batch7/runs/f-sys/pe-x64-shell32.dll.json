@@ -1,0 +1,39 @@
+{
+ "binary": "pe-x64-shell32.dll",
+ "import": {
+  "instructions": 23391182,
+  "task_clock_ms": 11.38,
+  "peak_rss_kib": 11684,
+  "wall_s": 0.06,
+  "cpu_s": 0.01
+ },
+ "prepare": {
+  "instructions": 2981191289,
+  "task_clock_ms": 265.03,
+  "peak_rss_kib": 44196,
+  "wall_s": 0.31,
+  "cpu_s": 0.26
+ },
+ "run": {
+  "instructions": 191225342971,
+  "task_clock_ms": 23748.69,
+  "peak_rss_kib": 60492,
+  "wall_s": 28.35,
+  "cpu_s": 23.74
+ },
+ "wall_s": 28.72,
+ "cpu_s": 24.01,
+ "instructions": 194229925442,
+ "peak_rss_kib": 60492,
+ "counts": {
+  "candidate_count": 34280,
+  "complete": 33544,
+  "partial": 736,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 34280,
+ "store_bytes": 42360265,
+ "store_files": 2149
+}

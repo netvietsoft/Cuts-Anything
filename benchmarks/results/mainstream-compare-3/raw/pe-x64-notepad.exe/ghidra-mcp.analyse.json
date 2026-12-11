@@ -1,0 +1,134 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "analyse",
+ "cpu": "24",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795618841.9346342,
+ "load_average_1m": 13.84716796875,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 562.529,
+   "result": {
+    "wall": 187.95,
+    "wall_outer": 193.93634950900014,
+    "cpu": 186.96,
+    "rss": 963040,
+    "rss_sum": 1656800,
+    "ready_s": 189.27602495599422,
+    "init_s": 4.434229645004962,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 185.63,
+      "wall_outer": 191.63862982099818,
+      "init_s": 4.284735946996079,
+      "ready_s": 187.0291800470004,
+      "answer_s": null,
+      "cpu": 184.81,
+      "rss": 963040,
+      "rss_sum": 1661548,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 519,
+    "functions_listed": 519,
+    "disk": 6292507,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "pe-x64-notepad.exe",
+     "project_path": "/pe-x64-notepad.exe",
+     "executable_path": "/corpus/pe-x64-notepad.exe",
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "140000000",
+     "min_address": "140000000",
+     "max_address": "ff0000184f",
+     "memory_size": 372624,
+     "function_count": 519,
+     "external_function_count": 334,
+     "entry_points": [
+      "1400019c0"
+     ],
+     "md5": "8a1d8175ccca97054cdb25acbb4cc07e",
+     "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e"
+    },
+    "not_ready_retries_at_default": 6,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 188.76,
+      "cpu": 187.12,
+      "rss": 963124,
+      "status": "complete"
+     },
+     {
+      "wall": 187.95,
+      "cpu": 186.96,
+      "rss": 963008,
+      "status": "complete"
+     },
+     {
+      "wall": 185.63,
+      "cpu": 184.81,
+      "rss": 963040,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 208.296,
+   "result": {
+    "wall_outer": 215.254206409998,
+    "exit": 0,
+    "wall": 208.23,
+    "cpu": 89.19,
+    "rss": 611020,
+    "rss_sum": 1141508,
+    "processes_seen": 528,
+    "gnu_time": {
+     "wall": 208.23,
+     "cpu": 89.19,
+     "rss": 610760
+    },
+    "functions": 519,
+    "decompiled": 518,
+    "failed": 1,
+    "budget_stopped": false,
+    "errors": {
+     "Error executing tool decompile_function_by_address: [DECOMPILE_FAILED] Decompila": 1
+    },
+    "mean_call_s": 0.39948817218642385,
+    "texts_seen": 519,
+    "texts_with_pseudocode": 518
+   }
+  }
+ },
+ "finished": 1795619612.7605991,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 770.9,
+ "unit_limit_s": 14400.0
+}

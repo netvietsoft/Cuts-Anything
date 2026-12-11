@@ -1,0 +1,85 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "pe-x64-ntdll.dll",
+ "cpu": "30",
+ "started": "2026-11-20T20:40:47",
+ "load_avg_start": [
+  27.6142578125,
+  26.7822265625,
+  27.5791015625
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "PE AMD64"
+ },
+ "analyse_once": {
+  "wall": 1075.97,
+  "cpu": 267.94,
+  "rss": 740176,
+  "wall_outer": 1098.5669354979182,
+  "runs": [
+   {
+    "wall": 1075.97,
+    "wall_outer": 1098.5669354979182,
+    "cpu": 267.94,
+    "rss": 740176,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 5.7752,
+    "cpu": 1.2797
+   },
+   "load": {
+    "wall": 0.453,
+    "cpu": 0.0969
+   },
+   "cfgfast": {
+    "wall": 1062.2985,
+    "cpu": 258.5232
+   },
+   "pickle": {
+    "wall": 15.4879,
+    "cpu": 4.5338
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-ntdll.dll",
+   "/out/state/pe-x64-ntdll.dll"
+  ],
+  "functions": 4931,
+  "functions_total": 5837,
+  "kinds": {
+   "code": 4931,
+   "alignment": 902,
+   "simprocedure": 4
+  },
+  "xrefs": 12034,
+  "arch": "AMD64",
+  "loader": "PE",
+  "disk": 37795591,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 0,
+  "cost": {
+   "wall": 24.5,
+   "cpu": 6.04,
+   "rss": 441296,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "load_avg_end": [
+  21.73046875,
+  23.55419921875,
+  25.515625
+ ]
+}

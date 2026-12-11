@@ -1,0 +1,37 @@
+{
+ "binary": "real/mfc140u.dll",
+ "abi": [
+  "msvc",
+  "msvc"
+ ],
+ "status": [
+  "complete",
+  "ok"
+ ],
+ "classes": [
+  755,
+  755
+ ],
+ "classes_common": 755,
+ "only_zword": [],
+ "only_checker": [],
+ "only_zword_count": 0,
+ "only_checker_count": 0,
+ "base_links_differ": [],
+ "base_links_differ_count": 0,
+ "vtables_common_classes": [
+  762,
+  762
+ ],
+ "vtable_sets_differ_count": 0,
+ "vtable_sets_differ": [],
+ "slots_common_classes": [
+  40779,
+  40779
+ ],
+ "slot_counts_differ_count": 0,
+ "slot_counts_differ": [],
+ "zword_total_rows": 892,
+ "zword_vtables": 762,
+ "checker_vtables": 762
+}

@@ -1,0 +1,493 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "pe-x64-ntdll.dll",
+ "phase": "ask",
+ "cpu": "22",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795620892.4818318,
+ "load_average_1m": 12.078125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 18.102,
+   "result": {
+    "wall": 0.34,
+    "cpu": 0.32999999999999996,
+    "rss": 86932,
+    "runs": [
+     {
+      "wall": 0.36,
+      "cpu": 0.34,
+      "rss": 86932,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "af @ 0x180060fbc; pdg @ 0x180060fbc",
+     "/corpus/pe-x64-ntdll.dll"
+    ],
+    "status": "complete",
+    "analysis": "af @ 0x180060fbc",
+    "persisted": false,
+    "processes": 1,
+    "full": {
+     "wall": 5.68,
+     "cpu": 5.55,
+     "rss": 196720,
+     "runs": [
+      {
+       "wall": 5.68,
+       "cpu": 5.55,
+       "rss": 196740,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "command": [
+      "rizin",
+      "-q",
+      "-e",
+      "scr.color=0",
+      "-c",
+      "aaa; pdg @ 0x180060fbc",
+      "/corpus/pe-x64-ntdll.dll"
+     ],
+     "status": "complete",
+     "analysis": "aaa"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.34,
+      "cpu": 0.32999999999999996,
+      "rss": 86972,
+      "status": "complete"
+     },
+     {
+      "wall": 0.31,
+      "cpu": 0.3,
+      "rss": 86760,
+      "status": "complete"
+     },
+     {
+      "wall": 0.36,
+      "cpu": 0.34,
+      "rss": 86932,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 47,
+    "text_bytes": 1624,
+    "text_head": "[redacted: third-party code listing, 42 lines, 1500 bytes, sha256 8f9d7c4a47c535afc1c209d958e36c6d7f09f0ac4b9f8e30cfb67d77d454b676; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 27.693,
+   "result": {
+    "wall": 1.18,
+    "cpu": 1.1300000000000001,
+    "rss": 195368,
+    "runs": [
+     {
+      "wall": 1.36,
+      "cpu": 1.32,
+      "rss": 195368,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-p",
+     "/out/proj/pe-x64-ntdll.dll.rzdb",
+     "-c",
+     "pdg @ 0x180060fbc"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "pseudocode_cached": false,
+    "disk": 24456689,
+    "project_built_here": false,
+    "live": {
+     "wall": 0.016000000000000014,
+     "cpu": 0.014000000000000012,
+     "calls": 5,
+     "method": "difference of 1-line and 1+N-line -i scripts"
+    },
+    "mcp_live": {
+     "wall": 0.01809852499718545,
+     "cpu": 0.019999999999999574,
+     "requests": 5,
+     "open": {
+      "open_wall": 5.440780276003352,
+      "open_cpu": 5.34,
+      "ready_s": 0.011804932000814006,
+      "error": null,
+      "analysis": "full"
+     },
+     "engine": "ghidra",
+     "error": null,
+     "via": "rizin-mcp decompile"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 1.17,
+      "cpu": 1.12,
+      "rss": 202708,
+      "status": "complete"
+     },
+     {
+      "wall": 1.18,
+      "cpu": 1.1300000000000001,
+      "rss": 195340,
+      "status": "complete"
+     },
+     {
+      "wall": 1.36,
+      "cpu": 1.32,
+      "rss": 195368,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 61,
+    "text_bytes": 2570,
+    "text_head": "[redacted: third-party code listing, 29 lines, 1500 bytes, sha256 e053c368c3af70dfc56fe3040097128d5311176157d4202115f7344700e167b7; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 3.569,
+   "result": {
+    "answer": "0x180144670",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x180144670"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.18,
+     "cpu": 1.11,
+     "rss": 195628,
+     "wall_driver": 1.1986377799985348
+    },
+    "agent": {
+     "bytes_median": 835934,
+     "bytes_reps": [
+      835934,
+      835934,
+      835934
+     ],
+     "tokens_approx": 208984,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c afl; echo RZBENCHSEP; isj",
+       "bytes": 835934,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.19,
+     "cpu": 1.1300000000000001,
+     "rss": 195788,
+     "processes": 1,
+     "mode": "project",
+     "matched": "symbol"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 6.632,
+   "result": {
+    "answer": [
+     "0x1800b18c8"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1800b18c8"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 2.2699999999999996,
+     "cpu": 2.25,
+     "rss": 195820,
+     "wall_driver": 2.387519441996119
+    },
+    "agent": {
+     "bytes_median": 1480656,
+     "bytes_reps": [
+      1480656,
+      1480656,
+      1480656
+     ],
+     "tokens_approx": 370164,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c izj",
+       "bytes": 1257318,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c axt @ 0x18017f190; axt @ 0x180180198; axt @ 0x180192ea0; echo RZBENCHSEP; afl",
+       "bytes": 223338,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.44,
+     "cpu": 2.3200000000000003,
+     "rss": 195820,
+     "processes": 2,
+     "mode": "project",
+     "string_addresses": [
+      "0x18017f190",
+      "0x180180198",
+      "0x180192ea0"
+     ],
+     "unattributed_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 3.464,
+   "result": {
+    "answer": [
+     "0x180060fbc",
+     "fcn.180060fbc"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x180060fbc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.14,
+     "cpu": 1.09,
+     "rss": 195764,
+     "wall_driver": 1.1493911349971313
+    },
+    "agent": {
+     "bytes_median": 661,
+     "bytes_reps": [
+      661,
+      661,
+      661
+     ],
+     "tokens_approx": 165,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c afij @ 0x180060fc0",
+       "bytes": 661,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.17,
+     "cpu": 1.11,
+     "rss": 195764,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 3.731,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 61,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.23,
+     "cpu": 1.16,
+     "rss": 195652,
+     "wall_driver": 1.2400629840049078
+    },
+    "agent": {
+     "bytes_median": 2572,
+     "bytes_reps": [
+      2572,
+      2572,
+      2572
+     ],
+     "tokens_approx": 643,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c pdg @ 0x180060fbc",
+       "bytes": 2572,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.27,
+     "cpu": 1.2200000000000002,
+     "rss": 195652,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 3.59,
+   "result": {
+    "answer": [
+     "0x18005fb6f"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18005fb6f"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.18,
+     "cpu": 1.1099999999999999,
+     "rss": 202576,
+     "wall_driver": 1.189034137998533
+    },
+    "agent": {
+     "bytes_median": 52,
+     "bytes_reps": [
+      52,
+      52,
+      52
+     ],
+     "tokens_approx": 13,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c axtj @ 0x180060fbc",
+       "bytes": 52,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.17,
+     "cpu": 1.1099999999999999,
+     "rss": 195620,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 3.533,
+   "result": {
+    "answer": [
+     "0x18005f570"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18005f570"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 1.14,
+     "cpu": 1.1099999999999999,
+     "rss": 202420,
+     "wall_driver": 1.1608802169939736
+    },
+    "agent": {
+     "bytes_median": 222839,
+     "bytes_reps": [
+      222839,
+      222839,
+      222839
+     ],
+     "tokens_approx": 55710,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/pe-x64-ntdll.dll.rzdb -c axt @ 0x180060fbc; echo RZBENCHSEP; afl",
+       "bytes": 222839,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 1.21,
+     "cpu": 1.15,
+     "rss": 195476,
+     "processes": 1,
+     "mode": "project",
+     "jump_holders": [],
+     "unattributed_call_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 1.667,
+   "result": {
+    "count": 4095,
+    "distinct_addresses": 4095,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795620964.4667172,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 72.1,
+ "unit_limit_s": 10800.0
+}

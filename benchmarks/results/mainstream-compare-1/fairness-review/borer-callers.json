@@ -1,0 +1,146 @@
+{
+ "meta": {
+  "cpu": "31",
+  "started_load_1m": 0.5654296875,
+  "what": "borer-callers"
+ },
+ "data": {
+  "pe-x64-notepad.exe": {
+   "address": "0x140009798",
+   "callgraph_bytes": 345,
+   "labels": [
+    "sub_140005e90"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 345,
+   "calls_total": 1
+  },
+  "pe-x64-ntdll.dll": {
+   "address": "0x1800dfbf0",
+   "callgraph_bytes": 1402,
+   "labels": [
+    "RtlFreeHeap",
+    "sub_180035470",
+    "sub_180035b30",
+    "sub_180037f70",
+    "sub_1800d5798"
+   ],
+   "named": [
+    "RtlFreeHeap"
+   ],
+   "follow_ups": [
+    {
+     "name": "RtlFreeHeap",
+     "bytes": 187,
+     "cpu": 0.34
+    }
+   ],
+   "bytes_total": 1589,
+   "calls_total": 2
+  },
+  "pe-x64-shell32.dll": {
+   "address": "0x1805d0cec",
+   "callgraph_bytes": 970,
+   "labels": [
+    "sub_18012cf74"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 970,
+   "calls_total": 1
+  },
+  "elf-x64-tar": {
+   "address": "0x488c0",
+   "callgraph_bytes": 1246,
+   "labels": [
+    "sub_20d10",
+    "sub_20e00",
+    "sub_21f30",
+    "sub_2ab70",
+    "sub_2ace0",
+    "sub_340f0"
+   ],
+   "named": [],
+   "follow_ups": [],
+   "bytes_total": 1246,
+   "calls_total": 1
+  },
+  "elf-x64-python3.12": {
+   "address": "0x4a282f",
+   "callgraph_bytes": 317,
+   "labels": [
+    "_PyCompile_Assemble"
+   ],
+   "named": [
+    "_PyCompile_Assemble"
+   ],
+   "follow_ups": [
+    {
+     "name": "_PyCompile_Assemble",
+     "bytes": 181,
+     "cpu": 1.11
+    }
+   ],
+   "bytes_total": 498,
+   "calls_total": 2
+  },
+  "elf-a64-gofmt": {
+   "address": "0x113e80",
+   "callgraph_bytes": 1120,
+   "labels": [
+    "math/rand.globalRand"
+   ],
+   "named": [
+    "math/rand.globalRand"
+   ],
+   "follow_ups": [
+    {
+     "name": "math/rand.globalRand",
+     "bytes": 129,
+     "cpu": 0.16
+    }
+   ],
+   "bytes_total": 1249,
+   "calls_total": 2
+  },
+  "macho-arm64-BootabilityBrain": {
+   "address": "0x29b910",
+   "callgraph_bytes": 508,
+   "labels": [
+    "RoseRestoreHost::init"
+   ],
+   "named": [
+    "RoseRestoreHost::init"
+   ],
+   "follow_ups": [
+    {
+     "name": "RoseRestoreHost::init",
+     "bytes": 526,
+     "cpu": 0.53
+    }
+   ],
+   "bytes_total": 1034,
+   "calls_total": 2
+  },
+  "macho-arm64-gofmt": {
+   "address": "0x10009bac0",
+   "callgraph_bytes": 666,
+   "labels": [
+    "reflect.directlyAssignable"
+   ],
+   "named": [
+    "reflect.directlyAssignable"
+   ],
+   "follow_ups": [
+    {
+     "name": "reflect.directlyAssignable",
+     "bytes": 188,
+     "cpu": 0.18000000000000002
+    }
+   ],
+   "bytes_total": 854,
+   "calls_total": 2
+  }
+ }
+}

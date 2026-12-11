@@ -1,0 +1,112 @@
+binary: macho-arm64-gofmt
+function: 0x100122d80
+borer listing: {'address': '0x100122d80', 'size': 260, 'blocks': 14, 'instrs': 65, 'callers': 1, 'callees': 5, 'src': 'sym', 'name': 'main.parseExpr'}
+zword: status=complete instructions=63 lines=47
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 6 calls with inferred arguments; saves of x30, x29 not shown
+// name: main_parseExpr
+uint64_t sub_100122d80(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3) {
+    uint64_t v1 = x0;
+    uint64_t v2 = x1;
+    uint64_t v3 = x2;
+    uint64_t v4 = x3;
+    while (sp - 0x20 <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v1;
+        *(uint64_t*)(sp + 0x10) = v2;
+        *(uint64_t*)(sp + 0x18) = v3;
+        *(uint64_t*)(sp + 0x20) = v4;
+        runtime_morestack_noctxt_abi0(x3=x30);
+        v1 = *(uint64_t*)(sp + 8);
+        v2 = *(uint64_t*)(sp + 0x10);
+        v3 = *(uint64_t*)(sp + 0x18);
+        v4 = *(uint64_t*)(sp + 0x20);
+    }
+    *(uint64_t*)(sp + 8) = v1;
+    *(uint64_t*)(sp + 0x10) = v2;
+    *(uint64_t*)(sp + 0x18) = v3;
+    *(uint64_t*)(sp + 0x20) = v4;
+    uint64_t v6;
+    uint64_t v7;
+    uint64_t v8;
+    uint64_t v5 = go_parser_ParseExpr(v1, v2, v3, v4, &x1=v6, &x2=v7, &x3=v8);
+    if (v7 == 0) return v5;
+    *(uint64_t*)(sp - 0x58) = v5;
+    *(uint64_t*)(sp - 0x48) = v6;
+    *(uint64_t*)(sp - 0x50) = v7;
+    *(uint64_t*)(sp - 0x40) = v8;
+    *(uint64_t*)(sp - 0x38) = *(uint64_t*)(sp - 0x30) = *(uint64_t*)(sp - 0x28) = *(uint64_t*)(sp - 0x20) = *(uint64_t*)(sp - 0x18) = *(uint64_t*)(sp - 0x10) = 0;
+    uint64_t v9 = runtime_convTstring(*(uint64_t*)(sp + 0x18), *(uint64_t*)(sp + 0x20), sp - 0x38);
+    *(uint64_t*)(sp - 0x38) = 0x100262b40;
+    *(uint64_t*)(sp - 0x30) = v9;
+    uint64_t v10 = runtime_convTstring(*(uint64_t*)(sp + 8), *(uint64_t*)(sp + 0x10), 0x100262b40);
+    *(uint64_t*)(sp - 0x28) = 0x100262b40;
+    *(uint64_t*)(sp - 0x20) = v10;
+    uint64_t v11 = *(uint64_t*)(sp - 0x50);
+    if (v11 != 0) v11 = *(uint64_t*)(v11 + 8);
+    uint64_t v12 = *(uint64_t*)(sp - 0x40);
+    *(uint64_t*)(sp - 0x18) = v11;
+    *(uint64_t*)(sp - 0x10) = v12;
+    fmt_Fprintf(0x10027d5d8, *(uint64_t*)0x1002925b8, 0x1001296f8, 0x14, sp - 0x38, 3, 3, v12);
+    os_Exit(2);
+    __trap();
+}
+
+============================== borer ==============================
+// main.parseExpr @ 0x100122d80: 65 instructions, 14 blocks
+// checked vs binary: statements as emitted, 14/14 blocks: 0 proved vs lift, 14 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30, g64_100262b40, g64_10027d5d8: read but declared nowhere
+// signature: uint64_t main_parseExpr(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4)
+// source: cmd/gofmt/rewrite.go:40
+// effects: reads g64_100262b40, g64_10027d5d8
+// hands back x1: a caller reads it after the call
+// note: &local_40 escapes; locals from there up are reloaded after calls
+extern uint64_t fmt_Fprintf(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+extern uint64_t os_Exit(uint64_t);
+extern uint64_t runtime_convTstring(uint64_t, uint64_t);
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, var3, var4, var5, var6, var7, local_58, local_50, local_48, local_40, local_38, local_30, local_28, local_20, local_18, local_10, arg_8, arg_10, arg_18, arg_20, x1;
+uint64_t os_Stderr; // @ 0x1002925b8
+
+var1 = a1;
+x1 = a2;
+var2 = a3;
+var3 = a4;
+while (&local_20 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  arg_10 = x1;
+  arg_18 = var2;
+  arg_20 = var3;
+  runtime_morestack_noctxt_abi0(var1, x1, var2, x30);
+  var1 = arg_8;
+  x1 = arg_10;
+  var2 = arg_18;
+  var3 = arg_20;
+}
+arg_8 = var1;
+arg_10 = x1;
+arg_18 = var2;
+arg_20 = var3;
+var4 = go/parser_ParseExpr(var1, x1);
+if (var2 != 0) {
+  local_58 = var4;
+  local_50 = var2;
+  local_48 = x1;
+  local_40 = var3;
+  local_38 = local_30 = local_28 = local_20 = local_18 = local_10 = 0;
+  var5 = runtime_convTstring(arg_18, arg_20);
+  local_38 = &g64_100262b40;
+  local_30 = var5;
+  var6 = runtime_convTstring(arg_8, arg_10);
+  var7 = local_50 == 0 ? local_50 : (uint64_t)(*(uint64_t*)(local_50 + 8));
+  local_28 = &g64_100262b40;
+  local_20 = var6;
+  local_18 = var7;
+  local_10 = local_40;
+  fmt_Fprintf(&g64_10027d5d8, os_Stderr, "parsing %s %s at %s\nflag: help requestedillegal rune literal@@ -%d,%d +%d,%d @@\n$HOME is not definedfloating point error...", 20, &local_38, 3, 3);
+  os_Exit(2);
+  return local_58;
+}
+return var4;
+# since=648c582c
+# evidence: 6-d0eba87f

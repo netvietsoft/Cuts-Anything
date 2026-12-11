@@ -1,0 +1,3887 @@
+{
+  "schema_version": 3,
+  "platform": "linux",
+  "architecture": "x86_64",
+  "gnu_time_version": "time (GNU Time) UNKNOWN",
+  "cache": "cold",
+  "rounds": 1,
+  "case": {
+    "name": "BusyBox ARMHF strlen v1 evidence qualification",
+    "workload": "Qualification replay of whole-function observations at 0x10340. Engine timings are recorded separately.",
+    "host_conditions": "WSL2 on the same host as the captures. Replay launches a JSON reader.",
+    "input": {
+      "path": "/tmp/zword-thumb-it-oracle/busybox-unstripped",
+      "sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+    },
+    "oracle": {
+      "path": "benchmarks/results/busybox-armhf-strlen-oracle-v1.json",
+      "sha256": "7baddbadb4e50f6f6a81906196d968bde0950c80f895e65c277a24482f5a61dc"
+    },
+    "commands": [
+      {
+        "name": "Zword v40",
+        "version": "Zword v40",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-0.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "Ghidra 12.1.4",
+        "version": "Ghidra 12.1.4",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-1.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "Kuna v1.1000",
+        "version": "Kuna v1.1000",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-2.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "Borer v0.3.0",
+        "version": "Borer v0.3.0",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-3.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "REA 6.9.0 with Ghidra, 75 s attempt",
+        "version": "REA 6.9.0 with Ghidra, 75 s attempt",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-4.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "REA 6.9.0 with Ghidra, 165 s attempt",
+        "version": "REA 6.9.0 with Ghidra, 165 s attempt",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-5.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "REA 6.9.0 with Kuna, function",
+        "version": "REA 6.9.0 with Kuna, function",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-6.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "REA 6.9.0 with Kuna, decompile",
+        "version": "REA 6.9.0 with Kuna, decompile",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-7.json"
+        ],
+        "cwd": null,
+        "env": {}
+      },
+      {
+        "name": "REA 6.9.0 with Kuna, read-bytes",
+        "version": "REA 6.9.0 with Kuna, read-bytes",
+        "workers": 1,
+        "settings": "Replay of independently collected static evidence; outer timing measures the replay.",
+        "argv": [
+          "/usr/bin/cat",
+          "/tmp/zword-strlen-qualification/observation-8.json"
+        ],
+        "cwd": null,
+        "env": {}
+      }
+    ]
+  },
+  "input_sha256_after": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4",
+  "oracle_sha256_after": "7baddbadb4e50f6f6a81906196d968bde0950c80f895e65c277a24482f5a61dc",
+  "errors": [],
+  "trials": [
+    {
+      "command": "Zword v40",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 7171,
+        "sha256": "af8f64219d3e613a2e42fd710c2bff01a714a270aca5ff569b265fb4805942d7"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": true,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": null,
+            "raw_evidence": "/tmp/zword-strlen-replay/candidate/strlen.json"
+          },
+          "coverage": {
+            "complete_functions": 1,
+            "extra_instruction_starts": [],
+            "failed_functions": 0,
+            "partial_functions": 0,
+            "unexplored_ranges": [],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": 66368,
+            "instruction_boundaries": [
+              [
+                66368,
+                4
+              ],
+              [
+                66372,
+                4
+              ],
+              [
+                66376,
+                4
+              ],
+              [
+                66380,
+                4
+              ],
+              [
+                66384,
+                4
+              ],
+              [
+                66388,
+                4
+              ],
+              [
+                66392,
+                4
+              ],
+              [
+                66396,
+                4
+              ],
+              [
+                66400,
+                4
+              ],
+              [
+                66404,
+                4
+              ],
+              [
+                66408,
+                4
+              ],
+              [
+                66412,
+                4
+              ],
+              [
+                66416,
+                4
+              ],
+              [
+                66420,
+                4
+              ],
+              [
+                66424,
+                4
+              ],
+              [
+                66428,
+                4
+              ],
+              [
+                66432,
+                2
+              ],
+              [
+                66434,
+                4
+              ],
+              [
+                66438,
+                4
+              ],
+              [
+                66442,
+                4
+              ],
+              [
+                66446,
+                4
+              ],
+              [
+                66450,
+                4
+              ],
+              [
+                66454,
+                4
+              ],
+              [
+                66458,
+                2
+              ],
+              [
+                66460,
+                4
+              ],
+              [
+                66464,
+                4
+              ],
+              [
+                66468,
+                4
+              ],
+              [
+                66472,
+                4
+              ],
+              [
+                66476,
+                4
+              ],
+              [
+                66480,
+                4
+              ],
+              [
+                66484,
+                2
+              ],
+              [
+                66486,
+                4
+              ],
+              [
+                66490,
+                4
+              ],
+              [
+                66494,
+                4
+              ],
+              [
+                66498,
+                4
+              ],
+              [
+                66502,
+                4
+              ],
+              [
+                66506,
+                4
+              ],
+              [
+                66510,
+                4
+              ],
+              [
+                66514,
+                2
+              ],
+              [
+                66516,
+                2
+              ],
+              [
+                66518,
+                2
+              ],
+              [
+                66520,
+                2
+              ],
+              [
+                66522,
+                2
+              ],
+              [
+                66524,
+                2
+              ],
+              [
+                66526,
+                2
+              ],
+              [
+                66528,
+                4
+              ],
+              [
+                66532,
+                4
+              ],
+              [
+                66536,
+                4
+              ],
+              [
+                66540,
+                2
+              ],
+              [
+                66542,
+                4
+              ],
+              [
+                66546,
+                4
+              ],
+              [
+                66550,
+                4
+              ],
+              [
+                66554,
+                4
+              ],
+              [
+                66558,
+                4
+              ],
+              [
+                66562,
+                4
+              ],
+              [
+                66566,
+                4
+              ],
+              [
+                66570,
+                4
+              ],
+              [
+                66574,
+                2
+              ],
+              [
+                66576,
+                4
+              ],
+              [
+                66580,
+                2
+              ],
+              [
+                66582,
+                4
+              ],
+              [
+                66586,
+                2
+              ]
+            ]
+          },
+          "semantics": {
+            "execution_cases": 3288,
+            "passed_cases": 3288
+          },
+          "source": {
+            "coordinates_from": "Pinned IR",
+            "in_range_spans": [
+              [
+                66368,
+                832,
+                "90f800f0"
+              ],
+              [
+                66372,
+                836,
+                "6de90245"
+              ],
+              [
+                66376,
+                840,
+                "20f00701"
+              ],
+              [
+                66380,
+                844,
+                "6ff0000c"
+              ],
+              [
+                66384,
+                848,
+                "10f00704"
+              ],
+              [
+                66388,
+                852,
+                "91f820f0"
+              ],
+              [
+                66392,
+                856,
+                "40f04980"
+              ],
+              [
+                66396,
+                860,
+                "4ff00004"
+              ],
+              [
+                66400,
+                864,
+                "6ff00700"
+              ],
+              [
+                66404,
+                868,
+                "d1e90023"
+              ],
+              [
+                66408,
+                872,
+                "91f840f0"
+              ],
+              [
+                66412,
+                876,
+                "00f10800"
+              ],
+              [
+                66416,
+                880,
+                "82fa4cf2"
+              ],
+              [
+                66420,
+                884,
+                "a4fa8cf2"
+              ],
+              [
+                66424,
+                888,
+                "83fa4cf3"
+              ],
+              [
+                66428,
+                892,
+                "a2fa8cf3"
+              ],
+              [
+                66432,
+                896,
+                "4bbb"
+              ],
+              [
+                66434,
+                898,
+                "d1e90223"
+              ],
+              [
+                66438,
+                902,
+                "82fa4cf2"
+              ],
+              [
+                66442,
+                906,
+                "00f10800"
+              ],
+              [
+                66446,
+                910,
+                "a4fa8cf2"
+              ],
+              [
+                66450,
+                914,
+                "83fa4cf3"
+              ],
+              [
+                66454,
+                918,
+                "a2fa8cf3"
+              ],
+              [
+                66458,
+                922,
+                "e3b9"
+              ],
+              [
+                66460,
+                924,
+                "d1e90423"
+              ],
+              [
+                66464,
+                928,
+                "82fa4cf2"
+              ],
+              [
+                66468,
+                932,
+                "00f10800"
+              ],
+              [
+                66472,
+                936,
+                "a4fa8cf2"
+              ],
+              [
+                66476,
+                940,
+                "83fa4cf3"
+              ],
+              [
+                66480,
+                944,
+                "a2fa8cf3"
+              ],
+              [
+                66484,
+                948,
+                "7bb9"
+              ],
+              [
+                66486,
+                950,
+                "d1e90623"
+              ],
+              [
+                66490,
+                954,
+                "01f12001"
+              ],
+              [
+                66494,
+                958,
+                "82fa4cf2"
+              ],
+              [
+                66498,
+                962,
+                "00f10800"
+              ],
+              [
+                66502,
+                966,
+                "a4fa8cf2"
+              ],
+              [
+                66506,
+                970,
+                "83fa4cf3"
+              ],
+              [
+                66510,
+                974,
+                "a2fa8cf3"
+              ],
+              [
+                66514,
+                978,
+                "002b"
+              ],
+              [
+                66516,
+                980,
+                "c6d0"
+              ],
+              [
+                66518,
+                982,
+                "002a"
+              ],
+              [
+                66520,
+                984,
+                "04bf"
+              ],
+              [
+                66522,
+                986,
+                "0430"
+              ],
+              [
+                66524,
+                988,
+                "1a46"
+              ],
+              [
+                66526,
+                990,
+                "12ba"
+              ],
+              [
+                66528,
+                992,
+                "b2fa82f2"
+              ],
+              [
+                66532,
+                996,
+                "fde80245"
+              ],
+              [
+                66536,
+                1000,
+                "00ebd200"
+              ],
+              [
+                66540,
+                1004,
+                "7047"
+              ],
+              [
+                66542,
+                1006,
+                "d1e90023"
+              ],
+              [
+                66546,
+                1010,
+                "04f00305"
+              ],
+              [
+                66550,
+                1014,
+                "c4f10000"
+              ],
+              [
+                66554,
+                1018,
+                "4feac505"
+              ],
+              [
+                66558,
+                1022,
+                "14f0040f"
+              ],
+              [
+                66562,
+                1026,
+                "91f840f0"
+              ],
+              [
+                66566,
+                1030,
+                "0cfa05f5"
+              ],
+              [
+                66570,
+                1034,
+                "62ea0502"
+              ],
+              [
+                66574,
+                1038,
+                "1cbf"
+              ],
+              [
+                66576,
+                1040,
+                "63ea0503"
+              ],
+              [
+                66580,
+                1044,
+                "6246"
+              ],
+              [
+                66582,
+                1046,
+                "4ff00004"
+              ],
+              [
+                66586,
+                1050,
+                "a9e7"
+              ]
+            ],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 6,
+          "matched": 6,
+          "failures": []
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "Ghidra 12.1.4",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 7316,
+        "sha256": "306effda386cbd0fa08535caf0809d451dbfced7483c37febb211b9d8e8156c2"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": true,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "Ghidra C compiled with renamed entry and intrinsic helpers; all 3,288 Cortex-A9 cases passed.",
+            "raw_evidence": "/tmp/zword-v40-strlen-timing-sgazjneh/ghidra0.out"
+          },
+          "coverage": {
+            "complete_functions": 1,
+            "extra_instruction_starts": [],
+            "failed_functions": 0,
+            "partial_functions": 0,
+            "unexplored_ranges": [],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": 66368,
+            "instruction_boundaries": [
+              [
+                66368,
+                4
+              ],
+              [
+                66372,
+                4
+              ],
+              [
+                66376,
+                4
+              ],
+              [
+                66380,
+                4
+              ],
+              [
+                66384,
+                4
+              ],
+              [
+                66388,
+                4
+              ],
+              [
+                66392,
+                4
+              ],
+              [
+                66396,
+                4
+              ],
+              [
+                66400,
+                4
+              ],
+              [
+                66404,
+                4
+              ],
+              [
+                66408,
+                4
+              ],
+              [
+                66412,
+                4
+              ],
+              [
+                66416,
+                4
+              ],
+              [
+                66420,
+                4
+              ],
+              [
+                66424,
+                4
+              ],
+              [
+                66428,
+                4
+              ],
+              [
+                66432,
+                2
+              ],
+              [
+                66434,
+                4
+              ],
+              [
+                66438,
+                4
+              ],
+              [
+                66442,
+                4
+              ],
+              [
+                66446,
+                4
+              ],
+              [
+                66450,
+                4
+              ],
+              [
+                66454,
+                4
+              ],
+              [
+                66458,
+                2
+              ],
+              [
+                66460,
+                4
+              ],
+              [
+                66464,
+                4
+              ],
+              [
+                66468,
+                4
+              ],
+              [
+                66472,
+                4
+              ],
+              [
+                66476,
+                4
+              ],
+              [
+                66480,
+                4
+              ],
+              [
+                66484,
+                2
+              ],
+              [
+                66486,
+                4
+              ],
+              [
+                66490,
+                4
+              ],
+              [
+                66494,
+                4
+              ],
+              [
+                66498,
+                4
+              ],
+              [
+                66502,
+                4
+              ],
+              [
+                66506,
+                4
+              ],
+              [
+                66510,
+                4
+              ],
+              [
+                66514,
+                2
+              ],
+              [
+                66516,
+                2
+              ],
+              [
+                66518,
+                2
+              ],
+              [
+                66520,
+                2
+              ],
+              [
+                66522,
+                2
+              ],
+              [
+                66524,
+                2
+              ],
+              [
+                66526,
+                2
+              ],
+              [
+                66528,
+                4
+              ],
+              [
+                66532,
+                4
+              ],
+              [
+                66536,
+                4
+              ],
+              [
+                66540,
+                2
+              ],
+              [
+                66542,
+                4
+              ],
+              [
+                66546,
+                4
+              ],
+              [
+                66550,
+                4
+              ],
+              [
+                66554,
+                4
+              ],
+              [
+                66558,
+                4
+              ],
+              [
+                66562,
+                4
+              ],
+              [
+                66566,
+                4
+              ],
+              [
+                66570,
+                4
+              ],
+              [
+                66574,
+                2
+              ],
+              [
+                66576,
+                4
+              ],
+              [
+                66580,
+                2
+              ],
+              [
+                66582,
+                4
+              ],
+              [
+                66586,
+                2
+              ]
+            ]
+          },
+          "semantics": {
+            "execution_cases": 3288,
+            "passed_cases": 3288
+          },
+          "source": {
+            "coordinates_from": "Targeted recursive disassembly; bytes read from verified ELF",
+            "in_range_spans": [
+              [
+                66368,
+                832,
+                "90f800f0"
+              ],
+              [
+                66372,
+                836,
+                "6de90245"
+              ],
+              [
+                66376,
+                840,
+                "20f00701"
+              ],
+              [
+                66380,
+                844,
+                "6ff0000c"
+              ],
+              [
+                66384,
+                848,
+                "10f00704"
+              ],
+              [
+                66388,
+                852,
+                "91f820f0"
+              ],
+              [
+                66392,
+                856,
+                "40f04980"
+              ],
+              [
+                66396,
+                860,
+                "4ff00004"
+              ],
+              [
+                66400,
+                864,
+                "6ff00700"
+              ],
+              [
+                66404,
+                868,
+                "d1e90023"
+              ],
+              [
+                66408,
+                872,
+                "91f840f0"
+              ],
+              [
+                66412,
+                876,
+                "00f10800"
+              ],
+              [
+                66416,
+                880,
+                "82fa4cf2"
+              ],
+              [
+                66420,
+                884,
+                "a4fa8cf2"
+              ],
+              [
+                66424,
+                888,
+                "83fa4cf3"
+              ],
+              [
+                66428,
+                892,
+                "a2fa8cf3"
+              ],
+              [
+                66432,
+                896,
+                "4bbb"
+              ],
+              [
+                66434,
+                898,
+                "d1e90223"
+              ],
+              [
+                66438,
+                902,
+                "82fa4cf2"
+              ],
+              [
+                66442,
+                906,
+                "00f10800"
+              ],
+              [
+                66446,
+                910,
+                "a4fa8cf2"
+              ],
+              [
+                66450,
+                914,
+                "83fa4cf3"
+              ],
+              [
+                66454,
+                918,
+                "a2fa8cf3"
+              ],
+              [
+                66458,
+                922,
+                "e3b9"
+              ],
+              [
+                66460,
+                924,
+                "d1e90423"
+              ],
+              [
+                66464,
+                928,
+                "82fa4cf2"
+              ],
+              [
+                66468,
+                932,
+                "00f10800"
+              ],
+              [
+                66472,
+                936,
+                "a4fa8cf2"
+              ],
+              [
+                66476,
+                940,
+                "83fa4cf3"
+              ],
+              [
+                66480,
+                944,
+                "a2fa8cf3"
+              ],
+              [
+                66484,
+                948,
+                "7bb9"
+              ],
+              [
+                66486,
+                950,
+                "d1e90623"
+              ],
+              [
+                66490,
+                954,
+                "01f12001"
+              ],
+              [
+                66494,
+                958,
+                "82fa4cf2"
+              ],
+              [
+                66498,
+                962,
+                "00f10800"
+              ],
+              [
+                66502,
+                966,
+                "a4fa8cf2"
+              ],
+              [
+                66506,
+                970,
+                "83fa4cf3"
+              ],
+              [
+                66510,
+                974,
+                "a2fa8cf3"
+              ],
+              [
+                66514,
+                978,
+                "002b"
+              ],
+              [
+                66516,
+                980,
+                "c6d0"
+              ],
+              [
+                66518,
+                982,
+                "002a"
+              ],
+              [
+                66520,
+                984,
+                "04bf"
+              ],
+              [
+                66522,
+                986,
+                "0430"
+              ],
+              [
+                66524,
+                988,
+                "1a46"
+              ],
+              [
+                66526,
+                990,
+                "12ba"
+              ],
+              [
+                66528,
+                992,
+                "b2fa82f2"
+              ],
+              [
+                66532,
+                996,
+                "fde80245"
+              ],
+              [
+                66536,
+                1000,
+                "00ebd200"
+              ],
+              [
+                66540,
+                1004,
+                "7047"
+              ],
+              [
+                66542,
+                1006,
+                "d1e90023"
+              ],
+              [
+                66546,
+                1010,
+                "04f00305"
+              ],
+              [
+                66550,
+                1014,
+                "c4f10000"
+              ],
+              [
+                66554,
+                1018,
+                "4feac505"
+              ],
+              [
+                66558,
+                1022,
+                "14f0040f"
+              ],
+              [
+                66562,
+                1026,
+                "91f840f0"
+              ],
+              [
+                66566,
+                1030,
+                "0cfa05f5"
+              ],
+              [
+                66570,
+                1034,
+                "62ea0502"
+              ],
+              [
+                66574,
+                1038,
+                "1cbf"
+              ],
+              [
+                66576,
+                1040,
+                "63ea0503"
+              ],
+              [
+                66580,
+                1044,
+                "6246"
+              ],
+              [
+                66582,
+                1046,
+                "4ff00004"
+              ],
+              [
+                66586,
+                1050,
+                "a9e7"
+              ]
+            ],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 6,
+          "matched": 6,
+          "failures": []
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "Kuna v1.1000",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 8353,
+        "sha256": "456817334546cde6b66fe9d94b840411834bdcb7641af28b780ff41626168423"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1596,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": false,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "The C passed the same 3,288 Cortex-A9 cases; named discovery includes 18 padding decodes. A separate explicitly bounded read matched all 62 required spans.",
+            "raw_evidence": "/tmp/zword-upstream-kuna-v1.1000/disassembly.json"
+          },
+          "coverage": {
+            "complete_functions": 1,
+            "extra_instruction_starts": [
+              66588,
+              66590,
+              66592,
+              66594,
+              66596,
+              66598,
+              66600,
+              66602,
+              66604,
+              66606,
+              66608,
+              66610,
+              66612,
+              66614,
+              66616,
+              66618,
+              66620,
+              66622
+            ],
+            "failed_functions": 0,
+            "partial_functions": 0,
+            "unexplored_ranges": [],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": 66368,
+            "instruction_boundaries": [
+              [
+                66368,
+                4
+              ],
+              [
+                66372,
+                4
+              ],
+              [
+                66376,
+                4
+              ],
+              [
+                66380,
+                4
+              ],
+              [
+                66384,
+                4
+              ],
+              [
+                66388,
+                4
+              ],
+              [
+                66392,
+                4
+              ],
+              [
+                66396,
+                4
+              ],
+              [
+                66400,
+                4
+              ],
+              [
+                66404,
+                4
+              ],
+              [
+                66408,
+                4
+              ],
+              [
+                66412,
+                4
+              ],
+              [
+                66416,
+                4
+              ],
+              [
+                66420,
+                4
+              ],
+              [
+                66424,
+                4
+              ],
+              [
+                66428,
+                4
+              ],
+              [
+                66432,
+                2
+              ],
+              [
+                66434,
+                4
+              ],
+              [
+                66438,
+                4
+              ],
+              [
+                66442,
+                4
+              ],
+              [
+                66446,
+                4
+              ],
+              [
+                66450,
+                4
+              ],
+              [
+                66454,
+                4
+              ],
+              [
+                66458,
+                2
+              ],
+              [
+                66460,
+                4
+              ],
+              [
+                66464,
+                4
+              ],
+              [
+                66468,
+                4
+              ],
+              [
+                66472,
+                4
+              ],
+              [
+                66476,
+                4
+              ],
+              [
+                66480,
+                4
+              ],
+              [
+                66484,
+                2
+              ],
+              [
+                66486,
+                4
+              ],
+              [
+                66490,
+                4
+              ],
+              [
+                66494,
+                4
+              ],
+              [
+                66498,
+                4
+              ],
+              [
+                66502,
+                4
+              ],
+              [
+                66506,
+                4
+              ],
+              [
+                66510,
+                4
+              ],
+              [
+                66514,
+                2
+              ],
+              [
+                66516,
+                2
+              ],
+              [
+                66518,
+                2
+              ],
+              [
+                66520,
+                2
+              ],
+              [
+                66522,
+                2
+              ],
+              [
+                66524,
+                2
+              ],
+              [
+                66526,
+                2
+              ],
+              [
+                66528,
+                4
+              ],
+              [
+                66532,
+                4
+              ],
+              [
+                66536,
+                4
+              ],
+              [
+                66540,
+                2
+              ],
+              [
+                66542,
+                4
+              ],
+              [
+                66546,
+                4
+              ],
+              [
+                66550,
+                4
+              ],
+              [
+                66554,
+                4
+              ],
+              [
+                66558,
+                4
+              ],
+              [
+                66562,
+                4
+              ],
+              [
+                66566,
+                4
+              ],
+              [
+                66570,
+                4
+              ],
+              [
+                66574,
+                2
+              ],
+              [
+                66576,
+                4
+              ],
+              [
+                66580,
+                2
+              ],
+              [
+                66582,
+                4
+              ],
+              [
+                66586,
+                2
+              ],
+              [
+                66588,
+                2
+              ],
+              [
+                66590,
+                2
+              ],
+              [
+                66592,
+                2
+              ],
+              [
+                66594,
+                2
+              ],
+              [
+                66596,
+                2
+              ],
+              [
+                66598,
+                2
+              ],
+              [
+                66600,
+                2
+              ],
+              [
+                66602,
+                2
+              ],
+              [
+                66604,
+                2
+              ],
+              [
+                66606,
+                2
+              ],
+              [
+                66608,
+                2
+              ],
+              [
+                66610,
+                2
+              ],
+              [
+                66612,
+                2
+              ],
+              [
+                66614,
+                2
+              ],
+              [
+                66616,
+                2
+              ],
+              [
+                66618,
+                2
+              ],
+              [
+                66620,
+                2
+              ],
+              [
+                66622,
+                2
+              ]
+            ]
+          },
+          "semantics": {
+            "execution_cases": 3288,
+            "passed_cases": 3288
+          },
+          "source": {
+            "coordinates_from": "Named disassembly; original emitted bytes",
+            "in_range_spans": [
+              [
+                66368,
+                832,
+                "90f800f0"
+              ],
+              [
+                66372,
+                836,
+                "6de90245"
+              ],
+              [
+                66376,
+                840,
+                "20f00701"
+              ],
+              [
+                66380,
+                844,
+                "6ff0000c"
+              ],
+              [
+                66384,
+                848,
+                "10f00704"
+              ],
+              [
+                66388,
+                852,
+                "91f820f0"
+              ],
+              [
+                66392,
+                856,
+                "40f04980"
+              ],
+              [
+                66396,
+                860,
+                "4ff00004"
+              ],
+              [
+                66400,
+                864,
+                "6ff00700"
+              ],
+              [
+                66404,
+                868,
+                "d1e90023"
+              ],
+              [
+                66408,
+                872,
+                "91f840f0"
+              ],
+              [
+                66412,
+                876,
+                "00f10800"
+              ],
+              [
+                66416,
+                880,
+                "82fa4cf2"
+              ],
+              [
+                66420,
+                884,
+                "a4fa8cf2"
+              ],
+              [
+                66424,
+                888,
+                "83fa4cf3"
+              ],
+              [
+                66428,
+                892,
+                "a2fa8cf3"
+              ],
+              [
+                66432,
+                896,
+                "4bbb"
+              ],
+              [
+                66434,
+                898,
+                "d1e90223"
+              ],
+              [
+                66438,
+                902,
+                "82fa4cf2"
+              ],
+              [
+                66442,
+                906,
+                "00f10800"
+              ],
+              [
+                66446,
+                910,
+                "a4fa8cf2"
+              ],
+              [
+                66450,
+                914,
+                "83fa4cf3"
+              ],
+              [
+                66454,
+                918,
+                "a2fa8cf3"
+              ],
+              [
+                66458,
+                922,
+                "e3b9"
+              ],
+              [
+                66460,
+                924,
+                "d1e90423"
+              ],
+              [
+                66464,
+                928,
+                "82fa4cf2"
+              ],
+              [
+                66468,
+                932,
+                "00f10800"
+              ],
+              [
+                66472,
+                936,
+                "a4fa8cf2"
+              ],
+              [
+                66476,
+                940,
+                "83fa4cf3"
+              ],
+              [
+                66480,
+                944,
+                "a2fa8cf3"
+              ],
+              [
+                66484,
+                948,
+                "7bb9"
+              ],
+              [
+                66486,
+                950,
+                "d1e90623"
+              ],
+              [
+                66490,
+                954,
+                "01f12001"
+              ],
+              [
+                66494,
+                958,
+                "82fa4cf2"
+              ],
+              [
+                66498,
+                962,
+                "00f10800"
+              ],
+              [
+                66502,
+                966,
+                "a4fa8cf2"
+              ],
+              [
+                66506,
+                970,
+                "83fa4cf3"
+              ],
+              [
+                66510,
+                974,
+                "a2fa8cf3"
+              ],
+              [
+                66514,
+                978,
+                "002b"
+              ],
+              [
+                66516,
+                980,
+                "c6d0"
+              ],
+              [
+                66518,
+                982,
+                "002a"
+              ],
+              [
+                66520,
+                984,
+                "04bf"
+              ],
+              [
+                66522,
+                986,
+                "0430"
+              ],
+              [
+                66524,
+                988,
+                "1a46"
+              ],
+              [
+                66526,
+                990,
+                "12ba"
+              ],
+              [
+                66528,
+                992,
+                "b2fa82f2"
+              ],
+              [
+                66532,
+                996,
+                "fde80245"
+              ],
+              [
+                66536,
+                1000,
+                "00ebd200"
+              ],
+              [
+                66540,
+                1004,
+                "7047"
+              ],
+              [
+                66542,
+                1006,
+                "d1e90023"
+              ],
+              [
+                66546,
+                1010,
+                "04f00305"
+              ],
+              [
+                66550,
+                1014,
+                "c4f10000"
+              ],
+              [
+                66554,
+                1018,
+                "4feac505"
+              ],
+              [
+                66558,
+                1022,
+                "14f0040f"
+              ],
+              [
+                66562,
+                1026,
+                "91f840f0"
+              ],
+              [
+                66566,
+                1030,
+                "0cfa05f5"
+              ],
+              [
+                66570,
+                1034,
+                "62ea0502"
+              ],
+              [
+                66574,
+                1038,
+                "1cbf"
+              ],
+              [
+                66576,
+                1040,
+                "63ea0503"
+              ],
+              [
+                66580,
+                1044,
+                "6246"
+              ],
+              [
+                66582,
+                1046,
+                "4ff00004"
+              ],
+              [
+                66586,
+                1050,
+                "a9e7"
+              ]
+            ],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 1,
+          "failures": [
+            {
+              "pointer": "/discovery/instruction_boundaries",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "failed",
+          "expected": 6,
+          "matched": 5,
+          "failures": [
+            {
+              "pointer": "/coverage/extra_instruction_starts",
+              "reason": "mismatch"
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "Borer v0.3.0",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 7387,
+        "sha256": "eb3ddac9933cbb7aa68245d3585142194c92d7afa83dfebfe2b707612f73268d"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": false,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "16 raw .inst rows; full decompilation claims 5/9 blocks tested, 0 proved and 4 unknown. No executable behavior replay was obtained.",
+            "raw_evidence": "/tmp/zword-upstream-borer-v0.3.0/disassembly.txt"
+          },
+          "coverage": {
+            "complete_functions": 0,
+            "extra_instruction_starts": [],
+            "failed_functions": 0,
+            "partial_functions": 1,
+            "unexplored_ranges": [],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": 66368,
+            "instruction_boundaries": [
+              [
+                66368,
+                4
+              ],
+              [
+                66372,
+                4
+              ],
+              [
+                66376,
+                4
+              ],
+              [
+                66380,
+                4
+              ],
+              [
+                66384,
+                4
+              ],
+              [
+                66388,
+                4
+              ],
+              [
+                66392,
+                4
+              ],
+              [
+                66396,
+                4
+              ],
+              [
+                66400,
+                4
+              ],
+              [
+                66404,
+                4
+              ],
+              [
+                66408,
+                4
+              ],
+              [
+                66412,
+                4
+              ],
+              [
+                66416,
+                4
+              ],
+              [
+                66420,
+                4
+              ],
+              [
+                66424,
+                4
+              ],
+              [
+                66428,
+                4
+              ],
+              [
+                66432,
+                2
+              ],
+              [
+                66434,
+                4
+              ],
+              [
+                66438,
+                4
+              ],
+              [
+                66442,
+                4
+              ],
+              [
+                66446,
+                4
+              ],
+              [
+                66450,
+                4
+              ],
+              [
+                66454,
+                4
+              ],
+              [
+                66458,
+                2
+              ],
+              [
+                66460,
+                4
+              ],
+              [
+                66464,
+                4
+              ],
+              [
+                66468,
+                4
+              ],
+              [
+                66472,
+                4
+              ],
+              [
+                66476,
+                4
+              ],
+              [
+                66480,
+                4
+              ],
+              [
+                66484,
+                2
+              ],
+              [
+                66486,
+                4
+              ],
+              [
+                66490,
+                4
+              ],
+              [
+                66494,
+                4
+              ],
+              [
+                66498,
+                4
+              ],
+              [
+                66502,
+                4
+              ],
+              [
+                66506,
+                4
+              ],
+              [
+                66510,
+                4
+              ],
+              [
+                66514,
+                2
+              ],
+              [
+                66516,
+                2
+              ],
+              [
+                66518,
+                2
+              ],
+              [
+                66520,
+                2
+              ],
+              [
+                66522,
+                2
+              ],
+              [
+                66524,
+                2
+              ],
+              [
+                66526,
+                2
+              ],
+              [
+                66528,
+                4
+              ],
+              [
+                66532,
+                4
+              ],
+              [
+                66536,
+                4
+              ],
+              [
+                66540,
+                2
+              ],
+              [
+                66542,
+                4
+              ],
+              [
+                66546,
+                4
+              ],
+              [
+                66550,
+                4
+              ],
+              [
+                66554,
+                4
+              ],
+              [
+                66558,
+                4
+              ],
+              [
+                66562,
+                4
+              ],
+              [
+                66566,
+                4
+              ],
+              [
+                66570,
+                4
+              ],
+              [
+                66574,
+                2
+              ],
+              [
+                66576,
+                4
+              ],
+              [
+                66580,
+                2
+              ],
+              [
+                66582,
+                4
+              ],
+              [
+                66586,
+                2
+              ]
+            ]
+          },
+          "semantics": {
+            "execution_cases": null,
+            "passed_cases": null
+          },
+          "source": {
+            "coordinates_from": "Addresses from disasmfn; widths from succeeding starts and reported extent; bytes from hexdump",
+            "in_range_spans": [
+              [
+                66368,
+                832,
+                "90f800f0"
+              ],
+              [
+                66372,
+                836,
+                "6de90245"
+              ],
+              [
+                66376,
+                840,
+                "20f00701"
+              ],
+              [
+                66380,
+                844,
+                "6ff0000c"
+              ],
+              [
+                66384,
+                848,
+                "10f00704"
+              ],
+              [
+                66388,
+                852,
+                "91f820f0"
+              ],
+              [
+                66392,
+                856,
+                "40f04980"
+              ],
+              [
+                66396,
+                860,
+                "4ff00004"
+              ],
+              [
+                66400,
+                864,
+                "6ff00700"
+              ],
+              [
+                66404,
+                868,
+                "d1e90023"
+              ],
+              [
+                66408,
+                872,
+                "91f840f0"
+              ],
+              [
+                66412,
+                876,
+                "00f10800"
+              ],
+              [
+                66416,
+                880,
+                "82fa4cf2"
+              ],
+              [
+                66420,
+                884,
+                "a4fa8cf2"
+              ],
+              [
+                66424,
+                888,
+                "83fa4cf3"
+              ],
+              [
+                66428,
+                892,
+                "a2fa8cf3"
+              ],
+              [
+                66432,
+                896,
+                "4bbb"
+              ],
+              [
+                66434,
+                898,
+                "d1e90223"
+              ],
+              [
+                66438,
+                902,
+                "82fa4cf2"
+              ],
+              [
+                66442,
+                906,
+                "00f10800"
+              ],
+              [
+                66446,
+                910,
+                "a4fa8cf2"
+              ],
+              [
+                66450,
+                914,
+                "83fa4cf3"
+              ],
+              [
+                66454,
+                918,
+                "a2fa8cf3"
+              ],
+              [
+                66458,
+                922,
+                "e3b9"
+              ],
+              [
+                66460,
+                924,
+                "d1e90423"
+              ],
+              [
+                66464,
+                928,
+                "82fa4cf2"
+              ],
+              [
+                66468,
+                932,
+                "00f10800"
+              ],
+              [
+                66472,
+                936,
+                "a4fa8cf2"
+              ],
+              [
+                66476,
+                940,
+                "83fa4cf3"
+              ],
+              [
+                66480,
+                944,
+                "a2fa8cf3"
+              ],
+              [
+                66484,
+                948,
+                "7bb9"
+              ],
+              [
+                66486,
+                950,
+                "d1e90623"
+              ],
+              [
+                66490,
+                954,
+                "01f12001"
+              ],
+              [
+                66494,
+                958,
+                "82fa4cf2"
+              ],
+              [
+                66498,
+                962,
+                "00f10800"
+              ],
+              [
+                66502,
+                966,
+                "a4fa8cf2"
+              ],
+              [
+                66506,
+                970,
+                "83fa4cf3"
+              ],
+              [
+                66510,
+                974,
+                "a2fa8cf3"
+              ],
+              [
+                66514,
+                978,
+                "002b"
+              ],
+              [
+                66516,
+                980,
+                "c6d0"
+              ],
+              [
+                66518,
+                982,
+                "002a"
+              ],
+              [
+                66520,
+                984,
+                "04bf"
+              ],
+              [
+                66522,
+                986,
+                "0430"
+              ],
+              [
+                66524,
+                988,
+                "1a46"
+              ],
+              [
+                66526,
+                990,
+                "12ba"
+              ],
+              [
+                66528,
+                992,
+                "b2fa82f2"
+              ],
+              [
+                66532,
+                996,
+                "fde80245"
+              ],
+              [
+                66536,
+                1000,
+                "00ebd200"
+              ],
+              [
+                66540,
+                1004,
+                "7047"
+              ],
+              [
+                66542,
+                1006,
+                "d1e90023"
+              ],
+              [
+                66546,
+                1010,
+                "04f00305"
+              ],
+              [
+                66550,
+                1014,
+                "c4f10000"
+              ],
+              [
+                66554,
+                1018,
+                "4feac505"
+              ],
+              [
+                66558,
+                1022,
+                "14f0040f"
+              ],
+              [
+                66562,
+                1026,
+                "91f840f0"
+              ],
+              [
+                66566,
+                1030,
+                "0cfa05f5"
+              ],
+              [
+                66570,
+                1034,
+                "62ea0502"
+              ],
+              [
+                66574,
+                1038,
+                "1cbf"
+              ],
+              [
+                66576,
+                1040,
+                "63ea0503"
+              ],
+              [
+                66580,
+                1044,
+                "6246"
+              ],
+              [
+                66582,
+                1046,
+                "4ff00004"
+              ],
+              [
+                66586,
+                1050,
+                "a9e7"
+              ]
+            ],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 1,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/semantics/passed_cases",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "failed",
+          "expected": 6,
+          "matched": 4,
+          "failures": [
+            {
+              "pointer": "/coverage/complete_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/partial_functions",
+              "reason": "mismatch"
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "REA 6.9.0 with Ghidra, 75 s attempt",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 735,
+        "sha256": "c141f3c6bd43cbb86afc4e9e2a48fc66604d93c90c0fc2228fe8092df84fa159"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": false,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "Initial caller watchdog expired at 75 s while provider was analyzing.",
+            "raw_evidence": "/tmp/zword-upstream-rea-6.9.0/function.json",
+            "status": "cancelled"
+          },
+          "coverage": {
+            "complete_functions": 0,
+            "extra_instruction_starts": [],
+            "failed_functions": 1,
+            "partial_functions": 0,
+            "unexplored_ranges": [
+              [
+                66368,
+                66588
+              ]
+            ],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": null,
+            "instruction_boundaries": []
+          },
+          "semantics": {
+            "execution_cases": null,
+            "passed_cases": null
+          },
+          "source": {
+            "in_range_spans": [],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/discovery/entry",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/discovery/instruction_boundaries",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 1,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/semantics/passed_cases",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 1,
+          "failures": [
+            {
+              "pointer": "/source/in_range_spans",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "failed",
+          "expected": 6,
+          "matched": 3,
+          "failures": [
+            {
+              "pointer": "/coverage/complete_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/failed_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/unexplored_ranges",
+              "reason": "mismatch"
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "REA 6.9.0 with Ghidra, 165 s attempt",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 7442,
+        "sha256": "5aedc0b60d9a890ff0b0ee549252a6ab4292de5e0bc6481d2c36324833ad1ef2"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": true,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "The Ghidra provider performed whole-image auto-analysis. Its returned C passed the same 3,288 Cortex-A9 cases. The retry had a 165 s watchdog; comparable timings were not collected.",
+            "raw_evidence": "/tmp/zword-upstream-rea-6.9.0/retry.json"
+          },
+          "coverage": {
+            "complete_functions": 1,
+            "extra_instruction_starts": [],
+            "failed_functions": 0,
+            "partial_functions": 0,
+            "unexplored_ranges": [],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": 66368,
+            "instruction_boundaries": [
+              [
+                66368,
+                4
+              ],
+              [
+                66372,
+                4
+              ],
+              [
+                66376,
+                4
+              ],
+              [
+                66380,
+                4
+              ],
+              [
+                66384,
+                4
+              ],
+              [
+                66388,
+                4
+              ],
+              [
+                66392,
+                4
+              ],
+              [
+                66396,
+                4
+              ],
+              [
+                66400,
+                4
+              ],
+              [
+                66404,
+                4
+              ],
+              [
+                66408,
+                4
+              ],
+              [
+                66412,
+                4
+              ],
+              [
+                66416,
+                4
+              ],
+              [
+                66420,
+                4
+              ],
+              [
+                66424,
+                4
+              ],
+              [
+                66428,
+                4
+              ],
+              [
+                66432,
+                2
+              ],
+              [
+                66434,
+                4
+              ],
+              [
+                66438,
+                4
+              ],
+              [
+                66442,
+                4
+              ],
+              [
+                66446,
+                4
+              ],
+              [
+                66450,
+                4
+              ],
+              [
+                66454,
+                4
+              ],
+              [
+                66458,
+                2
+              ],
+              [
+                66460,
+                4
+              ],
+              [
+                66464,
+                4
+              ],
+              [
+                66468,
+                4
+              ],
+              [
+                66472,
+                4
+              ],
+              [
+                66476,
+                4
+              ],
+              [
+                66480,
+                4
+              ],
+              [
+                66484,
+                2
+              ],
+              [
+                66486,
+                4
+              ],
+              [
+                66490,
+                4
+              ],
+              [
+                66494,
+                4
+              ],
+              [
+                66498,
+                4
+              ],
+              [
+                66502,
+                4
+              ],
+              [
+                66506,
+                4
+              ],
+              [
+                66510,
+                4
+              ],
+              [
+                66514,
+                2
+              ],
+              [
+                66516,
+                2
+              ],
+              [
+                66518,
+                2
+              ],
+              [
+                66520,
+                2
+              ],
+              [
+                66522,
+                2
+              ],
+              [
+                66524,
+                2
+              ],
+              [
+                66526,
+                2
+              ],
+              [
+                66528,
+                4
+              ],
+              [
+                66532,
+                4
+              ],
+              [
+                66536,
+                4
+              ],
+              [
+                66540,
+                2
+              ],
+              [
+                66542,
+                4
+              ],
+              [
+                66546,
+                4
+              ],
+              [
+                66550,
+                4
+              ],
+              [
+                66554,
+                4
+              ],
+              [
+                66558,
+                4
+              ],
+              [
+                66562,
+                4
+              ],
+              [
+                66566,
+                4
+              ],
+              [
+                66570,
+                4
+              ],
+              [
+                66574,
+                2
+              ],
+              [
+                66576,
+                4
+              ],
+              [
+                66580,
+                2
+              ],
+              [
+                66582,
+                4
+              ],
+              [
+                66586,
+                2
+              ]
+            ]
+          },
+          "semantics": {
+            "execution_cases": 3288,
+            "passed_cases": 3288
+          },
+          "source": {
+            "coordinates_from": "REA procedure body and assembly; widths from successive starts and reported body end; bytes from read-bytes",
+            "in_range_spans": [
+              [
+                66368,
+                832,
+                "90f800f0"
+              ],
+              [
+                66372,
+                836,
+                "6de90245"
+              ],
+              [
+                66376,
+                840,
+                "20f00701"
+              ],
+              [
+                66380,
+                844,
+                "6ff0000c"
+              ],
+              [
+                66384,
+                848,
+                "10f00704"
+              ],
+              [
+                66388,
+                852,
+                "91f820f0"
+              ],
+              [
+                66392,
+                856,
+                "40f04980"
+              ],
+              [
+                66396,
+                860,
+                "4ff00004"
+              ],
+              [
+                66400,
+                864,
+                "6ff00700"
+              ],
+              [
+                66404,
+                868,
+                "d1e90023"
+              ],
+              [
+                66408,
+                872,
+                "91f840f0"
+              ],
+              [
+                66412,
+                876,
+                "00f10800"
+              ],
+              [
+                66416,
+                880,
+                "82fa4cf2"
+              ],
+              [
+                66420,
+                884,
+                "a4fa8cf2"
+              ],
+              [
+                66424,
+                888,
+                "83fa4cf3"
+              ],
+              [
+                66428,
+                892,
+                "a2fa8cf3"
+              ],
+              [
+                66432,
+                896,
+                "4bbb"
+              ],
+              [
+                66434,
+                898,
+                "d1e90223"
+              ],
+              [
+                66438,
+                902,
+                "82fa4cf2"
+              ],
+              [
+                66442,
+                906,
+                "00f10800"
+              ],
+              [
+                66446,
+                910,
+                "a4fa8cf2"
+              ],
+              [
+                66450,
+                914,
+                "83fa4cf3"
+              ],
+              [
+                66454,
+                918,
+                "a2fa8cf3"
+              ],
+              [
+                66458,
+                922,
+                "e3b9"
+              ],
+              [
+                66460,
+                924,
+                "d1e90423"
+              ],
+              [
+                66464,
+                928,
+                "82fa4cf2"
+              ],
+              [
+                66468,
+                932,
+                "00f10800"
+              ],
+              [
+                66472,
+                936,
+                "a4fa8cf2"
+              ],
+              [
+                66476,
+                940,
+                "83fa4cf3"
+              ],
+              [
+                66480,
+                944,
+                "a2fa8cf3"
+              ],
+              [
+                66484,
+                948,
+                "7bb9"
+              ],
+              [
+                66486,
+                950,
+                "d1e90623"
+              ],
+              [
+                66490,
+                954,
+                "01f12001"
+              ],
+              [
+                66494,
+                958,
+                "82fa4cf2"
+              ],
+              [
+                66498,
+                962,
+                "00f10800"
+              ],
+              [
+                66502,
+                966,
+                "a4fa8cf2"
+              ],
+              [
+                66506,
+                970,
+                "83fa4cf3"
+              ],
+              [
+                66510,
+                974,
+                "a2fa8cf3"
+              ],
+              [
+                66514,
+                978,
+                "002b"
+              ],
+              [
+                66516,
+                980,
+                "c6d0"
+              ],
+              [
+                66518,
+                982,
+                "002a"
+              ],
+              [
+                66520,
+                984,
+                "04bf"
+              ],
+              [
+                66522,
+                986,
+                "0430"
+              ],
+              [
+                66524,
+                988,
+                "1a46"
+              ],
+              [
+                66526,
+                990,
+                "12ba"
+              ],
+              [
+                66528,
+                992,
+                "b2fa82f2"
+              ],
+              [
+                66532,
+                996,
+                "fde80245"
+              ],
+              [
+                66536,
+                1000,
+                "00ebd200"
+              ],
+              [
+                66540,
+                1004,
+                "7047"
+              ],
+              [
+                66542,
+                1006,
+                "d1e90023"
+              ],
+              [
+                66546,
+                1010,
+                "04f00305"
+              ],
+              [
+                66550,
+                1014,
+                "c4f10000"
+              ],
+              [
+                66554,
+                1018,
+                "4feac505"
+              ],
+              [
+                66558,
+                1022,
+                "14f0040f"
+              ],
+              [
+                66562,
+                1026,
+                "91f840f0"
+              ],
+              [
+                66566,
+                1030,
+                "0cfa05f5"
+              ],
+              [
+                66570,
+                1034,
+                "62ea0502"
+              ],
+              [
+                66574,
+                1038,
+                "1cbf"
+              ],
+              [
+                66576,
+                1040,
+                "63ea0503"
+              ],
+              [
+                66580,
+                1044,
+                "6246"
+              ],
+              [
+                66582,
+                1046,
+                "4ff00004"
+              ],
+              [
+                66586,
+                1050,
+                "a9e7"
+              ]
+            ],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "passed",
+          "expected": 2,
+          "matched": 2,
+          "failures": []
+        },
+        "coverage": {
+          "status": "passed",
+          "expected": 6,
+          "matched": 6,
+          "failures": []
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "REA 6.9.0 with Kuna, function",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 720,
+        "sha256": "6e0ca48ed9954862b8f5205a0ea12c5ef163620f2fc07d5499f995195a2a6c8a"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": false,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "The function request reached the 35 s watchdog.",
+            "raw_evidence": "/tmp/zword-upstream-rea-6.9.0/kuna-configured.json",
+            "status": "cancelled"
+          },
+          "coverage": {
+            "complete_functions": 0,
+            "extra_instruction_starts": [],
+            "failed_functions": 1,
+            "partial_functions": 0,
+            "unexplored_ranges": [
+              [
+                66368,
+                66588
+              ]
+            ],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": null,
+            "instruction_boundaries": []
+          },
+          "semantics": {
+            "execution_cases": null,
+            "passed_cases": null
+          },
+          "source": {
+            "in_range_spans": [],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/discovery/entry",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/discovery/instruction_boundaries",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 1,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/semantics/passed_cases",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 1,
+          "failures": [
+            {
+              "pointer": "/source/in_range_spans",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "failed",
+          "expected": 6,
+          "matched": 3,
+          "failures": [
+            {
+              "pointer": "/coverage/complete_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/failed_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/unexplored_ranges",
+              "reason": "mismatch"
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "REA 6.9.0 with Kuna, decompile",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 864,
+        "sha256": "94eaa54b514722f8f09b1b87cc29642bd1d9d4bff0b6d433d27c1ca3fa51e2f0"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1600,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": false,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "The returned C agrees with standalone Kuna apart from a trailing newline and shares its Cortex-A9 behavior check. This operation supplied no independently verified discovered boundaries.",
+            "raw_evidence": "/tmp/zword-upstream-rea-6.9.0/kuna-decompile.json",
+            "status": "pseudocode_only"
+          },
+          "coverage": {
+            "complete_functions": 0,
+            "extra_instruction_starts": [],
+            "failed_functions": 0,
+            "partial_functions": 1,
+            "unexplored_ranges": [
+              [
+                66368,
+                66588
+              ]
+            ],
+            "unsupported_functions": 0
+          },
+          "discovery": {
+            "entry": null,
+            "instruction_boundaries": []
+          },
+          "semantics": {
+            "execution_cases": 3288,
+            "passed_cases": 3288
+          },
+          "source": {
+            "in_range_spans": [],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/discovery/entry",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/discovery/instruction_boundaries",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "semantic_correctness": {
+          "status": "passed",
+          "expected": 1,
+          "matched": 1,
+          "failures": []
+        },
+        "source_evidence": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 1,
+          "failures": [
+            {
+              "pointer": "/source/in_range_spans",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "failed",
+          "expected": 6,
+          "matched": 3,
+          "failures": [
+            {
+              "pointer": "/coverage/complete_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/partial_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/unexplored_ranges",
+              "reason": "mismatch"
+            }
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "command": "REA 6.9.0 with Kuna, read-bytes",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 721,
+        "sha256": "8663fa71f846fab63f8e44cd9033d0baae2bc7333b08a804e21ca9212e179600"
+      },
+      "metrics": {
+        "wall_seconds": 0.0,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 1596,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": null,
+      "qualification": {
+        "qualifies": false,
+        "execution_ok": true,
+        "observation": {
+          "capture": {
+            "notes": "The configured provider did not declare read_bytes.",
+            "raw_evidence": "/tmp/zword-upstream-rea-6.9.0/kuna-bytes.json",
+            "status": "unsupported"
+          },
+          "coverage": {
+            "complete_functions": 0,
+            "extra_instruction_starts": [],
+            "failed_functions": 0,
+            "partial_functions": 0,
+            "unexplored_ranges": [
+              [
+                66368,
+                66588
+              ]
+            ],
+            "unsupported_functions": 1
+          },
+          "discovery": {
+            "entry": null,
+            "instruction_boundaries": []
+          },
+          "semantics": {
+            "execution_cases": null,
+            "passed_cases": null
+          },
+          "source": {
+            "in_range_spans": [],
+            "input_sha256": "70deb3ff619ad5acbe2feb5d1bc12cc7c25f9ee1a4d6f7bc71aeebc5191eedf4"
+          }
+        },
+        "function_discovery": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/discovery/entry",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/discovery/instruction_boundaries",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "semantic_correctness": {
+          "status": "failed",
+          "expected": 1,
+          "matched": 0,
+          "failures": [
+            {
+              "pointer": "/semantics/passed_cases",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "source_evidence": {
+          "status": "failed",
+          "expected": 2,
+          "matched": 1,
+          "failures": [
+            {
+              "pointer": "/source/in_range_spans",
+              "reason": "mismatch"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "failed",
+          "expected": 6,
+          "matched": 3,
+          "failures": [
+            {
+              "pointer": "/coverage/complete_functions",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/unexplored_ranges",
+              "reason": "mismatch"
+            },
+            {
+              "pointer": "/coverage/unsupported_functions",
+              "reason": "mismatch"
+            }
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+binary: elf-x64-python3.12
+function: 0x4a6570
+borer listing: {'address': '0x4a6570', 'blocks': 10, 'callees': 1, 'callers': 4, 'instrs': 34, 'name': 'sub_4a6570', 'size': 89, 'src': '-'}
+zword: status=complete instructions=34 lines=14
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 1 call with inferred arguments; saves of rbp, r14, r13, r12, rbx not shown
+uint64_t sub_4a6570(uint64_t rdi, uint64_t rsi, uint64_t rdx) {
+    uint64_t v1 = 0;
+    while ((int64_t)v1 < (int64_t)*(uint64_t*)(rdi + 0x10)) {
+        uint64_t v2 = PyObject_RichCompareBool(rsi, *(uint64_t*)(rdi + v1 * 8 + 0x20), 2);
+        if ((int32_t)(uint32_t)v2 < 0) return 0;
+        if ((uint32_t)v2 == 1) {
+            *(uint64_t*)rdx = v1;
+            return 2;
+        }
+        v1 = v1 + 2;
+    }
+    return 1;
+}
+
+============================== borer ==============================
+// sub_4a6570 @ 0x4a6570: 34 instructions, 10 blocks
+// checked vs binary: statements as emitted, 10/10 blocks: 9 proved vs lift, 1 tested x3 states; unchecked: C spelling, later text passes
+// warn: callee PyObject_RichCompareBool: no prototype in the text, so arguments and result are guesses
+// signature: uint32_t sub_4a6570(void *a1, uint64_t a2, uint64_t *a3)
+// effects: writes a3
+uint64_t var1;
+uint32_t var2;
+
+for (var1 = 0; (int64_t)var1 < (int64_t)*(uint64_t*)(a1 + 0x10); var1 += 2) {
+  var2 = PyObject_RichCompareBool(a2, ((uint64_t*)(a1 + 0x20))[var1], 2);
+  if ((int32_t)var2 < 0) {
+    return 0;
+  }
+  if ((uint32_t)var2 == 1) {
+    *(uint64_t*)a3 = var1;
+    return 2;
+  }
+}
+return 1;
+# since=31dc1fae
+# evidence: 7-49cf3e36

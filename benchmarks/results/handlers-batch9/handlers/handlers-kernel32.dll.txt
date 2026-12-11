@@ -1,0 +1,8 @@
+     239  0x180084d68  gs_cookie_check cookie@data
+     109  0x180056b9c  c_scope import ntdll.dll!__C_specific_handler
+      20  0x180084df0  c_scope cookie@after-scope-table import ntdll.dll!__C_specific_handler
+earlier reader  0x180056b9c      47  accepted as c_scope
+earlier reader  0x180056b9c      62  no record made (no continuation row)
+earlier reader  0x180084d68     239  refused: unsupported PE x64 language handler
+earlier reader  0x180084df0      10  accepted as c_scope
+earlier reader  0x180084df0      10  no record made (no continuation row)

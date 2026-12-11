@@ -1,0 +1,17 @@
+runtime functions: 16389; with a language handler: 3619
+
+functions  handler rva  kind          what it is
+     3240  0x001b70d7  fh3           import thunk -> msvcrt.dll!__CxxFrameHandler3
+                                   catch_funclets 13301, unwind_actions 4325
+      288  0x001b81b4  gs_check      __GSHandlerCheck (29 bytes)
+       57  0x001b823c  fh3           __GSHandlerCheck_EH (127 bytes, sha256 675839fdaae8) -> import thunk -> msvcrt.dll!__CxxFrameHandler3
+                                   catch_funclets 15, unwind_actions 114
+       33  0x001b7306  c_scope       import thunk -> msvcrt.dll!__C_specific_handler
+                                   except_targets 22, filters 19, finally 21
+        1  0x0034abac  unidentified  local code, 47 bytes, sha256 a3e3a1eefff0, 2 direct calls
+
+functions per handler kind: {'c_scope': 33, 'fh3': 3240, 'fh3+gs': 57, 'gs_check': 288, 'unidentified': 1}
+language-data targets (distinct per function): {'catch_funclets': 13316, 'continuations': 0, 'except_targets': 22, 'filters': 19, 'finally': 21, 'unwind_actions': 4439}
+functions naming at least one: {'catch_funclets': 2291, 'continuations': 0, 'except_targets': 15, 'filters': 12, 'finally': 21, 'unwind_actions': 2516}
+C scope rows: 43 FH3 states: 10087 FH3 try blocks: 2397 FH4 try blocks: 0
+undecodable language data: 0

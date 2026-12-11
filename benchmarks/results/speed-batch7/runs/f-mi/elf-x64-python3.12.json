@@ -1,0 +1,39 @@
+{
+ "binary": "elf-x64-python3.12",
+ "import": {
+  "instructions": 22799111,
+  "task_clock_ms": 12.18,
+  "peak_rss_kib": 12048,
+  "wall_s": 0.04,
+  "cpu_s": 0.01
+ },
+ "prepare": {
+  "instructions": 1317608066,
+  "task_clock_ms": 103.92,
+  "peak_rss_kib": 25988,
+  "wall_s": 0.14,
+  "cpu_s": 0.1
+ },
+ "run": {
+  "instructions": 125473768420,
+  "task_clock_ms": 13970.81,
+  "peak_rss_kib": 62152,
+  "wall_s": 15.21,
+  "cpu_s": 13.96
+ },
+ "wall_s": 15.39,
+ "cpu_s": 14.07,
+ "instructions": 126814175597,
+ "peak_rss_kib": 62152,
+ "counts": {
+  "candidate_count": 12221,
+  "complete": 11051,
+  "partial": 1170,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 12221,
+ "store_bytes": 29398346,
+ "store_files": 769
+}

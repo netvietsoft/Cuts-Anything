@@ -1,0 +1,37 @@
+binary: elf-x64-tar
+function: 0xed80
+borer listing: {'address': '0xed80', 'blocks': 7, 'callees': 3, 'callers': 0, 'instrs': 28, 'name': 'sub_ed80', 'size': 102, 'src': '-'}
+zword: status=complete instructions=28 lines=12
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 2 calls with inferred arguments; the stack canary at fs:0x28 is intact: its copy in the frame and its checks are not shown; saves of rbp, rbx not shown
+uint64_t sub_ed80(uint64_t rdi) {
+    uint64_t v2;
+    uint64_t v1 = read(rdi, rsp - 0x58, 0x2b);
+    if (v1 != 0x2b) {
+        v2 = 0;
+    } else {
+        uint64_t v3 = memcmp(rsp - 0x58, 0x578c8, v1);
+        v2 = (v3 & 0xffffffffffffff00) | (uint64_t)(uint8_t)((uint32_t)v3 == 0);
+    }
+    return v2;
+}
+
+============================== borer ==============================
+// sub_ed80 @ 0xed80: 28 instructions, 7 blocks
+// checked vs binary: statements as emitted, 7/7 blocks: 6 proved vs lift, 1 tested x3 states; unchecked: C spelling, later text passes
+// signature: uint32_t sub_ed80(int32_t a1)
+// folded: stack canary in local_18, 1 check; calls to __stack_chk_fail are left out (still replayed)
+// note: &local_50 escapes; locals from there up are reloaded after calls
+extern int memcmp(const void *s1, const void *s2, size_t n);
+uint64_t var1, var2;
+uint8_t local_50[80];
+
+var1 = read(a1, &local_50, 43);
+if (var1 == 43) {
+  var2 = memcmp(&local_50, "Signature: 8a477f597d28d172789f06886806bc55", var1);
+  return (var2 & ~0xff) | (uint32_t)var2 == 0;
+}
+return 0;
+# since=da01d357
+# evidence: a-23b95ede

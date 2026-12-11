@@ -1,0 +1,72 @@
+before: 917 functions; result status {'partial': 154, 'complete': 763}; graph status {'partial': 491, 'complete': 426}
+after: 917 functions; result status {'complete': 889, 'partial': 28}; graph status {'complete': 451, 'partial': 466}
+
+before: 136 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+     127  Windows exception metadata: unsupported PE x64 language handler
+       8  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+
+before: ...whose only graph warning is that one
+      18  Windows exception metadata: unsupported PE x64 language handler
+       2  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+
+after: 9 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+       8  Windows exception continuation entry state is unmodeled
+       1  Windows FH3 catch continuations are not decoded
+
+after: ...whose only graph warning is that one
+       2  Windows exception continuation entry state is unmodeled
+       1  Windows FH3 catch continuations are not decoded
+
+result status, before -> after
+     763  complete -> complete
+     126  partial -> complete
+      28  partial -> partial
+control (no exception metadata read): 917 functions; result status {'complete': 897, 'partial': 20}; graph status {'complete': 454, 'partial': 463}
+
+result status, control -> after
+     889  complete -> complete
+      20  partial -> partial
+       8  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+       7  Windows exception continuation entry state is unmodeled
+       1  Windows FH3 catch continuations are not decoded
+
+after: functions with exception evidence, by kind
+     127  gs_cookie_check
+      17  c_scope
+       2  fh3_catch
+
+after: functions with exception evidence, by handler
+     127  gs_cookie_check handler 0x1400386d4
+       9  c_scope handler 0x14003875c (import slot 0x14003b360)
+       8  c_scope handler 0x140028a2c (import slot 0x14003b360)
+       2  fh3_catch handler 0x140028ba8 (import slot 0x14003b288)
+
+after: functions whose handler is not identified
+
+after: functions that carry a handler provenance warning: {'complete': 167, 'partial': 11}
+after: ...by what the identification rests on (complete / partial / other)
+      10       10      0  import name (observed metadata, code in another module)
+     157        1      0  code: every path continues the search
+       5        5      0  code: cookie wrapper in front of a named handler
+     162        6      0  failure report: assumes named system imports behave as documented
+      32        0      0  the code is a chained fragment or an inner entry of the owner
+
+after: continuations
+      13  detached blocks decoded
+       8  ...of those functions, detached traversal complete
+       8  functions with an in-owner continuation
+       8  in-owner continuation addresses
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+      11  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+       6  complete

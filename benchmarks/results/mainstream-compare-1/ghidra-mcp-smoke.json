@@ -1,0 +1,855 @@
+{
+ "adapter": "ghidra-mcp",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "cpu": "30",
+ "repeat": 3,
+ "rows": {
+  "pe-x64-notepad.exe": {
+   "queries": {
+    "named": {
+     "address": "0x140027440",
+     "name": "__chkstk",
+     "src": "hlp",
+     "zword_names": []
+    },
+    "string": {
+     "function": "0x140009798",
+     "text": "ntdll.dll",
+     "function_name": "sub_140009798"
+    },
+    "target": 5368747928
+   },
+   "analyse": {
+    "wall": 300.54,
+    "wall_outer": 305.8825921670068,
+    "cpu": 131.92000000000002,
+    "rss": 959900,
+    "rss_sum": 1750552,
+    "ready_s": 292.31373198109213,
+    "init_s": 12.71139383490663,
+    "runs": 3,
+    "ok_runs": 3,
+    "samples": [
+     {
+      "wall": 394.8,
+      "wall_outer": 402.2209167149849,
+      "init_s": 47.679175585042685,
+      "ready_s": 353.8669139549602,
+      "answer_s": null,
+      "cpu": 176.63,
+      "rss": 959900,
+      "rss_sum": 1824668,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 288.64,
+      "wall_outer": 293.91480050899554,
+      "init_s": 11.020068390062079,
+      "ready_s": 282.1501809740439,
+      "answer_s": null,
+      "cpu": 126.33,
+      "rss": 901212,
+      "rss_sum": 1662684,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 300.54,
+      "wall_outer": 305.8825921670068,
+      "init_s": 12.71139383490663,
+      "ready_s": 292.31373198109213,
+      "answer_s": null,
+      "cpu": 131.92000000000002,
+      "rss": 959916,
+      "rss_sum": 1750552,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 519,
+    "functions_listed": 519,
+    "disk": 6308894,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "pe-x64-notepad.exe",
+     "project_path": "/pe-x64-notepad.exe",
+     "executable_path": "/corpus/pe-x64-notepad.exe",
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "140000000",
+     "min_address": "140000000",
+     "max_address": "ff0000184f",
+     "memory_size": 372624,
+     "function_count": 519,
+     "external_function_count": 334,
+     "entry_points": [
+      "1400019c0"
+     ],
+     "md5": "8a1d8175ccca97054cdb25acbb4cc07e",
+     "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e"
+    },
+    "not_ready_retries_at_default": 9,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "image_base": "140000000",
+     "function_count": 519,
+     "external_function_count": 334
+    }
+   },
+   "first_answer": {
+    "wall": 277.1,
+    "wall_outer": 282.59033434209414,
+    "cpu": 120.81,
+    "rss": 961152,
+    "rss_sum": 1724228,
+    "init_s": 17.093187739956193,
+    "answer_s": 267.6888632409973,
+    "runs": 3,
+    "ok_runs": 3,
+    "samples": [
+     {
+      "wall": 277.1,
+      "wall_outer": 282.59033434209414,
+      "init_s": 13.003354106098413,
+      "ready_s": null,
+      "answer_s": 267.6888632409973,
+      "cpu": 119.5,
+      "rss": 962404,
+      "rss_sum": 1724228,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 289.75,
+      "wall_outer": 295.456374565023,
+      "init_s": 19.86098817002494,
+      "ready_s": null,
+      "answer_s": 274.9294308300596,
+      "cpu": 125.97,
+      "rss": 961152,
+      "rss_sum": 1731996,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 276.35,
+      "wall_outer": 282.03091031697113,
+      "init_s": 17.093187739956193,
+      "ready_s": null,
+      "answer_s": 264.38825146097224,
+      "cpu": 120.81,
+      "rss": 944028,
+      "rss_sum": 1511860,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x140009798",
+    "name": "FUN_140009798",
+    "truncated": false,
+    "text_head": "[redacted: third-party code listing, 23 lines, 600 bytes, sha256 e62b2914930505d3f247644dfaa681f19b7cc6e7ad4708a6870f9985d1898de4; original in the private archive]"
+   },
+   "warm_read": {
+    "wall": 27.24,
+    "wall_outer": 27.924329178989865,
+    "cpu": 12.16,
+    "rss": 441668,
+    "rss_sum": 454008,
+    "init_s": 14.441708600963466,
+    "answer_s": 1.2000612770207226,
+    "runs": 3,
+    "ok_runs": 3,
+    "samples": [
+     {
+      "wall": 27.24,
+      "wall_outer": 27.924329178989865,
+      "init_s": 14.441708600963466,
+      "ready_s": null,
+      "answer_s": 1.061928368988447,
+      "cpu": 12.16,
+      "rss": 444996,
+      "rss_sum": 457540,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 21.38,
+      "wall_outer": 21.45691216608975,
+      "init_s": 11.917691234033555,
+      "ready_s": null,
+      "answer_s": 1.2000612770207226,
+      "cpu": 9.299999999999999,
+      "rss": 413908,
+      "rss_sum": 426328,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 36.72,
+      "wall_outer": 38.00099369708914,
+      "init_s": 21.515893011004664,
+      "ready_s": null,
+      "answer_s": 1.5522449730196968,
+      "cpu": 16.76,
+      "rss": 441668,
+      "rss_sum": 454008,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 9.609107737080194,
+    "live": 0.54269488400314,
+    "live_samples": [
+     0.563,
+     0.5427,
+     0.56,
+     0.4872,
+     0.4424
+    ],
+    "function": "0x140009798",
+    "name": "FUN_140009798",
+    "truncated": false,
+    "text_len": 1655,
+    "text_head": "[redacted: third-party code listing, 23 lines, 600 bytes, sha256 e62b2914930505d3f247644dfaa681f19b7cc6e7ad4708a6870f9985d1898de4; original in the private archive]"
+   },
+   "tasks": {
+    "find_by_name": {
+     "arg": "__chkstk",
+     "answer": [
+      "0x140027440"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "want_contains": "0x140027440",
+     "matches_sample": true,
+     "cost": {
+      "wall": 29.78,
+      "cpu": 11.02,
+      "rss": 489456,
+      "processes": 1,
+      "setup_s": 29.99465939006768,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.1563
+      ],
+      "call_s": 0.1563,
+      "reply_bytes": [
+       398
+      ],
+      "reply_bytes_total": 398
+     }
+    },
+    "find_by_string": {
+     "arg": "ntdll.dll",
+     "answer": [
+      "0x140005230",
+      "0x140006634",
+      "0x140007d20",
+      "0x140007da0",
+      "0x140008514",
+      "0x140008bb8",
+      "0x140008d40",
+      "0x140009798",
+      "0x1400099b4",
+      "0x140009a5c",
+      "0x140013154"
+     ],
+     "answer_count": 11,
+     "calls_needed": 2,
+     "want_contains": "0x140009798",
+     "matches_sample": true,
+     "cost": {
+      "wall": 22.69,
+      "cpu": 9.2,
+      "rss": 459624,
+      "processes": 1,
+      "setup_s": 21.990130949998274,
+      "mcp_calls": 2,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.3324,
+       0.1888
+      ],
+      "call_s": 0.5213,
+      "reply_bytes": [
+       484,
+       3674
+      ],
+      "reply_bytes_total": 4158,
+      "strings_matched": 1,
+      "reference_sites": 12
+     }
+    },
+    "find_by_address": {
+     "arg": "0x140009798",
+     "answer": "0x140009798",
+     "answer_count": null,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 30.34,
+      "cpu": 11.799999999999999,
+      "rss": 440772,
+      "processes": 1,
+      "setup_s": 30.585807002033107,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.1372
+      ],
+      "call_s": 0.1372,
+      "reply_bytes": [
+       881
+      ],
+      "reply_bytes_total": 881
+     }
+    },
+    "xrefs_to": {
+     "arg": "0x140009798",
+     "answer": [
+      "0x140005ee4",
+      "0x140005f1c",
+      "0x140037738"
+     ],
+     "answer_count": 3,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 26.42,
+      "cpu": 10.76,
+      "rss": 445532,
+      "processes": 1,
+      "setup_s": 26.633776630973443,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.2013
+      ],
+      "call_s": 0.2013,
+      "reply_bytes": [
+       1059
+      ],
+      "reply_bytes_total": 1059
+     }
+    },
+    "callers": {
+     "arg": "0x140009798",
+     "answer": [
+      "0x140005e90"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 22.73,
+      "cpu": 8.35,
+      "rss": 433212,
+      "processes": 1,
+      "setup_s": 22.886528222006746,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.2169
+      ],
+      "call_s": 0.2169,
+      "reply_bytes": [
+       1253
+      ],
+      "reply_bytes_total": 1253
+     }
+    }
+   },
+   "list_functions": {
+    "count": 519,
+    "head": [
+     [
+      "0x140001008",
+      "FUN_140001008"
+     ],
+     [
+      "0x140001094",
+      "FUN_140001094"
+     ],
+     [
+      "0x1400011bc",
+      "FUN_1400011bc"
+     ],
+     [
+      "0x140001260",
+      "FUN_140001260"
+     ],
+     [
+      "0x1400012dc",
+      "FUN_1400012dc"
+     ]
+    ],
+    "cost": {
+     "wall": 20.99,
+     "cpu": 8.24,
+     "rss": 450176,
+     "processes": 1,
+     "setup_s": 20.69290765095502,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.1335
+     ],
+     "call_s": 0.1335,
+     "reply_bytes": [
+      72842
+     ],
+     "reply_bytes_total": 72842
+    }
+   },
+   "elapsed_s": 2067.2
+  },
+  "elf-x64-tar": {
+   "queries": {
+    "named": {
+     "address": "0x470f0",
+     "name": "argp_usage",
+     "src": "sym",
+     "zword_names": []
+    },
+    "string": {
+     "function": "0x350c0",
+     "text": "filter the archive through %s",
+     "function_name": "sub_350c0"
+    },
+    "target": 297152
+   },
+   "analyse": {
+    "wall": 162.2,
+    "wall_outer": 165.8778724099975,
+    "cpu": 81.38,
+    "rss": 711184,
+    "rss_sum": 825032,
+    "ready_s": 152.70707931404468,
+    "init_s": 12.637948969961144,
+    "runs": 3,
+    "ok_runs": 3,
+    "samples": [
+     {
+      "wall": 162.2,
+      "wall_outer": 165.8778724099975,
+      "init_s": 12.512903469032608,
+      "ready_s": 152.70707931404468,
+      "answer_s": null,
+      "cpu": 81.38,
+      "rss": 711184,
+      "rss_sum": 825032,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 156.62,
+      "wall_outer": 159.0933904349804,
+      "init_s": 12.637948969961144,
+      "ready_s": 144.62249577895273,
+      "answer_s": null,
+      "cpu": 80.92,
+      "rss": 707604,
+      "rss_sum": 817884,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 216.58,
+      "wall_outer": 220.9483873009449,
+      "init_s": 18.911401798948646,
+      "ready_s": 199.5134835500503,
+      "answer_s": null,
+      "cpu": 113.66,
+      "rss": 735740,
+      "rss_sum": 830880,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 1045,
+    "functions_listed": 1045,
+    "disk": 9159682,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "elf-x64-tar",
+     "project_path": "/elf-x64-tar",
+     "executable_path": "/corpus/elf-x64-tar",
+     "executable_format": "Executable and Linking Format (ELF)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "gcc",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "00100000",
+     "min_address": "00100000",
+     "max_address": "_elfSectionHeaders::000007bf",
+     "memory_size": 439768,
+     "function_count": 1045,
+     "external_function_count": 218,
+     "entry_points": [
+      "0016be08",
+      "001443a0",
+      "001470f0",
+      "0016ade0",
+      "00148ae0",
+      "001460a0",
+      "0016ae28",
+      "00148880",
+      "00148a50",
+      "00145bf0",
+      "00148a10",
+      "001488a0",
+      "0016be00",
+      "00145c90",
+      "001488c0",
+      "0016bda8",
+      "00145bd0",
+      "0010dfc0",
+      "0010a000",
+      "00154b4c",
+      "0010e0a0",
+      "0010e060"
+     ],
+     "md5": "ae8db83e59e08a52c1b977eeb0d565a6",
+     "sha256": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c"
+    },
+    "not_ready_retries_at_default": 5,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Executable and Linking Format (ELF)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "gcc",
+     "image_base": "00100000",
+     "function_count": 1045,
+     "external_function_count": 218
+    }
+   },
+   "first_answer": {
+    "wall": 176.63,
+    "wall_outer": 180.4829939440824,
+    "cpu": 91.08,
+    "rss": 734064,
+    "rss_sum": 1293264,
+    "init_s": 18.5345480509568,
+    "answer_s": 155.4620624720119,
+    "runs": 3,
+    "ok_runs": 3,
+    "samples": [
+     {
+      "wall": 184.28,
+      "wall_outer": 188.19227915699594,
+      "init_s": 18.5345480509568,
+      "ready_s": null,
+      "answer_s": 168.0943213480059,
+      "cpu": 95.41000000000001,
+      "rss": 721828,
+      "rss_sum": 1293264,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 176.63,
+      "wall_outer": 180.4829939440824,
+      "init_s": 24.395562187070027,
+      "ready_s": null,
+      "answer_s": 155.4620624720119,
+      "cpu": 91.08,
+      "rss": 741316,
+      "rss_sum": 830056,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 157.46,
+      "wall_outer": 160.6519432759378,
+      "init_s": 12.443809572025202,
+      "ready_s": null,
+      "answer_s": 147.88983904302586,
+      "cpu": 83.54,
+      "rss": 734064,
+      "rss_sum": 1328068,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x350c0",
+    "name": "FUN_001350c0",
+    "truncated": false,
+    "text_head": "[redacted: third-party code listing, 26 lines, 600 bytes, sha256 a1909b5d2b10fe07dd1d335964e6e69c69a17a27a52ae292075d40ab4a17831b; original in the private archive]"
+   },
+   "warm_read": {
+    "wall": 23.93,
+    "wall_outer": 23.967841780977324,
+    "cpu": 10.7,
+    "rss": 468136,
+    "rss_sum": 931888,
+    "init_s": 12.479884661035612,
+    "answer_s": 1.184158022981137,
+    "runs": 3,
+    "ok_runs": 3,
+    "samples": [
+     {
+      "wall": 26.21,
+      "wall_outer": 26.849116483004764,
+      "init_s": 12.479884661035612,
+      "ready_s": null,
+      "answer_s": 1.239919175975956,
+      "cpu": 12.209999999999999,
+      "rss": 466944,
+      "rss_sum": 931888,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 23.93,
+      "wall_outer": 23.967841780977324,
+      "init_s": 15.727531277923845,
+      "ready_s": null,
+      "answer_s": 1.184158022981137,
+      "cpu": 10.7,
+      "rss": 476180,
+      "rss_sum": 949684,
+      "exit": 0,
+      "error": null
+     },
+     {
+      "wall": 20.22,
+      "wall_outer": 20.912570471991785,
+      "init_s": 11.67776603391394,
+      "ready_s": null,
+      "answer_s": 1.1438574719941244,
+      "cpu": 9.66,
+      "rss": 468136,
+      "rss_sum": 482152,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 7.874663244001567,
+    "live": 0.6507322650868446,
+    "live_samples": [
+     0.6507,
+     0.5645,
+     0.8178,
+     0.6504,
+     0.6597
+    ],
+    "function": "0x350c0",
+    "name": "FUN_001350c0",
+    "truncated": false,
+    "text_len": 5543,
+    "text_head": "[redacted: third-party code listing, 26 lines, 600 bytes, sha256 a1909b5d2b10fe07dd1d335964e6e69c69a17a27a52ae292075d40ab4a17831b; original in the private archive]"
+   },
+   "tasks": {
+    "find_by_name": {
+     "arg": "argp_usage",
+     "answer": [
+      "0x470f0"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "want_contains": "0x470f0",
+     "matches_sample": true,
+     "cost": {
+      "wall": 18.79,
+      "cpu": 8.92,
+      "rss": 504552,
+      "processes": 1,
+      "setup_s": 19.153911877889186,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.1185
+      ],
+      "call_s": 0.1185,
+      "reply_bytes": [
+       400
+      ],
+      "reply_bytes_total": 400
+     }
+    },
+    "find_by_string": {
+     "arg": "filter the archive through %s",
+     "answer": [
+      "0x350c0"
+     ],
+     "answer_count": 1,
+     "calls_needed": 2,
+     "want_contains": "0x350c0",
+     "matches_sample": true,
+     "cost": {
+      "wall": 19.55,
+      "cpu": 8.91,
+      "rss": 439448,
+      "processes": 1,
+      "setup_s": 18.981417620088905,
+      "mcp_calls": 2,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.3566,
+       0.0841
+      ],
+      "call_s": 0.4407,
+      "reply_bytes": [
+       520,
+       2215
+      ],
+      "reply_bytes_total": 2735,
+      "strings_matched": 1,
+      "reference_sites": 7
+     }
+    },
+    "find_by_address": {
+     "arg": "0x488c0",
+     "answer": "0x488c0",
+     "answer_count": null,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 17.89,
+      "cpu": 8.56,
+      "rss": 467728,
+      "processes": 1,
+      "setup_s": 18.323725381982513,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.067
+      ],
+      "call_s": 0.067,
+      "reply_bytes": [
+       693
+      ],
+      "reply_bytes_total": 693
+     }
+    },
+    "xrefs_to": {
+     "arg": "0x350c0",
+     "answer": [
+      "0x5f198",
+      "0x6307c",
+      "0x6ada8"
+     ],
+     "answer_count": 3,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 34.1,
+      "cpu": 16.15,
+      "rss": 436280,
+      "processes": 1,
+      "setup_s": 34.46962288499344,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.0573
+      ],
+      "call_s": 0.0573,
+      "reply_bytes": [
+       767
+      ],
+      "reply_bytes_total": 767
+     }
+    },
+    "callers": {
+     "arg": "0x350c0",
+     "answer": [],
+     "answer_count": 0,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 26.57,
+      "cpu": 12.59,
+      "rss": 466248,
+      "processes": 1,
+      "setup_s": 26.966687636915594,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.0896
+      ],
+      "call_s": 0.0896,
+      "reply_bytes": [
+       501
+      ],
+      "reply_bytes_total": 501
+     }
+    }
+   },
+   "list_functions": {
+    "count": 1045,
+    "head": [
+     [
+      "0xa000",
+      "_DT_INIT"
+     ],
+     [
+      "0xa020",
+      "FUN_0010a020"
+     ],
+     [
+      "0xad60",
+      "<EXTERNAL>::free"
+     ],
+     [
+      "0xad70",
+      "<EXTERNAL>::fnmatch"
+     ],
+     [
+      "0xad80",
+      "<EXTERNAL>::__cxa_finalize"
+     ]
+    ],
+    "cost": {
+     "wall": 24.79,
+     "cpu": 11.52,
+     "rss": 464040,
+     "processes": 1,
+     "setup_s": 24.19171124009881,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.333
+     ],
+     "call_s": 0.333,
+     "reply_bytes": [
+      142112
+     ],
+     "reply_bytes_total": 142112
+    }
+   },
+   "elapsed_s": 1267.2
+  }
+ }
+}

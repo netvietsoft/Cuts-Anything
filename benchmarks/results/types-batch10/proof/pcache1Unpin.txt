@@ -1,0 +1,191 @@
+// before (--no-types)
+// assumes: sysv_amd64 at 1 call with inferred arguments; saves of rbp not shown
+uint64_t pcache1Unpin(uint64_t rdi, uint64_t rsi, uint64_t rdx) {
+    uint64_t v1;
+    *(uint64_t*)(rsp - 0x30) = rdi;
+    *(uint64_t*)(rsp - 0x38) = rsi;
+    *(uint32_t*)(rsp - 0x3c) = (uint32_t)rdx;
+    *(uint64_t*)(rsp - 0x28) = *(uint64_t*)(rsp - 0x30);
+    *(uint64_t*)(rsp - 0x20) = *(uint64_t*)(rsp - 0x38);
+    *(uint64_t*)(rsp - 0x18) = *(uint64_t*)(*(uint64_t*)(rsp - 0x28));
+    if (*(uint32_t*)(rsp - 0x3c) != 0) {
+        v1 = rdx;
+        return pcache1RemoveFromHash(*(uint64_t*)(rsp - 0x20), 1, v1);
+    }
+    uint32_t v2 = *(uint32_t*)(*(uint64_t*)(rsp - 0x18) + 8);
+    v1 = (uint64_t)v2;
+    if (v2 < *(uint32_t*)(*(uint64_t*)(rsp - 0x18) + 0x14)) {
+        return pcache1RemoveFromHash(*(uint64_t*)(rsp - 0x20), 1, v1);
+    }
+    *(uint64_t*)(rsp - 0x10) = *(uint64_t*)(rsp - 0x18) + 0x40;
+    *(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x30) = *(uint64_t*)(rsp - 0x18) + 0x18;
+    *(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x28) = *(uint64_t*)(*(uint64_t*)(rsp - 0x10));
+    *(uint64_t*)(*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x28) + 0x30) = *(uint64_t*)(rsp - 0x20);
+    *(uint64_t*)(*(uint64_t*)(rsp - 0x10)) = *(uint64_t*)(rsp - 0x20);
+    uint64_t v3 = *(uint64_t*)(rsp - 0x28);
+    *(uint32_t*)(v3 + 0x34) = (uint32_t)((uint64_t)*(uint32_t*)(*(uint64_t*)(rsp - 0x28) + 0x34) + 1);
+    return v3;
+}
+
+// after
+// assumes: sysv_amd64 at 1 call with inferred arguments; saves of rbp not shown
+void pcache1Unpin(sqlite3_pcache *p, sqlite3_pcache_page *pPg, int reuseUnlikely) {
+    uint64_t v1;
+    p = p;
+    pPg = pPg;
+    reuseUnlikely = (uint32_t)reuseUnlikely;
+    pCache = p;
+    pPage = pPg;
+    pGroup = pCache->pGroup;
+    if (reuseUnlikely != 0) {
+        v1 = reuseUnlikely;
+        return pcache1RemoveFromHash(pPage, 1, v1);
+    }
+    uint32_t v2 = pGroup->nMaxPage;
+    v1 = (uint64_t)v2;
+    if (v2 < pGroup->nPurgeable) {
+        return pcache1RemoveFromHash(pPage, 1, v1);
+    }
+    ppFirst = pGroup + 0x40;
+    pPage->pLruPrev = pGroup + 0x18;
+    pPage->pLruNext = *ppFirst;
+    pPage->pLruNext->pLruPrev = pPage;
+    *ppFirst = pPage;
+    uint64_t v3 = pCache;
+    *(uint32_t*)(v3 + 0x34) = (uint32_t)((uint64_t)pCache->nRecyclable + 1);
+    return v3;
+}
+
+// types: {
+ "abi": "sysv-x86_64",
+ "applied": true,
+ "note": "Types were applied at read time: field names, parameter and local names and prototypes come from types and signatures a user or an agent declared or from a debug file the caller loaded (each listed with its source); zword did not infer them. Only exact matches are rewritten. Pass types false for the text without types.",
+ "revision": 1,
+ "signature": {
+  "decl": "void pcache1Unpin(sqlite3_pcache *p, sqlite3_pcache_page *pPg, int reuseUnlikely)",
+  "source": "debug_info"
+ },
+ "substitution_count": 31,
+ "substitutions": [
+  {
+   "kind": "signature",
+   "shown": "void pcache1Unpin(sqlite3_pcache *p, sqlite3_pcache_page *pPg, int reuseUnlikely)",
+   "was": "uint64_t pcache1Unpin(uint64_t rdi, uint64_t rsi, uint64_t rdx)"
+  },
+  {
+   "kind": "local",
+   "shown": "p",
+   "was": "*(uint64_t*)(rsp - 0x30)"
+  },
+  {
+   "kind": "parameter",
+   "shown": "p",
+   "was": "rdi"
+  },
+  {
+   "kind": "local",
+   "shown": "pPg",
+   "was": "*(uint64_t*)(rsp - 0x38)"
+  },
+  {
+   "kind": "parameter",
+   "shown": "pPg",
+   "was": "rsi"
+  },
+  {
+   "kind": "local",
+   "shown": "reuseUnlikely",
+   "was": "*(uint32_t*)(rsp - 0x3c)"
+  },
+  {
+   "kind": "parameter",
+   "shown": "reuseUnlikely",
+   "was": "rdx"
+  },
+  {
+   "kind": "local",
+   "shown": "pCache",
+   "was": "*(uint64_t*)(rsp - 0x28)"
+  },
+  {
+   "kind": "local",
+   "shown": "pPage",
+   "was": "*(uint64_t*)(rsp - 0x20)"
+  },
+  {
+   "kind": "local",
+   "shown": "pGroup",
+   "was": "*(uint64_t*)(rsp - 0x18)"
+  },
+  {
+   "kind": "field",
+   "shown": "pCache->pGroup",
+   "was": "*(uint64_t*)(*(uint64_t*)(rsp - 0x28))"
+  },
+  {
+   "kind": "field",
+   "shown": "pGroup->nMaxPage",
+   "was": "*(uint32_t*)(*(uint64_t*)(rsp - 0x18) + 8)"
+  },
+  {
+   "kind": "field",
+   "shown": "pGroup->nPurgeable",
+   "was": "*(uint32_t*)(*(uint64_t*)(rsp - 0x18) + 0x14)"
+  },
+  {
+   "kind": "local",
+   "shown": "ppFirst",
+   "was": "*(uint64_t*)(rsp - 0x10)"
+  },
+  {
+   "kind": "field",
+   "shown": "pPage->pLruPrev",
+   "was": "*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x30)"
+  },
+  {
+   "kind": "field",
+   "shown": "pPage->pLruNext",
+   "was": "*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x28)"
+  },
+  {
+   "kind": "field",
+   "shown": "*ppFirst",
+   "was": "*(uint64_t*)(*(uint64_t*)(rsp - 0x10))"
+  },
+  {
+   "kind": "field",
+   "shown": "pPage->pLruNext->pLruPrev",
+   "was": "*(uint64_t*)(*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x28) + 0x30)"
+  },
+  {
+   "kind": "field",
+   "shown": "pCache->nRecyclable",
+   "was": "*(uint32_t*)(*(uint64_t*)(rsp - 0x28) + 0x34)"
+  }
+ ],
+ "types_used": [
+  {
+   "name": "typedef PCache1",
+   "source": "debug_info"
+  },
+  {
+   "name": "typedef PGroup",
+   "source": "debug_info"
+  },
+  {
+   "name": "typedef PgHdr1",
+   "source": "debug_info"
+  },
+  {
+   "name": "typedef sqlite3_pcache",
+   "source": "debug_info"
+  },
+  {
+   "name": "typedef sqlite3_pcache_page",
+   "source": "debug_info"
+  }
+ ],
+ "variable_sources": [
+  "debug_info"
+ ]
+}

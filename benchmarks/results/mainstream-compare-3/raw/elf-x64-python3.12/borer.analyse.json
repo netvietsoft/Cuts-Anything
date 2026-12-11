@@ -1,0 +1,85 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "elf-x64-python3.12",
+ "phase": "analyse",
+ "cpu": "26",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795621444.9367898,
+ "load_average_1m": 10.2138671875,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 0.0,
+   "result": {
+    "status": "supported",
+    "detail": "PE/ELF/Mach-O x86-64 and AArch64"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 245.149,
+   "result": {
+    "wall": 81.44,
+    "cpu": 81.52,
+    "rss": 287172,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "functions": 11882,
+    "disk": 37494554,
+    "status": "complete",
+    "decompiled": 11882,
+    "decompile_panics": 2,
+    "processes": 1,
+    "route": "borer index <path>",
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 81.44,
+      "cpu": 80.67,
+      "rss": 287172,
+      "ok": true
+     }
+    ],
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 81.13,
+      "cpu": 81.52,
+      "rss": 288292,
+      "status": "complete"
+     },
+     {
+      "wall": 82.52,
+      "cpu": 82.42,
+      "rss": 286912,
+      "status": "complete"
+     },
+     {
+      "wall": 81.44,
+      "cpu": 80.67,
+      "rss": 287172,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 0.002,
+   "result": {
+    "status": "same_as_analyse",
+    "note": "this tool's analysis decompiles every function; see analyse",
+    "texts_seen": 0,
+    "texts_with_pseudocode": 0
+   }
+  }
+ },
+ "finished": 1795621690.0893135,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 245.2,
+ "unit_limit_s": 14400.0
+}

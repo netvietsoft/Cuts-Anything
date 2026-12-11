@@ -1,0 +1,472 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "elf-x64-tar",
+ "cpu": "30",
+ "repeat": 3,
+ "started": "2026-11-20T19:06:39",
+ "load_avg_start": [
+  21.20947265625,
+  17.87646484375,
+  14.1533203125
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "ELF AMD64"
+ },
+ "analyse": {
+  "wall": 341.45,
+  "cpu": 94.44,
+  "rss": 315580,
+  "wall_outer": 347.8671765399631,
+  "runs": [
+   {
+    "wall": 425.37,
+    "wall_outer": 432.8377761419397,
+    "cpu": 120.54,
+    "rss": 305292,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 341.45,
+    "wall_outer": 347.8671765399631,
+    "cpu": 94.44,
+    "rss": 315580,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 298.07,
+    "wall_outer": 304.2984272369649,
+    "cpu": 84.03,
+    "rss": 317052,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 16.2233,
+    "cpu": 3.787
+   },
+   "load": {
+    "wall": 0.7132,
+    "cpu": 0.173
+   },
+   "cfgfast": {
+    "wall": 271.2146,
+    "cpu": 76.1472
+   },
+   "pickle": {
+    "wall": 8.5599,
+    "cpu": 2.2168
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/elf-x64-tar",
+   "/out/state/elf-x64-tar"
+  ],
+  "functions": 791,
+  "functions_total": 3580,
+  "kinds": {
+   "code": 791,
+   "alignment": 2359,
+   "plt": 214,
+   "simprocedure": 216
+  },
+  "xrefs": 6186,
+  "arch": "AMD64",
+  "loader": "ELF",
+  "disk": 11476313,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "analyse_light": {
+  "wall": 79.2,
+  "cpu": 22.57,
+  "rss": 279972,
+  "wall_outer": 81.04145772091579,
+  "runs": [
+   {
+    "wall": 77.89,
+    "wall_outer": 79.2723851079354,
+    "cpu": 22.57,
+    "rss": 279636,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 79.2,
+    "wall_outer": 81.04145772091579,
+    "cpu": 21.59,
+    "rss": 280644,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 86.64,
+    "wall_outer": 88.00122994789854,
+    "cpu": 26.21,
+    "rss": 279972,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 6.6259,
+    "cpu": 1.6914
+   },
+   "load": {
+    "wall": 0.5631,
+    "cpu": 0.1854
+   },
+   "cfgfast_light": {
+    "wall": 74.2904,
+    "cpu": 22.7051
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/elf-x64-tar",
+   "/tmp/none",
+   "--light"
+  ],
+  "functions": 791,
+  "kinds": {
+   "code": 791,
+   "alignment": 2359,
+   "plt": 214,
+   "simprocedure": 216
+  },
+  "disk": 0,
+  "persisted": false,
+  "decompiled": false,
+  "status": "complete",
+  "config": "CFGFast() defaults"
+ },
+ "list_functions": {
+  "count": 1005,
+  "head": [
+   [
+    "0x40a000",
+    "sub_40a000"
+   ],
+   [
+    "0x40a020",
+    "sub_40a020"
+   ],
+   [
+    "0x40a030",
+    "sub_40a030"
+   ],
+   [
+    "0x40a040",
+    "sub_40a040"
+   ],
+   [
+    "0x40a050",
+    "sub_40a050"
+   ],
+   [
+    "0x40a060",
+    "sub_40a060"
+   ],
+   [
+    "0x40a070",
+    "sub_40a070"
+   ],
+   [
+    "0x40a080",
+    "sub_40a080"
+   ],
+   [
+    "0x40a090",
+    "sub_40a090"
+   ],
+   [
+    "0x40a0a0",
+    "sub_40a0a0"
+   ]
+  ],
+  "cost": {
+   "wall": 12.87,
+   "cpu": 3.39,
+   "rss": 249732,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "target": "0x4144a0",
+ "first_answer": {
+  "wall": 270.13,
+  "cpu": 71.62,
+  "rss": 317164,
+  "wall_outer": 275.0835402510129,
+  "runs": [
+   {
+    "wall": 250.8,
+    "wall_outer": 255.6639075980056,
+    "cpu": 71.62,
+    "rss": 317236,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 270.13,
+    "wall_outer": 275.0835402510129,
+    "cpu": 76.23,
+    "rss": 312296,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 287.5,
+    "wall_outer": 293.64008567202836,
+    "cpu": 68.24,
+    "rss": 317164,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 4.8323,
+    "cpu": 1.1377
+   },
+   "load": {
+    "wall": 0.5403,
+    "cpu": 0.1107
+   },
+   "cfgfast": {
+    "wall": 281.5824,
+    "cpu": 65.414
+   },
+   "decompile": {
+    "wall": 1.2172,
+    "cpu": 0.2811
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/elf-x64-tar",
+   "0x4144a0"
+  ],
+  "status": "complete",
+  "persisted": false,
+  "text_lines": 56,
+  "text_head": "typedef struct st_4144a0_1 {\n    char padding_0[416];\n    struct st_4144a0_0 *field_1a0;\n} st_4144a0_1;\n\ntypedef struct st_4144a0_0 {\n    char padding_0[416];\n    struct st_4144a0_0 *field_1a0;\n    char padding_1a8[8];\n    int field_1b0;\n} st_4144a0_0;\n\nunsigned int sub_4144a0(st_4144a0_1 *a0)\n{\n    char v2;  // al\n    unsigned long v3;  // rdx\n    st_4144a0_0 *v4;  // rdi\n    st_4144a0_0 *v5;  // rax\n    char v0;  // [bp-0x19]\n\n    v2 = errno == 24;\n    *(char *)&v3 = a0 != NULL;\n    if (!(a0 != NULL & v2))\n    {\n        return _INSERT(v3, 0, a0 != NULL & v2);\n    }\n    else if (a0->field_1a0)\n    {\n        v4 = a0->field_1a0->field_1a0;\n        if (!a0->field_1a0->field_1a0)\n            return 0;\n        while (1)\n        {\n            v5 = v4->field_1a0;\n            if (v4->field_1b0 > 0)\n            {\n                if (!v5 || v5->field_1b0 <= 0)\n                    break;\n            }\n            else\n            {\n                if (!v5)\n                    return 0;\n            }\n            v4 = v5;\n        }\n        v0 = a0 != NULL & v2;\n        sub_43ae60();\n        return v0;\n    }\n    else\n    {\n        return 0;\n    }\n}\n"
+ },
+ "warm_read": {
+  "wall": 10.91,
+  "cpu": 2.61,
+  "rss": 253612,
+  "wall_outer": 11.045524673070759,
+  "runs": [
+   {
+    "wall": 10.91,
+    "wall_outer": 11.045524673070759,
+    "cpu": 2.61,
+    "rss": 253688,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 10.67,
+    "wall_outer": 10.72864002699498,
+    "cpu": 2.5300000000000002,
+    "rss": 253612,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 12.57,
+    "wall_outer": 13.312568443943746,
+    "cpu": 2.62,
+    "rss": 253576,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 5.8837,
+    "cpu": 1.2047
+   },
+   "unpickle": {
+    "wall": 3.1551,
+    "cpu": 0.6165
+   },
+   "decompile": {
+    "wall": 1.3865,
+    "cpu": 0.2671
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/elf-x64-tar",
+   "0x4144a0",
+   "/out/state/elf-x64-tar"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 1.157766,
+   "repeat_median": 6.5000000000000004e-06,
+   "requests": 5,
+   "session_cpu": 2.78,
+   "session_rss": 253580,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 11476313,
+  "text_lines": 56,
+  "text_head": "typedef struct st_4144a0_1 {\n    char padding_0[416];\n    struct st_4144a0_0 *field_1a0;\n} st_4144a0_1;\n\ntypedef struct st_4144a0_0 {\n    char padding_0[416];\n    struct st_4144a0_0 *field_1a0;\n    char padding_1a8[8];\n    int field_1b0;\n} st_4144a0_0;\n\nunsigned int sub_4144a0(st_4144a0_1 *a0)\n{\n    char v2;  // al\n    unsigned long v3;  // rdx\n    st_4144a0_0 *v4;  // rdi\n    st_4144a0_0 *v5;  // rax\n    char v0;  // [bp-0x19]\n\n    v2 = errno == 24;\n    *(char *)&v3 = a0 != NULL;\n    if (!(a0 != NULL & v2))\n    {\n        return _INSERT(v3, 0, a0 != NULL & v2);\n    }\n    else if (a0->field_1a0)\n    {\n        v4 = a0->field_1a0->field_1a0;\n        if (!a0->field_1a0->field_1a0)\n            return 0;\n        while (1)\n        {\n            v5 = v4->field_1a0;\n            if (v4->field_1b0 > 0)\n            {\n                if (!v5 || v5->field_1b0 <= 0)\n                    break;\n            }\n            else\n            {\n                if (!v5)\n                    return 0;\n            }\n            v4 = v5;\n        }\n        v0 = a0 != NULL & v2;\n        sub_43ae60();\n        return v0;\n    }\n    else\n    {\n        return 0;\n    }\n}\n"
+ },
+ "tasks": {
+  "find_by_name": {
+   "args": [
+    "rpmatch"
+   ],
+   "answer": [
+    "0x40b480",
+    "0x5003c0"
+   ],
+   "calls_needed": 1,
+   "count": 2,
+   "wall": 10.96,
+   "cpu": 2.81,
+   "rss": 249728,
+   "client_wall": 11.025
+  },
+  "find_by_string": {
+   "args": [
+    "Usage"
+   ],
+   "answer": [
+    "0x444670"
+   ],
+   "calls_needed": 1,
+   "count": 1,
+   "wall": 11.39,
+   "cpu": 3.88,
+   "rss": 249628,
+   "client_wall": 12.076
+  },
+  "find_by_address": {
+   "args": [
+    "0x4144a4"
+   ],
+   "answer": [
+    "0x4144a0",
+    "sub_4144a0"
+   ],
+   "calls_needed": 1,
+   "count": null,
+   "wall": 17.46,
+   "cpu": 3.98,
+   "rss": 249704,
+   "client_wall": 17.528
+  },
+  "xrefs_to": {
+   "args": [
+    "0x4144a0"
+   ],
+   "answer": [
+    "0x419d34",
+    "0x419d7a",
+    "0x41ca98",
+    "0x429159"
+   ],
+   "calls_needed": 1,
+   "count": 4,
+   "wall": 18.35,
+   "cpu": 4.29,
+   "rss": 249576,
+   "client_wall": 19.266
+  },
+  "callers": {
+   "args": [
+    "0x4144a0"
+   ],
+   "answer": [
+    "0x41449b",
+    "0x4144ce",
+    "0x4144eb",
+    "0x414522",
+    "0x419cf0",
+    "0x41aa40",
+    "0x428a00"
+   ],
+   "calls_needed": 1,
+   "count": 7,
+   "wall": 18.79,
+   "cpu": 4.33,
+   "rss": 249692,
+   "client_wall": 19.612
+  }
+ },
+ "sweep": {
+  "wall": 1258.6,
+  "cpu": 308.01,
+  "rss": 640228,
+  "wall_outer": 1282.6060806920286,
+  "runs": [
+   {
+    "wall": 1258.6,
+    "wall_outer": 1282.6060806920286,
+    "cpu": 308.01,
+    "rss": 640228,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 3.9518,
+    "cpu": 1.1229
+   },
+   "unpickle": {
+    "wall": 2.4462,
+    "cpu": 0.6007
+   }
+  },
+  "command": [
+   "angr_driver",
+   "sweep",
+   "/corpus/elf-x64-tar",
+   "/out/state/elf-x64-tar",
+   "300.0",
+   "60.0"
+  ],
+  "functions": 791,
+  "counts": {
+   "complete": 552,
+   "failed": 0,
+   "timeout": 0,
+   "not_reached": 239
+  },
+  "decompiled": 552,
+  "error_kinds": {},
+  "budget_s": 300.0,
+  "func_timeout_s": 60.0,
+  "budget_hit": true,
+  "sweep_wall": 1255.502,
+  "disk": 12642888,
+  "status": "partial"
+ },
+ "load_avg_end": [
+  32.39501953125,
+  26.6279296875,
+  25.5009765625
+ ]
+}

@@ -1,0 +1,472 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795638023.7783716,
+ "load_average_1m": 2.1640625,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 2.284,
+   "result": {
+    "wall": 0.76,
+    "cpu": 0.72,
+    "rss": 110296,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.77,
+      "cpu": 0.7200000000000001,
+      "rss": 110296,
+      "ok": true
+     }
+    ],
+    "route": "borer decompile <path> <addr> full (empty state)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.72,
+      "cpu": 0.6799999999999999,
+      "rss": 111520,
+      "status": null
+     },
+     {
+      "wall": 0.76,
+      "cpu": 0.72,
+      "rss": 110008,
+      "status": null
+     },
+     {
+      "wall": 0.77,
+      "cpu": 0.7200000000000001,
+      "rss": 110296,
+      "status": null
+     }
+    ],
+    "text_lines": 64,
+    "text_bytes": 1900,
+    "text_head": "[redacted: third-party code listing, 44 lines, 1500 bytes, sha256 8352088cd899c45a9e3e60d5113cd7e91f2749d1c1ff0c0c4b6d7f69b0da9e1b; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 4.77,
+   "result": {
+    "wall": 0.73,
+    "cpu": 0.6900000000000001,
+    "rss": 111912,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.73,
+      "cpu": 0.7000000000000001,
+      "rss": 111912,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0007059909985400736,
+     "cpu": 0.000484900399999999,
+     "rss": 124468,
+     "repeats": 5
+    },
+    "route": "borer decompile on the indexed state",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.72,
+      "cpu": 0.68,
+      "rss": 111452,
+      "status": null
+     },
+     {
+      "wall": 0.73,
+      "cpu": 0.6900000000000001,
+      "rss": 112464,
+      "status": null
+     },
+     {
+      "wall": 0.73,
+      "cpu": 0.7000000000000001,
+      "rss": 111912,
+      "status": null
+     }
+    ],
+    "text_lines": 64,
+    "text_bytes": 1900,
+    "text_head": "[redacted: third-party code listing, 44 lines, 1500 bytes, sha256 8352088cd899c45a9e3e60d5113cd7e91f2749d1c1ff0c0c4b6d7f69b0da9e1b; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 3.629,
+   "result": {
+    "answer": [
+     "0xb0a68"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xb0a68"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.55,
+     "cpu": 0.53,
+     "rss": 108172,
+     "wall_driver": 1.2100047749991063,
+     "cold": {
+      "wall": 0.55,
+      "cpu": 0.53,
+      "rss": 107888
+     }
+    },
+    "agent": {
+     "bytes_median": 175,
+     "bytes_reps": [
+      175,
+      175,
+      175
+     ],
+     "tokens_approx": 44,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer functions /corpus/macho-arm64-BootabilityBrain i2d_RSA_OAEP_PARAMS",
+       "bytes": 175,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.55,
+     "cpu": 0.53,
+     "rss": 108276,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.54,
+      "cpu": 0.51,
+      "rss": 109516
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 28.093,
+   "result": {
+    "answer": [
+     "0x15bc3c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15bc3c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.56,
+     "cpu": 0.53,
+     "rss": 107676,
+     "wall_driver": 1.1599447509943275,
+     "cold": {
+      "wall": 0.55,
+      "cpu": 0.52,
+      "rss": 107868
+     }
+    },
+    "agent": {
+     "bytes_median": 208,
+     "bytes_reps": [
+      208,
+      208,
+      208
+     ],
+     "tokens_approx": 52,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer findstr /corpus/macho-arm64-BootabilityBrain DeserializeVerifyPolicy",
+       "bytes": 208,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.56,
+     "cpu": 0.53,
+     "rss": 107676,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.56,
+      "cpu": 0.54,
+      "rss": 107972
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 3.396,
+   "result": {
+    "answer": "0x10a2bc",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10a2bc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.55,
+     "cpu": 0.52,
+     "rss": 106780,
+     "wall_driver": 1.1305411450011889,
+     "cold": {
+      "wall": 0.55,
+      "cpu": 0.52,
+      "rss": 107432
+     }
+    },
+    "agent": {
+     "bytes_median": 142,
+     "bytes_reps": [
+      142,
+      142,
+      142
+     ],
+     "tokens_approx": 36,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer addr /corpus/macho-arm64-BootabilityBrain 0x10a2c0",
+       "bytes": 142,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.55,
+     "cpu": 0.52,
+     "rss": 108236,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.57,
+      "cpu": 0.54,
+      "rss": 107308
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 2.227,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 64,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.72,
+     "cpu": 0.6900000000000001,
+     "rss": 111264,
+     "wall_driver": 0.7316737979999743
+    },
+    "agent": {
+     "bytes_median": 2410,
+     "bytes_reps": [
+      2410,
+      2410,
+      2410
+     ],
+     "tokens_approx": 602,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer decompile /corpus/macho-arm64-BootabilityBrain 0x10a2bc full 0 1000000",
+       "bytes": 2410,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.76,
+     "cpu": 0.7100000000000001,
+     "rss": 113884,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 3.645,
+   "result": {
+    "answer": [
+     "0x24a8b8",
+     "0x24a930"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x24a8b8",
+     "0x24a930"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.6,
+     "cpu": 0.56,
+     "rss": 107824,
+     "wall_driver": 1.2115856510063168,
+     "cold": {
+      "wall": 0.58,
+      "cpu": 0.55,
+      "rss": 107840
+     }
+    },
+    "agent": {
+     "bytes_median": 294,
+     "bytes_reps": [
+      294,
+      294,
+      294
+     ],
+     "tokens_approx": 74,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer xrefs /corpus/macho-arm64-BootabilityBrain 0x10a2bc",
+       "bytes": 294,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.6,
+     "cpu": 0.56,
+     "rss": 108120,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.58,
+      "cpu": 0.55,
+      "rss": 108532
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 3.61,
+   "result": {
+    "answer": [
+     "0x24a864"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x24a864"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.59,
+     "cpu": 0.56,
+     "rss": 107268,
+     "wall_driver": 1.2048072939942358,
+     "cold": {
+      "wall": 0.58,
+      "cpu": 0.55,
+      "rss": 106940
+     }
+    },
+    "agent": {
+     "bytes_median": 544,
+     "bytes_reps": [
+      544,
+      544,
+      544
+     ],
+     "tokens_approx": 136,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer callgraph /corpus/macho-arm64-BootabilityBrain 0x10a2bc callers",
+       "bytes": 544,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.61,
+     "cpu": 0.5800000000000001,
+     "rss": 107224,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.57,
+      "cpu": 0.54,
+      "rss": 107652
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 24.42,
+   "result": {
+    "count": 13352,
+    "distinct_addresses": 13352,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795638099.856769,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 76.2,
+ "unit_limit_s": 10800.0
+}

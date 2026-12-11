@@ -1,0 +1,132 @@
+statuses: {"Complete": 7855, "Partial": 1344}
+
+## partial functions carrying each diagnostic
+   1108  source IR coverage is partial
+    247  N unknown values are read
+     38  block continuation is unresolved
+     27  instruction is not modeled; its results are unknown
+      9  indirect jump may continue outside its inferred destinations
+      5  an edge leaves the recovered blocks
+
+## partial functions whose only diagnostic is this one
+   1050  source IR coverage is partial
+    165  N unknown values are read
+     31  block continuation is unresolved
+      6  instruction is not modeled; its results are unknown
+      5  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+     53  cvtdq2ps
+     14  movntdq
+     12  cvttps2dq
+      5  vmovdqu
+      4  vzeroupper
+      2  vpermd
+      2  vpermq
+      1  pcmpeqq
+      1  vinsertf128
+      1  vmovq
+      1  vpcmpeqq
+      1  vpmovmskb
+      1  vpunpcklqdq
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+     19  cvtdq2ps
+     12  cvttps2dq
+      4  movntdq
+      3  vzeroupper
+      2  vmovdqu
+      1  pcmpeqq
+      1  vinsertf128
+      1  vmovq
+      1  vpcmpeqq
+      1  vpermd
+      1  vpermq
+      1  vpmovmskb
+      1  vpunpcklqdq
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+      4  movntdq
+
+## lifter reasons of unmodeled instructions
+     99  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+    500  Windows exception continuation entry state is unmodeled
+    485  Windows language handler provenance: 0x1800a808c is named by the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4, slot 0x1801eac58 (observed metadata; its code is in that module and is not examined)
+    289  Windows FH4 metadata: FH4 separated IP-to-state maps are unsupported
+    200  Windows language handler provenance: 0x1800db874 is a cookie wrapper, by its code, in front of the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4, slot 0x1801eac58 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1800a7670, which ends the process on every path, assuming the named system imports it calls behave as documented
+     89  Windows FH4 metadata: FH4 catch has no verified protected state interval
+     88  Windows language handler provenance: 0x1800a8098 is named by the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x1801eac60 (observed metadata; its code is in that module and is not examined)
+     54  Windows FH4 metadata: FH4 catch has no explicit continuation address
+     11  callee writes: 0x180150ca4 flags
+     10  callee preserves: 0x180153b50 rcx r8 r9
+     10  callee writes: 0x180002854 flags; 0x1800066d8 rcx r8 rdx flags r9
+     10  callee writes: 0x180153b50 rdx flags
+      9  callee writes: 0x1800809c0 flags
+      8  callee writes: 0x18007c11c flags; 0x1800809c0 flags
+      7  callee preserves: 0x180002854 rcx rdx r8 r9 r10; 0x1800066d8 r10
+      7  callee preserves: 0x1800533e0 rcx rdx r8 r9
+      7  callee preserves: 0x1800837dc rdx
+      7  callee preserves: 0x180153c3c rcx r8 r9
+      7  callee writes: 0x1800533e0 flags
+      7  callee writes: 0x180059d80 rcx rdx r8 flags r9
+      7  callee writes: 0x18007c11c flags; 0x1800809c0 flags; 0x18008e094 flags; 0x180153b50 rdx flags
+      7  callee writes: 0x1800837dc rcx r8 flags r9
+      7  callee writes: 0x180153c3c rdx flags
+      7  callee writes: 0x180158030 flags
+      6  callee preserves: 0x1800375fc rcx rdx r8 r9; 0x180039fd4 rcx rdx r8 r9; 0x18003c530 rcx rdx r8 r9; 0x18003c6e0 rcx rdx r8 r9; 0x18003c6f0 rcx rdx r8 r9
+      6  callee preserves: 0x18009fec4 rdx r8 r9 r10
+      6  callee preserves: 0x18014b690 rcx rdx r8 r9 r10
+      6  callee preserves: 0x180150ca4 rcx rdx r8 r9 r10 r11
+      6  callee writes: 0x180029134 rcx rdx r9 r8 flags
+      6  callee writes: 0x1800375fc flags; 0x180039fd4 flags; 0x18003c530 flags; 0x18003c6f0 flags
+      6  callee writes: 0x18019e624 flags
+
+## continuation diagnostics by mnemonic
+     39  block continuation is unresolved: jmp
+      9  an edge leaves the recovered blocks: jmp
+      5  an edge leaves the recovered blocks: <none>
+
+## used unknown values: variable after the cause's mnemonic
+    169  r8 after call
+     69  r9 after call
+     64  rdx after call
+     53  r11 after call
+     36  r10 after call
+     28  rcx after call
+     22  xmm0 after cvtdq2ps
+     16  xmm1 after cvtdq2ps
+     13  xmm2 after cvtdq2ps
+     10  xmm4 after call
+     10  xmm5 after call
+      5  xmm2 after call
+      4  mxcsr_status after call
+      4  xmm1 after call
+      2  xmm3 after call
+      1  rax after vpmovmskb
+      1  rax after xgetbv
+      1  rdx after xgetbv
+      1  xmm0 after pcmpeqq
+      1  xmm3 after cvtdq2ps
+      1  xmm4 after cvtdq2ps
+
+## functions whose only diagnostic is unknown reads, by unknown
+     78  r8 after call  e.g. 0x180012c5c 0x18001c250 0x18001c8e0 0x18001e4d0
+     37  r11 after call  e.g. 0x18001da98 0x1800341a0 0x18003b294 0x18004fc00
+     32  r9 after call  e.g. 0x180012c5c 0x180017880 0x18001788c 0x18002f7f0
+     24  r10 after call  e.g. 0x180012c5c 0x180017880 0x18001788c 0x18003b294
+     22  rdx after call  e.g. 0x180006760 0x180029200 0x180031424 0x180031448
+     16  rcx after call  e.g. 0x180006760 0x180020ae0 0x180029200 0x18004f4c0
+      5  xmm2 after call  e.g. 0x18012f510 0x18012f6b0 0x18012f790 0x18012f930
+      2  xmm3 after call  e.g. 0x180105fd0 0x1801060b0
+
+## examples
+N unknown values are read: 0x180002870 0x180004c90 0x180005610 0x180006760 0x180012c5c 0x180013080
+an edge leaves the recovered blocks: 0x180003600 0x1800b43f0 0x180146fe0 0x180147ac0 0x18018fcc0
+block continuation is unresolved: 0x1800134b8 0x1800249d0 0x18003beaa 0x18003bf40 0x18005e900 0x18005eaa0
+indirect jump may continue outside its inferred destinations: 0x180013080 0x180017a40 0x180026980 0x18002c2d0 0x18003bd70 0x18003bd91
+instruction is not modeled; its results are unknown: 0x1800441d0 0x1800901a0 0x18009063c 0x1800950c0 0x1800a69a0 0x1800a6a80
+source IR coverage is partial: 0x180001974 0x180001b2c 0x180001ce4 0x180002020 0x180002340 0x180002870

@@ -1,0 +1,212 @@
+{
+ "tool": "radare2",
+ "base": "radare2",
+ "binary": "macho-arm64-gofmt",
+ "phase": "analyse",
+ "cpu": "28",
+ "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+ "started": 1795618846.106088,
+ "load_average_1m": 13.69921875,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 3.15,
+   "result": {
+    "status": "supported",
+    "detail": "mach0 arm/64 loaded; 3234 functions after aa (aaa finds more)",
+    "functions_aa": 3234,
+    "format": "mach0",
+    "arch": "arm",
+    "bits": 64,
+    "wall": 3.14,
+    "cpu": 3.98,
+    "rss": 112260
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 61.366,
+   "result": {
+    "wall": 8.21,
+    "cpu": 7.95,
+    "rss": 183400,
+    "runs": [
+     {
+      "wall": 7.73,
+      "cpu": 7.4799999999999995,
+      "rss": 183684
+     }
+    ],
+    "level": "aaa",
+    "decompiler": null,
+    "pipeline": {
+     "wall": 8.21,
+     "cpu": 7.95,
+     "rss": 183400,
+     "what": "aaa + Ps (project save)"
+    },
+    "persisted": true,
+    "disk": 18689789,
+    "functions": 3298,
+    "imports": 35,
+    "status": "partial",
+    "decompiled": false,
+    "levels": {
+     "aaa": {
+      "wall": 8.21,
+      "cpu": 7.95,
+      "rss": 183400,
+      "functions": 3298,
+      "disk": 18689789,
+      "row": true
+     },
+     "aa": {
+      "level": "aa",
+      "wall": 4.15,
+      "cpu": 4.29,
+      "rss": 126876,
+      "functions": 3234,
+      "disk": 10093070,
+      "status": "complete",
+      "what": "aa + Ps, no decompile"
+     },
+     "aaaa": {
+      "level": "aaaa",
+      "wall": 8.01,
+      "cpu": 7.77,
+      "rss": 183692,
+      "functions": 3298,
+      "disk": 18692500,
+      "status": "complete",
+      "what": "aaaa + Ps, no decompile"
+     }
+    },
+    "light": {
+     "level": "aa",
+     "wall": 4.15,
+     "cpu": 4.29,
+     "rss": 126876,
+     "functions": 3234,
+     "disk": 10093070,
+     "status": "complete",
+     "what": "aa + Ps, no decompile"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 8.21,
+      "cpu": 7.95,
+      "rss": 183364,
+      "status": "partial"
+     },
+     {
+      "wall": 8.42,
+      "cpu": 8.16,
+      "rss": 183400,
+      "status": "partial"
+     },
+     {
+      "wall": 7.73,
+      "cpu": 7.4799999999999995,
+      "rss": 183684,
+      "status": "partial"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 63.13,
+   "result": {
+    "wall": 51.550000000000004,
+    "cpu": 51.88999999999999,
+    "rss": 287380,
+    "runs": [
+     {
+      "wall": 51.550000000000004,
+      "cpu": 51.88999999999999,
+      "rss": 287380
+     }
+    ],
+    "level": "aaa",
+    "decompiler": "pdg",
+    "pipeline": {
+     "wall": 7.03,
+     "cpu": 7.8,
+     "rss": 183528,
+     "what": "aaa + Ps (project save)"
+    },
+    "persisted": true,
+    "disk": 18689789,
+    "decompile_all": {
+     "wall": 44.52,
+     "cpu": 44.089999999999996,
+     "rss": 287380,
+     "func_timeout_s": 60.0,
+     "budget_s": 900.0
+    },
+    "functions": 3298,
+    "imports": 35,
+    "counts": {
+     "decompiled": 3263,
+     "failed": 0,
+     "timeout": 0
+    },
+    "not_reached": 0,
+    "restarts": 0,
+    "timeouts": [],
+    "decompiled": true,
+    "status": "complete",
+    "levels": {
+     "aaa": {
+      "wall": 7.03,
+      "cpu": 7.8,
+      "rss": 183528,
+      "functions": 3298,
+      "disk": 18689789,
+      "row": true
+     },
+     "aa": {
+      "level": "aa",
+      "wall": 4.27,
+      "cpu": 4.13,
+      "rss": 126908,
+      "functions": 3234,
+      "disk": 10093070,
+      "status": "complete",
+      "what": "aa + Ps, no decompile"
+     },
+     "aaaa": {
+      "level": "aaaa",
+      "wall": 7.09,
+      "cpu": 7.82,
+      "rss": 183692,
+      "functions": 3298,
+      "disk": 18692500,
+      "status": "complete",
+      "what": "aaaa + Ps, no decompile"
+     }
+    },
+    "light": {
+     "level": "aa",
+     "wall": 4.27,
+     "cpu": 4.13,
+     "rss": 126908,
+     "functions": 3234,
+     "disk": 10093070,
+     "status": "complete",
+     "what": "aa + Ps, no decompile"
+    },
+    "texts_seen": 3263,
+    "texts_with_pseudocode": 3263
+   }
+  }
+ },
+ "finished": 1795618973.753731,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 127.7,
+ "unit_limit_s": 14400.0
+}

@@ -1,0 +1,515 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "ask",
+ "cpu": "20",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795624497.3026466,
+ "load_average_1m": 4.537109375,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 929.257,
+   "result": {
+    "wall": 314.56,
+    "wall_outer": 320.8822761449992,
+    "cpu": 311.76,
+    "rss": 814588,
+    "rss_sum": 1402680,
+    "init_s": 4.13103542799945,
+    "answer_s": 316.6299394259986,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 316.06,
+      "wall_outer": 323.1461441870051,
+      "init_s": 4.474332896992564,
+      "ready_s": null,
+      "answer_s": 318.55722373399476,
+      "cpu": 313.08,
+      "rss": 814588,
+      "rss_sum": 1607272,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x10a2bc",
+    "name": "_AMSupportRsaCreateDataFromPem",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 298.53,
+      "cpu": 295.47,
+      "rss": 984048,
+      "status": null
+     },
+     {
+      "wall": 314.56,
+      "cpu": 311.76,
+      "rss": 757768,
+      "status": null
+     },
+     {
+      "wall": 316.06,
+      "cpu": 313.08,
+      "rss": 814588,
+      "status": null
+     }
+    ],
+    "text_lines": 55,
+    "text_bytes": 1311,
+    "text_head": "[redacted: third-party code listing, 56 lines, 1311 bytes, sha256 1dec90e6c5c5e11ff2c1de2e4dce06ba3457e83f979ab55c264eaea602802a85; original in the private archive]",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 27.438,
+   "result": {
+    "wall": 9.2,
+    "wall_outer": 9.35299135898822,
+    "cpu": 7.8,
+    "rss": 454540,
+    "rss_sum": 466472,
+    "init_s": 4.283961855006055,
+    "answer_s": 0.4469122790032998,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 8.57,
+      "wall_outer": 9.35299135898822,
+      "init_s": 4.3381605409958865,
+      "ready_s": null,
+      "answer_s": 0.4469122790032998,
+      "cpu": 7.8,
+      "rss": 454540,
+      "rss_sum": 466472,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 3.0717641079972964,
+    "live": 0.2879521020076936,
+    "live_samples": [
+     0.2919,
+     0.2959,
+     0.284,
+     0.2841,
+     0.2762
+    ],
+    "function": "0x10a2bc",
+    "name": "_AMSupportRsaCreateDataFromPem",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 9.57,
+      "cpu": 8.040000000000001,
+      "rss": 453836,
+      "status": null
+     },
+     {
+      "wall": 9.2,
+      "cpu": 7.550000000000001,
+      "rss": 466352,
+      "status": null
+     },
+     {
+      "wall": 8.57,
+      "cpu": 7.8,
+      "rss": 454540,
+      "status": null
+     }
+    ],
+    "text_lines": 55,
+    "text_bytes": 1311,
+    "text_head": "[redacted: third-party code listing, 56 lines, 1311 bytes, sha256 1dec90e6c5c5e11ff2c1de2e4dce06ba3457e83f979ab55c264eaea602802a85; original in the private archive]",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 23.677,
+   "result": {
+    "answer": [
+     "0xb0a68"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xb0a68"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.88,
+     "cpu": 7.63,
+     "rss": 452200,
+     "wall_driver": 7.905767760006711
+    },
+    "agent": {
+     "bytes_median": 420,
+     "bytes_reps": [
+      420,
+      420,
+      420
+     ],
+     "tokens_approx": 105,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-BootabilityBrain --project /out/state/macho-arm64-BootabilityBrain/proj --ghidra-install-dir /",
+       "bytes": 3452,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.88,
+     "cpu": 7.63,
+     "rss": 445344,
+     "processes": 1,
+     "setup_s": 7.625575970989303,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.1653
+     ],
+     "call_s": 0.1653,
+     "reply_bytes": [
+      420
+     ],
+     "reply_bytes_total": 420,
+     "rows_returned": 1,
+     "names_returned": [
+      "_i2d_RSA_OAEP_PARAMS"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 27.64,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 3,
+    "repeats": 3,
+    "median": {
+     "wall": 9.06,
+     "cpu": 8.73,
+     "rss": 517748,
+     "wall_driver": 9.120460631995229
+    },
+    "agent": {
+     "bytes_median": 1473,
+     "bytes_reps": [
+      1473,
+      1473,
+      1473
+     ],
+     "tokens_approx": 368,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 3,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-BootabilityBrain --project /out/state/macho-arm64-BootabilityBrain/proj --ghidra-install-dir /",
+       "bytes": 4505,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 8.9,
+     "cpu": 8.6,
+     "rss": 517748,
+     "processes": 1,
+     "setup_s": 7.425996104007936,
+     "mcp_calls": 3,
+     "setup_calls": 2,
+     "call_latencies": [
+      1.2874,
+      0.0468,
+      0.0769
+     ],
+     "call_s": 1.4111,
+     "reply_bytes": [
+      764,
+      274,
+      435
+     ],
+     "reply_bytes_total": 1473,
+     "strings_matched": 2,
+     "reference_sites": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 22.192,
+   "result": {
+    "answer": "0x10a2bc",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10a2bc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.39,
+     "cpu": 7.55,
+     "rss": 455792,
+     "wall_driver": 7.440629021002678
+    },
+    "agent": {
+     "bytes_median": 745,
+     "bytes_reps": [
+      745,
+      745,
+      745
+     ],
+     "tokens_approx": 186,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-BootabilityBrain --project /out/state/macho-arm64-BootabilityBrain/proj --ghidra-install-dir /",
+       "bytes": 3777,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.51,
+     "cpu": 7.68,
+     "rss": 453372,
+     "processes": 1,
+     "setup_s": 7.364079564998974,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0927
+     ],
+     "call_s": 0.0927,
+     "reply_bytes": [
+      745
+     ],
+     "reply_bytes_total": 745
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 23.024,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 55,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.65,
+     "cpu": 7.46,
+     "rss": 453916,
+     "wall_driver": 7.674840189007227
+    },
+    "agent": {
+     "bytes_median": 3163,
+     "bytes_reps": [
+      3163,
+      3163,
+      3163
+     ],
+     "tokens_approx": 791,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-BootabilityBrain --project /out/state/macho-arm64-BootabilityBrain/proj --ghidra-install-dir /",
+       "bytes": 6195,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.89,
+     "cpu": 7.34,
+     "rss": 457204,
+     "processes": 1,
+     "setup_s": 7.030470425001113,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.4102
+     ],
+     "call_s": 0.4102,
+     "reply_bytes": [
+      3163
+     ],
+     "reply_bytes_total": 3163
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 22.287,
+   "result": {
+    "answer": [
+     "0x24a8b8",
+     "0x24a930",
+     "0x4c9ab3"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x24a8b8",
+     "0x24a930",
+     "0x4c9ab3"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.63,
+     "cpu": 7.279999999999999,
+     "rss": 458132,
+     "wall_driver": 7.697536862004199
+    },
+    "agent": {
+     "bytes_median": 1310,
+     "bytes_reps": [
+      1310,
+      1310,
+      1310
+     ],
+     "tokens_approx": 328,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-BootabilityBrain --project /out/state/macho-arm64-BootabilityBrain/proj --ghidra-install-dir /",
+       "bytes": 4342,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.65,
+     "cpu": 7.4,
+     "rss": 453672,
+     "processes": 1,
+     "setup_s": 7.501252887013834,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0816
+     ],
+     "call_s": 0.0816,
+     "reply_bytes": [
+      1310
+     ],
+     "reply_bytes_total": 1310
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 22.321,
+   "result": {
+    "answer": [
+     "0x24a864"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x24a864"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.31,
+     "cpu": 7.470000000000001,
+     "rss": 444496,
+     "wall_driver": 7.693188361998182
+    },
+    "agent": {
+     "bytes_median": 1365,
+     "bytes_reps": [
+      1365,
+      1365,
+      1365
+     ],
+     "tokens_approx": 341,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/macho-arm64-BootabilityBrain --project /out/state/macho-arm64-BootabilityBrain/proj --ghidra-install-dir /",
+       "bytes": 4397,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.31,
+     "cpu": 7.1,
+     "rss": 467960,
+     "processes": 1,
+     "setup_s": 7.167880411012447,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0648
+     ],
+     "call_s": 0.0648,
+     "reply_bytes": [
+      1365
+     ],
+     "reply_bytes_total": 1365
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 8.905,
+   "result": {
+    "count": 14228,
+    "distinct_addresses": 14228,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795625604.0473118,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1106.8,
+ "unit_limit_s": 10800.0
+}

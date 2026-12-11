@@ -1,0 +1,143 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "elf-x64-python3.12",
+ "cpu": "30",
+ "started": "2026-11-20T21:48:41",
+ "load_avg_start": [
+  12.0400390625,
+  12.37109375,
+  13.17724609375
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "ELF AMD64"
+ },
+ "analyse_once": {
+  "wall": 2045.44,
+  "cpu": 518.18,
+  "rss": 1311856,
+  "wall_outer": 2092.102104677004,
+  "runs": [
+   {
+    "wall": 2045.44,
+    "wall_outer": 2092.102104677004,
+    "cpu": 518.18,
+    "rss": 1311856,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 4.0338,
+    "cpu": 0.984
+   },
+   "load": {
+    "wall": 0.911,
+    "cpu": 0.224
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 2044.2602,
+    "cpu": 504.3748
+   },
+   "pickle": {
+    "wall": 29.9717,
+    "cpu": 9.0988
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/elf-x64-python3.12",
+   "/out/state/elf-x64-python3.12"
+  ],
+  "functions": 8060,
+  "functions_total": 16610,
+  "kinds": {
+   "code": 8060,
+   "alignment": 7543,
+   "plt": 502,
+   "simprocedure": 505
+  },
+  "xrefs": 40998,
+  "arch": "AMD64",
+  "loader": "ELF",
+  "disk": 95976543,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 8562,
+  "cost": {
+   "wall": 17.57,
+   "cpu": 5.359999999999999,
+   "rss": 926236,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "warm_read_once": {
+  "wall": 19.21,
+  "cpu": 5.5,
+  "rss": 926232,
+  "wall_outer": 19.254125638050027,
+  "runs": [
+   {
+    "wall": 19.21,
+    "wall_outer": 19.254125638050027,
+    "cpu": 5.5,
+    "rss": 926232,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 3.9586,
+    "cpu": 0.9652
+   },
+   "crypt_sentinels_restored": 0,
+   "unpickle": {
+    "wall": 11.2456,
+    "cpu": 3.3177
+   },
+   "decompile": {
+    "wall": 0.6495,
+    "cpu": 0.1935
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/elf-x64-python3.12",
+   "0x58cfd0",
+   "/out/state/elf-x64-python3.12"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.706257,
+   "repeat_median": 5.8e-05,
+   "requests": 2,
+   "session_cpu": 5.55,
+   "session_rss": 925984,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 95976543,
+  "text_lines": 54,
+  "text_head": "typedef struct st_58cfd0_0 {\n    char padding_0[8];\n    unsigned long long field_8;\n} st_58cfd0_0;\n\ntypedef struct st_58cfd0_1 {\n    char padding_0[16];\n    unsigned long long field_10;\n    unsigned long long field_18;\n    unsigned long long field_20;\n    struct st_58cfd0_0 *field_28;\n    unsigned long long field_30;\n} st_58cfd0_1;\n\nunsigned long long sub_58cfd0(st_58cfd0_1 *a0)\n{\n    unsigned long long v1;  // r10\n    st_58cfd0_0 *v2;  // rdx\n    unsigned long long v3;  // rsi\n    st_58cfd0_0 *i;  // rdx\n    st_58cfd0_0 *v5;  // rdx\n    unsigned long long v6;  // rax\n    unsigned long long v7;  // rdx\n\n    if (a0->field_30 != 0xffffffffffffffff)\n        return a0->field_30;\n    v1 = a0->field_20;\n    v2 = a0->field_28;\n    if (!(__CFADD__(v1 * 16, v2) & 1))\n    {\n        v3 = 0;\n        i = v2;\n        do\n        {\n            v5 = i + 1;\n            v3 ^= 3644798167 * (i->field_8 * 0x10000 ^ i->field_8 ^ 89869747);\n            i = v5;\n        } while (i != &v2[v1 + 1]);\n    }\n    else\n    {\n        v3 = 0;\n    }\n    v6 = -((unsigned int)(a0->field_10 - a0->field_18) & 1) & 327650953621548500 ^ (a0->field_18 + 1) * 1927868237 ^ -((unsigned int)(v1 + 1 - a0->field_10) & 1) & 327557089134353749 ^ v3;\n    v7 = (v6 >> 11 ^ v6 >> 25 ^ v6) * 69069;\n    if (v7 != 0xffffffffc9ee3c1c)\n    {\n        a0->field_30 = v7 + 907133923;\n        return v7 + 907133923;\n    }\n    a0->field_30 = 590923713;\n    return 590923713;\n}\n",
+  "target": "0x58cfd0"
+ },
+ "load_avg_end": [
+  9.048828125,
+  8.46533203125,
+  9.150390625
+ ]
+}

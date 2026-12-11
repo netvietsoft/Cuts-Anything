@@ -1,0 +1,223 @@
+{
+  "schema_version": 2,
+  "platform": "linux",
+  "architecture": "x86_64",
+  "gnu_time_version": "time (GNU Time) UNKNOWN",
+  "cache": "cold",
+  "rounds": 3,
+  "case": {
+    "name": "first correct function answer — x86",
+    "workload": "Open pinned ELF from a fresh process and return the two-instruction bump function's input-plus-one effect with decoded instruction evidence.",
+    "host_conditions": "AMD Ryzen 9 9950X3D; WSL2 6.18.58.1; ext4 input/store and zword executable; CPU 0 affinity; OS cache warm; each trial starts fresh analysis.",
+    "input": {
+      "path": "/tmp/zword-ghidra.2K8Dip/check-x86",
+      "sha256": "616932815d6cb0a43e4a050a3188752fe324b1f58b8cfe9503d3f83c933c0761"
+    },
+    "commands": [
+      {
+        "name": "zword",
+        "version": "0.1.0 IR4 SSA3 release",
+        "workers": 1,
+        "settings": "Fresh ext4 store; import/analysis then render and retrieve persisted pseudocode through three CLI invocations",
+        "argv": [
+          "/usr/bin/taskset",
+          "-c",
+          "0",
+          "/bin/sh",
+          "-ec",
+          "store=$(mktemp -d /tmp/zword-run.XXXXXX)\n\"$1\" analyze \"$2\" --address \"$4\" --store \"$store\" >/dev/null\nresult=$(\"$1\" decompile-id \"$3\" --address \"$4\" --store \"$store\")\nid=$(printf \"%s\" \"$result\" | sed -n 's/.*\"artifact_id\":\"\\([0-9a-f]\\{64\\}\\)\".*/\\1/p')\ntest \"${#id}\" = 64\n\"$1\" read-decompilation \"$3\" \"$4\" \"$id\" --store \"$store\" --limit 32",
+          "bench",
+          "/tmp/zword-ghidra.2K8Dip/zword",
+          "/tmp/zword-ghidra.2K8Dip/check-x86",
+          "616932815d6cb0a43e4a050a3188752fe324b1f58b8cfe9503d3f83c933c0761",
+          "0x201260"
+        ],
+        "cwd": null,
+        "env": {},
+        "expect": {
+          "/address": 2101856,
+          "/binary_id": "616932815d6cb0a43e4a050a3188752fe324b1f58b8cfe9503d3f83c933c0761",
+          "/coverage/blocks": 1,
+          "/coverage/recorded_instructions": 2,
+          "/coverage/rendered_exact": 2,
+          "/lines/5/source/bytes": "8d4701",
+          "/lines/5/text": "    d2 = zext64(u32(wrap64(d1 + 1)));",
+          "/lines/6/source/bytes": "c3",
+          "/lines/6/text": "    return_to_caller(0);",
+          "/next_offset": null,
+          "/status": "complete"
+        }
+      },
+      {
+        "name": "REA/Ghidra",
+        "version": "REA 6.5.0 / Ghidra 12.1.4 / OpenJDK 21.0.13",
+        "workers": 1,
+        "settings": "Default ephemeral import and auto-analysis pinned to CPU 0, then one function dossier",
+        "argv": [
+          "/usr/bin/taskset",
+          "-c",
+          "0",
+          "/opt/node-v24.15.0-linux-x64/bin/node",
+          "/opt/rea-mcp-guarded/scripts/rea.mjs",
+          "function",
+          "/tmp/zword-ghidra.2K8Dip/check-x86",
+          "0x201260",
+          "--provider",
+          "ghidra",
+          "--format",
+          "json"
+        ],
+        "cwd": null,
+        "env": {
+          "GHIDRA_INSTALL_DIR": "/tmp/zword-ghidra.2K8Dip/ghidra_12.1.4_PUBLIC",
+          "JAVA_HOME": "/usr/lib/jvm/java-21-openjdk-amd64"
+        },
+        "expect": {
+          "/normalized_result/basic_blocks/0/start": "0x201260",
+          "/normalized_result/procedure/address": "0x201260",
+          "/normalized_result/procedure/body/contains_entry": true,
+          "/normalized_result/procedure/body/total_bytes": 4,
+          "/normalized_result/pseudocode": "\nint bump(int param_1)\n\n{\n  return param_1 + 1;\n}\n\n",
+          "/provider/version": "12.1.4",
+          "/subject/digest/sha256": "616932815d6cb0a43e4a050a3188752fe324b1f58b8cfe9503d3f83c933c0761"
+        }
+      }
+    ]
+  },
+  "input_sha256_after": "616932815d6cb0a43e4a050a3188752fe324b1f58b8cfe9503d3f83c933c0761",
+  "errors": [],
+  "trials": [
+    {
+      "command": "zword",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 1216,
+        "sha256": "a65d93c5536d31852124fba503f29f6d17fed2dad9d796518e61065d0b760147"
+      },
+      "metrics": {
+        "wall_seconds": 0.05,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 6036,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "REA/Ghidra",
+      "round": 1,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 20376,
+        "sha256": "c52fb258932789305a2975a945017deff4801a84b8a7e97506d5f5bc3003add0"
+      },
+      "metrics": {
+        "wall_seconds": 12.08,
+        "user_cpu_seconds": 11.02,
+        "system_cpu_seconds": 0.95,
+        "total_cpu_seconds": 11.969999999999999,
+        "peak_rss_kib": 641908,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "REA/Ghidra",
+      "round": 2,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 20376,
+        "sha256": "c52fb258932789305a2975a945017deff4801a84b8a7e97506d5f5bc3003add0"
+      },
+      "metrics": {
+        "wall_seconds": 11.95,
+        "user_cpu_seconds": 11.08,
+        "system_cpu_seconds": 0.77,
+        "total_cpu_seconds": 11.85,
+        "peak_rss_kib": 639772,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "zword",
+      "round": 2,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 1216,
+        "sha256": "a65d93c5536d31852124fba503f29f6d17fed2dad9d796518e61065d0b760147"
+      },
+      "metrics": {
+        "wall_seconds": 0.05,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 5864,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "zword",
+      "round": 3,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 1216,
+        "sha256": "a65d93c5536d31852124fba503f29f6d17fed2dad9d796518e61065d0b760147"
+      },
+      "metrics": {
+        "wall_seconds": 0.05,
+        "user_cpu_seconds": 0.0,
+        "system_cpu_seconds": 0.0,
+        "total_cpu_seconds": 0.0,
+        "peak_rss_kib": 5968,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    },
+    {
+      "command": "REA/Ghidra",
+      "round": 3,
+      "warmup": false,
+      "wrapper_exit_code": 0,
+      "wrapper_signal": null,
+      "stdout": {
+        "bytes": 20376,
+        "sha256": "c52fb258932789305a2975a945017deff4801a84b8a7e97506d5f5bc3003add0"
+      },
+      "metrics": {
+        "wall_seconds": 16.69,
+        "user_cpu_seconds": 12.65,
+        "system_cpu_seconds": 1.89,
+        "total_cpu_seconds": 14.540000000000001,
+        "peak_rss_kib": 642392,
+        "command_exit_code": 0,
+        "command_signal": null
+      },
+      "answer_verified": true,
+      "errors": []
+    }
+  ]
+}

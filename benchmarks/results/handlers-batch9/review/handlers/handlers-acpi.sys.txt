@@ -1,0 +1,3 @@
+     178  0x140070ac8  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x140056700, which ends in int 0x29 on every path
+earlier reader  0x140070ac8     178  refused: unsupported or malformed PE x64 exception owner
+other rows      59  first 0x14000aa88  fragment: note, no continuation

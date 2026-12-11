@@ -1,0 +1,39 @@
+// assumes: sysv_amd64 at 4 calls with inferred arguments; saves of rbp, rbx not shown
+uint64_t sub_2d810(uint64_t rdi) {
+    uint64_t v3;
+    uint64_t v1 = *(uint64_t*)0x6b920;
+    if (v1 == 0) return 1;
+    while (true) {
+        uint64_t v2 = *(uint64_t*)(v1 + 0x10);
+        if (*(uint8_t*)v2 == 0) {
+            sub_26760((uint64_t)*(uint32_t*)(v1 + 0x28));
+            *(uint64_t*)0x6b920 = 0;
+            *(uint64_t*)0x6b918 = 0;
+            return 1;
+        }
+        v3 = sub_23a40(rdi, 0, v2);
+        if (*(uint8_t*)0x6b9e0 != 0) {
+            if (*(uint64_t*)0x6b920 == v3) {
+                *(uint8_t*)0x6b9e0 = 0;
+                if (v3 != 0) break;
+            }
+        } else if (v3 != 0) {
+            break;
+        }
+        if (*(uint8_t*)0x6b9e1 == 0 || *(uint64_t*)(*(uint64_t*)0x6b920 + 0x30) == 0) return 0;
+        sub_2d630();
+        v1 = *(uint64_t*)0x6b920;
+        if (*(uint64_t*)(v1 + 0x30) != 0) return 0;
+    }
+    uint64_t v4 = *(uint64_t*)(v3 + 0x30);
+    if (*(uint8_t*)(rdi + *(uint64_t*)(v3 + 0x18)) == 0x2f) {
+        if (*(uint32_t*)0x6b8c8 == 0 || v4 == 0) *(uint64_t*)(v3 + 0x30) = v4 + 1;
+    } else {
+        *(uint64_t*)(v3 + 0x30) = v4 + 1;
+    }
+    *(uint64_t*)(rsp - 0x20) = v3;
+    sub_26760((uint64_t)*(uint32_t*)(v3 + 0x28));
+    uint64_t v5 = *(uint64_t*)(rsp - 0x20);
+    if (*(uint64_t*)0x6ba38 != 0) return (v5 & 0xffffffffffffff00) | (uint64_t)(uint8_t)(*(uint64_t*)(v5 + 0x30) == *(uint64_t*)0x6ba38);
+    return (v5 & 0xffffffffffffff00) | (uint64_t)(uint8_t)(*(uint64_t*)(v5 + 0x30) != 0);
+}

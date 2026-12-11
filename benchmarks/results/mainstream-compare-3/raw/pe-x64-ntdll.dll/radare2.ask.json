@@ -1,0 +1,498 @@
+{
+ "tool": "radare2",
+ "base": "radare2",
+ "binary": "pe-x64-ntdll.dll",
+ "phase": "ask",
+ "cpu": "22",
+ "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+ "started": 1795620576.465365,
+ "load_average_1m": 11.59326171875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 32.362,
+   "result": {
+    "wall": 0.21,
+    "cpu": 0.2,
+    "rss": 84296,
+    "runs": [
+     {
+      "wall": 0.23,
+      "cpu": 0.21000000000000002,
+      "rss": 84320,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "r2",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-e",
+     "scr.interactive=false",
+     "-e",
+     "scr.utf8=false",
+     "-e",
+     "prj.vc=false",
+     "-e",
+     "log.level=1",
+     "-e",
+     "bin.relocs.apply=true",
+     "-e",
+     "dir.projects=/out/proj/_none",
+     "-i",
+     "/out/work/39f962b1c6884169b6a8a6342d52965b.r2",
+     "pe-x64-ntdll.dll",
+     "-i <script>"
+    ],
+    "script": [
+     "af @ 0x180060fbc",
+     "?e R2BENCHMARK code",
+     "pdg @ 0x180060fbc"
+    ],
+    "status": "complete",
+    "mode": "af",
+    "decompiler": "pdg",
+    "persisted": false,
+    "variants": {
+     "aaa": {
+      "wall": 10.49,
+      "cpu": 10.16,
+      "rss": 212316,
+      "status": "complete",
+      "error": null,
+      "text_bytes": 1334
+     }
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.21,
+      "cpu": 0.2,
+      "rss": 84296,
+      "status": "complete"
+     },
+     {
+      "wall": 0.19,
+      "cpu": 0.18,
+      "rss": 84280,
+      "status": "complete"
+     },
+     {
+      "wall": 0.23,
+      "cpu": 0.21000000000000002,
+      "rss": 84320,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 48,
+    "text_bytes": 1288,
+    "text_head": "[redacted: third-party code listing, 49 lines, 1288 bytes, sha256 0a43d0e8f5fc6f77cf57efb892bae42858bc2460d95f825d69046af16347d07a; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 20.176,
+   "result": {
+    "wall": 3.28,
+    "cpu": 3.23,
+    "rss": 210996,
+    "runs": [
+     {
+      "wall": 3.33,
+      "cpu": 3.23,
+      "rss": 211004,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "r2",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-e",
+     "scr.interactive=false",
+     "-e",
+     "scr.utf8=false",
+     "-e",
+     "prj.vc=false",
+     "-e",
+     "log.level=1",
+     "-e",
+     "bin.relocs.apply=true",
+     "-e",
+     "dir.projects=/out/proj/pe-x64-ntdll.dll",
+     "-i",
+     "/out/work/f150f528e4644286b0007e0dffbcde84.r2",
+     "pe-x64-ntdll.dll",
+     "-i <script>"
+    ],
+    "script": [
+     "Po bench",
+     "?e R2BENCHMARK code",
+     "pdg @ 0x180060fbc"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "disk": 15987208,
+    "decompiler": "pdg",
+    "note": "the project stores analysis (flags, functions, xrefs, types), not pseudocode",
+    "live": {
+     "wall": 0.01200000000000001,
+     "cpu": 0.014000000000000058,
+     "calls": 5,
+     "method": "difference of 1 and 1+N pdg in one process"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 3.28,
+      "cpu": 3.18,
+      "rss": 210964,
+      "status": "complete"
+     },
+     {
+      "wall": 3.24,
+      "cpu": 3.24,
+      "rss": 210996,
+      "status": "complete"
+     },
+     {
+      "wall": 3.33,
+      "cpu": 3.23,
+      "rss": 211004,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 48,
+    "text_bytes": 1348,
+    "text_head": "[redacted: third-party code listing, 49 lines, 1348 bytes, sha256 20101ebf31b5b4d46e0088492f70471494e20fe753b9ee15d01944a3cf589b0f; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 10.934,
+   "result": {
+    "answer": "0x180144670",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x180144670"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.61,
+     "cpu": 3.8000000000000003,
+     "rss": 209888,
+     "wall_driver": 3.636417440000514
+    },
+    "agent": {
+     "bytes_median": 2311957,
+     "bytes_reps": [
+      2311957,
+      2311957,
+      2311957
+     ],
+     "tokens_approx": 577989,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 2311957,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.61,
+     "cpu": 3.5999999999999996,
+     "rss": 209888,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 19.726,
+   "result": {
+    "answer": [
+     "0x1800b18c8"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1800b18c8"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 6.71,
+     "cpu": 6.720000000000001,
+     "rss": 209964,
+     "wall_driver": 6.745442872001149
+    },
+    "agent": {
+     "bytes_median": 1394352,
+     "bytes_reps": [
+      1394352,
+      1394352,
+      1394352
+     ],
+     "tokens_approx": 348588,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 1392234,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 2118,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 5.6,
+     "cpu": 6.720000000000001,
+     "rss": 209976,
+     "processes": 2,
+     "task_mode": "warm",
+     "string_addresses": [
+      "0x18017f190",
+      "0x180180198",
+      "0x180192ea0"
+     ],
+     "matched": 3
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 10.904,
+   "result": {
+    "answer": [
+     "0x180060fbc",
+     "fcn.180060fbc"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x180060fbc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.65,
+     "cpu": 3.5300000000000002,
+     "rss": 209916,
+     "wall_driver": 3.662077302004036
+    },
+    "agent": {
+     "bytes_median": 1361,
+     "bytes_reps": [
+      1361,
+      1361,
+      1361
+     ],
+     "tokens_approx": 340,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 1361,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.76,
+     "cpu": 3.6900000000000004,
+     "rss": 209896,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 9.45,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 48,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.33,
+     "cpu": 3.34,
+     "rss": 210988,
+     "wall_driver": 3.4073066170021775
+    },
+    "agent": {
+     "bytes_median": 2232,
+     "bytes_reps": [
+      2232,
+      2232,
+      2232
+     ],
+     "tokens_approx": 558,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 2232,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.42,
+     "cpu": 3.4099999999999997,
+     "rss": 210992,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 10.66,
+   "result": {
+    "answer": [
+     "0x18005fb6f"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18005fb6f"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.56,
+     "cpu": 3.4899999999999998,
+     "rss": 209880,
+     "wall_driver": 3.569756768003572
+    },
+    "agent": {
+     "bytes_median": 1074,
+     "bytes_reps": [
+      1074,
+      1074,
+      1074
+     ],
+     "tokens_approx": 268,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 1074,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.56,
+     "cpu": 3.4899999999999998,
+     "rss": 209920,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 10.094,
+   "result": {
+    "answer": [
+     "0x18005f570"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18005f570"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.33,
+     "cpu": 3.3,
+     "rss": 209968,
+     "wall_driver": 3.345140450001054
+    },
+    "agent": {
+     "bytes_median": 1074,
+     "bytes_reps": [
+      1074,
+      1074,
+      1074
+     ],
+     "tokens_approx": 268,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/pe-x",
+       "bytes": 1074,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.33,
+     "cpu": 3.27,
+     "rss": 209920,
+     "processes": 1,
+     "task_mode": "warm",
+     "call_sites": 1,
+     "sites_outside_functions": [],
+     "other_ref_types": []
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 3.813,
+   "result": {
+    "count": 4095,
+    "distinct_addresses": 4095,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795620704.5901716,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 128.2,
+ "unit_limit_s": 10800.0
+}

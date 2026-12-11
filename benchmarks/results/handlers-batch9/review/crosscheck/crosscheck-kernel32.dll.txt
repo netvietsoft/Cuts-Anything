@@ -1,0 +1,20 @@
+     368  functions with a handler
+     239  kind agrees: gs_cookie_check
+      59  except_targets: script
+      59  except_targets: zword
+      59  except_targets: in both
+      84  finally: script
+      84  finally: zword
+      84  finally: in both
+       0  unwind_actions: script
+       0  unwind_actions: zword
+       0  unwind_actions: in both
+       0  catch_funclets: script
+       0  catch_funclets: zword
+       0  catch_funclets: in both
+       0  continuations: script
+       0  continuations: zword
+       0  continuations: in both
+     129  kind agrees: c_scope
+
+differences: 0

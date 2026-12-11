@@ -1,0 +1,497 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "elf-x64-tar",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795619308.8679261,
+ "load_average_1m": 13.1552734375,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 4.235,
+   "result": {
+    "wall": 0.16,
+    "cpu": 0.15,
+    "rss": 63600,
+    "runs": [
+     {
+      "wall": 0.12,
+      "cpu": 0.11,
+      "rss": 63600,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "af @ 0x2d810; pdg @ 0x2d810",
+     "/corpus/elf-x64-tar"
+    ],
+    "status": "complete",
+    "analysis": "af @ 0x2d810",
+    "persisted": false,
+    "processes": 1,
+    "full": {
+     "wall": 1.18,
+     "cpu": 1.1400000000000001,
+     "rss": 88996,
+     "runs": [
+      {
+       "wall": 1.17,
+       "cpu": 1.1300000000000001,
+       "rss": 88916,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "command": [
+      "rizin",
+      "-q",
+      "-e",
+      "scr.color=0",
+      "-c",
+      "aaa; pdg @ 0x2d810",
+      "/corpus/elf-x64-tar"
+     ],
+     "status": "complete",
+     "analysis": "aaa"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.25,
+      "cpu": 0.24,
+      "rss": 63740,
+      "status": "complete"
+     },
+     {
+      "wall": 0.16,
+      "cpu": 0.15,
+      "rss": 63492,
+      "status": "complete"
+     },
+     {
+      "wall": 0.12,
+      "cpu": 0.11,
+      "rss": 63600,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 42,
+    "text_bytes": 1531,
+    "text_head": "// WARNING: Variable defined which should be unmapped: var_10h\n\nbool fcn.0002d810(int64_t arg1)\n{\n    int64_t iVar1;\n    int64_t var_20h;\n    int64_t var_10h;\n    \n    if (*(int64_t *)0x6b920 == 0) {\n        return true;\n    }\n    do {\n        if (**(char **)(*(int64_t *)0x6b920 + 0x10) == '\\0') {\n            func_0x00026760(*(undefined4 *)(*(int64_t *)0x6b920 + 0x28));\n            *(undefined8 *)0x6b920 = 0;\n            *(undefined8 *)0x6b918 = 0;\n            return true;\n        }\n        iVar1 = func_0x00023a40(arg1, 0);\n        if (*(char *)0x6b9e0 == '\\0') {\njoined_r0x0002d8ea:\n            if (iVar1 != 0) {\n                if (((*(char *)(arg1 + *(int64_t *)(iVar1 + 0x18)) != '/') || (*(int32_t *)0x6b8c8 == 0)) ||\n                   (*(int64_t *)(iVar1 + 0x30) == 0)) {\n                    *(int64_t *)(iVar1 + 0x30) = *(int64_t *)(iVar1 + 0x30) + 1;\n                }\n                func_0x00026760(*(undefined4 *)(iVar1 + 0x28));\n                if (*(int64_t *)0x6ba38 == 0) {\n                    return *(int64_t *)(iVar1 + 0x30) != 0;\n                }\n                return *(int64_t *)(iVar1 + 0x30) == *(int64_t *)0x6ba38;\n            }\n        } else if (*(int64_t *)0x6b920 == iVar1) {\n            *(char *)0x6b9e0 = '\\0';\n            goto joined_r0x0002d8ea;\n        }\n        if (((*(char *)0x6b9e1 == '\\0') || (*(int64_t *)(*(int64_t *)0x6b920 + 0x30) == 0)) ||\n           (func_0x0002d630(), *(int64_t *)(*(int64_t *)0x6b920 + 0x30) != 0)) {\n            return false;\n ",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 6.053,
+   "result": {
+    "wall": 0.3,
+    "cpu": 0.28500000000000003,
+    "rss": 86702.0,
+    "runs": [
+     {
+      "wall": 0.24454641999909654,
+      "cpu": null,
+      "rss": null,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-p",
+     "/out/proj/elf-x64-tar.rzdb",
+     "-c",
+     "pdg @ 0x2d810"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "pseudocode_cached": false,
+    "disk": 3989202,
+    "project_built_here": false,
+    "live": {
+     "wall": 0.02200000000000001,
+     "cpu": 0.024,
+     "calls": 5,
+     "method": "difference of 1-line and 1+N-line -i scripts"
+    },
+    "mcp_live": {
+     "wall": 0.016289773004245944,
+     "cpu": 0.020000000000000018,
+     "requests": 5,
+     "open": {
+      "open_wall": 1.1414501940016635,
+      "open_cpu": 1.09,
+      "ready_s": 0.01213163899956271,
+      "error": null,
+      "analysis": "full"
+     },
+     "engine": "ghidra",
+     "error": null,
+     "via": "rizin-mcp decompile"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.3,
+      "cpu": 0.28,
+      "rss": 86760,
+      "status": "complete"
+     },
+     {
+      "wall": 0.3,
+      "cpu": 0.29000000000000004,
+      "rss": 86644,
+      "status": "complete"
+     },
+     {
+      "wall": 0.24454641999909654,
+      "cpu": null,
+      "rss": null,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 43,
+    "text_bytes": 1542,
+    "text_head": "// WARNING: Variable defined which should be unmapped: var_38h\n// WARNING: [rz-ghidra] Detected overlap for variable var_38h\n\nbool fcn.0002d810(int64_t arg1)\n{\n    int64_t iVar1;\n    int64_t var_48h;\n    int64_t var_38h;\n    \n    if (_data.0006b920 == 0) {\n        return true;\n    }\n    do {\n        if (**(char **)(_data.0006b920 + 0x10) == '\\0') {\n            fcn.00026760((uint64_t)*(uint32_t *)(_data.0006b920 + 0x28));\n            _data.0006b920 = 0;\n            _data.0006b918 = 0;\n            return true;\n        }\n        iVar1 = fcn.00023a40(arg1, 0);\n        if (data.0006b9e0 == (code)0x0) {\njoined_r0x0002d8ea:\n            if (iVar1 != 0) {\n                if (((*(char *)(arg1 + *(int64_t *)(iVar1 + 0x18)) != '/') || (_data.0006b8c8 == 0)) ||\n                   (*(int64_t *)(iVar1 + 0x30) == 0)) {\n                    *(int64_t *)(iVar1 + 0x30) = *(int64_t *)(iVar1 + 0x30) + 1;\n                }\n                fcn.00026760((uint64_t)*(uint32_t *)(iVar1 + 0x28));\n                if (_data.0006ba38 == 0) {\n                    return *(int64_t *)(iVar1 + 0x30) != 0;\n                }\n                return *(int64_t *)(iVar1 + 0x30) == _data.0006ba38;\n            }\n        } else if (_data.0006b920 == iVar1) {\n            data.0006b9e0 = (code)0x0;\n            goto joined_r0x0002d8ea;\n        }\n        if (((data.0006b9e1 == (code)0x0) || (*(int64_t *)(_data.0006b920 + 0x30) == 0)) ||\n           (fcn.0002d630(), *(int64_t *)(_data.0006b920 + 0x30) != 0)) {\n            retu",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.597,
+   "result": {
+    "answer": "0x460a0",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x460a0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.18,
+     "cpu": 0.16,
+     "rss": 63612,
+     "wall_driver": 0.19058852199668763
+    },
+    "agent": {
+     "bytes_median": 72868,
+     "bytes_reps": [
+      72868,
+      72868,
+      72868
+     ],
+     "tokens_approx": 18217,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c afl; echo RZBENCHSEP; isj",
+       "bytes": 72868,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.16,
+     "cpu": 0.15,
+     "rss": 63496,
+     "processes": 1,
+     "mode": "project",
+     "matched": "symbol"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 1.109,
+   "result": {
+    "answer": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 0.35,
+     "cpu": 0.31999999999999995,
+     "rss": 63528,
+     "wall_driver": 0.36888484700466506
+    },
+    "agent": {
+     "bytes_median": 189567,
+     "bytes_reps": [
+      189567,
+      189567,
+      189567
+     ],
+     "tokens_approx": 47392,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c izj",
+       "bytes": 162296,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c axt @ 0x5540e; echo RZBENCHSEP; afl",
+       "bytes": 27271,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.33999999999999997,
+     "cpu": 0.31,
+     "rss": 63508,
+     "processes": 2,
+     "mode": "project",
+     "string_addresses": [
+      "0x5540e"
+     ],
+     "unattributed_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.535,
+   "result": {
+    "answer": [
+     "0x2d810",
+     "fcn.0002d810"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2d810"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.16,
+     "cpu": 0.15,
+     "rss": 63668,
+     "wall_driver": 0.17184029600321082
+    },
+    "agent": {
+     "bytes_median": 1851,
+     "bytes_reps": [
+      1851,
+      1851,
+      1851
+     ],
+     "tokens_approx": 463,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c afij @ 0x2d814",
+       "bytes": 1851,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.16,
+     "cpu": 0.13999999999999999,
+     "rss": 63720,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.823,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 43,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.27,
+     "cpu": 0.25,
+     "rss": 86560,
+     "wall_driver": 0.2860966029984411
+    },
+    "agent": {
+     "bytes_median": 1544,
+     "bytes_reps": [
+      1544,
+      1544,
+      1544
+     ],
+     "tokens_approx": 386,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c pdg @ 0x2d810",
+       "bytes": 1544,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.27,
+     "cpu": 0.25,
+     "rss": 86588,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.553,
+   "result": {
+    "answer": [
+     "0xd9e9",
+     "0xda15",
+     "0x2dcaf"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2dcaf",
+     "0xd9e9",
+     "0xda15"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.17,
+     "cpu": 0.16,
+     "rss": 63532,
+     "wall_driver": 0.18359590099862544
+    },
+    "agent": {
+     "bytes_median": 126,
+     "bytes_reps": [
+      126,
+      126,
+      126
+     ],
+     "tokens_approx": 32,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c axtj @ 0x2d810",
+       "bytes": 126,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.17,
+     "cpu": 0.16,
+     "rss": 63472,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.54,
+   "result": {
+    "answer": [
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2db20"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.16,
+     "cpu": 0.15,
+     "rss": 63468,
+     "wall_driver": 0.1727647989973775
+    },
+    "agent": {
+     "bytes_median": 27249,
+     "bytes_reps": [
+      27249,
+      27249,
+      27249
+     ],
+     "tokens_approx": 6812,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-tar.rzdb -c axt @ 0x2d810; echo RZBENCHSEP; afl",
+       "bytes": 27249,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.16,
+     "cpu": 0.15,
+     "rss": 63536,
+     "processes": 1,
+     "mode": "project",
+     "jump_holders": [],
+     "unattributed_call_sites": 2
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.241,
+   "result": {
+    "count": 620,
+    "distinct_addresses": 620,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795619323.5647004,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 14.8,
+ "unit_limit_s": 10800.0
+}

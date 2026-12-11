@@ -1,0 +1,39 @@
+binary: elf-x64-python3.12
+function: 0x6f24c0
+borer listing: {'address': '0x6f24c0', 'blocks': 7, 'callees': 1, 'callers': 0, 'instrs': 35, 'name': 'sub_6f24c0', 'size': 83, 'src': '-'}
+zword: status=complete instructions=36 lines=12
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 2 calls with inferred arguments; saves of rbp, r13, r12, rbx not shown
+uint64_t sub_6f24c0(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8) {
+    *(uint64_t*)(rsp - 0x28) = r8;
+    if (*(uint64_t*)(rdi + 8) == 0) {
+        if (*(uint64_t*)(rdi + 0x10) == 0) return 0;
+        return ((*rsi)(*(uint64_t*)(rdi + 0x10), rdx)); /* tail call */
+    }
+    uint64_t v1 = (*rsi)(*(uint64_t*)(rdi + 8), rdx);
+    if ((uint32_t)v1 != 0) return v1;
+    if (*(uint64_t*)(rdi + 0x10) == 0) return 0;
+    return ((*rsi)(*(uint64_t*)(rdi + 0x10), rdx)); /* tail call */
+}
+
+============================== borer ==============================
+// sub_6f24c0 @ 0x6f24c0: 35 instructions, 7 blocks
+// checked vs binary: statements as emitted, 6/7 blocks: 4 proved vs lift, 2 tested x3 states, 1 unknown; unchecked: 1 not in text, C spelling, later text passes
+// warn: goto * 1x: an indirect jump whose targets were not recovered
+// next: borer://solve/0x6f24c0 (compares against 0x5059ed: not shown to be a1)
+// signature: uint64_t sub_6f24c0(void *a1, uint64_t (*a2)(uint64_t, uint64_t), uint64_t a3, uint64_t a4, uint64_t a5)
+// shape: 6 more run this code with other operands, e.g. 0x69c440
+// layout a1: 0x8 u64, 0x10 u64
+uint64_t rax;
+
+if (a1->field_0x8 != 0) {
+  rax = a2(a1->field_0x8, a3);
+  if ((uint32_t)rax != 0) {
+    return rax;
+  }
+}
+if (a1->field_0x10 == 0) goto *0x5059ed;
+return a2(a1->field_0x10, a3);
+# since=dc776e12
+# evidence: d-8748b349

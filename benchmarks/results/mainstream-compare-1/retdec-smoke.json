@@ -1,0 +1,996 @@
+{
+ "tool": "retdec",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "cpu": "31",
+ "repeat": 3,
+ "analyse_repeat": 1,
+ "analyse_budget_s": 3600.0,
+ "task_mode": "warm",
+ "started": "2026-11-20T20:24:35",
+ "smoke": {
+  "elf-x64-tar": {
+   "binary": "elf-x64-tar",
+   "supports": {
+    "status": "supported",
+    "format": "ELF",
+    "arch": "x86-64",
+    "functions": 746,
+    "imports": 224,
+    "detail": "ELF x86-64 functions=746 imports=224",
+    "index_cost": {
+     "wall": 5.83,
+     "cpu": 6.35,
+     "rss": 478240
+    }
+   },
+   "analyse": {
+    "wall": 91.09,
+    "cpu": 90.44000000000001,
+    "rss": 701548,
+    "samples": [
+     {
+      "wall": 91.09,
+      "cpu": 90.44000000000001,
+      "rss": 701548,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "status": "complete",
+    "functions": 746,
+    "imports": 224,
+    "decompiled": 746,
+    "disk": 21497837,
+    "c_bytes": 2453115,
+    "persisted": true,
+    "budget_s": 3600.0,
+    "state": "/root/zword-bench/mainstream/retdec/out/state/elf-x64-tar",
+    "library_functions_not_emitted": 0
+   },
+   "list_functions": {
+    "count": 746,
+    "head": [
+     [
+      "0xa000",
+      "function_a000"
+     ],
+     [
+      "0xad60",
+      "function_ad60"
+     ],
+     [
+      "0xad70",
+      "function_ad70"
+     ],
+     [
+      "0xad80",
+      "function_ad80"
+     ],
+     [
+      "0xad90",
+      "function_ad90"
+     ]
+    ],
+    "meta": {
+     "source": "/out/state/elf-x64-tar",
+     "by_type": {
+      "dynamicallyLinked": 224,
+      "decompilerDefined": 746
+     }
+    }
+   },
+   "find_by_name": {
+    "abort": {
+     "answer": [
+      "0x67998"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "cost": {
+      "wall": 0.13,
+      "cpu": 0.12,
+      "rss": 20548,
+      "processes": 1,
+      "mode": "warm"
+     },
+     "client_s": 0.18
+    },
+    "main": {
+     "answer": null,
+     "answer_count": null,
+     "calls_needed": 1,
+     "cost": {
+      "wall": 0.12,
+      "cpu": 0.11,
+      "rss": 20532,
+      "processes": 1,
+      "mode": "warm"
+     },
+     "client_s": 0.28
+    },
+    "malloc": {
+     "answer": [
+      "0x67d18"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "cost": {
+      "wall": 0.12,
+      "cpu": 0.11,
+      "rss": 20532,
+      "processes": 1,
+      "mode": "warm"
+     },
+     "client_s": 0.19
+    }
+   },
+   "callers_of_first_name_hit": {
+    "addr": "0x67998",
+    "answer": [
+     "0xbac0",
+     "0xbac5",
+     "0xbaca",
+     "0xbacf",
+     "0xbad8",
+     "0xbadd",
+     "0xbae2",
+     "0xbae7",
+     "0xbaec",
+     "0xbaf1",
+     "0xbaf6",
+     "0xbafb",
+     "0xbb00",
+     "0xbb05",
+     "0xbb0a",
+     "0xbb0f",
+     "0xbb14",
+     "0xbb19",
+     "0xbb1e",
+     "0xbb23",
+     "..."
+    ],
+    "answer_count": 54,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.42,
+     "cpu": 0.41000000000000003,
+     "rss": 20520,
+     "processes": 1,
+     "mode": "warm",
+     "call_sites": 54,
+     "via_import_name": 54,
+     "call_sites_without_function": 0,
+     "agent_side_scan": true
+    },
+    "client_s": 0.6
+   },
+   "target": [
+    "0xbac0",
+    "function_bac0"
+   ],
+   "find_by_address": {
+    "answer": {
+     "address": "0xbac0",
+     "name": "function_bac0"
+    },
+    "answer_count": null,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.09,
+     "cpu": 0.09000000000000001,
+     "rss": 20552,
+     "processes": 1,
+     "mode": "warm"
+    },
+    "client_s": 0.15
+   },
+   "xrefs_to": {
+    "answer": [
+     "0xe7ac"
+    ],
+    "answer_count": 1,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.45,
+     "cpu": 0.43,
+     "rss": 11044,
+     "processes": 1,
+     "mode": "warm",
+     "by_kind": {
+      "jump": 1
+     },
+     "agent_side_scan": true
+    },
+    "client_s": 0.55
+   },
+   "callers": {
+    "answer": null,
+    "answer_count": null,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.53,
+     "cpu": 0.52,
+     "rss": 20552,
+     "processes": 1,
+     "mode": "warm",
+     "call_sites": 0,
+     "via_import_name": 0,
+     "call_sites_without_function": 0,
+     "agent_side_scan": true
+    },
+    "client_s": 0.63
+   },
+   "find_by_string": {
+    "Cannot": {
+     "answer": [
+      "0xbbe0",
+      "0x10580",
+      "0x12100",
+      "0x17e90",
+      "0x18a60",
+      "0x1d650",
+      "0x26d10",
+      "0x29460",
+      "0x329e0",
+      "0x33690",
+      "0x3a3b0",
+      "0x3a6b0",
+      "0x3ad80",
+      "0x3adf0",
+      "0x3af10",
+      "0x3b8c0",
+      "0x3b970",
+      "0x3b9f0",
+      "0x4f3e0"
+     ],
+     "answer_count": 19,
+     "calls_needed": 2,
+     "cost": {
+      "wall": 0.8563211459899321,
+      "cpu": 0.13,
+      "rss": 23344,
+      "processes": 2,
+      "mode": "warm",
+      "strings_matched": 30,
+      "ref_sites": 33,
+      "agent_side_scan": true
+     },
+     "client_s": 0.42
+    }
+   },
+   "first_answer": {
+    "wall": 11.03,
+    "cpu": 10.8,
+    "rss": 477980,
+    "samples": [
+     {
+      "wall": 13.28,
+      "cpu": 13.0,
+      "rss": 477800,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 11.03,
+      "cpu": 10.8,
+      "rss": 478200,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 8.13,
+      "cpu": 8.54,
+      "rss": 477980,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0xbac0-0xbac1",
+    "fast": {
+     "wall": 0.23,
+     "cpu": 0.19,
+     "rss": 61936,
+     "samples": [
+      {
+       "wall": 0.28,
+       "cpu": 0.19,
+       "rss": 61936,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.23,
+       "cpu": 0.22,
+       "rss": 61804,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.2,
+       "cpu": 0.19,
+       "rss": 61948,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "processes": 1,
+     "retried_with_static_detection_off": false,
+     "mode": "--select-ranges 0xbac0-0xbac4 --select-decode-only",
+     "text_bytes": 128,
+     "ok": true,
+     "needs_extent": true
+    },
+    "text_bytes": 99,
+    "text_head": "// Address range: 0xbac0 - 0xbac5\nint64_t function_bac0(void) {\n    // 0xbac0\n    return abort();\n}"
+   },
+   "warm_read": {
+    "wall": 0.04,
+    "cpu": 0.04,
+    "rss": 11040,
+    "samples": [
+     {
+      "wall": 0.04,
+      "cpu": 0.04,
+      "rss": 10992,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 11044,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.08,
+      "cpu": 0.06999999999999999,
+      "rss": 11040,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "persisted": true,
+    "warm_cache_used": true,
+    "source": "whole-binary C from analyse",
+    "text_bytes": 99,
+    "text_head": "// Address range: 0xbac0 - 0xbac5\nint64_t function_bac0(void) {\n    // 0xbac0\n    return abort();\n}"
+   },
+   "decompile_bytes": 99,
+   "named_target": [
+    "0xdfc0",
+    "entry_point"
+   ],
+   "first_answer_named": {
+    "wall": 6.46,
+    "cpu": 6.34,
+    "rss": 478288,
+    "samples": [
+     {
+      "wall": 6.11,
+      "cpu": 5.97,
+      "rss": 478192,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 7.63,
+      "cpu": 7.470000000000001,
+      "rss": 478288,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 6.46,
+      "cpu": 6.34,
+      "rss": 478460,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0xdfc0-0xdfc1",
+    "fast": {
+     "wall": 0.2,
+     "cpu": 0.18000000000000002,
+     "rss": 62636,
+     "samples": [
+      {
+       "wall": 0.2,
+       "cpu": 0.18000000000000002,
+       "rss": 62636,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.21,
+       "cpu": 0.19,
+       "rss": 62768,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.2,
+       "cpu": 0.18000000000000002,
+       "rss": 62440,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "processes": 1,
+     "retried_with_static_detection_off": false,
+     "mode": "--select-ranges 0xdfc0-0xdfe5 --select-decode-only",
+     "text_bytes": 301,
+     "ok": true,
+     "needs_extent": true
+    },
+    "text_bytes": 291,
+    "text_head": "// Address range: 0xdfc0 - 0xdfe6\nint64_t entry_point(int64_t a1, int64_t a2, int64_t a3, int64_t a4, int64_t a5, int64_t a6) {\n    // 0xdfc0\n    int64_t v1; // 0xdfc0\n    __libc_start_main(0xbbe0, (int32_t)a6, (char **)&v1, NULL, NULL, (void (*)())a3);\n    __asm_hlt();\n    // UNREACHABLE\n}"
+   },
+   "warm_read_named": {
+    "wall": 0.04,
+    "cpu": 0.03,
+    "rss": 11044,
+    "samples": [
+     {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 11044,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.04,
+      "cpu": 0.04,
+      "rss": 11044,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.04,
+      "cpu": 0.03,
+      "rss": 11028,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "persisted": true,
+    "warm_cache_used": true,
+    "source": "whole-binary C from analyse",
+    "text_bytes": 291,
+    "text_head": "// Address range: 0xdfc0 - 0xdfe6\nint64_t entry_point(int64_t a1, int64_t a2, int64_t a3, int64_t a4, int64_t a5, int64_t a6) {\n    // 0xdfc0\n    int64_t v1; // 0xdfc0\n    __libc_start_main(0xbbe0, (int32_t)a6, (char **)&v1, NULL, NULL, (void (*)())a3);\n    __asm_hlt();\n    // UNREACHABLE\n}"
+   }
+  },
+  "pe-x64-notepad.exe": {
+   "binary": "pe-x64-notepad.exe",
+   "supports": {
+    "status": "supported",
+    "format": "PE",
+    "arch": "x86-64",
+    "functions": 484,
+    "imports": 340,
+    "detail": "PE x86-64 functions=484 imports=340",
+    "index_cost": {
+     "wall": 4.01,
+     "cpu": 3.92,
+     "rss": 370540
+    }
+   },
+   "analyse": {
+    "wall": 208.87,
+    "cpu": 209.07000000000002,
+    "rss": 1306932,
+    "samples": [
+     {
+      "wall": 208.87,
+      "cpu": 209.07000000000002,
+      "rss": 1306932,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "status": "complete",
+    "functions": 484,
+    "imports": 340,
+    "decompiled": 470,
+    "disk": 12555296,
+    "c_bytes": 1298221,
+    "persisted": true,
+    "budget_s": 3600.0,
+    "state": "/root/zword-bench/mainstream/retdec/out/state/pe-x64-notepad.exe",
+    "library_functions_not_emitted": 14
+   },
+   "list_functions": {
+    "count": 484,
+    "head": [
+     [
+      "0x140001008",
+      "function_140001008"
+     ],
+     [
+      "0x140001094",
+      "function_140001094"
+     ],
+     [
+      "0x1400011bc",
+      "function_1400011bc"
+     ],
+     [
+      "0x140001260",
+      "function_140001260"
+     ],
+     [
+      "0x1400012dc",
+      "function_1400012dc"
+     ]
+    ],
+    "meta": {
+     "source": "/out/state/pe-x64-notepad.exe",
+     "by_type": {
+      "staticallyLinked": 14,
+      "dynamicallyLinked": 340,
+      "decompilerDefined": 470
+     }
+    }
+   },
+   "find_by_name": {
+    "GetProcAddress": {
+     "answer": [
+      "0x140029f10"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "cost": {
+      "wall": 0.03,
+      "cpu": 0.03,
+      "rss": 18468,
+      "processes": 1,
+      "mode": "warm"
+     },
+     "client_s": 0.04
+    },
+    "wWinMain": {
+     "answer": null,
+     "answer_count": null,
+     "calls_needed": 1,
+     "cost": {
+      "wall": 0.03,
+      "cpu": 0.02,
+      "rss": 18448,
+      "processes": 1,
+      "mode": "warm"
+     },
+     "client_s": 0.04
+    },
+    "WinMain": {
+     "answer": null,
+     "answer_count": null,
+     "calls_needed": 1,
+     "cost": {
+      "wall": 0.03,
+      "cpu": 0.03,
+      "rss": 18456,
+      "processes": 1,
+      "mode": "warm"
+     },
+     "client_s": 0.05
+    }
+   },
+   "callers_of_first_name_hit": {
+    "addr": "0x140029f10",
+    "answer": [
+     "0x140006300",
+     "0x140006634",
+     "0x140007d20",
+     "0x140007da0",
+     "0x140008514",
+     "0x1400088d4",
+     "0x140008d40",
+     "0x140008f80",
+     "0x140009798",
+     "0x140009910",
+     "0x1400099b4",
+     "0x140009a5c",
+     "0x140013154"
+    ],
+    "answer_count": 13,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 18460,
+     "processes": 1,
+     "mode": "warm",
+     "call_sites": 18,
+     "via_import_name": 0,
+     "call_sites_without_function": 0,
+     "agent_side_scan": true
+    },
+    "client_s": 0.1
+   },
+   "target": [
+    "0x140006300",
+    "function_140006300"
+   ],
+   "find_by_address": {
+    "answer": {
+     "address": "0x140006300",
+     "name": "function_140006300"
+    },
+    "answer_count": null,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.03,
+     "cpu": 0.03,
+     "rss": 18420,
+     "processes": 1,
+     "mode": "warm"
+    },
+    "client_s": 0.04
+   },
+   "xrefs_to": {
+    "answer": [
+     "0x140001538"
+    ],
+    "answer_count": 1,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.08,
+     "cpu": 0.07,
+     "rss": 11256,
+     "processes": 1,
+     "mode": "warm",
+     "by_kind": {
+      "data": 1
+     },
+     "agent_side_scan": true
+    },
+    "client_s": 0.1
+   },
+   "callers": {
+    "answer": null,
+    "answer_count": null,
+    "calls_needed": 1,
+    "cost": {
+     "wall": 0.1,
+     "cpu": 0.1,
+     "rss": 18472,
+     "processes": 1,
+     "mode": "warm",
+     "call_sites": 0,
+     "via_import_name": 0,
+     "call_sites_without_function": 0,
+     "agent_side_scan": true
+    },
+    "client_s": 0.11
+   },
+   "find_by_string": {
+    "Notepad": {
+     "answer": [
+      "0x14000a630",
+      "0x14000aac4",
+      "0x14000b3e4",
+      "0x140012a2c",
+      "0x140013154",
+      "0x14001e1dc",
+      "0x14001ea18",
+      "0x14001eee0",
+      "0x140021fc4",
+      "0x1400225a4",
+      "0x1400229e8",
+      "0x140023b80"
+     ],
+     "answer_count": 12,
+     "calls_needed": 2,
+     "cost": {
+      "wall": 0.16,
+      "cpu": 0.14,
+      "rss": 24996,
+      "processes": 2,
+      "mode": "warm",
+      "strings_matched": 12,
+      "ref_sites": 13,
+      "agent_side_scan": true
+     },
+     "client_s": 0.18
+    }
+   },
+   "first_answer": {
+    "wall": 3.61,
+    "cpu": 3.54,
+    "rss": 371760,
+    "samples": [
+     {
+      "wall": 3.73,
+      "cpu": 3.59,
+      "rss": 371604,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 3.55,
+      "cpu": 3.47,
+      "rss": 371760,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 3.61,
+      "cpu": 3.54,
+      "rss": 371836,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0x140006300-0x140006301",
+    "fast": {
+     "wall": 0.45,
+     "cpu": 0.43000000000000005,
+     "rss": 123384,
+     "samples": [
+      {
+       "wall": 0.45,
+       "cpu": 0.43000000000000005,
+       "rss": 123384,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.45,
+       "cpu": 0.41000000000000003,
+       "rss": 123172,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.5,
+       "cpu": 0.47,
+       "rss": 123456,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "processes": 1,
+     "retried_with_static_detection_off": false,
+     "mode": "--select-ranges 0x140006300-0x140006417 --select-decode-only",
+     "text_bytes": 1801,
+     "ok": true,
+     "needs_extent": true
+    },
+    "text_bytes": 1854,
+    "text_head": "[redacted: third-party code listing, 17 lines, 600 bytes, sha256 1a4fff7c67a10d714a503090f3d69f016045a4131796fa60ac8ed996e4fdb3d3; original in the private archive]"
+   },
+   "warm_read": {
+    "wall": 0.03,
+    "cpu": 0.02,
+    "rss": 11736,
+    "samples": [
+     {
+      "wall": 0.02,
+      "cpu": 0.02,
+      "rss": 11736,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.03,
+      "cpu": 0.02,
+      "rss": 11512,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 11736,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "persisted": true,
+    "warm_cache_used": true,
+    "source": "whole-binary C from analyse",
+    "text_bytes": 1866,
+    "text_head": "[redacted: third-party code listing, 17 lines, 600 bytes, sha256 a60bd1dcdd1ec844b91cdd3f2b9851b347fe7076373df90d2681873272212690; original in the private archive]"
+   },
+   "decompile_bytes": 1866,
+   "named_target": [
+    "0x1400019c0",
+    "entry_point"
+   ],
+   "first_answer_named": {
+    "wall": 3.61,
+    "cpu": 3.56,
+    "rss": 370912,
+    "samples": [
+     {
+      "wall": 3.01,
+      "cpu": 3.56,
+      "rss": 370644,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 3.86,
+      "cpu": 3.7800000000000002,
+      "rss": 370976,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 3.61,
+      "cpu": 3.5300000000000002,
+      "rss": 370912,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "retried_with_static_detection_off": false,
+    "mode": "--select-ranges 0x1400019c0-0x1400019c1",
+    "fast": {
+     "wall": 0.43,
+     "cpu": 0.41000000000000003,
+     "rss": 123220,
+     "samples": [
+      {
+       "wall": 0.43,
+       "cpu": 0.41000000000000003,
+       "rss": 123332,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.39,
+       "cpu": 0.37,
+       "rss": 123220,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 0.44,
+       "cpu": 0.43,
+       "rss": 122972,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "processes": 1,
+     "retried_with_static_detection_off": false,
+     "mode": "--select-ranges 0x1400019c0-0x1400019d1 --select-decode-only",
+     "text_bytes": 125,
+     "ok": true,
+     "needs_extent": true
+    },
+    "text_bytes": 151,
+    "text_head": "// Address range: 0x1400019c0 - 0x1400019d2\nint64_t entry_point(void) {\n    // 0x1400019c0\n    function_140001f98();\n    return function_140001840();\n}"
+   },
+   "warm_read_named": {
+    "wall": 0.02,
+    "cpu": 0.02,
+    "rss": 11532,
+    "samples": [
+     {
+      "wall": 0.02,
+      "cpu": 0.02,
+      "rss": 11532,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.02,
+      "cpu": 0.01,
+      "rss": 11792,
+      "exit": 0,
+      "timed_out": false
+     },
+     {
+      "wall": 0.02,
+      "cpu": 0.02,
+      "rss": 11464,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "processes": 1,
+    "persisted": true,
+    "warm_cache_used": true,
+    "source": "whole-binary C from analyse",
+    "text_bytes": 151,
+    "text_head": "// Address range: 0x1400019c0 - 0x1400019d2\nint64_t entry_point(void) {\n    // 0x1400019c0\n    function_140001f98();\n    return function_140001840();\n}"
+   },
+   "first_answer_extra": {
+    "0x1400041f0": {
+     "wall": 7.34,
+     "cpu": 7.16,
+     "rss": 371848,
+     "samples": [
+      {
+       "wall": 7.029999999999999,
+       "cpu": 6.86,
+       "rss": 371676,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 7.9399999999999995,
+       "cpu": 7.710000000000001,
+       "rss": 372044,
+       "exit": 0,
+       "timed_out": false
+      },
+      {
+       "wall": 7.34,
+       "cpu": 7.16,
+       "rss": 371848,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "processes": 2,
+     "retried_with_static_detection_off": true,
+     "mode": "--select-ranges 0x1400041f0-0x1400041f1",
+     "fast": {
+      "wall": 0.9330469810031354,
+      "cpu": 0.8500000000000001,
+      "rss": 123332,
+      "samples": [
+       {
+        "wall": 0.9330469810031354,
+        "cpu": 0.48,
+        "rss": 123404,
+        "exit": 0,
+        "timed_out": false
+       },
+       {
+        "wall": 0.8899999999999999,
+        "cpu": 0.8500000000000001,
+        "rss": 123332,
+        "exit": 0,
+        "timed_out": false
+       },
+       {
+        "wall": 1.79,
+        "cpu": 1.72,
+        "rss": 123200,
+        "exit": 0,
+        "timed_out": false
+       }
+      ],
+      "processes": 2,
+      "retried_with_static_detection_off": true,
+      "mode": "--select-ranges 0x1400041f0-0x14000421a --select-decode-only",
+      "text_bytes": 282,
+      "ok": true,
+      "needs_extent": true
+     },
+     "text_bytes": 291,
+     "text_head": "// Address range: 0x1400041f0 - 0x14000421b\nint64_t function_1400041f0(int64_t result, int64_t a2) {\n    // 0x1400041f0\n    *(int64_t *)result = (int64_t)&g1;\n    if ((a2 & 1) != 0) {\n        // 0x140004208\n        function_140001c84(result, 8);\n    }\n    // 0x140004212\n    return result;\n}"
+    }
+   }
+  },
+  "macho-arm64-BootabilityBrain": {
+   "binary": "macho-arm64-BootabilityBrain",
+   "supports": {
+    "status": "failed",
+    "format": "Mach-O",
+    "arch": "ARM (little endian, 64-bit mode)",
+    "detail": "Mach-O ARM (little endian, 64-bit mode): [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+    "cost": {
+     "wall": 1.5,
+     "cpu": 1.42,
+     "rss": 93504
+    }
+   }
+  }
+ },
+ "finished": "2026-11-20T20:31:36"
+}

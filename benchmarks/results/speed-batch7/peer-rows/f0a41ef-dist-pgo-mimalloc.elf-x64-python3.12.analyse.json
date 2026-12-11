@@ -1,0 +1,76 @@
+{
+ "tool": "zword",
+ "binary": "elf-x64-python3.12",
+ "phase": "analyse",
+ "cpu": "5",
+ "version": "zword 0.1.0 (commit f0a41ef, x86_64-unknown-linux-gnu) (/root/zword-bench/builds/f0a41ef-dist-pgo-mimalloc)",
+ "build": {
+  "schema": "zword-build-info-v1",
+  "version": "zword 0.1.0 (commit f0a41ef, x86_64-unknown-linux-gnu)",
+  "profile": "dist",
+  "pgo": true,
+  "features": "mimalloc",
+  "target": "x86_64-unknown-linux-gnu",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "training_record_sha256": "5f878be8b2169c6de4c9f0e2bb9c6436eef8b049b7d89f0d9168e58f3690f778",
+  "built_by": "scripts/pgo-build.sh"
+ },
+ "started": 1795275139.914348,
+ "load_average_1m": 3.39013671875,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 0.0,
+   "result": {
+    "status": "supported",
+    "detail": "ELF/PE/Mach-O x86-64 and AArch64"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 37.538,
+   "result": {
+    "wall": 13.010000000000002,
+    "cpu": 12.11,
+    "rss": 57148,
+    "repeats": 3,
+    "ok_repeats": 3,
+    "functions": 12221,
+    "disk": 36517806,
+    "status": "complete",
+    "decompiled": 12221,
+    "complete": 11051,
+    "partial": 1170,
+    "failed": 0,
+    "unsupported": 0,
+    "processes": 4,
+    "route": "import + sweep-prepare + sweep-run --all --workers 1 + prepare --wait",
+    "samples": [
+     {
+      "processes": 4,
+      "wall": 11.1,
+      "cpu": 12.11,
+      "rss": 55816,
+      "ok": true
+     },
+     {
+      "processes": 4,
+      "wall": 13.010000000000002,
+      "cpu": 12.0,
+      "rss": 57148,
+      "ok": true
+     },
+     {
+      "processes": 4,
+      "wall": 13.149999999999999,
+      "cpu": 12.11,
+      "rss": 58884,
+      "ok": true
+     }
+    ],
+    "error": null
+   }
+  }
+ },
+ "finished": 1795275177.4538414
+}

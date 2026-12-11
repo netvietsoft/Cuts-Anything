@@ -1,0 +1,346 @@
+{
+ "binary": "macho-arm64-gofmt",
+ "config": "default",
+ "heap": "8G",
+ "launched_epoch_ms": 1795617797413.2812,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx8G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/macho-arm64-gofmt",
+   "macho-arm64-gofmt",
+   "-import",
+   "/corpus/macho-arm64-gofmt",
+   "-scriptPath",
+   "/scripts",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/macho-arm64-gofmt.all.json",
+   "/out/results/macho-arm64-gofmt.texts.jsonl.gz",
+   "0x1000b9020",
+   "runtime.minitSignalMask",
+   "allowmultiple",
+   "0x1000b9024"
+  ],
+  "wall_s": 135.497556798,
+  "outer_wall_s": 135.56416561199876,
+  "cpu_s": 130.717522,
+  "gnu_time": {
+   "wall_s": 131.62,
+   "cpu_s": 130.7
+  },
+  "peak_rss_kib_gnu_time": 695592,
+  "peak_rss_kib_tree_sampled": 745308,
+  "peak_rss_kib": 745308,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 3321,
+  "thunks": 134,
+  "external_functions": 68,
+  "decompiled": 3321,
+  "timeouts": 0,
+  "failures": 0,
+  "statuses": {
+   "ok": 3321
+  },
+  "failure_examples": [],
+  "pseudocode_lines": 327877,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 31.069665832,
+  "script_seconds": 32.018733946,
+  "jvm_uptime_s": 134.671,
+  "instructions": 293161,
+  "language": "AARCH64:LE:64:AppleSilicon",
+  "compiler": "golang",
+  "max_heap_bytes": 8303607808,
+  "decompile_all_start": {
+   "epoch_ms": 1795617898126,
+   "jvm_cpu_s": 81.73,
+   "children_cpu_s": 0.01,
+   "jvm_hwm_kib": 690424,
+   "jvm_rss_kib": 690424,
+   "children_rss_kib": 9680
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795617928241,
+   "jvm_cpu_s": 92.79,
+   "children_cpu_s": 19.11,
+   "jvm_hwm_kib": 694876,
+   "jvm_rss_kib": 694876,
+   "children_rss_kib": 50432
+  },
+  "cold_answers": {
+   "analysis_done": {
+    "epoch_ms": 1795617897204,
+    "jvm_cpu_s": 81.22,
+    "children_cpu_s": 0.01,
+    "jvm_hwm_kib": 689580,
+    "jvm_rss_kib": 689580,
+    "children_rss_kib": 3664
+   },
+   "decompile": {
+    "reply": {
+     "task": "decompile",
+     "argument": "0x1000b9020",
+     "result": {
+      "status": "ok",
+      "created": false,
+      "name": "flag.UnquoteUsage",
+      "instructions": 164,
+      "body_bytes": 656,
+      "decompile_ms": 47.11366,
+      "c": "\nvoid flag_UnquoteUsage(flag_Flag *flag,string name,string usage)\n\n{\n  internal_abi_ITab *piVar1;\n  undefined **ppuVar2;\n  int extraout_x0;\n  void *pvVar3;\n  internal_abi_Type *t;\n  int extraout_x1;\n  uint8 *~r0;\n  internal_abi_ITab *~r1;\n  int iVar4;\n  uint uVar5;\n  int iVar6;\n  int in_x28;\n  undefined8 in_x29;\n  undefined8 in_x30;\n  undefined8 local_68 [9];\n  int local_20;\n  uint8 *fv_data;\n  int local_10 [2];\n  \n  for (; register0x00000008 <= *(undefined1 **)(in_x28 + 0x10);\n      register0x00000008 = (BADSPACEBASE *)((int)register0x00000008 + 8)) {\n    *(flag_Flag **)((int)register0x00000008 + 8) = flag;\n    in_x30 = 0x1000b92a8;\n    runtime_morestack_noctxt();\n    flag = *(flag_Flag **)((int)register0x00000008 + 0x10);\n  }\n  *(undefined8 *)((int)register0x00000008 + -0x60) = in_x30;\n  *(undefined8 *)((int)register0x00000008 + -0x68) = in_x29;\n  ~r0 = (flag->Usage).str;\n  ~r1 = (internal_abi_ITab *)(flag->Usage).len;\n                    /* Unresolved local var: int i@[???] */\n  iVar6 = 0;\nLAB_1000b9048:\n  if (iVar6 < (int)~r1) {\n    if (~r0[iVar6] != 0x60) goto LAB_1000b9044;\n                    /* Unresolved local var: int j@[???] */\n    for (uVar5 = iVar6 + 1U; (int)uVar5 < (int)~r1; uVar5 = uVar5 + 1) {\n      if (~r0[uVar5] == 0x60) {\n        iVar4 = (uVar5 - iVar6) + -1;\n        *(int *)((int)register0x00000008 + -0x20) = iVar4;\n        *(uint8 **)((int)register0x00000008 + -0x10) = ~r0 + (iVar6 + 1U & -iVar4 >> 0x3f);\n        runtime_concatstring3\n                  ((runtime_tmpBuf *)0x0,*(string *)((int)register0x00000008 + -0x58),\n                   *(string *)((int)register0x00000008 + -0x48),\n                   *(string *)((int)register0x00000008 + -0x38),\n                   *(string *)((int)register0x00000008 + -0x28));\n        return;\n      }\n    }\n  }\n  piVar1 = (flag->Value).tab;\n  pvVar3 = (flag->Value).data;\n  if (piVar1 == (internal_abi_ITab *)0x0) {\n    return;\n  }\n  uVar5 = (uint)piVar1->Hash;\n  switch(piVar1->Hash >> 9 & 0xf) {\n  default:\n    goto switchD_1000b9084_caseD_0;\n  case 1:\n                    /* Unresolved local var: flag.Value fv@[???] */\n    ppuVar2 = &PTR_DAT_10027dc20;\n    goto joined_r0x0001000b90c8;\n  case 6:\n    ppuVar2 = &PTR_DAT_10027db80;\n    goto joined_r0x0001000b90c8;\n  case 7:\n    ppuVar2 = &PTR_DAT_10027dbd0;\njoined_r0x0001000b90c8:\n    if (piVar1 == (internal_abi_ITab *)ppuVar2) {\n      return;\n    }\n    goto switchD_1000b9084_caseD_0;\n  case 8:\n    ppuVar2 = &PTR_DAT_10027dbf8;\n    break;\n  case 0xb:\n    ppuVar2 = &PTR_DAT_10027dba8;\n    break;\n  case 0xc:\n    ppuVar2 = &PTR_DAT_10027db58;\n    break;\n  case 0xf:\n    ppuVar2 = &PTR_DAT_10027dc48;\n  }\n  if (piVar1 != (internal_abi_ITab *)ppuVar2) {\nswitchD_1000b9084_caseD_0:\n    *(internal_abi_ITab **)((int)register0x00000008 + -0x20) = ~r1;\n    *(uint8 **)((int)register0x00000008 + -0x10) = ~r0;\n    t = piVar1->Type;\n    do {\n      iVar6 = (uVar5 & *(uint *)_flag__interfaceSwitch_0) * 0x18;\n      if (*(internal_abi_Type **)(_flag__interfaceSwitch_0 + iVar6 + 8) == t) {\n        iVar4 = *(int *)(_flag__interfaceSwitch_0 + iVar6 + 0x10);\n        iVar6 = *(int *)(_flag__interfaceSwitch_0 + iVar6 + 0x18);\n        goto LAB_1000b91e0;\n      }\n      uVar5 = uVar5 + 1;\n    } while (*(internal_abi_Type **)(_flag__interfaceSwitch_0 + iVar6 + 8) !=\n             (internal_abi_Type *)0x0);\n    *(void **)((int)register0x00000008 + -0x18) = pvVar3;\n    runtime_interfaceSwitch\n              ((internal_abi_InterfaceSwitch *)&_flag__interfaceSwitch_0,t,(int)~r0,~r1);\n    ~r0 = *(uint8 **)((int)register0x00000008 + -8);\n    ~r1 = *(internal_abi_ITab **)((int)register0x00000008 + -0x18);\n                    /* Unresolved local var: flag.boolFlag fv@[???] */\n    pvVar3 = *(void **)((int)register0x00000008 + -0x10);\n    iVar6 = extraout_x1;\n    iVar4 = extraout_x0;\nLAB_1000b91e0:\n    if (iVar4 == 0) {\n      (**(code **)(iVar6 + 0x18))(pvVar3,*(code **)(iVar6 + 0x18),~r0,~r1);\n    }\n  }\n  return;\nLAB_1000b9044:\n  iVar6 = iVar6 + 1;\n  goto LAB_1000b9048;\n}\n\n"
+     },
+     "seconds": 0.295307673
+    },
+    "done": {
+     "epoch_ms": 1795617897507,
+     "jvm_cpu_s": 81.32,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 689976,
+     "jvm_rss_kib": 689976,
+     "children_rss_kib": 10776
+    }
+   },
+   "find_function_by_name": {
+    "reply": {
+     "task": "find_function_by_name",
+     "argument": "runtime.minitSignalMask",
+     "functions": [
+      {
+       "address": "0x10005a780",
+       "name": "runtime.minitSignalMask",
+       "qualified": "runtime.minitSignalMask",
+       "thunk": false,
+       "body_bytes": 212,
+       "instructions": 53,
+       "source": "IMPORTED"
+      }
+     ],
+     "seconds": 0.000486677
+    },
+    "done": {
+     "epoch_ms": 1795617897508,
+     "jvm_cpu_s": 81.32,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 689992,
+     "jvm_rss_kib": 689992,
+     "children_rss_kib": 10776
+    }
+   },
+   "find_by_string": {
+    "reply": {
+     "task": "find_by_string",
+     "argument": "allowmultiple",
+     "strings": [
+      {
+       "address": "0x100128883",
+       "match": "0x100128883",
+       "text": "allowmultiple",
+       "via": "memory search",
+       "functions": [
+        "0x100020050",
+        "0x1000ffdf0"
+       ]
+      }
+     ],
+     "seconds": 0.388916249
+    },
+    "done": {
+     "epoch_ms": 1795617897902,
+     "jvm_cpu_s": 81.69,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 690328,
+     "jvm_rss_kib": 690328,
+     "children_rss_kib": 10776
+    }
+   },
+   "find_by_address": {
+    "reply": {
+     "task": "find_by_address",
+     "argument": "0x1000b9024",
+     "function": {
+      "address": "0x1000b9020",
+      "name": "flag.UnquoteUsage",
+      "qualified": "flag.UnquoteUsage",
+      "thunk": false,
+      "body_bytes": 656,
+      "instructions": 164,
+      "source": "IMPORTED"
+     },
+     "seconds": 0.000322819
+    },
+    "done": {
+     "epoch_ms": 1795617897903,
+     "jvm_cpu_s": 81.7,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 690328,
+     "jvm_rss_kib": 690328,
+     "children_rss_kib": 10776
+    }
+   },
+   "xrefs_to": {
+    "reply": {
+     "task": "xrefs_to",
+     "argument": "0x1000b9020",
+     "references": [
+      {
+       "source": "0x0",
+       "type": "EXTERNAL",
+       "function": null
+      },
+      {
+       "source": "0x1000b92ac",
+       "type": "UNCONDITIONAL_JUMP",
+       "function": "0x1000b9020"
+      },
+      {
+       "source": "0x1000ba8c0",
+       "type": "UNCONDITIONAL_CALL",
+       "function": "0x1000ba830"
+      }
+     ],
+     "seconds": 0.000416344
+    },
+    "done": {
+     "epoch_ms": 1795617897904,
+     "jvm_cpu_s": 81.7,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 690328,
+     "jvm_rss_kib": 690328,
+     "children_rss_kib": 10776
+    }
+   },
+   "callers": {
+    "reply": {
+     "task": "callers",
+     "argument": "0x1000b9020",
+     "callers": [
+      {
+       "address": "0x1000ba830",
+       "name": "flag.(*FlagSet).PrintDefaults.func1"
+      }
+     ],
+     "function_found": true,
+     "seconds": 0.000222173
+    },
+    "done": {
+     "epoch_ms": 1795617897905,
+     "jvm_cpu_s": 81.7,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 690328,
+     "jvm_rss_kib": 690328,
+     "children_rss_kib": 10776
+    }
+   }
+  }
+ },
+ "analysis": {
+  "analyzers_s": {
+   "AARCH64 ELF PLT Thunks": 0.0,
+   "ASCII Strings": 1.114,
+   "Basic Constant Reference Analyzer": 10.127,
+   "Call Convention ID": 26.88,
+   "Call-Fixup Installer": 0.045,
+   "Create Address Tables": 0.457,
+   "Create Address Tables - One Time": 1.155,
+   "Create Function": 0.0,
+   "DWARF": 16.832,
+   "Data Reference": 0.908,
+   "Decompiler Switch Analysis": 6.575,
+   "Demangler GNU": 0.548,
+   "Disassemble": 0.001,
+   "Disassemble Entry Points": 11.453,
+   "Embedded Media": 0.129,
+   "External Entry References": 0.044,
+   "Function ID": 0.078,
+   "Function Start Search": 0.31,
+   "Function Start Search After Code": 0.204,
+   "Function Start Search After Data": 0.138,
+   "Function Start Search delayed - One Time": 0.005,
+   "Golang Strings": 0.003,
+   "Golang Symbols": 0.001,
+   "Mach-O Function Starts": 0.061,
+   "Non-Returning Functions - Discovered": 0.642,
+   "Non-Returning Functions - Known": 0.05,
+   "Reference": 0.89,
+   "Source Language Support": 0.003,
+   "Stack": 10.027,
+   "Subroutine References": 0.719,
+   "Variadic Function Signature Override": 0.878
+  },
+  "total_analysis_s": 90.0
+ },
+ "options_log": [],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations.",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  "
+ ],
+ "project_bytes": 52577299,
+ "texts_bytes": 1552473,
+ "load_average_1m": 10.2841796875,
+ "retained_bytes": 54129772,
+ "status": "complete"
+}

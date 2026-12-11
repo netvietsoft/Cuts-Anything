@@ -1,0 +1,60 @@
+# /mnt/c/zb11-floor/res/heap/d542-notepad.dump
+peak live heap 17.0 MiB; snapshot at 17.0 MiB live (sampled attribution 16.9 MiB), RSS then 121.3 MiB of which file-backed/shared 17.9 MiB; 3,195,415 allocations, 0.62 GiB allocated in total
+  VmHWM: 145744 kB
+  VmRSS: 137972 kB
+  RssAnon: 119264 kB
+  RssFile: 18708 kB
+  RssShmem: 0 kB
+  VmData: 230284 kB
+  Threads: 1
+
+## live at the peak by first non-library frame (MiB)
+    3.60  do_alloc<alloc::alloc::Global>
+    2.47  run
+    1.03  room<u32>
+    0.77  {closure#2}
+    0.75  push
+    0.60  read
+    0.50  <zword::decompile::ssa_build::Builder>::collect
+    0.49  append_column
+    0.46  arithmetic_effects
+    0.45  lift_mov
+    0.41  new
+    0.41  room<u64>
+    0.38  extra
+    0.34  from
+    0.30  rename
+    0.28  binary
+    0.25  read_page
+    0.25  enqueue
+    0.22  lift_control_flow
+    0.20  iced_x86::formatter::masm::fmt_tbl::read
+    0.17  emit
+    0.17  clone
+    0.16  box_opcode_handler<iced_x86::decoder::handlers::OpCodeHandler_MandatoryPrefix2>
+    0.16  zword::ir::lift_binary
+    0.14  <zword::decompile::ssa_build::Builder>::rename_block
+    0.13  {closure#1}
+    0.11  zword::ir::x86_core::lift_rotate
+    0.11  write_all<&mut alloc::vec::Vec<u8, alloc::alloc::Global>>
+    0.09  encode_as
+    0.09  lift_function_for_schema
+    0.09  resolve_phis
+    0.07  zword::sweep::analyze_candidate::{closure#1}
+    0.06  encode
+    0.06  read_handlers
+    0.06  insert_import_target
+    0.05  lift_lea
+    0.05  call<zword::decompile::ssa_build::Builder>
+    0.05  room<bool>
+    0.05  room<u8>
+    0.04  push_varint
+
+## live at the peak by owner (first rule matching a frame's source file, MiB)
+   15.78  other
+    0.69  instruction formatter tables
+    0.40  the function: graph being analyzed
+
+## top 40 stacks live at the peak
+
+2.67 MiB live at the peak (10.0 MiB allocated over the run)

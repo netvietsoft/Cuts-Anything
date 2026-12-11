@@ -1,0 +1,34 @@
+{
+ "label": "e2ba425",
+ "binary": "elf-a64-gofmt",
+ "binary_id": "40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900",
+ "sweep_id": "ba97121876a583abd05e69040b16238e0c5193c1280546e74d272a5fff6bb0fe",
+ "store": "/root/zword-bench/b9-macho/runs/e2ba425/elf-a64-gofmt/store",
+ "prepare_s": 0.11,
+ "sweep_s": 4.53,
+ "sweep_peak_rss_kib": 36604,
+ "plan": {
+  "candidate_count": 3181,
+  "inferred_macho_data_count": null,
+  "discovery_status": "partial",
+  "unexplored_bytes": 50980,
+  "decoded_instructions": 292436,
+  "discovery_warnings": [
+   "control flow has unresolved successors",
+   "indirect calls have unresolved targets",
+   "trap has unresolved successors",
+   "undecoded gaps that decode as code were decoded speculatively"
+  ]
+ },
+ "progress": {
+  "status": "partial",
+  "candidate_count": 3181,
+  "complete": 2936,
+  "partial": 245,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0,
+  "complete_zero_assumptions": 357,
+  "complete_under_assumptions": 2579
+ }
+}

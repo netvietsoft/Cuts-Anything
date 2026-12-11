@@ -1,0 +1,251 @@
+{
+ "schema": "fast-gate-speed-baseline-v1",
+ "commit": "3a7c67b8",
+ "note": "cuts 3a7c67b8 (int8 final engine merge, batch 11 rebaseline track), cargo build --profile dist --locked --offline (fat LTO, one codegen unit, no PGO), rustc 1.100.0, built with -j 8 on CPUs 16-19,28-31. Three speed_guard.py runs of all eight binaries, two jobs at a time on CPUs 28 and 30, 2026-11-26 00:11-00:13 +07, load average 3.1 to 5.6 (this track's mainstream comparison on CPUs 24 and 26). WSL2 6.18.58.1, AMD Ryzen 9 9950X3D, CUTS_PREPARE_ARGS unset. Against the 67ac0b63 baseline every binary reads same. Result rows byte-identical to int8 fb0e8f47 on the gate binaries (benchmarks/results/borer-compare-batch11/NOTES.md).",
+ "build_profile": "dist",
+ "threshold_pct": 3.0,
+ "rss_threshold_pct": 10.0,
+ "perf_version": "perf version 6.8.12",
+ "binaries": {
+  "elf-a64-gofmt": {
+   "instructions": 35293585842,
+   "peak_rss_kib": 26240,
+   "runs": 3,
+   "instructions_runs": [
+    35281809204,
+    35293585842,
+    35296117717
+   ],
+   "peak_rss_kib_runs": [
+    26772,
+    26240,
+    26176
+   ],
+   "spread_pct": 0.041,
+   "steps": {
+    "import": 10989391,
+    "prepare": 412466395,
+    "run": 34870129668
+   },
+   "counts": {
+    "candidate_count": 3181,
+    "complete": 2991,
+    "partial": 190,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "elf-x64-python3.12": {
+   "instructions": 137199771347,
+   "peak_rss_kib": 34952,
+   "runs": 3,
+   "instructions_runs": [
+    137228904028,
+    137199771347,
+    137186890885
+   ],
+   "peak_rss_kib_runs": [
+    34248,
+    34952,
+    35484
+   ],
+   "spread_pct": 0.031,
+   "steps": {
+    "import": 24342272,
+    "prepare": 1107400877,
+    "run": 136068028198
+   },
+   "counts": {
+    "candidate_count": 12221,
+    "complete": 11452,
+    "partial": 769,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "elf-x64-tar": {
+   "instructions": 11659054762,
+   "peak_rss_kib": 26248,
+   "runs": 3,
+   "instructions_runs": [
+    11660643597,
+    11653097717,
+    11659054762
+   ],
+   "peak_rss_kib_runs": [
+    25920,
+    26280,
+    26248
+   ],
+   "spread_pct": 0.065,
+   "steps": {
+    "import": 4848291,
+    "prepare": 115558143,
+    "run": 11538648582
+   },
+   "counts": {
+    "candidate_count": 1034,
+    "complete": 1005,
+    "partial": 29,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "macho-arm64-BootabilityBrain": {
+   "instructions": 90042984592,
+   "peak_rss_kib": 45784,
+   "runs": 3,
+   "instructions_runs": [
+    90054028076,
+    90037036490,
+    90042984592
+   ],
+   "peak_rss_kib_runs": [
+    45556,
+    45784,
+    45876
+   ],
+   "spread_pct": 0.019,
+   "steps": {
+    "import": 19246304,
+    "prepare": 1142773091,
+    "run": 88880972646
+   },
+   "counts": {
+    "candidate_count": 13905,
+    "complete": 13456,
+    "partial": 449,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "macho-arm64-gofmt": {
+   "instructions": 34642942060,
+   "peak_rss_kib": 27972,
+   "runs": 3,
+   "instructions_runs": [
+    34659812927,
+    34642942060,
+    34635037493
+   ],
+   "peak_rss_kib_runs": [
+    27892,
+    28164,
+    27972
+   ],
+   "spread_pct": 0.072,
+   "steps": {
+    "import": 14520470,
+    "prepare": 430760364,
+    "run": 34197683317
+   },
+   "counts": {
+    "candidate_count": 3254,
+    "complete": 3097,
+    "partial": 157,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "pe-x64-notepad.exe": {
+   "instructions": 4250532311,
+   "peak_rss_kib": 39200,
+   "runs": 3,
+   "instructions_runs": [
+    4250532311,
+    4251307965,
+    4248337014
+   ],
+   "peak_rss_kib_runs": [
+    38292,
+    39200,
+    39292
+   ],
+   "spread_pct": 0.07,
+   "steps": {
+    "import": 4636947,
+    "prepare": 65992749,
+    "run": 4179985983
+   },
+   "counts": {
+    "candidate_count": 523,
+    "complete": 504,
+    "partial": 19,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "pe-x64-ntdll.dll": {
+   "instructions": 63853138935,
+   "peak_rss_kib": 36592,
+   "runs": 3,
+   "instructions_runs": [
+    63857325784,
+    63853138935,
+    63829876313
+   ],
+   "peak_rss_kib_runs": [
+    36844,
+    36284,
+    36592
+   ],
+   "spread_pct": 0.043,
+   "steps": {
+    "import": 10327020,
+    "prepare": 643233406,
+    "run": 63199578509
+   },
+   "counts": {
+    "candidate_count": 6352,
+    "complete": 5884,
+    "partial": 468,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "pe-x64-shell32.dll": {
+   "instructions": 177955425337,
+   "peak_rss_kib": 57376,
+   "runs": 3,
+   "instructions_runs": [
+    177909898793,
+    177955425337,
+    178003673034
+   ],
+   "peak_rss_kib_runs": [
+    57376,
+    57508,
+    56780
+   ],
+   "spread_pct": 0.053,
+   "steps": {
+    "import": 24547773,
+    "prepare": 2533020118,
+    "run": 175397857446
+   },
+   "counts": {
+    "candidate_count": 34280,
+    "complete": 33588,
+    "partial": 692,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  }
+ }
+}

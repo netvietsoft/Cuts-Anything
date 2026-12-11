@@ -1,0 +1,134 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "elf-a64-gofmt",
+ "phase": "analyse",
+ "cpu": "30",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795619173.6271157,
+ "load_average_1m": 9.70166015625,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 189.332,
+   "result": {
+    "wall": 62.49,
+    "wall_outer": 64.49057883700152,
+    "cpu": 61.620000000000005,
+    "rss": 670612,
+    "rss_sum": 681264,
+    "ready_s": 59.834595510001236,
+    "init_s": 4.355795108996972,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 62.49,
+      "wall_outer": 64.49057883700152,
+      "init_s": 4.433161733999441,
+      "ready_s": 59.779742452999926,
+      "answer_s": null,
+      "cpu": 61.620000000000005,
+      "rss": 670612,
+      "rss_sum": 698736,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 2192,
+    "functions_listed": 2192,
+    "disk": 26854407,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "elf-a64-gofmt",
+     "project_path": "/elf-a64-gofmt",
+     "executable_path": "/corpus/elf-a64-gofmt",
+     "executable_format": "Executable and Linking Format (ELF)",
+     "language_id": "AARCH64:LE:64:v8A",
+     "compiler_spec": "golang",
+     "processor": "AARCH64",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "00010000",
+     "min_address": "00010000",
+     "max_address": ".shstrtab::0000009f",
+     "memory_size": 2967035,
+     "function_count": 2192,
+     "external_function_count": 0,
+     "entry_points": [
+      "00091a20"
+     ],
+     "md5": "25762aa15da578551c48c892b8b1f68b",
+     "sha256": "40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900"
+    },
+    "not_ready_retries_at_default": 1,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 62.44,
+      "cpu": 61.62,
+      "rss": 662792,
+      "status": "complete"
+     },
+     {
+      "wall": 64.29,
+      "cpu": 63.71,
+      "rss": 672192,
+      "status": "complete"
+     },
+     {
+      "wall": 62.49,
+      "cpu": 61.620000000000005,
+      "rss": 670612,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 584.662,
+   "result": {
+    "wall_outer": 603.5862319949956,
+    "exit": 0,
+    "wall": 584.58,
+    "cpu": 75.77000000000001,
+    "rss": 531716,
+    "rss_sum": 1061640,
+    "processes_seen": 2202,
+    "gnu_time": {
+     "wall": 584.58,
+     "cpu": 75.77000000000001,
+     "rss": 531516
+    },
+    "functions": 2192,
+    "decompiled": 2188,
+    "failed": 4,
+    "budget_stopped": false,
+    "errors": {
+     "Error executing tool decompile_function_by_address: [DECOMPILE_FAILED] Decompila": 4
+    },
+    "mean_call_s": 0.27172299123925514,
+    "texts_seen": 2192,
+    "texts_with_pseudocode": 2188
+   }
+  }
+ },
+ "finished": 1795619947.622453,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 774.1,
+ "unit_limit_s": 14400.0
+}

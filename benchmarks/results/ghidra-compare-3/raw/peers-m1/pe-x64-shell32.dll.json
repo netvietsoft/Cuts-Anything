@@ -1,0 +1,107 @@
+{
+ "binary": "pe-x64-shell32.dll",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 20.984070724007324,
+   "median_cpu_s": 20.071914,
+   "median_peak_rss_kib": 57624,
+   "min_wall_s": 20.80251095199492,
+   "max_wall_s": 21.09661119201337
+  },
+  "trials": [
+   {
+    "processes": 3,
+    "wall_s": 21.09661119201337,
+    "cpu_s": 20.163586999999996,
+    "peak_rss_kib": 57676,
+    "ok": true,
+    "binary_id": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+    "sweep_id": "6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13",
+    "candidate_count": 34280,
+    "complete": 33588,
+    "partial": 692,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0,
+    "retained_bytes": 52083268
+   },
+   {
+    "processes": 3,
+    "wall_s": 20.984070724007324,
+    "cpu_s": 20.071914,
+    "peak_rss_kib": 57320,
+    "ok": true,
+    "binary_id": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+    "sweep_id": "6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13",
+    "candidate_count": 34280,
+    "complete": 33588,
+    "partial": 692,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0,
+    "retained_bytes": 52083268
+   },
+   {
+    "processes": 3,
+    "wall_s": 20.80251095199492,
+    "cpu_s": 19.887583,
+    "peak_rss_kib": 57624,
+    "ok": true,
+    "binary_id": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+    "sweep_id": "6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13",
+    "candidate_count": 34280,
+    "complete": 33588,
+    "partial": 692,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0,
+    "retained_bytes": 52083268
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 143.20646824600408,
+   "median_cpu_s": 137.050805,
+   "median_peak_rss_kib": 392500,
+   "min_wall_s": 142.2633024310053,
+   "max_wall_s": 144.2693515849969
+  },
+  "trials": [
+   {
+    "processes": 1,
+    "wall_s": 142.2633024310053,
+    "cpu_s": 136.17210699999998,
+    "peak_rss_kib": 389960,
+    "ok": true,
+    "indexed": 34261,
+    "panics": 0,
+    "retained_bytes": 71290675
+   },
+   {
+    "processes": 1,
+    "wall_s": 144.2693515849969,
+    "cpu_s": 138.073407,
+    "peak_rss_kib": 392500,
+    "ok": true,
+    "indexed": 34261,
+    "panics": 0,
+    "retained_bytes": 71290675
+   },
+   {
+    "processes": 1,
+    "wall_s": 143.20646824600408,
+    "cpu_s": 137.050805,
+    "peak_rss_kib": 393316,
+    "ok": true,
+    "indexed": 34261,
+    "panics": 0,
+    "retained_bytes": 71290675
+   }
+  ]
+ }
+}

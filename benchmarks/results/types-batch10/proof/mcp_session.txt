@@ -1,0 +1,26 @@
+tools: ['apply_type', 'define_types', 'load_debug_info', 'remove_types', 'types']
+== decompile 45.2 ms, 1515 bytes, status complete
+== define_types 6.3 ms, 702 bytes, status applied
+{"align": 8, "fields": [{"align": 8, "name": "next", "offset": 0, "size": 8, "type": "struct item *"}, {"align": 8, "name": "id", "offset": 8, "size": 8, "type": "long"}, {"align": 4, "name": "tag", "offset": 16, "size": 16, "type": "int [4]"}, {"bits": {"bit_offset": 0, "width": 3}, "name": "f", "offset": 32, "type": "unsigned int"}], "kind": "struct", "name": "item", "size": 40, "source": "decla
+== apply_type 7.9 ms, 688 bytes, status applied
+{"address": "0x1175", "decl": "int process(struct item *items, int count, const char *label)", "parameters": [{"name": "items", "size": 8, "type": "struct item *"}, {"name": "count", "size": 4, "type": "int"}, {"name": "label", "size": 8, "type": "const char *"}], "registers": ["rdi", "rsi", "rdx", 
+== decompile 3.5 ms, 2635 bytes, status complete
+// assumes: sysv_amd64 at 1 call with inferred arguments; saves of rbp not shown
+int process(struct item *items, int count, const char *label) {
+    *(uint64_t*)(rsp - 0x20) = items;
+    *(uint32_t*)(rsp - 0x24) = (uint32_t)count;
+    *(uint64_t*)(rsp - 0x30) = label;
+    *(uint32_t*)(rsp - 0xc) = *(uint32_t*)(rsp - 0x10) = 0;
+    while ((int32_t)*(uint32_t*)(rsp - 0x10) < (int32_t)*(uint32_t*)(rs
+== load_debug_info 2.2 ms, 970 bytes, status checked
+{'enum': 1, 'function_signature': 5, 'global': 4, 'struct': 4, 'typedef': 6, 'union': 2} {'result': 'same_file'}
+== load_debug_info 6.8 ms, 1145 bytes, status applied
+1 {'enum': 1, 'function_signature': 5, 'global': 4, 'struct': 4, 'typedef': 6, 'union': 2}
+== decompile 2.6 ms, 2682 bytes, status complete
+int process(struct item *items, int count, const char *label) {
+== decompile 2.8 ms, 1773 bytes, status complete
+uint64_t process(uint64_t rdi, uint64_t rsi, uint64_t rdx) { {'applied': False, 'note': 'Saved types are not applied (types false).'}
+== types 1.2 ms, 1320 bytes, status complete
+[('__anon_struct_16f', 'debug_info'), ('__va_list_tag', 'debug_info'), ('flags', 'debug_info')] 3
+== remove_types 7.7 ms, 213 bytes, status applied
+1

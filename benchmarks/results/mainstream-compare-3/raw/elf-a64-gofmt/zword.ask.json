@@ -1,0 +1,419 @@
+{
+ "tool": "zword",
+ "base": "zword",
+ "binary": "elf-a64-gofmt",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu) (/root/zword-bench/b12-rebase-3a7c67b8/target/dist)",
+ "started": 1795637609.5190718,
+ "reported_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+ "load_average_1m": 2.2783203125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.25,
+   "result": {
+    "wall": 0.07,
+    "cpu": 0.04,
+    "rss": 24116,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "route": "zword decompile <path> <addr> --budget-ms 600000 (empty store)",
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.07,
+      "cpu": 0.04,
+      "rss": 24216,
+      "ok": true
+     }
+    ],
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.07,
+      "cpu": 0.04,
+      "rss": 24116,
+      "status": null
+     },
+     {
+      "wall": 0.07,
+      "cpu": 0.04,
+      "rss": 23952,
+      "status": null
+     },
+     {
+      "wall": 0.07,
+      "cpu": 0.04,
+      "rss": 24216,
+      "status": null
+     }
+    ],
+    "text_lines": 29,
+    "text_bytes": 1111,
+    "text_head": "// assumes: go_internal_arm64 at 3 calls with inferred arguments; saves of x30, x29 not shown\nuint64_t time_loadTzinfo(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3) {\n    uint64_t v1 = x0;\n    uint64_t v2 = x2;\n    uint64_t v3 = x3;\n    uint64_t v4 = x1;\n    while (sp <= *(uint64_t*)(x28 + 0x10)) {\n        *(uint64_t*)(sp + 8) = v1;\n        *(uint64_t*)(sp + 0x10) = v4;\n        *(uint64_t*)(sp + 0x18) = v2;\n        *(uint64_t*)(sp + 0x20) = v3;\n        runtime_morestack_noctxt(x3=x30);\n        v1 = *(uint64_t*)(sp + 8);\n        v4 = *(uint64_t*)(sp + 0x10);\n        v2 = *(uint64_t*)(sp + 0x18);\n        v3 = *(uint64_t*)(sp + 0x20);\n    }\n    *(uint64_t*)(sp + 8) = v1;\n    *(uint64_t*)(sp + 0x18) = v2;\n    if ((int64_t)v3 < 6) {\n        return time_loadTzinfoFromDirOrZip(v2, v3, v1, v4, v1, v4);\n    }\n    uint64_t v5 = v2 + (v3 - 6);\n    if (*(uint32_t*)v5 != 0x61647a74 || (uint32_t)*(uint16_t*)(v5 + 4) != 0x6174) {\n        return time_loadTzinfoFromDirOrZip(v2, v3, v1, v4, v1, v4);\n    }\n    uint64_t v6 = *(uint64_t*)(*(uint64_t*)0x2b2ec0);\n    return (*v6)(v2, v3, v1, v4, v6, v1, v4);\n}\n",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.087,
+   "result": {
+    "wall": 0,
+    "cpu": 0,
+    "rss": 15120,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0,
+      "cpu": 0,
+      "rss": 15120,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.00011722499039024115,
+     "cpu": 7.209960000000015e-05,
+     "rss": 19948,
+     "repeats": 5
+    },
+    "route": "zword decompile <binary-id> <addr> on the persisted sweep store",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 15116,
+      "status": null
+     },
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 15376,
+      "status": null
+     },
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 15120,
+      "status": null
+     }
+    ],
+    "text_lines": 29,
+    "text_bytes": 1111,
+    "text_head": "// assumes: go_internal_arm64 at 3 calls with inferred arguments; saves of x30, x29 not shown\nuint64_t time_loadTzinfo(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3) {\n    uint64_t v1 = x0;\n    uint64_t v2 = x2;\n    uint64_t v3 = x3;\n    uint64_t v4 = x1;\n    while (sp <= *(uint64_t*)(x28 + 0x10)) {\n        *(uint64_t*)(sp + 8) = v1;\n        *(uint64_t*)(sp + 0x10) = v4;\n        *(uint64_t*)(sp + 0x18) = v2;\n        *(uint64_t*)(sp + 0x20) = v3;\n        runtime_morestack_noctxt(x3=x30);\n        v1 = *(uint64_t*)(sp + 8);\n        v4 = *(uint64_t*)(sp + 0x10);\n        v2 = *(uint64_t*)(sp + 0x18);\n        v3 = *(uint64_t*)(sp + 0x20);\n    }\n    *(uint64_t*)(sp + 8) = v1;\n    *(uint64_t*)(sp + 0x18) = v2;\n    if ((int64_t)v3 < 6) {\n        return time_loadTzinfoFromDirOrZip(v2, v3, v1, v4, v1, v4);\n    }\n    uint64_t v5 = v2 + (v3 - 6);\n    if (*(uint32_t*)v5 != 0x61647a74 || (uint32_t)*(uint16_t*)(v5 + 4) != 0x6174) {\n        return time_loadTzinfoFromDirOrZip(v2, v3, v1, v4, v1, v4);\n    }\n    uint64_t v6 = *(uint64_t*)(*(uint64_t*)0x2b2ec0);\n    return (*v6)(v2, v3, v1, v4, v6, v1, v4);\n}\n",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.25,
+   "result": {
+    "answer": [
+     "0x9b970"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x9b970"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 11524,
+     "wall_driver": 0.07088324600772467,
+     "cold": {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 18052
+     }
+    },
+    "agent": {
+     "bytes_median": 217,
+     "bytes_reps": [
+      217,
+      217,
+      217
+     ],
+     "tokens_approx": 54,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-function 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 syscall.pwrite --store /out/store/elf-a64-gofmt",
+       "bytes": 217,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 11588,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 17788
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.218,
+   "result": {
+    "answer": "0xa7480",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7480"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 14136,
+     "wall_driver": 0.07287284100311808,
+     "cold": {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 20520
+     }
+    },
+    "agent": {
+     "bytes_median": 263,
+     "bytes_reps": [
+      263,
+      263,
+      263
+     ],
+     "tokens_approx": 66,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword function-at 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 0xa7484 --store /out/store/elf-a64-gofmt",
+       "bytes": 263,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 14136,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.05,
+      "cpu": 0.04,
+      "rss": 20700
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.035,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 29,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15280,
+     "wall_driver": 0.011501282002427615
+    },
+    "agent": {
+     "bytes_median": 1713,
+     "bytes_reps": [
+      1713,
+      1713,
+      1713
+     ],
+     "tokens_approx": 428,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword decompile 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 0xa7480 --store /out/store/elf-a64-gofmt",
+       "bytes": 1713,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15280,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.283,
+   "result": {
+    "answer": [
+     "0xa7548",
+     "0xa75c4",
+     "0xa77ac"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7548",
+     "0xa75c4",
+     "0xa77ac"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 12040,
+     "wall_driver": 0.08537708000221755,
+     "cold": {
+      "wall": 0.06,
+      "cpu": 0.05,
+      "rss": 20236
+     }
+    },
+    "agent": {
+     "bytes_median": 512,
+     "bytes_reps": [
+      512,
+      512,
+      512
+     ],
+     "tokens_approx": 128,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword xrefs 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 0xa7480 --limit 256 --store /out/store/elf-a64-gofmt",
+       "bytes": 512,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 12040,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.06,
+      "cpu": 0.05,
+      "rss": 19880
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": -0.967,
+   "result": {
+    "answer": [
+     "0xa7550"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7550"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 13556.0,
+     "wall_driver": 0.09829997700580861,
+     "cold": {
+      "wall": 0.07,
+      "cpu": 0.06,
+      "rss": 21636
+     }
+    },
+    "agent": {
+     "bytes_median": 280,
+     "bytes_reps": [
+      280,
+      280,
+      280
+     ],
+     "tokens_approx": 70,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword callers 40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900 0xa7480 --limit 256 --store /out/store/elf-a64-gofmt",
+       "bytes": 280,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.028589093999471515,
+     "cpu": null,
+     "rss": null,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.07,
+      "cpu": 0.06,
+      "rss": 21516
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "no_target",
+   "error": "the gate has no target for this task on this binary"
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.339,
+   "result": {
+    "count": 3181,
+    "distinct_addresses": 3181,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637610.0209293,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 0.6,
+ "unit_limit_s": 10800.0
+}

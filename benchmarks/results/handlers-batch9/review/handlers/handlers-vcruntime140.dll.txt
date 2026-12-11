@@ -1,0 +1,9 @@
+      16  0x18001a920  c_scope: named by this image's own export VCRUNTIME140.dll!__C_specific_handler #9 (a name the loader does not check), whose code has the dispatcher's shape, which is not a proof (calls RtlUnwindEx by name, 3 computed calls with unproved targets)
+      10  0x18001cfa0  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x18001d580, which ends in int 0x29 on every path
+       2  0x18001d090  c_scope cookie@after-scope-table: a cookie wrapper, by its code, in front of this image's own export VCRUNTIME140.dll!__C_specific_handler #9 (a name the loader does not check), whose code has the dispatcher's shape, which is not a proof (calls RtlUnwindEx by name, 3 computed calls with unproved targets); a cookie mismatch goes to 0x18001d580, which ends in int 0x29 on every path
+       1  0x18001b910  language handler at 0x18001b910 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+earlier reader  0x18001a920      16  refused: unsupported PE x64 language handler
+earlier reader  0x18001b910       1  refused: unsupported PE x64 language handler
+earlier reader  0x18001cfa0      10  refused: unsupported PE x64 language handler
+earlier reader  0x18001d090       2  refused: unsupported PE x64 language handler
+other rows      13  first 0x18000265a  fragment: note, no continuation

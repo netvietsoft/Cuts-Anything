@@ -1,0 +1,42 @@
+
+int64_t * fcn.00510fb1(int64_t arg1)
+
+{
+    int64_t iVar1;
+    int64_t *piVar2;
+    int64_t unaff_RBX;
+    int64_t unaff_R12;
+    
+    iVar1 = *arg1;
+    *(unaff_R12 + 0xa8) = 0;
+    *(unaff_R12 + 0xb0) = 0;
+    if ((-1 < iVar1) && (iVar1 = iVar1 + -1, *arg1 = iVar1, iVar1 == 0)) {
+        sym._Py_Dealloc();
+    }
+    iVar1 = *(*(unaff_RBX + 0x20) + 8);
+    piVar2 = (**(iVar1 + 0x130))(iVar1,0);
+    if (piVar2 != NULL) {
+        iVar1 = sym.PyThread_allocate_lock();
+        *(piVar2 + 4) = 0;
+        piVar2[2] = iVar1;
+        piVar2[3] = 0;
+        if (iVar1 == 0) {
+            if ((-1 < *piVar2) && (iVar1 = *piVar2 + -1, *piVar2 = iVar1, iVar1 == 0)) {
+                sym._Py_Dealloc(piVar2);
+            }
+            sym.PyErr_SetString(_obj.PyExc_RuntimeError,"can\'t allocate lock");
+        }
+        else {
+            iVar1 = sym.PyWeakref_NewRef(piVar2,0);
+            if (iVar1 != 0) {
+                *(unaff_R12 + 0xb0) = iVar1;
+                *(unaff_R12 + 0xa8) = 0x6f8790;
+                return piVar2;
+            }
+            if ((-1 < *piVar2) && (iVar1 = *piVar2 + -1, *piVar2 = iVar1, iVar1 == 0)) {
+                sym._Py_Dealloc(piVar2);
+            }
+        }
+    }
+    return NULL;
+}

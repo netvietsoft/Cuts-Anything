@@ -1,0 +1,60 @@
+binary: elf-x64-python3.12
+function: 0x43ac79
+borer listing: {'address': '0x43ac79', 'size': 81, 'blocks': 7, 'instrs': 23, 'callers': 1, 'callees': 3, 'src': '-', 'name': 'sub_43ac79'}
+zword: status=complete instructions=54 lines=32
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 4 calls with inferred arguments
+uint64_t sub_43ac79() {
+    uint64_t v4, v5;
+    *(uint64_t*)0xa40590 = rax - 1;
+    if (rax == 1) _Py_Dealloc(0xa40590);
+    uint64_t v1 = sub_53bd90(rbx, r12, 0x68);
+    if (v1 != 0xa40590) return v1;
+    uint64_t v2 = *(uint64_t*)rsp;
+    *(uint64_t*)(rsp + 0x10) = *(uint64_t*)(rsp + 0x10);
+    *(uint64_t*)(rsp + 8) = v2;
+    uint64_t v3 = *(uint64_t*)0xa40590;
+    if ((int32_t)(uint32_t)v3 < 0) {
+        v4 = r12;
+        v5 = 0x7039c5;
+        PyErr_Format(*(uint64_t*)0xa37200, 0x718828, v5, *(uint64_t*)(*(uint64_t*)(rbx + 8) + 0x18), *(uint64_t*)(*(uint64_t*)(v4 + 8) + 0x18));
+        return 0;
+    }
+    *(uint64_t*)0xa40590 = v3 - 1;
+    if (v3 != 1) {
+        v4 = r12;
+        v5 = 0x7039c5;
+        PyErr_Format(*(uint64_t*)0xa37200, 0x718828, v5, *(uint64_t*)(*(uint64_t*)(rbx + 8) + 0x18), *(uint64_t*)(*(uint64_t*)(v4 + 8) + 0x18));
+        return 0;
+    }
+    *(uint64_t*)(rsp - 0x10) = 0x7039c5;
+    *(uint64_t*)(rsp - 8) = r12;
+    _Py_Dealloc(0xa40590, r12, 0x7039c5);
+    v4 = *(uint64_t*)(rsp - 8);
+    v5 = *(uint64_t*)(rsp - 0x10);
+    PyErr_Format(*(uint64_t*)0xa37200, 0x718828, v5, *(uint64_t*)(*(uint64_t*)(rbx + 8) + 0x18), *(uint64_t*)(*(uint64_t*)(v4 + 8) + 0x18));
+    return 0;
+}
+
+============================== borer ==============================
+// sub_43ac79 @ 0x43ac79: 23 instructions, 7 blocks
+// checked vs binary: statements as emitted, 7/7 blocks: 7 proved vs lift; unchecked: C spelling, later text passes
+// warn: callee _Py_Dealloc: no prototype in the text, so arguments and result are guesses; undeclared rbx, r12: read but declared nowhere
+// signature: uint64_t sub_43ac79()
+extern uint64_t sub_53bd90(uint64_t, uint64_t, uint64_t);
+extern uint64_t sub_661110(uint64_t, uint64_t);
+uint64_t var1, rax;
+uint64_t _Py_NotImplementedStruct; // @ 0xa40590
+
+_Py_NotImplementedStruct = rax - 1;
+if (rax == 1) {
+  _Py_Dealloc(&_Py_NotImplementedStruct);
+}
+var1 = sub_53bd90(rbx, r12, 104);
+if (var1 == &_Py_NotImplementedStruct) {
+  return sub_661110(rbx, r12);
+}
+return var1;
+# since=f4a11508
+# evidence: 6-174976a6

@@ -1,0 +1,474 @@
+{
+ "tool": "radare2",
+ "base": "radare2",
+ "binary": "elf-x64-python3.12",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+ "started": 1795623218.627086,
+ "load_average_1m": 10.6748046875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 55.542,
+   "result": {
+    "wall": 0.22,
+    "cpu": 0.21,
+    "rss": 94892,
+    "runs": [
+     {
+      "wall": 0.22,
+      "cpu": 0.21,
+      "rss": 94916,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "r2",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-e",
+     "scr.interactive=false",
+     "-e",
+     "scr.utf8=false",
+     "-e",
+     "prj.vc=false",
+     "-e",
+     "log.level=1",
+     "-e",
+     "bin.relocs.apply=true",
+     "-e",
+     "dir.projects=/out/proj/_none",
+     "-i",
+     "/out/work/7c84a982f1934e26992aa13dcb27ce84.r2",
+     "elf-x64-python3.12",
+     "-i <script>"
+    ],
+    "script": [
+     "af @ 0x510fb1",
+     "?e R2BENCHMARK code",
+     "pdg @ 0x510fb1"
+    ],
+    "status": "complete",
+    "mode": "af",
+    "decompiler": "pdg",
+    "persisted": false,
+    "variants": {
+     "aaa": {
+      "wall": 18.11,
+      "cpu": 18.39,
+      "rss": 290152,
+      "status": "failed",
+      "error": "exit 0",
+      "text_bytes": 0
+     }
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.22,
+      "cpu": 0.21,
+      "rss": 94712,
+      "status": "complete"
+     },
+     {
+      "wall": 0.23,
+      "cpu": 0.22,
+      "rss": 94892,
+      "status": "complete"
+     },
+     {
+      "wall": 0.22,
+      "cpu": 0.21,
+      "rss": 94916,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 42,
+    "text_bytes": 1224,
+    "text_head": "\nint64_t * fcn.00510fb1(int64_t arg1)\n\n{\n    int64_t iVar1;\n    int64_t *piVar2;\n    int64_t unaff_RBX;\n    int64_t unaff_R12;\n    \n    iVar1 = *arg1;\n    *(unaff_R12 + 0xa8) = 0;\n    *(unaff_R12 + 0xb0) = 0;\n    if ((-1 < iVar1) && (iVar1 = iVar1 + -1, *arg1 = iVar1, iVar1 == 0)) {\n        sym._Py_Dealloc();\n    }\n    iVar1 = *(*(unaff_RBX + 0x20) + 8);\n    piVar2 = (**(iVar1 + 0x130))(iVar1,0);\n    if (piVar2 != NULL) {\n        iVar1 = sym.PyThread_allocate_lock();\n        *(piVar2 + 4) = 0;\n        piVar2[2] = iVar1;\n        piVar2[3] = 0;\n        if (iVar1 == 0) {\n            if ((-1 < *piVar2) && (iVar1 = *piVar2 + -1, *piVar2 = iVar1, iVar1 == 0)) {\n                sym._Py_Dealloc(piVar2);\n            }\n            sym.PyErr_SetString(_obj.PyExc_RuntimeError,\"can\\'t allocate lock\");\n        }\n        else {\n            iVar1 = sym.PyWeakref_NewRef(piVar2,0);\n            if (iVar1 != 0) {\n                *(unaff_R12 + 0xb0) = iVar1;\n                *(unaff_R12 + 0xa8) = 0x6f8790;\n                return piVar2;\n            }\n            if ((-1 < *piVar2) && (iVar1 = *piVar2 + -1, *piVar2 = iVar1, iVar1 == 0)) {\n                sym._Py_Dealloc(piVar2);\n            }\n        }\n    }\n    return NULL;\n}\n",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 11.694,
+   "result": {
+    "wall": 5.85,
+    "cpu": 5.720000000000001,
+    "rss": 317056,
+    "runs": [
+     {
+      "wall": 5.85,
+      "cpu": 5.720000000000001,
+      "rss": 317056,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "r2",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-e",
+     "scr.interactive=false",
+     "-e",
+     "scr.utf8=false",
+     "-e",
+     "prj.vc=false",
+     "-e",
+     "log.level=1",
+     "-e",
+     "bin.relocs.apply=true",
+     "-e",
+     "dir.projects=/out/proj/elf-x64-python3.12",
+     "-i",
+     "/out/work/d45eef73874f46dbb1410421ac52502f.r2",
+     "elf-x64-python3.12",
+     "-i <script>"
+    ],
+    "script": [
+     "Po bench",
+     "?e R2BENCHMARK code",
+     "pdg @ 0x510fb1"
+    ],
+    "status": "failed",
+    "persisted": true,
+    "warm_cache_used": true,
+    "disk": 26701579,
+    "decompiler": "pdg",
+    "note": "the project stores analysis (flags, functions, xrefs, types), not pseudocode",
+    "error": "' at 0x00661790\nERROR: Cannot add dupped function 'sym._PyUnicode_DecodeRawUnicodeEscapeStateful' at 0x005c5c60\nERROR: Cannot add dupped function 'fcn.0069b890' at 0x0069b890\nERROR: Cannot add dupped function 'fcn.006ea030' at 0x006ea030\nERROR: afb+: Cannot add basic block at 0x00508b72 with size 13",
+    "live": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "calls": 5,
+     "method": "difference of 1 and 1+N pdg in one process"
+    },
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 5.85,
+      "cpu": 5.720000000000001,
+      "rss": 317056,
+      "status": "failed"
+     }
+    ],
+    "text_lines": null,
+    "text_bytes": null,
+    "text_head": null,
+    "text_ok": false
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 19.302,
+   "result": {
+    "answer": "0x4486d9",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x4486d9"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 6.64,
+     "cpu": 6.49,
+     "rss": 316708,
+     "wall_driver": 6.668446930001664
+    },
+    "agent": {
+     "bytes_median": 2176903,
+     "bytes_reps": [
+      2176903,
+      2176903,
+      2176903
+     ],
+     "tokens_approx": 544226,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 2176903,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.72,
+     "cpu": 6.56,
+     "rss": 316708,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 36.02,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 11.89,
+     "cpu": 11.6,
+     "rss": 316568,
+     "wall_driver": 11.959282916999655
+    },
+    "agent": {
+     "bytes_median": 5208743,
+     "bytes_reps": [
+      5208743,
+      5208743,
+      5208743
+     ],
+     "tokens_approx": 1302186,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 5206435,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 2308,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 11.89,
+     "cpu": 11.6,
+     "rss": 316568,
+     "processes": 2,
+     "task_mode": "warm",
+     "string_addresses": [
+      "0x719828"
+     ],
+     "matched": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 16.385,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 5.58,
+     "cpu": 5.68,
+     "rss": 316720,
+     "wall_driver": 5.798176013995544
+    },
+    "agent": {
+     "bytes_median": 1875,
+     "bytes_reps": [
+      1875,
+      1875,
+      1875
+     ],
+     "tokens_approx": 469,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 1875,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 4.76,
+     "cpu": 5.68,
+     "rss": 316528,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 17.739,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": false,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 5.91,
+     "cpu": 5.77,
+     "rss": 316996,
+     "wall_driver": 5.91887869600032
+    },
+    "agent": {
+     "bytes_median": 1873,
+     "bytes_reps": [
+      1873,
+      1873,
+      1873
+     ],
+     "tokens_approx": 468,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 1873,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 5.83,
+     "cpu": 5.66,
+     "rss": 316996,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 18.066,
+   "result": {
+    "answer": [
+     "0x6f86f4"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x6f86f4"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 5.98,
+     "cpu": 5.85,
+     "rss": 316488,
+     "wall_driver": 5.991633420002472
+    },
+    "agent": {
+     "bytes_median": 2049,
+     "bytes_reps": [
+      2049,
+      2049,
+      2049
+     ],
+     "tokens_approx": 512,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 2049,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 5.98,
+     "cpu": 5.85,
+     "rss": 316464,
+     "processes": 1,
+     "task_mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 17.536,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 5.81,
+     "cpu": 5.819999999999999,
+     "rss": 316524,
+     "wall_driver": 5.8221308659994975
+    },
+    "agent": {
+     "bytes_median": 2049,
+     "bytes_reps": [
+      2049,
+      2049,
+      2049
+     ],
+     "tokens_approx": 512,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2 -q -e scr.color=0 -e scr.interactive=false -e scr.utf8=false -e prj.vc=false -e log.level=1 -e bin.relocs.apply=true -e dir.projects=/out/proj/elf-",
+       "bytes": 2049,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 5.95,
+     "cpu": 5.82,
+     "rss": 316420,
+     "processes": 1,
+     "task_mode": "warm",
+     "call_sites": 0,
+     "sites_outside_functions": [],
+     "other_ref_types": [
+      "CODE"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 4.857,
+   "result": {
+    "count": 4319,
+    "distinct_addresses": 4319,
+    "target_listed": false
+   }
+  }
+ },
+ "finished": 1795623415.7717075,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 197.2,
+ "unit_limit_s": 10800.0
+}

@@ -1,0 +1,56 @@
+{
+ "title": "Robustness sweep 2: relocatable objects and explicit unsupported states",
+ "conditions": {
+  "host": "AMD Ryzen 9 9950X3D (16 cores / 32 threads), 61 GiB RAM, WSL2 Ubuntu 24.04, Linux 6.18.58.1-microsoft-standard-WSL2, work directory on ext4",
+  "corpus": "the 632 inputs of robustness-1 (benchmarks/results/robustness-1/manifest.json), rebuilt with benchmarks/robustness/restore_corpus.py: 567 files copied from their recorded source paths (one fixture from this source tree), the Apple payloads extracted again from the same IPSW with extract_apple.py, make_hostile.py and add_views.py appended the 40 hostile files and 25 views; restore_corpus.py verify: 632 ids, every stratum, reason and SHA-256 equal to robustness-1 (0 differences; views and the dyld main file have no recorded SHA-256)",
+  "builds": "main run: 1b8a9fc (this branch), built in WSL with cargo build --release --locked --offline. Re-runs with the final code: 924455d..bfa1a85 (build bfa1a85) for the 137 inputs whose plan was unsupported or failed plus every relocatable object, so that their full explicit state is recorded (the runner now keeps the plan's discovery warnings when there is no sweep) and the objects use the final layout (empty sections fix); 5e04f85 for ids 526, 535, 544, 602 (MH_PRELOAD routing). results.json marks each row's run (main, rerun, rerun2). Code between 1b8a9fc and 5e04f85 changes only relocatable objects, symbol and string listings of objects, unsupported-input messages and tests",
+  "jobs": "8 files at a time, each job pinned with taskset to one CPU of 3-10; sweeps use sweep-run --all --workers 1",
+  "limits": "20 min wall per file (all steps), 4 GiB resident-memory cap per process; sweep-run gets --time-budget (remaining time minus 120 s, minus 360 s for files over 32 MiB), as in robustness-1",
+  "load": "load average 6.5 at the start of the main run (03:16 to 03:49 +07, 34 minutes); other agents built and benchmarked on other CPUs, and a gate run of this branch used CPU 24 (SMT sibling of CPU 8) during the first 20 minutes. Wall times are noisy; CPU times and counts are the comparable figures",
+  "steps per file": "as robustness-1 (run_sweep.py): inspect, import, sweep-prepare, sweep-run, sweep-progress, warm reads; MCP route for a stratified subset of 60",
+  "independent checks": "independent_counts.py: PE .pdata starts and ELF STT_FUNC symbols, now also for ET_REL objects (distinct section and offset pairs) and AArch64 ELF: 330 files with a floor, 0 below it",
+  "files": "summary.md (this file), comparison.md (robustness-1 against this run: totals, transitions, every changed file with its explicit state, relocatable objects against their symbol floor, every earlier failed_explicit input), comparison-main-run.md (the same for the main run alone, before the re-runs), results.json (per file; field run names main, rerun or rerun2), manifest.json, independent-counts.json, gate-m1-inventory.md (gate m1_sweep and inventory against batch 5)"
+ },
+ "defects": [
+  {
+   "title": "D1. Relocatable ELF objects and kernel modules had no code layout (robustness-1 open item)",
+   "found in": "robustness-1: 30 Linux kernel modules and 5 AArch64 objects ended unsupported, 'image has no file-backed executable ranges'",
+   "fix": "src/elf_rel.rs lays out ET_REL x86-64 and AArch64 objects (allocated sections by kind at synthetic addresses from 0x10000, relocations applied with the psABI formulas, function and data symbols moved, undefined symbols as imports: called ones through synthesized stubs and slots named like PLT imports, data ones through zero-filled cells), writes a linked ELF image with a trailer that reports everything synthesized; src/image.rs object_layout_snapshot stores it once as a store object recorded by objects/<id>/object-layout-v1.id; native_view resolves a stored object to it for analysis, while symbol and string listings keep reading the stored object",
+   "after": "29 of 30 kernel modules and all 5 AArch64 objects partial with functions (13 to 386 candidates per module, every candidate at or above the module's STT_FUNC floor); nls_ucs2_utils.ko has an empty .text and stays unsupported with the layout report and 'image has no file-backed executable ranges'. Every installed kernel module of this WSL (748) lays out with every relocation of its sections applied (ignored test real_kernel_modules_lay_out)",
+   "regression test": "tests/relocatable_objects.rs (expected bytes and addresses from readelf, objdump and llvm-objdump dumps of objects compiled by tests/fixtures/relocatable/build.sh)"
+  },
+  {
+   "title": "D2. COFF objects and static archives were unknown inputs",
+   "found in": "not in the robustness corpus (no .obj, .a or .lib inputs); task scope",
+   "fix": "src/coff_obj.rs lays out AMD64 and ARM64 COFF objects (MSVC, Clang, MinGW; /bigobj; IMAGE_REL_AMD64_* and IMAGE_REL_ARM64_* with in-place addends) as a PE32+ DLL with a synthesized export directory for function symbols and an import directory plus stubs for undefined symbols; src/ar_archive.rs lists GNU, BSD and MSVC ar members (long names, symbol index, short import objects decoded into symbol and DLL) and materialize copies a member out like a ZIP member",
+   "regression test": "tests/relocatable_objects.rs mingw_coff_object_is_laid_out_as_a_pe_image, stored_objects_sweep_and_decompile_with_symbol_names, ar_archives_list_members_and_import_libraries_list_imports, ar_members_materialize_like_zip_members"
+  },
+  {
+   "title": "D3. Inputs of other kinds failed with 'Unknown file magic' (robustness-1 open item)",
+   "found in": "robustness-1: 65 failed_explicit inputs, among them wasm modules, the JDK jimage, JAR files, IM4P payloads with unknown contents, the dyld cache main file, the kernelcache (MH_FILESET), MH_PRELOAD firmware, DEX and empty inputs",
+   "fix": "src/sweep.rs unsupported_input: when the native image cannot be opened and the input is another kind of artifact, the plan is unsupported with a message naming what it is and the CLI command and MCP tool for it (wasm, JVM, jimage, ZIP/JAR, DEX, dyld cache, Mach-O fileset, MH_PRELOAD, IMG4, DMG, HFS/APFS, SLB2, ar archives, COFF import objects, empty and unrecognized inputs). A damaged native image stays failed with its parse error. lookup and the one-call tools use the same routing message",
+   "after": "44 of 65 robustness-1 failed_explicit inputs are now unsupported with a routing message; the 21 still failed are 20 damaged native images among the hostile inputs (truncated or overlapping ELF, PE, Mach-O, fat headers) with their parse errors, and the damaged ZIP whose inspect step fails (its plan is unsupported with the ZIP routing message)",
+   "regression test": "tests/relocatable_objects.rs inputs_of_other_kinds_are_unsupported_with_a_route"
+  },
+  {
+   "title": "D4. Managed .NET assemblies under the native sweep did not point to the CIL tools (robustness-1 open item)",
+   "fix": "SweepProgress.input_notes (response only, not persisted; omitted when empty) names the CIL tools when the PE has a CLI header; persisted discovery documents of supported inputs are unchanged",
+   "regression test": "tests/relocatable_objects.rs managed_pe_sweep_names_the_cil_tools"
+  },
+  {
+   "title": "D5. Empty allocated sections named by relocations (found by this track's kernel module test)",
+   "found in": "ipvlan.ko: R_X86_64_32S against the section symbol of a zero-size .bss had no laid-out address",
+   "fix": "src/elf_rel.rs gives an empty allocated section the end address of the last section of its kind as a label. Commit 924455d; the 35 objects of this corpus were re-run with it",
+   "regression test": "tests/relocatable_objects.rs real_kernel_modules_lay_out (ignored; reads /lib/modules)"
+  }
+ ],
+ "open": [
+  "A laid-out object's addresses are synthetic and its stub, slot, cell, export and import bytes are synthesized; every analysis reports this through the layout warnings, so a laid-out object is never complete (status partial at best).",
+  "Distribution kernel modules keep few symbols (4 STT_FUNC in most of this corpus), so most of their functions come from code discovery and are unnamed except imports; DWARF and BTF names are not read.",
+  "Data externs of COFF objects resolve to their stub address (the ELF layout gives them zero-filled cells); the PE readers have no symbol table, so COFF data symbols are not named.",
+  "Relocation types outside the implemented x86-64, AArch64, AMD64 and ARM64 sets (TLS models, REL tables, i386 and ARM32 objects, RISC-V) are not applied; the layout counts and reports them (partial), and i386/ARM32/other ELF objects are an explicit unsupported state. A function whose code holds an unapplied site is not itself marked partial; only the image is.",
+  "String listings of a relocatable object keep the object's section offsets (no addresses), so string references are not linked to the laid-out code.",
+  "Function results over all swept files count more pending rows than robustness-1 (1679866 against 1227986) because six images, not four, stopped at the time budget. The four images over 170 MiB still stop at the one-worker time budget (partial_budget, as in robustness-1); libwireshark (413) and the rustc driver library (478) did as well in this run under higher host load, both resumable.",
+  "MH_PRELOAD firmware that the Mach-O reader cannot open is routed to the raw firmware view, whose load base is inferred with low confidence; ARM32 and CPU type 0x18 firmware Mach-O stay unsupported as in robustness-1."
+ ]
+}

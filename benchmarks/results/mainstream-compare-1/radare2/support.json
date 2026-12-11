@@ -1,0 +1,282 @@
+{
+ "pe-x64-notepad.exe": {
+  "supports": {
+   "status": "supported",
+   "detail": "pe x86/64 loaded; 1 functions after aa (aaa finds more)",
+   "functions_aa": 1,
+   "format": "pe",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 0.48,
+   "cpu": 0.09,
+   "rss": 45444
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 3.16,
+   "cpu": 0.78,
+   "rss": 73588,
+   "functions": 344,
+   "disk": 3200771,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x140009798",
+  "first_answer": {
+   "wall": 0.63,
+   "cpu": 0.16999999999999998,
+   "rss": 76864,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 14 lines, 300 bytes, sha256 a21d0bd037842d057097e7b0b29ab14df67c5134b49417469e5eacb1571c4340; original in the private archive]"
+  },
+  "borer_functions": 481,
+  "zword_candidates": 523,
+  "status": "supported"
+ },
+ "elf-x64-tar": {
+  "supports": {
+   "status": "supported",
+   "detail": "elf x86/64 loaded; 233 functions after aa (aaa finds more)",
+   "functions_aa": 233,
+   "format": "elf",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 0.5,
+   "cpu": 0.09999999999999999,
+   "rss": 40604
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 4.94,
+   "cpu": 1.19,
+   "rss": 69684,
+   "functions": 624,
+   "disk": 2586697,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x488c0",
+  "first_answer": {
+   "wall": 0.43,
+   "cpu": 0.09,
+   "rss": 72108,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 17 lines, 300 bytes, sha256 d7a8d385cecbe1ea257895d73ebff1b141a1fbc8dd9bb95a1d8b455ff4d2a63a; original in the private archive]"
+  },
+  "borer_functions": 606,
+  "zword_candidates": 1034,
+  "status": "supported"
+ },
+ "pe-x64-ntdll.dll": {
+  "supports": {
+   "status": "supported",
+   "detail": "pe x86/64 loaded; 2134 functions after aa (aaa finds more)",
+   "functions_aa": 2134,
+   "format": "pe",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 10.48,
+   "cpu": 3.12,
+   "rss": 99272
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 42.92,
+   "cpu": 12.0,
+   "rss": 205404,
+   "functions": 4095,
+   "disk": 15987208,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x1800dfbf0",
+  "first_answer": {
+   "wall": 1.06,
+   "cpu": 0.24,
+   "rss": 84648,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 17 lines, 300 bytes, sha256 48c9137d18da104d0a374510ae675181ab8e30d840727c42de384ae9cdef327f; original in the private archive]"
+  },
+  "borer_functions": 4441,
+  "zword_candidates": 6352,
+  "status": "supported"
+ },
+ "elf-a64-gofmt": {
+  "supports": {
+   "status": "supported",
+   "detail": "elf arm/64 loaded; 27 functions after aa (aaa finds more)",
+   "functions_aa": 27,
+   "format": "elf",
+   "arch": "arm",
+   "bits": 64,
+   "wall": 0.19,
+   "cpu": 0.03,
+   "rss": 36776
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 20.68,
+   "cpu": 6.57,
+   "rss": 167164,
+   "functions": 2935,
+   "disk": 15043621,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x113e80",
+  "first_answer": {
+   "wall": 0.28,
+   "cpu": 0.08,
+   "rss": 65696,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 11 lines, 300 bytes, sha256 5f2920352e9f64e480d6734a9701b9ef010fc96aad895fecbe9ff3ea07bb4965; original in the private archive]"
+  },
+  "borer_functions": 3179,
+  "zword_candidates": 3181,
+  "status": "supported"
+ },
+ "macho-arm64-gofmt": {
+  "supports": {
+   "status": "supported",
+   "detail": "mach0 arm/64 loaded; 3234 functions after aa (aaa finds more)",
+   "functions_aa": 3234,
+   "format": "mach0",
+   "arch": "arm",
+   "bits": 64,
+   "wall": 12.27,
+   "cpu": 4.22,
+   "rss": 112492
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 25.88,
+   "cpu": 8.43,
+   "rss": 183988,
+   "functions": 3298,
+   "disk": 18689789,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x10009bac0",
+  "first_answer": {
+   "wall": 0.32,
+   "cpu": 0.1,
+   "rss": 67764,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 14 lines, 300 bytes, sha256 36ec4fdad75c5b902669b296f1a5fc26203d4a74f4d3a4677fe809730da1a787; original in the private archive]"
+  },
+  "borer_functions": 3185,
+  "zword_candidates": 3254,
+  "status": "supported"
+ },
+ "pe-x64-shell32.dll": {
+  "supports": {
+   "status": "supported",
+   "detail": "pe x86/64 loaded; 812 functions after aa (aaa finds more)",
+   "functions_aa": 812,
+   "format": "pe",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 2.1,
+   "cpu": 0.6699999999999999,
+   "rss": 74520
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 79.82,
+   "cpu": 26.35,
+   "rss": 524108,
+   "functions": 17320,
+   "disk": 45527403,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x1805d0cec",
+  "first_answer": {
+   "wall": 1.09,
+   "cpu": 0.35,
+   "rss": 96956,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 15 lines, 300 bytes, sha256 8398b846b176060fa05c449d80d3c52eed387b67455b79b67357ea3e81740de2; original in the private archive]"
+  },
+  "borer_functions": 33242,
+  "zword_candidates": 34280,
+  "status": "supported"
+ },
+ "elf-x64-python3.12": {
+  "supports": {
+   "status": "supported",
+   "detail": "elf x86/64 loaded; 2322 functions after aa (aaa finds more)",
+   "functions_aa": 2322,
+   "format": "elf",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 38.59,
+   "cpu": 10.68,
+   "rss": 137800
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 87.97,
+   "cpu": 22.169999999999998,
+   "rss": 330872,
+   "functions": 4319,
+   "disk": 26701579,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x4a282f",
+  "first_answer": {
+   "wall": 0.5,
+   "cpu": 0.24,
+   "rss": 95128,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 17 lines, 300 bytes, sha256 cd010dd68baaff59c23e9a3a1005828c4fca7e73f72cf6d8e82a52924015cf7c; original in the private archive]"
+  },
+  "borer_functions": 11399,
+  "zword_candidates": 12221,
+  "status": "supported"
+ },
+ "macho-arm64-BootabilityBrain": {
+  "supports": {
+   "status": "supported",
+   "detail": "mach0 arm/64 loaded; 13921 functions after aa (aaa finds more)",
+   "functions_aa": 13921,
+   "format": "mach0",
+   "arch": "arm",
+   "bits": 64,
+   "wall": 37.65,
+   "cpu": 14.9,
+   "rss": 270928
+  },
+  "aaa": {
+   "level": "aaa",
+   "wall": 53.15,
+   "cpu": 26.68,
+   "rss": 424684,
+   "functions": 13942,
+   "disk": 47550428,
+   "status": "complete",
+   "what": "aaa + Ps, no decompile"
+  },
+  "target": "0x29b910",
+  "first_answer": {
+   "wall": 1.01,
+   "cpu": 0.48,
+   "rss": 126940,
+   "status": "complete",
+   "error": null,
+   "text_head": "[redacted: third-party code listing, 11 lines, 300 bytes, sha256 9dc87f4761cc44d0a698e4a343335fc2b1c42b443e549c5aa44a78c2a8d3d188; original in the private archive]"
+  },
+  "borer_functions": 13352,
+  "zword_candidates": 13957,
+  "status": "supported"
+ }
+}

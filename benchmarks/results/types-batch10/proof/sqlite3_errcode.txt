@@ -1,0 +1,98 @@
+// before (--no-types)
+// assumes: sysv_amd64 at 4 calls with inferred arguments; saves of rbp not shown
+uint64_t sqlite3_errcode(uint64_t rdi) {
+    *(uint64_t*)(rsp - 0x20) = rdi;
+    if (*(uint64_t*)(rsp - 0x20) == 0) return 7;
+    if ((uint32_t)sqlite3SafetyCheckSickOrOk(*(uint64_t*)(rsp - 0x20)) == 0) {
+        return sqlite3MisuseError(0x2eae9);
+    }
+    sub_10180(*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x18));
+    if (*(uint8_t*)(*(uint64_t*)(rsp - 0x20) + 0x67) == 0) {
+        *(uint32_t*)(rsp - 0xc) = *(uint32_t*)(*(uint64_t*)(rsp - 0x20) + 0x58) & *(uint32_t*)(*(uint64_t*)(rsp - 0x20) + 0x50);
+    } else {
+        *(uint32_t*)(rsp - 0xc) = 7;
+    }
+    sub_100f0(*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x18));
+    return (uint64_t)*(uint32_t*)(rsp - 0xc);
+}
+
+// after
+// assumes: sysv_amd64 at 4 calls with inferred arguments; saves of rbp not shown
+int sqlite3_errcode(sqlite3 *db) {
+    db = db;
+    if (db == 0) return 7;
+    if ((uint32_t)sqlite3SafetyCheckSickOrOk(db) == 0) {
+        return sqlite3MisuseError(0x2eae9);
+    }
+    sub_10180(db->mutex);
+    if (db->mallocFailed == 0) {
+        iRet = db->errMask & db->errCode;
+    } else {
+        iRet = 7;
+    }
+    sub_100f0(db->mutex);
+    return (uint64_t)iRet;
+}
+
+// types: {
+ "abi": "sysv-x86_64",
+ "applied": true,
+ "note": "Types were applied at read time: field names, parameter and local names and prototypes come from types and signatures a user or an agent declared or from a debug file the caller loaded (each listed with its source); zword did not infer them. Only exact matches are rewritten. Pass types false for the text without types.",
+ "revision": 1,
+ "signature": {
+  "decl": "int sqlite3_errcode(sqlite3 *db)",
+  "source": "debug_info"
+ },
+ "substitution_count": 13,
+ "substitutions": [
+  {
+   "kind": "signature",
+   "shown": "int sqlite3_errcode(sqlite3 *db)",
+   "was": "uint64_t sqlite3_errcode(uint64_t rdi)"
+  },
+  {
+   "kind": "local",
+   "shown": "db",
+   "was": "*(uint64_t*)(rsp - 0x20)"
+  },
+  {
+   "kind": "parameter",
+   "shown": "db",
+   "was": "rdi"
+  },
+  {
+   "kind": "field",
+   "shown": "db->mutex",
+   "was": "*(uint64_t*)(*(uint64_t*)(rsp - 0x20) + 0x18)"
+  },
+  {
+   "kind": "field",
+   "shown": "db->mallocFailed",
+   "was": "*(uint8_t*)(*(uint64_t*)(rsp - 0x20) + 0x67)"
+  },
+  {
+   "kind": "local",
+   "shown": "iRet",
+   "was": "*(uint32_t*)(rsp - 0xc)"
+  },
+  {
+   "kind": "field",
+   "shown": "db->errMask",
+   "was": "*(uint32_t*)(*(uint64_t*)(rsp - 0x20) + 0x58)"
+  },
+  {
+   "kind": "field",
+   "shown": "db->errCode",
+   "was": "*(uint32_t*)(*(uint64_t*)(rsp - 0x20) + 0x50)"
+  }
+ ],
+ "types_used": [
+  {
+   "name": "typedef sqlite3",
+   "source": "debug_info"
+  }
+ ],
+ "variable_sources": [
+  "debug_info"
+ ]
+}

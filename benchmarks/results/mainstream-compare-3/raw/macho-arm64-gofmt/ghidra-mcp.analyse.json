@@ -1,0 +1,165 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "macho-arm64-gofmt",
+ "phase": "analyse",
+ "cpu": "28",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795619229.6044977,
+ "load_average_1m": 11.27587890625,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 328.866,
+   "result": {
+    "wall": 109.22,
+    "wall_outer": 113.23773590500059,
+    "cpu": 109.26,
+    "rss": 699800,
+    "rss_sum": 751304,
+    "ready_s": 108.53039662299852,
+    "init_s": 4.382694075000472,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 106.05,
+      "wall_outer": 109.12097431100119,
+      "init_s": 4.382694075000472,
+      "ready_s": 104.33331168400036,
+      "answer_s": null,
+      "cpu": 105.31,
+      "rss": 739148,
+      "rss_sum": 751304,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 3321,
+    "functions_listed": 3321,
+    "disk": 52904983,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "macho-arm64-gofmt",
+     "project_path": "/macho-arm64-gofmt",
+     "executable_path": "/corpus/macho-arm64-gofmt",
+     "executable_format": "Mac OS X Mach-O",
+     "language_id": "AARCH64:LE:64:AppleSilicon",
+     "compiler_spec": "golang",
+     "processor": "AARCH64",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "100000000",
+     "min_address": "100000000",
+     "max_address": "__DWARF::1003e7ca7",
+     "memory_size": 4362042,
+     "function_count": 3321,
+     "external_function_count": 68,
+     "entry_points": [
+      "10007e690",
+      "1000853e0",
+      "10028b4d0",
+      "1000bf8d0",
+      "1000bf970",
+      "1000bfbe0",
+      "1000bfd20",
+      "1002928d0",
+      "1002928e0",
+      "10011f4a0",
+      "100120000",
+      "100120490",
+      "100120500",
+      "1001206d0",
+      "100120790",
+      "100120850",
+      "100120980",
+      "100120db0",
+      "100121370",
+      "1001214c0",
+      "100121a60",
+      "100121b70",
+      "1001220e0",
+      "100122350",
+      "1001226b0",
+      "100122be0",
+      "100122d80",
+      "100122e90",
+      "1001230e0",
+      "100123190",
+      "100123510",
+      "1001235d0"
+     ],
+     "md5": "cdf8743d17c3754ce002452d63d8f329",
+     "sha256": "c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b"
+    },
+    "not_ready_retries_at_default": 3,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 113.42,
+      "cpu": 112.42,
+      "rss": 699800,
+      "status": "complete"
+     },
+     {
+      "wall": 109.22,
+      "cpu": 109.26,
+      "rss": 685900,
+      "status": "complete"
+     },
+     {
+      "wall": 106.05,
+      "cpu": 105.31,
+      "rss": 739148,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 877.891,
+   "result": {
+    "wall_outer": 905.9213724049987,
+    "exit": 0,
+    "wall": 877.75,
+    "cpu": 105.19,
+    "rss": 526240,
+    "rss_sum": 1023448,
+    "processes_seen": 3331,
+    "gnu_time": {
+     "wall": 877.75,
+     "cpu": 105.19,
+     "rss": 526240
+    },
+    "functions": 3321,
+    "decompiled": 3318,
+    "failed": 3,
+    "budget_stopped": false,
+    "errors": {
+     "Error executing tool decompile_function_by_address: [DECOMPILE_FAILED] Decompila": 3
+    },
+    "mean_call_s": 0.2705382209758675,
+    "texts_seen": 3321,
+    "texts_with_pseudocode": 3318
+   }
+  }
+ },
+ "finished": 1795620436.3625846,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1206.8,
+ "unit_limit_s": 14400.0
+}

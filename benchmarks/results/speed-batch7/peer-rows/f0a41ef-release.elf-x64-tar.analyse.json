@@ -1,0 +1,70 @@
+{
+ "tool": "zword",
+ "binary": "elf-x64-tar",
+ "phase": "analyse",
+ "cpu": "5",
+ "version": "zword 0.1.0 (commit f0a41ef, x86_64-unknown-linux-gnu) (/root/zword-bench/b7-speed-f0a41ef/target/release)",
+ "build": {
+  "profile": "not recorded",
+  "pgo": null,
+  "note": "no build-info.json beside the binary: not installed by scripts/pgo-build.sh (a plain cargo build has none)"
+ },
+ "started": 1795275080.9300187,
+ "load_average_1m": 3.4365234375,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 0.001,
+   "result": {
+    "status": "supported",
+    "detail": "ELF/PE/Mach-O x86-64 and AArch64"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 6.074,
+   "result": {
+    "wall": 1.97,
+    "cpu": 1.7000000000000002,
+    "rss": 29220,
+    "repeats": 3,
+    "ok_repeats": 3,
+    "functions": 1034,
+    "disk": 2596980,
+    "status": "complete",
+    "decompiled": 1034,
+    "complete": 930,
+    "partial": 104,
+    "failed": 0,
+    "unsupported": 0,
+    "processes": 4,
+    "route": "import + sweep-prepare + sweep-run --all --workers 1 + prepare --wait",
+    "samples": [
+     {
+      "processes": 4,
+      "wall": 2.01,
+      "cpu": 1.7000000000000002,
+      "rss": 29220,
+      "ok": true
+     },
+     {
+      "processes": 4,
+      "wall": 1.97,
+      "cpu": 1.7000000000000002,
+      "rss": 29496,
+      "ok": true
+     },
+     {
+      "processes": 4,
+      "wall": 1.9100000000000001,
+      "cpu": 1.6700000000000002,
+      "rss": 29220,
+      "ok": true
+     }
+    ],
+    "error": null
+   }
+  }
+ },
+ "finished": 1795275087.0059345
+}

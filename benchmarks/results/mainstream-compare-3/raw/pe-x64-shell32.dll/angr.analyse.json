@@ -1,0 +1,154 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "analyse",
+ "cpu": "24",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795628376.9014256,
+ "load_average_1m": 4.05322265625,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 2.409,
+   "result": {
+    "status": "supported",
+    "detail": "PE AMD64; 33945 code functions; CFGFast 671 s CPU (contended), 1.9 GB RSS"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 585.344,
+   "result": {
+    "wall": 585.32,
+    "cpu": 585.42,
+    "rss": 1889216,
+    "wall_outer": 605.9466250370024,
+    "runs": [
+     {
+      "wall": 585.32,
+      "wall_outer": 605.9466250370024,
+      "cpu": 585.42,
+      "rss": 1889216,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8238,
+      "cpu": 0.7964
+     },
+     "load": {
+      "wall": 0.5093,
+      "cpu": 0.4926
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 583.5895,
+      "cpu": 563.8604
+     },
+     "pickle": {
+      "wall": 15.0374,
+      "cpu": 14.5172
+     }
+    },
+    "command": [
+     "angr_driver",
+     "analyse",
+     "/corpus/pe-x64-shell32.dll",
+     "/out/state/pe-x64-shell32.dll"
+    ],
+    "functions": 33945,
+    "functions_total": 37232,
+    "kinds": {
+     "code": 33945,
+     "alignment": 76,
+     "plt": 301,
+     "simprocedure": 2910
+    },
+    "xrefs": 109363,
+    "arch": "AMD64",
+    "loader": "PE",
+    "disk": 172169224,
+    "persisted": true,
+    "decompiled": false,
+    "status": "complete",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 585.32,
+      "cpu": 585.42,
+      "rss": 1889216,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 914.327,
+   "result": {
+    "wall": 914.28,
+    "cpu": 913.37,
+    "rss": 2098900,
+    "wall_outer": 946.6622401349887,
+    "runs": [
+     {
+      "wall": 914.28,
+      "wall_outer": 946.6622401349887,
+      "cpu": 913.37,
+      "rss": 2098900,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8831,
+      "cpu": 0.8511
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 5.5237,
+      "cpu": 5.3271
+     },
+     "save_error": null
+    },
+    "command": [
+     "angr_driver",
+     "sweep",
+     "/corpus/pe-x64-shell32.dll",
+     "/out/state/pe-x64-shell32.dll",
+     "900.0",
+     "60.0"
+    ],
+    "functions": 33945,
+    "counts": {
+     "complete": 3137,
+     "failed": 0,
+     "timeout": 0,
+     "not_reached": 30808
+    },
+    "decompiled": 3137,
+    "error_kinds": {},
+    "budget_s": 900.0,
+    "func_timeout_s": 60.0,
+    "budget_hit": true,
+    "sweep_wall": 932.877,
+    "disk": 179051963,
+    "status": "partial",
+    "texts_seen": 3137,
+    "texts_with_pseudocode": 3137
+   }
+  }
+ },
+ "finished": 1795629878.9821353,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1501.0,
+ "unit_limit_s": 14400.0
+}

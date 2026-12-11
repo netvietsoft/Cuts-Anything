@@ -1,0 +1,59 @@
+binary: elf-a64-gofmt
+function: 0x7d940
+borer listing: {'address': '0x7d940', 'blocks': 7, 'callees': 2, 'callers': 3, 'instrs': 25, 'name': 'runtime.(*traceStackTable).put', 'size': 100, 'src': 'sym'}
+zword: status=complete instructions=25 lines=21
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 2 calls with inferred arguments; saves of x30, x29 not shown
+uint64_t runtime___traceStackTable__put(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3) {
+    uint64_t v1 = x1;
+    uint64_t v2 = x2;
+    uint64_t v3 = x0;
+    uint64_t v4 = x3;
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v3;
+        *(uint64_t*)(sp + 0x10) = v1;
+        *(uint64_t*)(sp + 0x18) = v2;
+        *(uint64_t*)(sp + 0x20) = v4;
+        runtime_morestack_noctxt(x3=x30);
+        v3 = *(uint64_t*)(sp + 8);
+        v1 = *(uint64_t*)(sp + 0x10);
+        v2 = *(uint64_t*)(sp + 0x18);
+        v4 = *(uint64_t*)(sp + 0x20);
+    }
+    *(uint64_t*)(sp + 0x10) = v1;
+    if (v2 == 0) return 0;
+    return runtime___traceMap__put(v3, v1, v2 << 3, v4);
+}
+
+============================== borer ==============================
+// runtime.(*traceStackTable).put @ 0x7d940: 25 instructions, 7 blocks
+// checked vs binary: statements as emitted, 7/7 blocks: 0 proved vs lift, 7 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t runtime.(*traceStackTable).put(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4)
+// source: runtime/tracestack.go:148
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, var3, var4, arg_8, arg_10, arg_18, arg_20, arg_0;
+
+var1 = a1;
+var2 = a2;
+var3 = a3;
+var4 = a4;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  arg_10 = var2;
+  arg_18 = var3;
+  arg_20 = var4;
+  runtime_morestack_noctxt(var1, var2, var3, x30);
+  var1 = arg_8;
+  var2 = arg_10;
+  var3 = arg_18;
+  var4 = arg_20;
+}
+if (var3 == 0) {
+  return 0;
+}
+arg_10 = var2;
+return runtime.(*traceMap).put(var1, var2, var3 << 3);
+# since=14bb21e0
+# evidence: 4-9ae637a7

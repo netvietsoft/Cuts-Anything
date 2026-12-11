@@ -1,0 +1,54 @@
+binary: elf-x64-tar
+function: 0x10a10
+borer listing: {'address': '0x10a10', 'blocks': 12, 'callees': 4, 'callers': 2, 'instrs': 43, 'name': 'sub_10a10', 'size': 170, 'src': '-'}
+zword: status=complete instructions=43 lines=18
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 7 calls with inferred arguments; saves of rbp, rbx not shown
+uint64_t sub_10a10() {
+    uint64_t v2;
+    uint64_t v1 = sub_4bc40(*(uint64_t*)0x6b2e0, 0x55f84);
+    if (v1 == 0) {
+        return sub_3a6b0(0x551cd, *(uint64_t*)0x6b2e0); /* tail call */
+    }
+    __fprintf_chk(v1, 2, 0x557e9, (uint64_t)*(uint32_t*)0x68078);
+    if ((uint8_t)(*(uint8_t*)v1 & 0x20) != 0) {
+        sub_3a6b0(0x563c0, *(uint64_t*)0x6b2e0);
+        v2 = fclose(v1);
+        if ((uint32_t)v2 == 0) return v2;
+        return sub_3a6b0(0x5516d, *(uint64_t*)0x6b2e0); /* tail call */
+    }
+    v2 = fclose(v1);
+    if ((uint32_t)v2 == 0) return v2;
+    return sub_3a6b0(0x5516d, *(uint64_t*)0x6b2e0); /* tail call */
+}
+
+============================== borer ==============================
+// sub_10a10 @ 0x10a10: 43 instructions, 12 blocks
+// checked vs binary: statements as emitted, 11/12 blocks: 8 proved vs lift, 3 tested x3 states, 1 unknown; unchecked: 1 not in text, C spelling, later text passes
+// signature: void sub_10a10()
+// effects: reads g32_68078, g64_6b2e0
+extern void sub_3a6b0(uint64_t, uint64_t);
+extern uint64_t sub_4bc40(uint64_t, uint64_t);
+uint64_t stream;
+uint32_t var2;
+uint32_t g32_68078; // @ 0x68078
+uint64_t g64_6b2e0; // @ 0x6b2e0
+
+stream = sub_4bc40(g64_6b2e0, "w");
+if (stream == 0) {
+  sub_3a6b0("open", g64_6b2e0);
+  return;
+}
+__fprintf_chk(stream, 2, "%d\n", g32_68078);
+if ((*(uint8_t*)stream & 0x20) != 0) {
+  sub_3a6b0("write", g64_6b2e0);
+  var2 = fclose(stream);
+} else {
+  var2 = fclose(stream);
+}
+if (var2 != 0) {
+  sub_3a6b0("close", g64_6b2e0);
+}
+# since=4d1ca9b4
+# evidence: 7-c0d0757c

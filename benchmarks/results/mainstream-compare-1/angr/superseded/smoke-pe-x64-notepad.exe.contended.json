@@ -1,0 +1,475 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "pe-x64-notepad.exe",
+ "cpu": "30",
+ "repeat": 3,
+ "started": "2026-11-20T18:46:11",
+ "load_avg_start": [
+  10.470703125,
+  10.056640625,
+  8.31005859375
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "PE AMD64"
+ },
+ "analyse": {
+  "wall": 106.76,
+  "cpu": 39.059999999999995,
+  "rss": 413380,
+  "wall_outer": 109.01048413000535,
+  "runs": [
+   {
+    "wall": 76.35,
+    "wall_outer": 77.4957962660119,
+    "cpu": 31.09,
+    "rss": 416876,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 106.76,
+    "wall_outer": 109.01048413000535,
+    "cpu": 39.059999999999995,
+    "rss": 413380,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 109.43,
+    "wall_outer": 111.15860118193086,
+    "cpu": 44.59,
+    "rss": 413104,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 8.0317,
+    "cpu": 3.9424
+   },
+   "load": {
+    "wall": 0.9394,
+    "cpu": 0.4594
+   },
+   "cfgfast": {
+    "wall": 94.2365,
+    "cpu": 36.4141
+   },
+   "pickle": {
+    "wall": 1.4491,
+    "cpu": 0.709
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-notepad.exe",
+   "/out/state/pe-x64-notepad.exe"
+  ],
+  "functions": 484,
+  "functions_total": 891,
+  "kinds": {
+   "code": 484,
+   "alignment": 27,
+   "plt": 39,
+   "simprocedure": 341
+  },
+  "xrefs": 4569,
+  "arch": "AMD64",
+  "loader": "PE",
+  "disk": 6060129,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "analyse_light": {
+  "wall": 44.61,
+  "cpu": 12.35,
+  "rss": 229440,
+  "wall_outer": 45.22486735298298,
+  "runs": [
+   {
+    "wall": 29.02,
+    "wall_outer": 29.7116733280709,
+    "cpu": 12.83,
+    "rss": 229492,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 49.76,
+    "wall_outer": 50.89884690893814,
+    "cpu": 12.35,
+    "rss": 229440,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 44.61,
+    "wall_outer": 45.22486735298298,
+    "cpu": 12.0,
+    "rss": 229320,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 11.8482,
+    "cpu": 2.7209
+   },
+   "load": {
+    "wall": 0.422,
+    "cpu": 0.1479
+   },
+   "cfgfast_light": {
+    "wall": 28.5632,
+    "cpu": 7.7151
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-notepad.exe",
+   "/tmp/none",
+   "--light"
+  ],
+  "functions": 484,
+  "kinds": {
+   "code": 484,
+   "alignment": 27,
+   "plt": 39,
+   "simprocedure": 341
+  },
+  "disk": 0,
+  "persisted": false,
+  "decompiled": false,
+  "status": "complete",
+  "config": "CFGFast() defaults"
+ },
+ "list_functions": {
+  "count": 523,
+  "head": [
+   [
+    "0x140001008",
+    "sub_140001008"
+   ],
+   [
+    "0x140001094",
+    "sub_140001094"
+   ],
+   [
+    "0x1400011bc",
+    "sub_1400011bc"
+   ],
+   [
+    "0x140001260",
+    "sub_140001260"
+   ],
+   [
+    "0x1400012dc",
+    "sub_1400012dc"
+   ],
+   [
+    "0x140001380",
+    "sub_140001380"
+   ],
+   [
+    "0x1400013a0",
+    "sub_1400013a0"
+   ],
+   [
+    "0x140001440",
+    "sub_140001440"
+   ],
+   [
+    "0x140001480",
+    "sub_140001480"
+   ],
+   [
+    "0x1400014e0",
+    "sub_1400014e0"
+   ]
+  ],
+  "cost": {
+   "wall": 9.38,
+   "cpu": 2.8499999999999996,
+   "rss": 184008,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "target": "0x140009798",
+ "first_answer": {
+  "wall": 117.58,
+  "cpu": 42.73,
+  "rss": 413300,
+  "wall_outer": 119.90344732394442,
+  "runs": [
+   {
+    "wall": 107.44,
+    "wall_outer": 109.75351212907117,
+    "cpu": 32.559999999999995,
+    "rss": 413300,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 117.58,
+    "wall_outer": 119.90344732394442,
+    "cpu": 42.73,
+    "rss": 413344,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 185.77,
+    "wall_outer": 188.5496023199521,
+    "cpu": 50.12,
+    "rss": 413092,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 5.8195,
+    "cpu": 1.4619
+   },
+   "load": {
+    "wall": 0.6852,
+    "cpu": 0.1412
+   },
+   "cfgfast": {
+    "wall": 177.3075,
+    "cpu": 47.057
+   },
+   "decompile": {
+    "wall": 1.3256,
+    "cpu": 0.4109
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/pe-x64-notepad.exe",
+   "0x140009798"
+  ],
+  "status": "complete",
+  "persisted": false,
+  "text_lines": 76,
+  "text_head": "[redacted: third-party code listing, 60 lines, 1500 bytes, sha256 6b49ea4792d7c24d6041952cf1a7d58f600e29a9ad536ea1bcba89ccd57c4b30; original in the private archive]"
+ },
+ "warm_read": {
+  "wall": 6.11,
+  "cpu": 2.08,
+  "rss": 195220,
+  "wall_outer": 6.4869362050667405,
+  "runs": [
+   {
+    "wall": 6.11,
+    "wall_outer": 6.72907179791946,
+    "cpu": 2.16,
+    "rss": 195220,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 6.42,
+    "wall_outer": 6.4869362050667405,
+    "cpu": 2.08,
+    "rss": 194300,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 5.87,
+    "wall_outer": 5.943765389034525,
+    "cpu": 1.91,
+    "rss": 196576,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 3.0067,
+    "cpu": 0.9766
+   },
+   "unpickle": {
+    "wall": 0.5153,
+    "cpu": 0.1667
+   },
+   "decompile": {
+    "wall": 0.9169,
+    "cpu": 0.2986
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/pe-x64-notepad.exe",
+   "0x140009798",
+   "/out/state/pe-x64-notepad.exe"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.882,
+   "repeat_median": 1.15e-05,
+   "requests": 5,
+   "session_cpu": 2.0,
+   "session_rss": 194332,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 6060129,
+  "text_lines": 76,
+  "text_head": "[redacted: third-party code listing, 60 lines, 1500 bytes, sha256 6b49ea4792d7c24d6041952cf1a7d58f600e29a9ad536ea1bcba89ccd57c4b30; original in the private archive]"
+ },
+ "tasks": {
+  "find_by_name": {
+   "args": [
+    "_o__invalid_parameter_noinfo"
+   ],
+   "answer": [
+    "0x140002934",
+    "0x1401003d0"
+   ],
+   "calls_needed": 1,
+   "count": 2,
+   "wall": 6.58,
+   "cpu": 1.79,
+   "rss": 184196,
+   "client_wall": 6.648
+  },
+  "find_by_string": {
+   "args": [
+    "Notepad"
+   ],
+   "answer": [
+    "0x14000a630",
+    "0x14000aac4",
+    "0x14000b3e4",
+    "0x140012a2c",
+    "0x140013154",
+    "0x14001e1dc",
+    "0x14001ea18",
+    "0x14001eee0",
+    "0x140021fc4",
+    "0x1400225a4",
+    "0x1400229e8",
+    "0x140023b80"
+   ],
+   "calls_needed": 1,
+   "count": 12,
+   "wall": 10.71,
+   "cpu": 2.31,
+   "rss": 184228,
+   "client_wall": 11.381
+  },
+  "find_by_address": {
+   "args": [
+    "0x14000979c"
+   ],
+   "answer": [
+    "0x140009798",
+    "sub_140009798"
+   ],
+   "calls_needed": 1,
+   "count": null,
+   "wall": 10.12,
+   "cpu": 2.73,
+   "rss": 184224,
+   "client_wall": 10.298
+  },
+  "xrefs_to": {
+   "args": [
+    "0x140009798"
+   ],
+   "answer": [
+    "0x140005ee4",
+    "0x140005f1c"
+   ],
+   "calls_needed": 1,
+   "count": 2,
+   "wall": 6.66,
+   "cpu": 2.13,
+   "rss": 184188,
+   "client_wall": 6.724
+  },
+  "callers": {
+   "args": [
+    "0x140009798"
+   ],
+   "answer": [
+    "0x140005e90"
+   ],
+   "calls_needed": 1,
+   "count": 1,
+   "wall": 5.76,
+   "cpu": 2.05,
+   "rss": 183852,
+   "client_wall": 6.405
+  }
+ },
+ "sweep": {
+  "wall": 318.93,
+  "cpu": 88.7,
+  "rss": 341532,
+  "wall_outer": 324.5138256140053,
+  "runs": [
+   {
+    "wall": 318.93,
+    "wall_outer": 324.5138256140053,
+    "cpu": 88.7,
+    "rss": 341532,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 5.7675,
+    "cpu": 1.8967
+   },
+   "unpickle": {
+    "wall": 1.6245,
+    "cpu": 0.5366
+   }
+  },
+  "command": [
+   "angr_driver",
+   "sweep",
+   "/corpus/pe-x64-notepad.exe",
+   "/out/state/pe-x64-notepad.exe",
+   "300.0",
+   "60.0"
+  ],
+  "functions": 484,
+  "counts": {
+   "complete": 226,
+   "failed": 0,
+   "timeout": 0,
+   "not_reached": 258
+  },
+  "decompiled": 226,
+  "error_kinds": {},
+  "budget_s": 300.0,
+  "func_timeout_s": 60.0,
+  "budget_hit": true,
+  "sweep_wall": 307.753,
+  "disk": 6292241,
+  "status": "partial"
+ },
+ "load_avg_end": [
+  21.20947265625,
+  17.87646484375,
+  14.1533203125
+ ]
+}

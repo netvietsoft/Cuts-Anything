@@ -1,0 +1,62 @@
+[
+ {
+  "id": 736,
+  "reason": "elf x86-64 -g -ffunction-sections",
+  "sha256_313c5b7_run": "61e2352858c5f77399219fddb306ba1cf8738e51ab915ebdf13b11e57da6b165",
+  "sha256_rerun": "56a341e8757b9644c9739864e598e3bc171c0ccd860c066763cbcd49ee45364b"
+ },
+ {
+  "id": 738,
+  "reason": "elf aarch64 -g",
+  "sha256_313c5b7_run": "ab9c562ff77d2820b9e787df2ba8593cb833e7c151a16340eec349fb0ea1fa42",
+  "sha256_rerun": "43345ec10dbfc85d37980648b0a88759a1fae8d70002826d0bbf4e999ffd5929"
+ },
+ {
+  "id": 744,
+  "reason": "coff x86-64 with CodeView",
+  "sha256_313c5b7_run": "aeaf4d0b45d4f969c8c9a83e48a8e6a99e3ee165273f05a54d13b2da372efbc1",
+  "sha256_rerun": "20ee6fd0b7e06f709a53bfe213959f34d4ea760db9d388e4d11a97ed590ea50c"
+ },
+ {
+  "id": 746,
+  "reason": "coff arm64",
+  "sha256_313c5b7_run": "6590d3a560324855dd128ea98efb82d69e048c63ef20cd4241cbf41a1e75788f",
+  "sha256_rerun": "f8ff836e2557e0625fdb3dbb5e117c80138c117e7d0fa39ac698ab5c91befbd9"
+ },
+ {
+  "id": 747,
+  "reason": "coff arm64ec",
+  "sha256_313c5b7_run": "dea25e5904a9768ca470f97c59de8433680265f0930fea3d86b2e47da3abfdfb",
+  "sha256_rerun": "9e7e6a7d19f2123fa0b08617ab9ee5ed68a5ce2054d38b80ca5c9f14d04e29ce"
+ },
+ {
+  "id": 748,
+  "reason": "coff i386 (unsupported object)",
+  "sha256_313c5b7_run": "26be505a92603581a33226797697ac8dcc58cc494deeaaff85bbe7942e59e100",
+  "sha256_rerun": "b24359710277732df3105693e228c292c506e2e1f73ad3151dec41c512fe62fa"
+ },
+ {
+  "id": 749,
+  "reason": "coff armnt (unsupported object)",
+  "sha256_313c5b7_run": "d00c062f2de0711764266e49ab08eb8def56f262572616a1a91b351a16b2817b",
+  "sha256_rerun": "3a19f155d055e86e3cbb10e648c0e4d73c8979482e43e05ac46813470630c52f"
+ },
+ {
+  "id": 752,
+  "reason": "LLVM bitcode object (-flto)",
+  "sha256_313c5b7_run": "cf9d9bb3a31fa2a3ae4d8c978ed2122fee7ab55324b3da7c3fac0ba1c8eed5bb",
+  "sha256_rerun": "cfbbe54c379a51b4961f5a0b8c0a8c86c7f2e6d681f8e15c442f1d79b58a7371"
+ },
+ {
+  "id": 753,
+  "reason": "archive of mixed-architecture ELF objects",
+  "sha256_313c5b7_run": "72fbe974059eeada765406f0c6dcae4f8af9b9cff6005cf84ca8d7e661ce3ae3",
+  "sha256_rerun": "bd7acb40813436194ad8e6a3c690b79b5f217b115e8055503d23d536256809e9"
+ },
+ {
+  "id": 754,
+  "reason": "GNU thin archive",
+  "sha256_313c5b7_run": "93f16787fe6529c456fd52c1e18181685a5e161f533aedb2eeb1141a11d3e654",
+  "sha256_rerun": "0a9712df229678ce80a08440c67c7cb592dabc4321c079d9399956f477db4a29"
+ }
+]

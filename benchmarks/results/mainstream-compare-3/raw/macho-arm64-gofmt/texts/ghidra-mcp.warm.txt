@@ -1,0 +1,124 @@
+
+void flag_UnquoteUsage(flag_Flag *flag,string name,string usage)
+
+{
+  internal_abi_ITab *piVar1;
+  undefined **ppuVar2;
+  int extraout_x0;
+  void *pvVar3;
+  internal_abi_Type *t;
+  int extraout_x1;
+  uint8 *~r0;
+  internal_abi_ITab *~r1;
+  int iVar4;
+  uint uVar5;
+  int iVar6;
+  int in_x28;
+  undefined8 in_x29;
+  undefined8 in_x30;
+  undefined8 local_68 [9];
+  int local_20;
+  uint8 *fv_data;
+  int local_10 [2];
+  
+  for (; register0x00000008 <= *(undefined1 **)(in_x28 + 0x10);
+      register0x00000008 = (BADSPACEBASE *)((int)register0x00000008 + 8)) {
+    *(flag_Flag **)((int)register0x00000008 + 8) = flag;
+    in_x30 = 0x1000b92a8;
+    runtime_morestack_noctxt();
+    flag = *(flag_Flag **)((int)register0x00000008 + 0x10);
+  }
+  *(undefined8 *)((int)register0x00000008 + -0x60) = in_x30;
+  *(undefined8 *)((int)register0x00000008 + -0x68) = in_x29;
+  ~r0 = (flag->Usage).str;
+  ~r1 = (internal_abi_ITab *)(flag->Usage).len;
+                    /* Unresolved local var: int i@[???] */
+  iVar6 = 0;
+LAB_1000b9048:
+  if (iVar6 < (int)~r1) {
+    if (~r0[iVar6] != 0x60) goto LAB_1000b9044;
+                    /* Unresolved local var: int j@[???] */
+    for (uVar5 = iVar6 + 1U; (int)uVar5 < (int)~r1; uVar5 = uVar5 + 1) {
+      if (~r0[uVar5] == 0x60) {
+        iVar4 = (uVar5 - iVar6) + -1;
+        *(int *)((int)register0x00000008 + -0x20) = iVar4;
+        *(uint8 **)((int)register0x00000008 + -0x10) = ~r0 + (iVar6 + 1U & -iVar4 >> 0x3f);
+        runtime_concatstring3
+                  ((runtime_tmpBuf *)0x0,*(string *)((int)register0x00000008 + -0x58),
+                   *(string *)((int)register0x00000008 + -0x48),
+                   *(string *)((int)register0x00000008 + -0x38),
+                   *(string *)((int)register0x00000008 + -0x28));
+        return;
+      }
+    }
+  }
+  piVar1 = (flag->Value).tab;
+  pvVar3 = (flag->Value).data;
+  if (piVar1 == (internal_abi_ITab *)0x0) {
+    return;
+  }
+  uVar5 = (uint)piVar1->Hash;
+  switch(piVar1->Hash >> 9 & 0xf) {
+  default:
+    goto switchD_1000b9084_caseD_0;
+  case 1:
+                    /* Unresolved local var: flag.Value fv@[???] */
+    ppuVar2 = &PTR_DAT_10027dc20;
+    goto joined_r0x0001000b90c8;
+  case 6:
+    ppuVar2 = &PTR_DAT_10027db80;
+    goto joined_r0x0001000b90c8;
+  case 7:
+    ppuVar2 = &PTR_DAT_10027dbd0;
+joined_r0x0001000b90c8:
+    if (piVar1 == (internal_abi_ITab *)ppuVar2) {
+      return;
+    }
+    goto switchD_1000b9084_caseD_0;
+  case 8:
+    ppuVar2 = &PTR_DAT_10027dbf8;
+    break;
+  case 0xb:
+    ppuVar2 = &PTR_DAT_10027dba8;
+    break;
+  case 0xc:
+    ppuVar2 = &PTR_DAT_10027db58;
+    break;
+  case 0xf:
+    ppuVar2 = &PTR_DAT_10027dc48;
+  }
+  if (piVar1 != (internal_abi_ITab *)ppuVar2) {
+switchD_1000b9084_caseD_0:
+    *(internal_abi_ITab **)((int)register0x00000008 + -0x20) = ~r1;
+    *(uint8 **)((int)register0x00000008 + -0x10) = ~r0;
+    t = piVar1->Type;
+    do {
+      iVar6 = (uVar5 & *(uint *)_flag__interfaceSwitch_0) * 0x18;
+      if (*(internal_abi_Type **)(_flag__interfaceSwitch_0 + iVar6 + 8) == t) {
+        iVar4 = *(int *)(_flag__interfaceSwitch_0 + iVar6 + 0x10);
+        iVar6 = *(int *)(_flag__interfaceSwitch_0 + iVar6 + 0x18);
+        goto LAB_1000b91e0;
+      }
+      uVar5 = uVar5 + 1;
+    } while (*(internal_abi_Type **)(_flag__interfaceSwitch_0 + iVar6 + 8) !=
+             (internal_abi_Type *)0x0);
+    *(void **)((int)register0x00000008 + -0x18) = pvVar3;
+    runtime_interfaceSwitch
+              ((internal_abi_InterfaceSwitch *)&_flag__interfaceSwitch_0,t,(int)~r0,~r1);
+    ~r0 = *(uint8 **)((int)register0x00000008 + -8);
+    ~r1 = *(internal_abi_ITab **)((int)register0x00000008 + -0x18);
+                    /* Unresolved local var: flag.boolFlag fv@[???] */
+    pvVar3 = *(void **)((int)register0x00000008 + -0x10);
+    iVar6 = extraout_x1;
+    iVar4 = extraout_x0;
+LAB_1000b91e0:
+    if (iVar4 == 0) {
+      (**(code **)(iVar6 + 0x18))(pvVar3,*(code **)(iVar6 + 0x18),~r0,~r1);
+    }
+  }
+  return;
+LAB_1000b9044:
+  iVar6 = iVar6 + 1;
+  goto LAB_1000b9048;
+}
+

@@ -1,0 +1,145 @@
+{
+ "schema": "borer-compare-manifest-v1",
+ "created_unix": 1795171113,
+ "corpus_note": "Real binaries already present on the benchmark host. 'origin' is where the file was copied from; the gate reads the copy under $BENCH_CORPUS and refuses a SHA-256 mismatch.",
+ "corpus": [
+  {
+   "name": "pe-x64-notepad.exe",
+   "class": "x86-64 PE",
+   "size_class": "small",
+   "origin": "/mnt/c/Windows/System32/notepad.exe",
+   "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e",
+   "path": "/root/zword-bench/corpus/pe-x64-notepad.exe",
+   "present": true,
+   "size": 360448,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "pe-x64-ntdll.dll",
+   "class": "x86-64 PE",
+   "size_class": "medium",
+   "origin": "/mnt/c/Windows/System32/ntdll.dll",
+   "sha256": "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c",
+   "path": "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+   "present": true,
+   "size": 2558392,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "pe-x64-shell32.dll",
+   "class": "x86-64 PE",
+   "size_class": "large (>10k functions)",
+   "origin": "/mnt/c/Windows/System32/shell32.dll",
+   "sha256": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6",
+   "path": "/root/zword-bench/corpus/pe-x64-shell32.dll",
+   "present": true,
+   "size": 8101864,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "elf-x64-tar",
+   "class": "x86-64 ELF",
+   "size_class": "small",
+   "origin": "/usr/bin/tar",
+   "sha256": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c",
+   "path": "/root/zword-bench/corpus/elf-x64-tar",
+   "present": true,
+   "size": 440264,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "elf-x64-python3.12",
+   "class": "x86-64 ELF",
+   "size_class": "large (>10k functions)",
+   "origin": "/usr/bin/python3.12",
+   "sha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+   "path": "/root/zword-bench/corpus/elf-x64-python3.12",
+   "present": true,
+   "size": 8020928,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "elf-a64-gofmt",
+   "class": "AArch64 ELF",
+   "size_class": "medium",
+   "origin": "/tmp/zword-go-runtime-20261119/gofmt-linux-arm64",
+   "sha256": "40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900",
+   "path": "/root/zword-bench/corpus/elf-a64-gofmt",
+   "present": true,
+   "size": 2818208,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "macho-arm64-BootabilityBrain",
+   "class": "ARM64 Mach-O (arm64e)",
+   "size_class": "large (>10k functions)",
+   "origin": "/tmp/zword-replay-apple-ranges-v1/mac-BootabilityBrain",
+   "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058",
+   "path": "/root/zword-bench/corpus/macho-arm64-BootabilityBrain",
+   "present": true,
+   "size": 6032784,
+   "sha256_matches_pin": true
+  },
+  {
+   "name": "macho-arm64-gofmt",
+   "class": "ARM64 Mach-O",
+   "size_class": "medium",
+   "origin": "/tmp/zword-macho-code-20261119/gofmt-arm64",
+   "sha256": "c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b",
+   "path": "/root/zword-bench/corpus/macho-arm64-gofmt",
+   "present": true,
+   "size": 4194514,
+   "sha256_matches_pin": true
+  }
+ ],
+ "tools": {
+  "zword": {
+   "path": "/root/zword-bench/src-9eb9aa2/target/release/zword",
+   "sha256": "a3c1c790b8e11c844d38e8e2b3c080d9959cf535e3dd4c05fbb73e334eeb5a59",
+   "size": 19527928,
+   "version": "zword 0.1.0",
+   "source_commit": "",
+   "source_dirty": false,
+   "build": ""
+  },
+  "zword_mcp": {
+   "path": "/root/zword-bench/src-9eb9aa2/target/release/zword-mcp",
+   "sha256": "b1e83b44a658bf4b02ec0252f181c5f52f2a9e393c4a35c3e59aadf1bb261bcf",
+   "size": 31742496,
+   "version": "zword-mcp 0.1.0"
+  },
+  "borer": {
+   "path": "/root/zword-bench/peers/borer-v0.3.0/borer",
+   "sha256": "7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a",
+   "size": 29808288,
+   "version": "borer 0.3.0-dev"
+  }
+ },
+ "conditions": {
+  "uname": "Linux 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64",
+  "os_release": "Ubuntu 24.04.5 LTS",
+  "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "logical_cpus": 32,
+  "mem_total": "MemTotal:       64646280 kB",
+  "filesystem_work": "ext2/ext3",
+  "filesystem_corpus": "ext2/ext3",
+  "work_dir": "/root/zword-bench/work/batch4",
+  "python": "3.12.3",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "pinned_cpu": "12",
+  "sweep_cpus": "12",
+  "zword_sweep_workers": 1,
+  "zword_prepare_args": [],
+  "sweep_budget_s": 900.0,
+  "seed": 20261119,
+  "sample_per_binary": 200,
+  "first_rounds": 11,
+  "warm_rounds": 21,
+  "page_cache": "every input is read once before any timed run (warm page cache)",
+  "resource_accounting": "wait4 rusage of each timed process: user+system CPU of the process and its waited descendants, ru_maxrss as peak RSS (the numbers GNU time -v prints). Multi-process answers sum wall and CPU and take the maximum RSS.",
+  "pinning": "every timed process is started through taskset -c <cpu>",
+  "borer_env": "BORER_NO_UPDATE_CHECK=1, XDG_*_HOME and HOME redirected to a per-run directory",
+  "load_average_1m_at_start": 16.5009765625
+ },
+ "problems": []
+}

@@ -1,0 +1,142 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "macho-arm64-gofmt",
+ "cpu": "30",
+ "started": "2026-11-20T22:53:35",
+ "load_avg_start": [
+  4.185546875,
+  6.396484375,
+  8.29638671875
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "MachO AARCH64"
+ },
+ "analyse_once": {
+  "wall": 139.87,
+  "cpu": 139.48,
+  "rss": 687684,
+  "wall_outer": 143.00688601401635,
+  "runs": [
+   {
+    "wall": 139.87,
+    "wall_outer": 143.00688601401635,
+    "cpu": 139.48,
+    "rss": 687684,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.8616,
+    "cpu": 0.8441
+   },
+   "load": {
+    "wall": 0.0827,
+    "cpu": 0.0805
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 137.5538,
+    "cpu": 134.1875
+   },
+   "pickle": {
+    "wall": 2.9173,
+    "cpu": 2.8468
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/macho-arm64-gofmt",
+   "/out/state/macho-arm64-gofmt"
+  ],
+  "functions": 3585,
+  "functions_total": 4584,
+  "kinds": {
+   "code": 3585,
+   "alignment": 997,
+   "simprocedure": 2
+  },
+  "xrefs": 32886,
+  "arch": "AARCH64",
+  "loader": "MachO",
+  "disk": 40185435,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 3585,
+  "cost": {
+   "wall": 2.78,
+   "cpu": 2.7,
+   "rss": 413856,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "warm_read_once": {
+  "wall": 2.75,
+  "cpu": 2.6799999999999997,
+  "rss": 413884,
+  "wall_outer": 2.802123292000033,
+  "runs": [
+   {
+    "wall": 2.75,
+    "wall_outer": 2.802123292000033,
+    "cpu": 2.6799999999999997,
+    "rss": 413884,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.9074,
+    "cpu": 0.8854
+   },
+   "crypt_sentinels_restored": 1,
+   "unpickle": {
+    "wall": 1.1888,
+    "cpu": 1.1601
+   },
+   "decompile": {
+    "wall": 0.0452,
+    "cpu": 0.0441
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/macho-arm64-gofmt",
+   "0x10007ee5c",
+   "/out/state/macho-arm64-gofmt"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.046865,
+   "repeat_median": 5.1e-05,
+   "requests": 2,
+   "session_cpu": 2.73,
+   "session_rss": 413788,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 40185435,
+  "text_lines": 7,
+  "text_head": "long long sub_10007ee5c(void)\n{\n    unsigned long v0;  // x0\n\n    return v0;\n}\n",
+  "target": "0x10007ee5c"
+ },
+ "load_avg_end": [
+  4.1640625,
+  5.49658203125,
+  7.66845703125
+ ]
+}

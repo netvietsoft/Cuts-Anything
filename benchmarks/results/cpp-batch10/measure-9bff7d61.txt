@@ -1,0 +1,69 @@
+pe-x64-shell32.dll import+index (decompile entry cold, reference) | 0.26 s | 50324 KiB | 322 B
+pe-x64-shell32.dll classes cold (builds reference index) | 0.10 s | 37220 KiB | 6918 B
+pe-x64-shell32.dll classes warm | 0.03 s | 27020 KiB | 6918 B
+pe-x64-shell32.dll classes --detail full --limit 500 | 0.04 s | 27152 KiB | 68598 B
+pe-x64-shell32.dll class 'type_info' | 0.03 s | 27324 KiB | 1279 B
+macho-arm64-BootabilityBrain import+index (decompile entry cold, reference) | 0.14 s | 34900 KiB | 322 B
+macho-arm64-BootabilityBrain classes cold (builds reference index) | 0.07 s | 28196 KiB | 10904 B
+macho-arm64-BootabilityBrain classes warm | 0.03 s | 26856 KiB | 10904 B
+macho-arm64-BootabilityBrain classes --detail full --limit 500 | 0.03 s | 26984 KiB | 24703 B
+macho-arm64-BootabilityBrain class 'ACFUFTABFile' | 0.03 s | 26708 KiB | 11191 B
+pe-x64-notepad.exe import+index (decompile entry cold, reference) | 0.01 s | 18052 KiB | 322 B
+pe-x64-notepad.exe classes cold (builds reference index) | 0.01 s | 17224 KiB | 3203 B
+pe-x64-notepad.exe classes warm | 0.00 s | 15876 KiB | 3203 B
+pe-x64-notepad.exe classes --detail full --limit 500 | 0.00 s | 15888 KiB | 4599 B
+pe-x64-notepad.exe class 'std::bad_alloc' | 0.00 s | 16432 KiB | 1584 B
+macho-arm64-BootabilityBrain decompile 0x18d538 first (stored artifacts made) | 0.06 s | 39488 KiB | 4526 B
+macho-arm64-BootabilityBrain decompile 0x18d538 with classes | 0.05 s | 38756 KiB | 4526 B
+macho-arm64-BootabilityBrain decompile 0x18d538 --no-classes | 0.02 s | 27916 KiB | 3543 B
+macho-arm64-BootabilityBrain callers 0x18d538 (reference) | 0.00 s | 17364 KiB | 482 B
+macho-arm64-BootabilityBrain decompile 0x18d538 with classes | 0.05 s | 38872 KiB | 4526 B
+macho-arm64-BootabilityBrain decompile 0x18d538 --no-classes | 0.02 s | 27752 KiB | 3543 B
+macho-arm64-BootabilityBrain callers 0x18d538 (reference) | 0.00 s | 17172 KiB | 482 B
+macho-arm64-BootabilityBrain decompile 0x18d538 with classes | 0.05 s | 38692 KiB | 4526 B
+macho-arm64-BootabilityBrain decompile 0x18d538 --no-classes | 0.02 s | 27940 KiB | 3543 B
+macho-arm64-BootabilityBrain callers 0x18d538 (reference) | 0.00 s | 17172 KiB | 482 B
+macho-arm64-BootabilityBrain decompile 0x18d538 with classes | 0.08 s | 38628 KiB | 4526 B
+macho-arm64-BootabilityBrain decompile 0x18d538 --no-classes | 0.02 s | 28428 KiB | 3543 B
+macho-arm64-BootabilityBrain callers 0x18d538 (reference) | 0.00 s | 17356 KiB | 482 B
+macho-arm64-BootabilityBrain decompile 0x18d538 with classes | 0.05 s | 38880 KiB | 4526 B
+macho-arm64-BootabilityBrain decompile 0x18d538 --no-classes | 0.02 s | 27840 KiB | 3543 B
+macho-arm64-BootabilityBrain callers 0x18d538 (reference) | 0.00 s | 17336 KiB | 482 B
+  classes: 2 resolved 0 unresolved
+pe-x64-shell32.dll decompile DllGetClassObject first (stored artifacts made) | 0.17 s | 44312 KiB | 6019 B
+pe-x64-shell32.dll decompile DllGetClassObject with classes | 0.11 s | 35212 KiB | 6019 B
+pe-x64-shell32.dll decompile DllGetClassObject --no-classes | 0.00 s | 15332 KiB | 5276 B
+pe-x64-shell32.dll callers DllGetClassObject (reference) | 0.01 s | 19644 KiB | 393 B
+pe-x64-shell32.dll decompile DllGetClassObject with classes | 0.10 s | 35732 KiB | 6019 B
+pe-x64-shell32.dll decompile DllGetClassObject --no-classes | 0.00 s | 15664 KiB | 5276 B
+pe-x64-shell32.dll callers DllGetClassObject (reference) | 0.01 s | 19452 KiB | 393 B
+pe-x64-shell32.dll decompile DllGetClassObject with classes | 0.10 s | 35176 KiB | 6019 B
+pe-x64-shell32.dll decompile DllGetClassObject --no-classes | 0.00 s | 15764 KiB | 5276 B
+pe-x64-shell32.dll callers DllGetClassObject (reference) | 0.01 s | 19732 KiB | 393 B
+pe-x64-shell32.dll decompile DllGetClassObject with classes | 0.10 s | 35240 KiB | 6019 B
+pe-x64-shell32.dll decompile DllGetClassObject --no-classes | 0.00 s | 15072 KiB | 5276 B
+pe-x64-shell32.dll callers DllGetClassObject (reference) | 0.01 s | 19668 KiB | 393 B
+pe-x64-shell32.dll decompile DllGetClassObject with classes | 0.13 s | 35460 KiB | 6019 B
+pe-x64-shell32.dll decompile DllGetClassObject --no-classes | 0.00 s | 15396 KiB | 5276 B
+pe-x64-shell32.dll callers DllGetClassObject (reference) | 0.01 s | 19652 KiB | 393 B
+  classes: 0 resolved 4 unresolved
+pe-x64-notepad.exe decompile 0x140001000 first (stored artifacts made) | 0.01 s | 23572 KiB | 503 B
+pe-x64-notepad.exe decompile 0x140001000 with classes | 0.00 s | 21708 KiB | 503 B
+pe-x64-notepad.exe decompile 0x140001000 --no-classes | 0.00 s | 14516 KiB | 503 B
+pe-x64-notepad.exe callers 0x140001000 (reference) | 0.00 s | 12132 KiB | 442 B
+pe-x64-notepad.exe decompile 0x140001000 with classes | 0.00 s | 21616 KiB | 503 B
+pe-x64-notepad.exe decompile 0x140001000 --no-classes | 0.00 s | 14588 KiB | 503 B
+pe-x64-notepad.exe callers 0x140001000 (reference) | 0.00 s | 12496 KiB | 442 B
+pe-x64-notepad.exe decompile 0x140001000 with classes | 0.00 s | 22272 KiB | 503 B
+pe-x64-notepad.exe decompile 0x140001000 --no-classes | 0.00 s | 14680 KiB | 503 B
+pe-x64-notepad.exe callers 0x140001000 (reference) | 0.00 s | 12544 KiB | 442 B
+pe-x64-notepad.exe decompile 0x140001000 with classes | 0.00 s | 21520 KiB | 503 B
+pe-x64-notepad.exe decompile 0x140001000 --no-classes | 0.00 s | 14528 KiB | 503 B
+pe-x64-notepad.exe callers 0x140001000 (reference) | 0.00 s | 12536 KiB | 442 B
+pe-x64-notepad.exe decompile 0x140001000 with classes | 0.00 s | 21844 KiB | 503 B
+pe-x64-notepad.exe decompile 0x140001000 --no-classes | 0.00 s | 14532 KiB | 503 B
+pe-x64-notepad.exe callers 0x140001000 (reference) | 0.00 s | 12820 KiB | 442 B
+  classes: 0 resolved 0 unresolved
+cmake classes cold (import, index, references) | 0.66 s | 58016 KiB | 19354 B
+cmake classes warm | 0.04 s | 29620 KiB | 19351 B
+/dev/sdd       1007G  394G  563G  42% /

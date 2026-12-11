@@ -1,0 +1,51 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "macho-arm64-BootabilityBrain",
+ "cpu": "30",
+ "repeat": 3,
+ "started": "2026-11-20T20:05:36",
+ "load_avg_start": [
+  32.39501953125,
+  26.6279296875,
+  25.5009765625
+ ],
+ "supports": {
+  "status": "unsupported",
+  "detail": "IndexError: list index out of range"
+ },
+ "analyse": {
+  "wall": 18.26,
+  "cpu": 4.76,
+  "rss": 169168,
+  "wall_outer": 18.397348361904733,
+  "runs": [
+   {
+    "wall": 18.26,
+    "wall_outer": 18.397348361904733,
+    "cpu": 4.76,
+    "rss": 169168,
+    "exit": 1,
+    "timed_out": false
+   }
+  ],
+  "phases": null,
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/macho-arm64-BootabilityBrain",
+   "/out/state/macho-arm64-BootabilityBrain"
+  ],
+  "functions": null,
+  "functions_total": null,
+  "kinds": null,
+  "xrefs": null,
+  "arch": null,
+  "loader": null,
+  "disk": 0,
+  "persisted": true,
+  "decompiled": false,
+  "status": "failed",
+  "error": "IndexError: list index out of range"
+ }
+}

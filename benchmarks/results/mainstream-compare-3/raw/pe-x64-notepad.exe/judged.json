@@ -1,0 +1,614 @@
+{
+ "binary": "pe-x64-notepad.exe",
+ "reference_seconds": 0.1,
+ "tools": {
+  "zword": {
+   "find_by_name": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "borer": {
+   "find_by_name": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "radare2": {
+   "find_by_name": {
+    "status": "no_answer",
+    "calls": 1,
+    "approximate": false,
+    "correct": false,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 2,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "rizin": {
+   "find_by_name": {
+    "status": "no_answer",
+    "calls": 1,
+    "approximate": false,
+    "correct": false,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 2,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "ghidra-mcp": {
+   "find_by_name": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 2,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "angr": {
+   "find_by_name": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": false,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "retdec": {
+   "find_by_name": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 2,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "radare2-mcp": {
+   "find_by_name": {
+    "status": "no_answer",
+    "calls": 1,
+    "approximate": false,
+    "correct": false,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 4,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 2,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "rizin-mcp": {
+   "find_by_name": {
+    "status": "no_answer",
+    "calls": 1,
+    "approximate": false,
+    "correct": false,
+    "basis": "address of the name in the binary's symbols (batch-3 target)"
+   },
+   "find_by_string": {
+    "status": "answered",
+    "calls": 2,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "find_by_address": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "the function start the interior address was sampled from"
+   },
+   "decompile": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "basis": "non-empty pseudocode for the target in one answer"
+   },
+   "xrefs_to": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "matched": 1,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "callers": {
+    "status": "answered",
+    "calls": 1,
+    "approximate": false,
+    "correct": true,
+    "judge": {
+     "pass": true,
+     "reference_sites": 1,
+     "covered": 1,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  }
+ },
+ "reference": {
+  "call_sites": 1,
+  "jump_sites": 0,
+  "string_sites": 1
+ }
+}

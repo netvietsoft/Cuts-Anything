@@ -1,0 +1,228 @@
+{
+ "data": {
+  "elf-x64-python3.12": {
+   "radare2": {
+    "cpu": 15.18,
+    "functions": 4319,
+    "reps": [
+     {
+      "cpu": 15.209999999999999,
+      "functions": 4319,
+      "rss": 330372,
+      "wall": 14.25
+     },
+     {
+      "cpu": 15.18,
+      "functions": 4319,
+      "rss": 330376,
+      "wall": 16.19
+     },
+     {
+      "cpu": 15.16,
+      "functions": 4319,
+      "rss": 330332,
+      "wall": 14.26
+     }
+    ],
+    "rss": 330372,
+    "wall": 14.26
+   },
+   "rizin": {
+    "cpu": 11.19,
+    "functions": 4304,
+    "reps": [
+     {
+      "cpu": 11.19,
+      "functions": 4304,
+      "rss": 414048,
+      "wall": 11.93
+     },
+     {
+      "cpu": 11.209999999999999,
+      "functions": 4304,
+      "rss": 415340,
+      "wall": 10.04
+     },
+     {
+      "cpu": 11.16,
+      "functions": 4304,
+      "rss": 414104,
+      "wall": 11.92
+     }
+    ],
+    "rss": 414104,
+    "wall": 11.92
+   }
+  },
+  "elf-x64-tar": {
+   "radare2": {
+    "cpu": 0.97,
+    "functions": 624,
+    "reps": [
+     {
+      "cpu": 1.02,
+      "functions": 624,
+      "rss": 69204,
+      "wall": 1.14
+     },
+     {
+      "cpu": 0.96,
+      "functions": 624,
+      "rss": 69408,
+      "wall": 1.03
+     },
+     {
+      "cpu": 0.97,
+      "functions": 624,
+      "rss": 69240,
+      "wall": 1.04
+     }
+    ],
+    "rss": 69240,
+    "wall": 1.04
+   },
+   "rizin": {
+    "cpu": 1.1400000000000001,
+    "functions": 620,
+    "reps": [
+     {
+      "cpu": 1.1400000000000001,
+      "functions": 620,
+      "rss": 68664,
+      "wall": 1.24
+     },
+     {
+      "cpu": 1.15,
+      "functions": 620,
+      "rss": 69940,
+      "wall": 1.23
+     },
+     {
+      "cpu": 1.12,
+      "functions": 620,
+      "rss": 69944,
+      "wall": 1.2
+     }
+    ],
+    "rss": 69940,
+    "wall": 1.23
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "radare2": {
+    "cpu": 8.66,
+    "functions": 4095,
+    "reps": [
+     {
+      "cpu": 8.66,
+      "functions": 4095,
+      "rss": 205220,
+      "wall": 9.22
+     },
+     {
+      "cpu": 8.59,
+      "functions": 4095,
+      "rss": 205200,
+      "wall": 9.16
+     },
+     {
+      "cpu": 8.78,
+      "functions": 4095,
+      "rss": 205192,
+      "wall": 7.45
+     }
+    ],
+    "rss": 205200,
+    "wall": 9.16
+   },
+   "rizin": {
+    "cpu": 5.970000000000001,
+    "functions": 4095,
+    "reps": [
+     {
+      "cpu": 6.029999999999999,
+      "functions": 4095,
+      "rss": 220980,
+      "wall": 6.46
+     },
+     {
+      "cpu": 5.97,
+      "functions": 4095,
+      "rss": 220724,
+      "wall": 6.4
+     },
+     {
+      "cpu": 5.970000000000001,
+      "functions": 4095,
+      "rss": 220788,
+      "wall": 6.39
+     }
+    ],
+    "rss": 220788,
+    "wall": 6.4
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "radare2": {
+    "cpu": 19.509999999999998,
+    "functions": 17320,
+    "reps": [
+     {
+      "cpu": 19.509999999999998,
+      "functions": 17320,
+      "rss": 523828,
+      "wall": 18.87
+     },
+     {
+      "cpu": 19.470000000000002,
+      "functions": 17320,
+      "rss": 523816,
+      "wall": 20.76
+     },
+     {
+      "cpu": 19.51,
+      "functions": 17320,
+      "rss": 523844,
+      "wall": 18.9
+     }
+    ],
+    "rss": 523828,
+    "wall": 18.9
+   },
+   "rizin": {
+    "cpu": 20.53,
+    "functions": 17323,
+    "reps": [
+     {
+      "cpu": 20.5,
+      "functions": 17323,
+      "rss": 695860,
+      "wall": 19.99
+     },
+     {
+      "cpu": 20.57,
+      "functions": 17323,
+      "rss": 695716,
+      "wall": 21.96
+     },
+     {
+      "cpu": 20.53,
+      "functions": 17323,
+      "rss": 695600,
+      "wall": 20.02
+     }
+    ],
+    "rss": 695716,
+    "wall": 20.02
+   }
+  }
+ },
+ "meta": {
+  "cpu": "31",
+  "started": "2026-11-21 19:34:44",
+  "started_load_1m": 1.0078125,
+  "what": "competitors",
+  "zword_bin": "/root/zword-bench/src-bbf46c8/target/release",
+  "zword_version": "zword 0.1.0 (commit bbf46c8, x86_64-unknown-linux-gnu)"
+ }
+}

@@ -1,0 +1,439 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "elf-a64-gofmt",
+ "phase": "ask",
+ "cpu": "30",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795621621.6646483,
+ "load_average_1m": 10.431640625,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 408.915,
+   "result": {
+    "wall": 134.28,
+    "cpu": 134.56,
+    "rss": 585296,
+    "wall_outer": 137.00024832499912,
+    "runs": [
+     {
+      "wall": 140.43,
+      "wall_outer": 142.85242439300055,
+      "cpu": 140.07000000000002,
+      "rss": 586032,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8736,
+      "cpu": 0.8601
+     },
+     "load": {
+      "wall": 0.0196,
+      "cpu": 0.0192
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 134.6062,
+      "cpu": 132.2248
+     },
+     "decompile": {
+      "wall": 0.184,
+      "cpu": 0.1812
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480"
+    ],
+    "status": "complete",
+    "persisted": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 134.07,
+      "cpu": 133.6,
+      "rss": 582700,
+      "status": "complete"
+     },
+     {
+      "wall": 134.28,
+      "cpu": 134.56,
+      "rss": 585296,
+      "status": "complete"
+     },
+     {
+      "wall": 140.43,
+      "cpu": 140.07000000000002,
+      "rss": 586032,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 58,
+    "text_bytes": 1298,
+    "text_head": "typedef struct st_a7480_0 {\n    char padding_0[16];\n    struct st_a7480_1 *field_10;\n} st_a7480_0;\n\ntypedef struct st_a7480_1 {\n    char field_0;\n} st_a7480_1;\n\ntypedef struct st_a7480_2 {\n    unsigned long long field_0;\n} st_a7480_2;\n\ntypedef struct st_a7480_3 {\n    struct st_a7480_2 *field_0;\n} st_a7480_3;\n\nextern st_a7480_3 *g_2b2ec0;\n\nvoid time.loadTzinfo(long long a0, long long a1, unsigned int *a2, long long i)\n{\n    st_a7480_0 *v7;  // x28\n    long long v8;  // x4\n    char *v0;  // [bp-0x38]\n    unsigned long v1;  // [bp-0x30]\n    char v2;  // [bp+0x0]\n    long long v3;  // [bp+0x8]\n    long long v4;  // [bp+0x10]\n    unsigned int *v5;  // [bp+0x18]\n    long long v6;  // [bp+0x20]\n\n    for (; &v2 <= v7->field_10; i = v6)\n    {\n        v3 = a0;\n        v4 = a1;\n        v5 = a2;\n        v6 = i;\n        runtime.morestack_noctxt();\n        a0 = v3;\n        a1 = v4;\n        a2 = v5;\n    }\n    v1 = x30;\n    v0 = &v2;\n    v3 = a0;\n    v5 = a2;\n    if (i >= 6)\n    {\n        v8 = i - 6;\n        if (*(int *)((char *)a2 + v8) == 1633974900 && *(short *)((char *)a2 + v8 + 4) == 24948)\n        {\n            (*(long long *)g_2b2ec0)(a2, i, a0, a1, *(long long *)g_2b2ec0, a0, a1);\n            return;\n        }\n    }\n    time.loadTzinfoFromDirOrZip(a2, i, a0, a1, a0, a1);\n    return;\n}\n",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 18.167,
+   "result": {
+    "wall": 3.1,
+    "cpu": 2.96,
+    "rss": 400968,
+    "wall_outer": 3.1464101180026773,
+    "runs": [
+     {
+      "wall": 3.1,
+      "wall_outer": 3.127061177001451,
+      "cpu": 2.96,
+      "rss": 400968,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.9135,
+      "cpu": 0.9054
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 1.4086,
+      "cpu": 1.3229
+     },
+     "decompile": {
+      "wall": 0.1875,
+      "cpu": 0.1753
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/elf-a64-gofmt",
+     "0xa7480",
+     "/out/state/elf-a64-gofmt"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+    "primed": false,
+    "live": {
+     "first_request": 0.18447678499796893,
+     "repeat_median": 0.00015153500135056674,
+     "requests": 5,
+     "server_side_median": 1.4999999999999999e-05,
+     "timing": "client round trip (request written to reply read)",
+     "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+    },
+    "disk": 42537497,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 2.54,
+      "cpu": 3.15,
+      "rss": 401096,
+      "status": "complete"
+     },
+     {
+      "wall": 3.13,
+      "cpu": 2.95,
+      "rss": 400856,
+      "status": "complete"
+     },
+     {
+      "wall": 3.1,
+      "cpu": 2.96,
+      "rss": 400968,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 58,
+    "text_bytes": 1298,
+    "text_head": "typedef struct st_a7480_0 {\n    char padding_0[16];\n    struct st_a7480_1 *field_10;\n} st_a7480_0;\n\ntypedef struct st_a7480_1 {\n    char field_0;\n} st_a7480_1;\n\ntypedef struct st_a7480_2 {\n    unsigned long long field_0;\n} st_a7480_2;\n\ntypedef struct st_a7480_3 {\n    struct st_a7480_2 *field_0;\n} st_a7480_3;\n\nextern st_a7480_3 *g_2b2ec0;\n\nvoid time.loadTzinfo(long long a0, long long a1, unsigned int *a2, long long i)\n{\n    st_a7480_0 *v7;  // x28\n    long long v8;  // x4\n    char *v0;  // [bp-0x38]\n    unsigned long v1;  // [bp-0x30]\n    char v2;  // [bp+0x0]\n    long long v3;  // [bp+0x8]\n    long long v4;  // [bp+0x10]\n    unsigned int *v5;  // [bp+0x18]\n    long long v6;  // [bp+0x20]\n\n    for (; &v2 <= v7->field_10; i = v6)\n    {\n        v3 = a0;\n        v4 = a1;\n        v5 = a2;\n        v6 = i;\n        runtime.morestack_noctxt();\n        a0 = v3;\n        a1 = v4;\n        a2 = v5;\n    }\n    v1 = x30;\n    v0 = &v2;\n    v3 = a0;\n    v5 = a2;\n    if (i >= 6)\n    {\n        v8 = i - 6;\n        if (*(int *)((char *)a2 + v8) == 1633974900 && *(short *)((char *)a2 + v8 + 4) == 24948)\n        {\n            (*(long long *)g_2b2ec0)(a2, i, a0, a1, *(long long *)g_2b2ec0, a0, a1);\n            return;\n        }\n    }\n    time.loadTzinfoFromDirOrZip(a2, i, a0, a1, a0, a1);\n    return;\n}\n",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 8.862,
+   "result": {
+    "answer": [
+     "0x9b970"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x9b970"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.91,
+     "cpu": 2.82,
+     "rss": 400964,
+     "wall_driver": 2.972368617003667
+    },
+    "agent": {
+     "bytes_median": 233,
+     "bytes_reps": [
+      233,
+      233,
+      231
+     ],
+     "tokens_approx": 58,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-a64-gofmt /out/state/elf-a64-gofmt name syscall.pwrite",
+       "bytes": 233,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.95,
+     "cpu": 2.92,
+     "rss": 400892,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 8.19,
+   "result": {
+    "answer": [
+     "0xa7480",
+     "time.loadTzinfo"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7480"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.94,
+     "cpu": 2.9,
+     "rss": 400968,
+     "wall_driver": 2.9816536380021716
+    },
+    "agent": {
+     "bytes_median": 251,
+     "bytes_reps": [
+      247,
+      251,
+      252
+     ],
+     "tokens_approx": 63,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-a64-gofmt /out/state/elf-a64-gofmt address 0xa7484",
+       "bytes": 247,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.96,
+     "cpu": 2.9299999999999997,
+     "rss": 400968,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 9.497,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 58,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.15,
+     "cpu": 3.02,
+     "rss": 400956,
+     "wall_driver": 3.1849396059988067
+    },
+    "agent": {
+     "bytes_median": 1619,
+     "bytes_reps": [
+      1619,
+      1619,
+      1618
+     ],
+     "tokens_approx": 405,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py decompile /corpus/elf-a64-gofmt 0xa7480 /out/state/elf-a64-gofmt",
+       "bytes": 1619,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.19,
+     "cpu": 3.09,
+     "rss": 400956,
+     "processes": 1,
+     "timed_out": false
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 10.137,
+   "result": {
+    "answer": [
+     "0xa7548",
+     "0xa75c4",
+     "0xa77ac"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7548",
+     "0xa75c4",
+     "0xa77ac"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.35,
+     "cpu": 3.23,
+     "rss": 400928,
+     "wall_driver": 3.396646838002198
+    },
+    "agent": {
+     "bytes_median": 255,
+     "bytes_reps": [
+      255,
+      255,
+      254
+     ],
+     "tokens_approx": 64,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-a64-gofmt /out/state/elf-a64-gofmt xrefs 0xa7480",
+       "bytes": 255,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.38,
+     "cpu": 3.1799999999999997,
+     "rss": 400908,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 10.395,
+   "result": {
+    "answer": [
+     "0xa7480",
+     "0xa7550"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7480",
+     "0xa7550"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.5,
+     "cpu": 3.6100000000000003,
+     "rss": 400984,
+     "wall_driver": 3.660095833998639
+    },
+    "agent": {
+     "bytes_median": 236,
+     "bytes_reps": [
+      235,
+      238,
+      236
+     ],
+     "tokens_approx": 59,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/elf-a64-gofmt /out/state/elf-a64-gofmt callers 0xa7480",
+       "bytes": 235,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.2,
+     "cpu": 3.11,
+     "rss": 400948,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "no_target",
+   "error": "the gate has no target for this task on this binary"
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 4.337,
+   "result": {
+    "count": 3477,
+    "distinct_addresses": 3477,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795622100.1681256,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 478.6,
+ "unit_limit_s": 10800.0
+}

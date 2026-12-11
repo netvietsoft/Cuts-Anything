@@ -1,0 +1,145 @@
+{
+ "ghidra": {
+  "version": "12.2 PUBLIC (build 20261016)",
+  "zip": "/root/zword-bench/peers/ghidra-official/ghidra_12.2_PUBLIC_20261016.zip",
+  "zip_sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+  "published_sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+  "source_url": "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip",
+  "release_page": "https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.2_build",
+  "tree": "/root/zword-bench/peers/ghidra-official/ghidra_12.2_PUBLIC"
+ },
+ "jdk": {
+  "version": "Temurin 25.0.5.1+2 (Ghidra 12.2 requires Java 25)",
+  "tarball": "/root/zword-bench/peers/ghidra-official/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+  "sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+  "published_sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+  "source_url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+ },
+ "zword": {
+  "zword": "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+  "zword_sha256": "841f4b4945312688e75480c8c1e93ce0fb4fbbf81d7357abe775553ae3110e37",
+  "zword_mcp": "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword-mcp",
+  "zword_mcp_sha256": "05f863f1a9a05340e5bd5a556a75e2f4c607b18814c33cdf3eb39b3eb12c3282",
+  "commit": "bbf46c8 (int6: batch 6 merged and repaired)"
+ },
+ "gate": {
+  "path": "/root/zword-bench/results/ghidra6-gate",
+  "label": "int6 bbf46c8"
+ },
+ "borer": {
+  "path": "/root/zword-bench/peers/borer-v0.3.0/borer",
+  "sha256": "7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a"
+ },
+ "corpus": [
+  {
+   "name": "pe-x64-notepad.exe",
+   "size": 360448,
+   "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e"
+  },
+  {
+   "name": "elf-x64-tar",
+   "size": 440264,
+   "sha256": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c"
+  },
+  {
+   "name": "macho-arm64-gofmt",
+   "size": 4194514,
+   "sha256": "c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b"
+  },
+  {
+   "name": "elf-a64-gofmt",
+   "size": 2818208,
+   "sha256": "40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900"
+  },
+  {
+   "name": "pe-x64-ntdll.dll",
+   "size": 2558392,
+   "sha256": "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c"
+  },
+  {
+   "name": "elf-x64-python3.12",
+   "size": 8020928,
+   "sha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f"
+  },
+  {
+   "name": "macho-arm64-BootabilityBrain",
+   "size": 6032784,
+   "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058"
+  },
+  {
+   "name": "pe-x64-shell32.dll",
+   "size": 8101864,
+   "sha256": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6"
+  }
+ ],
+ "cpu": "28",
+ "kernel": "6.18.58.1-microsoft-standard-WSL2",
+ "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+ "tuned_analyzers_off": [
+  "Decompiler Parameter ID",
+  "WindowsResourceReference",
+  "Function ID",
+  "Embedded Media",
+  "Stack",
+  "ASCII Strings",
+  "Scalar Operand References",
+  "Variadic Function Signature Override",
+  "Condense Filler Bytes",
+  "Create Address Tables - One Time"
+ ],
+ "fast_analyzers_off": [
+  "Decompiler Parameter ID",
+  "WindowsResourceReference",
+  "Function ID",
+  "Embedded Media",
+  "Stack",
+  "ASCII Strings",
+  "Scalar Operand References",
+  "Variadic Function Signature Override",
+  "Condense Filler Bytes",
+  "Create Address Tables - One Time",
+  "Decompiler Switch Analysis"
+ ],
+ "short_process_jvm": [
+  "-XX:TieredStopAtLevel=1"
+ ],
+ "rounds": 3,
+ "heap": {
+  "pe-x64-notepad.exe": "4G",
+  "elf-x64-tar": "4G",
+  "macho-arm64-gofmt": "8G",
+  "elf-a64-gofmt": "4G",
+  "pe-x64-ntdll.dll": "4G",
+  "elf-x64-python3.12": "8G",
+  "macho-arm64-BootabilityBrain": "8G",
+  "pe-x64-shell32.dll": "8G"
+ },
+ "ghidra_jvm": [
+  "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+  "-Dfile.encoding=UTF8",
+  "-Duser.country=US",
+  "-Duser.language=en",
+  "-Duser.variant=",
+  "-Dsun.java2d.opengl=false",
+  "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+  "-Dcpu.core.limit=",
+  "-Dcpu.core.override=",
+  "-Dfont.size.override=",
+  "-Dpython.console.encoding=UTF-8",
+  "-Xshare:off",
+  "-XX:+UseCompactObjectHeaders",
+  "-Djavax.xml.accessExternalDTD=",
+  "-Djavax.xml.accessExternalSchema=",
+  "-Djavax.xml.accessExternalStylesheet=",
+  "--enable-native-access=ALL-UNNAMED",
+  "--sun-misc-unsafe-memory-access=allow",
+  "-Dsun.java2d.pmoffscreen=false",
+  "-Dsun.java2d.xrender=true",
+  "-Dsun.java2d.uiScale=1",
+  "-Dawt.useSystemAAFontSettings=on",
+  "-XX:ParallelGCThreads=2",
+  "-XX:CICompilerCount=2",
+  "-Djava.awt.headless=true"
+ ],
+ "load_average_1m_at_setup": 17.41552734375
+}

@@ -1,0 +1,69 @@
+typedef struct st_2d810_0 {
+    char padding_0[1];
+    char field_1;
+    char padding_2[14];
+    struct st_2d810_1 *field_10;
+    unsigned long long field_18;
+    char padding_20[8];
+    unsigned int field_28;
+    char padding_2c[4];
+    struct st_2d810_0 *field_30;
+} st_2d810_0;
+
+typedef struct st_2d810_1 {
+    struct st_2d810_0 *field_0;
+} st_2d810_1;
+
+extern st_2d810_0 *g_6b8c8;
+extern unsigned long long g_6b918;
+extern st_2d810_0 *g_6b920;
+extern st_2d810_0 *g_6b9e0;
+extern st_2d810_0 *g_6b9e1;
+extern st_2d810_0 *g_6ba38;
+
+st_2d810_0 * sub_2d810(char *a0)
+{
+    st_2d810_0 *v3;  // rax
+    unsigned long long v4;  // rbx
+    st_2d810_0 *v5;  // rax
+    st_2d810_0 *v0;  // [bp-0x20]
+    unsigned long long v1;  // [bp-0x10]
+
+    v3 = g_6b920;
+    if (!g_6b920)
+        return 1;
+    v1 = v4;
+    while (1)
+    {
+        if (!(char)v3->field_10->field_0)
+        {
+            sub_26760(v3->field_28);
+            g_6b920 = 0;
+            g_6b918 = 0;
+            return 1;
+        }
+        v5 = sub_23a40(a0, 0);
+        if ((char)g_6b9e0)
+        {
+            if (g_6b920 == v5 && !(*(char *)&g_6b9e0 = 0, !v5))
+                goto LABEL_2d8a0;
+        }
+        else
+        {
+            if (v5)
+            {
+LABEL_2d8a0:
+                if (a0[v5->field_18] != 47 || !(int)g_6b8c8 || !v5->field_30)
+                {
+                    v5->field_30 = &v5->field_30->field_1;
+                    break;
+                }
+            }
+        }
+        if (!(char)g_6b9e1 || !g_6b920->field_30 || !(sub_2d630(), v3 = g_6b920, !g_6b920->field_30))
+            return 0;
+    }
+    v0 = v5;
+    sub_26760(v5->field_28);
+    return (!g_6ba38 ? _INSERT(v0, 0, v0->field_30 != 0) : _INSERT(v0, 0, v0->field_30 == g_6ba38));
+}

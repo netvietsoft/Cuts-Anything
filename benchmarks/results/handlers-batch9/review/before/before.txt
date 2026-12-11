@@ -1,0 +1,28 @@
+F2 frame displacement i64::MIN: accepted: ["Return(Frame(-9223372036854775808)) after 0 transfers, last arguments None"]
+thread 'image::pe_eh::probe_tests::review_patterns_before_the_fixes' (7536) panicked at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/alloc\src\collections\btree\search.rs:121:21:
+F2 frame displacement i64::MIN after a store to a home slot: PANICKED
+F5 push ax: accepted: ["Return(Const(1)) after 0 transfers, last arguments None"]
+F10 mov ds,ax: accepted: ["Return(Const(1)) after 0 transfers, last arguments None"]
+F10 mov cr0,rax: accepted: ["Return(Const(1)) after 0 transfers, last arguments None"]
+F6 slot below the stack pointer across a call: accepted: ["Tail after 2 transfers, last arguments Some(true)"]
+F6 call with no home space: accepted: ["Return(Returned(0)) after 1 transfers, last arguments Some(true)"]
+F3 cookie check whose failure arm returns: accepted as gs_cookie_check AtData None
+F6 common routine that overwrites RDI, under __GSHandlerCheck_SEH: accepted as c_scope AfterScopeTable Some("import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler")
+F4 self-named msvcrt.dll exporting __CxxFrameHandler3: accepted as fh3_catch None Some("export msvcrt.dll!__CxxFrameHandler3")
+F7 unwind RVA zero: Complete []
+F7 unwind RVA unaligned: Complete []
+F7 unwind record in writable data: Complete []
+F7 entry inside a cookie-check owner: Complete []
+F7 entry inside an owner with an __except row: Complete []
+F7 chained fragment of a cookie-check owner: Complete []
+F7 chained fragment of an owner with an __except row: Complete []
+F7 continue-search handler: Complete []
+F8 __finally callback inside its owner: Partial ["Windows exception callback at 0x1801f20b2 has no unwind row of its own and is not a decoded frameless veneer (1 such callbacks)"]
+F8 __finally callback that is a chained fragment of its owner: Complete []
+F9 handler in writable code: Complete []
+F9 relocation over the handler: Complete []
+F9 relocation over the C scope table: Complete []
+F8 FH4 destructor record inside its owner: Partial ["Windows exception continuation entry state is unmodeled"]
+F8 veneer that jumps into its owner: Partial ["Windows exception continuation entry state is unmodeled"]
+F1 sixty add rax,rax: NO RESULT AFTER 60 SECONDS
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1444 filtered out; finished in 60.01s

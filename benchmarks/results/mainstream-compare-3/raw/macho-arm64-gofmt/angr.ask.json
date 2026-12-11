@@ -1,0 +1,489 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "macho-arm64-gofmt",
+ "phase": "ask",
+ "cpu": "28",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795622260.6256156,
+ "load_average_1m": 19.84619140625,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 456.957,
+   "result": {
+    "wall": 148.05,
+    "cpu": 147.94,
+    "rss": 691208,
+    "wall_outer": 149.85510581799463,
+    "runs": [
+     {
+      "wall": 148.05,
+      "wall_outer": 149.85510581799463,
+      "cpu": 147.94,
+      "rss": 691208,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.9504,
+      "cpu": 0.9433
+     },
+     "load": {
+      "wall": 0.0967,
+      "cpu": 0.0958
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 146.9975,
+      "cpu": 145.1479
+     },
+     "decompile": {
+      "wall": 0.4911,
+      "cpu": 0.491
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020"
+    ],
+    "status": "complete",
+    "persisted": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 169.07,
+      "cpu": 169.09,
+      "rss": 683720,
+      "status": "complete"
+     },
+     {
+      "wall": 139.68,
+      "cpu": 139.76,
+      "rss": 691440,
+      "status": "complete"
+     },
+     {
+      "wall": 148.05,
+      "cpu": 147.94,
+      "rss": 691208,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 218,
+    "text_bytes": 6772,
+    "text_head": "typedef struct st_1000b9020_2 {\n    char padding_0[8];\n    unsigned long long field_8;\n    unsigned int field_10;\n} st_1000b9020_2;\n\ntypedef struct st_1000b9020_0 {\n    char padding_0[16];\n    struct st_1000b9020_1 *field_10;\n} st_1000b9020_0;\n\ntypedef struct st_1000b9020_6 {\n    char padding_0[8];\n    unsigned long long field_8;\n    struct st_1000b9020_4 *field_10;\n} st_1000b9020_6;\n\ntypedef struct st_1000b9020_4 {\n    char padding_0[24];\n    struct st_1000b9020_5 *field_18;\n} st_1000b9020_4;\n\ntypedef struct st_1000b9020_3 {\n    char padding_0[16];\n    struct st_1000b9020_1 *field_10;\n    long long field_18;\n    struct st_1000b9020_2 *field_20;\n    unsigned long long field_28;\n} st_1000b9020_3;\n\ntypedef struct st_1000b9020_5 {\n    unsigned long long field_0;\n} st_1000b9020_5;\n\ntypedef struct st_1000b9020_1 {\n    char field_0;\n} st_1000b9020_1;\n\nextern st_1000b9020_2 g_10027db58;\nextern st_1000b9020_2 g_10027db80;\nextern st_1000b9020_2 g_10027dba8;\nextern st_1000b9020_2 g_10027dbd0;\nextern st_1000b9020_2 g_10027dbf8;\nextern st_1000b9020_2 g_10027dc20;\nextern st_1000b9020_2 g_10027dc48;\nextern unsigned long long *g_10028b840;\n\nint128_t flag.UnquoteUsage(st_1000b9020_3 *i)\n{\n    st_1000b9020_0 *v7;  // x28\n    unsigned long long v15;  // x0\n    unsigned long long v16;  // x1\n    unsigned long long v17;  // x8\n    unsigned long long *v18;  // x9\n    st_1000b9020_6 *v19;  // x8\n    unsigned long long t;  // x0\n    st_1000b9020_4 *v21;  // x1\n    unsigned int v22;  // w0\n    unsig",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 18.535,
+   "result": {
+    "wall": 3.13,
+    "cpu": 3.13,
+    "rss": 411948,
+    "wall_outer": 3.218673242998193,
+    "runs": [
+     {
+      "wall": 3.13,
+      "wall_outer": 3.218673242998193,
+      "cpu": 3.13,
+      "rss": 411948,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8613,
+      "cpu": 0.8612
+     },
+     "crypt_sentinels_restored": 1,
+     "unpickle": {
+      "wall": 1.1622,
+      "cpu": 1.1463
+     },
+     "decompile": {
+      "wall": 0.5006,
+      "cpu": 0.4999
+     }
+    },
+    "command": [
+     "angr_driver",
+     "decompile",
+     "/corpus/macho-arm64-gofmt",
+     "0x1000b9020",
+     "/out/state/macho-arm64-gofmt"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+    "primed": false,
+    "live": {
+     "first_request": 0.49548699400475016,
+     "repeat_median": 0.0001690954995865468,
+     "requests": 5,
+     "server_side_median": 4.2e-05,
+     "timing": "client round trip (request written to reply read)",
+     "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+    },
+    "disk": 47853332,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 3.17,
+      "cpu": 3.15,
+      "rss": 411908,
+      "status": "complete"
+     },
+     {
+      "wall": 3.07,
+      "cpu": 3.05,
+      "rss": 411948,
+      "status": "complete"
+     },
+     {
+      "wall": 3.13,
+      "cpu": 3.13,
+      "rss": 411948,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 218,
+    "text_bytes": 6772,
+    "text_head": "typedef struct st_1000b9020_2 {\n    char padding_0[8];\n    unsigned long long field_8;\n    unsigned int field_10;\n} st_1000b9020_2;\n\ntypedef struct st_1000b9020_0 {\n    char padding_0[16];\n    struct st_1000b9020_1 *field_10;\n} st_1000b9020_0;\n\ntypedef struct st_1000b9020_6 {\n    char padding_0[8];\n    unsigned long long field_8;\n    struct st_1000b9020_4 *field_10;\n} st_1000b9020_6;\n\ntypedef struct st_1000b9020_4 {\n    char padding_0[24];\n    struct st_1000b9020_5 *field_18;\n} st_1000b9020_4;\n\ntypedef struct st_1000b9020_3 {\n    char padding_0[16];\n    struct st_1000b9020_1 *field_10;\n    long long field_18;\n    struct st_1000b9020_2 *field_20;\n    unsigned long long field_28;\n} st_1000b9020_3;\n\ntypedef struct st_1000b9020_5 {\n    unsigned long long field_0;\n} st_1000b9020_5;\n\ntypedef struct st_1000b9020_1 {\n    char field_0;\n} st_1000b9020_1;\n\nextern st_1000b9020_2 g_10027db58;\nextern st_1000b9020_2 g_10027db80;\nextern st_1000b9020_2 g_10027dba8;\nextern st_1000b9020_2 g_10027dbd0;\nextern st_1000b9020_2 g_10027dbf8;\nextern st_1000b9020_2 g_10027dc20;\nextern st_1000b9020_2 g_10027dc48;\nextern unsigned long long *g_10028b840;\n\nint128_t flag.UnquoteUsage(st_1000b9020_3 *i)\n{\n    st_1000b9020_0 *v7;  // x28\n    unsigned long long v15;  // x0\n    unsigned long long v16;  // x1\n    unsigned long long v17;  // x8\n    unsigned long long *v18;  // x9\n    st_1000b9020_6 *v19;  // x8\n    unsigned long long t;  // x0\n    st_1000b9020_4 *v21;  // x1\n    unsigned int v22;  // w0\n    unsig",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 7.662,
+   "result": {
+    "answer": [
+     "0x10005a780"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10005a780"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.53,
+     "cpu": 2.51,
+     "rss": 412012,
+     "wall_driver": 2.5491992800016305
+    },
+    "agent": {
+     "bytes_median": 237,
+     "bytes_reps": [
+      237,
+      237,
+      237
+     ],
+     "tokens_approx": 59,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/macho-arm64-gofmt /out/state/macho-arm64-gofmt name runtime.minitSignalMask",
+       "bytes": 237,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.5,
+     "cpu": 2.49,
+     "rss": 411924,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 7.793,
+   "result": {
+    "answer": [
+     "0x100001c80",
+     "0x10000be20",
+     "0x10000d590",
+     "0x100020050"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x100001c80",
+     "0x10000be20",
+     "0x10000d590",
+     "0x100020050"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.59,
+     "cpu": 2.54,
+     "rss": 412012,
+     "wall_driver": 2.6169020969973644
+    },
+    "agent": {
+     "bytes_median": 304,
+     "bytes_reps": [
+      303,
+      304,
+      304
+     ],
+     "tokens_approx": 76,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/macho-arm64-gofmt /out/state/macho-arm64-gofmt string allowmultiple",
+       "bytes": 303,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.62,
+     "cpu": 2.58,
+     "rss": 412088,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 8.257,
+   "result": {
+    "answer": [
+     "0x1000b9020",
+     "flag.UnquoteUsage"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b9020"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.71,
+     "cpu": 2.58,
+     "rss": 412040,
+     "wall_driver": 2.772266739004408
+    },
+    "agent": {
+     "bytes_median": 257,
+     "bytes_reps": [
+      257,
+      257,
+      258
+     ],
+     "tokens_approx": 64,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/macho-arm64-gofmt /out/state/macho-arm64-gofmt address 0x1000b9024",
+       "bytes": 257,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.79,
+     "cpu": 2.62,
+     "rss": 411908,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 9.738,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 218,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.16,
+     "cpu": 3.08,
+     "rss": 411940,
+     "wall_driver": 3.2198124780043145
+    },
+    "agent": {
+     "bytes_median": 7271,
+     "bytes_reps": [
+      7271,
+      7271,
+      7271
+     ],
+     "tokens_approx": 1818,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py decompile /corpus/macho-arm64-gofmt 0x1000b9020 /out/state/macho-arm64-gofmt",
+       "bytes": 7271,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.04,
+     "cpu": 3.03,
+     "rss": 411952,
+     "processes": 1,
+     "timed_out": false
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 7.907,
+   "result": {
+    "answer": [
+     "0x1000b92ac",
+     "0x1000ba8c0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b92ac",
+     "0x1000ba8c0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.55,
+     "cpu": 2.5700000000000003,
+     "rss": 412072,
+     "wall_driver": 2.5930278839950915
+    },
+    "agent": {
+     "bytes_median": 252,
+     "bytes_reps": [
+      252,
+      251,
+      252
+     ],
+     "tokens_approx": 63,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/macho-arm64-gofmt /out/state/macho-arm64-gofmt xrefs 0x1000b9020",
+       "bytes": 252,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.71,
+     "cpu": 2.76,
+     "rss": 412084,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 7.948,
+   "result": {
+    "answer": [
+     "0x1000b9020",
+     "0x1000ba830"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b9020",
+     "0x1000ba830"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 2.63,
+     "cpu": 2.59,
+     "rss": 411936,
+     "wall_driver": 2.6814146070028073
+    },
+    "agent": {
+     "bytes_median": 246,
+     "bytes_reps": [
+      245,
+      246,
+      246
+     ],
+     "tokens_approx": 62,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/python -I /driver/angr_driver.py task /corpus/macho-arm64-gofmt /out/state/macho-arm64-gofmt callers 0x1000b9020",
+       "bytes": 245,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 2.54,
+     "cpu": 2.53,
+     "rss": 412120,
+     "processes": 1,
+     "timed_out": false,
+     "mode": "warm"
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 2.152,
+   "result": {
+    "count": 3585,
+    "distinct_addresses": 3585,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795622787.5806231,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 527.1,
+ "unit_limit_s": 10800.0
+}

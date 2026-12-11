@@ -1,0 +1,143 @@
+undefined  [16]
+sym._flag.UnquoteUsage
+          (unsigned long arg1, undefined placeholder_1 [16], undefined placeholder_2 [16], int64_t arg4, int64_t arg_8h)
+{
+    unsigned long arg4_00;
+    int64_t arg2;
+    int64_t iVar1;
+    bool bVar2;
+    undefined8 uVar3;
+    char *pcVar4;
+    code *pcVar5;
+    int64_t arg5;
+    uint64_t uVar6;
+    int64_t arg7;
+    int64_t iVar7;
+    uint64_t uVar8;
+    int64_t unaff_x28;
+    int64_t unaff_x30;
+    undefined in_q6 [16];
+    undefined in_q7 [16];
+    undefined auVar9 [16];
+    undefined auVar10 [16];
+    int64_t in_stack_ffffffffffffffa8;
+    int64_t in_stack_ffffffffffffffb0;
+    int64_t in_stack_ffffffffffffffb8;
+    int64_t in_stack_ffffffffffffffc8;
+    int64_t in_stack_ffffffffffffffd8;
+    int64_t var_20h;
+    int64_t var_10h;
+    
+    while (&stack0x00000000 <= *(undefined **)(unaff_x28 + 0x10)) {
+        arg_8h = arg1;
+        placeholder_1 = sym._runtime.morestack_noctxt.abi0(arg1, placeholder_1, placeholder_2, unaff_x30);
+        arg1 = arg_8h;
+        unaff_x30 = 0x1000b92a8;
+    }
+    arg2 = *(int64_t *)(arg1 + 0x10);
+    iVar1 = *(int64_t *)(arg1 + 0x18);
+    iVar7 = 0;
+    while( true ) {
+        if (iVar1 <= iVar7) goto code_r0x0001000b9068;
+        if (*(char *)(arg2 + iVar7) == '`') break;
+        iVar7 = iVar7 + 1;
+    }
+    for (uVar6 = iVar7 + 1U; (int64_t)uVar6 < iVar1; uVar6 = uVar6 + 1) {
+        if (*(char *)(arg2 + uVar6) == '`') {
+            arg5 = (uVar6 - iVar7) + -1;
+            arg4_00 = arg2 + (iVar7 + 1U & -arg5 >> 0x3f);
+            arg7 = (iVar1 - uVar6) + -1;
+            iVar1 = arg2 + (uVar6 + 1 & -arg7 >> 0x3f);
+            sym._runtime.concatstring3
+                      (0, arg2, iVar7, arg4_00, arg5, iVar1, arg7, in_q6, in_q7, in_stack_ffffffffffffffa8, arg2, 
+                       in_stack_ffffffffffffffb8, arg4_00, in_stack_ffffffffffffffc8, iVar1, in_stack_ffffffffffffffd8);
+            auVar10._8_8_ = arg5;
+            auVar10._0_8_ = arg4_00;
+            return auVar10;
+        }
+    }
+code_r0x0001000b9068:
+    iVar7 = *(int64_t *)(arg1 + 0x20);
+    uVar3 = *(undefined8 *)(arg1 + 0x28);
+    if (iVar7 == 0) {
+        uVar3 = 5;
+        pcVar4 = (char *)0x100126345;
+        goto code_r0x0001000b917c;
+    }
+    uVar6 = (uint64_t)*(uint32_t *)(iVar7 + 0x10);
+    switch(*(uint32_t *)(iVar7 + 0x10) >> 9 & 0xf) {
+    case 1:
+        if (iVar7 == 0x10027dc20) {
+code_r0x0001000b9140:
+            uVar3 = 3;
+            pcVar4 = str.int;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 6:
+        if (iVar7 == 0x10027db80) {
+            uVar3 = 5;
+            pcVar4 = (char *)0x10012634a;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 7:
+        if (iVar7 == 0x10027dbd0) {
+code_r0x0001000b90e0:
+            uVar3 = 4;
+            pcVar4 = str.uint;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 8:
+        if (iVar7 == 0x10027dbf8) goto code_r0x0001000b90e0;
+        break;
+    case 0xb:
+        if (iVar7 == 0x10027dba8) {
+            uVar3 = 6;
+            pcVar4 = str.string;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 0xc:
+        if (iVar7 == 0x10027db58) {
+            uVar3 = 8;
+            pcVar4 = (char *)0x100126934;
+            goto code_r0x0001000b917c;
+        }
+        break;
+    case 0xf:
+        if (iVar7 == 0x10027dc48) goto code_r0x0001000b9140;
+    }
+    do {
+        uVar8 = uVar6 & *_sym._flag..interfaceSwitch.0;
+        if (_sym._flag..interfaceSwitch.0[uVar8 * 3 + 1] == *(uint64_t *)(iVar7 + 8)) {
+            auVar10 = *(undefined (*) [16])(_sym._flag..interfaceSwitch.0 + uVar8 * 3 + 2);
+            goto code_r0x0001000b91e0;
+        }
+        uVar6 = uVar6 + 1;
+    } while (_sym._flag..interfaceSwitch.0[uVar8 * 3 + 1] != 0);
+    auVar10 = sym._runtime.interfaceSwitch
+                        (0x10028b840, *(uint64_t *)(iVar7 + 8), in_stack_ffffffffffffffa8, in_stack_ffffffffffffffb0);
+code_r0x0001000b91e0:
+    if (auVar10._0_8_ == 0) {
+        pcVar5 = *(code **)(auVar10._8_8_ + 0x18);
+        uVar6 = (*pcVar5)(uVar3, pcVar5, arg2, iVar1);
+        bVar2 = (uVar6 & 1) != 0;
+        pcVar4 = (char *)0x100126345;
+        if (bVar2) {
+            pcVar4 = (char *)0x0;
+        }
+        uVar3 = 5;
+        if (bVar2) {
+            uVar3 = 0;
+        }
+    } else {
+        uVar3 = 5;
+        pcVar4 = (char *)0x100126345;
+    }
+code_r0x0001000b917c:
+    auVar9._8_8_ = uVar3;
+    auVar9._0_8_ = pcVar4;
+    return auVar9;
+}

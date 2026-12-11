@@ -1,0 +1,302 @@
+{
+ "binary": "elf-x64-python3.12",
+ "config": "fast",
+ "heap": "8G",
+ "launched_epoch_ms": 1795631939964.9111,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx8G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/elf-x64-python3.12",
+   "elf-x64-python3.12",
+   "-import",
+   "/corpus/elf-x64-python3.12",
+   "-scriptPath",
+   "/scripts",
+   "-preScript",
+   "ZwOptions.java",
+   "Decompiler Parameter ID",
+   "WindowsResourceReference",
+   "Function ID",
+   "Embedded Media",
+   "Stack",
+   "ASCII Strings",
+   "Scalar Operand References",
+   "Variadic Function Signature Override",
+   "Condense Filler Bytes",
+   "Create Address Tables - One Time",
+   "Decompiler Switch Analysis",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/elf-x64-python3.12.all.json",
+   "/out/results/elf-x64-python3.12.texts.jsonl.gz"
+  ],
+  "wall_s": 1021.6793157409993,
+  "outer_wall_s": 1021.7037390260084,
+  "cpu_s": 977.835443,
+  "gnu_time": {
+   "wall_s": 984.4,
+   "cpu_s": 977.8199999999999
+  },
+  "peak_rss_kib_gnu_time": 2149332,
+  "peak_rss_kib_tree_sampled": 2973240,
+  "peak_rss_kib": 2973240,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 7204,
+  "thunks": 1073,
+  "external_functions": 520,
+  "decompiled": 7178,
+  "timeouts": 26,
+  "failures": 0,
+  "statuses": {
+   "ok": 7178,
+   "timeout": 26
+  },
+  "failure_examples": [
+   {
+    "address": "0x494d9e",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494d9e: process: timeout\n"
+   },
+   {
+    "address": "0x494e35",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494e35: process: timeout\n"
+   },
+   {
+    "address": "0x494e41",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494e41: process: timeout\n"
+   },
+   {
+    "address": "0x494ef8",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494ef8: process: timeout\n"
+   },
+   {
+    "address": "0x4953a4",
+    "status": "timeout",
+    "message": "Exception while decompiling 004953a4: process: timeout\n"
+   },
+   {
+    "address": "0x4958a7",
+    "status": "timeout",
+    "message": "Exception while decompiling 004958a7: process: timeout\n"
+   },
+   {
+    "address": "0x4964a6",
+    "status": "timeout",
+    "message": "Exception while decompiling 004964a6: process: timeout\n"
+   },
+   {
+    "address": "0x496a57",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496a57: process: timeout\n"
+   },
+   {
+    "address": "0x496bd2",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496bd2: process: timeout\n"
+   },
+   {
+    "address": "0x496f60",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496f60: process: timeout\n"
+   },
+   {
+    "address": "0x496f88",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496f88: process: timeout\n"
+   },
+   {
+    "address": "0x497040",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497040: process: timeout\n"
+   },
+   {
+    "address": "0x497117",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497117: process: timeout\n"
+   },
+   {
+    "address": "0x4971ae",
+    "status": "timeout",
+    "message": "Exception while decompiling 004971ae: process: timeout\n"
+   },
+   {
+    "address": "0x4974bc",
+    "status": "timeout",
+    "message": "Exception while decompiling 004974bc: process: timeout\n"
+   },
+   {
+    "address": "0x497516",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497516: process: timeout\n"
+   },
+   {
+    "address": "0x4976fa",
+    "status": "timeout",
+    "message": "Exception while decompiling 004976fa: process: timeout\n"
+   },
+   {
+    "address": "0x49773f",
+    "status": "timeout",
+    "message": "Exception while decompiling 0049773f: process: timeout\n"
+   },
+   {
+    "address": "0x497c16",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497c16: process: timeout\n"
+   },
+   {
+    "address": "0x497ca2",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497ca2: process: timeout\n"
+   },
+   {
+    "address": "0x497d3a",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497d3a: process: timeout\n"
+   },
+   {
+    "address": "0x497eef",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497eef: process: timeout\n"
+   },
+   {
+    "address": "0x5d6630",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d6630: process: timeout\n"
+   },
+   {
+    "address": "0x5d6ae4",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d6ae4: process: timeout\n"
+   },
+   {
+    "address": "0x5d76d4",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d76d4: process: timeout\n"
+   },
+   {
+    "address": "0x5d94b2",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d94b2: process: timeout\n"
+   }
+  ],
+  "pseudocode_lines": 643681,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 928.520107943,
+  "script_seconds": 928.787627634,
+  "jvm_uptime_s": 1021.024,
+  "instructions": 756836,
+  "language": "x86:LE:64:default",
+  "compiler": "gcc",
+  "max_heap_bytes": 8303607808,
+  "decompile_all_start": {
+   "epoch_ms": 1795632028911,
+   "jvm_cpu_s": 88.86,
+   "children_cpu_s": 0.04,
+   "jvm_hwm_kib": 806456,
+   "jvm_rss_kib": 806456,
+   "children_rss_kib": 9976
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795632923736,
+   "jvm_cpu_s": 125.1,
+   "children_cpu_s": 28.44,
+   "jvm_hwm_kib": 830412,
+   "jvm_rss_kib": 830412,
+   "children_rss_kib": 83832
+  },
+  "cold_answers": null
+ },
+ "analysis": {
+  "analyzers_s": {
+   "Apply Data Archives": 0.843,
+   "Call Convention ID": 0.093,
+   "Call-Fixup Installer": 0.652,
+   "Create Address Tables": 1.05,
+   "Create Address Tables - One Time": 5.571,
+   "Create Function": 3.445,
+   "DWARF": 0.103,
+   "Data Reference": 3.538,
+   "Demangler GNU": 1.575,
+   "Disassemble": 11.996,
+   "Disassemble Entry Points": 1.299,
+   "Disassemble Entry Points - One Time": 0.018,
+   "ELF Scalar Operand References": 3.57,
+   "External Entry References": 0.021,
+   "Function Start Pre Search": 0.104,
+   "Function Start Search": 0.327,
+   "Function Start Search After Code": 0.359,
+   "Function Start Search After Data": 0.274,
+   "GCC Exception Handlers": 3.926,
+   "Non-Returning Functions - Discovered": 3.063,
+   "Non-Returning Functions - Known": 0.062,
+   "Reference": 4.618,
+   "Shared Return Calls": 2.867,
+   "Source Language Support": 0.083,
+   "Subroutine References": 1.014,
+   "Subroutine References - One Time": 0.0,
+   "x86 Constant Reference Analyzer": 28.761
+  },
+  "total_analysis_s": 79.0
+ },
+ "options_log": [
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Decompiler Parameter ID (was false) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS unknown analyzer: WindowsResourceReference (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Function ID (was true) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Embedded Media (was true) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Stack (was true) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: ASCII Strings (was true) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS unknown analyzer: Scalar Operand References (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Variadic Function Signature Override (was true) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Condense Filler Bytes (was false) (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS unknown analyzer: Create Address Tables - One Time (GhidraScript)  ",
+  "INFO  ZwOptions.java> ZWOPTIONS disabled: Decompiler Switch Analysis (was true) (GhidraScript)  "
+ ],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations."
+ ],
+ "project_bytes": 86066199,
+ "texts_bytes": 2707049,
+ "load_average_1m": 4.2060546875,
+ "retained_bytes": 88773248,
+ "status": "complete"
+}

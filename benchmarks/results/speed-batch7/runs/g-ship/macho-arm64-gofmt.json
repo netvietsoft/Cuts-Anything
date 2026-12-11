@@ -1,0 +1,39 @@
+{
+ "binary": "macho-arm64-gofmt",
+ "import": {
+  "instructions": 12604345,
+  "task_clock_ms": 7.45,
+  "peak_rss_kib": 11924,
+  "wall_s": 0.04,
+  "cpu_s": 0.0
+ },
+ "prepare": {
+  "instructions": 377713489,
+  "task_clock_ms": 38.59,
+  "peak_rss_kib": 18288,
+  "wall_s": 0.07,
+  "cpu_s": 0.05
+ },
+ "run": {
+  "instructions": 25952327256,
+  "task_clock_ms": 2851.08,
+  "peak_rss_kib": 42456,
+  "wall_s": 3.2,
+  "cpu_s": 2.8499999999999996
+ },
+ "wall_s": 3.31,
+ "cpu_s": 2.9,
+ "instructions": 26342645090,
+ "peak_rss_kib": 42456,
+ "counts": {
+  "candidate_count": 3254,
+  "complete": 3130,
+  "partial": 124,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 3254,
+ "store_bytes": 9762670,
+ "store_files": 209
+}

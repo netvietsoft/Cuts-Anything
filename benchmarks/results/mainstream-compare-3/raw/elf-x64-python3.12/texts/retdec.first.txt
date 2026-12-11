@@ -1,0 +1,20 @@
+// Address range: 0x510fb1 - 0x510fe5
+int64_t function_510fb1(int64_t a1, int64_t a2, int64_t a3, int64_t a4) {
+    // 0x510fb1
+    int64_t v1; // 0x510fb1
+    *(int64_t *)(v1 + 168) = 0;
+    *(int64_t *)(v1 + 176) = 0;
+    int64_t v2 = a1; // 0x510fc8
+    if ((int32_t)a1 < 0) {
+        v2 = function_6f86fa(a1, a2, a3, (int64_t)&g4, (int64_t)&g4, (int64_t)&g4);
+    }
+    int64_t v3 = v2 - 1; // 0x510fce
+    *(int64_t *)a1 = v3;
+    if (v3 != 0) {
+        function_6f86fa(a1, a2, a3, (int64_t)&g4, (int64_t)&g4, (int64_t)&g4);
+    }
+    // 0x510fdb
+    _Py_Dealloc(a1);
+    int64_t result = function_6f86fa(a1, a2, a3, (int64_t)&g4, (int64_t)&g4, (int64_t)&g4); // 0x510fe0
+    return result;
+}

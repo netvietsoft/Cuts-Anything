@@ -1,0 +1,446 @@
+{
+ "binary": "elf-x64-python3.12",
+ "config": "default",
+ "heap": "8G",
+ "launched_epoch_ms": 1795617519328.6716,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx8G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/elf-x64-python3.12",
+   "elf-x64-python3.12",
+   "-import",
+   "/corpus/elf-x64-python3.12",
+   "-scriptPath",
+   "/scripts",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/elf-x64-python3.12.all.json",
+   "/out/results/elf-x64-python3.12.texts.jsonl.gz",
+   "0x510fb1",
+   "PyUnstable_Code_New",
+   "cannot add more objects to bytearray",
+   "0x510fb5"
+  ],
+  "wall_s": 5954.500347932997,
+  "outer_wall_s": 5954.590265792001,
+  "cpu_s": 5788.846767999999,
+  "gnu_time": {
+   "wall_s": 5812.35,
+   "cpu_s": 5788.83
+  },
+  "peak_rss_kib_gnu_time": 2158800,
+  "peak_rss_kib_tree_sampled": 5079216,
+  "peak_rss_kib": 5079216,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 7270,
+  "thunks": 1073,
+  "external_functions": 520,
+  "decompiled": 7244,
+  "timeouts": 26,
+  "failures": 0,
+  "statuses": {
+   "ok": 7244,
+   "timeout": 26
+  },
+  "failure_examples": [
+   {
+    "address": "0x494d9e",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494d9e: process: timeout\n"
+   },
+   {
+    "address": "0x494e35",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494e35: process: timeout\n"
+   },
+   {
+    "address": "0x494e41",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494e41: process: timeout\n"
+   },
+   {
+    "address": "0x494ef8",
+    "status": "timeout",
+    "message": "Exception while decompiling 00494ef8: process: timeout\n"
+   },
+   {
+    "address": "0x4953a4",
+    "status": "timeout",
+    "message": "Exception while decompiling 004953a4: process: timeout\n"
+   },
+   {
+    "address": "0x4958a7",
+    "status": "timeout",
+    "message": "Exception while decompiling 004958a7: process: timeout\n"
+   },
+   {
+    "address": "0x4964a6",
+    "status": "timeout",
+    "message": "Exception while decompiling 004964a6: process: timeout\n"
+   },
+   {
+    "address": "0x496a57",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496a57: process: timeout\n"
+   },
+   {
+    "address": "0x496bd2",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496bd2: process: timeout\n"
+   },
+   {
+    "address": "0x496f60",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496f60: process: timeout\n"
+   },
+   {
+    "address": "0x496f88",
+    "status": "timeout",
+    "message": "Exception while decompiling 00496f88: process: timeout\n"
+   },
+   {
+    "address": "0x497040",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497040: process: timeout\n"
+   },
+   {
+    "address": "0x497117",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497117: process: timeout\n"
+   },
+   {
+    "address": "0x4971ae",
+    "status": "timeout",
+    "message": "Exception while decompiling 004971ae: process: timeout\n"
+   },
+   {
+    "address": "0x4974bc",
+    "status": "timeout",
+    "message": "Exception while decompiling 004974bc: process: timeout\n"
+   },
+   {
+    "address": "0x497516",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497516: process: timeout\n"
+   },
+   {
+    "address": "0x4976fa",
+    "status": "timeout",
+    "message": "Exception while decompiling 004976fa: process: timeout\n"
+   },
+   {
+    "address": "0x49773f",
+    "status": "timeout",
+    "message": "Exception while decompiling 0049773f: process: timeout\n"
+   },
+   {
+    "address": "0x497c16",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497c16: process: timeout\n"
+   },
+   {
+    "address": "0x497ca2",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497ca2: process: timeout\n"
+   },
+   {
+    "address": "0x497d3a",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497d3a: process: timeout\n"
+   },
+   {
+    "address": "0x497eef",
+    "status": "timeout",
+    "message": "Exception while decompiling 00497eef: process: timeout\n"
+   },
+   {
+    "address": "0x5d6630",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d6630: process: timeout\n"
+   },
+   {
+    "address": "0x5d6ae4",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d6ae4: process: timeout\n"
+   },
+   {
+    "address": "0x5d76d4",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d76d4: process: timeout\n"
+   },
+   {
+    "address": "0x5d94b2",
+    "status": "timeout",
+    "message": "Exception while decompiling 005d94b2: process: timeout\n"
+   }
+  ],
+  "pseudocode_lines": 664610,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 937.269730751,
+  "script_seconds": 938.077919551,
+  "jvm_uptime_s": 5953.391,
+  "instructions": 763894,
+  "language": "x86:LE:64:default",
+  "compiler": "gcc",
+  "max_heap_bytes": 8303607808,
+  "decompile_all_start": {
+   "epoch_ms": 1795622408999,
+   "jvm_cpu_s": 237.44,
+   "children_cpu_s": 0.05,
+   "jvm_hwm_kib": 836608,
+   "jvm_rss_kib": 836580,
+   "children_rss_kib": 10040
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795623330652,
+   "jvm_cpu_s": 279.18,
+   "children_cpu_s": 33.97,
+   "jvm_hwm_kib": 839008,
+   "jvm_rss_kib": 839008,
+   "children_rss_kib": 83608
+  },
+  "cold_answers": {
+   "analysis_done": {
+    "epoch_ms": 1795622408216,
+    "jvm_cpu_s": 237.08,
+    "children_cpu_s": 0.04,
+    "jvm_hwm_kib": 825856,
+    "jvm_rss_kib": 825828,
+    "children_rss_kib": 3720
+   },
+   "decompile": {
+    "reply": {
+     "task": "decompile",
+     "argument": "0x510fb1",
+     "result": {
+      "status": "ok",
+      "created": true,
+      "name": "FUN_00510fb1",
+      "instructions": 47,
+      "body_bytes": 196,
+      "decompile_ms": 18.453351,
+      "c": "\nlong * FUN_00510fb1(long *param_1)\n\n{\n  long lVar1;\n  long *plVar2;\n  long unaff_RBX;\n  long unaff_R12;\n  \n  lVar1 = *param_1;\n  *(undefined8 *)(unaff_R12 + 0xa8) = 0;\n  *(undefined8 *)(unaff_R12 + 0xb0) = 0;\n  if ((-1 < (int)lVar1) && (lVar1 = lVar1 + -1, *param_1 = lVar1, lVar1 == 0)) {\n    _Py_Dealloc();\n  }\n  lVar1 = *(long *)(*(long *)(unaff_RBX + 0x20) + 8);\n  plVar2 = (long *)(**(code **)(lVar1 + 0x130))(lVar1,0);\n  if (plVar2 != (long *)0x0) {\n    lVar1 = PyThread_allocate_lock();\n    *(undefined1 *)(plVar2 + 4) = 0;\n    plVar2[2] = lVar1;\n    plVar2[3] = 0;\n    if (lVar1 != 0) {\n      lVar1 = PyWeakref_NewRef(plVar2,0);\n      if (lVar1 == 0) {\n        plVar2 = (long *)FUN_00510fe5();\n        return plVar2;\n      }\n      *(long *)(unaff_R12 + 0xb0) = lVar1;\n      *(undefined1 **)(unaff_R12 + 0xa8) = &LAB_006f8790;\n      return plVar2;\n    }\n    if ((-1 < (int)*plVar2) && (lVar1 = *plVar2 + -1, *plVar2 = lVar1, lVar1 == 0)) {\n      _Py_Dealloc(plVar2);\n    }\n    PyErr_SetString(PyExc_RuntimeError,\"can\\'t allocate lock\");\n  }\n  return (long *)0x0;\n}\n\n"
+     },
+     "seconds": 0.264211221
+    },
+    "done": {
+     "epoch_ms": 1795622408488,
+     "jvm_cpu_s": 237.15,
+     "children_cpu_s": 0.05,
+     "jvm_hwm_kib": 826148,
+     "jvm_rss_kib": 826148,
+     "children_rss_kib": 10392
+    }
+   },
+   "find_function_by_name": {
+    "reply": {
+     "task": "find_function_by_name",
+     "argument": "PyUnstable_Code_New",
+     "functions": [
+      {
+       "address": "0x4486d9",
+       "name": "PyUnstable_Code_New",
+       "qualified": "PyUnstable_Code_New",
+       "thunk": false,
+       "body_bytes": 63,
+       "instructions": 24,
+       "source": "IMPORTED"
+      }
+     ],
+     "seconds": 0.000922451
+    },
+    "done": {
+     "epoch_ms": 1795622408490,
+     "jvm_cpu_s": 237.15,
+     "children_cpu_s": 0.05,
+     "jvm_hwm_kib": 826148,
+     "jvm_rss_kib": 826148,
+     "children_rss_kib": 10392
+    }
+   },
+   "find_by_string": {
+    "reply": {
+     "task": "find_by_string",
+     "argument": "cannot add more objects to bytearray",
+     "strings": [
+      {
+       "address": "0x719828",
+       "text": "cannot add more objects to bytearray",
+       "functions": [
+        "0x43db69"
+       ]
+      }
+     ],
+     "seconds": 0.267313198
+    },
+    "done": {
+     "epoch_ms": 1795622408758,
+     "jvm_cpu_s": 237.42,
+     "children_cpu_s": 0.05,
+     "jvm_hwm_kib": 836516,
+     "jvm_rss_kib": 836516,
+     "children_rss_kib": 10392
+    }
+   },
+   "find_by_address": {
+    "reply": {
+     "task": "find_by_address",
+     "argument": "0x510fb5",
+     "function": {
+      "address": "0x510fb1",
+      "name": "FUN_00510fb1",
+      "qualified": "FUN_00510fb1",
+      "thunk": false,
+      "body_bytes": 196,
+      "instructions": 47,
+      "source": "DEFAULT"
+     },
+     "seconds": 0.000375968
+    },
+    "done": {
+     "epoch_ms": 1795622408759,
+     "jvm_cpu_s": 237.42,
+     "children_cpu_s": 0.05,
+     "jvm_hwm_kib": 836516,
+     "jvm_rss_kib": 836516,
+     "children_rss_kib": 10392
+    }
+   },
+   "xrefs_to": {
+    "reply": {
+     "task": "xrefs_to",
+     "argument": "0x510fb1",
+     "references": [
+      {
+       "source": "0x9bc690",
+       "type": "INDIRECTION",
+       "function": null
+      },
+      {
+       "source": "0xa22dbc",
+       "type": "DATA",
+       "function": null
+      },
+      {
+       "source": "0x6f86f4",
+       "type": "CONDITIONAL_JUMP",
+       "function": null
+      }
+     ],
+     "seconds": 0.000318547
+    },
+    "done": {
+     "epoch_ms": 1795622408760,
+     "jvm_cpu_s": 237.42,
+     "children_cpu_s": 0.05,
+     "jvm_hwm_kib": 836516,
+     "jvm_rss_kib": 836516,
+     "children_rss_kib": 10392
+    }
+   },
+   "callers": {
+    "reply": {
+     "task": "callers",
+     "argument": "0x510fb1",
+     "callers": [],
+     "function_found": true,
+     "seconds": 9.6853e-05
+    },
+    "done": {
+     "epoch_ms": 1795622408760,
+     "jvm_cpu_s": 237.42,
+     "children_cpu_s": 0.05,
+     "jvm_hwm_kib": 836516,
+     "jvm_rss_kib": 836516,
+     "children_rss_kib": 10392
+    }
+   }
+  }
+ },
+ "analysis": {
+  "analyzers_s": {
+   "AARCH64 ELF PLT Thunks": 0.0,
+   "ASCII Strings": 1.255,
+   "Apply Data Archives": 1.387,
+   "Basic Constant Reference Analyzer": 23.714,
+   "CFStrings": 0.567,
+   "Call Convention ID": 19.812,
+   "Call-Fixup Installer": 0.233,
+   "Create Address Tables": 1.025,
+   "Create Address Tables - One Time": 0.553,
+   "Create Function": 2.585,
+   "Data Reference": 1.318,
+   "Decompiler Switch Analysis": 7.256,
+   "Decompiler Switch Analysis - One Time": 24.986,
+   "Demangler GNU": 3.047,
+   "Disassemble": 2.338,
+   "Disassemble Entry Points": 11.649,
+   "Disassemble Entry Points - One Time": 0.835,
+   "Embedded Media": 0.122,
+   "External Entry References": 0.072,
+   "Function ID": 0.029,
+   "Function Start Search": 0.63,
+   "Function Start Search After Code": 0.406,
+   "Function Start Search After Data": 0.543,
+   "Function Start Search delayed - One Time": 0.305,
+   "Mach-O Function Starts": 0.773,
+   "Non-Returning Functions - Discovered": 2.556,
+   "Non-Returning Functions - Known": 0.092,
+   "Objective-C Message Analyzer": 121.721,
+   "Objective-C Type Metadata Analyzer": 11.974,
+   "Reference": 1.565,
+   "Shared Return Calls": 2.274,
+   "Source Language Support": 0.328,
+   "Stack": 17.95,
+   "Subroutine References": 1.181,
+   "Subroutine References - One Time": 0.008,
+   "Variadic Function Signature Override": 14.733
+  },
+  "total_analysis_s": 279.0
+ },
+ "options_log": [],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations."
+ ],
+ "project_bytes": 92800023,
+ "texts_bytes": 2788627,
+ "load_average_1m": 9.00927734375,
+ "retained_bytes": 95588650,
+ "status": "complete"
+}

@@ -1,0 +1,11 @@
+     127  0x1400386d4  gs_cookie_check cookie@data
+       9  0x14003875c  c_scope cookie@after-scope-table import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+       8  0x140028a2c  c_scope import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+       2  0x140028ba8  fh3_catch import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler3
+earlier reader  0x140028a2c       3  accepted as c_scope
+earlier reader  0x140028a2c       5  no record made (no continuation row)
+earlier reader  0x140028ba8       1  accepted as fh3_catch
+earlier reader  0x140028ba8       1  refused: FH3 parent stack allocation does not match HandlerType
+earlier reader  0x1400386d4     127  refused: unsupported PE x64 language handler
+earlier reader  0x14003875c       4  accepted as c_scope
+earlier reader  0x14003875c       5  no record made (no continuation row)

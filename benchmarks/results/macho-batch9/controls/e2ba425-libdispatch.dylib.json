@@ -1,0 +1,29 @@
+{
+ "label": "e2ba425",
+ "image": "libdispatch.dylib",
+ "binary_id": "cb7b2bfb31bc4edca66e33da6a5e8b8d5e3ea258fb2238ab46b44eedb5f2e043",
+ "sweep_id": "26199d5ef4c08538cc1ba8ac850207e02a0350a04cb936dceadc1180bfe1c03d",
+ "select_s": 0.15,
+ "prepare_s": 0.1,
+ "sweep_s": 3.2,
+ "plan": {
+  "candidate_count": 1377,
+  "inferred_macho_data_count": 4,
+  "discovery_status": "partial",
+  "unexplored_bytes": 92
+ },
+ "progress": {
+  "status": "partial",
+  "candidate_count": 1377,
+  "complete": 873,
+  "partial": 504,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "functions_with_calls": 1024,
+ "functions_with_a_named_call": 998,
+ "functions_with_call_arguments": 952,
+ "calls": 6474,
+ "named_calls": 6024
+}

@@ -1,0 +1,201 @@
+{
+ "binary": "macho-arm64-gofmt",
+ "address": "0x1000b9020",
+ "zword": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 0.018251279994728975,
+    "median_cpu_s": 0.016818,
+    "median_peak_rss_kib": 19252,
+    "min_wall_s": 0.018244343998958357,
+    "max_wall_s": 0.019764804004807957
+   },
+   "trials": [
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/macho-arm64-gofmt",
+      "0x1000b9020",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.018251279994728975,
+     "outer_wall_s": 0.07176238599640783,
+     "cpu_s": 0.016812,
+     "gnu_time": {
+      "wall_s": 0.01,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 19252,
+     "peak_rss_kib_tree_sampled": 17620,
+     "peak_rss_kib": 19252,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/macho-arm64-gofmt",
+      "0x1000b9020",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.018244343998958357,
+     "outer_wall_s": 0.07049367700528819,
+     "cpu_s": 0.016818,
+     "gnu_time": {
+      "wall_s": 0.01,
+      "cpu_s": 0.01
+     },
+     "peak_rss_kib_gnu_time": 19472,
+     "peak_rss_kib_tree_sampled": 17772,
+     "peak_rss_kib": 19472,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/zw/zword",
+      "decompile",
+      "/corpus/macho-arm64-gofmt",
+      "0x1000b9020",
+      "--store",
+      "/out/store"
+     ],
+     "wall_s": 0.019764804004807957,
+     "outer_wall_s": 0.06502516199543606,
+     "cpu_s": 0.018151,
+     "gnu_time": {
+      "wall_s": 0.01,
+      "cpu_s": 0.0
+     },
+     "peak_rss_kib_gnu_time": 19144,
+     "peak_rss_kib_tree_sampled": 17832,
+     "peak_rss_kib": 19144,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.00014335798914544284,
+   "min_wall_s": 0.0001296720001846552,
+   "max_wall_s": 0.00020800199126824737,
+   "ok": true,
+   "server": {
+    "cpu_s": 0.01,
+    "peak_rss_kib_gnu_time": 25528,
+    "peak_rss_kib_tree_sampled": 13680,
+    "peak_rss_kib": 25528
+   }
+  }
+ },
+ "borer": {
+  "cli_warm": {
+   "summary": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 0.29125767601362895,
+    "median_cpu_s": 0.278958,
+    "median_peak_rss_kib": 67508,
+    "min_wall_s": 0.268190440008766,
+    "max_wall_s": 0.3066631199908443
+   },
+   "trials": [
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/macho-arm64-gofmt",
+      "0x1000b9020",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 0.3066631199908443,
+     "outer_wall_s": 0.36819339099747594,
+     "cpu_s": 0.29464399999999996,
+     "gnu_time": {
+      "wall_s": 0.3,
+      "cpu_s": 0.28
+     },
+     "peak_rss_kib_gnu_time": 65712,
+     "peak_rss_kib_tree_sampled": 65944,
+     "peak_rss_kib": 65944,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/macho-arm64-gofmt",
+      "0x1000b9020",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 0.268190440008766,
+     "outer_wall_s": 0.31605093998950906,
+     "cpu_s": 0.25783,
+     "gnu_time": {
+      "wall_s": 0.26,
+      "cpu_s": 0.24000000000000002
+     },
+     "peak_rss_kib_gnu_time": 69044,
+     "peak_rss_kib_tree_sampled": 67544,
+     "peak_rss_kib": 69044,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    },
+    {
+     "argv": [
+      "/borer/borer",
+      "decompile",
+      "/corpus/macho-arm64-gofmt",
+      "0x1000b9020",
+      "full",
+      "0",
+      "1000000"
+     ],
+     "wall_s": 0.29125767601362895,
+     "outer_wall_s": 0.31626324000535533,
+     "cpu_s": 0.278958,
+     "gnu_time": {
+      "wall_s": 0.28,
+      "cpu_s": 0.27
+     },
+     "peak_rss_kib_gnu_time": 67508,
+     "peak_rss_kib_tree_sampled": 65508,
+     "peak_rss_kib": 67508,
+     "exit_code": 0,
+     "timed_out": false,
+     "ok": true
+    }
+   ]
+  },
+  "live": {
+   "calls": 7,
+   "median_wall_s": 0.0008477360097458586,
+   "min_wall_s": 0.0005373599997255951,
+   "max_wall_s": 0.012351239987765439,
+   "ok": true,
+   "server": {
+    "cpu_s": 0.35,
+    "peak_rss_kib_gnu_time": 75096,
+    "peak_rss_kib_tree_sampled": 81352,
+    "peak_rss_kib": 81352
+   }
+  }
+ }
+}

@@ -1,0 +1,78 @@
+before: 18345 functions; result status {'complete': 14139, 'partial': 4206}; graph status {'complete': 12925, 'partial': 5420}
+after: 18345 functions; result status {'complete': 15356, 'partial': 2989}; graph status {'complete': 13620, 'partial': 4725}
+
+before: 3601 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+    2376  Windows exception metadata: unsupported FH3 FuncInfo shape
+     701  Windows exception metadata: PE FH3 record lacks an exception handler flag
+     333  Windows exception metadata: unsupported PE x64 language handler
+     145  Windows exception metadata: unsupported FH3 try-state interval
+      15  Windows exception continuation entry state is unmodeled
+      14  Windows exception metadata: unsupported FH3 catch type or parent frame
+      13  Windows exception metadata: unsupported or malformed PE x64 exception owner
+       3  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+       1  Windows exception metadata: unsupported FH3 protected call and normal skip
+
+before: ...whose only graph warning is that one
+    1742  Windows exception metadata: unsupported FH3 FuncInfo shape
+     261  Windows exception metadata: PE FH3 record lacks an exception handler flag
+     128  Windows exception metadata: unsupported FH3 try-state interval
+      99  Windows exception metadata: unsupported PE x64 language handler
+      12  Windows exception metadata: unsupported FH3 catch type or parent frame
+       7  Windows exception continuation entry state is unmodeled
+       3  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+       1  Windows exception metadata: unsupported FH3 protected call and normal skip
+
+after: 2307 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+    2291  Windows FH3 catch continuations are not decoded
+      15  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: language handler at 0x18034abac is not identified (unsupported interrupt); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: ...whose only graph warning is that one
+    1758  Windows FH3 catch continuations are not decoded
+       7  Windows exception continuation entry state is unmodeled
+
+result status, before -> after
+   14139  complete -> complete
+    2989  partial -> partial
+    1217  partial -> complete
+control (no exception metadata read): 18345 functions; result status {'complete': 17650, 'partial': 695}; graph status {'complete': 15739, 'partial': 2606}
+
+result status, control -> after
+   15356  complete -> complete
+    2294  complete -> partial
+     695  partial -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+    2279  Windows FH3 catch continuations are not decoded
+      14  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: language handler at 0x18034abac is not identified (unsupported interrupt); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: functions with exception evidence, by kind
+    3297  fh3_catch
+     288  gs_cookie_check
+      33  c_scope
+
+after: functions with exception evidence, by handler
+    3240  fh3_catch handler 0x1801b70d7 (import slot 0x1803aa7b0)
+     288  gs_cookie_check handler 0x1801b81b4
+      57  fh3_catch handler 0x1801b823c (import slot 0x1803aa7b0)
+      33  c_scope handler 0x1801b7306 (import slot 0x1803aa638)
+
+after: functions whose handler is not identified
+       1  Windows exception metadata: language handler at 0x18034abac is not identified (unsupported interrupt); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: continuations
+    3978  detached blocks decoded
+      22  in-owner continuation addresses
+      15  ...of those functions, detached traversal complete
+      15  functions with an in-owner continuation
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+      21  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      19  complete

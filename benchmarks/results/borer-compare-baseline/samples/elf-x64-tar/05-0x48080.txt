@@ -1,0 +1,395 @@
+binary: elf-x64-tar
+function: 0x48080
+borer listing: {'address': '0x48080', 'size': 224, 'blocks': 23, 'instrs': 69, 'callers': 1, 'callees': 3, 'src': '-', 'name': 'sub_48080'}
+zword: status=partial instructions=71 lines=332
+
+============================== zword ==============================
+function sub_48080() {
+    d0 = live_in(Register { root: "r10" });
+    d1 = live_in(Register { root: "r12" });
+    d2 = live_in(Register { root: "r13" });
+    d3 = live_in(Register { root: "r14" });
+    d4 = live_in(Register { root: "r8" });
+    d5 = live_in(Register { root: "r9" });
+    d6 = live_in(Register { root: "rax" });
+    d7 = live_in(Register { root: "rbp" });
+    d8 = live_in(Register { root: "rbx" });
+    d9 = live_in(Register { root: "rcx" });
+    d10 = live_in(Register { root: "rdi" });
+    d11 = live_in(Register { root: "rdx" });
+    d12 = live_in(Register { root: "rsi" });
+    d13 = live_in(Register { root: "rsp" });
+    d14 = live_in(Flags);
+    d15 = live_in(Memory);
+    goto L_48080;
+L_ad60:
+    x86_endbranch64();
+    jump_indirect(load64(d63, wrap64(0x67f98)));
+L_48080:
+    x86_endbranch64();
+    d16 = store64(d15, wrap64(d13 + -8), d7);
+    d17 = u64(d13 - u64(0x8));
+    d18 = d17;
+    d19 = store64(d16, wrap64(d17 + -8), d3);
+    d20 = u64(d17 - u64(0x8));
+    d21 = store64(d19, wrap64(d20 + -8), d2);
+    d22 = u64(d20 - u64(0x8));
+    d23 = d10;
+    d24 = store64(d21, wrap64(d22 + -8), d1);
+    d25 = u64(d22 - u64(0x8));
+    d26 = store64(d24, wrap64(d25 + -8), d8);
+    d27 = u64(d25 - u64(0x8));
+    d28 = load64(d26, wrap64(d10 + 0));
+    d29 = x86_logic_flags(64, And, d28, d28);
+    if (x86_condition("e", d29)) goto L_48116;
+    goto L_4809a;
+L_4809a:
+    /* nop */
+    goto L_480a0;
+L_480a0:
+    d75 = phi(L_4809a: d0, L_48109: d177, L_48150: d148);
+    d76 = phi(L_4809a: d28, L_48109: d161, L_48150: d92);
+    d77 = phi(L_4809a: d23, L_48109: d162, L_48150: d77);
+    d78 = phi(L_4809a: d3, L_48109: d163, L_48150: d91);
+    d79 = phi(L_4809a: d4, L_48109: d178, L_48150: d149);
+    d80 = phi(L_4809a: d5, L_48109: d179, L_48150: d150);
+    d81 = phi(L_4809a: d6, L_48109: d180, L_48150: d151);
+    d82 = phi(L_4809a: d18, L_48109: d167, L_48150: d82);
+    d83 = phi(L_4809a: d8, L_48109: d168, L_48150: d83);
+    d84 = phi(L_4809a: d9, L_48109: d181, L_48150: d152);
+    d85 = phi(L_4809a: d10, L_48109: d182, L_48150: d153);
+    d86 = phi(L_4809a: d11, L_48109: d183, L_48150: d154);
+    d87 = phi(L_4809a: d12, L_48109: d184, L_48150: d155);
+    d88 = phi(L_4809a: d27, L_48109: d173, L_48150: d88);
+    d89 = phi(L_4809a: d29, L_48109: d187, L_48150: d158);
+    d90 = phi(L_4809a: d26, L_48109: d186, L_48150: d157);
+    d91 = d76;
+    d92 = load64(d90, wrap64(d76 + 0));
+    d93 = zext64(load32(d90, wrap64(d91 + 8)));
+    d94 = x86_logic_flags(32, And, extract_bits(d93, 0, 32), extract_bits(d93, 0, 32));
+    if (x86_condition("e", d94)) goto L_48150;
+    goto L_480b3;
+L_480b3:
+    d159 = x86_sub_flags(32, Subtract, extract_bits(d93, 0, 32), u32(0x1));
+    if (x86_condition("ne", d159)) goto L_48109;
+    goto L_480b8;
+L_480b8:
+    d188 = x86_sub_flags(64, Subtract, load64(d90, wrap64(d91 + 32)), u64(0x0));
+    d189 = load64(d90, wrap64(d91 + 16));
+    if (x86_condition("le", d188)) goto L_48101;
+    goto L_480c3;
+L_480c3:
+    d217 = zext64(u32(extract_bits(d83, 0, 32) ^ extract_bits(d83, 0, 32)));
+    d218 = x86_logic_flags(32, Xor, extract_bits(d83, 0, 32), extract_bits(d83, 0, 32));
+    goto L_480da;
+L_480d0:
+    d238 = u64(d227 + u64(0x1));
+    d239 = x86_add_flags(64, Add, d227, u64(0x1));
+    d240 = x86_sub_flags(64, Subtract, d238, load64(d234, wrap64(d222 + 32)));
+    if (x86_condition("ge", d240)) goto L_48101;
+    goto L_480da;
+L_480da:
+    d219 = phi(L_480c3: d75, L_480d0: d219, L_480ea: d245);
+    d220 = phi(L_480c3: d92, L_480d0: d220, L_480ea: d220);
+    d221 = phi(L_480c3: d77, L_480d0: d221, L_480ea: d221);
+    d222 = phi(L_480c3: d91, L_480d0: d222, L_480ea: d222);
+    d223 = phi(L_480c3: d79, L_480d0: d223, L_480ea: d246);
+    d224 = phi(L_480c3: d80, L_480d0: d224, L_480ea: d247);
+    d225 = phi(L_480c3: d93, L_480d0: d235, L_480ea: d248);
+    d226 = phi(L_480c3: d82, L_480d0: d226, L_480ea: d226);
+    d227 = phi(L_480c3: d217, L_480d0: d238, L_480ea: d243);
+    d228 = phi(L_480c3: d84, L_480d0: d228, L_480ea: d249);
+    d229 = phi(L_480c3: d85, L_480d0: d236, L_480ea: d250);
+    d230 = phi(L_480c3: d189, L_480d0: d230, L_480ea: d255);
+    d231 = phi(L_480c3: d87, L_480d0: d231, L_480ea: d252);
+    d232 = phi(L_480c3: d88, L_480d0: d232, L_480ea: d232);
+    d233 = phi(L_480c3: d218, L_480d0: d240, L_480ea: d256);
+    d234 = phi(L_480c3: d90, L_480d0: d234, L_480ea: d254);
+    d235 = u64(wrap64(d227 + d227 * 8 + 0));
+    d236 = u64(wrap64(d230 + d235 * 8 + 0));
+    d237 = x86_logic_flags(32, And, load32(d234, wrap64(d236 + 0)), u32(0x8000000));
+    if (x86_condition("e", d237)) goto L_480d0;
+    goto L_480ea;
+L_480ea:
+    d241 = u64(d236 + u64(0x8));
+    d242 = x86_add_flags(64, Add, d236, u64(0x8));
+    d243 = u64(d227 + u64(0x1));
+    d244 = x86_add_flags(64, Add, d227, u64(0x1));
+    call(0xb110); /* inferred sysv_amd64 ABI */
+    d245 = unknown_value();
+    d246 = unknown_value();
+    d247 = unknown_value();
+    d248 = unknown_value();
+    d249 = unknown_value();
+    d250 = unknown_value();
+    d251 = unknown_value();
+    d252 = unknown_value();
+    d253 = unknown_value();
+    d254 = unknown_value();
+    d255 = load64(d254, wrap64(d222 + 16));
+    d256 = x86_sub_flags(64, Subtract, d243, load64(d254, wrap64(d222 + 32)));
+    if (x86_condition("l", d256)) goto L_480da;
+    goto L_48101;
+L_48101:
+    d190 = phi(L_480b8: d75, L_480d0: d219, L_480ea: d245);
+    d191 = phi(L_480b8: d92, L_480d0: d220, L_480ea: d220);
+    d192 = phi(L_480b8: d77, L_480d0: d221, L_480ea: d221);
+    d193 = phi(L_480b8: d91, L_480d0: d222, L_480ea: d222);
+    d194 = phi(L_480b8: d79, L_480d0: d223, L_480ea: d246);
+    d195 = phi(L_480b8: d80, L_480d0: d224, L_480ea: d247);
+    d196 = phi(L_480b8: d93, L_480d0: d235, L_480ea: d248);
+    d197 = phi(L_480b8: d82, L_480d0: d226, L_480ea: d226);
+    d198 = phi(L_480b8: d83, L_480d0: d238, L_480ea: d243);
+    d199 = phi(L_480b8: d84, L_480d0: d228, L_480ea: d249);
+    d200 = phi(L_480b8: d85, L_480d0: d236, L_480ea: d250);
+    d201 = phi(L_480b8: d189, L_480d0: d230, L_480ea: d255);
+    d202 = phi(L_480b8: d87, L_480d0: d231, L_480ea: d252);
+    d203 = phi(L_480b8: d88, L_480d0: d232, L_480ea: d232);
+    d204 = phi(L_480b8: d188, L_480d0: d240, L_480ea: d256);
+    d205 = phi(L_480b8: d90, L_480d0: d234, L_480ea: d254);
+    d206 = d201;
+    call(0xad60); /* inferred sysv_amd64 ABI */
+    d207 = unknown_value();
+    d208 = unknown_value();
+    d209 = unknown_value();
+    d210 = unknown_value();
+    d211 = unknown_value();
+    d212 = unknown_value();
+    d213 = unknown_value();
+    d214 = unknown_value();
+    d215 = unknown_value();
+    d216 = unknown_value();
+    goto L_48109;
+L_48109:
+    d160 = phi(L_480b3: d75, L_48101: d207);
+    d161 = phi(L_480b3: d92, L_48101: d191);
+    d162 = phi(L_480b3: d77, L_48101: d192);
+    d163 = phi(L_480b3: d91, L_48101: d193);
+    d164 = phi(L_480b3: d79, L_48101: d208);
+    d165 = phi(L_480b3: d80, L_48101: d209);
+    d166 = phi(L_480b3: d93, L_48101: d210);
+    d167 = phi(L_480b3: d82, L_48101: d197);
+    d168 = phi(L_480b3: d83, L_48101: d198);
+    d169 = phi(L_480b3: d84, L_48101: d211);
+    d170 = phi(L_480b3: d85, L_48101: d212);
+    d171 = phi(L_480b3: d86, L_48101: d213);
+    d172 = phi(L_480b3: d87, L_48101: d214);
+    d173 = phi(L_480b3: d88, L_48101: d203);
+    d174 = phi(L_480b3: d159, L_48101: d215);
+    d175 = phi(L_480b3: d90, L_48101: d216);
+    d176 = d163;
+    call(0xad60); /* inferred sysv_amd64 ABI */
+    d177 = unknown_value();
+    d178 = unknown_value();
+    d179 = unknown_value();
+    d180 = unknown_value();
+    d181 = unknown_value();
+    d182 = unknown_value();
+    d183 = unknown_value();
+    d184 = unknown_value();
+    d185 = unknown_value();
+    d186 = unknown_value();
+    d187 = x86_logic_flags(64, And, d161, d161);
+    if (x86_condition("ne", d187)) goto L_480a0;
+    goto L_48116;
+L_48116:
+    d30 = phi(L_48080: d0, L_48109: d177, L_4816a: d148);
+    d31 = phi(L_48080: d28, L_48109: d161, L_4816a: d92);
+    d32 = phi(L_48080: d23, L_48109: d162, L_4816a: d77);
+    d33 = phi(L_48080: d3, L_48109: d163, L_4816a: d91);
+    d34 = phi(L_48080: d4, L_48109: d178, L_4816a: d149);
+    d35 = phi(L_48080: d5, L_48109: d179, L_4816a: d150);
+    d36 = phi(L_48080: d6, L_48109: d180, L_4816a: d151);
+    d37 = phi(L_48080: d18, L_48109: d167, L_4816a: d82);
+    d38 = phi(L_48080: d8, L_48109: d168, L_4816a: d83);
+    d39 = phi(L_48080: d9, L_48109: d181, L_4816a: d152);
+    d40 = phi(L_48080: d10, L_48109: d182, L_4816a: d153);
+    d41 = phi(L_48080: d11, L_48109: d183, L_4816a: d154);
+    d42 = phi(L_48080: d12, L_48109: d184, L_4816a: d155);
+    d43 = phi(L_48080: d27, L_48109: d173, L_4816a: d88);
+    d44 = phi(L_48080: d29, L_48109: d187, L_4816a: d158);
+    d45 = phi(L_48080: d26, L_48109: d186, L_4816a: d157);
+    d46 = load64(d45, wrap64(d32 + 8));
+    d47 = x86_logic_flags(64, And, d46, d46);
+    if (x86_condition("e", d47)) goto L_4813d;
+    goto L_4811f;
+L_4811f:
+    /* nop */
+    goto L_48120;
+L_48120:
+    d95 = d30;
+    d96 = d31;
+    d97 = d32;
+    d98 = d33;
+    d99 = d34;
+    d100 = d35;
+    d101 = d36;
+    d102 = d37;
+    d103 = d46;
+    d104 = d39;
+    d105 = d40;
+    d106 = d41;
+    d107 = d42;
+    d108 = d43;
+    d109 = d47;
+    d110 = d45;
+    while (true) {
+        d111 = d103;
+        d112 = load64(d110, wrap64(d103 + 0));
+        d113 = load64(d110, wrap64(d111 + 8));
+        call(0xad60); /* inferred sysv_amd64 ABI */
+        d114 = unknown_value();
+        d115 = unknown_value();
+        d116 = unknown_value();
+        d117 = unknown_value();
+        d118 = unknown_value();
+        d119 = unknown_value();
+        d120 = unknown_value();
+        d121 = unknown_value();
+        d122 = unknown_value();
+        d123 = unknown_value();
+        d124 = d111;
+        call(0xad60); /* inferred sysv_amd64 ABI */
+        d125 = unknown_value();
+        d126 = unknown_value();
+        d127 = unknown_value();
+        d128 = unknown_value();
+        d129 = unknown_value();
+        d130 = unknown_value();
+        d131 = unknown_value();
+        d132 = unknown_value();
+        d133 = unknown_value();
+        d134 = unknown_value();
+        d135 = x86_logic_flags(64, And, d112, d112);
+        if (!(x86_condition("ne", d135))) break;
+        d95 = d125;
+        d96 = d111;
+        d99 = d126;
+        d100 = d127;
+        d101 = d128;
+        d103 = d112;
+        d104 = d129;
+        d105 = d130;
+        d106 = d131;
+        d107 = d132;
+        d109 = d135;
+        d110 = d134;
+    }
+    goto L_4813d;
+L_4813d:
+    d48 = phi(L_48116: d30, L_48120: d125);
+    d49 = phi(L_48116: d31, L_48120: d111);
+    d50 = phi(L_48116: d32, L_48120: d97);
+    d51 = phi(L_48116: d33, L_48120: d98);
+    d52 = phi(L_48116: d34, L_48120: d126);
+    d53 = phi(L_48116: d35, L_48120: d127);
+    d54 = phi(L_48116: d36, L_48120: d128);
+    d55 = phi(L_48116: d37, L_48120: d102);
+    d56 = phi(L_48116: d46, L_48120: d112);
+    d57 = phi(L_48116: d39, L_48120: d129);
+    d58 = phi(L_48116: d40, L_48120: d130);
+    d59 = phi(L_48116: d41, L_48120: d131);
+    d60 = phi(L_48116: d42, L_48120: d132);
+    d61 = phi(L_48116: d43, L_48120: d108);
+    d62 = phi(L_48116: d47, L_48120: d135);
+    d63 = phi(L_48116: d45, L_48120: d134);
+    d64 = u64(d61 + u64(0x8));
+    d65 = load64(d63, wrap64(d61 + 0));
+    d66 = d50;
+    d67 = u64(d64 + u64(0x8));
+    d68 = load64(d63, wrap64(d64 + 0));
+    d69 = u64(d67 + u64(0x8));
+    d70 = load64(d63, wrap64(d67 + 0));
+    d71 = u64(d69 + u64(0x8));
+    d72 = load64(d63, wrap64(d69 + 0));
+    d73 = u64(d71 + u64(0x8));
+    d74 = load64(d63, wrap64(d71 + 0));
+    goto L_ad60;
+L_48150:
+    d136 = load64(d90, wrap64(d91 + 16));
+    call(0x47f90); /* inferred sysv_amd64 ABI */
+    d137 = unknown_value();
+    d138 = unknown_value();
+    d139 = unknown_value();
+    d140 = unknown_value();
+    d141 = unknown_value();
+    d142 = unknown_value();
+    d143 = unknown_value();
+    d144 = unknown_value();
+    d145 = unknown_value();
+    d146 = unknown_value();
+    d147 = d91;
+    call(0xad60); /* inferred sysv_amd64 ABI */
+    d148 = unknown_value();
+    d149 = unknown_value();
+    d150 = unknown_value();
+    d151 = unknown_value();
+    d152 = unknown_value();
+    d153 = unknown_value();
+    d154 = unknown_value();
+    d155 = unknown_value();
+    d156 = unknown_value();
+    d157 = unknown_value();
+    d158 = x86_logic_flags(64, And, d92, d92);
+    if (x86_condition("ne", d158)) goto L_480a0;
+    goto L_4816a;
+L_4816a:
+    goto L_48116;
+}
+
+============================== borer ==============================
+// sub_48080 @ 0x48080: 69 instructions, 23 blocks
+// checked vs binary: statements as emitted, 22/23 blocks: 22 proved vs lift, 1 unknown; unchecked: 1 not in text, C spelling, later text passes
+// signature: void sub_48080(void *a1)
+// layout a1: 0x0 u64, 0x8 u64
+// layout var3: 0x10 u64, 0x20 u64
+extern void free(void *ptr);
+extern void sub_47f90(uint64_t);
+uint64_t var1, var3, var4, var5, var6, var7, var8;
+uint32_t var2;
+
+if (a1->field_0x0 != 0) {
+  var1 = a1->field_0x0;
+  while (1) {
+    var2 = *(uint32_t*)(var1 + 8);
+    var3 = var1;
+    var1 = *(uint64_t*)var1;
+    if (var2 == 0) {
+      sub_47f90(var3->field_0x10);
+      free(var3);
+      if (var1 != 0) continue;
+      break;
+    }
+    if ((uint32_t)var2 == 1) {
+      var4 = var3->field_0x10;
+      if ((int64_t)var3->field_0x20 > 0) {
+        var5 = 0;
+        while (1) {
+          if ((*(uint32_t*)(var4 + var5 * 0x48) & 0x8000000) == 0) {
+            var5 += 1;
+            if ((int64_t)var5 >= (int64_t)var3->field_0x20) break;
+            continue;
+          }
+          regfree(var4 + var5 * 72 + 8);
+          var4 = var3->field_0x10;
+          var5 += 1;
+          if ((int64_t)var5 >= (int64_t)var3->field_0x20) break;
+        }
+      }
+      free(var4);
+    }
+    free(var3);
+    if (var1 == 0) break;
+  }
+}
+var6 = a1->field_0x8;
+while (var6 != 0) {
+  var7 = *(uint64_t*)(var6 + 8);
+  var8 = var6;
+  var6 = *(uint64_t*)var6;
+  free(var7);
+  free(var8);
+}
+free(a1);
+# since=4c315b30
+# evidence: h-7d8901a3

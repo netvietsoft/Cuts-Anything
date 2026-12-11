@@ -1,0 +1,55 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "elf-a64-gofmt",
+ "cpu": "30",
+ "started": "2026-11-20T20:06:52",
+ "load_avg_start": [
+  29.7578125,
+  27.14013671875,
+  25.77783203125
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "ELF AARCH64"
+ },
+ "analyse_once": {
+  "wall": 1181.18,
+  "cpu": 298.9,
+  "rss": 589404,
+  "wall_outer": 1205.3549110990716,
+  "runs": [
+   {
+    "wall": 1181.18,
+    "wall_outer": 1205.3549110990716,
+    "cpu": 298.9,
+    "rss": 589404,
+    "exit": 1,
+    "timed_out": false
+   }
+  ],
+  "phases": null,
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/elf-a64-gofmt",
+   "/out/state/elf-a64-gofmt"
+  ],
+  "functions": null,
+  "functions_total": null,
+  "kinds": null,
+  "xrefs": null,
+  "arch": null,
+  "loader": null,
+  "disk": 1482794,
+  "persisted": true,
+  "decompiled": false,
+  "status": "failed",
+  "error": "TypeError: cannot pickle memoryview objects"
+ },
+ "load_avg_end": [
+  30.18798828125,
+  29.900390625,
+  28.26708984375
+ ]
+}

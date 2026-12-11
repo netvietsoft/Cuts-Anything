@@ -1,0 +1,44 @@
+{
+ "binary": "real/macho-arm64-BootabilityBrain",
+ "abi": [
+  "itanium",
+  "itanium"
+ ],
+ "status": [
+  "complete",
+  "ok"
+ ],
+ "classes": [
+  52,
+  52
+ ],
+ "classes_common": 52,
+ "only_zword": [],
+ "only_checker": [],
+ "only_zword_count": 0,
+ "only_checker_count": 0,
+ "base_links_differ": [],
+ "base_links_differ_count": 0,
+ "vtables_common_classes": [
+  48,
+  48
+ ],
+ "vtable_sets_differ_count": 0,
+ "vtable_sets_differ": [],
+ "slots_common_classes": [
+  273,
+  274
+ ],
+ "slot_counts_differ_count": 1,
+ "slot_counts_differ": [
+  [
+   "N13SERestoreInfo12SEInvalidArgE",
+   "0x3ecbd0",
+   3,
+   4
+  ]
+ ],
+ "zword_total_rows": 61,
+ "zword_vtables": 57,
+ "checker_vtables": 48
+}

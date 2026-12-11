@@ -1,0 +1,43 @@
+
+//WARNING: Variable defined which should be unmapped: var_8h
+
+bool fcn.0002d810(int64_t arg1)
+
+{
+    int64_t iVar1;
+    int64_t var_18h;
+    int64_t var_8h;
+    
+    if (*0x6b920 == 0) {
+        return true;
+    }
+    do {
+        if (**(*0x6b920 + 0x10) == '\0') {
+            func_0x00026760(*(*0x6b920 + 0x28));
+            *0x6b920 = 0;
+            *0x6b918 = 0;
+            return true;
+        }
+        iVar1 = func_0x00023a40(arg1,0);
+        if (*0x6b9e0 == '\0') {
+joined_r0x0002d8ea:
+            if (iVar1 != 0) {
+                if (((*(arg1 + *(iVar1 + 0x18)) != '/') || (*0x6b8c8 == 0)) || (*(iVar1 + 0x30) == 0)) {
+                    *(iVar1 + 0x30) = *(iVar1 + 0x30) + 1;
+                }
+                func_0x00026760(*(iVar1 + 0x28));
+                if (*0x6ba38 == 0) {
+                    return *(iVar1 + 0x30) != 0;
+                }
+                return *(iVar1 + 0x30) == *0x6ba38;
+            }
+        }
+        else if (*0x6b920 == iVar1) {
+            *0x6b9e0 = '\0';
+            goto joined_r0x0002d8ea;
+        }
+        if (((*0x6b9e1 == '\0') || (*(*0x6b920 + 0x30) == 0)) || (func_0x0002d630(), *(*0x6b920 + 0x30) != 0)) {
+            return false;
+        }
+    } while( true );
+}

@@ -1,0 +1,95 @@
+{
+ "tools": {
+  "zword": {
+   "version": "zword 0.1.0 (commit fb0e8f47, x86_64-unknown-linux-gnu) (/root/zword-bench/b12-rebase-fb0e8f47/target/dist)",
+   "config": "import + sweep-prepare + sweep-run --all --workers 1; tasks: one-call CLI commands on the persisted store",
+   "sha256": [
+    "`zword` 996137d2a9bf0f81ba341476351069ebb8a73f18943feba84308b2cf6052234b",
+    "`zword-mcp` 67ef9bd6831814b172a753c5c417b5caa45518ac141e5a0a87d230f0a3caedb2"
+   ],
+   "reported_version": "zword 0.1.0 (commit fb0e8f47, x86_64-unknown-linux-gnu)",
+   "build_info": {
+    "profile": "not recorded",
+    "pgo": null,
+    "note": "no build-info.json beside the binary: not installed by scripts/pgo-build.sh (a plain cargo build has none)"
+   }
+  },
+  "borer": {
+   "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+   "config": "borer index; tasks: one CLI command on the indexed state",
+   "sha256": [
+    "`borer` 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a"
+   ]
+  },
+  "radare2": {
+   "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+   "config": "-e bin.relocs.apply=true; analysis `aaa` (rows; `aa`/`aaaa` in levels), r2ghidra `pdg`; first answer `af; pdg`; tasks on the persisted project (`Po`); radare2-mcp: r2mcp analyze level 2",
+   "sha256": [
+    "`radare2` 491bb26582edffc443708052baf7c4adeed1e44433770c8c3d9854c8cbf9c0c5",
+    "`r2mcp` 3878860d2cf590e53383ab349509ae1f2a1e08345d3a1d86c51fb137a37e896b",
+    "`r2ghidra-6.2.6.tar.xz` 4fe9aeb4ab226b6b552b5d61a284f9b6b08b20579bbac1bcaa6785bfe957991f",
+    "`radare2-6.2.6.tar.xz` 1a0e09c0f781337ae8cd3f4a1d295ac64344d0b019031f75755dbc8e246b9f8a",
+    "`r2dec-6.2.0-src-with-deps.zip` 3bca1319f3cd4e60050c2bdc62061cae2739e8bc85f654eecb26f4e374837559",
+    "`r2ghidra_sleigh-6.2.6.zip` dc824a89a0cdb589407932875da1e3e5eb86f8f8fa37e01920489a73b73efc2c",
+    "`radare2-mcp-1.9.0.tar.gz` c8fa0684d9d83bd39fdbe1e199f8c272cf1c161315ec96a1203b09e034e22eff"
+   ]
+  },
+  "rizin": {
+   "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+   "config": "analysis `aaa` (rows; `aa` in levels), rz-ghidra `pdg`; first answer `af; pdg`; tasks on the .rzdb project; rizin-mcp: open_file analysis=full",
+   "sha256": [
+    "`rizin` b03422732d52b180377dcda08a7ae85e5f8cb5888499e2ef43d113f5c311b1d8",
+    "`rizin-mcp` 521cfae58dfb036905707da33ef90f085a063ad106b3bceb7312e3725375414c",
+    "`core_ghidra.so` f9ea608b91a42821476c27c980709554a497a2f5f413dbe53b0319d73436a50c",
+    "`rizin-src-v0.9.1.tar.xz` 7ac1cd7daca7afdda742e15478b1f747fc1f813e496fee71839d1e109e543dca",
+    "`rizin-v0.9.1-static-x86_64.tar.xz` 9102249a9f0b6319c5334a2e5cf8d9cc3f2035e1d3def027c41f6a90f647e8cf",
+    "`rz-ghidra-src-v0.9.0.tar.gz` 6e1027bb4901d866280881592b03f070f61aead77e9fd9a9661be3082fdf80f3"
+   ]
+  },
+  "ghidra-mcp": {
+   "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+   "config": "GhidraMCP --headless, default Ghidra auto-analysis, --ready-timeout raised so the first call blocks",
+   "sha256": [
+    "`GhidraMCP-release-2-0.zip` ebf904fd6782e429e95a60a24fe0724b20c0acb2dedb304135a5281f6b5f2e72",
+    "`ghidra_12.1.4_PUBLIC_20260921.zip` ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db",
+    "`GhidraMCP.jar` 1d41bd86c33879f0e42658cd5e06bb57c5f3a128e5500dd76ab37b2b9db481f1"
+   ]
+  },
+  "angr": {
+   "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+   "config": "Project(auto_load_libs=False), CFGFast(normalize=True, data_references=True, cross_references=True), Decompiler default options; state = pickled Project",
+   "sha256": [
+    "`angr-10.0.7-cp312-abi3-manylinux_2_28_x86_64.whl` d3c1903eb9c8481ed650aa7d9502e7baeba8bc880e7c9576d2776b4ec0fd5e08",
+    "`manifest.tsv` 4558ac76322c8153ddc814ea243d0f3b8d06fdc789fe84b1d63a9264a1288aff"
+   ]
+  },
+  "retdec": {
+   "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+   "config": "retdec-decompiler default pipeline (-s); first answer --select-ranges",
+   "sha256": [
+    "`retdec-decompiler` 9d49ffcf106f92819aef84450c03174f68bdf477b1949b167f421e063badc274",
+    "`RetDec-v5.0-Linux-Release.tar.xz` e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5"
+   ]
+  }
+ },
+ "cpu": "30",
+ "settings": {
+  "PEER_CPU": "30",
+  "PEER_REPEAT": "3",
+  "CALL_TIMEOUT_S": "900",
+  "SWEEP_BUDGET_S": "900",
+  "FUNC_TIMEOUT_S": "60",
+  "TEXT_BUDGET_S": 1200.0,
+  "LONG_RUN_S": 300.0,
+  "RETDEC_ANALYSE_BUDGET_S": "3600",
+  "ANALYSE_TIMEOUT_S": "7200",
+  "M5_SEEDS": null
+ },
+ "gate": "/root/zword-bench/b12-rebase-results/borer-compare-batch11",
+ "host": {
+  "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "nproc": 32
+ },
+ "created": "2026-11-25 21:57:14"
+}

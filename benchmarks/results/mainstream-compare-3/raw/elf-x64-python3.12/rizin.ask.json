@@ -1,0 +1,463 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "elf-x64-python3.12",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795624128.6860037,
+ "load_average_1m": 6.65380859375,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 35.606,
+   "result": {
+    "wall": 0.84,
+    "cpu": 0.81,
+    "rss": 123996,
+    "runs": [
+     {
+      "wall": 0.81,
+      "cpu": 0.8,
+      "rss": 123996,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "af @ 0x510fb1; pdg @ 0x510fb1",
+     "/corpus/elf-x64-python3.12"
+    ],
+    "status": "complete",
+    "analysis": "af @ 0x510fb1",
+    "persisted": false,
+    "processes": 1,
+    "full": {
+     "wall": 10.96,
+     "cpu": 11.0,
+     "rss": 350964,
+     "runs": [
+      {
+       "wall": 11.17,
+       "cpu": 11.0,
+       "rss": 350944,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "command": [
+      "rizin",
+      "-q",
+      "-e",
+      "scr.color=0",
+      "-c",
+      "aaa; pdg @ 0x510fb1",
+      "/corpus/elf-x64-python3.12"
+     ],
+     "status": "failed",
+     "analysis": "aaa",
+     "error": "Ghidra Decompiler Error: No function at this offset"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.84,
+      "cpu": 0.81,
+      "rss": 124080,
+      "status": "complete"
+     },
+     {
+      "wall": 0.84,
+      "cpu": 0.8300000000000001,
+      "rss": 123988,
+      "status": "complete"
+     },
+     {
+      "wall": 0.81,
+      "cpu": 0.8,
+      "rss": 123996,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 39,
+    "text_bytes": 1393,
+    "text_head": "int64_t * fcn.00510fb1(int64_t arg1)\n{\n    int64_t iVar1;\n    int64_t *piVar2;\n    int64_t unaff_RBX;\n    int64_t unaff_R12;\n    \n    iVar1 = *(int64_t *)arg1;\n    *(undefined8 *)(unaff_R12 + 0xa8) = 0;\n    *(undefined8 *)(unaff_R12 + 0xb0) = 0;\n    if ((-1 < (int32_t)iVar1) && (iVar1 = iVar1 + -1, *(int64_t *)arg1 = iVar1, iVar1 == 0)) {\n        sym._Py_Dealloc();\n    }\n    iVar1 = *(int64_t *)(*(int64_t *)(unaff_RBX + 0x20) + 8);\n    piVar2 = (int64_t *)(**(code **)(iVar1 + 0x130))(iVar1, 0);\n    if (piVar2 != (int64_t *)0x0) {\n        iVar1 = sym.PyThread_allocate_lock();\n        *(undefined *)(piVar2 + 4) = 0;\n        piVar2[2] = iVar1;\n        piVar2[3] = 0;\n        if (iVar1 == 0) {\n            if ((-1 < (int32_t)*piVar2) && (iVar1 = *piVar2 + -1, *piVar2 = iVar1, iVar1 == 0)) {\n                sym._Py_Dealloc(piVar2);\n            }\n            sym.PyErr_SetString(_obj.PyExc_RuntimeError, \"can\\'t allocate lock\");\n        } else {\n            iVar1 = sym.PyWeakref_NewRef(piVar2, 0);\n            if (iVar1 != 0) {\n                *(int64_t *)(unaff_R12 + 0xb0) = iVar1;\n                *(undefined8 *)(unaff_R12 + 0xa8) = 0x6f8790;\n                return piVar2;\n            }\n            if ((-1 < (int32_t)*piVar2) && (iVar1 = *piVar2 + -1, *piVar2 = iVar1, iVar1 == 0)) {\n                sym._Py_Dealloc(piVar2);\n            }\n        }\n    }\n    return (int64_t *)0x0;\n}",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 20.85,
+   "result": {
+    "wall": 3.65,
+    "cpu": 3.57,
+    "rss": 389240,
+    "runs": [
+     {
+      "wall": 3.65,
+      "cpu": 3.57,
+      "rss": 389240,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-p",
+     "/out/proj/elf-x64-python3.12.rzdb",
+     "-c",
+     "pdg @ 0x510fb1"
+    ],
+    "status": "failed",
+    "persisted": true,
+    "warm_cache_used": true,
+    "pseudocode_cached": false,
+    "disk": 41745277,
+    "project_built_here": false,
+    "error": "Ghidra Decompiler Error: No function at this offset",
+    "live": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "calls": 5,
+     "method": "difference of 1-line and 1+N-line -i scripts"
+    },
+    "mcp_live": {
+     "wall": 0.0009800810075830668,
+     "cpu": 0.0,
+     "requests": 5,
+     "open": {
+      "open_wall": 10.62944774501375,
+      "open_cpu": 10.45,
+      "ready_s": 0.011345343009452336,
+      "error": null,
+      "analysis": "full"
+     },
+     "engine": null,
+     "error": "rizin command failed (UNKNOWN): pdr @e:asm.pseudo=true @e:asm.lines=false @ 0x510fb1\nERROR: Cannot find function at 0x00510fb1",
+     "via": "rizin-mcp decompile"
+    },
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 3.65,
+      "cpu": 3.57,
+      "rss": 389240,
+      "status": "failed"
+     }
+    ],
+    "text_lines": null,
+    "text_bytes": null,
+    "text_head": null,
+    "text_ok": false
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 10.589,
+   "result": {
+    "answer": "0x4486d9",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x4486d9"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.49,
+     "cpu": 3.41,
+     "rss": 389296,
+     "wall_driver": 3.5049891520029632
+    },
+    "agent": {
+     "bytes_median": 695913,
+     "bytes_reps": [
+      695913,
+      695913,
+      695913
+     ],
+     "tokens_approx": 173978,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c afl; echo RZBENCHSEP; isj",
+       "bytes": 695913,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.48,
+     "cpu": 3.4,
+     "rss": 389296,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 21.516,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 7.21,
+     "cpu": 7.05,
+     "rss": 389348,
+     "wall_driver": 7.288972131995251
+    },
+    "agent": {
+     "bytes_median": 5148956,
+     "bytes_reps": [
+      5148956,
+      5148956,
+      5148956
+     ],
+     "tokens_approx": 1287239,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c izj",
+       "bytes": 4940246,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c axt @ 0x719828; echo RZBENCHSEP; afl",
+       "bytes": 208710,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.21,
+     "cpu": 7.05,
+     "rss": 389348,
+     "processes": 2,
+     "mode": "project",
+     "string_addresses": [
+      "0x719828"
+     ],
+     "unattributed_sites": 2
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 10.581,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.5,
+     "cpu": 3.4299999999999997,
+     "rss": 389348,
+     "wall_driver": 3.514487722000922
+    },
+    "agent": {
+     "bytes_median": 3,
+     "bytes_reps": [
+      3,
+      3,
+      3
+     ],
+     "tokens_approx": 1,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c afij @ 0x510fb5",
+       "bytes": 3,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.47,
+     "cpu": 3.39,
+     "rss": 389348,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 10.7,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": false,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.61,
+     "cpu": 3.53,
+     "rss": 389324,
+     "wall_driver": 3.6203862620022846
+    },
+    "agent": {
+     "bytes_median": 0,
+     "bytes_reps": [
+      0,
+      0,
+      0
+     ],
+     "tokens_approx": 0,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c pdg @ 0x510fb1",
+       "bytes": 0,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.61,
+     "cpu": 3.53,
+     "rss": 389388,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 10.29,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.48,
+     "cpu": 3.52,
+     "rss": 389356,
+     "wall_driver": 3.6164088529912988
+    },
+    "agent": {
+     "bytes_median": 3,
+     "bytes_reps": [
+      3,
+      3,
+      3
+     ],
+     "tokens_approx": 1,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c axtj @ 0x510fb1",
+       "bytes": 3,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.48,
+     "cpu": 3.3899999999999997,
+     "rss": 389356,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 10.092,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.31,
+     "cpu": 3.2199999999999998,
+     "rss": 389116,
+     "wall_driver": 3.3244279899954563
+    },
+    "agent": {
+     "bytes_median": 208560,
+     "bytes_reps": [
+      208560,
+      208560,
+      208560
+     ],
+     "tokens_approx": 52140,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/elf-x64-python3.12.rzdb -c axt @ 0x510fb1; echo RZBENCHSEP; afl",
+       "bytes": 208560,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.3,
+     "cpu": 3.2199999999999998,
+     "rss": 389340,
+     "processes": 1,
+     "mode": "project",
+     "jump_holders": [],
+     "unattributed_call_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 3.934,
+   "result": {
+    "count": 4304,
+    "distinct_addresses": 4304,
+    "target_listed": false
+   }
+  }
+ },
+ "finished": 1795624262.8488312,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 134.3,
+ "unit_limit_s": 10800.0
+}

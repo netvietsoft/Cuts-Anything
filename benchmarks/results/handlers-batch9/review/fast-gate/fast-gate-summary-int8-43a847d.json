@@ -1,0 +1,8006 @@
+{
+ "schema": "fast-gate-summary-v2",
+ "conditions": {
+  "started": "2026-11-24T21:39:23+0700",
+  "finished": "2026-11-24T21:41:25+0700",
+  "wall_s": 121.7,
+  "jobs_wall_s": 120.9,
+  "cpus": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "driver_affinity": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "run_label": "fast gate int8-fast-43a847d 2026-11-24T21:39:23+0700",
+  "jobs": 73,
+  "load_average_start": [
+   8.18603515625,
+   4.56787109375,
+   6.095703125
+  ],
+  "load_average_end": [
+   14.16943359375,
+   8.55078125,
+   7.3837890625
+  ],
+  "zword_bin": "/root/zword-bench/int8-43a847d/target/release/zword",
+  "zword_src": "/root/zword-bench/int8-43a847d",
+  "borer_bin": "/root/zword-bench/peers/borer-v0.3.0/borer",
+  "cache": "/root/zword-bench/competitor-cache",
+  "borer_baseline": "/root/zword-bench/int8-43a847d/benchmarks/results/borer-compare-batch6",
+  "ghidra_baseline": null,
+  "seeds": [
+   20261119,
+   20261120
+  ],
+  "binaries": [
+   "pe-x64-notepad.exe",
+   "pe-x64-ntdll.dll",
+   "pe-x64-shell32.dll",
+   "elf-x64-tar",
+   "elf-x64-python3.12",
+   "elf-a64-gofmt",
+   "macho-arm64-BootabilityBrain",
+   "macho-arm64-gofmt"
+  ],
+  "summarize_exit": 0,
+  "ghidra_steps": {},
+  "speed_guard": true,
+  "cache_events": {
+   "inventory.functions": {
+    "reused": 8
+   },
+   "inventory.pick_string": {
+    "reused": 8
+   },
+   "m1_sweep.borer_index": {
+    "reused": 8
+   },
+   "m4_quality.decompile": {
+    "reused": 1600
+   },
+   "m5_native.decompile": {
+    "reused": 1600
+   },
+   "m5_native.replay": {
+    "reused": 1600
+   },
+   "m6_agent.cli": {
+    "reused": 141
+   },
+   "m6_agent.mcp": {
+    "reused": 94
+   },
+   "m5_fixture.capture": {
+    "reused": 1
+   }
+  }
+ },
+ "jobs": {
+  "m1:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.8,
+   "returncode": 0
+  },
+  "speed:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 0.94,
+   "returncode": 0
+  },
+  "inv:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 0.18,
+   "returncode": 0
+  },
+  "m5:pe-x64-notepad.exe:20261119": {
+   "status": "ok",
+   "cpu": 0,
+   "seconds": 32.21,
+   "returncode": 0
+  },
+  "m5:pe-x64-notepad.exe:20261120": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 24.43,
+   "returncode": 0
+  },
+  "m4:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 4.03,
+   "returncode": 0
+  },
+  "m2:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.29,
+   "returncode": 0
+  },
+  "m3:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.11,
+   "returncode": 0
+  },
+  "m6:pe-x64-notepad.exe": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 1.04,
+   "returncode": 0
+  },
+  "m1:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 10.55,
+   "returncode": 0
+  },
+  "speed:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 10.66,
+   "returncode": 0
+  },
+  "inv:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 0.44,
+   "returncode": 0
+  },
+  "m5:pe-x64-ntdll.dll:20261119": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 32.78,
+   "returncode": 0
+  },
+  "m5:pe-x64-ntdll.dll:20261120": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 36.13,
+   "returncode": 0
+  },
+  "m4:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 3.6,
+   "returncode": 0
+  },
+  "m2:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 0.54,
+   "returncode": 0
+  },
+  "m3:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.15,
+   "returncode": 0
+  },
+  "m6:pe-x64-ntdll.dll": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 4.05,
+   "returncode": 0
+  },
+  "m1:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 0,
+   "seconds": 33.11,
+   "returncode": 0
+  },
+  "speed:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 31.66,
+   "returncode": 0
+  },
+  "inv:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 0,
+   "seconds": 3.26,
+   "returncode": 0
+  },
+  "m5:pe-x64-shell32.dll:20261119": {
+   "status": "ok",
+   "cpu": 0,
+   "seconds": 66.33,
+   "returncode": 0
+  },
+  "m5:pe-x64-shell32.dll:20261120": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 56.16,
+   "returncode": 0
+  },
+  "m4:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 9.76,
+   "returncode": 0
+  },
+  "m2:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 1.25,
+   "returncode": 0
+  },
+  "m3:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.36,
+   "returncode": 0
+  },
+  "m6:pe-x64-shell32.dll": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 12.84,
+   "returncode": 0
+  },
+  "m1:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 1.65,
+   "returncode": 0
+  },
+  "speed:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 1.9,
+   "returncode": 0
+  },
+  "inv:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 0.21,
+   "returncode": 0
+  },
+  "m5:elf-x64-tar:20261119": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 30.09,
+   "returncode": 0
+  },
+  "m5:elf-x64-tar:20261120": {
+   "status": "ok",
+   "cpu": 2,
+   "seconds": 32.05,
+   "returncode": 0
+  },
+  "m4:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 3.66,
+   "returncode": 0
+  },
+  "m2:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.36,
+   "returncode": 0
+  },
+  "m3:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.14,
+   "returncode": 0
+  },
+  "m6:elf-x64-tar": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 1.2,
+   "returncode": 0
+  },
+  "m1:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 20.53,
+   "returncode": 0
+  },
+  "speed:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 21.07,
+   "returncode": 0
+  },
+  "inv:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.94,
+   "returncode": 0
+  },
+  "m5:elf-x64-python3.12:20261119": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 46.66,
+   "returncode": 0
+  },
+  "m5:elf-x64-python3.12:20261120": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 43.48,
+   "returncode": 0
+  },
+  "m4:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 3.0,
+   "returncode": 0
+  },
+  "m2:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.52,
+   "returncode": 0
+  },
+  "m3:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.21,
+   "returncode": 0
+  },
+  "m6:elf-x64-python3.12": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 6.51,
+   "returncode": 0
+  },
+  "m1:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 5.07,
+   "returncode": 0
+  },
+  "speed:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 5.76,
+   "returncode": 0
+  },
+  "inv:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 0.31,
+   "returncode": 0
+  },
+  "m5:elf-a64-gofmt:20261119": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 52.25,
+   "returncode": 0
+  },
+  "m5:elf-a64-gofmt:20261120": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 48.44,
+   "returncode": 0
+  },
+  "m4:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 2.74,
+   "returncode": 0
+  },
+  "m2:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.34,
+   "returncode": 0
+  },
+  "m3:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.14,
+   "returncode": 0
+  },
+  "m6:elf-a64-gofmt": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 2.67,
+   "returncode": 0
+  },
+  "m1:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 2,
+   "seconds": 15.55,
+   "returncode": 0
+  },
+  "speed:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 15.94,
+   "returncode": 0
+  },
+  "inv:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 0.87,
+   "returncode": 0
+  },
+  "m5:macho-arm64-BootabilityBrain:20261119": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 84.3,
+   "returncode": 0
+  },
+  "m5:macho-arm64-BootabilityBrain:20261120": {
+   "status": "ok",
+   "cpu": 2,
+   "seconds": 78.31,
+   "returncode": 0
+  },
+  "m4:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 3.51,
+   "returncode": 0
+  },
+  "m2:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 0.49,
+   "returncode": 0
+  },
+  "m3:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.32,
+   "returncode": 0
+  },
+  "m6:macho-arm64-BootabilityBrain": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 6.78,
+   "returncode": 0
+  },
+  "m1:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 5,
+   "seconds": 5.07,
+   "returncode": 0
+  },
+  "speed:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 2,
+   "seconds": 5.05,
+   "returncode": 0
+  },
+  "inv:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 3,
+   "seconds": 0.31,
+   "returncode": 0
+  },
+  "m5:macho-arm64-gofmt:20261119": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 56.21,
+   "returncode": 0
+  },
+  "m5:macho-arm64-gofmt:20261120": {
+   "status": "ok",
+   "cpu": 1,
+   "seconds": 53.37,
+   "returncode": 0
+  },
+  "m4:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 2.41,
+   "returncode": 0
+  },
+  "m2:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 6,
+   "seconds": 0.46,
+   "returncode": 0
+  },
+  "m3:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 0.24,
+   "returncode": 0
+  },
+  "m6:macho-arm64-gofmt": {
+   "status": "ok",
+   "cpu": 7,
+   "seconds": 3.43,
+   "returncode": 0
+  },
+  "m5-fixture": {
+   "status": "ok",
+   "cpu": 4,
+   "seconds": 9.31,
+   "returncode": 0
+  }
+ },
+ "baselines": {
+  "borer": "/root/zword-bench/int8-43a847d/benchmarks/results/borer-compare-batch6",
+  "ghidra": null
+ },
+ "gate": {
+  "rows": [
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.7135903210146353,
+     "borer": 2.888295197044499
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.570804,
+     "borer": 2.76455
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 39968,
+     "borer": 118044
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 1078720,
+     "borer": 1596571
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 523,
+     "borer": 523
+    },
+    "values_baseline": {
+     "zword": 523,
+     "borer": 523
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 732.9135283902956,
+     "borer": 181.0756741676437
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-notepad.exe",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.8279158699808795,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.9674952198852772,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-notepad.exe",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.03902495908550918,
+     "borer": 0.053319655009545386
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-notepad.exe",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.020338,
+     "borer": 0.050963999999999995
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-notepad.exe",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 16200,
+     "borer": 56276
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-notepad.exe",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.035885432036593556,
+     "borer": 0.06672212400007993
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-notepad.exe",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.012121550971642137,
+     "borer": 0.053319655009545386
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-notepad.exe",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004141646903008223,
+     "borer": 0.11988943303003907
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-notepad.exe",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10052,
+     "borer": 52036
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-notepad.exe",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0005142190493643284,
+     "borer": 0.0010142290266230702
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-notepad.exe",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 21696,
+     "borer": 62604
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-notepad.exe",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-notepad.exe",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.68,
+     "borer": 0.67
+    },
+    "values_baseline": {
+     "zword": 0.68,
+     "borer": 0.67
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-notepad.exe",
+     "share goto-free and fallback-free"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.97,
+     "borer": 0.955
+    },
+    "values_baseline": {
+     "zword": 0.97,
+     "borer": 0.955
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-notepad.exe",
+     "lines per instruction (median)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.4921875,
+     "borer": 0.5217391304347826
+    },
+    "values_baseline": {
+     "zword": 0.4921875,
+     "borer": 0.5217391304347826
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-notepad.exe",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.7637362637362637,
+     "borer": 0.6428571428571429
+    },
+    "values_baseline": {
+     "zword": 0.6483516483516484,
+     "borer": 0.6428571428571429
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-notepad.exe",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.9615384615384616,
+     "borer": 0.9065934065934066
+    },
+    "values_baseline": {
+     "zword": 0.9615384615384616,
+     "borer": 0.9065934065934066
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "functions structured (m4 definition)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 64,
+     "borer": 61
+    },
+    "values_baseline": {
+     "zword": 64,
+     "borer": 61
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 90
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 90
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 87,
+     "borer": 81
+    },
+    "values_baseline": {
+     "zword": 86,
+     "borer": 81
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 86,
+     "borer": 64
+    },
+    "values_baseline": {
+     "zword": 85,
+     "borer": 64
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "functions structured AND passing replay"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 55,
+     "borer": 45
+    },
+    "values_baseline": {
+     "zword": 54,
+     "borer": 45
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-notepad.exe",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-notepad.exe",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-notepad.exe",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-notepad.exe",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-notepad.exe",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-notepad.exe",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10.488926889956929,
+     "borer": 30.203377603087574
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 9.691669,
+     "borer": 28.878442999999997
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 44228,
+     "borer": 140168
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 12532013,
+     "borer": 14971656
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 6352,
+     "borer": 4690
+    },
+    "values_baseline": {
+     "zword": 6352,
+     "borer": 4690
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 605.5910262928797,
+     "borer": 155.2806464771198
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-ntdll.dll",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.8304471032745592,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.9376574307304786,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-ntdll.dll",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.04964123701211065,
+     "borer": 0.4270654849242419
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-ntdll.dll",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.029870999999999998,
+     "borer": 0.408421
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-ntdll.dll",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 16276,
+     "borer": 77000
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-ntdll.dll",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.047753217979334295,
+     "borer": 0.4878776799887419
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-ntdll.dll",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.019614593009464443,
+     "borer": 0.4270654849242419
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-ntdll.dll",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004714102018624544,
+     "borer": 0.5102725200122222
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-ntdll.dll",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10240,
+     "borer": 74824
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-ntdll.dll",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0004495949251577258,
+     "borer": 0.0008498239330947399
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-ntdll.dll",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 22056,
+     "borer": 74876
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-ntdll.dll",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-ntdll.dll",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.785,
+     "borer": 0.72
+    },
+    "values_baseline": {
+     "zword": 0.785,
+     "borer": 0.72
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-ntdll.dll",
+     "share goto-free and fallback-free"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.94,
+     "borer": 0.88
+    },
+    "values_baseline": {
+     "zword": 0.94,
+     "borer": 0.88
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-ntdll.dll",
+     "lines per instruction (median)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.625,
+     "borer": 0.5714285714285714
+    },
+    "values_baseline": {
+     "zword": 0.625,
+     "borer": 0.5714285714285714
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-ntdll.dll",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.744,
+     "borer": 0.746031746031746
+    },
+    "values_baseline": {
+     "zword": 0.744,
+     "borer": 0.746031746031746
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-ntdll.dll",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.968,
+     "borer": 0.9523809523809523
+    },
+    "values_baseline": {
+     "zword": 0.968,
+     "borer": 0.9523809523809523
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "functions structured (m4 definition)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 78,
+     "borer": 72
+    },
+    "values_baseline": {
+     "zword": 78,
+     "borer": 72
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 81
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 81
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 73,
+     "borer": 53
+    },
+    "values_baseline": {
+     "zword": 73,
+     "borer": 53
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 68,
+     "borer": 40
+    },
+    "values_baseline": {
+     "zword": 68,
+     "borer": 40
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "functions structured AND passing replay"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 53,
+     "borer": 28
+    },
+    "values_baseline": {
+     "zword": 53,
+     "borer": 28
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-ntdll.dll",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-ntdll.dll",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-ntdll.dll",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-ntdll.dll",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-ntdll.dll",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-ntdll.dll",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 31.794276884989813,
+     "borer": 150.86844948597718
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 28.241367999999998,
+     "borer": 144.223038
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 59912,
+     "borer": 396600
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 42360265,
+     "borer": 71290675
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 34280,
+     "borer": 34261
+    },
+    "values_baseline": {
+     "zword": 34280,
+     "borer": 34261
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 1078.181464041527,
+     "borer": 227.09188115030287
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "pe-x64-shell32.dll",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.6835180863477246,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.9785297549591598,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-shell32.dll",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.09478225104976445,
+     "borer": 2.000849370029755
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-shell32.dll",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.073057,
+     "borer": 1.897799
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-shell32.dll",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 21024,
+     "borer": 217224
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-shell32.dll",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.09260698698926717,
+     "borer": 2.0974506500642747
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "pe-x64-shell32.dll",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.054787609027698636,
+     "borer": 2.000849370029755
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-shell32.dll",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.005318282055668533,
+     "borer": 2.1309408699162304
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-shell32.dll",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10484,
+     "borer": 214272
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-shell32.dll",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0004594820784404874,
+     "borer": 0.0009550289250910282
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "pe-x64-shell32.dll",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23848,
+     "borer": 222872
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-shell32.dll",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-shell32.dll",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.65,
+     "borer": 0.625
+    },
+    "values_baseline": {
+     "zword": 0.65,
+     "borer": 0.625
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-shell32.dll",
+     "share goto-free and fallback-free"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.995,
+     "borer": 0.975
+    },
+    "values_baseline": {
+     "zword": 0.995,
+     "borer": 0.975
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-shell32.dll",
+     "lines per instruction (median)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.47058823529411764,
+     "borer": 0.5
+    },
+    "values_baseline": {
+     "zword": 0.46938775510204084,
+     "borer": 0.5
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-shell32.dll",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.5706806282722513,
+     "borer": 0.5340314136125655
+    },
+    "values_baseline": {
+     "zword": 0.46596858638743455,
+     "borer": 0.5340314136125655
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "pe-x64-shell32.dll",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.9895287958115183,
+     "borer": 0.9581151832460733
+    },
+    "values_baseline": {
+     "zword": 0.9895287958115183,
+     "borer": 0.9581151832460733
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "functions structured (m4 definition)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 63,
+     "borer": 60
+    },
+    "values_baseline": {
+     "zword": 63,
+     "borer": 60
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 97
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 97
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 86,
+     "borer": 84
+    },
+    "values_baseline": {
+     "zword": 86,
+     "borer": 84
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 82,
+     "borer": 68
+    },
+    "values_baseline": {
+     "zword": 82,
+     "borer": 68
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "functions structured AND passing replay"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 49,
+     "borer": 41
+    },
+    "values_baseline": {
+     "zword": 49,
+     "borer": 41
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-shell32.dll",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-shell32.dll",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-shell32.dll",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-shell32.dll",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-shell32.dll",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "pe-x64-shell32.dll",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 2.431258974946104,
+     "borer": 5.531598940026015
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 2.1340859999999995,
+     "borer": 5.297432
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 29576,
+     "borer": 79764
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 2197852,
+     "borer": 2477831
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 1034,
+     "borer": 820
+    },
+    "values_baseline": {
+     "zword": 1034,
+     "borer": 820
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 425.29405984935096,
+     "borer": 148.23923586841664
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-tar",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.971953578336557,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.8994197292069632,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-tar",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.03854992287233472,
+     "borer": 0.10770778404548764
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-tar",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.020217,
+     "borer": 0.101961
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-tar",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 15420,
+     "borer": 53972
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-tar",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.03435972204897553,
+     "borer": 0.12118984700646251
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-tar",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.03435972204897553,
+     "borer": 0.10770778404548764
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-tar",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004411491914652288,
+     "borer": 0.11620862304698676
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-tar",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10224,
+     "borer": 53504
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-tar",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0005108719924464822,
+     "borer": 0.0010062960209324956
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-tar",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23848,
+     "borer": 60400
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-tar",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-tar",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.645,
+     "borer": 0.51
+    },
+    "values_baseline": {
+     "zword": 0.62,
+     "borer": 0.51
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-tar",
+     "share goto-free and fallback-free"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.855,
+     "borer": 0.72
+    },
+    "values_baseline": {
+     "zword": 0.82,
+     "borer": 0.72
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-tar",
+     "lines per instruction (median)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.5714285714285714,
+     "borer": 0.5845824411134903
+    },
+    "values_baseline": {
+     "zword": 0.5842696629213483,
+     "borer": 0.5845824411134903
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-tar",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.8532608695652174,
+     "borer": 0.8594594594594595
+    },
+    "values_baseline": {
+     "zword": 0.8586956521739131,
+     "borer": 0.8594594594594595
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-tar",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.8913043478260869,
+     "borer": 0.8864864864864865
+    },
+    "values_baseline": {
+     "zword": 0.8913043478260869,
+     "borer": 0.8864864864864865
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "functions structured (m4 definition)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 69,
+     "borer": 50
+    },
+    "values_baseline": {
+     "zword": 66,
+     "borer": 50
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 94
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 94
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 78,
+     "borer": 70
+    },
+    "values_baseline": {
+     "zword": 77,
+     "borer": 70
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 78,
+     "borer": 58
+    },
+    "values_baseline": {
+     "zword": 77,
+     "borer": 58
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "functions structured AND passing replay"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 55,
+     "borer": 32
+    },
+    "values_baseline": {
+     "zword": 52,
+     "borer": 32
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-tar",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-tar",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-tar",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-tar",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-tar",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-tar",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": true,
+     "borer": false
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": false
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 20.960970518994145,
+     "borer": 79.1229042080231
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 19.043843000000003,
+     "borer": 75.040089
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 43808,
+     "borer": 282276
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 29398346,
+     "borer": 37494554
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 12221,
+     "borer": 11882
+    },
+    "values_baseline": {
+     "zword": 12221,
+     "borer": 11882
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 583.0359805585209,
+     "borer": 150.1714341622354
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-x64-python3.12",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.9370755257343916,
+     "borer": 0.9998316781686585
+    },
+    "values_baseline": {
+     "zword": 0.9042631535880861,
+     "borer": 0.9998316781686585
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-python3.12",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.055781543953344226,
+     "borer": 1.3168726910371333
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-python3.12",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.031952999999999995,
+     "borer": 1.250569
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-python3.12",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 18224,
+     "borer": 130332
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-python3.12",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.05459973495453596,
+     "borer": 1.3884661319898441
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-x64-python3.12",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.02118931000586599,
+     "borer": 1.3168726910371333
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-python3.12",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004548987955786288,
+     "borer": 1.4002137189963832
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-python3.12",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10212,
+     "borer": 130828
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-python3.12",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0005272889975458384,
+     "borer": 0.0009903539903461933
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-x64-python3.12",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23848,
+     "borer": 135544
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-python3.12",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-python3.12",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.675,
+     "borer": 0.365
+    },
+    "values_baseline": {
+     "zword": 0.68,
+     "borer": 0.365
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-python3.12",
+     "share goto-free and fallback-free"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.93,
+     "borer": 0.61
+    },
+    "values_baseline": {
+     "zword": 0.93,
+     "borer": 0.61
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-python3.12",
+     "lines per instruction (median)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.5555555555555556,
+     "borer": 0.5641025641025641
+    },
+    "values_baseline": {
+     "zword": 0.55,
+     "borer": 0.5641025641025641
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-python3.12",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.8361581920903954,
+     "borer": 0.8033707865168539
+    },
+    "values_baseline": {
+     "zword": 0.8361581920903954,
+     "borer": 0.8033707865168539
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-x64-python3.12",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.9943502824858758,
+     "borer": 0.9550561797752809
+    },
+    "values_baseline": {
+     "zword": 0.9943502824858758,
+     "borer": 0.9550561797752809
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "functions structured (m4 definition)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 58,
+     "borer": 33
+    },
+    "values_baseline": {
+     "zword": 57,
+     "borer": 33
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 93
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 93
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 63,
+     "borer": 61
+    },
+    "values_baseline": {
+     "zword": 63,
+     "borer": 61
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 62,
+     "borer": 53
+    },
+    "values_baseline": {
+     "zword": 62,
+     "borer": 53
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "functions structured AND passing replay"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 38,
+     "borer": 16
+    },
+    "values_baseline": {
+     "zword": 38,
+     "borer": 16
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-python3.12",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-python3.12",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-python3.12",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-python3.12",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-python3.12",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-x64-python3.12",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 4.704467938980088,
+     "borer": 16.185218747938052
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 4.392134,
+     "borer": 15.456216000000001
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 29704,
+     "borer": 98312
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 8461103,
+     "borer": 12880270
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 3181,
+     "borer": 3179
+    },
+    "values_baseline": {
+     "zword": 3181,
+     "borer": 3179
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 676.1657303779244,
+     "borer": 196.41378034541518
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "elf-a64-gofmt",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.9229801949072619,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.9544168500471549,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-a64-gofmt",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.04714653512928635,
+     "borer": 0.276637502014637
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-a64-gofmt",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.025129,
+     "borer": 0.26481
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-a64-gofmt",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 15640,
+     "borer": 60256
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-a64-gofmt",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0418682579183951,
+     "borer": 0.32246103102806956
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "elf-a64-gofmt",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.015231083962135017,
+     "borer": 0.276637502014637
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-a64-gofmt",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004259321023710072,
+     "borer": 0.283764332998544
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-a64-gofmt",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10240,
+     "borer": 59916
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-a64-gofmt",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0004916650941595435,
+     "borer": 0.0009535889839753509
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "elf-a64-gofmt",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23848,
+     "borer": 72180
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-a64-gofmt",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-a64-gofmt",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.87,
+     "borer": 0.75
+    },
+    "values_baseline": {
+     "zword": 0.87,
+     "borer": 0.75
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-a64-gofmt",
+     "share goto-free and fallback-free"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.97,
+     "borer": 0.84
+    },
+    "values_baseline": {
+     "zword": 0.97,
+     "borer": 0.84
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-a64-gofmt",
+     "lines per instruction (median)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.6333333333333333,
+     "borer": 0.7017543859649122
+    },
+    "values_baseline": {
+     "zword": 0.6363636363636364,
+     "borer": 0.7017543859649122
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-a64-gofmt",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "elf-a64-gofmt",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 0.9886363636363636
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 0.9886363636363636
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "functions structured (m4 definition)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 88,
+     "borer": 79
+    },
+    "values_baseline": {
+     "zword": 88,
+     "borer": 79
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 96
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 96
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 72,
+     "borer": 70
+    },
+    "values_baseline": {
+     "zword": 72,
+     "borer": 70
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 72,
+     "borer": 51
+    },
+    "values_baseline": {
+     "zword": 72,
+     "borer": 51
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "functions structured AND passing replay"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 63,
+     "borer": 44
+    },
+    "values_baseline": {
+     "zword": 63,
+     "borer": 44
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-a64-gofmt",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-a64-gofmt",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "n/a",
+    "winner_baseline": "n/a",
+    "values_now": {
+     "zword": false,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": false,
+     "borer": null
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-a64-gofmt",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-a64-gofmt",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-a64-gofmt",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "elf-a64-gofmt",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 15.208014536998235,
+     "borer": 48.703019821085036
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 13.728286,
+     "borer": 46.349592
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 48752,
+     "borer": 225544
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 20568151,
+     "borer": 34706610
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "functions discovered"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 13905,
+     "borer": 13952
+    },
+    "values_baseline": {
+     "zword": 13957,
+     "borer": 13952
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 917.7397855614386,
+     "borer": 286.47094269008244
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-BootabilityBrain",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.9616684645810859,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.9618829261302572,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-BootabilityBrain",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.09283153805881739,
+     "borer": 0.7680959360441193
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-BootabilityBrain",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.045772999999999994,
+     "borer": 0.7357039999999999
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-BootabilityBrain",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23724,
+     "borer": 105536
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-BootabilityBrain",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.06250887806527317,
+     "borer": 0.8852046050596982
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-BootabilityBrain",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.06250887806527317,
+     "borer": 0.7680959360441193
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-BootabilityBrain",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004540767055004835,
+     "borer": 0.7975911720423028
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-BootabilityBrain",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10176,
+     "borer": 106584
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-BootabilityBrain",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0005121269496157765,
+     "borer": 0.0009660869836807251
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-BootabilityBrain",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23848,
+     "borer": 114908
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-BootabilityBrain",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-BootabilityBrain",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.455,
+     "borer": 0.345
+    },
+    "values_baseline": {
+     "zword": 0.47,
+     "borer": 0.355
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-BootabilityBrain",
+     "share goto-free and fallback-free"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.985,
+     "borer": 0.78
+    },
+    "values_baseline": {
+     "zword": 0.985,
+     "borer": 0.785
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-BootabilityBrain",
+     "lines per instruction (median)"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.3333333333333333,
+     "borer": 0.5321100917431193
+    },
+    "values_baseline": {
+     "zword": 0.3333333333333333,
+     "borer": 0.484375
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-BootabilityBrain",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "borer",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 0.9819277108433735,
+     "borer": 0.9935064935064936
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-BootabilityBrain",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.9819277108433735,
+     "borer": 0.9090909090909091
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 0.8758169934640523
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "functions structured (m4 definition)"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 55,
+     "borer": 36
+    },
+    "values_baseline": {
+     "zword": 48,
+     "borer": 34
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "functions whose text compiles as C"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 90
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 92
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 87,
+     "borer": 78
+    },
+    "values_baseline": {
+     "zword": 88,
+     "borer": 77
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 75,
+     "borer": 62
+    },
+    "values_baseline": {
+     "zword": 75,
+     "borer": 66
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "functions structured AND passing replay"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 42,
+     "borer": 22
+    },
+    "values_baseline": {
+     "zword": 34,
+     "borer": 18
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-BootabilityBrain",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-BootabilityBrain",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-BootabilityBrain",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-BootabilityBrain",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-BootabilityBrain",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-BootabilityBrain",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "wall, whole sweep"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 4.660101589979604,
+     "borer": 16.19565780693665
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "CPU, process tree"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 4.312969,
+     "borer": 15.449501
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 31176,
+     "borer": 109568
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "retained disk (logical)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 9762670,
+     "borer": 13099055
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "functions discovered"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 3254,
+     "borer": 3252
+    },
+    "values_baseline": {
+     "zword": 3254,
+     "borer": 3252
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "throughput (functions/s)"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 698.2680392626895,
+     "borer": 200.79456103395555
+    }
+   },
+   {
+    "key": [
+     "1 sweep",
+     "macho-arm64-gofmt",
+     "share of functions finished without a partial/failed/panic flag"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": "borer",
+    "values_now": {
+     "zword": 0.9366933005531654,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 0.9618930547019053,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-gofmt",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.1536692421650514,
+     "borer": 0.3975040439981967
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-gofmt",
+     "CLI: CPU"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.039793,
+     "borer": 0.37285599999999997
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-gofmt",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 17060,
+     "borer": 60564
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-gofmt",
+     "MCP stdio, fresh server: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.18732650903984904,
+     "borer": 0.5540897409664467
+    }
+   },
+   {
+    "key": [
+     "2 first answer",
+     "macho-arm64-gofmt",
+     "best complete route: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.02688777807634324,
+     "borer": 0.3975040439981967
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-gofmt",
+     "CLI, fresh process: wall"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.004474286921322346,
+     "borer": 0.3061942179920152
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-gofmt",
+     "CLI: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 10284,
+     "borer": 66328
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-gofmt",
+     "live MCP server: wall per read"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 0.0005809669382870197,
+     "borer": 0.0010988920694217086
+    }
+   },
+   {
+    "key": [
+     "3 warm read",
+     "macho-arm64-gofmt",
+     "live MCP server: peak RSS"
+    ],
+    "status": "not measured: fast gate",
+    "timing": true,
+    "competitor_changed": true,
+    "winner_now": "not measured: fast gate",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": null,
+     "borer": null
+    },
+    "values_baseline": {
+     "zword": 23848,
+     "borer": 73880
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-gofmt",
+     "share with any output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-gofmt",
+     "share structured (control keyword, no goto, no raw fallback)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.85,
+     "borer": 0.745
+    },
+    "values_baseline": {
+     "zword": 0.85,
+     "borer": 0.745
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-gofmt",
+     "share goto-free and fallback-free"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.96,
+     "borer": 0.85
+    },
+    "values_baseline": {
+     "zword": 0.96,
+     "borer": 0.85
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-gofmt",
+     "lines per instruction (median)"
+    ],
+    "status": "REGRESSED",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 0.6545454545454545,
+     "borer": 0.6776859504132231
+    },
+    "values_baseline": {
+     "zword": 0.6538461538461539,
+     "borer": 0.6776859504132231
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-gofmt",
+     "share with named call targets (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 1.0
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 1.0
+    }
+   },
+   {
+    "key": [
+     "4 quality",
+     "macho-arm64-gofmt",
+     "share with call arguments (functions with calls)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 1.0,
+     "borer": 0.9826589595375722
+    },
+    "values_baseline": {
+     "zword": 1.0,
+     "borer": 0.9826589595375722
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "functions with output"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 100,
+     "borer": 100
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 100
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "functions structured (m4 definition)"
+    ],
+    "status": "improved",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 87,
+     "borer": 71
+    },
+    "values_baseline": {
+     "zword": 86,
+     "borer": 71
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "functions whose text compiles as C"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 100,
+     "borer": 96
+    },
+    "values_baseline": {
+     "zword": 100,
+     "borer": 96
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "functions whose text ran to the end on an input"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 73,
+     "borer": 73
+    },
+    "values_baseline": {
+     "zword": 73,
+     "borer": 73
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "functions passing replay (every input agrees)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 71,
+     "borer": 50
+    },
+    "values_baseline": {
+     "zword": 71,
+     "borer": 50
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "functions structured AND passing replay"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 60,
+     "borer": 35
+    },
+    "values_baseline": {
+     "zword": 60,
+     "borer": 35
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-gofmt",
+     "find_function_by_name in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-gofmt",
+     "find_by_string in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-gofmt",
+     "find_by_address in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-gofmt",
+     "decompile in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-gofmt",
+     "xrefs_to in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "6 agent task",
+     "macho-arm64-gofmt",
+     "callers in one call"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": true,
+     "borer": true
+    },
+    "values_baseline": {
+     "zword": true,
+     "borer": true
+    }
+   },
+   {
+    "key": [
+     "5 behaviour replay",
+     "aarch64-whole fixture",
+     "oracle vectors passed (share)"
+    ],
+    "status": "same",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "tie",
+    "winner_baseline": "tie",
+    "values_now": {
+     "zword": 0.875,
+     "borer": 0.875
+    },
+    "values_baseline": {
+     "zword": 0.875,
+     "borer": 0.875
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "all binaries",
+     "functions passing replay, all eight binaries"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 594,
+     "borer": 446
+    },
+    "values_baseline": {
+     "zword": 592,
+     "borer": 450
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "all binaries",
+     "functions structured AND passing replay, all eight binaries"
+    ],
+    "status": "competitor changed with zword's sample",
+    "timing": false,
+    "competitor_changed": true,
+    "winner_now": "zword",
+    "winner_baseline": "zword",
+    "values_now": {
+     "zword": 415,
+     "borer": 263
+    },
+    "values_baseline": {
+     "zword": 403,
+     "borer": 259
+    }
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-notepad.exe",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.79,
+     "borer": 0.64
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-ntdll.dll",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.57,
+     "borer": 0.4
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "pe-x64-shell32.dll",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "borer",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.58,
+     "borer": 0.68
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-tar",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.78,
+     "borer": 0.58
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-x64-python3.12",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.6,
+     "borer": 0.53
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "elf-a64-gofmt",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.69,
+     "borer": 0.51
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-BootabilityBrain",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.72,
+     "borer": 0.62
+    },
+    "values_baseline": null
+   },
+   {
+    "key": [
+     "5 native replay",
+     "macho-arm64-gofmt",
+     "share of the replay sample finished without a partial/failed/panic flag AND passing replay"
+    ],
+    "status": "new row",
+    "timing": false,
+    "competitor_changed": false,
+    "winner_now": "zword",
+    "winner_baseline": null,
+    "values_now": {
+     "zword": 0.68,
+     "borer": 0.5
+    },
+    "values_baseline": null
+   }
+  ],
+  "tally_now": {
+   "tie": 67,
+   "borer": 14,
+   "zword": 89,
+   "n/a": 1
+  },
+  "tally_baseline": {
+   "tie": 68,
+   "borer": 12,
+   "zword": 82,
+   "n/a": 1
+  },
+  "facts": {
+   "compared": 2086,
+   "equal": 1783,
+   "zword_changed": [
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/zword_candidates",
+     "baseline": 13957,
+     "now": 13905
+    },
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/zword_only",
+     "baseline": 606,
+     "now": 600
+    },
+    {
+     "fact": "m1/elf-a64-gofmt/zword/complete",
+     "baseline": 3036,
+     "now": 2936
+    },
+    {
+     "fact": "m1/elf-a64-gofmt/zword/partial",
+     "baseline": 145,
+     "now": 245
+    },
+    {
+     "fact": "m1/elf-x64-python3.12/zword/complete",
+     "baseline": 11051,
+     "now": 11452
+    },
+    {
+     "fact": "m1/elf-x64-python3.12/zword/partial",
+     "baseline": 1170,
+     "now": 769
+    },
+    {
+     "fact": "m1/elf-x64-tar/zword/complete",
+     "baseline": 930,
+     "now": 1005
+    },
+    {
+     "fact": "m1/elf-x64-tar/zword/partial",
+     "baseline": 104,
+     "now": 29
+    },
+    {
+     "fact": "m1/macho-arm64-BootabilityBrain/zword/complete",
+     "baseline": 13425,
+     "now": 13372
+    },
+    {
+     "fact": "m1/macho-arm64-BootabilityBrain/zword/functions_discovered",
+     "baseline": 13957,
+     "now": 13905
+    },
+    {
+     "fact": "m1/macho-arm64-BootabilityBrain/zword/partial",
+     "baseline": 532,
+     "now": 533
+    },
+    {
+     "fact": "m1/macho-arm64-gofmt/zword/complete",
+     "baseline": 3130,
+     "now": 3048
+    },
+    {
+     "fact": "m1/macho-arm64-gofmt/zword/partial",
+     "baseline": 124,
+     "now": 206
+    },
+    {
+     "fact": "m1/pe-x64-notepad.exe/zword/complete",
+     "baseline": 506,
+     "now": 433
+    },
+    {
+     "fact": "m1/pe-x64-notepad.exe/zword/partial",
+     "baseline": 17,
+     "now": 90
+    },
+    {
+     "fact": "m1/pe-x64-ntdll.dll/zword/complete",
+     "baseline": 5956,
+     "now": 5275
+    },
+    {
+     "fact": "m1/pe-x64-ntdll.dll/zword/partial",
+     "baseline": 396,
+     "now": 1077
+    },
+    {
+     "fact": "m1/pe-x64-shell32.dll/zword/complete",
+     "baseline": 33544,
+     "now": 23431
+    },
+    {
+     "fact": "m1/pe-x64-shell32.dll/zword/partial",
+     "baseline": 736,
+     "now": 10849
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_cli/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_cli_onecall/zword_full_pseudocode_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_cli_onecall/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_cli_onecall_entry/zword_full_pseudocode_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_cli_onecall_entry/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_mcp_durable/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_mcp_onecall/zword_full_pseudocode_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_mcp_onecall/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_mcp_preview/zword_full_pseudocode_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-a64-gofmt/zword_mcp_preview/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_cli/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_cli_onecall/zword_full_pseudocode_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_cli_onecall/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_cli_onecall_entry/zword_full_pseudocode_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_cli_onecall_entry/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_mcp_durable/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_mcp_onecall/zword_full_pseudocode_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_mcp_onecall/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_mcp_preview/zword_complete_answer",
+     "baseline": false,
+     "now": true
+    },
+    {
+     "fact": "m2/elf-x64-tar/zword_mcp_preview/zword_full_pseudocode_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_cli/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_cli_onecall/zword_full_pseudocode_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_cli_onecall/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_cli_onecall_entry/zword_full_pseudocode_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_cli_onecall_entry/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_mcp_durable/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_mcp_onecall/zword_full_pseudocode_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_mcp_onecall/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_mcp_preview/zword_complete_answer",
+     "baseline": false,
+     "now": true
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_mcp_preview/zword_full_pseudocode_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-BootabilityBrain/zword_mcp_preview/zword_lines",
+     "baseline": 24,
+     "now": 16
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_cli/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_cli_onecall/zword_full_pseudocode_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_cli_onecall/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_cli_onecall_entry/zword_full_pseudocode_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_cli_onecall_entry/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_mcp_durable/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_mcp_onecall/zword_full_pseudocode_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_mcp_onecall/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_mcp_preview/zword_full_pseudocode_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m2/macho-arm64-gofmt/zword_mcp_preview/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m3/elf-a64-gofmt/zword_cli/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m3/elf-a64-gofmt/zword_cli_onecall/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m3/elf-a64-gofmt/zword_mcp_live/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m3/elf-a64-gofmt/zword_mcp_onecall_live/zword_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m3/elf-x64-tar/zword_cli/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m3/elf-x64-tar/zword_cli_onecall/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m3/elf-x64-tar/zword_mcp_live/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m3/elf-x64-tar/zword_mcp_onecall_live/zword_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m3/macho-arm64-BootabilityBrain/zword_cli/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m3/macho-arm64-BootabilityBrain/zword_cli_onecall/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m3/macho-arm64-BootabilityBrain/zword_mcp_live/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m3/macho-arm64-BootabilityBrain/zword_mcp_onecall_live/zword_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m3/macho-arm64-gofmt/zword_cli/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m3/macho-arm64-gofmt/zword_cli_onecall/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m3/macho-arm64-gofmt/zword_mcp_live/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m3/macho-arm64-gofmt/zword_mcp_onecall_live/zword_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.6485607531263249,
+     "now": 0.647154206383966
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/branching/zword/median_lines_per_instruction",
+     "baseline": 0.6333333333333333,
+     "now": 0.63
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/branching/zword/statuses",
+     "baseline": "{\"complete\":172,\"partial\":7}",
+     "now": "{\"complete\":169,\"partial\":10}"
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/branching/zword/total_instructions",
+     "baseline": 20611,
+     "now": 20726
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/branching/zword/total_lines",
+     "baseline": 16080,
+     "now": 16118
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/zword/mean_lines_per_instruction",
+     "baseline": 0.6435686393757563,
+     "now": 0.6411986689302341
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/zword/median_lines_per_instruction",
+     "baseline": 0.6363636363636364,
+     "now": 0.6333333333333333
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/zword/statuses",
+     "baseline": "{\"complete\":190,\"partial\":10}",
+     "now": "{\"complete\":188,\"partial\":12}"
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/zword/total_instructions",
+     "baseline": 20892,
+     "now": 21007
+    },
+    {
+     "fact": "m4/elf-a64-gofmt/zword/total_lines",
+     "baseline": 16148,
+     "now": 16184
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.6346784390254514,
+     "now": 0.6349220150485867
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/branching/zword/statuses",
+     "baseline": "{\"complete\":131,\"partial\":12}",
+     "now": "{\"complete\":133,\"partial\":10}"
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/branching/zword/total_instructions",
+     "baseline": 16816,
+     "now": 16797
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/branching/zword/total_lines",
+     "baseline": 13254,
+     "now": 13252
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/mean_lines_per_instruction",
+     "baseline": 0.5992738317358249,
+     "now": 0.6076951150291482
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/median_lines_per_instruction",
+     "baseline": 0.55,
+     "now": 0.5555555555555556
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/share_structured",
+     "baseline": 0.68,
+     "now": 0.675
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/share_structured_ignoring_entry_jump",
+     "baseline": 0.68,
+     "now": 0.675
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/share_with_control_keywords",
+     "baseline": 0.75,
+     "now": 0.745
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/statuses",
+     "baseline": "{\"complete\":184,\"partial\":16}",
+     "now": "{\"complete\":187,\"partial\":13}"
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/total_instructions",
+     "baseline": 17434,
+     "now": 17382
+    },
+    {
+     "fact": "m4/elf-x64-python3.12/zword/total_lines",
+     "baseline": 13460,
+     "now": 13446
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.5906070502646801,
+     "now": 0.5777207070768968
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/median_lines_per_instruction",
+     "baseline": 0.5692307692307692,
+     "now": 0.5416666666666666
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/share_goto_free_ignoring_entry_jump",
+     "baseline": 0.7721518987341772,
+     "now": 0.8164556962025317
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/share_goto_free_no_fallback",
+     "baseline": 0.7721518987341772,
+     "now": 0.8164556962025317
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 0.8733333333333333,
+     "now": 0.88
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/share_structured",
+     "baseline": 0.759493670886076,
+     "now": 0.8037974683544303
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/share_structured_ignoring_entry_jump",
+     "baseline": 0.759493670886076,
+     "now": 0.8037974683544303
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/share_with_goto",
+     "baseline": 0.22784810126582278,
+     "now": 0.18354430379746836
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/statuses",
+     "baseline": "{\"complete\":126,\"partial\":32}",
+     "now": "{\"complete\":147,\"partial\":11}"
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/total_instructions",
+     "baseline": 25760,
+     "now": 21883
+    },
+    {
+     "fact": "m4/elf-x64-tar/branching/zword/total_lines",
+     "baseline": 19363,
+     "now": 16630
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/mean_lines_per_instruction",
+     "baseline": 0.7998432730462791,
+     "now": 0.7894316112081075
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/median_lines_per_instruction",
+     "baseline": 0.5842696629213483,
+     "now": 0.5714285714285714
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_goto_free_ignoring_entry_jump",
+     "baseline": 0.82,
+     "now": 0.855
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_goto_free_no_fallback",
+     "baseline": 0.82,
+     "now": 0.855
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 0.8586956521739131,
+     "now": 0.8532608695652174
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_named_call_targets_of_sample",
+     "baseline": 0.79,
+     "now": 0.785
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_structured",
+     "baseline": 0.62,
+     "now": 0.645
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_structured_ignoring_entry_jump",
+     "baseline": 0.62,
+     "now": 0.645
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_with_control_keywords",
+     "baseline": 0.8,
+     "now": 0.79
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/share_with_goto",
+     "baseline": 0.18,
+     "now": 0.145
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/statuses",
+     "baseline": "{\"complete\":167,\"partial\":33}",
+     "now": "{\"complete\":189,\"partial\":11}"
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/total_instructions",
+     "baseline": 26119,
+     "now": 22131
+    },
+    {
+     "fact": "m4/elf-x64-tar/zword/total_lines",
+     "baseline": 19584,
+     "now": 16789
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/functions_with_calls",
+     "baseline": 100,
+     "now": 99
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/functions_with_calls_rule1",
+     "baseline": 100,
+     "now": 97
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.4617598482515712,
+     "now": 0.5007613102204224
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/median_lines_per_instruction",
+     "baseline": 0.43243243243243246,
+     "now": 0.46875
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/sampled",
+     "baseline": 110,
+     "now": 106
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_call_arguments_of_sample",
+     "baseline": 0.9090909090909091,
+     "now": 0.9339622641509434
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_goto_free_ignoring_entry_jump",
+     "baseline": 0.9727272727272728,
+     "now": 0.9716981132075472
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_goto_free_no_fallback",
+     "baseline": 0.9727272727272728,
+     "now": 0.9716981132075472
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 1.0,
+     "now": 0.9797979797979798
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 1.0,
+     "now": 0.9896907216494846
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_named_call_targets_of_sample",
+     "baseline": 0.9090909090909091,
+     "now": 0.9150943396226415
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_structured",
+     "baseline": 0.8090909090909091,
+     "now": 0.7830188679245284
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_structured_ignoring_entry_jump",
+     "baseline": 0.8090909090909091,
+     "now": 0.7830188679245284
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_with_control_keywords",
+     "baseline": 0.8363636363636363,
+     "now": 0.8113207547169812
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/share_with_goto",
+     "baseline": 0.02727272727272727,
+     "now": 0.02830188679245283
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/statuses",
+     "baseline": "{\"complete\":105,\"partial\":5}",
+     "now": "{\"complete\":98,\"partial\":8}"
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/total_instructions",
+     "baseline": 8142,
+     "now": 9243
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/zword/total_lines",
+     "baseline": 4310,
+     "now": 4935
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/functions_with_calls",
+     "baseline": 162,
+     "now": 166
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/functions_with_calls_rule1",
+     "baseline": 161,
+     "now": 163
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/mean_lines_per_instruction",
+     "baseline": 0.39234775694712726,
+     "now": 0.41520763363636914
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_call_arguments_among_functions_with_calls",
+     "baseline": 1.0,
+     "now": 0.9819277108433735
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_call_arguments_among_functions_with_calls_rule1",
+     "baseline": 1.0,
+     "now": 0.9815950920245399
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_call_arguments_of_sample",
+     "baseline": 0.81,
+     "now": 0.815
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 1.0,
+     "now": 0.9819277108433735
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 1.0,
+     "now": 0.9877300613496932
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_named_call_targets_of_sample",
+     "baseline": 0.81,
+     "now": 0.815
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_structured",
+     "baseline": 0.47,
+     "now": 0.455
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_structured_ignoring_entry_jump",
+     "baseline": 0.47,
+     "now": 0.455
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/share_with_control_keywords",
+     "baseline": 0.485,
+     "now": 0.47
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/statuses",
+     "baseline": "{\"complete\":195,\"partial\":5}",
+     "now": "{\"complete\":191,\"partial\":9}"
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/total_instructions",
+     "baseline": 12975,
+     "now": 13039
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/zword/total_lines",
+     "baseline": 4539,
+     "now": 5250
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.6803503373877743,
+     "now": 0.6824481440494814
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/branching/zword/median_lines_per_instruction",
+     "baseline": 0.6470588235294118,
+     "now": 0.65
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/branching/zword/statuses",
+     "baseline": "{\"complete\":168,\"partial\":8}",
+     "now": "{\"complete\":169,\"partial\":7}"
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/branching/zword/total_instructions",
+     "baseline": 16163,
+     "now": 16292
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/branching/zword/total_lines",
+     "baseline": 12136,
+     "now": 12246
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/zword/mean_lines_per_instruction",
+     "baseline": 0.6801296495649527,
+     "now": 0.6797534972050328
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/zword/median_lines_per_instruction",
+     "baseline": 0.6538461538461539,
+     "now": 0.6545454545454545
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/zword/statuses",
+     "baseline": "{\"complete\":191,\"partial\":9}",
+     "now": "{\"complete\":192,\"partial\":8}"
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/zword/total_instructions",
+     "baseline": 16437,
+     "now": 16566
+    },
+    {
+     "fact": "m4/macho-arm64-gofmt/zword/total_lines",
+     "baseline": 12273,
+     "now": 12379
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.47937202091303677,
+     "now": 0.4787325329943381
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/branching/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 0.7669172932330827,
+     "now": 0.8045112781954887
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/branching/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 0.832,
+     "now": 0.872
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/branching/zword/share_named_call_targets_of_sample",
+     "baseline": 0.7391304347826086,
+     "now": 0.7753623188405797
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/branching/zword/total_instructions",
+     "baseline": 10854,
+     "now": 10863
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/zword/mean_lines_per_instruction",
+     "baseline": 0.560883162011364,
+     "now": 0.5604419153474619
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 0.6483516483516484,
+     "now": 0.7637362637362637
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 0.7011494252873564,
+     "now": 0.8218390804597702
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/zword/share_named_call_targets_of_sample",
+     "baseline": 0.59,
+     "now": 0.695
+    },
+    {
+     "fact": "m4/pe-x64-notepad.exe/zword/total_instructions",
+     "baseline": 11332,
+     "now": 11341
+    },
+    {
+     "fact": "m4/pe-x64-ntdll.dll/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.6333883283960665,
+     "now": 0.6317134769213947
+    },
+    {
+     "fact": "m4/pe-x64-ntdll.dll/branching/zword/statuses",
+     "baseline": "{\"complete\":147,\"partial\":11}",
+     "now": "{\"complete\":141,\"partial\":17}"
+    },
+    {
+     "fact": "m4/pe-x64-ntdll.dll/branching/zword/total_instructions",
+     "baseline": 12127,
+     "now": 12177
+    },
+    {
+     "fact": "m4/pe-x64-ntdll.dll/zword/mean_lines_per_instruction",
+     "baseline": 0.6792336064509038,
+     "now": 0.677910473785913
+    },
+    {
+     "fact": "m4/pe-x64-ntdll.dll/zword/statuses",
+     "baseline": "{\"complete\":188,\"partial\":12}",
+     "now": "{\"complete\":182,\"partial\":18}"
+    },
+    {
+     "fact": "m4/pe-x64-ntdll.dll/zword/total_instructions",
+     "baseline": 12471,
+     "now": 12521
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/branching/zword/mean_lines_per_instruction",
+     "baseline": 0.4433540821761567,
+     "now": 0.4432700767998126
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/branching/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 0.5483870967741935,
+     "now": 0.6290322580645161
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/branching/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 0.6611570247933884,
+     "now": 0.7355371900826446
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/branching/zword/share_named_call_targets_of_sample",
+     "baseline": 0.53125,
+     "now": 0.609375
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/branching/zword/statuses",
+     "baseline": "{\"complete\":128}",
+     "now": "{\"complete\":126,\"partial\":2}"
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/branching/zword/total_instructions",
+     "baseline": 8697,
+     "now": 8698
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/mean_lines_per_instruction",
+     "baseline": 0.5641444069798939,
+     "now": 0.5650906435390337
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/median_lines_per_instruction",
+     "baseline": 0.46938775510204084,
+     "now": 0.47058823529411764
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/share_named_call_targets_among_functions_with_calls",
+     "baseline": 0.46596858638743455,
+     "now": 0.5706806282722513
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 0.5483870967741935,
+     "now": 0.6505376344086021
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/share_named_call_targets_of_sample",
+     "baseline": 0.445,
+     "now": 0.545
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/statuses",
+     "baseline": "{\"complete\":198,\"partial\":2}",
+     "now": "{\"complete\":196,\"partial\":4}"
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/total_instructions",
+     "baseline": 9130,
+     "now": 9131
+    },
+    {
+     "fact": "m4/pe-x64-shell32.dll/zword/total_lines",
+     "baseline": 4590,
+     "now": 4591
+    },
+    {
+     "fact": "m5/20261119/elf-x64-python3.12/zword/structured",
+     "baseline": 57,
+     "now": 58
+    },
+    {
+     "fact": "m5/20261119/elf-x64-tar/zword/failures",
+     "baseline": "{\"not_replayable\":20,\"stopped\":3}",
+     "now": "{\"not_replayable\":20,\"stopped\":2}"
+    },
+    {
+     "fact": "m5/20261119/elf-x64-tar/zword/passed",
+     "baseline": 77,
+     "now": 78
+    },
+    {
+     "fact": "m5/20261119/elf-x64-tar/zword/passed_functions_sha256",
+     "baseline": "fdfe522daa25f909ec47ad7fb6e98bd4e03bfcb12387c5dbd3770af610a2cbbd",
+     "now": "ec7275a77110411a245bd7b6783abc83eeb3c06100d7836d32a16c307f9dd64e"
+    },
+    {
+     "fact": "m5/20261119/elf-x64-tar/zword/ran",
+     "baseline": 77,
+     "now": 78
+    },
+    {
+     "fact": "m5/20261119/elf-x64-tar/zword/structured",
+     "baseline": 66,
+     "now": 69
+    },
+    {
+     "fact": "m5/20261119/elf-x64-tar/zword/structured_and_passed",
+     "baseline": 52,
+     "now": 55
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/zword/failures",
+     "baseline": "{\"mismatch_args\":1,\"mismatch_calls\":10,\"mismatch_memory\":1,\"not_replayable\":12,\"stopped\":1}",
+     "now": "{\"mismatch_args\":1,\"mismatch_calls\":8,\"mismatch_memory\":1,\"not_replayable\":8,\"stopped\":7}"
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/zword/passed_functions_sha256",
+     "baseline": "d03c4a85ab8675599cd1bc0ab1f64ffa4535bf5d0723c0bee2b4497511d06737",
+     "now": "266b31bc0f59a4c39d4b21201c304ff1c0b1f42a95a5ee02f615569955c33761"
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/zword/ran",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/zword/structured",
+     "baseline": 48,
+     "now": 55
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/zword/structured_and_passed",
+     "baseline": 34,
+     "now": 42
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-gofmt/zword/structured",
+     "baseline": 86,
+     "now": 87
+    },
+    {
+     "fact": "m5/20261119/pe-x64-notepad.exe/zword/failures",
+     "baseline": "{\"mismatch_calls\":1,\"not_replayable\":12,\"stopped\":2}",
+     "now": "{\"mismatch_calls\":1,\"not_replayable\":12,\"stopped\":1}"
+    },
+    {
+     "fact": "m5/20261119/pe-x64-notepad.exe/zword/passed",
+     "baseline": 85,
+     "now": 86
+    },
+    {
+     "fact": "m5/20261119/pe-x64-notepad.exe/zword/passed_functions_sha256",
+     "baseline": "7d965792114c23e1e84d9d6ebaa0508868ef0ccec95aa59557d85a4a23811431",
+     "now": "1f0be3ea3468936118ae187bc219374573cb6ae78f345d541d642587a38a6335"
+    },
+    {
+     "fact": "m5/20261119/pe-x64-notepad.exe/zword/ran",
+     "baseline": 86,
+     "now": 87
+    },
+    {
+     "fact": "m5/20261119/pe-x64-notepad.exe/zword/structured_and_passed",
+     "baseline": 54,
+     "now": 55
+    },
+    {
+     "fact": "m5/20261120/elf-x64-python3.12/zword/failures",
+     "baseline": "{\"crash\":1,\"mismatch_calls\":1,\"not_replayable\":45,\"stopped\":2}",
+     "now": "{\"mismatch_calls\":1,\"not_replayable\":45,\"stopped\":2}"
+    },
+    {
+     "fact": "m5/20261120/elf-x64-python3.12/zword/passed",
+     "baseline": 51,
+     "now": 52
+    },
+    {
+     "fact": "m5/20261120/elf-x64-python3.12/zword/passed_functions_sha256",
+     "baseline": "eba3b96c2d854eada8bc940da653c9442fee4a515afb3b801bb43350cabc025d",
+     "now": "5809c0bd6da80dc6622da948f6d1dbd2f9813ce6f541d638b12675bb78e0b5a1"
+    },
+    {
+     "fact": "m5/20261120/elf-x64-python3.12/zword/ran",
+     "baseline": 53,
+     "now": 54
+    },
+    {
+     "fact": "m5/20261120/elf-x64-python3.12/zword/structured_and_passed",
+     "baseline": 38,
+     "now": 39
+    },
+    {
+     "fact": "m5/20261120/elf-x64-tar/zword/failures",
+     "baseline": "{\"mismatch_outcome\":1,\"not_replayable\":13,\"stopped\":4}",
+     "now": "{\"mismatch_outcome\":1,\"not_replayable\":13,\"stopped\":3}"
+    },
+    {
+     "fact": "m5/20261120/elf-x64-tar/zword/passed",
+     "baseline": 82,
+     "now": 83
+    },
+    {
+     "fact": "m5/20261120/elf-x64-tar/zword/passed_functions_sha256",
+     "baseline": "b0ee3969a5639494eb302e170ee54bec9024f9ee3d7db98cea7e2c5c0f83a0dd",
+     "now": "39a53a1389fc1cef5eeaf9922d00339dc0c2010ce9742fc82faa01c48dec6eb0"
+    },
+    {
+     "fact": "m5/20261120/elf-x64-tar/zword/ran",
+     "baseline": 83,
+     "now": 84
+    },
+    {
+     "fact": "m5/20261120/elf-x64-tar/zword/structured",
+     "baseline": 69,
+     "now": 73
+    },
+    {
+     "fact": "m5/20261120/elf-x64-tar/zword/structured_and_passed",
+     "baseline": 57,
+     "now": 61
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/zword/failures",
+     "baseline": "{\"mismatch_args\":2,\"mismatch_calls\":13,\"not_replayable\":9,\"stopped\":2}",
+     "now": "{\"mismatch_args\":2,\"mismatch_calls\":11,\"mismatch_memory\":1,\"not_replayable\":10,\"stopped\":3}"
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/zword/passed",
+     "baseline": 74,
+     "now": 73
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/zword/passed_functions_sha256",
+     "baseline": "c33286aec663645f3544a5168dfe8a418276c67a03ec48c0e86522548fb4c540",
+     "now": "7292ca129e5df51c472146fd424a6676ac6bfd427c8524a10448bfd5dcbfce32"
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/zword/ran",
+     "baseline": 90,
+     "now": 88
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/zword/structured",
+     "baseline": 43,
+     "now": 54
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/zword/structured_and_passed",
+     "baseline": 27,
+     "now": 34
+    },
+    {
+     "fact": "m5/20261120/pe-x64-shell32.dll/zword/ran",
+     "baseline": 91,
+     "now": 92
+    },
+    {
+     "fact": "m6/elf-a64-gofmt/decompile/zword_baseline_route/full_pseudocode_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m6/elf-a64-gofmt/decompile/zword_baseline_route/preview_lines",
+     "baseline": 23,
+     "now": 22
+    },
+    {
+     "fact": "m6/elf-x64-tar/decompile/zword_baseline_route/full_pseudocode_lines",
+     "baseline": 68,
+     "now": 67
+    },
+    {
+     "fact": "m6/elf-x64-tar/decompile/zword_baseline_route/one_call",
+     "baseline": false,
+     "now": true
+    },
+    {
+     "fact": "m6/elf-x64-tar/decompile/zword_baseline_route/one_call_truncated",
+     "baseline": true,
+     "now": false
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/callers/zword_baseline_route/one_call_with_prebuilt_index",
+     "baseline": true,
+     "now": false
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/decompile/zword_baseline_route/full_pseudocode_lines",
+     "baseline": 25,
+     "now": 16
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/decompile/zword_baseline_route/one_call",
+     "baseline": false,
+     "now": true
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/decompile/zword_baseline_route/one_call_truncated",
+     "baseline": true,
+     "now": false
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/decompile/zword_baseline_route/preview_lines",
+     "baseline": 24,
+     "now": 16
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/xrefs_to/zword_baseline_route/one_call_with_prebuilt_index",
+     "baseline": true,
+     "now": false
+    },
+    {
+     "fact": "m6/macho-arm64-gofmt/decompile/zword_baseline_route/full_pseudocode_lines",
+     "baseline": 88,
+     "now": 87
+    },
+    {
+     "fact": "m6/macho-arm64-gofmt/decompile/zword_baseline_route/preview_lines",
+     "baseline": 88,
+     "now": 87
+    }
+   ],
+   "zword_regressed": [
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/callers/zword_baseline_route/one_call_with_prebuilt_index",
+     "baseline": true,
+     "now": false
+    },
+    {
+     "fact": "m6/macho-arm64-BootabilityBrain/xrefs_to/zword_baseline_route/one_call_with_prebuilt_index",
+     "baseline": true,
+     "now": false
+    }
+   ],
+   "competitor_changed": [],
+   "competitor_changed_with_inputs": [
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/borer_only",
+     "baseline": 1,
+     "now": 47
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/functions_with_calls",
+     "baseline": 153,
+     "now": 154
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/functions_with_calls_rule1",
+     "baseline": 152,
+     "now": 155
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/mean_lines_per_instruction",
+     "baseline": 0.5417302923248893,
+     "now": 0.574096795733412
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/median_lines_per_instruction",
+     "baseline": 0.484375,
+     "now": 0.5321100917431193
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_call_arguments_among_functions_with_calls",
+     "baseline": 0.8758169934640523,
+     "now": 0.9090909090909091
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_call_arguments_among_functions_with_calls_rule1",
+     "baseline": 0.9342105263157895,
+     "now": 0.9225806451612903
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_call_arguments_of_sample",
+     "baseline": 0.67,
+     "now": 0.7
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_goto_free_no_fallback",
+     "baseline": 0.785,
+     "now": 0.78
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_named_call_targets_among_functions_with_calls",
+     "baseline": 1.0,
+     "now": 0.9935064935064936
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 1.0,
+     "now": 0.9935483870967742
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_structured",
+     "baseline": 0.355,
+     "now": 0.345
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_with_control_keywords",
+     "baseline": 0.525,
+     "now": 0.51
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_with_goto",
+     "baseline": 0.13,
+     "now": 0.115
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/share_with_raw_fallback",
+     "baseline": 0.105,
+     "now": 0.115
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/total_instructions",
+     "baseline": 8359,
+     "now": 9526
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/borer/total_lines",
+     "baseline": 4602,
+     "now": 5273
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/functions_with_calls",
+     "baseline": 100,
+     "now": 98
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/functions_with_calls_rule1",
+     "baseline": 100,
+     "now": 99
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/mean_lines_per_instruction",
+     "baseline": 0.5611618146701879,
+     "now": 0.5923726074452771
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/median_lines_per_instruction",
+     "baseline": 0.5588235294117647,
+     "now": 0.5652173913043478
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/sampled",
+     "baseline": 110,
+     "now": 106
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_call_arguments_among_functions_with_calls",
+     "baseline": 0.95,
+     "now": 0.9795918367346939
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_call_arguments_among_functions_with_calls_rule1",
+     "baseline": 0.97,
+     "now": 0.9797979797979798
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_call_arguments_of_sample",
+     "baseline": 0.8636363636363636,
+     "now": 0.9056603773584906
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_goto_free_no_fallback",
+     "baseline": 0.7,
+     "now": 0.7169811320754716
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_named_call_targets_among_functions_with_calls",
+     "baseline": 1.0,
+     "now": 0.9897959183673469
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_named_call_targets_among_functions_with_calls_rule1",
+     "baseline": 1.0,
+     "now": 0.98989898989899
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_named_call_targets_of_sample",
+     "baseline": 0.9090909090909091,
+     "now": 0.9150943396226415
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_structured",
+     "baseline": 0.6,
+     "now": 0.6037735849056604
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_with_control_keywords",
+     "baseline": 0.9,
+     "now": 0.8867924528301887
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_with_goto",
+     "baseline": 0.15454545454545454,
+     "now": 0.11320754716981132
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/share_with_raw_fallback",
+     "baseline": 0.18181818181818182,
+     "now": 0.18867924528301888
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/total_instructions",
+     "baseline": 7732,
+     "now": 8848
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/borer/total_lines",
+     "baseline": 4366,
+     "now": 4961
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/compiled",
+     "baseline": 92,
+     "now": 90
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/failures",
+     "baseline": "{\"call_limit\":1,\"compile_error\":8,\"mismatch_args\":10,\"not_replayable\":12,\"stopped\":3}",
+     "now": "{\"compile_error\":10,\"mismatch_args\":11,\"mismatch_calls\":1,\"mismatch_memory\":1,\"mismatch_return\":2,\"not_replayable\":6,\"stopped\":7}"
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/passed",
+     "baseline": 66,
+     "now": 62
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/passed_functions_sha256",
+     "baseline": "bcd7266f19c01fa37892a6d928bb922ddedc8288fb012383838636c37047cb58",
+     "now": "f8a81499ccc1c44ced138884ef7389ca377c4779553fe7703cb1a29b7a4c9f44"
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/ran",
+     "baseline": 77,
+     "now": 78
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/structured",
+     "baseline": 34,
+     "now": 36
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/borer/structured_and_passed",
+     "baseline": 18,
+     "now": 22
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/compiled",
+     "baseline": 85,
+     "now": 80
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/failures",
+     "baseline": "{\"compile_error\":15,\"crash\":1,\"mismatch_args\":9,\"mismatch_calls\":2,\"mismatch_return\":2,\"not_replayable\":8,\"stopped\":4}",
+     "now": "{\"compile_error\":20,\"crash\":1,\"mismatch_args\":8,\"mismatch_calls\":2,\"mismatch_return\":1,\"not_replayable\":7,\"stopped\":5}"
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/passed",
+     "baseline": 59,
+     "now": 56
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/passed_functions_sha256",
+     "baseline": "bd487269c69b63ed5b29c9661dc889fe06ea9b7bda9aa869c66fb5c06215a338",
+     "now": "3926f9894bf6b394534cf43b78cceb411a03c966ae274d559309a8329ece053e"
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/ran",
+     "baseline": 72,
+     "now": 67
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/structured",
+     "baseline": 30,
+     "now": 38
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/borer/structured_and_passed",
+     "baseline": 14,
+     "now": 22
+    }
+   ],
+   "other_changed": [
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/common_entries",
+     "baseline": 13351,
+     "now": 13305
+    },
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/named_function",
+     "baseline": "{\"address\":\"0x194ae4\",\"name\":\"UARPProtocolVersionResponseAdjustByProtocolVersion\",\"src\":\"sym\"}",
+     "now": "{\"address\":\"0x19587c\",\"name\":\"uarpPlatformEndpointAssetFullyStaged\",\"src\":\"sym\"}"
+    },
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/sample_sha256",
+     "baseline": "656dd2dad15904a9bac47e8acc57732595a3d4498fbb8d671d57c8b9e516f1de",
+     "now": "08b11ef3dcc134d63832263f467c5acf7d0bac9a2d06c7b5383a065ceb1b9a33"
+    },
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/string",
+     "baseline": "{\"function\":\"0x27cf34\",\"text\":\"AMAuthInstallBasebandLocalSign\"}",
+     "now": "{\"function\":\"0x27f2cc\",\"text\":\"DERDecoderInitialize\"}"
+    },
+    {
+     "fact": "inventory/macho-arm64-BootabilityBrain/target",
+     "baseline": "0x29b910",
+     "now": "0x1d383c"
+    },
+    {
+     "fact": "m4/macho-arm64-BootabilityBrain/branching/size",
+     "baseline": 110,
+     "now": 106
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/replayable",
+     "baseline": 88,
+     "now": 92
+    },
+    {
+     "fact": "m5/20261119/macho-arm64-BootabilityBrain/sample_sha256",
+     "baseline": "cd618ac62a4ee65086fe4efda41f77ae8bf7bd59887d03e34a220ff315f13cbe",
+     "now": "ac453a506a0184283e7253b84ae464dd9cb48b2fac66f28c1a4f416cd2f24236"
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/replayable",
+     "baseline": 91,
+     "now": 90
+    },
+    {
+     "fact": "m5/20261120/macho-arm64-BootabilityBrain/sample_sha256",
+     "baseline": "bd99d4a9a50756b4aab45e641e2e9935d0ea6660ef6843b7a8cfe71b96c4cb6e",
+     "now": "e9083160fe4181780b401ab31cb5daee4f8cdf92f11e6b6e09564f38afcaba9d"
+    }
+   ],
+   "missing_now": [],
+   "new_now": [],
+   "not_run": 0
+  }
+ },
+ "inputs_changed": [
+  "macho-arm64-BootabilityBrain"
+ ],
+ "competitor_sources": {
+  "inventory.functions": {
+   "stored by run fast gate int7-fast-daab129 2026-11-22T00:07:52+0700": {
+    "reused": 8,
+    "first_stored": "2026-11-22T00:08:34+0700",
+    "last_stored": "2026-11-22T00:12:15+0700"
+   }
+  },
+  "inventory.pick_string": {
+   "stored by run fast gate int7-fast-daab129 2026-11-22T00:07:52+0700": {
+    "reused": 7,
+    "first_stored": "2026-11-22T00:08:34+0700",
+    "last_stored": "2026-11-22T00:12:15+0700"
+   },
+   "stored by run fast gate base-fast-e2ba425 2026-11-24T17:38:43+0700": {
+    "reused": 1,
+    "first_stored": "2026-11-24T17:39:53+0700",
+    "last_stored": "2026-11-24T17:39:53+0700"
+   }
+  },
+  "m1_sweep.borer_index": {
+   "seeded from a finished gate run: /root/zword-bench/fastgate-src/5693027/benchmarks/results/borer-compare-batch6": {
+    "reused": 8,
+    "first_stored": "2026-11-21T16:52:18+0700",
+    "last_stored": "2026-11-21T16:52:23+0700"
+   }
+  },
+  "m4_quality.decompile": {
+   "stored by run fast gate int7-fast-daab129 2026-11-22T00:07:52+0700": {
+    "reused": 1400,
+    "first_stored": "2026-11-22T00:15:26+0700",
+    "last_stored": "2026-11-22T00:17:33+0700"
+   },
+   "stored by run fast gate base-fast-e2ba425 2026-11-24T17:38:43+0700": {
+    "reused": 200,
+    "first_stored": "2026-11-24T17:41:24+0700",
+    "last_stored": "2026-11-24T17:41:28+0700"
+   }
+  },
+  "m5_fixture.capture": {
+   "seeded from a finished gate run: /root/zword-bench/fastgate-src/5693027/benchmarks/results/borer-compare-batch6": {
+    "reused": 1,
+    "first_stored": "2026-11-21T16:52:23+0700",
+    "last_stored": "2026-11-21T16:52:23+0700"
+   }
+  },
+  "m5_native.decompile": {
+   "stored by run fast gate int7-fast-daab129 2026-11-22T00:07:52+0700": {
+    "reused": 1400,
+    "first_stored": "2026-11-22T00:09:04+0700",
+    "last_stored": "2026-11-22T00:15:19+0700"
+   },
+   "stored by run fast gate base-fast-e2ba425 2026-11-24T17:38:43+0700": {
+    "reused": 200,
+    "first_stored": "2026-11-24T17:40:48+0700",
+    "last_stored": "2026-11-24T17:40:50+0700"
+   }
+  },
+  "m5_native.replay": {
+   "stored by run fast gate b9-macho-fast-fb50fac 2026-11-24T19:09:17+0700": {
+    "reused": 1600,
+    "first_stored": "2026-11-24T19:09:31+0700",
+    "last_stored": "2026-11-24T19:11:34+0700"
+   }
+  },
+  "m6_agent.cli": {
+   "stored by run fast gate fast-review-r1 2026-11-21T16:52:52+0700": {
+    "reused": 123,
+    "first_stored": "2026-11-21T16:56:20+0700",
+    "last_stored": "2026-11-21T16:58:28+0700"
+   },
+   "stored by run fast gate base-fast-e2ba425 2026-11-24T17:38:43+0700": {
+    "reused": 18,
+    "first_stored": "2026-11-24T17:41:15+0700",
+    "last_stored": "2026-11-24T17:41:24+0700"
+   }
+  },
+  "m6_agent.mcp": {
+   "stored by run fast gate int7-fast-daab129 2026-11-22T00:07:52+0700": {
+    "reused": 82,
+    "first_stored": "2026-11-22T00:14:30+0700",
+    "last_stored": "2026-11-22T00:16:27+0700"
+   },
+   "stored by run fast gate base-fast-e2ba425 2026-11-24T17:38:43+0700": {
+    "reused": 12,
+    "first_stored": "2026-11-24T17:41:16+0700",
+    "last_stored": "2026-11-24T17:41:24+0700"
+   }
+  }
+ },
+ "timing_dependent_by_design": [
+  "metric 1: a sweep that exhausts SWEEP_BUDGET_S (900 s) stops with budget_exhausted; its counts depend on speed",
+  "metric 5: a replay run (original or text) that exceeds the 30 s per-run limit is a timeout",
+  "metric 6: zword's one-call answers run with --budget-ms 600000; a reply saying it is still preparing would be timing-dependent (the default-budget run, which tests exactly that, is left out of the fast gate)",
+  "Ghidra: decompile timeouts (30 s per function), in its whole-binary run and in its exported texts; cached as Ghidra recorded them (the fast gate never runs Ghidra), marked timing-dependent, each reused one listed below",
+  "competitor replay results whose run hit the 30 s limit are never stored: they are replayed again in every run"
+ ],
+ "timing_dependent_events": [
+  "m5-native/elf-a64-gofmt 0x490d0: original run timed out on 2 input(s)",
+  "m5-native/elf-x64-tar 0x340f0: original run timed out on 1 input(s)",
+  "m5-native/elf-x64-tar 0x38450: original run timed out on 1 input(s)",
+  "m5-native/elf-x64-tar 0x4cbe0: original run timed out on 1 input(s)",
+  "m5-native/macho-arm64-BootabilityBrain 0x1d3f60: original run timed out on 1 input(s)",
+  "m5-native/macho-arm64-BootabilityBrain 0x18d140: original run timed out on 1 input(s)",
+  "m5-native/macho-arm64-gofmt 0x100052a80: original run timed out on 3 input(s)",
+  "m5-native/pe-x64-notepad.exe 0x140001a14: original run timed out on 2 input(s)",
+  "m5-native-seed20261120/elf-x64-tar 0x47da0: original run timed out on 1 input(s)",
+  "m5-native-seed20261120/elf-x64-tar 0x48ae0: original run timed out on 1 input(s)",
+  "m5-native-seed20261120/elf-x64-tar 0x3d0c0: original run timed out on 1 input(s)",
+  "m5-native-seed20261120/macho-arm64-gofmt 0x10005e6c0: original run timed out on 2 input(s)",
+  "m5-native-seed20261120/pe-x64-ntdll.dll 0x18008f30c: original run timed out on 1 input(s)"
+ ],
+ "ghidra": {
+  "skipped": "FAST_GHIDRA=0: the Ghidra comparison was not run; no Ghidra row was compared"
+ },
+ "speed": {
+  "baseline": "/root/zword-bench/int8-43a847d/benchmarks/replay/fast-gate/speed-baseline.json",
+  "baseline_commit": "c780dec",
+  "rows": [
+   {
+    "binary": "elf-a64-gofmt",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 35770280840,
+    "baseline_peak_rss_kib": 31620,
+    "instructions": 35728293246,
+    "peak_rss_kib": 31684,
+    "delta_pct": -0.117,
+    "rss_delta_pct": 0.2,
+    "steps_delta_pct": {
+     "import": 0.009,
+     "prepare": -0.376,
+     "run": -0.114
+    },
+    "status": "same"
+   },
+   {
+    "binary": "elf-x64-python3.12",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 143078709041,
+    "baseline_peak_rss_kib": 43532,
+    "instructions": 142925729997,
+    "peak_rss_kib": 44160,
+    "delta_pct": -0.107,
+    "rss_delta_pct": 1.44,
+    "steps_delta_pct": {
+     "import": -0.024,
+     "prepare": -0.287,
+     "run": -0.105
+    },
+    "status": "same"
+   },
+   {
+    "binary": "elf-x64-tar",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 12174352411,
+    "baseline_peak_rss_kib": 29996,
+    "instructions": 12153703987,
+    "peak_rss_kib": 30768,
+    "delta_pct": -0.17,
+    "rss_delta_pct": 2.57,
+    "steps_delta_pct": {
+     "import": -0.225,
+     "prepare": -0.452,
+     "run": -0.167
+    },
+    "status": "same"
+   },
+   {
+    "binary": "macho-arm64-BootabilityBrain",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 91381304141,
+    "baseline_peak_rss_kib": 48932,
+    "instructions": 91348978229,
+    "peak_rss_kib": 48872,
+    "delta_pct": -0.035,
+    "rss_delta_pct": -0.12,
+    "steps_delta_pct": {
+     "import": 0.043,
+     "prepare": -0.225,
+     "run": -0.033
+    },
+    "status": "same"
+   },
+   {
+    "binary": "macho-arm64-gofmt",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 35121726477,
+    "baseline_peak_rss_kib": 33056,
+    "instructions": 35080314745,
+    "peak_rss_kib": 32900,
+    "delta_pct": -0.118,
+    "rss_delta_pct": -0.47,
+    "steps_delta_pct": {
+     "import": 0.164,
+     "prepare": -0.373,
+     "run": -0.114
+    },
+    "status": "same"
+   },
+   {
+    "binary": "pe-x64-notepad.exe",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 4398063313,
+    "baseline_peak_rss_kib": 39460,
+    "instructions": 4391895142,
+    "peak_rss_kib": 51196,
+    "delta_pct": -0.14,
+    "rss_delta_pct": 29.74,
+    "steps_delta_pct": {
+     "import": 0.287,
+     "prepare": -0.127,
+     "run": -0.141
+    },
+    "status": "REGRESSED",
+    "why": "peak RSS +29.7% > 10.0%"
+   },
+   {
+    "binary": "pe-x64-ntdll.dll",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 66345164076,
+    "baseline_peak_rss_kib": 43812,
+    "instructions": 66302178093,
+    "peak_rss_kib": 48264,
+    "delta_pct": -0.065,
+    "rss_delta_pct": 10.16,
+    "steps_delta_pct": {
+     "import": 0.161,
+     "prepare": -0.14,
+     "run": -0.064
+    },
+    "status": "REGRESSED",
+    "why": "peak RSS +10.2% > 10.0%"
+   },
+   {
+    "binary": "pe-x64-shell32.dll",
+    "threshold_pct": 3.0,
+    "rss_threshold_pct": 10.0,
+    "baseline_instructions": 181848268219,
+    "baseline_peak_rss_kib": 60308,
+    "instructions": 181965445445,
+    "peak_rss_kib": 77376,
+    "delta_pct": 0.064,
+    "rss_delta_pct": 28.3,
+    "steps_delta_pct": {
+     "import": -0.046,
+     "prepare": -0.177,
+     "run": 0.069
+    },
+    "status": "REGRESSED",
+    "why": "peak RSS +28.3% > 10.0%"
+   }
+  ],
+  "reasons": [
+   "speed guard: 3 binaries regressed, failed or missing (pe-x64-notepad.exe, pe-x64-ntdll.dll, pe-x64-shell32.dll)"
+  ],
+  "partial": []
+ },
+ "verdict": "FAIL",
+ "reasons": [
+  "gate: 16 row(s) regressed, changed winner, lost or show a changed competitor value with unchanged competitor inputs",
+  "gate: 2 zword fact(s) regressed (a verdict or check that held no longer does), 0 competitor fact(s) changed with unchanged inputs, 0 fact(s) missing",
+  "speed guard: 3 binaries regressed, failed or missing (pe-x64-notepad.exe, pe-x64-ntdll.dll, pe-x64-shell32.dll)"
+ ],
+ "partial": [
+  "FAST_GHIDRA=0: the Ghidra comparison was not run; no Ghidra row was compared"
+ ]
+}

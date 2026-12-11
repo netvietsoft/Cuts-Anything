@@ -1,0 +1,67 @@
+before: 6194 functions; result status {'complete': 4860, 'partial': 1334}; graph status {'partial': 1690, 'complete': 4504}
+after: 6194 functions; result status {'complete': 5632, 'partial': 562}; graph status {'partial': 1141, 'complete': 5053}
+
+before: 869 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+     857  Windows exception metadata: unsupported PE x64 language handler
+      12  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+     486  Windows exception metadata: unsupported PE x64 language handler
+
+after: 24 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+      22  Windows exception continuation entry state is unmodeled
+       5  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: PE C protected range is outside its exception owner
+       1  Windows exception metadata: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: ...whose only graph warning is that one
+       5  Windows exception continuation entry state is unmodeled
+       1  Windows exception metadata: PE C protected range is outside its exception owner
+
+result status, before -> after
+    4860  complete -> complete
+     772  partial -> complete
+     562  partial -> partial
+control (no exception metadata read): 6194 functions; result status {'complete': 5653, 'partial': 541}; graph status {'partial': 1130, 'complete': 5064}
+
+result status, control -> after
+    5632  complete -> complete
+     541  partial -> partial
+      21  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+      15  Windows exception continuation entry state is unmodeled
+       5  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: functions with exception evidence, by kind
+     570  c_scope
+     239  gs_cookie_check
+      58  fh3_catch
+
+after: functions with exception evidence, by handler
+     520  c_scope handler 0x1800b1c80
+     239  gs_cookie_check handler 0x1800b4020
+      52  fh3_catch handler 0x1800ae640
+      45  c_scope handler 0x1800b1ea0
+       6  fh3_catch handler 0x1800ed2bc
+       5  c_scope handler 0x1800b40e8
+
+after: functions whose handler is not identified
+       1  Windows exception metadata: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: continuations
+      23  detached blocks decoded
+      23  in-owner continuation addresses
+      22  functions with an in-owner continuation
+      17  ...of those functions, detached traversal complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+     555  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      16  complete

@@ -1,0 +1,90 @@
+{
+ "binary": "pe-x64-notepad.exe",
+ "address": "0x140023e28",
+ "cpu": "16",
+ "load_average_1m": 2.30615234375,
+ "tools": {
+  "zword": {
+   "live": {
+    "wall": 0.00012488299398683012,
+    "cpu": 7.02976000000001e-05,
+    "rss": 20500,
+    "repeats": 5
+   },
+   "entry": "_live",
+   "method": "client round trip: request written -> matching reply read",
+   "cpu": "16",
+   "started": 1795639356.9686093,
+   "seconds": 0.02,
+   "driver_seconds": 0.1
+  },
+  "borer": {
+   "live": {
+    "wall": 0.0008214300032705069,
+    "cpu": 0.000480750399999999,
+    "rss": 72916,
+    "repeats": 5
+   },
+   "entry": "_live",
+   "method": "client round trip: request written -> matching reply read",
+   "cpu": "16",
+   "started": 1795639357.027219,
+   "seconds": 0.1,
+   "driver_seconds": 0.1
+  },
+  "radare2": {
+   "live": {
+    "wall": 0.012,
+    "cpu": 0.009999999999999998,
+    "calls": 5,
+    "method": "difference of 1 and 1+N pdg in one process"
+   },
+   "entry": "warm_read",
+   "method": "difference of whole-process runs (not a client round trip)",
+   "cpu": "16",
+   "started": 1795639357.1546893,
+   "seconds": 2.98,
+   "driver_seconds": 3.0
+  },
+  "rizin": {
+   "live": {
+    "wall": 0.013935401402646675,
+    "cpu": 0.019000000000000006,
+    "calls": 5,
+    "method": "difference of 1-line and 1+N-line -i scripts"
+   },
+   "entry": "warm_read",
+   "method": "difference of whole-process runs (not a client round trip)",
+   "cpu": "16",
+   "started": 1795639360.1661384,
+   "seconds": 2.69,
+   "driver_seconds": 2.7
+  },
+  "ghidra-mcp": {
+   "live": 0.3318174209998688,
+   "entry": "warm_read",
+   "method": "client round trip: request written -> matching reply read",
+   "cpu": "16",
+   "started": 1795639362.8886597,
+   "seconds": 24.06,
+   "driver_seconds": 24.1
+  },
+  "angr": {
+   "live": {
+    "first_request": 0.22594190799281932,
+    "repeat_median": 0.00013293150550452992,
+    "requests": 5,
+    "server_side_median": 1.95e-05,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "entry": "live",
+   "method": "client round trip: request written -> matching reply read",
+   "cpu": "16",
+   "started": 1795639386.9770627,
+   "seconds": 1.73,
+   "driver_seconds": 1.8
+  }
+ },
+ "why": "peer-compare-1 and mainstream-compare-1 timed zword's and Borer's live reads through\nsandbox.StdioMcp, which started a threading.Timer inside every request's timed window\n(0.08-0.11 ms per call, more under load), while angr's client had none. The clients now\ntime only the round trip (request written -> matching reply read) and start no thread\ninside it (test_live_timing.py). This script measures every live client again so the rows\ncompare like with like: each tool in its own child process (a hung client is killed at\nLIVE_TIMEOUT_S), one after another, all pinned to PEER_CPU, on the state the run persisted."
+}

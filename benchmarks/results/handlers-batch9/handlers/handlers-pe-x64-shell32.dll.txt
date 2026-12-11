@@ -1,0 +1,16 @@
+    5844  0x1801f3230  gs_cookie_check cookie@data
+    2700  0x1805d621c  fh4 cookie@data+4 import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4
+    2035  0x1801f32fa  fh4 import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4
+      12  0x1801f32ee  c_scope import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+       4  0x1805d62a4  c_scope cookie@after-scope-table import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+       2  0x1801f34e8  fh3_catch import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler3
+earlier reader  0x1801f3230    5839  refused: unsupported PE x64 language handler
+earlier reader  0x1801f3230       5  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1801f32ee       7  accepted as c_scope
+earlier reader  0x1801f32ee       5  no record made (no continuation row)
+earlier reader  0x1801f32fa    2035  refused: unsupported PE x64 language handler
+earlier reader  0x1801f34e8       1  accepted as fh3_catch
+earlier reader  0x1801f34e8       1  refused: FH3 parent stack allocation does not match HandlerType
+earlier reader  0x1805d621c    2700  refused: unsupported PE x64 language handler
+earlier reader  0x1805d62a4       2  no record made (no continuation row)
+earlier reader  0x1805d62a4       2  refused: unsupported or malformed PE x64 exception owner

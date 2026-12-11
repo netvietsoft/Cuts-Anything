@@ -1,0 +1,2542 @@
+{
+ "source": "35df-*-agent40/NN-cuts/events.jsonl, traces 01-10 (recorded cohort of 35df6592)",
+ "first_calls": 6,
+ "tasks": {
+  "tar-syscall": {
+   "input": "elf-x64-tar",
+   "canonical": {
+    "trace": "01",
+    "calls": [
+     {
+      "tool": "import_artifact",
+      "arguments": {
+       "path": "$PATH"
+      }
+     },
+     {
+      "tool": "callers",
+      "arguments": {
+       "binary_id": "$ID",
+       "name": "syscall",
+       "budget_ms": 15000,
+       "annotations": false
+      }
+     },
+     {
+      "tool": "search_instructions",
+      "arguments": {
+       "binary_id": "$ID",
+       "pattern": "call ->syscall",
+       "source": "linear",
+       "detail": "full",
+       "budget_ms": 15000,
+       "annotations": false
+      }
+     },
+     {
+      "tool": "decompile",
+      "arguments": {
+       "binary_id": "$ID",
+       "address": "0x50237",
+       "compact_evidence": true,
+       "max_bytes": 5000,
+       "annotations": false
+      }
+     }
+    ]
+   },
+   "traces": [
+    {
+     "trace": "01",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "budget_ms": 15000,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->syscall",
+        "source": "linear",
+        "detail": "full",
+        "budget_ms": 15000,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x50237",
+        "compact_evidence": true,
+        "max_bytes": 5000,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 42
+       }
+      }
+     ]
+    },
+    {
+     "trace": "02",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "annotations": false,
+        "classes": false,
+        "detail": "full",
+        "budget_ms": 20000
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 46
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0xb490",
+        "count": 3
+       }
+      }
+     ]
+    },
+    {
+     "trace": "03",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "limit": 8,
+        "annotations": false,
+        "budget_ms": 12000
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 48
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->0xb490",
+        "source": "linear",
+        "limit": 8,
+        "annotations": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "04",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "annotations": false,
+        "classes": false,
+        "limit": 8,
+        "detail": "full"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->0xb490",
+        "source": "linear",
+        "annotations": false,
+        "classes": false,
+        "limit": 8
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 54
+       }
+      }
+     ]
+    },
+    {
+     "trace": "05",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "budget_ms": 20000,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 48
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->0xb490",
+        "source": "linear",
+        "limit": 10,
+        "detail": "full",
+        "annotations": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "06",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "detail": "full",
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 15000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 48
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->0xb490",
+        "source": "linear",
+        "detail": "full",
+        "index": "off",
+        "budget_ms": 15000
+       }
+      }
+     ]
+    },
+    {
+     "trace": "07",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "annotations": false,
+        "classes": false,
+        "detail": "full",
+        "budget_ms": 20000
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x50237",
+        "annotations": false,
+        "classes": false,
+        "detail": "full"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 44
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0xb490",
+        "count": 2
+       }
+      }
+     ]
+    },
+    {
+     "trace": "08",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "budget_ms": 15000,
+        "annotations": false,
+        "classes": false,
+        "limit": 8
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 50
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->0xb490",
+        "source": "linear",
+        "index": "off",
+        "limit": 8
+       }
+      }
+     ]
+    },
+    {
+     "trace": "09",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 20000,
+        "detail": "full",
+        "limit": 8
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 45
+       }
+      },
+      {
+       "tool": "caller_args",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "arg": 1,
+        "annotations": false,
+        "classes": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "10",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "callers",
+       "arguments": {
+        "binary_id": "$ID",
+        "name": "syscall",
+        "annotations": false,
+        "budget_ms": 15000
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "call ->0xb490",
+        "source": "linear",
+        "index": "off",
+        "detail": "full",
+        "limit": 8
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x501f0",
+        "count": 44
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "notepad-bom": {
+   "input": "pe-x64-notepad.exe",
+   "canonical": {
+    "trace": "01",
+    "calls": [
+     {
+      "tool": "import_artifact",
+      "arguments": {
+       "path": "$PATH"
+      }
+     },
+     {
+      "tool": "search_instructions",
+      "arguments": {
+       "binary_id": "$ID",
+       "pattern": "cmp _, 0xFEFF",
+       "build_functions": true
+      }
+     },
+     {
+      "tool": "decompile",
+      "arguments": {
+       "binary_id": "$ID",
+       "address": "0x14000ca10",
+       "compact_evidence": true,
+       "instruction_limit": 64,
+       "max_reply_bytes": 48000,
+       "pdb": false
+      }
+     },
+     {
+      "tool": "instructions_at",
+      "arguments": {
+       "binary_id": "$ID",
+       "address": "0x14000cb23",
+       "count": 22
+      }
+     }
+    ]
+   },
+   "traces": [
+    {
+     "trace": "01",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, 0xFEFF",
+        "build_functions": true
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "compact_evidence": true,
+        "instruction_limit": 64,
+        "max_reply_bytes": 48000,
+        "pdb": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cb23",
+        "count": 22
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x1400019f0",
+        "count": 9
+       }
+      }
+     ]
+    },
+    {
+     "trace": "02",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true,
+        "limit": 8,
+        "pdb": false
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "value": "0xBBEF",
+        "where": "code",
+        "source": "linear",
+        "index": "off"
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "value": "0xFEFF",
+        "where": "code",
+        "source": "linear",
+        "index": "off"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cac3",
+        "count": 32
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "budget_ms": 15000,
+        "annotations": false,
+        "classes": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "03",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, imm=0xfeff",
+        "index": "off",
+        "source": "linear",
+        "build_functions": true,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true,
+        "limit": 1
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "compact_evidence": true,
+        "instruction_limit": 64,
+        "annotations": false,
+        "types": false,
+        "pdb": false,
+        "max_reply_bytes": 26000
+       }
+      },
+      {
+       "tool": "callees",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "annotations": false,
+        "limit": 12
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cb23",
+        "count": 15
+       }
+      }
+     ]
+    },
+    {
+     "trace": "04",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, imm=0xBBEF",
+        "index": "off",
+        "source": "linear"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, imm=0xFEFF",
+        "index": "off",
+        "source": "linear"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "pdb": false
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "budget_ms": 10000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "count": 64
+       }
+      }
+     ]
+    },
+    {
+     "trace": "05",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "pdb": false
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, 0xFEFF",
+        "index": "off",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 12000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "count": 64
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "compact_evidence": true,
+        "instruction_limit": 64,
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "classes": false,
+        "max_reply_bytes": 30000
+       }
+      }
+     ]
+    },
+    {
+     "trace": "06",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, 0xfeff",
+        "source": "linear",
+        "index": "off",
+        "limit": 24
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "budget_ms": 10000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "count": 64
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "compact_evidence": true,
+        "pdb": false,
+        "max_reply_bytes": 24000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cb23",
+        "count": 20
+       }
+      }
+     ]
+    },
+    {
+     "trace": "07",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_instructions",
+       "arguments": {
+        "binary_id": "$ID",
+        "pattern": "cmp _, 0xFEFF",
+        "source": "linear",
+        "index": "off",
+        "limit": 32
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "budget_ms": 10000,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "count": 25
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cb21",
+        "count": 20
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "count": 56
+       }
+      }
+     ]
+    },
+    {
+     "trace": "08",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "where": "code",
+        "value": "0xfeff",
+        "limit": 24,
+        "budget_ms": 5000,
+        "classes": false,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true,
+        "pdb": false,
+        "limit": 2
+       }
+      },
+      {
+       "tool": "function_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000caca",
+        "budget_ms": 10000,
+        "classes": false,
+        "annotations": false,
+        "detail": "full"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "pdb": false,
+        "classes": false,
+        "annotations": false,
+        "compact_evidence": true,
+        "instruction_limit": 64,
+        "max_reply_bytes": 40000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "count": 64
+       }
+      }
+     ]
+    },
+    {
+     "trace": "09",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true,
+        "pdb": false
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "value": "0xFEFF",
+        "where": "code",
+        "limit": 25,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "value": "0xBBEF",
+        "where": "code",
+        "limit": 25,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "value": "0xFFFE",
+        "where": "code",
+        "limit": 25,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cac3",
+        "count": 38
+       }
+      }
+     ]
+    },
+    {
+     "trace": "10",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "search_constants",
+       "arguments": {
+        "binary_id": "$ID",
+        "value": "0xFEFF",
+        "where": "code",
+        "build_functions": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 10000
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "pdb": false,
+        "limit": 2
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "count": 64
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000ca10",
+        "pdb": false,
+        "annotations": false,
+        "classes": false,
+        "compact_evidence": true,
+        "instruction_limit": 64,
+        "max_reply_bytes": 32768
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x14000cb23",
+        "count": 23
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "ntdll-rtluniform": {
+   "input": "pe-x64-ntdll.dll",
+   "canonical": {
+    "trace": "01",
+    "calls": [
+     {
+      "tool": "import_artifact",
+      "arguments": {
+       "path": "$PATH"
+      }
+     },
+     {
+      "tool": "decompile",
+      "arguments": {
+       "binary_id": "$ID",
+       "export": "RtlUniform",
+       "annotations": false,
+       "types": false,
+       "pdb": false,
+       "compact_evidence": true,
+       "instruction_limit": 32
+      }
+     }
+    ]
+   },
+   "traces": [
+    {
+     "trace": "01",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "annotations": false,
+        "types": false,
+        "pdb": false,
+        "compact_evidence": true,
+        "instruction_limit": 32
+       }
+      }
+     ]
+    },
+    {
+     "trace": "02",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "compact_evidence": true,
+        "instruction_limit": 24
+       }
+      }
+     ]
+    },
+    {
+     "trace": "03",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "compact_evidence": true,
+        "instruction_limit": 32,
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "classes": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "04",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "compact_evidence": true,
+        "instruction_limit": 32,
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "classes": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "05",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "classes": false,
+        "compact_evidence": true,
+        "instruction_limit": 24
+       }
+      }
+     ]
+    },
+    {
+     "trace": "06",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "compact_evidence": true,
+        "instruction_limit": 32,
+        "pdb": false,
+        "annotations": false,
+        "types": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "07",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "compact_evidence": true,
+        "instruction_limit": 32
+       }
+      }
+     ]
+    },
+    {
+     "trace": "08",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "export": "RtlUniform",
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "compact_evidence": true,
+        "instruction_limit": 40
+       }
+      }
+     ]
+    },
+    {
+     "trace": "09",
+     "calls": [
+      {
+       "tool": "decompile",
+       "arguments": {
+        "path": "$PATH",
+        "export": "RtlUniform",
+        "compact_evidence": true,
+        "instruction_limit": 32,
+        "pdb": false,
+        "annotations": false,
+        "types": false,
+        "classes": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "10",
+     "calls": [
+      {
+       "tool": "decompile",
+       "arguments": {
+        "path": "$PATH",
+        "export": "RtlUniform",
+        "compact_evidence": true,
+        "instruction_limit": 40,
+        "pdb": false,
+        "annotations": false,
+        "types": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "macho-asn1-depth": {
+   "input": "macho-arm64-BootabilityBrain",
+   "canonical": {
+    "trace": "01",
+    "calls": [
+     {
+      "tool": "import_artifact",
+      "arguments": {
+       "path": "$PATH"
+      }
+     },
+     {
+      "tool": "find_string",
+      "arguments": {
+       "binary_id": "$ID",
+       "text": "Max depth exceeded\n",
+       "exact": true,
+       "annotations": false,
+       "classes": false,
+       "detail": "full"
+      }
+     },
+     {
+      "tool": "instructions_at",
+      "arguments": {
+       "binary_id": "$ID",
+       "address": "0x38194",
+       "count": 34
+      }
+     },
+     {
+      "tool": "instructions_at",
+      "arguments": {
+       "binary_id": "$ID",
+       "address": "0x38234",
+       "count": 20
+      }
+     }
+    ]
+   },
+   "traces": [
+    {
+     "trace": "01",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "detail": "full"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 34
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38234",
+        "count": 20
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38b90",
+        "count": 30
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      }
+     ]
+    },
+    {
+     "trace": "02",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 10000,
+        "detail": "full"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "annotations": false,
+        "classes": false,
+        "with_evidence": true,
+        "max_bytes": 4500,
+        "max_reply_bytes": 18000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 48
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38254",
+        "count": 18
+       }
+      }
+     ]
+    },
+    {
+     "trace": "03",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded",
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 10000
+       }
+      },
+      {
+       "tool": "xrefs",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x35ccad",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "annotations": false,
+        "classes": false,
+        "types": false,
+        "compact_evidence": true,
+        "instruction_limit": 45,
+        "max_bytes": 6500,
+        "max_reply_bytes": 26000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38234",
+        "count": 23
+       }
+      }
+     ]
+    },
+    {
+     "trace": "04",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "path": "$PATH",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 20000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "path": "$PATH",
+        "address": "0x38194",
+        "count": 40
+       }
+      },
+      {
+       "tool": "xrefs",
+       "arguments": {
+        "path": "$PATH",
+        "address": "0x35ccad",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "path": "$PATH",
+        "address": "0x38234",
+        "count": 27
+       }
+      }
+     ]
+    },
+    {
+     "trace": "05",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 20000
+       }
+      },
+      {
+       "tool": "xrefs",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x35ccad",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 42
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38234",
+        "count": 26
+       }
+      }
+     ]
+    },
+    {
+     "trace": "06",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 10000,
+        "detail": "full"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 40
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38130",
+        "count": 16
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38b90",
+        "count": 26
+       }
+      }
+     ]
+    },
+    {
+     "trace": "07",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "budget_ms": 10000,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "xrefs",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x35ccad",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "compact_evidence": true,
+        "instruction_limit": 38,
+        "max_bytes": 5500,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 52
+       }
+      }
+     ]
+    },
+    {
+     "trace": "08",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 15000
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 45
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38248",
+        "count": 22
+       }
+      }
+     ]
+    },
+    {
+     "trace": "09",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 20000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 38
+       }
+      },
+      {
+       "tool": "xrefs",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x35ccad",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38234",
+        "count": 25
+       }
+      }
+     ]
+    },
+    {
+     "trace": "10",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "Max depth exceeded\n",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 15000
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38194",
+        "count": 40
+       }
+      },
+      {
+       "tool": "xrefs",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x35ccad",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x38234",
+        "count": 26
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "python-method-table": {
+   "input": "elf-x64-python3.12",
+   "canonical": {
+    "trace": "01",
+    "calls": [
+     {
+      "tool": "import_artifact",
+      "arguments": {
+       "path": "$PATH"
+      }
+     },
+     {
+      "tool": "inspect_artifact",
+      "arguments": {
+       "binary_id": "$ID"
+      }
+     },
+     {
+      "tool": "find_string",
+      "arguments": {
+       "binary_id": "$ID",
+       "text": "cpu_count",
+       "exact": true,
+       "annotations": false,
+       "classes": false
+      }
+     },
+     {
+      "tool": "discover_tools",
+      "arguments": {
+       "query": "read bytes address",
+       "limit": 10
+      }
+     }
+    ]
+   },
+   "traces": [
+    {
+     "trace": "01",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes address",
+        "limit": 10
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 40,
+        "annotations": false,
+        "types": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "search_bytes"
+       }
+      }
+     ]
+    },
+    {
+     "trace": "02",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "budget_ms": 1000
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 40,
+        "annotations": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes",
+        "limit": 5
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "read_artifact_bytes"
+       }
+      }
+     ]
+    },
+    {
+     "trace": "03",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "annotations": false,
+        "classes": false,
+        "compact_evidence": true,
+        "instruction_limit": 32
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "read_artifact_bytes"
+       }
+      }
+     ]
+    },
+    {
+     "trace": "04",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read_bytes"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 3000
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "bytes address",
+        "limit": 12
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 32,
+        "annotations": false,
+        "classes": false
+       }
+      }
+     ]
+    },
+    {
+     "trace": "05",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 30,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "read_artifact_bytes"
+       }
+      }
+     ]
+    },
+    {
+     "trace": "06",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "search_bytes"
+       }
+      },
+      {
+       "tool": "invoke_tool",
+       "arguments": {
+        "name": "search_bytes",
+        "arguments": {
+         "binary_id": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+         "pattern": "63 70 75 5f 63 6f 75 6e 74 00"
+        }
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "read_native_bytes"
+       }
+      }
+     ]
+    },
+    {
+     "trace": "07",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes",
+        "limit": 8
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "read_native_bytes"
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 36,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "invoke_tool",
+       "arguments": {
+        "name": "read_native_bytes",
+        "arguments": {
+         "binary_id": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+         "address": "0xa619a0",
+         "length": 32
+        }
+       }
+      }
+     ]
+    },
+    {
+     "trace": "08",
+     "calls": [
+      {
+       "tool": "find_string",
+       "arguments": {
+        "path": "$PATH",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false,
+        "budget_ms": 2000
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 24,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "segments",
+        "limit": 5
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes",
+        "limit": 5
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "read_native_bytes"
+       }
+      },
+      {
+       "tool": "invoke_tool",
+       "arguments": {
+        "name": "read_native_bytes",
+        "arguments": {
+         "binary_id": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+         "address": "0xa619a0",
+         "length": 32
+        }
+       }
+      }
+     ]
+    },
+    {
+     "trace": "09",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "name": "search_bytes"
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID",
+        "include_headers": true
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "limit": 8,
+        "max_references": 8,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "callees",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "invoke_tool",
+       "arguments": {
+        "name": "search_bytes",
+        "arguments": {
+         "binary_id": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f",
+         "range": "0x712bf6..0x712c01",
+         "pattern": "00 63 70 75 5f 63 6f 75 6e 74 00"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "trace": "10",
+     "calls": [
+      {
+       "tool": "import_artifact",
+       "arguments": {
+        "path": "$PATH"
+       }
+      },
+      {
+       "tool": "find_string",
+       "arguments": {
+        "binary_id": "$ID",
+        "text": "cpu_count",
+        "exact": true,
+        "annotations": false,
+        "classes": false
+       }
+      },
+      {
+       "tool": "inspect_artifact",
+       "arguments": {
+        "binary_id": "$ID"
+       }
+      },
+      {
+       "tool": "instructions_at",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "count": 18
+       }
+      },
+      {
+       "tool": "discover_tools",
+       "arguments": {
+        "query": "read bytes address",
+        "limit": 7
+       }
+      },
+      {
+       "tool": "decompile",
+       "arguments": {
+        "binary_id": "$ID",
+        "address": "0x4f1ac0",
+        "assume_entry": true,
+        "compact_evidence": true,
+        "instruction_limit": 24,
+        "annotations": false,
+        "classes": false
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

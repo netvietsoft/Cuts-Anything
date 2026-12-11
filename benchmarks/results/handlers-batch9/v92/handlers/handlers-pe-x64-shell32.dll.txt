@@ -1,0 +1,17 @@
+    5844  0x1801f3230  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x1801f2170, which ends the process on every path, assuming the named system imports it calls behave as documented
+    2700  0x1805d621c  fh4 cookie@data+4: a cookie wrapper, by its code, in front of the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4, slot 0x180635f48 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1801f2170, which ends the process on every path, assuming the named system imports it calls behave as documented
+    2035  0x1801f32fa  fh4: named by the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4, slot 0x180635f48 (observed metadata; its code is in that module and is not examined)
+      12  0x1801f32ee  c_scope: named by the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x180635f60 (observed metadata; its code is in that module and is not examined)
+       4  0x1805d62a4  c_scope cookie@after-scope-table: a cookie wrapper, by its code, in front of the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x180635f60 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1801f2170, which ends the process on every path, assuming the named system imports it calls behave as documented
+       2  0x1801f34e8  fh3_catch: named by the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler3, slot 0x180635ec8 (observed metadata; its code is in that module and is not examined)
+earlier reader  0x1801f3230    5839  refused: unsupported PE x64 language handler
+earlier reader  0x1801f3230       5  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1801f32ee       7  accepted as c_scope
+earlier reader  0x1801f32ee       5  no record made (no continuation row)
+earlier reader  0x1801f32fa    2035  refused: unsupported PE x64 language handler
+earlier reader  0x1801f34e8       1  accepted as fh3_catch
+earlier reader  0x1801f34e8       1  refused: FH3 parent stack allocation does not match HandlerType
+earlier reader  0x1805d621c    2700  refused: unsupported PE x64 language handler
+earlier reader  0x1805d62a4       2  no record made (no continuation row)
+earlier reader  0x1805d62a4       2  refused: unsupported or malformed PE x64 exception owner
+other rows      47  first 0x18003643e  fragment: note, no continuation

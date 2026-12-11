@@ -1,0 +1,14 @@
+     878  0x18012615c  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x180125cd0, which ends the process on every path, assuming the named system imports it calls behave as documented
+     143  0x1801260d0  c_scope: named by the import ntdll.dll!__C_specific_handler, slot 0x180298de8 (observed metadata; its code is in that module and is not examined)
+      33  0x180194d58  c_scope cookie@after-scope-table: a cookie wrapper, by its code, in front of the import ntdll.dll!__C_specific_handler, slot 0x180298de8 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x180125cd0, which ends the process on every path, assuming the named system imports it calls behave as documented
+earlier reader  0x1801260d0      71  accepted as c_scope
+earlier reader  0x1801260d0      59  no record made (no continuation row)
+earlier reader  0x1801260d0      13  refused: PE C protected range is outside its exception owner
+earlier reader  0x18012615c     866  refused: unsupported PE x64 language handler
+earlier reader  0x18012615c      12  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x180194d58      16  accepted as c_scope
+earlier reader  0x180194d58      15  no record made (no continuation row)
+earlier reader  0x180194d58       2  refused: PE C protected range is outside its exception owner
+other rows     658  first 0x18000a285  fragment: note, no continuation
+other rows      11  first 0x1801992e4  partial: this code is a chained fragment of the function at 0x.., whose handler data names the continuation 0x..; continuations are decoded at that function's entry and not here
+other rows      15  first 0x18019d610  partial: this code is a chained fragment of the function at 0x..: PE C protected range is outside its exception owner

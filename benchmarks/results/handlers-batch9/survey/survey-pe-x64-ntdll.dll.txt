@@ -1,0 +1,20 @@
+runtime functions: 5648; with a language handler: 787
+
+functions  handler rva  kind          what it is
+      534  0x0012b74c  gs_check      __GSHandlerCheck (29 bytes)
+      193  0x00124b00  c_scope       export ntdll.dll!__C_specific_handler
+                                   except_targets 118, filters 55, finally 143
+       51  0x00161820  c_scope       __GSHandlerCheck_SEH (133 bytes, sha256 8c3d6905060a) -> export ntdll.dll!__C_specific_handler
+                                   except_targets 48, filters 22, finally 35
+        4  0x00124950  unidentified  local code, 24 bytes, sha256 68fbfaa60582, 0 direct calls
+        1  0x00165bd0  unidentified  local code, 28 bytes, sha256 0bc03df2566b, 1 direct calls
+        1  0x00165ce0  unidentified  local code, 130 bytes, sha256 57337207c3f5, 4 direct calls
+        1  0x00123fc0  unidentified  local code, 8 bytes, sha256 b1c4e06a0d51, 0 direct calls
+        1  0x00166470  unidentified  local code, 32 bytes, sha256 1405c7a61843, 0 direct calls
+        1  0x001664c0  unidentified  local code, 80 bytes, sha256 2d7c7905f9d6, 0 direct calls
+
+functions per handler kind: {'c_scope': 193, 'c_scope+gs': 51, 'gs_check': 534, 'unidentified': 9}
+language-data targets (distinct per function): {'catch_funclets': 0, 'continuations': 0, 'except_targets': 166, 'filters': 77, 'finally': 178, 'unwind_actions': 0}
+functions naming at least one: {'catch_funclets': 0, 'continuations': 0, 'except_targets': 131, 'filters': 65, 'finally': 141, 'unwind_actions': 0}
+C scope rows: 349 FH3 states: 0 FH3 try blocks: 0 FH4 try blocks: 0
+undecodable language data: 0

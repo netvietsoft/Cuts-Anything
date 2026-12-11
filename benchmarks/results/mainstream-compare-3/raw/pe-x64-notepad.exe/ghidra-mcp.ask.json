@@ -1,0 +1,515 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795619613.5977242,
+ "load_average_1m": 7.65185546875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 561.368,
+   "result": {
+    "wall": 184.62,
+    "wall_outer": 190.68915201499476,
+    "cpu": 183.68,
+    "rss": 963036,
+    "rss_sum": 1662936,
+    "init_s": 4.174842866996187,
+    "answer_s": 186.53525349400297,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 194.44,
+      "wall_outer": 200.52623149200372,
+      "init_s": 4.254658368998207,
+      "ready_s": null,
+      "answer_s": 196.15076595199935,
+      "cpu": 193.31,
+      "rss": 963052,
+      "rss_sum": 1662936,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x140023e28",
+    "name": "FUN_140023e28",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 182.15,
+      "cpu": 181.39000000000001,
+      "rss": 963036,
+      "status": null
+     },
+     {
+      "wall": 184.62,
+      "cpu": 183.68,
+      "rss": 962596,
+      "status": null
+     },
+     {
+      "wall": 194.44,
+      "cpu": 193.31,
+      "rss": 963052,
+      "status": null
+     }
+    ],
+    "text_lines": 68,
+    "text_bytes": 1761,
+    "text_head": "[redacted: third-party code listing, 58 lines, 1500 bytes, sha256 8417d1d7dc3a9ddc9547783f7154745bdaf170956f9280cf1f5b15d893c2a01d; original in the private archive]",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 27.071,
+   "result": {
+    "wall": 9.23,
+    "wall_outer": 9.383474599002511,
+    "cpu": 7.67,
+    "rss": 433156,
+    "rss_sum": 444996,
+    "init_s": 4.246341056001256,
+    "answer_s": 0.5140755160027766,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 9.4,
+      "wall_outer": 9.41992962200311,
+      "init_s": 4.246341056001256,
+      "ready_s": null,
+      "answer_s": 0.5263195199950133,
+      "cpu": 7.67,
+      "rss": 459232,
+      "rss_sum": 471292,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 2.912276032999216,
+    "live": 0.32806556599825853,
+    "live_samples": [
+     0.341,
+     0.355,
+     0.324,
+     0.3199,
+     0.3202
+    ],
+    "function": "0x140023e28",
+    "name": "FUN_140023e28",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 9.23,
+      "cpu": 7.55,
+      "rss": 433156,
+      "status": null
+     },
+     {
+      "wall": 8.35,
+      "cpu": 7.6899999999999995,
+      "rss": 423976,
+      "status": null
+     },
+     {
+      "wall": 9.4,
+      "cpu": 7.67,
+      "rss": 459232,
+      "status": null
+     }
+    ],
+    "text_lines": 68,
+    "text_bytes": 1761,
+    "text_head": "[redacted: third-party code listing, 58 lines, 1500 bytes, sha256 8417d1d7dc3a9ddc9547783f7154745bdaf170956f9280cf1f5b15d893c2a01d; original in the private archive]",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 21.395,
+   "result": {
+    "answer": [
+     "0x140027440"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140027440"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.07,
+     "cpu": 6.73,
+     "rss": 437436,
+     "wall_driver": 7.099542583004222
+    },
+    "agent": {
+     "bytes_median": 398,
+     "bytes_reps": [
+      398,
+      398,
+      398
+     ],
+     "tokens_approx": 100,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-notepad.exe --project /out/state/pe-x64-notepad.exe/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 2436,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.07,
+     "cpu": 6.73,
+     "rss": 437436,
+     "processes": 1,
+     "setup_s": 6.9636323550003,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0713
+     ],
+     "call_s": 0.0713,
+     "reply_bytes": [
+      398
+     ],
+     "reply_bytes_total": 398,
+     "rows_returned": 1,
+     "names_returned": [
+      "__chkstk"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 21.309,
+   "result": {
+    "answer": [
+     "0x140006634"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140006634"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 7.42,
+     "cpu": 7.06,
+     "rss": 454096,
+     "wall_driver": 7.440617451000435
+    },
+    "agent": {
+     "bytes_median": 1081,
+     "bytes_reps": [
+      1081,
+      1081,
+      1081
+     ],
+     "tokens_approx": 270,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-notepad.exe --project /out/state/pe-x64-notepad.exe/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3119,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.32,
+     "cpu": 6.91,
+     "rss": 444184,
+     "processes": 1,
+     "setup_s": 7.064891489004367,
+     "mcp_calls": 2,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.1502,
+      0.0677
+     ],
+     "call_s": 0.2179,
+     "reply_bytes": [
+      522,
+      559
+     ],
+     "reply_bytes_total": 1081,
+     "strings_matched": 1,
+     "reference_sites": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 21.474,
+   "result": {
+    "answer": "0x140023e28",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x140023e28"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.25,
+     "cpu": 7.07,
+     "rss": 454452,
+     "wall_driver": 7.426650838002388
+    },
+    "agent": {
+     "bytes_median": 737,
+     "bytes_reps": [
+      737,
+      737,
+      737
+     ],
+     "tokens_approx": 184,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-notepad.exe --project /out/state/pe-x64-notepad.exe/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 2775,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.25,
+     "cpu": 6.89,
+     "rss": 454452,
+     "processes": 1,
+     "setup_s": 7.135444266998093,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0714
+     ],
+     "call_s": 0.0714,
+     "reply_bytes": [
+      737
+     ],
+     "reply_bytes_total": 737
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 21.98,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 68,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.72,
+     "cpu": 7.21,
+     "rss": 432540,
+     "wall_driver": 7.7477100509931915
+    },
+    "agent": {
+     "bytes_median": 4062,
+     "bytes_reps": [
+      4062,
+      4062,
+      4062
+     ],
+     "tokens_approx": 1016,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-notepad.exe --project /out/state/pe-x64-notepad.exe/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 6100,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.81,
+     "cpu": 7.28,
+     "rss": 432540,
+     "processes": 1,
+     "setup_s": 7.270228084998962,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.506
+     ],
+     "call_s": 0.506,
+     "reply_bytes": [
+      4062
+     ],
+     "reply_bytes_total": 4062
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 21.962,
+   "result": {
+    "answer": [
+     "0x14000e048",
+     "0x140037ed0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000e048",
+     "0x140037ed0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.27,
+     "cpu": 6.94,
+     "rss": 421068,
+     "wall_driver": 7.302067229000386
+    },
+    "agent": {
+     "bytes_median": 748,
+     "bytes_reps": [
+      748,
+      748,
+      748
+     ],
+     "tokens_approx": 187,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-notepad.exe --project /out/state/pe-x64-notepad.exe/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 2786,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.27,
+     "cpu": 6.94,
+     "rss": 421068,
+     "processes": 1,
+     "setup_s": 7.139180185004079,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0983
+     ],
+     "call_s": 0.0983,
+     "reply_bytes": [
+      748
+     ],
+     "reply_bytes_total": 748
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 20.776,
+   "result": {
+    "answer": [
+     "0x14000da7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x14000da7c"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.07,
+     "cpu": 6.95,
+     "rss": 447296,
+     "wall_driver": 7.323991451994516
+    },
+    "agent": {
+     "bytes_median": 881,
+     "bytes_reps": [
+      881,
+      881,
+      881
+     ],
+     "tokens_approx": 220,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/pe-x64-notepad.exe --project /out/state/pe-x64-notepad.exe/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 2919,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.07,
+     "cpu": 6.7299999999999995,
+     "rss": 408720,
+     "processes": 1,
+     "setup_s": 6.951238591995207,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0876
+     ],
+     "call_s": 0.0876,
+     "reply_bytes": [
+      881
+     ],
+     "reply_bytes_total": 881
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 8.014,
+   "result": {
+    "count": 519,
+    "distinct_addresses": 519,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795620338.9560087,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 725.4,
+ "unit_limit_s": 10800.0
+}

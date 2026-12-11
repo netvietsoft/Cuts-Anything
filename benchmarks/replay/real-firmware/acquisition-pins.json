@@ -1,0 +1,22 @@
+{
+  "inputs": [
+    {
+      "name": "AppleTV5,3_9.0_13T396_Restore.ipsw",
+      "url": "https://secure-appldnld.apple.com/tvos9.0/031-24288-20151028-1BE4479A-7DDC-11E5-BDEE-974E5942017F/AppleTV5,3_9.0_13T396_Restore.ipsw",
+      "bytes": 966517548,
+      "sha256": "f9eecae070407e72c61251828200193b6ab14daeff7bfeb78e7a333ef78f0d91"
+    },
+    {
+      "name": "PS5UPDATE.PUP",
+      "url": "https://pc.ps5.update.playstation.net/update/ps5/official/tJMRE80IbXnE9YuG0jzTXgKEjIMoabr6/image/2026_1117/sys_87537cddbf0dcbcc16ae75fb891f889918f7bf87a14fc8c0595a899750828182/PS5UPDATE.PUP",
+      "bytes": 1266092544,
+      "sha256": "87537cddbf0dcbcc16ae75fb891f889918f7bf87a14fc8c0595a899750828182"
+    },
+    {
+      "name": "PS5REINSTALL.PUP",
+      "url": "https://pc.ps5.update.playstation.net/update/ps5/official/tJMRE80IbXnE9YuG0jzTXgKEjIMoabr6/image/2026_1117/rec_6d3a9525a68c349ba52c3e669b719632a5bd3d36cddd26832825b8b37209f0f4/PS5UPDATE.PUP",
+      "bytes": 1423698944,
+      "sha256": "6d3a9525a68c349ba52c3e669b719632a5bd3d36cddd26832825b8b37209f0f4"
+    }
+  ]
+}

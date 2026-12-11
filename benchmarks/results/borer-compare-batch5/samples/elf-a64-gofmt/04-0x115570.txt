@@ -1,0 +1,157 @@
+binary: elf-a64-gofmt
+function: 0x115570
+borer listing: {'address': '0x115570', 'size': 240, 'blocks': 16, 'instrs': 60, 'callers': 3, 'callees': 3, 'src': 'sym', 'name': 'compress/flate.(*compressor).writeBlock'}
+zword: status=complete instructions=59 lines=87
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 4 calls with inferred arguments; saves of x29 not shown
+uint64_t sub_115570(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3) {
+    uint32_t v7;
+    uint64_t v6, v8, v9, v10, v11, v12, v13;
+    uint64_t v1 = x2;
+    uint64_t v2 = x3;
+    uint64_t v3 = x0;
+    uint64_t v4 = x1;
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v3;
+        *(uint64_t*)(sp + 0x10) = v4;
+        *(uint32_t*)(sp + 0x18) = (uint32_t)v1;
+        *(uint8_t*)(sp + 0x1c) = (uint8_t)v2;
+        runtime_morestack_noctxt(x3=x30);
+        v3 = *(uint64_t*)(sp + 8);
+        v4 = *(uint64_t*)(sp + 0x10);
+        v1 = (uint64_t)(int32_t)*(uint32_t*)(sp + 0x18);
+        v2 = (uint64_t)*(uint8_t*)(sp + 0x1c);
+    }
+    *(uint64_t*)(sp - 0x50) = x30;
+    uint32_t v5 = (uint32_t)v1;
+    if ((int32_t)v5 > 0) {
+        v6 = v3 + 0x54;
+        v7 = *(uint32_t*)v6;
+        if ((int32_t)v5 < (int32_t)v7) {
+            v8 = 0;
+            v9 = 0;
+            v10 = 0;
+            *(uint64_t*)(sp + 8) = v3;
+            *(uint32_t*)v6 = v5;
+            v11 = *(uint64_t*)(v3 + 0x20);
+            compress_flate___huffmanBitWriter__writeBlockDynamic(v11, v4, v2, v8, v9, v10, (uint64_t)*(uint8_t*)(v3 + 0x40310), v8, v11);
+            return *(uint64_t*)(*(uint64_t*)(*(uint64_t*)(sp + 8) + 0x20) + 0x40);
+        }
+        v12 = *(uint64_t*)(v3 + 0x48);
+        v13 = __shift_arithmetic_right64(v1 << 0x20, 0x20);
+        if (v13 > v12) {
+            runtime_panicBounds(v3, v4, v1, v2);
+            __trap();
+        }
+        if ((uint64_t)(int32_t)v7 > v13) {
+            runtime_panicBounds(v3, v4, v1, v2);
+            __trap();
+        }
+        v9 = v13 - (uint64_t)(int32_t)v7;
+        v10 = v12 - (uint64_t)(int32_t)v7;
+        v8 = *(uint64_t*)(v3 + 0x38) + ((uint64_t)(int32_t)v7 & __shift_arithmetic_right64((uint64_t)(int32_t)v7 - v12, 0x3f));
+        *(uint64_t*)(sp + 8) = v3;
+        *(uint32_t*)v6 = v5;
+        v11 = *(uint64_t*)(v3 + 0x20);
+        compress_flate___huffmanBitWriter__writeBlockDynamic(v11, v4, v2, v8, v9, v10, (uint64_t)*(uint8_t*)(v3 + 0x40310), v8, v11);
+        return *(uint64_t*)(*(uint64_t*)(*(uint64_t*)(sp + 8) + 0x20) + 0x40);
+    }
+    if ((v2 & 1) != 0) {
+        v6 = v3 + 0x54;
+        v7 = *(uint32_t*)v6;
+        if ((int32_t)v5 < (int32_t)v7) {
+            v8 = 0;
+            v9 = 0;
+            v10 = 0;
+            *(uint64_t*)(sp + 8) = v3;
+            *(uint32_t*)v6 = v5;
+            v11 = *(uint64_t*)(v3 + 0x20);
+            compress_flate___huffmanBitWriter__writeBlockDynamic(v11, v4, v2, v8, v9, v10, (uint64_t)*(uint8_t*)(v3 + 0x40310), v8, v11);
+            return *(uint64_t*)(*(uint64_t*)(*(uint64_t*)(sp + 8) + 0x20) + 0x40);
+        }
+        v12 = *(uint64_t*)(v3 + 0x48);
+        v13 = __shift_arithmetic_right64(v1 << 0x20, 0x20);
+        if (v13 > v12) {
+            runtime_panicBounds(v3, v4, v1, v2);
+            __trap();
+        }
+        if ((uint64_t)(int32_t)v7 > v13) {
+            runtime_panicBounds(v3, v4, v1, v2);
+            __trap();
+        }
+        v9 = v13 - (uint64_t)(int32_t)v7;
+        v10 = v12 - (uint64_t)(int32_t)v7;
+        v8 = *(uint64_t*)(v3 + 0x38) + ((uint64_t)(int32_t)v7 & __shift_arithmetic_right64((uint64_t)(int32_t)v7 - v12, 0x3f));
+        *(uint64_t*)(sp + 8) = v3;
+        *(uint32_t*)v6 = v5;
+        v11 = *(uint64_t*)(v3 + 0x20);
+        compress_flate___huffmanBitWriter__writeBlockDynamic(v11, v4, v2, v8, v9, v10, (uint64_t)*(uint8_t*)(v3 + 0x40310), v8, v11);
+        return *(uint64_t*)(*(uint64_t*)(*(uint64_t*)(sp + 8) + 0x20) + 0x40);
+    }
+    return 0;
+}
+
+============================== borer ==============================
+// compress/flate.(*compressor).writeBlock @ 0x115570: 60 instructions, 16 blocks
+// checked vs binary: statements as emitted, 0/16 blocks: 0 proved vs lift, 16 unknown; unchecked: 16 stack unknown, C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t compress/flate.(*compressor).writeBlock(void *a1, uint64_t a2, uint64_t a3, uint64_t a4)
+// source: compress/flate/deflate.go:162
+// effects: 10 other stores
+// hands back x1: a caller reads it after the call
+// layout sp: -0x58 u64, -0x50 u64, 0x8 u64, 0x10 u64, 0x18 i32, 0x1c u8, 0x58 u64
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+extern void runtime_panicBounds(void *, ...);
+uint64_t var1, var2, var3, var4, var5, var6, var7, var8, var9, var10, x1, x4, x5, x6, x29, sp;
+
+var1 = a1;
+var2 = a2;
+var3 = a3;
+var4 = a4;
+while (1) {
+  if (sp > *(uint64_t*)(x28 + 0x10)) {
+    sp->field_neg0x50 = x30;
+    sp->field_neg0x58 = x29;
+    x29 = &sp->field_neg0x58;
+    sp -= 80;
+    if ((int32_t)var3 <= 0 && (var4 & 1) == 0) {
+      x1 = 0;
+      return 0;
+    }
+    if ((int32_t)var3 < (int32_t)*(int32_t*)(var1 + 0x54)) {
+      var5 = var6 = var7 = 0;
+      sp->field_0x58 = var1;
+      *(uint32_t*)(var1 + 0x54) = var3;
+      compress/flate.(*huffmanBitWriter).writeBlockDynamic(*(uint64_t*)(var1 + 0x20), var2, var4, var7, var5, var6, *(uint8_t*)(var1 + runtime.(*gcControllerState).findRunnableGCWorker));
+      x1 = *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x48);
+      return *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x40);
+    } else {
+      var8 = *(int32_t*)(var1 + 0x54);
+      var9 = *(uint64_t*)(var1 + 0x48);
+      if ((uint64_t)(int64_t)(int32_t)var3 <= var9) {
+        if (var8 <= (uint64_t)(int64_t)(int32_t)var3) {
+          var10 = *(uint64_t*)(var1 + 0x38) + (var8 & ((int64_t)(var8 - var9) >> 0x3f));
+          sp->field_0x58 = var1;
+          *(uint32_t*)(var1 + 0x54) = var3;
+          compress/flate.(*huffmanBitWriter).writeBlockDynamic(*(uint64_t*)(var1 + 0x20), var2, var4, var10, (int64_t)(int32_t)var3 - var8, var9 - var8, *(uint8_t*)(var1 + runtime.(*gcControllerState).findRunnableGCWorker));
+          x1 = *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x48);
+          return *(uint64_t*)(*(uint64_t*)(sp->field_0x58 + 0x20) + 0x40);
+        }
+        runtime_panicBounds(var9, var1, var2, var3, var4, x4, x5, x6, var8);
+      }
+      var1 = runtime_panicBounds(var9);
+    }
+  }
+  sp->field_0x8 = var1;
+  sp->field_0x10 = var2;
+  sp->field_0x18 = var3;
+  sp->field_0x1c = var4;
+  runtime_morestack_noctxt(var1, var2, var3, x30);
+  var1 = sp->field_0x8;
+  var2 = sp->field_0x10;
+  var3 = sp->field_0x18;
+  var4 = sp->field_0x1c;
+}
+# since=3172ca9d
+# evidence: 5-1a869f9f

@@ -1,0 +1,106 @@
+before: 6194 functions; result status {'complete': 4860, 'partial': 1334}; graph status {'partial': 1690, 'complete': 4504}
+after: 6194 functions; result status {'complete': 5545, 'partial': 649}; graph status {'partial': 1152, 'complete': 5042}
+
+before: 869 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+     857  Windows exception metadata: unsupported PE x64 language handler
+      12  Windows exception metadata: unsupported or malformed PE x64 exception owner
+
+before: ...whose only graph warning is that one
+     486  Windows exception metadata: unsupported PE x64 language handler
+
+after: 140 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+      52  Windows exception metadata: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      45  Windows exception metadata: language handler at 0x1800b1ea0 is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      18  Windows exception continuation entry state is unmodeled
+      15  Windows exception metadata: this code is a chained fragment of the function at <address>: language handler at <address> is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       6  Windows exception metadata: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       5  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: PE C protected range is outside its exception owner
+       1  Windows exception metadata: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at <address>: PE C protected range is outside its exception owner
+       1  Windows exception metadata: this code is a chained fragment of the function at <address>: language handler at <address> is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: ...whose only graph warning is that one
+       5  Windows exception continuation entry state is unmodeled
+       4  Windows exception metadata: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       3  Windows exception metadata: this code is a chained fragment of the function at <address>: language handler at <address> is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       2  Windows exception metadata: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: PE C protected range is outside its exception owner
+       1  Windows exception metadata: this code is a chained fragment of the function at <address>: PE C protected range is outside its exception owner
+
+result status, before -> after
+    4846  complete -> complete
+     699  partial -> complete
+     635  partial -> partial
+      14  complete -> partial
+control (no exception metadata read): 6194 functions; result status {'complete': 5653, 'partial': 541}; graph status {'partial': 1130, 'complete': 5064}
+
+result status, control -> after
+    5545  complete -> complete
+     541  partial -> partial
+     108  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+      45  Windows exception metadata: language handler at 0x1800b1ea0 is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      26  Windows exception metadata: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      13  Windows exception metadata: this code is a chained fragment of the function at <address>: language handler at <address> is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      11  Windows exception continuation entry state is unmodeled
+       6  Windows exception metadata: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       5  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at <address>: language handler at <address> is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: functions with exception evidence, by kind
+     525  c_scope
+     239  gs_cookie_check
+
+after: functions with exception evidence, by handler
+     520  c_scope handler 0x1800b1c80
+     239  gs_cookie_check handler 0x1800b4020
+       5  c_scope handler 0x1800b40e8
+
+after: functions whose handler is not identified
+      52  Windows exception metadata: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      45  Windows exception metadata: language handler at 0x1800b1ea0 is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       6  Windows exception metadata: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x180007a60: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000a590: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000ae50: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000b260: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000b610: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000c130: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000c3f0: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000c5c0: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000cbf0: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000cff0: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18000ebe0: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x180029180: language handler at 0x1800ed2bc is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18002d2d8: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x180031440: language handler at 0x1800b1ea0 is not identified (it is this image's own export ucrtbase.dll!__C_specific_handler_noexcept #32 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x18007d9c8: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  Windows exception metadata: this code is a chained fragment of the function at 0x180088630: language handler at 0x1800ae640 is not identified (it is this image's own export ucrtbase.dll!__CxxFrameHandler3 #37 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+after: functions that carry a handler provenance warning: {'complete': 914, 'partial': 106}
+after: ...by what the identification rests on (complete / partial / other)
+     508       18      0  own export name and a scan of its code for the dispatcher's shape
+     406       88      0  code: every path continues the search
+       3        2      0  code: cookie wrapper in front of a named handler
+     409       90      0  failure report: assumes named system imports behave as documented
+     215       41      0  the code is a chained fragment or an inner entry of the owner
+
+after: continuations
+      20  detached blocks decoded
+      19  in-owner continuation addresses
+      18  functions with an in-owner continuation
+      13  ...of those functions, detached traversal complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+     514  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      13  complete

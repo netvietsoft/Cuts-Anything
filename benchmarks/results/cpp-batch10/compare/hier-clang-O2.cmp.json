@@ -1,0 +1,37 @@
+{
+ "binary": "bin/hier-clang-O2",
+ "abi": [
+  "itanium",
+  "itanium"
+ ],
+ "status": [
+  "complete",
+  "ok"
+ ],
+ "classes": [
+  14,
+  14
+ ],
+ "classes_common": 14,
+ "only_zword": [],
+ "only_checker": [],
+ "only_zword_count": 0,
+ "only_checker_count": 0,
+ "base_links_differ": [],
+ "base_links_differ_count": 0,
+ "vtables_common_classes": [
+  15,
+  15
+ ],
+ "vtable_sets_differ_count": 0,
+ "vtable_sets_differ": [],
+ "slots_common_classes": [
+  40,
+  40
+ ],
+ "slot_counts_differ_count": 0,
+ "slot_counts_differ": [],
+ "zword_total_rows": 14,
+ "zword_vtables": 15,
+ "checker_vtables": 15
+}

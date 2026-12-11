@@ -1,0 +1,29 @@
+{
+ "functions": {
+  "dwarfdump": 2629,
+  "zword": 2629,
+  "same_entry": 2629,
+  "same_entry_and_name": 2629,
+  "missing_in_zword": [],
+  "missing_count": 0,
+  "extra_in_zword": [],
+  "extra_count": 0,
+  "name_differences": [],
+  "name_difference_count": 0
+ },
+ "parameters": {
+  "functions_compared": 2629,
+  "names_agree": 2629,
+  "types_agree": 2629,
+  "differences": []
+ },
+ "types": {
+  "named_struct_union_definitions": 232,
+  "agree": 231,
+  "absent_in_zword": [
+   "struct sqlite3_api_routines"
+  ],
+  "absent_count": 1,
+  "differences": []
+ }
+}

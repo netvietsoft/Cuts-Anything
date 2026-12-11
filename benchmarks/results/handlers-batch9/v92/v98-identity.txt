@@ -1,0 +1,13 @@
+v98 stays byte-identical (scripts: C:\zb9-handlers\scripts\v98_identity.sh, Windows GNU, CPUs 0-5)
+
+A v98 plan was made with plain int8 a312c357 in a fresh store, run to completion with the branch
+build 949143e7, and its stored results paged and compared with the same plan run by int8 itself.
+
+pe-x64-notepad.exe: plan f76cf2454ca39d87c0a366196af64af5f7f113267644f43e1d13c7dab4813be9 (same id as int8's own sweep)
+  stored graph and decompilation artifact ids: branch 1046, int8 1046, equal True; 433 complete, 90 partial
+pe-x64-ntdll.dll: plan f76cf2454ca39d87c0a366196af64af5f7f113267644f43e1d13c7dab4813be9 (same id as int8's own sweep)
+  stored graph and decompilation artifact ids: branch 12704, int8 12704, equal True
+
+`sweep-prepare` of the branch on such a store makes a new v92 plan
+(6f7880fd71befa7e5949ad3ceb41bd674342c5663a6c64ba4fd880531ebf3f13) for new work and leaves the
+v98 plan as it is, as v98 did over v91.

@@ -1,0 +1,144 @@
+binary: elf-x64-python3.12
+function: 0x650b40
+borer listing: {'address': '0x650b40', 'size': 61, 'blocks': 7, 'instrs': 17, 'callers': 10, 'callees': 3, 'src': '-', 'name': 'sub_650b40'}
+zword: status=partial instructions=20 lines=116
+
+============================== zword ==============================
+function sub_650b40() {
+    d0 = live_in(Register { root: "r10" });
+    d1 = live_in(Register { root: "r8" });
+    d2 = live_in(Register { root: "r9" });
+    d3 = live_in(Register { root: "rax" });
+    d4 = live_in(Register { root: "rbp" });
+    d5 = live_in(Register { root: "rcx" });
+    d6 = live_in(Register { root: "rdi" });
+    d7 = live_in(Register { root: "rdx" });
+    d8 = live_in(Register { root: "rsi" });
+    d9 = live_in(Register { root: "rsp" });
+    d10 = live_in(Flags);
+    d11 = live_in(Memory);
+    goto L_650b40;
+L_5166d1:
+    call(0x5f1620); /* inferred sysv_amd64 ABI */
+    d26 = unknown_value();
+    d27 = unknown_value();
+    d28 = unknown_value();
+    d29 = unknown_value();
+    d30 = unknown_value();
+    d31 = unknown_value();
+    d32 = unknown_value();
+    d33 = unknown_value();
+    d34 = unknown_value();
+    d35 = unknown_value();
+    d36 = x86_logic_flags(64, And, d29, d29);
+    if (x86_condition("ne", d36)) goto L_5166ec;
+    goto L_5166db;
+L_5166db:
+    d54 = phi(L_5166d1: d26, L_650b5f: d15);
+    d55 = phi(L_5166d1: d27, L_650b5f: d16);
+    d56 = phi(L_5166d1: d28, L_650b5f: d17);
+    d57 = phi(L_5166d1: d29, L_650b5f: d38);
+    d58 = phi(L_5166d1: d14, L_650b5f: d14);
+    d59 = phi(L_5166d1: d30, L_650b5f: d19);
+    d60 = phi(L_5166d1: d31, L_650b5f: d20);
+    d61 = phi(L_5166d1: d32, L_650b5f: d37);
+    d62 = phi(L_5166d1: d33, L_650b5f: d22);
+    d63 = phi(L_5166d1: d13, L_650b5f: d13);
+    d64 = phi(L_5166d1: d36, L_650b5f: d39);
+    d65 = phi(L_5166d1: d35, L_650b5f: d24);
+    d66 = load64(d65, wrap64(0xa31a60));
+    d67 = zext64(u32(0x716380));
+    call(0x5f2730); /* inferred sysv_amd64 ABI */
+    d68 = unknown_value();
+    d69 = unknown_value();
+    d70 = unknown_value();
+    d71 = unknown_value();
+    d72 = unknown_value();
+    d73 = unknown_value();
+    d74 = unknown_value();
+    d75 = unknown_value();
+    d76 = unknown_value();
+    d77 = unknown_value();
+    goto L_5166ec;
+L_5166ec:
+    d40 = phi(L_5166d1: d26, L_5166db: d68);
+    d41 = phi(L_5166d1: d27, L_5166db: d69);
+    d42 = phi(L_5166d1: d28, L_5166db: d70);
+    d43 = phi(L_5166d1: d29, L_5166db: d71);
+    d44 = phi(L_5166d1: d14, L_5166db: d58);
+    d45 = phi(L_5166d1: d30, L_5166db: d72);
+    d46 = phi(L_5166d1: d31, L_5166db: d73);
+    d47 = phi(L_5166d1: d32, L_5166db: d74);
+    d48 = phi(L_5166d1: d33, L_5166db: d75);
+    d49 = phi(L_5166d1: d13, L_5166db: d63);
+    d50 = phi(L_5166d1: d36, L_5166db: d76);
+    d51 = phi(L_5166d1: d35, L_5166db: d77);
+    d52 = zext64(u32(extract_bits(d47, 0, 32) | u32(0xffffffff)));
+    d53 = x86_logic_flags(32, Or, extract_bits(d47, 0, 32), u32(0xffffffff));
+    goto L_650b5b;
+L_650b40:
+    d12 = store64(d11, wrap64(d9 + -8), d4);
+    d13 = u64(d9 - u64(0x8));
+    d14 = d13;
+    call(0x5648f0); /* inferred sysv_amd64 ABI */
+    d15 = unknown_value();
+    d16 = unknown_value();
+    d17 = unknown_value();
+    d18 = unknown_value();
+    d19 = unknown_value();
+    d20 = unknown_value();
+    d21 = unknown_value();
+    d22 = unknown_value();
+    d23 = unknown_value();
+    d24 = unknown_value();
+    d25 = x86_sub_flags(64, Subtract, d18, u64(0xffffffffffffffff));
+    if (x86_condition("e", d25)) goto L_5166d1;
+    goto L_650b53;
+L_650b53:
+    d37 = zext64(extract_bits(d18, 0, 32));
+    d38 = x86_shr(64, d18, u8(0x20));
+    d39 = x86_shift_flags(64, X86ShiftRight, d18, u8(0x20), d25);
+    if (x86_condition("ne", d39)) goto L_650b5f;
+    goto L_650b5b;
+L_650b5b:
+    d78 = phi(L_5166ec: d40, L_650b53: d15);
+    d79 = phi(L_5166ec: d41, L_650b53: d16);
+    d80 = phi(L_5166ec: d42, L_650b53: d17);
+    d81 = phi(L_5166ec: d43, L_650b53: d38);
+    d82 = phi(L_5166ec: d44, L_650b53: d14);
+    d83 = phi(L_5166ec: d45, L_650b53: d19);
+    d84 = phi(L_5166ec: d46, L_650b53: d20);
+    d85 = phi(L_5166ec: d52, L_650b53: d37);
+    d86 = phi(L_5166ec: d48, L_650b53: d22);
+    d87 = phi(L_5166ec: d49, L_650b53: d13);
+    d88 = phi(L_5166ec: d53, L_650b53: d39);
+    d89 = phi(L_5166ec: d51, L_650b53: d24);
+    d90 = zext64(extract_bits(d85, 0, 32));
+    d91 = u64(d87 + u64(0x8));
+    d92 = load64(d89, wrap64(d87 + 0));
+    return_to_caller(0); /* rax = d90 at return */ /* memory = d89 at return */
+L_650b5f:
+    goto L_5166db;
+}
+
+============================== borer ==============================
+// sub_650b40 @ 0x650b40: 17 instructions, 7 blocks
+// checked vs binary: statements as emitted, 6/7 blocks: 5 proved vs lift, 1 tested x3 states, 1 unknown; unchecked: 1 not in text, C spelling, later text passes
+// warn: goto * 1x: an indirect jump whose targets were not recovered; callee PyLong_AsUnsignedLong: no prototype in the text, so arguments and result are guesses
+// signature: uint32_t sub_650b40()
+// hands back rdx: a caller reads it after the call
+extern uint64_t PyErr_SetString(uint64_t, uint64_t);
+uint64_t var1;
+uint32_t rdx;
+uint64_t PyExc_OverflowError; // @ 0xa31a60
+
+var1 = PyLong_AsUnsignedLong();
+if (var1 == -1) goto *0x5166d1;
+rdx = var1;
+if (var1 >> 32 != 0) {
+  PyErr_SetString(PyExc_OverflowError, "mode out of range");
+  return 0xffffffff;
+}
+return rdx;
+# since=7d55cf5d
+# evidence: 3-537af15c

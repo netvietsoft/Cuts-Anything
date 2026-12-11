@@ -1,0 +1,141 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "elf-a64-gofmt",
+ "cpu": "30",
+ "started": "2026-11-20T21:01:37",
+ "load_avg_start": [
+  21.7841796875,
+  23.0126953125,
+  25.03955078125
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "ELF AARCH64"
+ },
+ "analyse_once": {
+  "wall": 749.77,
+  "cpu": 191.32,
+  "rss": 587692,
+  "wall_outer": 766.1916265309555,
+  "runs": [
+   {
+    "wall": 749.77,
+    "wall_outer": 766.1916265309555,
+    "cpu": 191.32,
+    "rss": 587692,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 3.3969,
+    "cpu": 1.1316
+   },
+   "load": {
+    "wall": 0.0849,
+    "cpu": 0.0235
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 746.1027,
+    "cpu": 185.9765
+   },
+   "pickle": {
+    "wall": 9.0981,
+    "cpu": 2.6562
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/elf-a64-gofmt",
+   "/out/state/elf-a64-gofmt"
+  ],
+  "functions": 3477,
+  "functions_total": 4553,
+  "kinds": {
+   "code": 3477,
+   "alignment": 1046,
+   "simprocedure": 30
+  },
+  "xrefs": 33765,
+  "arch": "AARCH64",
+  "loader": "ELF",
+  "disk": 34564004,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 3477,
+  "cost": {
+   "wall": 15.05,
+   "cpu": 3.11,
+   "rss": 402820,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "warm_read_once": {
+  "wall": 17.02,
+  "cpu": 4.04,
+  "rss": 402856,
+  "wall_outer": 17.762784316088073,
+  "runs": [
+   {
+    "wall": 17.02,
+    "wall_outer": 17.762784316088073,
+    "cpu": 4.04,
+    "rss": 402856,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 4.8196,
+    "cpu": 0.993
+   },
+   "unpickle": {
+    "wall": 8.3316,
+    "cpu": 1.9544
+   },
+   "decompile": {
+    "wall": 0.7387,
+    "cpu": 0.1898
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/elf-a64-gofmt",
+   "0x91b00",
+   "/out/state/elf-a64-gofmt"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.415869,
+   "repeat_median": 6.9e-05,
+   "requests": 2,
+   "session_cpu": 4.08,
+   "session_rss": 402756,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 34564004,
+  "text_lines": 12,
+  "text_head": "int runtime.closefd(unsigned long a0, unsigned long a1, unsigned long a2, unsigned long a3, unsigned long a4, unsigned long a5, unsigned long a6, unsigned long a7, unsigned long a8, unsigned long a9, unsigned long a10, unsigned long a11, unsigned long a12, unsigned long a13, unsigned long a14, unsigned long a15, int a16)\n{\n    unsigned long long v0;  // x0\n    unsigned long long v1;  // 4106\n\n    v0 = close(a16);\n    v1 = arm64g_calculate_condition(50, v0, 0xfff, 0);\n    if (!(v1 & 1))\n        v0 = 0xffffffff;\n    return v0;\n}\n",
+  "target": "0x91b00"
+ },
+ "load_avg_end": [
+  14.16259765625,
+  16.814453125,
+  21.173828125
+ ]
+}

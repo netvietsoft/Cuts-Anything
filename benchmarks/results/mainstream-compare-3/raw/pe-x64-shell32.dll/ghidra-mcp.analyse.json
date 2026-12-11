@@ -1,0 +1,151 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "analyse",
+ "cpu": "24",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795625823.6467397,
+ "load_average_1m": 8.83837890625,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 717.807,
+   "result": {
+    "wall": 717.76,
+    "wall_outer": 738.0514184729982,
+    "cpu": 716.88,
+    "rss": 1193904,
+    "rss_sum": 1591336,
+    "ready_s": 732.3701659299986,
+    "init_s": 4.145185859990306,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 717.76,
+      "wall_outer": 738.0514184729982,
+      "init_s": 4.145185859990306,
+      "ready_s": 732.3701659299986,
+      "answer_s": null,
+      "cpu": 716.88,
+      "rss": 1193904,
+      "rss_sum": 1591336,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 32455,
+    "functions_listed": 32455,
+    "disk": 148145179,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "pe-x64-shell32.dll",
+     "project_path": "/pe-x64-shell32.dll",
+     "executable_path": "/corpus/pe-x64-shell32.dll",
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "180000000",
+     "min_address": "180000000",
+     "max_address": "ff0000184f",
+     "memory_size": 7983768,
+     "function_count": 32455,
+     "external_function_count": 3077,
+     "entry_points": [
+      "1801850c0",
+      "1801ff200",
+      "180190d40",
+      "18079c000",
+      "1801ff220",
+      "18079c008",
+      "18079c010",
+      "18018f5c0",
+      "1802e79d0",
+      "1802028f0",
+      "1802db840",
+      "1801fe7c0",
+      "1801fe780",
+      "1801fe8a0",
+      "1801fe6c0",
+      "1801fe6e0",
+      "1801fe840",
+      "180252420",
+      "1801fe860",
+      "1801fe760",
+      "1801fe700",
+      "18079c018",
+      "1801fe8c0",
+      "1801ff820",
+      "1801feba0",
+      "18079c020",
+      "18079c028",
+      "18079c030",
+      "18079c038",
+      "18079c040",
+      "1801fec80",
+      "1801feaa0"
+     ],
+     "md5": "6c28df714ca47eb01e32a7c4fbb8574f",
+     "sha256": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6"
+    },
+    "not_ready_retries_at_default": 24,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 717.76,
+      "cpu": 716.88,
+      "rss": 1193904,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 882.61,
+   "result": {
+    "wall_outer": 910.0392541379988,
+    "exit": 0,
+    "wall": 882.55,
+    "cpu": 160.87,
+    "rss": 585320,
+    "rss_sum": 1171048,
+    "processes_seen": 3111,
+    "gnu_time": {
+     "wall": 882.55,
+     "cpu": 160.87,
+     "rss": 585248
+    },
+    "functions": 32455,
+    "decompiled": 3103,
+    "failed": 0,
+    "budget_stopped": true,
+    "errors": {},
+    "mean_call_s": 0.28905399447256247,
+    "texts_seen": 3103,
+    "texts_with_pseudocode": 3103
+   }
+  }
+ },
+ "finished": 1795627424.0655086,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1600.5,
+ "unit_limit_s": 14400.0
+}

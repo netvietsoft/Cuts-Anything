@@ -1,0 +1,55 @@
+binary: elf-x64-python3.12
+function: 0x6b4120
+borer listing: {'address': '0x6b4120', 'blocks': 10, 'callees': 4, 'callers': 4, 'instrs': 46, 'name': 'PyErr_Display', 'size': 129, 'src': 'sym'}
+zword: status=complete instructions=59 lines=18
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 5 calls with inferred arguments; saves of rbp, r13, r12, rbx not shown
+uint64_t PyErr_Display(uint64_t rdi, uint64_t rsi, uint64_t rdx) {
+    *(uint64_t*)(rsp - 0x28) = rdi;
+    uint64_t v1 = _PySys_GetAttr(*(uint64_t*)(fs_base - 8), 0xb44828);
+    if (v1 == 0) {
+        _PyObject_Dump(rsi);
+        return __fprintf_chk(*(uint64_t*)0xba68a0, 2, "lost sys.stderr\012" /* 0x707e46 */, *(uint64_t*)(rsp - 0x28)); /* tail call */
+    }
+    if (v1 == 0xa408a0) return *(uint64_t*)(rsp - 0x28);
+    uint32_t v2 = *(uint32_t*)v1;
+    if (v2 != 0xffffffff) *(uint32_t*)v1 = v2 + 1;
+    _PyErr_Display(v1, 0, rsi, rdx);
+    uint64_t v3 = *(uint64_t*)v1;
+    if ((int32_t)(uint32_t)v3 < 0) return *(uint64_t*)(rsp - 0x28);
+    *(uint64_t*)v1 = v3 - 1;
+    if (v3 != 1) return *(uint64_t*)(rsp - 0x28);
+    return _Py_Dealloc(v1); /* tail call */
+}
+
+============================== borer ==============================
+// PyErr_Display @ 0x6b4120: 46 instructions, 10 blocks
+// checked vs binary: statements as emitted, 9/10 blocks: 5 proved vs lift, 4 tested x3 states, 1 unknown; unchecked: 1 fs/gs access, C spelling, later text passes
+// warn: goto * 1x: an indirect jump whose targets were not recovered; callee _PySys_GetAttr, _PyErr_Display, _Py_Dealloc: no prototype in the text, so arguments and result are guesses; undeclared g64_b44828, _Py_NoneStruct: read but declared nowhere
+// next: borer://solve/0x6b4120 (compares against 0xa408a0: not shown to be a1)
+// signature: void PyErr_Display(uint64_t a1, uint64_t a2, uint64_t a3)
+// effects: reads g64_b44828; 2 other stores
+// layout var2: 0x0 u64
+#define fs (*(uint64_t __seg_fs *)0)
+uint64_t var1, var2, var3;
+
+var1 = _PySys_GetAttr(*(uint64_t*)(fs - 8), &g64_b44828);
+if (var1 == 0) goto *0x4b3eb3;
+if (var1 != &_Py_NoneStruct) {
+  if (*(uint32_t*)var1 != 0xffffffff) {
+    *(uint32_t*)var1 += 1;
+  }
+  var2 = var1;
+  _PyErr_Display(var1 & 0xffffffff, 0, a2, a3);
+  if ((int32_t)var2->field_0x0 >= 0) {
+    var3 = var2->field_0x0 - 1;
+    var2->field_0x0 -= 1;
+    if (var3 == 0) {
+      _Py_Dealloc(var2);
+      return;
+    }
+  }
+}
+# since=5b68c1a0
+# evidence: a-3ba48f58

@@ -1,0 +1,146 @@
+{
+ "data": {
+  "elf-a64-gofmt": {
+   "address": "0x113e80",
+   "bytes_total": 1249,
+   "callgraph_bytes": 1120,
+   "calls_total": 2,
+   "follow_ups": [
+    {
+     "bytes": 129,
+     "cpu": 0.16,
+     "name": "math/rand.globalRand"
+    }
+   ],
+   "labels": [
+    "math/rand.globalRand"
+   ],
+   "named": [
+    "math/rand.globalRand"
+   ]
+  },
+  "elf-x64-python3.12": {
+   "address": "0x4a282f",
+   "bytes_total": 498,
+   "callgraph_bytes": 317,
+   "calls_total": 2,
+   "follow_ups": [
+    {
+     "bytes": 181,
+     "cpu": 1.11,
+     "name": "_PyCompile_Assemble"
+    }
+   ],
+   "labels": [
+    "_PyCompile_Assemble"
+   ],
+   "named": [
+    "_PyCompile_Assemble"
+   ]
+  },
+  "elf-x64-tar": {
+   "address": "0x488c0",
+   "bytes_total": 1246,
+   "callgraph_bytes": 1246,
+   "calls_total": 1,
+   "follow_ups": [],
+   "labels": [
+    "sub_20d10",
+    "sub_20e00",
+    "sub_21f30",
+    "sub_2ab70",
+    "sub_2ace0",
+    "sub_340f0"
+   ],
+   "named": []
+  },
+  "macho-arm64-BootabilityBrain": {
+   "address": "0x29b910",
+   "bytes_total": 1034,
+   "callgraph_bytes": 508,
+   "calls_total": 2,
+   "follow_ups": [
+    {
+     "bytes": 526,
+     "cpu": 0.53,
+     "name": "RoseRestoreHost::init"
+    }
+   ],
+   "labels": [
+    "RoseRestoreHost::init"
+   ],
+   "named": [
+    "RoseRestoreHost::init"
+   ]
+  },
+  "macho-arm64-gofmt": {
+   "address": "0x10009bac0",
+   "bytes_total": 854,
+   "callgraph_bytes": 666,
+   "calls_total": 2,
+   "follow_ups": [
+    {
+     "bytes": 188,
+     "cpu": 0.18000000000000002,
+     "name": "reflect.directlyAssignable"
+    }
+   ],
+   "labels": [
+    "reflect.directlyAssignable"
+   ],
+   "named": [
+    "reflect.directlyAssignable"
+   ]
+  },
+  "pe-x64-notepad.exe": {
+   "address": "0x140009798",
+   "bytes_total": 345,
+   "callgraph_bytes": 345,
+   "calls_total": 1,
+   "follow_ups": [],
+   "labels": [
+    "sub_140005e90"
+   ],
+   "named": []
+  },
+  "pe-x64-ntdll.dll": {
+   "address": "0x1800dfbf0",
+   "bytes_total": 1589,
+   "callgraph_bytes": 1402,
+   "calls_total": 2,
+   "follow_ups": [
+    {
+     "bytes": 187,
+     "cpu": 0.34,
+     "name": "RtlFreeHeap"
+    }
+   ],
+   "labels": [
+    "RtlFreeHeap",
+    "sub_180035470",
+    "sub_180035b30",
+    "sub_180037f70",
+    "sub_1800d5798"
+   ],
+   "named": [
+    "RtlFreeHeap"
+   ]
+  },
+  "pe-x64-shell32.dll": {
+   "address": "0x1805d0cec",
+   "bytes_total": 970,
+   "callgraph_bytes": 970,
+   "calls_total": 1,
+   "follow_ups": [],
+   "labels": [
+    "sub_18012cf74"
+   ],
+   "named": []
+  }
+ },
+ "meta": {
+  "cpu": "31",
+  "started_load_1m": 0.5654296875,
+  "what": "borer-callers"
+ }
+}

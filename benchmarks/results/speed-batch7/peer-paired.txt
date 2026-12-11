@@ -1,0 +1,20 @@
+12.49 11.18 9.21 14/500 1682438
+pgo rep1 cpu3 elf-x64-tar cpu 2.24 s imp 0.00 prep 0.05 run 2.16 idx 0.03
+new rep1 cpu6 elf-x64-tar cpu 2.38 s imp 0.00 prep 0.02 run 2.34 idx 0.02
+base rep1 cpu4 elf-x64-tar cpu 2.38 s imp 0.00 prep 0.06 run 2.30 idx 0.02
+pgo rep2 cpu4 elf-x64-tar cpu 2.05 s imp 0.00 prep 0.01 run 2.02 idx 0.02
+new rep2 cpu3 elf-x64-tar cpu 2.22 s imp 0.00 prep 0.01 run 2.19 idx 0.02
+base rep2 cpu6 elf-x64-tar cpu 2.48 s imp 0.00 prep 0.02 run 2.44 idx 0.02
+pgo rep3 cpu6 elf-x64-tar cpu 2.21 s imp 0.00 prep 0.04 run 2.15 idx 0.02
+new rep3 cpu4 elf-x64-tar cpu 2.41 s imp 0.00 prep 0.04 run 2.36 idx 0.01
+base rep3 cpu3 elf-x64-tar cpu 2.43 s imp 0.00 prep 0.02 run 2.39 idx 0.02
+pgo rep1 cpu3 elf-x64-python3.12 cpu 21.07 s imp 0.01 prep 0.12 run 20.64 idx 0.30
+new rep1 cpu6 elf-x64-python3.12 cpu 23.82 s imp 0.01 prep 0.15 run 23.38 idx 0.28
+base rep1 cpu4 elf-x64-python3.12 cpu 25.85 s imp 0.01 prep 0.14 run 25.41 idx 0.29
+pgo rep2 cpu4 elf-x64-python3.12 cpu 22.60 s imp 0.00 prep 0.10 run 22.22 idx 0.28
+new rep2 cpu3 elf-x64-python3.12 cpu 25.07 s imp 0.00 prep 0.14 run 24.66 idx 0.27
+base rep2 cpu6 elf-x64-python3.12 cpu 27.46 s imp 0.01 prep 0.13 run 27.05 idx 0.27
+pgo rep3 cpu6 elf-x64-python3.12 cpu 26.48 s imp 0.01 prep 0.11 run 25.97 idx 0.39
+new rep3 cpu4 elf-x64-python3.12 cpu 29.40 s imp 0.00 prep 0.12 run 28.96 idx 0.32
+base rep3 cpu3 elf-x64-python3.12 cpu 31.35 s imp 0.01 prep 0.14 run 30.89 idx 0.31
+25.43 16.36 11.38 21/551 1706796

@@ -1,0 +1,306 @@
+{
+ "binary": "elf-x64-tar",
+ "config": "default",
+ "heap": "4G",
+ "launched_epoch_ms": 1795617745398.5884,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx4G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/elf-x64-tar",
+   "elf-x64-tar",
+   "-import",
+   "/corpus/elf-x64-tar",
+   "-scriptPath",
+   "/scripts",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/elf-x64-tar.all.json",
+   "/out/results/elf-x64-tar.texts.jsonl.gz",
+   "0x12d810",
+   "argp_parse",
+   "A lone zero block at %s",
+   "0x12d814"
+  ],
+  "wall_s": 46.8059599670014,
+  "outer_wall_s": 46.85736599699885,
+  "cpu_s": 44.806096999999994,
+  "gnu_time": {
+   "wall_s": 44.88,
+   "cpu_s": 44.79
+  },
+  "peak_rss_kib_gnu_time": 614760,
+  "peak_rss_kib_tree_sampled": 1192620,
+  "peak_rss_kib": 1192620,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 827,
+  "thunks": 427,
+  "external_functions": 218,
+  "decompiled": 827,
+  "timeouts": 0,
+  "failures": 0,
+  "statuses": {
+   "ok": 827
+  },
+  "failure_examples": [],
+  "pseudocode_lines": 39288,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 12.371558563,
+  "script_seconds": 13.055200181,
+  "jvm_uptime_s": 46.257,
+  "instructions": 64979,
+  "language": "x86:LE:64:default",
+  "compiler": "gcc",
+  "max_heap_bytes": 4151836672,
+  "decompile_all_start": {
+   "epoch_ms": 1795617778341,
+   "jvm_cpu_s": 31.36,
+   "children_cpu_s": 0.02,
+   "jvm_hwm_kib": 594972,
+   "jvm_rss_kib": 594972,
+   "children_rss_kib": 9964
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795617789764,
+   "jvm_cpu_s": 37.1,
+   "children_cpu_s": 6.29,
+   "jvm_hwm_kib": 614184,
+   "jvm_rss_kib": 614184,
+   "children_rss_kib": 39424
+  },
+  "cold_answers": {
+   "analysis_done": {
+    "epoch_ms": 1795617777697,
+    "jvm_cpu_s": 30.98,
+    "children_cpu_s": 0.0,
+    "jvm_hwm_kib": 594424,
+    "jvm_rss_kib": 594424,
+    "children_rss_kib": 3692
+   },
+   "decompile": {
+    "reply": {
+     "task": "decompile",
+     "argument": "0x12d810",
+     "result": {
+      "status": "ok",
+      "created": true,
+      "name": "FUN_0012d810",
+      "instructions": 74,
+      "body_bytes": 312,
+      "decompile_ms": 37.312534,
+      "c": "\nbool FUN_0012d810(long param_1)\n\n{\n  long lVar1;\n  \n  if (DAT_0016b920 == 0) {\n    return true;\n  }\n  do {\n    if (**(char **)(DAT_0016b920 + 0x10) == '\\0') {\n      FUN_00126760(*(undefined4 *)(DAT_0016b920 + 0x28));\n      DAT_0016b920 = 0;\n      DAT_0016b918 = 0;\n      return true;\n    }\n    lVar1 = FUN_00123a40(param_1,0);\n    if (DAT_0016b9e0 == '\\0') {\njoined_r0x0012d8ea:\n      if (lVar1 != 0) {\n        if (((*(char *)(param_1 + *(long *)(lVar1 + 0x18)) != '/') || (DAT_0016b8c8 == 0)) ||\n           (*(long *)(lVar1 + 0x30) == 0)) {\n          *(long *)(lVar1 + 0x30) = *(long *)(lVar1 + 0x30) + 1;\n        }\n        FUN_00126760(*(undefined4 *)(lVar1 + 0x28));\n        if (DAT_0016ba38 == 0) {\n          return *(long *)(lVar1 + 0x30) != 0;\n        }\n        return *(long *)(lVar1 + 0x30) == DAT_0016ba38;\n      }\n    }\n    else if (DAT_0016b920 == lVar1) {\n      DAT_0016b9e0 = '\\0';\n      goto joined_r0x0012d8ea;\n    }\n    if (((DAT_0016b9e1 == '\\0') || (*(long *)(DAT_0016b920 + 0x30) == 0)) ||\n       (FUN_0012d630(), *(long *)(DAT_0016b920 + 0x30) != 0)) {\n      return false;\n    }\n  } while( true );\n}\n\n"
+     },
+     "seconds": 0.315016671
+    },
+    "done": {
+     "epoch_ms": 1795617778027,
+     "jvm_cpu_s": 31.24,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 594856,
+     "jvm_rss_kib": 594856,
+     "children_rss_kib": 10448
+    }
+   },
+   "find_function_by_name": {
+    "reply": {
+     "task": "find_function_by_name",
+     "argument": "argp_parse",
+     "functions": [
+      {
+       "address": "0x1460a0",
+       "name": "argp_parse",
+       "qualified": "argp_parse",
+       "thunk": false,
+       "body_bytes": 4038,
+       "instructions": 887,
+       "source": "IMPORTED"
+      }
+     ],
+     "seconds": 0.001341652
+    },
+    "done": {
+     "epoch_ms": 1795617778029,
+     "jvm_cpu_s": 31.24,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 594856,
+     "jvm_rss_kib": 594856,
+     "children_rss_kib": 10448
+    }
+   },
+   "find_by_string": {
+    "reply": {
+     "task": "find_by_string",
+     "argument": "A lone zero block at %s",
+     "strings": [
+      {
+       "address": "0x15540e",
+       "text": "A lone zero block at %s",
+       "functions": [
+        "0x115630"
+       ]
+      }
+     ],
+     "seconds": 0.022726615
+    },
+    "done": {
+     "epoch_ms": 1795617778056,
+     "jvm_cpu_s": 31.27,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 594924,
+     "jvm_rss_kib": 594924,
+     "children_rss_kib": 10448
+    }
+   },
+   "find_by_address": {
+    "reply": {
+     "task": "find_by_address",
+     "argument": "0x12d814",
+     "function": {
+      "address": "0x12d810",
+      "name": "FUN_0012d810",
+      "qualified": "FUN_0012d810",
+      "thunk": false,
+      "body_bytes": 312,
+      "instructions": 74,
+      "source": "DEFAULT"
+     },
+     "seconds": 0.000358052
+    },
+    "done": {
+     "epoch_ms": 1795617778057,
+     "jvm_cpu_s": 31.27,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 594924,
+     "jvm_rss_kib": 594924,
+     "children_rss_kib": 10448
+    }
+   },
+   "xrefs_to": {
+    "reply": {
+     "task": "xrefs_to",
+     "argument": "0x12d810",
+     "references": [
+      {
+       "source": "0x15f008",
+       "type": "INDIRECTION",
+       "function": null
+      },
+      {
+       "source": "0x1627f0",
+       "type": "DATA",
+       "function": null
+      }
+     ],
+     "seconds": 0.000221848
+    },
+    "done": {
+     "epoch_ms": 1795617778057,
+     "jvm_cpu_s": 31.27,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 594924,
+     "jvm_rss_kib": 594924,
+     "children_rss_kib": 10448
+    }
+   },
+   "callers": {
+    "reply": {
+     "task": "callers",
+     "argument": "0x12d810",
+     "callers": [],
+     "function_found": true,
+     "seconds": 6.1085e-05
+    },
+    "done": {
+     "epoch_ms": 1795617778058,
+     "jvm_cpu_s": 31.27,
+     "children_cpu_s": 0.01,
+     "jvm_hwm_kib": 594924,
+     "jvm_rss_kib": 594924,
+     "children_rss_kib": 10448
+    }
+   }
+  }
+ },
+ "analysis": {
+  "analyzers_s": {
+   "ASCII Strings": 0.639,
+   "Apply Data Archives": 0.638,
+   "Call Convention ID": 0.013,
+   "Call-Fixup Installer": 5.501,
+   "Create Address Tables": 0.167,
+   "Create Address Tables - One Time": 0.048,
+   "Create Function": 0.546,
+   "DWARF": 0.024,
+   "Data Reference": 0.295,
+   "Decompiler Switch Analysis": 0.43,
+   "Decompiler Switch Analysis - One Time": 3.079,
+   "Demangler GNU": 0.258,
+   "Disassemble": 1.932,
+   "Disassemble Entry Points": 0.098,
+   "ELF Scalar Operand References": 0.859,
+   "Embedded Media": 0.006,
+   "External Entry References": 0.0,
+   "Function ID": 0.109,
+   "Function Start Pre Search": 0.023,
+   "Function Start Search": 0.08,
+   "Function Start Search After Code": 0.051,
+   "Function Start Search After Data": 0.038,
+   "GCC Exception Handlers": 0.678,
+   "Non-Returning Functions - Discovered": 1.082,
+   "Non-Returning Functions - Known": 0.009,
+   "Reference": 0.513,
+   "Shared Return Calls": 0.211,
+   "Source Language Support": 0.01,
+   "Stack": 2.498,
+   "Subroutine References": 0.139,
+   "Subroutine References - One Time": 0.0,
+   "Variadic Function Signature Override": 0.161,
+   "x86 Constant Reference Analyzer": 4.406
+  },
+  "total_analysis_s": 24.0
+ },
+ "options_log": [],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations."
+ ],
+ "project_bytes": 8094715,
+ "texts_bytes": 185370,
+ "load_average_1m": 10.14306640625,
+ "retained_bytes": 8280085,
+ "status": "complete"
+}

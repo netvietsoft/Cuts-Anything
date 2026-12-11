@@ -1,0 +1,7934 @@
+{
+ "rows": [
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 0.8298823119839653,
+    "borer": 3.6500870609888807,
+    "ghidra": 75.41487173701171
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (fast; CPU default (reused) 285 s, tuned (reused) 107 s, fast 72 s); one run each; that run found 519 functions, decompiled 518, timeouts 1",
+   "cells": {
+    "zword": "829.9 ms",
+    "borer": "3.65 s",
+    "ghidra": "75.41 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "CPU time",
+   "values": {
+    "zword": 0.70237,
+    "borer": 3.4356799999999996,
+    "ghidra": 71.589426
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "702.4 ms",
+    "borer": "3.44 s",
+    "ghidra": "71.59 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 39660,
+    "borer": 114332,
+    "ghidra": 1695796
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx4G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "38.7 MiB",
+    "borer": "111.7 MiB",
+    "ghidra": "1656.1 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 1078720,
+    "borer": 1596571,
+    "ghidra": 6276122
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 6.4 MB",
+   "cells": {
+    "zword": "1.1 MB",
+    "borer": "1.6 MB",
+    "ghidra": "6.3 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "functions found",
+   "values": {
+    "zword": 523,
+    "borer": 523,
+    "ghidra": 519
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "523",
+    "borer": "523",
+    "ghidra": "519"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 523,
+    "borer": 523,
+    "ghidra": 518
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 1 (30 s default), failures 0",
+   "cells": {
+    "zword": "523",
+    "borer": "523",
+    "ghidra": "518"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 0.9980732177263969
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "99.8%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 2.423167386907153,
+    "borer": 6.036249203025363,
+    "ghidra": 40.27355235500727
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (tuned; CPU default (reused) 93 s, tuned (reused) 39 s, fast 54 s); one run each; that run found 826 functions, decompiled 826, timeouts 0",
+   "cells": {
+    "zword": "2.42 s",
+    "borer": "6.04 s",
+    "ghidra": "40.27 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "CPU time",
+   "values": {
+    "zword": 2.1417699999999997,
+    "borer": 5.711714,
+    "ghidra": 38.988803
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "2.14 s",
+    "borer": "5.71 s",
+    "ghidra": "38.99 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 29588,
+    "borer": 78132,
+    "ghidra": 705992
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx4G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "28.9 MiB",
+    "borer": "76.3 MiB",
+    "ghidra": "689.4 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 2197852,
+    "borer": 2477831,
+    "ghidra": 8111102
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 8.3 MB",
+   "cells": {
+    "zword": "2.2 MB",
+    "borer": "2.5 MB",
+    "ghidra": "8.1 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "functions found",
+   "values": {
+    "zword": 1034,
+    "borer": 820,
+    "ghidra": 826
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "1034",
+    "borer": "820",
+    "ghidra": "826"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 1034,
+    "borer": 820,
+    "ghidra": 826
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 0 (30 s default), failures 0",
+   "cells": {
+    "zword": "1034",
+    "borer": "820",
+    "ghidra": "826"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-tar",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 5.5488665560260415,
+    "borer": 20.04996809794102,
+    "ghidra": 117.13074514002074
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (tuned; CPU default (reused) 246 s, tuned (reused) 114 s, fast 159 s); one run each; that run found 3321 functions, decompiled 3321, timeouts 0",
+   "cells": {
+    "zword": "5.55 s",
+    "borer": "20.05 s",
+    "ghidra": "117.13 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "CPU time",
+   "values": {
+    "zword": 5.1334610000000005,
+    "borer": 19.002865,
+    "ghidra": 113.72340100000001
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.13 s",
+    "borer": "19.00 s",
+    "ghidra": "113.72 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 31736,
+    "borer": 103312,
+    "ghidra": 784556
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx8G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "31.0 MiB",
+    "borer": "100.9 MiB",
+    "ghidra": "766.2 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 9762670,
+    "borer": 13099055,
+    "ghidra": 52577302
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 54.1 MB",
+   "cells": {
+    "zword": "9.8 MB",
+    "borer": "13.1 MB",
+    "ghidra": "52.6 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "functions found",
+   "values": {
+    "zword": 3254,
+    "borer": 3252,
+    "ghidra": 3321
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "3254",
+    "borer": "3252",
+    "ghidra": "3321"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 3254,
+    "borer": 3252,
+    "ghidra": 3321
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 0 (30 s default), failures 0",
+   "cells": {
+    "zword": "3254",
+    "borer": "3252",
+    "ghidra": "3321"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-gofmt",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 5.729166204109788,
+    "borer": 20.48044417798519,
+    "ghidra": 67.92651985003613
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (tuned; CPU default (reused) 198 s, tuned (reused) 66 s, fast 100 s); one run each; that run found 2192 functions, decompiled 2192, timeouts 0",
+   "cells": {
+    "zword": "5.73 s",
+    "borer": "20.48 s",
+    "ghidra": "67.93 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "CPU time",
+   "values": {
+    "zword": 5.358466,
+    "borer": 19.350161999999997,
+    "ghidra": 65.585228
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.36 s",
+    "borer": "19.35 s",
+    "ghidra": "65.59 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 29780,
+    "borer": 94016,
+    "ghidra": 689260
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx4G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "29.1 MiB",
+    "borer": "91.8 MiB",
+    "ghidra": "673.1 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 8461103,
+    "borer": 12880270,
+    "ghidra": 26936326
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 28.6 MB",
+   "cells": {
+    "zword": "8.5 MB",
+    "borer": "12.9 MB",
+    "ghidra": "26.9 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "functions found",
+   "values": {
+    "zword": 3181,
+    "borer": 3179,
+    "ghidra": 2192
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "3181",
+    "borer": "3179",
+    "ghidra": "2192"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 3181,
+    "borer": 3179,
+    "ghidra": 2192
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 0 (30 s default), failures 0",
+   "cells": {
+    "zword": "3181",
+    "borer": "3179",
+    "ghidra": "2192"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-a64-gofmt",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 10.75490729790181,
+    "borer": 32.696019225986674,
+    "ghidra": 113.43522719398607
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (tuned; CPU default (reused) 227 s, tuned (reused) 110 s, fast 142 s); one run each; that run found 4656 functions, decompiled 4656, timeouts 0",
+   "cells": {
+    "zword": "10.75 s",
+    "borer": "32.70 s",
+    "ghidra": "113.44 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "CPU time",
+   "values": {
+    "zword": 9.996107,
+    "borer": 31.014199,
+    "ghidra": 110.339624
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "10.00 s",
+    "borer": "31.01 s",
+    "ghidra": "110.34 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 44292,
+    "borer": 137900,
+    "ghidra": 916224
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx4G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "43.3 MiB",
+    "borer": "134.7 MiB",
+    "ghidra": "894.8 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 12532013,
+    "borer": 14971656,
+    "ghidra": 33555474
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 35.1 MB",
+   "cells": {
+    "zword": "12.5 MB",
+    "borer": "15.0 MB",
+    "ghidra": "33.6 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "functions found",
+   "values": {
+    "zword": 6352,
+    "borer": 4690,
+    "ghidra": 4656
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "6352",
+    "borer": "4690",
+    "ghidra": "4656"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 6352,
+    "borer": 4690,
+    "ghidra": 4656
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 0 (30 s default), failures 0",
+   "cells": {
+    "zword": "6352",
+    "borer": "4690",
+    "ghidra": "4656"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 24.43025821307674,
+    "borer": 99.04668263497297,
+    "ghidra": 1233.7931757940678
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (fast; CPU default (reused) 5937 s, tuned (reused) 5760 s, fast 1171 s); one run each; that run found 7204 functions, decompiled 7178, timeouts 26",
+   "cells": {
+    "zword": "24.43 s",
+    "borer": "99.05 s",
+    "ghidra": "1233.79 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "CPU time",
+   "values": {
+    "zword": 23.013360000000002,
+    "borer": 93.73625600000001,
+    "ghidra": 1170.636723
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "23.01 s",
+    "borer": "93.74 s",
+    "ghidra": "1170.64 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 44208,
+    "borer": 280296,
+    "ghidra": 3007308
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx8G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "43.2 MiB",
+    "borer": "273.7 MiB",
+    "ghidra": "2936.8 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 29398346,
+    "borer": 37494554,
+    "ghidra": 92914714
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 95.7 MB",
+   "cells": {
+    "zword": "29.4 MB",
+    "borer": "37.5 MB",
+    "ghidra": "92.9 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "functions found",
+   "values": {
+    "zword": 12221,
+    "borer": 11882,
+    "ghidra": 7269
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "12221",
+    "borer": "11882",
+    "ghidra": "7269"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 12221,
+    "borer": 11880,
+    "ghidra": 7243
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 26 (30 s default), failures 0",
+   "cells": {
+    "zword": "12221",
+    "borer": "11880",
+    "ghidra": "7243"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "elf-x64-python3.12",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 0.9998316781686585,
+    "ghidra": 0.9964231668730225
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "99.6%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 18.915459927986376,
+    "borer": 62.891872555948794,
+    "ghidra": 356.19304423290305
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (tuned; CPU default (reused) 511 s, tuned (reused) 343 s, fast 412 s); one run each; that run found 14228 functions, decompiled 14228, timeouts 0",
+   "cells": {
+    "zword": "18.92 s",
+    "borer": "62.89 s",
+    "ghidra": "356.19 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "CPU time",
+   "values": {
+    "zword": 17.217812,
+    "borer": 59.482929,
+    "ghidra": 343.466267
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "17.22 s",
+    "borer": "59.48 s",
+    "ghidra": "343.47 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 48852,
+    "borer": 224748,
+    "ghidra": 993156
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx8G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "47.7 MiB",
+    "borer": "219.5 MiB",
+    "ghidra": "969.9 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 20568151,
+    "borer": 34706610,
+    "ghidra": 90113090
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 92.5 MB",
+   "cells": {
+    "zword": "20.6 MB",
+    "borer": "34.7 MB",
+    "ghidra": "90.1 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "functions found",
+   "values": {
+    "zword": 13957,
+    "borer": 13952,
+    "ghidra": 14228
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "13957",
+    "borer": "13952",
+    "ghidra": "14228"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 13957,
+    "borer": 13952,
+    "ghidra": 14228
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 0 (30 s default), failures 0",
+   "cells": {
+    "zword": "13957",
+    "borer": "13952",
+    "ghidra": "14228"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "wall, analysis + decompile every function",
+   "values": {
+    "zword": 42.25427493196912,
+    "borer": 204.45821938908193,
+    "ghidra": 995.6730086629977
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra speed rows: the fastest configuration (fast; CPU default (reused) 1535 s, tuned (reused) 1084 s, fast 949 s); one run each; that run found 32447 functions, decompiled 32438, timeouts 9",
+   "cells": {
+    "zword": "42.25 s",
+    "borer": "204.46 s",
+    "ghidra": "995.67 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "CPU time",
+   "values": {
+    "zword": 37.825463,
+    "borer": 192.896345,
+    "ghidra": 948.69003
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "37.83 s",
+    "borer": "192.90 s",
+    "ghidra": "948.69 s"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "peak RSS (all processes)",
+   "values": {
+    "zword": 60976,
+    "borer": 390928,
+    "ghidra": 3073240
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra -Xmx8G; JVM and decompiler process summed",
+   "cells": {
+    "zword": "59.5 MiB",
+    "borer": "381.8 MiB",
+    "ghidra": "3001.2 MiB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "retained disk (durable store)",
+   "values": {
+    "zword": 42360265,
+    "borer": 71290675,
+    "ghidra": 147473434
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: project database (default config); it keeps no decompiled C. With the exported C text: 152.1 MB",
+   "cells": {
+    "zword": "42.4 MB",
+    "borer": "71.3 MB",
+    "ghidra": "147.5 MB"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "functions found",
+   "values": {
+    "zword": 34280,
+    "borer": 34261,
+    "ghidra": 32455
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "different discovery rules; zword candidates, Borer indexed, Ghidra non-external functions",
+   "cells": {
+    "zword": "34280",
+    "borer": "34261",
+    "ghidra": "32455"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "functions decompiled",
+   "values": {
+    "zword": 34280,
+    "borer": 34261,
+    "ghidra": 32443
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword complete+partial (failed 0, unsupported 0); Borer indexed minus panics; Ghidra timeouts 12 (30 s default), failures 0",
+   "cells": {
+    "zword": "34280",
+    "borer": "34261",
+    "ghidra": "32443"
+   }
+  },
+  {
+   "axis": "1 whole binary",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "share decompiled without timeout/failure",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 0.9996302572793098
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword counts partial as decompiled here",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.0407081029843539,
+    "borer": 0.06580294307786971,
+    "ghidra": 7.464537541032769
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 243.96 s",
+   "cells": {
+    "zword": "40.7 ms",
+    "borer": "65.8 ms",
+    "ghidra": "7.46 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.022784,
+    "borer": 0.06189,
+    "ghidra": 6.861902
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 85.67 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "22.8 ms",
+    "borer": "61.9 ms",
+    "ghidra": "6.86 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 18232,
+    "borer": 52156,
+    "ghidra": 454148
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 809.3 MiB",
+   "cells": {
+    "zword": "17.8 MiB",
+    "borer": "50.9 MiB",
+    "ghidra": "443.5 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-x64-tar",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.04880537593271583,
+    "borer": 0.14646754204295576,
+    "ghidra": 7.375875095021911
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 69.68 s",
+   "cells": {
+    "zword": "48.8 ms",
+    "borer": "146.5 ms",
+    "ghidra": "7.38 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-x64-tar",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.029762999999999998,
+    "borer": 0.13867100000000002,
+    "ghidra": 6.7979590000000005
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 67.74 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "29.8 ms",
+    "borer": "138.7 ms",
+    "ghidra": "6.80 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-x64-tar",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 17388,
+    "borer": 53044,
+    "ghidra": 458908
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 715.4 MiB",
+   "cells": {
+    "zword": "17.0 MiB",
+    "borer": "51.8 MiB",
+    "ghidra": "448.2 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "macho-arm64-gofmt",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.12058861705008894,
+    "borer": 0.3403902450809255,
+    "ghidra": 13.45449049596209
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 206.23 s",
+   "cells": {
+    "zword": "120.6 ms",
+    "borer": "340.4 ms",
+    "ghidra": "13.45 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "macho-arm64-gofmt",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.09745299999999998,
+    "borer": 0.323389,
+    "ghidra": 12.601496000000001
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 170.21 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "97.5 ms",
+    "borer": "323.4 ms",
+    "ghidra": "12.60 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "macho-arm64-gofmt",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 20916,
+    "borer": 63104,
+    "ghidra": 510904
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 777.5 MiB",
+   "cells": {
+    "zword": "20.4 MiB",
+    "borer": "61.6 MiB",
+    "ghidra": "498.9 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-a64-gofmt",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.0885862410068512,
+    "borer": 0.3218229819322005,
+    "ghidra": 9.257955896900967
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 106.87 s",
+   "cells": {
+    "zword": "88.6 ms",
+    "borer": "321.8 ms",
+    "ghidra": "9.26 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-a64-gofmt",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.066954,
+    "borer": 0.305476,
+    "ghidra": 8.57607
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 103.45 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "67.0 ms",
+    "borer": "305.5 ms",
+    "ghidra": "8.58 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-a64-gofmt",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 18732,
+    "borer": 59200,
+    "ghidra": 501484
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 639.5 MiB",
+   "cells": {
+    "zword": "18.3 MiB",
+    "borer": "57.8 MiB",
+    "ghidra": "489.7 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.12436857703141868,
+    "borer": 0.5593610389623791,
+    "ghidra": 9.554021748015657
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 164.48 s",
+   "cells": {
+    "zword": "124.4 ms",
+    "borer": "559.4 ms",
+    "ghidra": "9.55 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.10015099999999999,
+    "borer": 0.5322,
+    "ghidra": 8.858004
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 138.34 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "100.2 ms",
+    "borer": "532.2 ms",
+    "ghidra": "8.86 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 24376,
+    "borer": 70444,
+    "ghidra": 506348
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 823.5 MiB",
+   "cells": {
+    "zword": "23.8 MiB",
+    "borer": "68.8 MiB",
+    "ghidra": "494.5 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-x64-python3.12",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.17652934393845499,
+    "borer": 1.6333426790079102,
+    "ghidra": 12.089450586936437
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 4970.49 s",
+   "cells": {
+    "zword": "176.5 ms",
+    "borer": "1.63 s",
+    "ghidra": "12.09 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-x64-python3.12",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.150692,
+    "borer": 1.5521479999999999,
+    "ghidra": 11.197980000000001
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 351.46 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "150.7 ms",
+    "borer": "1.55 s",
+    "ghidra": "11.20 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "elf-x64-python3.12",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 23664,
+    "borer": 131168,
+    "ghidra": 539236
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 867.1 MiB",
+   "cells": {
+    "zword": "23.1 MiB",
+    "borer": "128.1 MiB",
+    "ghidra": "526.6 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.171837551984936,
+    "borer": 0.9159197990084067,
+    "ghidra": 11.34116582898423
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 427.47 s",
+   "cells": {
+    "zword": "171.8 ms",
+    "borer": "915.9 ms",
+    "ghidra": "11.34 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.144091,
+    "borer": 0.8723139999999999,
+    "ghidra": 10.562266999999999
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 246.67 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "144.1 ms",
+    "borer": "872.3 ms",
+    "ghidra": "10.56 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 34096,
+    "borer": 103876,
+    "ghidra": 523228
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 888.3 MiB",
+   "cells": {
+    "zword": "33.3 MiB",
+    "borer": "101.4 MiB",
+    "ghidra": "511.0 MiB"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "cold, one process: wall",
+   "values": {
+    "zword": 0.4734267300227657,
+    "borer": 2.6140163759700954,
+    "ghidra": 12.359810618916526
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra without auto-analysis, JVM -XX:TieredStopAtLevel=1 (3/3 ok); with default auto-analysis: 746.11 s",
+   "cells": {
+    "zword": "473.4 ms",
+    "borer": "2.61 s",
+    "ghidra": "12.36 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "cold: CPU",
+   "values": {
+    "zword": 0.43163599999999996,
+    "borer": 2.493951,
+    "ghidra": 11.555085000000002
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 293.02 s (JVM plus the decompiler processes alive at the answer; the analyzers' finished decompiler processes are not counted, so a lower bound)",
+   "cells": {
+    "zword": "431.6 ms",
+    "borer": "2.49 s",
+    "ghidra": "11.56 s"
+   }
+  },
+  {
+   "axis": "2 first answer",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "cold: peak RSS",
+   "values": {
+    "zword": 48956,
+    "borer": 212372,
+    "ghidra": 521992
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "with auto-analysis: 3686.9 MiB",
+   "cells": {
+    "zword": "47.8 MiB",
+    "borer": "207.4 MiB",
+    "ghidra": "509.8 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.007006134022958577,
+    "borer": 0.061797866015695035,
+    "ghidra": 4.961266102036461
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "7.0 ms",
+    "borer": "61.8 ms",
+    "ghidra": "4.96 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.005775,
+    "borer": 0.057913,
+    "ghidra": 4.411155
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.8 ms",
+    "borer": "57.9 ms",
+    "ghidra": "4.41 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 14300,
+    "borer": 55748,
+    "ghidra": 333244
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "14.0 MiB",
+    "borer": "54.4 MiB",
+    "ghidra": "325.4 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005729199619963765,
+    "borer": 0.0013494860613718629,
+    "ghidra": 0.06212733103893697
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.3 ms",
+    "ghidra": "62.1 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 20692,
+    "borer": 62220,
+    "ghidra": 377968
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "20.2 MiB",
+    "borer": "60.8 MiB",
+    "ghidra": "369.1 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-tar",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.0069244010373950005,
+    "borer": 0.12585400405805558,
+    "ghidra": 5.131235682987608
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "6.9 ms",
+    "borer": "125.9 ms",
+    "ghidra": "5.13 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-tar",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.005738999999999999,
+    "borer": 0.119027,
+    "ghidra": 4.623914
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.7 ms",
+    "borer": "119.0 ms",
+    "ghidra": "4.62 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-tar",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 14520,
+    "borer": 52596,
+    "ghidra": 452060
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "14.2 MiB",
+    "borer": "51.4 MiB",
+    "ghidra": "441.5 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-tar",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005654760170727968,
+    "borer": 0.0012080480810254812,
+    "ghidra": 0.03837920899968594
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.2 ms",
+    "ghidra": "38.4 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-tar",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 20948,
+    "borer": 59368,
+    "ghidra": 490504
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "20.5 MiB",
+    "borer": "58.0 MiB",
+    "ghidra": "479.0 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-gofmt",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.006977554992772639,
+    "borer": 0.3014543990138918,
+    "ghidra": 4.905085274018347
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "7.0 ms",
+    "borer": "301.5 ms",
+    "ghidra": "4.91 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-gofmt",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.005849,
+    "borer": 0.286108,
+    "ghidra": 4.3934429999999995
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.8 ms",
+    "borer": "286.1 ms",
+    "ghidra": "4.39 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-gofmt",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 13828,
+    "borer": 65648,
+    "ghidra": 332440
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "13.5 MiB",
+    "borer": "64.1 MiB",
+    "ghidra": "324.6 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-gofmt",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005686249351128936,
+    "borer": 0.0012061609886586666,
+    "ghidra": 0.03925615095067769
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.2 ms",
+    "ghidra": "39.3 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-gofmt",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 20556,
+    "borer": 75504,
+    "ghidra": 368048
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "20.1 MiB",
+    "borer": "73.7 MiB",
+    "ghidra": "359.4 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-a64-gofmt",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.006389387999661267,
+    "borer": 0.31114069907926023,
+    "ghidra": 4.692558840964921
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "6.4 ms",
+    "borer": "311.1 ms",
+    "ghidra": "4.69 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-a64-gofmt",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.005343,
+    "borer": 0.268051,
+    "ghidra": 4.217647
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.3 ms",
+    "borer": "268.1 ms",
+    "ghidra": "4.22 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-a64-gofmt",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 13872,
+    "borer": 59876,
+    "ghidra": 330008
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "13.5 MiB",
+    "borer": "58.5 MiB",
+    "ghidra": "322.3 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-a64-gofmt",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005055270157754421,
+    "borer": 0.001163298962637782,
+    "ghidra": 0.02031690103467554
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.2 ms",
+    "ghidra": "20.3 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-a64-gofmt",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 20684,
+    "borer": 81708,
+    "ghidra": 367064
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "20.2 MiB",
+    "borer": "79.8 MiB",
+    "ghidra": "358.5 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.007398646092042327,
+    "borer": 0.49353510595392436,
+    "ghidra": 5.052826005965471
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "7.4 ms",
+    "borer": "493.5 ms",
+    "ghidra": "5.05 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.0062,
+    "borer": 0.469107,
+    "ghidra": 4.530349
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.2 ms",
+    "borer": "469.1 ms",
+    "ghidra": "4.53 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 14196,
+    "borer": 71740,
+    "ghidra": 424204
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "13.9 MiB",
+    "borer": "70.1 MiB",
+    "ghidra": "414.3 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005948489997535944,
+    "borer": 0.0012040979927405715,
+    "ghidra": 0.03959922806825489
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.2 ms",
+    "ghidra": "39.6 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 21176,
+    "borer": 96668,
+    "ghidra": 458400
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "20.7 MiB",
+    "borer": "94.4 MiB",
+    "ghidra": "447.7 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-python3.12",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.007765648071654141,
+    "borer": 1.455220345989801,
+    "ghidra": 5.344132657977752
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "7.8 ms",
+    "borer": "1.46 s",
+    "ghidra": "5.34 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-python3.12",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.006651,
+    "borer": 1.3669630000000002,
+    "ghidra": 4.810743
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.7 ms",
+    "borer": "1.37 s",
+    "ghidra": "4.81 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-python3.12",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 14060,
+    "borer": 131240,
+    "ghidra": 455976
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "13.7 MiB",
+    "borer": "128.2 MiB",
+    "ghidra": "445.3 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-python3.12",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005274229915812612,
+    "borer": 0.0011694240383803844,
+    "ghidra": 0.04993791598826647
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.2 ms",
+    "ghidra": "49.9 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "elf-x64-python3.12",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 21044,
+    "borer": 149148,
+    "ghidra": 499944
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "20.6 MiB",
+    "borer": "145.7 MiB",
+    "ghidra": "488.2 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.008872210048139095,
+    "borer": 0.838757422985509,
+    "ghidra": 4.998733935994096
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "8.9 ms",
+    "borer": "838.8 ms",
+    "ghidra": "5.00 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.007718999999999999,
+    "borer": 0.798084,
+    "ghidra": 4.49075
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "7.7 ms",
+    "borer": "798.1 ms",
+    "ghidra": "4.49 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 13704,
+    "borer": 103956,
+    "ghidra": 389012
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "13.4 MiB",
+    "borer": "101.5 MiB",
+    "ghidra": "379.9 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005463289562612772,
+    "borer": 0.0010405610082671046,
+    "ghidra": 0.10330261697527021
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.0 ms",
+    "ghidra": "103.3 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 22480,
+    "borer": 129820,
+    "ghidra": 459232
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "22.0 MiB",
+    "borer": "126.8 MiB",
+    "ghidra": "448.5 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "CLI, fresh process on the durable store: wall",
+   "values": {
+    "zword": 0.008972677984274924,
+    "borer": 2.2366715820971876,
+    "ghidra": 5.119940091040917
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra: analyzeHeadless -process on the saved project, -noanalysis -readOnly, decompile one function; JVM -XX:TieredStopAtLevel=1",
+   "cells": {
+    "zword": "9.0 ms",
+    "borer": "2.24 s",
+    "ghidra": "5.12 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "CLI: CPU",
+   "values": {
+    "zword": 0.007683,
+    "borer": 2.128405,
+    "ghidra": 4.582469
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "7.7 ms",
+    "borer": "2.13 s",
+    "ghidra": "4.58 s"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "CLI: peak RSS",
+   "values": {
+    "zword": 14576,
+    "borer": 213264,
+    "ghidra": 382340
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "14.2 MiB",
+    "borer": "208.3 MiB",
+    "ghidra": "373.4 MiB"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "live process: wall per read",
+   "values": {
+    "zword": 0.0005824950058013201,
+    "borer": 0.0010891110869124532,
+    "ghidra": 0.08068447990808636
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "zword/Borer: stdio MCP server; Ghidra: one analyzeHeadless process serving requests on stdin",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.1 ms",
+    "ghidra": "80.7 ms"
+   }
+  },
+  {
+   "axis": "3 warm read",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "live process: peak RSS",
+   "values": {
+    "zword": 22296,
+    "borer": 231112,
+    "ghidra": 426384
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "21.8 MiB",
+    "borer": "225.7 MiB",
+    "ghidra": "416.4 MiB"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 0",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.68,
+    "borer": 0.67,
+    "ghidra": 0.575
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "68.0%",
+    "borer": "67.0%",
+    "ghidra": "57.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.97,
+    "borer": 0.955,
+    "ghidra": 0.83
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "97.0%",
+    "borer": "95.5%",
+    "ghidra": "83.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.4921875,
+    "borer": 0.5217391304347826,
+    "ghidra": 0.625
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.492",
+    "borer": "0.522",
+    "ghidra": "0.625"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 0.6483516483516484,
+    "borer": 0.6428571428571429,
+    "ghidra": 0.7111111111111111
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "64.8%",
+    "borer": "64.3%",
+    "ghidra": "71.1%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 0.9615384615384616,
+    "borer": 0.9065934065934066,
+    "ghidra": 0.9277777777777778
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "96.2%",
+    "borer": "90.7%",
+    "ghidra": "92.8%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-tar",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 67",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-tar",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.62,
+    "borer": 0.51,
+    "ghidra": 0.455
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "62.0%",
+    "borer": "51.0%",
+    "ghidra": "45.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-tar",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.82,
+    "borer": 0.72,
+    "ghidra": 0.65
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "82.0%",
+    "borer": "72.0%",
+    "ghidra": "65.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-tar",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.5842696629213483,
+    "borer": 0.5845824411134903,
+    "ghidra": 0.6075268817204301
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.584",
+    "borer": "0.585",
+    "ghidra": "0.608"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-tar",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 0.8586956521739131,
+    "borer": 0.8594594594594595,
+    "ghidra": 0.8655913978494624
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "85.9%",
+    "borer": "85.9%",
+    "ghidra": "86.6%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-tar",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 0.8913043478260869,
+    "borer": 0.8864864864864865,
+    "ghidra": 0.8655913978494624
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "89.1%",
+    "borer": "88.6%",
+    "ghidra": "86.6%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-gofmt",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 0",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-gofmt",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.85,
+    "borer": 0.745,
+    "ghidra": 0.69
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "85.0%",
+    "borer": "74.5%",
+    "ghidra": "69.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-gofmt",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.96,
+    "borer": 0.85,
+    "ghidra": 0.8
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "96.0%",
+    "borer": "85.0%",
+    "ghidra": "80.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-gofmt",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.6538461538461539,
+    "borer": 0.6776859504132231,
+    "ghidra": 0.9420289855072463
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.654",
+    "borer": "0.678",
+    "ghidra": "0.942"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-gofmt",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 0.9884393063583815
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "98.8%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-gofmt",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 1.0,
+    "borer": 0.9826589595375722,
+    "ghidra": 0.9190751445086706
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "98.3%",
+    "ghidra": "91.9%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-a64-gofmt",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 0.995
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "n=200; Ghidra texts: {'ok': 199, 'no_function': 1}, functions Ghidra lacked and the export created: 73",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "99.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-a64-gofmt",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.87,
+    "borer": 0.75,
+    "ghidra": 0.655
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "87.0%",
+    "borer": "75.0%",
+    "ghidra": "65.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-a64-gofmt",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.97,
+    "borer": 0.84,
+    "ghidra": 0.74
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "97.0%",
+    "borer": "84.0%",
+    "ghidra": "74.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-a64-gofmt",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.6363636363636364,
+    "borer": 0.7017543859649122,
+    "ghidra": 0.9514563106796117
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.636",
+    "borer": "0.702",
+    "ghidra": "0.951"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-a64-gofmt",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 0.17142857142857143
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "17.1%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-a64-gofmt",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 1.0,
+    "borer": 0.9886363636363636,
+    "ghidra": 0.8857142857142857
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "98.9%",
+    "ghidra": "88.6%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 0",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.785,
+    "borer": 0.72,
+    "ghidra": 0.66
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "78.5%",
+    "borer": "72.0%",
+    "ghidra": "66.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.94,
+    "borer": 0.88,
+    "ghidra": 0.8
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "94.0%",
+    "borer": "88.0%",
+    "ghidra": "80.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.625,
+    "borer": 0.5714285714285714,
+    "ghidra": 0.7318840579710145
+   },
+   "better": "low",
+   "winner": "Borer",
+   "note": "",
+   "cells": {
+    "zword": "0.625",
+    "borer": "0.571",
+    "ghidra": "0.732"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 0.744,
+    "borer": 0.746031746031746,
+    "ghidra": 0.5740740740740741
+   },
+   "better": "high",
+   "winner": "Borer",
+   "note": "",
+   "cells": {
+    "zword": "74.4%",
+    "borer": "74.6%",
+    "ghidra": "57.4%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 0.968,
+    "borer": 0.9523809523809523,
+    "ghidra": 0.7160493827160493
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "96.8%",
+    "borer": "95.2%",
+    "ghidra": "71.6%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-python3.12",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 111",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-python3.12",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.68,
+    "borer": 0.365,
+    "ghidra": 0.455
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "68.0%",
+    "borer": "36.5%",
+    "ghidra": "45.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-python3.12",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.93,
+    "borer": 0.61,
+    "ghidra": 0.685
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "93.0%",
+    "borer": "61.0%",
+    "ghidra": "68.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-python3.12",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.55,
+    "borer": 0.5641025641025641,
+    "ghidra": 0.68
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.550",
+    "borer": "0.564",
+    "ghidra": "0.680"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-python3.12",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 0.8361581920903954,
+    "borer": 0.8033707865168539,
+    "ghidra": 0.8370786516853933
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "83.6%",
+    "borer": "80.3%",
+    "ghidra": "83.7%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "elf-x64-python3.12",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 0.9943502824858758,
+    "borer": 0.9550561797752809,
+    "ghidra": 0.8539325842696629
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "99.4%",
+    "borer": "95.5%",
+    "ghidra": "85.4%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 0",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.47,
+    "borer": 0.355,
+    "ghidra": 0.415
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "47.0%",
+    "borer": "35.5%",
+    "ghidra": "41.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.985,
+    "borer": 0.785,
+    "ghidra": 0.855
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "98.5%",
+    "borer": "78.5%",
+    "ghidra": "85.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.3333333333333333,
+    "borer": 0.484375,
+    "ghidra": 0.6666666666666666
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.333",
+    "borer": "0.484",
+    "ghidra": "0.667"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 0.9245283018867925
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "92.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 1.0,
+    "borer": 0.8758169934640523,
+    "ghidra": 0.949685534591195
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "87.6%",
+    "ghidra": "95.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "share with any output",
+   "values": {
+    "zword": 1.0,
+    "borer": 1.0,
+    "ghidra": 1.0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "n=200; Ghidra texts: {'ok': 200}, functions Ghidra lacked and the export created: 15",
+   "cells": {
+    "zword": "100.0%",
+    "borer": "100.0%",
+    "ghidra": "100.0%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "share structured (control keyword, no goto, no raw fallback)",
+   "values": {
+    "zword": 0.65,
+    "borer": 0.625,
+    "ghidra": 0.595
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "65.0%",
+    "borer": "62.5%",
+    "ghidra": "59.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "share goto-free and fallback-free",
+   "values": {
+    "zword": 0.995,
+    "borer": 0.975,
+    "ghidra": 0.875
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "99.5%",
+    "borer": "97.5%",
+    "ghidra": "87.5%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "lines per instruction (median)",
+   "values": {
+    "zword": 0.46938775510204084,
+    "borer": 0.5,
+    "ghidra": 0.6129032258064516
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.469",
+    "borer": "0.500",
+    "ghidra": "0.613"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "share with named call targets",
+   "values": {
+    "zword": 0.46596858638743455,
+    "borer": 0.5340314136125655,
+    "ghidra": 0.3717277486910995
+   },
+   "better": "high",
+   "winner": "Borer",
+   "note": "",
+   "cells": {
+    "zword": "46.6%",
+    "borer": "53.4%",
+    "ghidra": "37.2%"
+   }
+  },
+  {
+   "axis": "4 quality",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "share with call arguments",
+   "values": {
+    "zword": 0.9895287958115183,
+    "borer": 0.9581151832460733,
+    "ghidra": 0.8586387434554974
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "99.0%",
+    "borer": "95.8%",
+    "ghidra": "85.9%"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 85,
+    "borer": 64,
+    "ghidra": 76
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 88 replayable",
+   "cells": {
+    "zword": "85",
+    "borer": "64",
+    "ghidra": "76"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 54,
+    "borer": 45,
+    "ghidra": 45
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "54",
+    "borer": "45",
+    "ghidra": "45"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 90,
+    "ghidra": 95
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "90",
+    "ghidra": "95"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 86,
+    "borer": 81,
+    "ghidra": 85
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "86",
+    "borer": "81",
+    "ghidra": "85"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 77,
+    "borer": 58,
+    "ghidra": 70
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 80 replayable",
+   "cells": {
+    "zword": "77",
+    "borer": "58",
+    "ghidra": "70"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 52,
+    "borer": 32,
+    "ghidra": 32
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "52",
+    "borer": "32",
+    "ghidra": "32"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 94,
+    "ghidra": 100
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "94",
+    "ghidra": "100"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 77,
+    "borer": 70,
+    "ghidra": 75
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "77",
+    "borer": "70",
+    "ghidra": "75"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 71,
+    "borer": 50,
+    "ghidra": 24
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 79 replayable",
+   "cells": {
+    "zword": "71",
+    "borer": "50",
+    "ghidra": "24"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 60,
+    "borer": 35,
+    "ghidra": 16
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "60",
+    "borer": "35",
+    "ghidra": "16"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 96,
+    "ghidra": 75
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "96",
+    "ghidra": "75"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 73,
+    "borer": 73,
+    "ghidra": 53
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "",
+   "cells": {
+    "zword": "73",
+    "borer": "73",
+    "ghidra": "53"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 72,
+    "borer": 51,
+    "ghidra": 40
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 79 replayable",
+   "cells": {
+    "zword": "72",
+    "borer": "51",
+    "ghidra": "40"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 63,
+    "borer": 44,
+    "ghidra": 31
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "63",
+    "borer": "44",
+    "ghidra": "31"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 96,
+    "ghidra": 95
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "96",
+    "ghidra": "95"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 72,
+    "borer": 70,
+    "ghidra": 64
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "72",
+    "borer": "70",
+    "ghidra": "64"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 68,
+    "borer": 40,
+    "ghidra": 61
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 73 replayable",
+   "cells": {
+    "zword": "68",
+    "borer": "40",
+    "ghidra": "61"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 53,
+    "borer": 28,
+    "ghidra": 36
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "53",
+    "borer": "28",
+    "ghidra": "36"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 81,
+    "ghidra": 100
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "81",
+    "ghidra": "100"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 73,
+    "borer": 53,
+    "ghidra": 73
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "73",
+    "borer": "53",
+    "ghidra": "73"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 62,
+    "borer": 53,
+    "ghidra": 57
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 64 replayable",
+   "cells": {
+    "zword": "62",
+    "borer": "53",
+    "ghidra": "57"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 38,
+    "borer": 16,
+    "ghidra": 28
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "38",
+    "borer": "16",
+    "ghidra": "28"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 93,
+    "ghidra": 99
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "93",
+    "ghidra": "99"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 63,
+    "borer": 61,
+    "ghidra": 62
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "63",
+    "borer": "61",
+    "ghidra": "62"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 75,
+    "borer": 66,
+    "ghidra": 68
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 88 replayable",
+   "cells": {
+    "zword": "75",
+    "borer": "66",
+    "ghidra": "68"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 34,
+    "borer": 18,
+    "ghidra": 27
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "34",
+    "borer": "18",
+    "ghidra": "27"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 92,
+    "ghidra": 99
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "92",
+    "ghidra": "99"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 88,
+    "borer": 77,
+    "ghidra": 83
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "88",
+    "borer": "77",
+    "ghidra": "83"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261119: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 82,
+    "borer": 68,
+    "ghidra": 75
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 86 replayable",
+   "cells": {
+    "zword": "82",
+    "borer": "68",
+    "ghidra": "75"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261119: functions structured AND passing",
+   "values": {
+    "zword": 49,
+    "borer": 41,
+    "ghidra": 43
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "49",
+    "borer": "41",
+    "ghidra": "43"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261119: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 97,
+    "ghidra": 96
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "97",
+    "ghidra": "96"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261119: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 86,
+    "borer": 84,
+    "ghidra": 83
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "86",
+    "borer": "84",
+    "ghidra": "83"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 90,
+    "borer": 65,
+    "ghidra": 84
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 91 replayable",
+   "cells": {
+    "zword": "90",
+    "borer": "65",
+    "ghidra": "84"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 58,
+    "borer": 40,
+    "ghidra": 41
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "58",
+    "borer": "40",
+    "ghidra": "41"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 93,
+    "ghidra": 100
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "93",
+    "ghidra": "100"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 90,
+    "borer": 84,
+    "ghidra": 90
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "90",
+    "borer": "84",
+    "ghidra": "90"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 82,
+    "borer": 57,
+    "ghidra": 73
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 87 replayable",
+   "cells": {
+    "zword": "82",
+    "borer": "57",
+    "ghidra": "73"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 57,
+    "borer": 34,
+    "ghidra": 37
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "57",
+    "borer": "34",
+    "ghidra": "37"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 87,
+    "ghidra": 99
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "87",
+    "ghidra": "99"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-tar",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 83,
+    "borer": 71,
+    "ghidra": 83
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "83",
+    "borer": "71",
+    "ghidra": "83"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 70,
+    "borer": 55,
+    "ghidra": 33
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 81 replayable",
+   "cells": {
+    "zword": "70",
+    "borer": "55",
+    "ghidra": "33"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 59,
+    "borer": 40,
+    "ghidra": 26
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "59",
+    "borer": "40",
+    "ghidra": "26"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 97,
+    "ghidra": 82
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "97",
+    "ghidra": "82"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-gofmt",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 72,
+    "borer": 77,
+    "ghidra": 55
+   },
+   "better": "high",
+   "winner": "Borer",
+   "note": "",
+   "cells": {
+    "zword": "72",
+    "borer": "77",
+    "ghidra": "55"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 72,
+    "borer": 48,
+    "ghidra": 45
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 79 replayable",
+   "cells": {
+    "zword": "72",
+    "borer": "48",
+    "ghidra": "45"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 61,
+    "borer": 37,
+    "ghidra": 28
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "61",
+    "borer": "37",
+    "ghidra": "28"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 94,
+    "ghidra": 95
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "94",
+    "ghidra": "95"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-a64-gofmt",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 72,
+    "borer": 68,
+    "ghidra": 64
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "72",
+    "borer": "68",
+    "ghidra": "64"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 72,
+    "borer": 45,
+    "ghidra": 69
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 75 replayable",
+   "cells": {
+    "zword": "72",
+    "borer": "45",
+    "ghidra": "69"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 55,
+    "borer": 35,
+    "ghidra": 43
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "55",
+    "borer": "35",
+    "ghidra": "43"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 82,
+    "ghidra": 97
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "82",
+    "ghidra": "97"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 73,
+    "borer": 59,
+    "ghidra": 74
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "73",
+    "borer": "59",
+    "ghidra": "74"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 51,
+    "borer": 44,
+    "ghidra": 51
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "of 100 sampled; 55 replayable",
+   "cells": {
+    "zword": "51",
+    "borer": "44",
+    "ghidra": "51"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 38,
+    "borer": 21,
+    "ghidra": 24
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "38",
+    "borer": "21",
+    "ghidra": "24"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 95,
+    "ghidra": 100
+   },
+   "better": "high",
+   "winner": "tie (zword, Ghidra)",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "95",
+    "ghidra": "100"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "elf-x64-python3.12",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 53,
+    "borer": 52,
+    "ghidra": 54
+   },
+   "better": "high",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "53",
+    "borer": "52",
+    "ghidra": "54"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 74,
+    "borer": 59,
+    "ghidra": 65
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 91 replayable",
+   "cells": {
+    "zword": "74",
+    "borer": "59",
+    "ghidra": "65"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 27,
+    "borer": 14,
+    "ghidra": 22
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "27",
+    "borer": "14",
+    "ghidra": "22"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 85,
+    "ghidra": 94
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "85",
+    "ghidra": "94"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 90,
+    "borer": 72,
+    "ghidra": 81
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "90",
+    "borer": "72",
+    "ghidra": "81"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261120: functions passing replay (every input agrees)",
+   "values": {
+    "zword": 85,
+    "borer": 64,
+    "ghidra": 80
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "of 100 sampled; 93 replayable",
+   "cells": {
+    "zword": "85",
+    "borer": "64",
+    "ghidra": "80"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261120: functions structured AND passing",
+   "values": {
+    "zword": 43,
+    "borer": 32,
+    "ghidra": 38
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "43",
+    "borer": "32",
+    "ghidra": "38"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261120: functions whose text compiles as C",
+   "values": {
+    "zword": 100,
+    "borer": 95,
+    "ghidra": 99
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "100",
+    "borer": "95",
+    "ghidra": "99"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "seed 20261120: functions whose text ran to the end on an input",
+   "values": {
+    "zword": 91,
+    "borer": 87,
+    "ghidra": 89
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "91",
+    "borer": "87",
+    "ghidra": "89"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261119: functions whose text compiles as C (total)",
+   "values": {
+    "zword": 800,
+    "borer": 739,
+    "ghidra": 759
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "800",
+    "borer": "739",
+    "ghidra": "759"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261119: functions passing replay (every input agrees) (total)",
+   "values": {
+    "zword": 592,
+    "borer": 450,
+    "ghidra": 471
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "592",
+    "borer": "450",
+    "ghidra": "471"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261119: functions whose text ran to the end on an input (total)",
+   "values": {
+    "zword": 618,
+    "borer": 569,
+    "ghidra": 578
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "618",
+    "borer": "569",
+    "ghidra": "578"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261119: functions structured AND passing (total)",
+   "values": {
+    "zword": 403,
+    "borer": 259,
+    "ghidra": 258
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "403",
+    "borer": "259",
+    "ghidra": "258"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261120: functions whose text compiles as C (total)",
+   "values": {
+    "zword": 800,
+    "borer": 728,
+    "ghidra": 766
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "800",
+    "borer": "728",
+    "ghidra": "766"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261120: functions passing replay (every input agrees) (total)",
+   "values": {
+    "zword": 596,
+    "borer": 437,
+    "ghidra": 500
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "596",
+    "borer": "437",
+    "ghidra": "500"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261120: functions whose text ran to the end on an input (total)",
+   "values": {
+    "zword": 624,
+    "borer": 570,
+    "ghidra": 590
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "624",
+    "borer": "570",
+    "ghidra": "590"
+   }
+  },
+  {
+   "axis": "5 native replay",
+   "binary": "all eight",
+   "measure": "seed 20261120: functions structured AND passing (total)",
+   "values": {
+    "zword": 398,
+    "borer": 253,
+    "ghidra": 259
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "398",
+    "borer": "253",
+    "ghidra": "259"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.004845705931074917,
+    "borer": 0.050667300005443394,
+    "ghidra": 4.506362562999129
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "4.8 ms",
+    "borer": "50.7 ms",
+    "ghidra": "4.51 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.023224628064781427,
+    "borer": 0.05190860398579389,
+    "ghidra": 243.9669599609375
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "23.2 ms",
+    "borer": "51.9 ms",
+    "ghidra": "243.97 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0006312989862635732,
+    "borer": 0.0010913739679381251,
+    "ghidra": 0.0008085209410637617
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.1 ms",
+    "ghidra": "0.8 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.005467465962283313,
+    "borer": 0.049184769042767584,
+    "ghidra": 4.5811035729711875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "49.2 ms",
+    "ghidra": "4.58 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.03455935197416693,
+    "borer": 0.051553567056544125,
+    "ghidra": 244.0089599609375
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "34.6 ms",
+    "borer": "51.6 ms",
+    "ghidra": "244.01 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0005619819276034832,
+    "borer": 0.0008948890026658773,
+    "ghidra": 0.023220718023367226
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "0.9 ms",
+    "ghidra": "23.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.004947709967382252,
+    "borer": 0.0498336530290544,
+    "ghidra": 4.46714563597925
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "4.9 ms",
+    "borer": "49.8 ms",
+    "ghidra": "4.47 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.023291507037356496,
+    "borer": 0.0495387400733307,
+    "ghidra": 244.0109599609375
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "23.3 ms",
+    "borer": "49.5 ms",
+    "ghidra": "244.01 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.00040237908251583576,
+    "borer": 0.0008632829412817955,
+    "ghidra": 0.0006524929776787758
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.4 ms",
+    "borer": "0.9 ms",
+    "ghidra": "0.7 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.005603207973763347,
+    "borer": 0.06908360391389579,
+    "ghidra": 4.904940161970444
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.6 ms",
+    "borer": "69.1 ms",
+    "ghidra": "4.90 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.03983064496424049,
+    "borer": 0.06174154893960804,
+    "ghidra": 243.9649599609375
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "39.8 ms",
+    "borer": "61.7 ms",
+    "ghidra": "243.96 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.0005189280491322279,
+    "borer": 0.001183968037366867,
+    "ghidra": 0.06784837204031646
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.2 ms",
+    "ghidra": "67.8 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.005555385956540704,
+    "borer": 0.05339056998491287,
+    "ghidra": 4.558373152976856
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.6 ms",
+    "borer": "53.4 ms",
+    "ghidra": "4.56 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.026248796028085053,
+    "borer": 0.05238969507627189,
+    "ghidra": 244.0109599609375
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "26.2 ms",
+    "borer": "52.4 ms",
+    "ghidra": "244.01 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.0005424260161817074,
+    "borer": 0.0008916800143197179,
+    "ghidra": 0.00027410604525357485
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.9 ms",
+    "ghidra": "0.3 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.004993718001060188,
+    "borer": 0.05226600996684283,
+    "ghidra": 4.475589731941
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.0 ms",
+    "borer": "52.3 ms",
+    "ghidra": "4.48 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.026093180989846587,
+    "borer": 0.05340914998669177,
+    "ghidra": 244.0119599609375
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "26.1 ms",
+    "borer": "53.4 ms",
+    "ghidra": "244.01 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-notepad.exe",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.0005784370005130768,
+    "borer": 0.0011730530532076955,
+    "ghidra": 0.0023571259807795286
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.2 ms",
+    "ghidra": "2.4 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.004960675025358796,
+    "borer": 0.10478663595858961,
+    "ghidra": 4.788281908025965
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.0 ms",
+    "borer": "104.8 ms",
+    "ghidra": "4.79 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.030783724039793015,
+    "borer": 0.11429898394271731,
+    "ghidra": 69.69139135742188
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "30.8 ms",
+    "borer": "114.3 ms",
+    "ghidra": "69.69 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0005317629547789693,
+    "borer": 0.0010033058933913708,
+    "ghidra": 0.0007586030988022685
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.0 ms",
+    "ghidra": "0.8 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live False)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "no"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.005632059997878969,
+    "borer": 0.10599297506269068,
+    "ghidra": 4.9000802510418
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.6 ms",
+    "borer": "106.0 ms",
+    "ghidra": "4.90 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.04531020892318338,
+    "borer": 0.10588194790761918,
+    "ghidra": 69.72339135742187
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "45.3 ms",
+    "borer": "105.9 ms",
+    "ghidra": "69.72 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0005342820659279823,
+    "borer": 0.000691634020768106,
+    "ghidra": 0.045014000963419676
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.7 ms",
+    "ghidra": "45.0 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.005291695008054376,
+    "borer": 0.10587693005800247,
+    "ghidra": 4.825859126984142
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.3 ms",
+    "borer": "105.9 ms",
+    "ghidra": "4.83 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.03085956908762455,
+    "borer": 0.10477885592263192,
+    "ghidra": 69.72839135742187
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "30.9 ms",
+    "borer": "104.8 ms",
+    "ghidra": "69.73 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.0005633459659293294,
+    "borer": 0.0009637830080464482,
+    "ghidra": 0.001274385955184698
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.0 ms",
+    "ghidra": "1.3 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.005488658091053367,
+    "borer": 0.11617966101039201,
+    "ghidra": 5.010152798960917
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "116.2 ms",
+    "ghidra": "5.01 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.04682723595760763,
+    "borer": 0.12003621796611696,
+    "ghidra": 69.68139135742187
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "46.8 ms",
+    "borer": "120.0 ms",
+    "ghidra": "69.68 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.0004362650215625763,
+    "borer": 0.0011179029243066907,
+    "ghidra": 0.03611452202312648
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.4 ms",
+    "borer": "1.1 ms",
+    "ghidra": "36.1 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live False)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "no"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.005560996010899544,
+    "borer": 0.10450864699669182,
+    "ghidra": 4.834675688063726
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.6 ms",
+    "borer": "104.5 ms",
+    "ghidra": "4.83 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.03516970400232822,
+    "borer": 0.11701137607451528,
+    "ghidra": 69.73939135742188
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "35.2 ms",
+    "borer": "117.0 ms",
+    "ghidra": "69.74 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.0004376400029286742,
+    "borer": 0.0009014770621433854,
+    "ghidra": 0.0018279250944033265
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.4 ms",
+    "borer": "0.9 ms",
+    "ghidra": "1.8 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 0,
+    "ghidra": 0
+   },
+   "better": "high",
+   "winner": "zword",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live False)",
+   "cells": {
+    "zword": "yes",
+    "borer": "no",
+    "ghidra": "no"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.005192962009459734,
+    "borer": 0.11019021295942366,
+    "ghidra": 4.778606298030354
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.2 ms",
+    "borer": "110.2 ms",
+    "ghidra": "4.78 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.03476077597588301,
+    "borer": 0.11355512798763812,
+    "ghidra": 69.74139135742188
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "34.8 ms",
+    "borer": "113.6 ms",
+    "ghidra": "69.74 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-tar",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.000643693027086556,
+    "borer": 0.0013332050293684006,
+    "ghidra": 0.0016583329997956753
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.3 ms",
+    "ghidra": "1.7 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.00548215105663985,
+    "borer": 0.21627884090412408,
+    "ghidra": 4.405157813918777
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "216.3 ms",
+    "ghidra": "4.41 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.09111628099344671,
+    "borer": 0.2442754019284621,
+    "ghidra": 206.2295134277344
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "91.1 ms",
+    "borer": "244.3 ms",
+    "ghidra": "206.23 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0005687070079147816,
+    "borer": 0.0011020370293408632,
+    "ghidra": 0.0012505290796980262
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.1 ms",
+    "ghidra": "1.3 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.01104917994234711,
+    "borer": 0.25271008897107095,
+    "ghidra": 4.961161133949645
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "11.0 ms",
+    "borer": "252.7 ms",
+    "ghidra": "4.96 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.15250531502533704,
+    "borer": 0.26168121001683176,
+    "ghidra": 206.47651342773437
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "152.5 ms",
+    "borer": "261.7 ms",
+    "ghidra": "206.48 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0007472150027751923,
+    "borer": 0.0009384660515934229,
+    "ghidra": 0.3842643960379064
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.7 ms",
+    "borer": "0.9 ms",
+    "ghidra": "384.3 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.005641544004902244,
+    "borer": 0.20681984396651387,
+    "ghidra": 4.407442299998365
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.6 ms",
+    "borer": "206.8 ms",
+    "ghidra": "4.41 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.08550140308216214,
+    "borer": 0.240419341949746,
+    "ghidra": 206.47751342773438
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "85.5 ms",
+    "borer": "240.4 ms",
+    "ghidra": "206.48 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.0005159230204299092,
+    "borer": 0.0008092119824141264,
+    "ghidra": 0.0005521590355783701
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.8 ms",
+    "ghidra": "0.6 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.005947379977442324,
+    "borer": 0.30332472606096417,
+    "ghidra": 4.7582088590133935
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.9 ms",
+    "borer": "303.3 ms",
+    "ghidra": "4.76 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.12618303403723985,
+    "borer": 0.2949697729200125,
+    "ghidra": 206.22751342773438
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "126.2 ms",
+    "borer": "295.0 ms",
+    "ghidra": "206.23 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.0005739559419453144,
+    "borer": 0.0010672679636627436,
+    "ghidra": 0.029539968934841454
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.1 ms",
+    "ghidra": "29.5 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.006985690910369158,
+    "borer": 0.23222089593764395,
+    "ghidra": 4.403852060902864
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "7.0 ms",
+    "borer": "232.2 ms",
+    "ghidra": "4.40 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.09721279796212912,
+    "borer": 0.23481918300967664,
+    "ghidra": 206.48551342773436
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "97.2 ms",
+    "borer": "234.8 ms",
+    "ghidra": "206.49 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.000555147067643702,
+    "borer": 0.0008738050237298012,
+    "ghidra": 0.0017164569580927491
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "0.9 ms",
+    "ghidra": "1.7 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.0065360370790585876,
+    "borer": 0.2229586710454896,
+    "ghidra": 4.447206208016723
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.5 ms",
+    "borer": "223.0 ms",
+    "ghidra": "4.45 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.10113969200756401,
+    "borer": 0.24258706299588084,
+    "ghidra": 206.49251342773437
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "101.1 ms",
+    "borer": "242.6 ms",
+    "ghidra": "206.49 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-gofmt",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.000505254021845758,
+    "borer": 0.0013318400597199798,
+    "ghidra": 0.0002435990609228611
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.3 ms",
+    "ghidra": "0.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live False)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "no"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.005270741996355355,
+    "borer": 0.19936504296492785,
+    "ghidra": 4.433871145010926
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.3 ms",
+    "borer": "199.4 ms",
+    "ghidra": "4.43 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.06725973600987345,
+    "borer": 0.2117288240697235,
+    "ghidra": 106.90215747070313
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "67.3 ms",
+    "borer": "211.7 ms",
+    "ghidra": "106.90 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0005208640359342098,
+    "borer": 0.0012130220420658588,
+    "ghidra": 0.0524080729810521
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.2 ms",
+    "ghidra": "52.4 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": null,
+    "borer": null,
+    "ghidra": null
+   },
+   "better": "high",
+   "winner": "n/a",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged None, live None)",
+   "cells": {
+    "zword": "n/a",
+    "borer": "n/a",
+    "ghidra": "n/a"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": null,
+    "borer": null,
+    "ghidra": null
+   },
+   "better": "low",
+   "winner": "n/a",
+   "note": "",
+   "cells": {
+    "zword": "n/a",
+    "borer": "n/a",
+    "ghidra": "n/a"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": null,
+    "borer": null,
+    "ghidra": null
+   },
+   "better": "low",
+   "winner": "n/a",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "n/a",
+    "borer": "n/a",
+    "ghidra": "n/a"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": null,
+    "borer": null,
+    "ghidra": null
+   },
+   "better": "low",
+   "winner": "n/a",
+   "note": "",
+   "cells": {
+    "zword": "n/a",
+    "borer": "n/a",
+    "ghidra": "n/a"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.005474149016663432,
+    "borer": 0.2077602279605344,
+    "ghidra": 4.389935811050236
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "207.8 ms",
+    "ghidra": "4.39 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.06797632004600018,
+    "borer": 0.20118306099902838,
+    "ghidra": 106.90315747070312
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "68.0 ms",
+    "borer": "201.2 ms",
+    "ghidra": "106.90 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.0004963390529155731,
+    "borer": 0.0009079560404643416,
+    "ghidra": 0.0004809630336239934
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.9 ms",
+    "ghidra": "0.5 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.0061325220158323646,
+    "borer": 0.28460855199955404,
+    "ghidra": 4.613767400966026
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.1 ms",
+    "borer": "284.6 ms",
+    "ghidra": "4.61 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.08524739101994783,
+    "borer": 0.30242154910229146,
+    "ghidra": 106.87415747070312
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "85.2 ms",
+    "borer": "302.4 ms",
+    "ghidra": "106.87 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.00069137301761657,
+    "borer": 0.001160160987637937,
+    "ghidra": 0.0201134760864079
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.7 ms",
+    "borer": "1.2 ms",
+    "ghidra": "20.1 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.006498557981103659,
+    "borer": 0.2522720149718225,
+    "ghidra": 4.349151435075328
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.5 ms",
+    "borer": "252.3 ms",
+    "ghidra": "4.35 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.09003861900418997,
+    "borer": 0.20962475903797895,
+    "ghidra": 106.90615747070312
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "90.0 ms",
+    "borer": "209.6 ms",
+    "ghidra": "106.91 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.0005141389556229115,
+    "borer": 0.0008856420172378421,
+    "ghidra": 0.0005009400192648172
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.9 ms",
+    "ghidra": "0.5 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.0066384769743308425,
+    "borer": 0.2201052800519392,
+    "ghidra": 4.320273817982525
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.6 ms",
+    "borer": "220.1 ms",
+    "ghidra": "4.32 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.0812370419735089,
+    "borer": 0.20753519795835018,
+    "ghidra": 106.90715747070313
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "81.2 ms",
+    "borer": "207.5 ms",
+    "ghidra": "106.91 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-a64-gofmt",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.0005088000325486064,
+    "borer": 0.001048833946697414,
+    "ghidra": 0.0002713919384405017
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.0 ms",
+    "ghidra": "0.3 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.005362392053939402,
+    "borer": 0.4658421349013224,
+    "ghidra": 4.4126574289985
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.4 ms",
+    "borer": "465.8 ms",
+    "ghidra": "4.41 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.09256461297627538,
+    "borer": 0.4614590009441599,
+    "ghidra": 164.48008764648438
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "92.6 ms",
+    "borer": "461.5 ms",
+    "ghidra": "164.48 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0006331600015982985,
+    "borer": 0.0013406710932031274,
+    "ghidra": 0.00392794597428292
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.3 ms",
+    "ghidra": "3.9 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.00843471905682236,
+    "borer": 0.4349927550647408,
+    "ghidra": 4.5891736689955
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "8.4 ms",
+    "borer": "435.0 ms",
+    "ghidra": "4.59 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.16114726895466447,
+    "borer": 0.4675373339559883,
+    "ghidra": 164.56808764648437
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "161.1 ms",
+    "borer": "467.5 ms",
+    "ghidra": "164.57 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0005386080592870712,
+    "borer": 0.0006507609505206347,
+    "ghidra": 0.06870076002087444
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.7 ms",
+    "ghidra": "68.7 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.004801024915650487,
+    "borer": 0.4973196639912203,
+    "ghidra": 4.3141253009671345
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "4.8 ms",
+    "borer": "497.3 ms",
+    "ghidra": "4.31 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.08970119594596326,
+    "borer": 0.4824263140326366,
+    "ghidra": 164.56808764648437
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "89.7 ms",
+    "borer": "482.4 ms",
+    "ghidra": "164.57 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.0005100480047985911,
+    "borer": 0.0009784529684111476,
+    "ghidra": 0.00938807602506131
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.0 ms",
+    "ghidra": "9.4 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.005458015017211437,
+    "borer": 0.47876961797010154,
+    "ghidra": 4.950461352942511
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "478.8 ms",
+    "ghidra": "4.95 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.13036163698416203,
+    "borer": 0.48551323101855814,
+    "ghidra": 164.47908764648437
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "130.4 ms",
+    "borer": "485.5 ms",
+    "ghidra": "164.48 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.0005318101029843092,
+    "borer": 0.0014205590123310685,
+    "ghidra": 0.033172113937325776
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.4 ms",
+    "ghidra": "33.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.006233504042029381,
+    "borer": 0.4474548960570246,
+    "ghidra": 4.582490236964077
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.2 ms",
+    "borer": "447.5 ms",
+    "ghidra": "4.58 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.11197561107110232,
+    "borer": 0.4374161270679906,
+    "ghidra": 164.56908764648438
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "112.0 ms",
+    "borer": "437.4 ms",
+    "ghidra": "164.57 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.0005134500097483397,
+    "borer": 0.0008467220468446612,
+    "ghidra": 0.0012129780370742083
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.8 ms",
+    "ghidra": "1.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.0063115289667621255,
+    "borer": 0.4582248319638893,
+    "ghidra": 4.529651051969267
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.3 ms",
+    "borer": "458.2 ms",
+    "ghidra": "4.53 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.11244554095901549,
+    "borer": 0.48649729194585234,
+    "ghidra": 164.57508764648438
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "112.4 ms",
+    "borer": "486.5 ms",
+    "ghidra": "164.58 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-ntdll.dll",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.0005881550023332238,
+    "borer": 0.001379127032123506,
+    "ghidra": 0.0003903559409081936
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.4 ms",
+    "ghidra": "0.4 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.005556954070925713,
+    "borer": 1.4238090519793332,
+    "ghidra": 4.773472013068385
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.6 ms",
+    "borer": "1.42 s",
+    "ghidra": "4.77 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.14414747606497258,
+    "borer": 1.3829623688943684,
+    "ghidra": 4970.488298828125
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "144.1 ms",
+    "borer": "1.38 s",
+    "ghidra": "4970.49 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.00054531404748559,
+    "borer": 0.0012814350193366408,
+    "ghidra": 0.007273912080563605
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.3 ms",
+    "ghidra": "7.3 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live False)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "no"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.014722463907673955,
+    "borer": 1.4083091650390998,
+    "ghidra": 5.211942900088616
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "14.7 ms",
+    "borer": "1.41 s",
+    "ghidra": "5.21 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.28266560193151236,
+    "borer": 1.433088424964808,
+    "ghidra": 4970.815298828125
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "282.7 ms",
+    "borer": "1.43 s",
+    "ghidra": "4970.82 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0006171150598675013,
+    "borer": 0.0010637990199029446,
+    "ghidra": 0.43119894503615797
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.1 ms",
+    "ghidra": "431.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.005488159018568695,
+    "borer": 1.3607513790484518,
+    "ghidra": 4.810258456040174
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "1.36 s",
+    "ghidra": "4.81 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.15307150490116328,
+    "borer": 1.374379501095973,
+    "ghidra": 4970.816298828125
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "153.1 ms",
+    "borer": "1.37 s",
+    "ghidra": "4970.82 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.0005241610342636704,
+    "borer": 0.0008704829961061478,
+    "ghidra": 0.0005214720731601119
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.9 ms",
+    "ghidra": "0.5 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.005679291905835271,
+    "borer": 1.4370421700878069,
+    "ghidra": 5.119860287057236
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.7 ms",
+    "borer": "1.44 s",
+    "ghidra": "5.12 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.18204898200929165,
+    "borer": 1.452269836096093,
+    "ghidra": 4970.487298828125
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "182.0 ms",
+    "borer": "1.45 s",
+    "ghidra": "4970.49 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.0005797221092507243,
+    "borer": 0.008313705096952617,
+    "ghidra": 0.03144593699835241
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "8.3 ms",
+    "ghidra": "31.4 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.00979469798039645,
+    "borer": 1.421310270903632,
+    "ghidra": 4.792050955933519
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "9.8 ms",
+    "borer": "1.42 s",
+    "ghidra": "4.79 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.20718318002764136,
+    "borer": 1.4472837259527296,
+    "ghidra": 4970.817298828125
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "207.2 ms",
+    "borer": "1.45 s",
+    "ghidra": "4970.82 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.000508278957568109,
+    "borer": 0.0009355220245197415,
+    "ghidra": 0.004721345962025225
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.9 ms",
+    "ghidra": "4.7 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.010140615981072187,
+    "borer": 1.444437257014215,
+    "ghidra": 4.744363977923058
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "10.1 ms",
+    "borer": "1.44 s",
+    "ghidra": "4.74 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.20372354798018932,
+    "borer": 1.420863735023886,
+    "ghidra": 4970.817298828125
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "203.7 ms",
+    "borer": "1.42 s",
+    "ghidra": "4970.82 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "elf-x64-python3.12",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.0005192580865696073,
+    "borer": 0.0011150520294904709,
+    "ghidra": 0.0004346229834482074
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.1 ms",
+    "ghidra": "0.4 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.007215989986434579,
+    "borer": 0.6173341419780627,
+    "ghidra": 4.41539738397114
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "7.2 ms",
+    "borer": "617.3 ms",
+    "ghidra": "4.42 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.1416430330136791,
+    "borer": 0.630465394933708,
+    "ghidra": 427.53131567382815
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "141.6 ms",
+    "borer": "630.5 ms",
+    "ghidra": "427.53 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0005964289885014296,
+    "borer": 0.0016340779839083552,
+    "ghidra": 0.0005450129974633455
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "1.6 ms",
+    "ghidra": "0.5 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.015860680025070906,
+    "borer": 0.6351317750522867,
+    "ghidra": 5.192043385002762
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "15.9 ms",
+    "borer": "635.1 ms",
+    "ghidra": "5.19 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.257697106921114,
+    "borer": 0.6518166090827435,
+    "ghidra": 427.91831567382815
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "257.7 ms",
+    "borer": "651.8 ms",
+    "ghidra": "427.92 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0006986439693719149,
+    "borer": 0.0010507639963179827,
+    "ghidra": 0.6305567669915035
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.7 ms",
+    "borer": "1.1 ms",
+    "ghidra": "630.6 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.008136045071296394,
+    "borer": 0.6210423319134861,
+    "ghidra": 4.351449068984948
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "8.1 ms",
+    "borer": "621.0 ms",
+    "ghidra": "4.35 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.14285493595525622,
+    "borer": 0.6471893989946693,
+    "ghidra": 427.9193156738281
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "142.9 ms",
+    "borer": "647.2 ms",
+    "ghidra": "427.92 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.000577750033698976,
+    "borer": 0.0007823769701644778,
+    "ghidra": 0.0005451029865071177
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "0.8 ms",
+    "ghidra": "0.5 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.008087893947958946,
+    "borer": 0.8653157309163362,
+    "ghidra": 4.73273552802857
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "8.1 ms",
+    "borer": "865.3 ms",
+    "ghidra": "4.73 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.16995833499822766,
+    "borer": 0.8313779169693589,
+    "ghidra": 427.4703156738281
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "170.0 ms",
+    "borer": "831.4 ms",
+    "ghidra": "427.47 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.00054915901273489,
+    "borer": 0.0011708770180121064,
+    "ghidra": 0.026174533064477146
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.2 ms",
+    "ghidra": "26.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.010137496050447226,
+    "borer": 0.677040737005882,
+    "ghidra": 4.343218330992386
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "10.1 ms",
+    "borer": "677.0 ms",
+    "ghidra": "4.34 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.19543376192450523,
+    "borer": 0.6916840320918709,
+    "ghidra": 427.9193156738281
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "195.4 ms",
+    "borer": "691.7 ms",
+    "ghidra": "427.92 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.0005077740643173456,
+    "borer": 0.0008681030012667179,
+    "ghidra": 0.0010410129325464368
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "0.9 ms",
+    "ghidra": "1.0 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.010674741002731025,
+    "borer": 0.6915647879941389,
+    "ghidra": 4.36822329799179
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "10.7 ms",
+    "borer": "691.6 ms",
+    "ghidra": "4.37 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.17386429302860051,
+    "borer": 0.7251098940614611,
+    "ghidra": 427.9203156738281
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "173.9 ms",
+    "borer": "725.1 ms",
+    "ghidra": "427.92 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "macho-arm64-BootabilityBrain",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.0005188659997656941,
+    "borer": 0.0010192010086029768,
+    "ghidra": 0.00019525899551808834
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.0 ms",
+    "ghidra": "0.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_function_by_name: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 0
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged False, live False)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "no"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_function_by_name: CLI warm wall",
+   "values": {
+    "zword": 0.00677092291880399,
+    "borer": 2.2029646830633283,
+    "ghidra": 4.68254537996836
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.8 ms",
+    "borer": "2.20 s",
+    "ghidra": "4.68 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_function_by_name: CLI cold wall",
+   "values": {
+    "zword": 0.30417552194558084,
+    "borer": 2.2030626899795607,
+    "ghidra": 746.2111796875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "304.2 ms",
+    "borer": "2.20 s",
+    "ghidra": "746.21 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_function_by_name: live wall per call",
+   "values": {
+    "zword": 0.0005345109384506941,
+    "borer": 0.0017895910423249006,
+    "ghidra": 0.16419904900249094
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.8 ms",
+    "ghidra": "164.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_string: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_string: CLI warm wall",
+   "values": {
+    "zword": 0.019669259898364544,
+    "borer": 2.1025935930665582,
+    "ghidra": 4.767548172967508
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "19.7 ms",
+    "borer": "2.10 s",
+    "ghidra": "4.77 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_string: CLI cold wall",
+   "values": {
+    "zword": 0.5291848939377815,
+    "borer": 2.1300782890757546,
+    "ghidra": 746.3821796875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "529.2 ms",
+    "borer": "2.13 s",
+    "ghidra": "746.38 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_string: live wall per call",
+   "values": {
+    "zword": 0.0006443500751629472,
+    "borer": 0.0008770199492573738,
+    "ghidra": 0.16409721097443253
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.6 ms",
+    "borer": "0.9 ms",
+    "ghidra": "164.1 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_address: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_address: CLI warm wall",
+   "values": {
+    "zword": 0.005507703986950219,
+    "borer": 2.070305104018189,
+    "ghidra": 4.493723295046948
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "5.5 ms",
+    "borer": "2.07 s",
+    "ghidra": "4.49 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_address: CLI cold wall",
+   "values": {
+    "zword": 0.29405726795084774,
+    "borer": 2.1398468809202313,
+    "ghidra": 746.3871796875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "294.1 ms",
+    "borer": "2.14 s",
+    "ghidra": "746.39 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "find_by_address: live wall per call",
+   "values": {
+    "zword": 0.0006596539169549942,
+    "borer": 0.0008509099716320634,
+    "ghidra": 0.0006309599848464131
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.7 ms",
+    "borer": "0.9 ms",
+    "ghidra": "0.6 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "decompile: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "decompile: CLI warm wall",
+   "values": {
+    "zword": 0.00677649094723165,
+    "borer": 2.1993486450519413,
+    "ghidra": 4.7444374290062115
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "6.8 ms",
+    "borer": "2.20 s",
+    "ghidra": "4.74 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "decompile: CLI cold wall",
+   "values": {
+    "zword": 0.40024260606151074,
+    "borer": 2.2586070300312713,
+    "ghidra": 746.1091796875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "400.2 ms",
+    "borer": "2.26 s",
+    "ghidra": "746.11 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "decompile: live wall per call",
+   "values": {
+    "zword": 0.0005448008887469769,
+    "borer": 0.0015360880643129349,
+    "ghidra": 0.034633164992555976
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.5 ms",
+    "ghidra": "34.6 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "xrefs_to: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "xrefs_to: CLI warm wall",
+   "values": {
+    "zword": 0.012011553044430912,
+    "borer": 2.190912216901779,
+    "ghidra": 4.37958599801641
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "12.0 ms",
+    "borer": "2.19 s",
+    "ghidra": "4.38 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "xrefs_to: CLI cold wall",
+   "values": {
+    "zword": 0.40502379299141467,
+    "borer": 2.2369728409685194,
+    "ghidra": 746.3881796875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "405.0 ms",
+    "borer": "2.24 s",
+    "ghidra": "746.39 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "xrefs_to: live wall per call",
+   "values": {
+    "zword": 0.0004804879426956177,
+    "borer": 0.0010030610719695687,
+    "ghidra": 0.0011882060207426548
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.0 ms",
+    "ghidra": "1.2 ms"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "callers: answered correctly in one call",
+   "values": {
+    "zword": 1,
+    "borer": 1,
+    "ghidra": 1
+   },
+   "better": "high",
+   "winner": "tie (zword, Borer, Ghidra)",
+   "note": "zword/Borer: int6 bbf46c8 gate verdict of the cold one-call answer for the same builds; Ghidra: same rules, its answer from the analysed project (CLI warm; the cold process runs the same analysis and query; its own answer judged True, live True)",
+   "cells": {
+    "zword": "yes",
+    "borer": "yes",
+    "ghidra": "yes"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "callers: CLI warm wall",
+   "values": {
+    "zword": 0.012795994058251381,
+    "borer": 2.1438668540213257,
+    "ghidra": 4.546028033946641
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "",
+   "cells": {
+    "zword": "12.8 ms",
+    "borer": "2.14 s",
+    "ghidra": "4.55 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "callers: CLI cold wall",
+   "values": {
+    "zword": 0.41414511599577963,
+    "borer": 2.24647835502401,
+    "ghidra": 746.3881796875
+   },
+   "better": "low",
+   "winner": "zword",
+   "note": "Ghidra cold = import + default auto-analysis + the answer (metric 1 process, one run)",
+   "cells": {
+    "zword": "414.1 ms",
+    "borer": "2.25 s",
+    "ghidra": "746.39 s"
+   }
+  },
+  {
+   "axis": "6 agent task",
+   "binary": "pe-x64-shell32.dll",
+   "measure": "callers: live wall per call",
+   "values": {
+    "zword": 0.0005256079602986574,
+    "borer": 0.0013420569011941552,
+    "ghidra": 0.00021024001762270927
+   },
+   "better": "low",
+   "winner": "Ghidra",
+   "note": "",
+   "cells": {
+    "zword": "0.5 ms",
+    "borer": "1.3 ms",
+    "ghidra": "0.2 ms"
+   }
+  }
+ ],
+ "tally": {
+  "zword": 327,
+  "tie (zword, Borer)": 14,
+  "tie (zword, Borer, Ghidra)": 53,
+  "Ghidra": 22,
+  "Borer": 4,
+  "tie (zword, Ghidra)": 8,
+  "n/a": 4
+ },
+ "manifest": {
+  "ghidra": {
+   "version": "12.2 PUBLIC (build 20261016)",
+   "zip": "/root/zword-bench/peers/ghidra-official/ghidra_12.2_PUBLIC_20261016.zip",
+   "zip_sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+   "published_sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+   "source_url": "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip",
+   "release_page": "https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.2_build",
+   "tree": "/root/zword-bench/peers/ghidra-official/ghidra_12.2_PUBLIC"
+  },
+  "jdk": {
+   "version": "Temurin 25.0.5.1+2 (Ghidra 12.2 requires Java 25)",
+   "tarball": "/root/zword-bench/peers/ghidra-official/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+   "sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+   "published_sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+   "source_url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+  },
+  "zword": {
+   "zword": "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+   "zword_sha256": "841f4b4945312688e75480c8c1e93ce0fb4fbbf81d7357abe775553ae3110e37",
+   "zword_mcp": "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword-mcp",
+   "zword_mcp_sha256": "05f863f1a9a05340e5bd5a556a75e2f4c607b18814c33cdf3eb39b3eb12c3282",
+   "commit": "bbf46c8 (int6: batch 6 merged and repaired)"
+  },
+  "gate": {
+   "path": "/root/zword-bench/results/ghidra6-gate",
+   "label": "int6 bbf46c8"
+  },
+  "borer": {
+   "path": "/root/zword-bench/peers/borer-v0.3.0/borer",
+   "sha256": "7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a"
+  },
+  "corpus": [
+   {
+    "name": "pe-x64-notepad.exe",
+    "size": 360448,
+    "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e"
+   },
+   {
+    "name": "elf-x64-tar",
+    "size": 440264,
+    "sha256": "3ee2c3c0b4dd9aacebfd2f0fbae44bad36348203acff78a44888dd58c05f811c"
+   },
+   {
+    "name": "macho-arm64-gofmt",
+    "size": 4194514,
+    "sha256": "c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b"
+   },
+   {
+    "name": "elf-a64-gofmt",
+    "size": 2818208,
+    "sha256": "40e4f006b0a87e478583b2248ccfabffa63ad97f0ba1885ea3ccff95059e8900"
+   },
+   {
+    "name": "pe-x64-ntdll.dll",
+    "size": 2558392,
+    "sha256": "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c"
+   },
+   {
+    "name": "elf-x64-python3.12",
+    "size": 8020928,
+    "sha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f"
+   },
+   {
+    "name": "macho-arm64-BootabilityBrain",
+    "size": 6032784,
+    "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058"
+   },
+   {
+    "name": "pe-x64-shell32.dll",
+    "size": 8101864,
+    "sha256": "c55a5f3b6ef059871fe2a0c8d82f086e0998d1154023e3ecf49698b97f9341f6"
+   }
+  ],
+  "cpu": "28",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "tuned_analyzers_off": [
+   "Decompiler Parameter ID",
+   "WindowsResourceReference",
+   "Function ID",
+   "Embedded Media",
+   "Stack",
+   "ASCII Strings",
+   "Scalar Operand References",
+   "Variadic Function Signature Override",
+   "Condense Filler Bytes",
+   "Create Address Tables - One Time"
+  ],
+  "fast_analyzers_off": [
+   "Decompiler Parameter ID",
+   "WindowsResourceReference",
+   "Function ID",
+   "Embedded Media",
+   "Stack",
+   "ASCII Strings",
+   "Scalar Operand References",
+   "Variadic Function Signature Override",
+   "Condense Filler Bytes",
+   "Create Address Tables - One Time",
+   "Decompiler Switch Analysis"
+  ],
+  "short_process_jvm": [
+   "-XX:TieredStopAtLevel=1"
+  ],
+  "rounds": 3,
+  "heap": {
+   "pe-x64-notepad.exe": "4G",
+   "elf-x64-tar": "4G",
+   "macho-arm64-gofmt": "8G",
+   "elf-a64-gofmt": "4G",
+   "pe-x64-ntdll.dll": "4G",
+   "elf-x64-python3.12": "8G",
+   "macho-arm64-BootabilityBrain": "8G",
+   "pe-x64-shell32.dll": "8G"
+  },
+  "ghidra_jvm": [
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true"
+  ],
+  "load_average_1m_at_setup": 17.41552734375
+ }
+}

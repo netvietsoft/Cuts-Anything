@@ -1,0 +1,46 @@
+{
+ "committed": 632,
+ "restored": 632,
+ "differences": [
+  {
+   "id": 512,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 3e2f89926460c9306a9607c69c67687d64b89eed1db6698b420e79becebffcc6"
+  },
+  {
+   "id": 513,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 7f55ba755905f633d36a2697938318dbfb9084bcf532e945b78ae6c9e71ac07a"
+  },
+  {
+   "id": 520,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 8fa62e1fd852e1b127dd3298ef276cb7ee12ad9d07f6c311dae1ae28ce896a5b"
+  },
+  {
+   "id": 521,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 9cb39a67946e4198059d70e54491b5c3c82208352b128f2b95520294c0e6d822"
+  },
+  {
+   "id": 522,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 1126837e883d4cdc45e0dcd3438c7fb95a5666a812f0b894a8ee603a506bc535"
+  },
+  {
+   "id": 523,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 c4c5b1f15707fc85cc18e0d20d73ab9c1d1bba31c8f9332daeaf095d95053011"
+  },
+  {
+   "id": 524,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 ea4727ccf21d2b7171ec67e8cc76e39e57f9d7476bde46eeca06e03bbc4bc699"
+  },
+  {
+   "id": 525,
+   "problem": "sha256",
+   "note": "source changed since the committed run: sha256 7b853124f0b2c4f66a1df7fa85a3100dbff8ac152c12ea0f63cb364c40737465"
+  }
+ ]
+}

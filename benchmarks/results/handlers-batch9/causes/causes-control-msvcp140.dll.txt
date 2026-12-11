@@ -1,0 +1,108 @@
+statuses: {"Complete": 1845, "Partial": 87}
+
+## partial functions carrying each diagnostic
+     74  N unknown values are read
+     16  instruction is not modeled; its results are unknown
+      4  block continuation is unresolved
+      2  an edge leaves the recovered blocks
+      1  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+     64  N unknown values are read
+      6  instruction is not modeled; its results are unknown
+      4  block continuation is unresolved
+      2  an edge leaves the recovered blocks
+      1  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+     12  cvtdq2pd
+      5  vzeroupper
+      4  cvtdq2ps
+      3  pcmpeqw
+      3  vmovdqu
+      3  xgetbv
+      2  vpcmpeqw
+      2  vpmovmskb
+      1  vpbroadcastw
+
+## partial functions with an unmodeled mnemonic
+      8  cvtdq2pd
+      3  cvtdq2ps
+      3  xgetbv
+      2  pcmpeqw
+      2  vmovdqu
+      2  vpcmpeqw
+      2  vpmovmskb
+      2  vzeroupper
+      1  vpbroadcastw
+
+## partial functions whose only cause is one unmodeled mnemonic
+      4  cvtdq2pd
+      2  cvtdq2ps
+
+## lifter reasons of unmodeled instructions
+     35  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+     17  callee preserves: 0x18000b330 rcx rdx r8
+     14  callee preserves: 0x18000b330 rcx rdx r8 r9 r11
+     10  callee preserves: 0x18000b330 rcx rdx r8 r9
+      4  unresolved indirect call at 0x18003b3ff
+      4  unresolved indirect call at 0x18003b41a
+      3  unresolved indirect call at 0x18003b2d9
+      2  unresolved indirect call at 0x18003b2a1
+      2  unresolved indirect call at 0x180044362
+      2  unresolved indirect call at 0x1800443b0
+      2  unresolved indirect call at 0x180044439
+      2  unresolved indirect call at 0x180044572
+      2  unresolved indirect call at 0x1800445c6
+      2  unresolved indirect call at 0x180044647
+      1  callee preserves: 0x18000b330 rcx rdx r8 r11
+      1  interrupt or exception at 0x18000cea3
+      1  interrupt or exception at 0x1800102cc
+      1  interrupt or exception at 0x180011086
+      1  interrupt or exception at 0x180011f02
+      1  interrupt or exception at 0x180011f09
+      1  interrupt or exception at 0x18001e878
+      1  interrupt or exception at 0x18001f6dc
+      1  interrupt or exception at 0x1800207d8
+      1  interrupt or exception at 0x18002163c
+      1  interrupt or exception at 0x18002252d
+      1  interrupt or exception at 0x180022534
+      1  interrupt or exception at 0x18002342d
+      1  interrupt or exception at 0x180023434
+      1  interrupt or exception at 0x18002929c
+      1  interrupt or exception at 0x1800292a3
+      1  interrupt or exception at 0x1800294c4
+
+## continuation diagnostics by mnemonic
+      4  block continuation is unresolved: jmp
+      2  an edge leaves the recovered blocks: <none>
+      2  an edge leaves the recovered blocks: jmp
+
+## used unknown values: variable after the cause's mnemonic
+    176  rdx after call
+     24  r9 after call
+      6  r8 after call
+      4  xmm0 after cvtdq2pd
+      4  xmm1 after cvtdq2pd
+      3  rax after xgetbv
+      3  rdx after xgetbv
+      2  rcx after vpmovmskb
+      2  xmm0 after pcmpeqw
+      1  xmm0 after cvtdq2ps
+      1  xmm1 after cvtdq2ps
+      1  xmm1 after pcmpeqw
+      1  xmm2 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+     55  rdx after call  e.g. 0x18000f260 0x180011090 0x18001d780 0x18001f6e0
+      6  r9 after call  e.g. 0x180027910 0x1800294d0 0x18002f600 0x1800303c0
+      3  r8 after call  e.g. 0x180034230 0x180034810 0x180041220
+
+## examples
+N unknown values are read: 0x18000f260 0x180011090 0x18001d780 0x18001f6e0 0x180021640 0x180022540
+an edge leaves the recovered blocks: 0x18000ce70 0x18005fc60
+block continuation is unresolved: 0x180003710 0x180003720 0x180003730 0x1800608a0
+indirect jump may continue outside its inferred destinations: 0x180044bb0
+instruction is not modeled; its results are unknown: 0x18003a6d0 0x18003b260 0x18003b28f 0x18003b2c0 0x18003b2fb 0x18003b440

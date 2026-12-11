@@ -1,0 +1,31 @@
+verdict FAIL -> FAIL
+tally baseline run: {'tie': 66, 'borer': 15, 'zword': 89, 'n/a': 1}  now: {'tie': 66, 'borer': 15, 'zword': 89, 'n/a': 1}
+rows 283 -> 283 missing now [] new now []
+rows changed: 0
+status pairs (baseline run -> now): {'REGRESSED -> REGRESSED': 41, "competitor changed with zword's sample -> competitor changed with zword's sample": 44, 'improved -> improved': 5, 'new row -> new row': 8, 'not measured: fast gate -> not measured: fast gate': 112, 'same -> same': 73}
+facts compared 2086 (same)
+facts equal 1115 (same)
+facts zword_changed 539 (same)
+facts zword_regressed 7 (same)
+facts competitor_changed 0 (same)
+facts competitor_changed_with_inputs 361 (same)
+facts other_changed 71 (same)
+facts missing_now 0 (same)
+facts new_now 96 (same)
+facts not_run 0 (same)
+reasons now:
+   gate self-check FAILED: macho-arm64-gofmt zword agent task find_by_string (cli_cold): correct before, wrong now
+   gate self-check FAILED: macho-arm64-gofmt zword agent task find_by_string (cli_warm): correct before, wrong now
+   gate self-check FAILED: macho-arm64-gofmt zword agent task find_by_string (mcp_live): correct before, wrong now
+   gate: 41 row(s) regressed, changed winner, lost or show a changed competitor value with unchanged competitor inputs
+   gate: 7 zword fact(s) regressed (a verdict or check that held no longer does), 0 competitor fact(s) changed with unchanged inputs, 0 fact(s) missing
+| binary | status | instructions | vs 3d3c83b | peak RSS KiB | vs 3d3c83b | in the e2ba425 run |
+|---|---|---:|---:|---:|---:|---|
+| elf-a64-gofmt | same | 35,400,434,020 | -0.01% | 26,300 | -0.1% | +1.91% instr, 32,484 KiB (+2.7%) |
+| elf-x64-python3.12 | same | 137,515,488,360 | +0.03% | 34,432 | -2.2% | -0.71% instr, 40,712 KiB (-6.5%) |
+| elf-x64-tar | same | 11,685,890,079 | +0.00% | 26,252 | +0.3% | -0.81% instr, 31,996 KiB (+6.7%) |
+| macho-arm64-BootabilityBrain | same | 90,378,688,336 | +0.01% | 46,600 | +2.6% | +1.90% instr, 51,720 KiB (+5.7%) |
+| macho-arm64-gofmt | same | 34,764,621,636 | -0.02% | 27,640 | +0.0% | +1.90% instr, 33,672 KiB (+1.9%) |
+| pe-x64-notepad.exe | same | 4,264,167,034 | +0.07% | 39,920 | +1.2% | +0.12% instr, 45,776 KiB (+16.0%) |
+| pe-x64-ntdll.dll | same | 63,983,073,551 | +0.02% | 37,324 | +2.1% | -0.41% instr, 42,972 KiB (-1.9%) |
+| pe-x64-shell32.dll | same | 178,606,527,501 | +0.07% | 57,820 | -0.7% | +1.50% instr, 64,856 KiB (+7.5%) |

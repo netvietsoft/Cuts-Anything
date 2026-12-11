@@ -1,0 +1,478 @@
+{
+ "tool": "zword",
+ "base": "zword",
+ "binary": "macho-arm64-gofmt",
+ "phase": "ask",
+ "cpu": "4",
+ "version": "zword 0.1.0 (commit e03e7e3f, x86_64-unknown-linux-gnu) (/root/zword-bench/b12-losses-e03e7e3f/target/dist)",
+ "started": 1795646601.8607683,
+ "reported_version": "zword 0.1.0 (commit e03e7e3f, x86_64-unknown-linux-gnu)",
+ "load_average_1m": 0.9580078125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.327,
+   "result": {
+    "wall": 0.1,
+    "cpu": 0.07,
+    "rss": 24216,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "route": "zword decompile <path> <addr> --budget-ms 600000 (empty store)",
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.09,
+      "cpu": 0.07,
+      "rss": 24216,
+      "ok": true
+     }
+    ],
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.1,
+      "cpu": 0.07,
+      "rss": 24208,
+      "status": null
+     },
+     {
+      "wall": 0.1,
+      "cpu": 0.06,
+      "rss": 24216,
+      "status": null
+     },
+     {
+      "wall": 0.09,
+      "cpu": 0.07,
+      "rss": 24216,
+      "status": null
+     }
+    ],
+    "text_lines": 92,
+    "text_bytes": 3505,
+    "text_head": "// assumes: go_internal_arm64 at 4 calls with inferred arguments; saves of x30, x29 not shown\nuint64_t flag_UnquoteUsage(uint64_t x0) {\n    uint64_t v6, v21, v22;\n    uint64_t v1 = x0;\n    while (sp <= *(uint64_t*)(x28 + 0x10)) {\n        *(uint64_t*)(sp + 8) = v1;\n        runtime_morestack_noctxt_abi0(x3=x30);\n        v1 = *(uint64_t*)(sp + 8);\n    }\n    uint64_t v2 = *(uint64_t*)(v1 + 0x10);\n    uint64_t v3 = *(uint64_t*)(v1 + 0x18);\n    uint64_t v4 = 0;\n    while ((int64_t)v4 < (int64_t)v3) {\n        if ((uint32_t)*(uint8_t*)(v2 + v4) == 0x60) {\n            uint64_t v5 = v4 + 1;\n            v6 = v5;\n            while ((int64_t)v6 < (int64_t)v3) {\n                if ((uint32_t)*(uint8_t*)(v2 + v6) == 0x60) {\n                    uint64_t v7 = v6 - v4 - 1;\n                    *(uint64_t*)(sp - 0x20) = v7;\n                    uint64_t v8 = v2 + (v5 & __shift_arithmetic_right64(0 - v7, 0x3f));\n                    *(uint64_t*)(sp - 0x10) = v8;\n                    uint64_t v9 = v3 - v6 - 1;\n                    uint64_t v10 = 0 - v9;\n                    uint64_t v11 = (v6 + 1) & __shift_arithmetic_right64(v10, 0x3f);\n                    runtime_concatstring3(0, v2, v4, v8, v7, v2 + v11, v9, v4, v11, v8, v10);\n                    return *(uint64_t*)(sp - 0x10);\n                }\n                v6 = v6 + 1;\n            }\n            break;\n        }\n        v4 = v4 + 1;\n    }\n    uint64_t v12 = *(uint64_t*)(v1 + 0x20);\n    uint64_t v13 = *(uint64_t*)(v1 + 0x28);\n    if (v12 == 0) re",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.196,
+   "result": {
+    "wall": 0.01,
+    "cpu": 0.01,
+    "rss": 19096,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.01,
+      "cpu": 0.01,
+      "rss": 19388,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.00014053500490263104,
+     "cpu": 8.079980000000042e-05,
+     "rss": 23800,
+     "repeats": 5
+    },
+    "route": "zword decompile <binary-id> <addr> on the persisted sweep store",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.01,
+      "cpu": 0.01,
+      "rss": 19096,
+      "status": null
+     },
+     {
+      "wall": 0.01,
+      "cpu": 0,
+      "rss": 18896,
+      "status": null
+     },
+     {
+      "wall": 0.01,
+      "cpu": 0.01,
+      "rss": 19388,
+      "status": null
+     }
+    ],
+    "text_lines": 92,
+    "text_bytes": 3445,
+    "text_head": "// assumes: go_internal_arm64 at 4 calls with inferred arguments; saves of x30, x29 not shown\nuint64_t flag_UnquoteUsage(uint64_t x0) {\n    uint64_t v6, v21, v22;\n    uint64_t v1 = x0;\n    while (sp <= *(uint64_t*)(x28 + 0x10)) {\n        *(uint64_t*)(sp + 8) = v1;\n        runtime_morestack_noctxt_abi0(x3=x30);\n        v1 = *(uint64_t*)(sp + 8);\n    }\n    uint64_t v2 = *(uint64_t*)(v1 + 0x10);\n    uint64_t v3 = *(uint64_t*)(v1 + 0x18);\n    uint64_t v4 = 0;\n    while ((int64_t)v4 < (int64_t)v3) {\n        if ((uint32_t)*(uint8_t*)(v2 + v4) == 0x60) {\n            uint64_t v5 = v4 + 1;\n            v6 = v5;\n            while ((int64_t)v6 < (int64_t)v3) {\n                if ((uint32_t)*(uint8_t*)(v2 + v6) == 0x60) {\n                    uint64_t v7 = v6 - v4 - 1;\n                    *(uint64_t*)(sp - 0x20) = v7;\n                    uint64_t v8 = v2 + (v5 & __shift_arithmetic_right64(0 - v7, 0x3f));\n                    *(uint64_t*)(sp - 0x10) = v8;\n                    uint64_t v9 = v3 - v6 - 1;\n                    uint64_t v10 = 0 - v9;\n                    uint64_t v11 = (v6 + 1) & __shift_arithmetic_right64(v10, 0x3f);\n                    runtime_concatstring3(0, v2, v4, v8, v7, v2 + v11, v9, v4, v11, v8, v10);\n                    return *(uint64_t*)(sp - 0x10);\n                }\n                v6 = v6 + 1;\n            }\n            break;\n        }\n        v4 = v4 + 1;\n    }\n    uint64_t v12 = *(uint64_t*)(v1 + 0x20);\n    uint64_t v13 = *(uint64_t*)(v1 + 0x28);\n    if (v12 == 0) re",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": -1.173,
+   "result": {
+    "answer": [
+     "0x10005a780"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10005a780"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 11580,
+     "wall_driver": 0.08021390000067186,
+     "cold": {
+      "wall": 0.06,
+      "cpu": 0.05,
+      "rss": 19648.0
+     }
+    },
+    "agent": {
+     "bytes_median": 240,
+     "bytes_reps": [
+      240,
+      240,
+      240
+     ],
+     "tokens_approx": 60,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-function c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b runtime.minitSignalMask --store /out/store/macho-arm64-gofmt",
+       "bytes": 240,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 11584,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.06832206901162863,
+      "cpu": null,
+      "rss": null
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 0.476,
+   "result": {
+    "answer": [
+     "0x100020050",
+     "0x1000ffdf0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x100020050",
+     "0x1000ffdf0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.01,
+     "cpu": 0.0,
+     "rss": 14404,
+     "wall_driver": 0.15485227599856444,
+     "cold": {
+      "wall": 0.12,
+      "cpu": 0.1,
+      "rss": 22620
+     }
+    },
+    "agent": {
+     "bytes_median": 426,
+     "bytes_reps": [
+      426,
+      426,
+      426
+     ],
+     "tokens_approx": 106,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-string c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b allowmultiple --max-references 128 --limit 32 --store /out/store/macho-",
+       "bytes": 426,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.01,
+     "cpu": 0.0,
+     "rss": 14404,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.12,
+      "cpu": 0.1,
+      "rss": 22540
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.258,
+   "result": {
+    "answer": "0x1000b9020",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b9020"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 13880,
+     "wall_driver": 0.0851035609957762,
+     "cold": {
+      "wall": 0.06,
+      "cpu": 0.05,
+      "rss": 22076
+     }
+    },
+    "agent": {
+     "bytes_median": 283,
+     "bytes_reps": [
+      283,
+      283,
+      283
+     ],
+     "tokens_approx": 71,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword function-at c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b 0x1000b9024 --store /out/store/macho-arm64-gofmt",
+       "bytes": 283,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 13632,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.06,
+      "cpu": 0.05,
+      "rss": 22576
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.069,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 92,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.01,
+     "cpu": 0.01,
+     "rss": 19156,
+     "wall_driver": 0.022972909995587543
+    },
+    "agent": {
+     "bytes_median": 4152,
+     "bytes_reps": [
+      4152,
+      4152,
+      4152
+     ],
+     "tokens_approx": 1038,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword decompile c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b 0x1000b9020 --store /out/store/macho-arm64-gofmt",
+       "bytes": 4152,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.01,
+     "cpu": 0.01,
+     "rss": 18856,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.335,
+   "result": {
+    "answer": [
+     "0x1000b92ac",
+     "0x1000ba8c0",
+     "0x1002d0c38"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b92ac",
+     "0x1000ba8c0",
+     "0x1002d0c38"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 12352,
+     "wall_driver": 0.09635753399925306,
+     "cold": {
+      "wall": 0.07,
+      "cpu": 0.06,
+      "rss": 22604
+     }
+    },
+    "agent": {
+     "bytes_median": 611,
+     "bytes_reps": [
+      611,
+      611,
+      611
+     ],
+     "tokens_approx": 153,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword xrefs c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b 0x1000b9020 --limit 256 --store /out/store/macho-arm64-gofmt",
+       "bytes": 611,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 12608,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.07,
+      "cpu": 0.060000000000000005,
+      "rss": 22648
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.342,
+   "result": {
+    "answer": [
+     "0x1000b9150",
+     "0x1000ba830"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1000b9150",
+     "0x1000ba830"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 13432,
+     "wall_driver": 0.10864299000240862,
+     "cold": {
+      "wall": 0.08,
+      "cpu": 0.06,
+      "rss": 23164
+     }
+    },
+    "agent": {
+     "bytes_median": 377,
+     "bytes_reps": [
+      377,
+      377,
+      377
+     ],
+     "tokens_approx": 94,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword callers c12f60a5053c83f508a0de9380f65fee05b114c6c1e23a7f63a39a14b557b10b 0x1000b9020 --limit 256 --store /out/store/macho-arm64-gofmt",
+       "bytes": 377,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.02,
+     "cpu": 0.01,
+     "rss": 17260,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.08,
+      "cpu": 0.06,
+      "rss": 23100
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.332,
+   "result": {
+    "count": 3254,
+    "distinct_addresses": 3254,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795646603.0283122,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1.2,
+ "unit_limit_s": 10800.0
+}

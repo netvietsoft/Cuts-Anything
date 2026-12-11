@@ -1,0 +1,14 @@
+runtime functions: 5249; with a language handler: 1410
+
+functions  handler rva  kind          what it is
+      732  0x0003e75d  c_scope       import thunk -> ntoskrnl.exe!__C_specific_handler
+                                   except_targets 160, filters 139, finally 720; undecodable 18
+      390  0x00057848  gs_check      __GSHandlerCheck (30 bytes)
+      288  0x000578d4  c_scope       __GSHandlerCheck_SEH (134 bytes, sha256 b6ff6e09a075) -> import thunk -> ntoskrnl.exe!__C_specific_handler
+                                   except_targets 135, filters 124, finally 294; undecodable 7
+
+functions per handler kind: {'c_scope': 739, 'c_scope+gs': 281, 'gs_check': 390}
+language-data targets (distinct per function): {'catch_funclets': 0, 'continuations': 0, 'except_targets': 295, 'filters': 263, 'finally': 1014, 'unwind_actions': 0}
+functions naming at least one: {'catch_funclets': 0, 'continuations': 0, 'except_targets': 204, 'filters': 180, 'finally': 905, 'unwind_actions': 0}
+C scope rows: 1483 FH3 states: 0 FH3 try blocks: 0 FH4 try blocks: 0
+undecodable language data: 25

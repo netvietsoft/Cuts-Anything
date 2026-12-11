@@ -1,0 +1,442 @@
+{
+ "adapter": "ghidra-mcp",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "cpu": "30",
+ "repeat": 1,
+ "rows": {
+  "macho-arm64-BootabilityBrain": {
+   "queries": {
+    "named": {
+     "address": "0x194ae4",
+     "name": "UARPProtocolVersionResponseAdjustByProtocolVersion",
+     "src": "sym",
+     "zword_names": []
+    },
+    "string": {
+     "function": "0x27cf34",
+     "text": "AMAuthInstallBasebandLocalSign",
+     "function_name": "AMAuthInstallBasebandLocalSign.cold.2"
+    },
+    "target": 2734352
+   },
+   "analyse": {
+    "wall": 1159.46,
+    "wall_outer": 1182.7560378200142,
+    "cpu": 652.5699999999999,
+    "rss": 867204,
+    "rss_sum": 1663500,
+    "ready_s": 1155.2846793909557,
+    "init_s": 24.818773632054217,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 1159.46,
+      "wall_outer": 1182.7560378200142,
+      "init_s": 24.818773632054217,
+      "ready_s": 1155.2846793909557,
+      "answer_s": null,
+      "cpu": 652.5699999999999,
+      "rss": 867204,
+      "rss_sum": 1663500,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 14228,
+    "functions_listed": 14228,
+    "disk": 90719302,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "macho-arm64-BootabilityBrain",
+     "project_path": "/macho-arm64-BootabilityBrain",
+     "executable_path": "/corpus/macho-arm64-BootabilityBrain",
+     "executable_format": "Mac OS X Mach-O",
+     "language_id": "AARCH64:LE:64:AppleSilicon",
+     "compiler_spec": "default",
+     "processor": "AARCH64",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "00000000",
+     "min_address": "00000000",
+     "max_address": "005d47ff",
+     "memory_size": 6113280,
+     "function_count": 14228,
+     "external_function_count": 766,
+     "entry_points": [
+      "0011a840",
+      "0009cb7c",
+      "001dcee8",
+      "002d1ef8",
+      "00097b28",
+      "003c9678",
+      "000d14c4",
+      "002a19c8",
+      "0002e670",
+      "0041a990",
+      "002d63b8",
+      "003c9248",
+      "0005b6f4",
+      "00151e20",
+      "00152408",
+      "001b7f08",
+      "003e1f90",
+      "003e1fc0",
+      "003e1fd0",
+      "00142c4c",
+      "002d2118",
+      "002d01a0",
+      "002d65d0",
+      "002d6d50",
+      "0019dc94",
+      "00420c70",
+      "00420c68",
+      "001e19cc",
+      "000bf604",
+      "002d12b0",
+      "001ddbac",
+      "0029d3b4"
+     ],
+     "md5": "5cd209f01511fe3459900673dccccc20",
+     "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058"
+    },
+    "not_ready_retries_at_default": 38,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Mac OS X Mach-O",
+     "language_id": "AARCH64:LE:64:AppleSilicon",
+     "compiler_spec": "default",
+     "image_base": "00000000",
+     "function_count": 14228,
+     "external_function_count": 766
+    }
+   },
+   "first_answer": {
+    "wall": 885.31,
+    "wall_outer": 903.5232806460699,
+    "cpu": 459.7,
+    "rss": 897248,
+    "rss_sum": 1108564,
+    "init_s": 14.869551489013247,
+    "answer_s": 888.232662837021,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 885.31,
+      "wall_outer": 903.5232806460699,
+      "init_s": 14.869551489013247,
+      "ready_s": null,
+      "answer_s": 888.232662837021,
+      "cpu": 459.7,
+      "rss": 897248,
+      "rss_sum": 1108564,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x27cf34",
+    "name": "_AMAuthInstallBasebandLocalSign.cold.2",
+    "truncated": false,
+    "text_head": "\nvoid _AMAuthInstallBasebandLocalSign_cold_2(undefined8 param_1)\n\n{\n  _OUTLINED_FUNCTION_4\n            (param_1,\"AMAuthInstallBasebandLocalSign\",\n             \"Wrong type for baseband info in the response coming from the baseband\");\n  return;\n}\n\n"
+   },
+   "warm_read": {
+    "wall": 19.69,
+    "wall_outer": 20.380224133026786,
+    "cpu": 8.97,
+    "rss": 480168,
+    "rss_sum": 927916,
+    "init_s": 11.126251679030247,
+    "answer_s": 0.6119861250044778,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 19.69,
+      "wall_outer": 20.380224133026786,
+      "init_s": 11.126251679030247,
+      "ready_s": null,
+      "answer_s": 0.6119861250044778,
+      "cpu": 8.97,
+      "rss": 480168,
+      "rss_sum": 927916,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 6.710322346072644,
+    "live": 0.3478526199469343,
+    "live_samples": [
+     0.3479,
+     0.3315,
+     0.3487,
+     0.3129,
+     0.376
+    ],
+    "function": "0x27cf34",
+    "name": "_AMAuthInstallBasebandLocalSign.cold.2",
+    "truncated": false,
+    "text_len": 246,
+    "text_head": "\nvoid _AMAuthInstallBasebandLocalSign_cold_2(undefined8 param_1)\n\n{\n  _OUTLINED_FUNCTION_4\n            (param_1,\"AMAuthInstallBasebandLocalSign\",\n             \"Wrong type for baseband info in the response coming from the baseband\");\n  return;\n}\n\n"
+   },
+   "tasks": {
+    "find_by_name": {
+     "arg": "UARPProtocolVersionResponseAdjustByProtocolVersion",
+     "answer": null,
+     "answer_count": null,
+     "calls_needed": 1,
+     "want_contains": "0x194ae4",
+     "matches_sample": false,
+     "cost": {
+      "wall": 18.97,
+      "cpu": 8.84,
+      "rss": 460120,
+      "processes": 1,
+      "setup_s": 18.34522941405885,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.4143
+      ],
+      "call_s": 0.4143,
+      "reply_bytes": [
+       482
+      ],
+      "reply_bytes_total": 482
+     }
+    },
+    "find_by_string": {
+     "arg": "AMAuthInstallBasebandLocalSign",
+     "answer": [
+      "0x14fd90",
+      "0x25a440",
+      "0x27cf20",
+      "0x27cf34",
+      "0x27cf48",
+      "0x27cf5c",
+      "0x27cf88",
+      "0x27cfb4",
+      "0x27cfe0",
+      "0x27d00c",
+      "0x27d038",
+      "0x27d064",
+      "0x27d090",
+      "0x27d0e0",
+      "0x27d0f4",
+      "0x27d108",
+      "0x27d11c",
+      "0x27d130"
+     ],
+     "answer_count": 18,
+     "calls_needed": 21,
+     "want_contains": "0x27cf34",
+     "matches_sample": true,
+     "cost": {
+      "wall": 22.46,
+      "cpu": 10.690000000000001,
+      "rss": 600544,
+      "processes": 1,
+      "setup_s": 18.658013086998835,
+      "mcp_calls": 21,
+      "setup_calls": 2,
+      "call_latencies": [
+       3.055,
+       0.1584,
+       0.0488,
+       0.048,
+       0.0629,
+       0.049,
+       0.059,
+       0.0529,
+       0.056,
+       0.0482,
+       0.0558,
+       0.0522,
+       0.0631,
+       0.0526,
+       0.0523,
+       0.0477,
+       0.06,
+       0.0479,
+       0.0521,
+       0.052,
+       0.0519
+      ],
+      "call_s": 4.2257,
+      "reply_bytes": [
+       5556,
+       950,
+       11294,
+       435,
+       435,
+       435,
+       435,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436,
+       436
+      ],
+      "reply_bytes_total": 25644,
+      "strings_matched": 20,
+      "reference_sites": 54
+     }
+    },
+    "find_by_address": {
+     "arg": "0x29b910",
+     "answer": "0x29b910",
+     "answer_count": null,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 28.15,
+      "cpu": 13.780000000000001,
+      "rss": 450676,
+      "processes": 1,
+      "setup_s": 28.249883144977503,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.1774
+      ],
+      "call_s": 0.1774,
+      "reply_bytes": [
+       743
+      ],
+      "reply_bytes_total": 743
+     }
+    },
+    "xrefs_to": {
+     "arg": "0x27cf34",
+     "answer": [
+      "0x1502b0",
+      "0x4cbf5b"
+     ],
+     "answer_count": 2,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 23.27,
+      "cpu": 10.85,
+      "rss": 472812,
+      "processes": 1,
+      "setup_s": 23.505496824043803,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.1367
+      ],
+      "call_s": 0.1367,
+      "reply_bytes": [
+       778
+      ],
+      "reply_bytes_total": 778
+     }
+    },
+    "callers": {
+     "arg": "0x27cf34",
+     "answer": [
+      "0x14fd90"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 20.74,
+      "cpu": 9.48,
+      "rss": 445680,
+      "processes": 1,
+      "setup_s": 20.382974517997354,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.0872
+      ],
+      "call_s": 0.0872,
+      "reply_bytes": [
+       961
+      ],
+      "reply_bytes_total": 961
+     }
+    }
+   },
+   "list_functions": {
+    "count": 14228,
+    "head": [
+     [
+      "0x18c0",
+      "BYBrain::firstSystemVolumeMountPoint"
+     ],
+     [
+      "0x1f38",
+      "BYBrain::makeVolumeBootableWithGroupUUID:authenticationHandler:options:error:"
+     ],
+     [
+      "0x2020",
+      "BYBrain::prepareVolumeForMediumSecurityUpdateWithGroupUUID:authenticationHandler:options:error:"
+     ],
+     [
+      "0x2120",
+      "BYBrain::verifyManifest:personalized:restoreBundle:error:"
+     ],
+     [
+      "0x21c0",
+      "BYBrain::makeVolumeBootable:authenticationHandler:options:error:"
+     ]
+    ],
+    "cost": {
+     "wall": 30.55,
+     "cpu": 14.56,
+     "rss": 509852,
+     "processes": 1,
+     "setup_s": 26.694341678987257,
+     "mcp_calls": 8,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.7064,
+      0.468,
+      0.3214,
+      1.2616,
+      0.4921,
+      0.29,
+      0.2789,
+      0.1897
+     ],
+     "call_s": 4.0081,
+     "reply_bytes": [
+      293638,
+      283862,
+      304670,
+      336376,
+      459060,
+      376222,
+      321680,
+      37521
+     ],
+     "reply_bytes_total": 2413029
+    }
+   },
+   "elapsed_s": 2209.2
+  }
+ }
+}

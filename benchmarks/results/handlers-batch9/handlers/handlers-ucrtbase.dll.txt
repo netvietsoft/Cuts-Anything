@@ -1,0 +1,15 @@
+     521  0x1800b1c80  c_scope export ucrtbase.dll!__C_specific_handler
+     239  0x1800b4020  gs_cookie_check cookie@data
+      52  0x1800ae640  fh3_catch export ucrtbase.dll!__CxxFrameHandler3
+      45  0x1800b1ea0  c_scope export ucrtbase.dll!__C_specific_handler_noexcept
+       6  0x1800ed2bc  fh3_catch cookie@data+4 export ucrtbase.dll!__CxxFrameHandler3
+       5  0x1800b40e8  c_scope cookie@after-scope-table export ucrtbase.dll!__C_specific_handler
+       1  0x1800ed344  language handler at 0x1800ed344 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+earlier reader  0x1800ae640      52  refused: unsupported PE x64 language handler
+earlier reader  0x1800b1c80     521  refused: unsupported PE x64 language handler
+earlier reader  0x1800b1ea0      45  refused: unsupported PE x64 language handler
+earlier reader  0x1800b4020     227  refused: unsupported PE x64 language handler
+earlier reader  0x1800b4020      12  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1800b40e8       5  refused: unsupported PE x64 language handler
+earlier reader  0x1800ed2bc       6  refused: unsupported PE x64 language handler
+earlier reader  0x1800ed344       1  refused: unsupported PE x64 language handler

@@ -1,0 +1,218 @@
+typedef struct st_1000b9020_2 {
+    char padding_0[8];
+    unsigned long long field_8;
+    unsigned int field_10;
+} st_1000b9020_2;
+
+typedef struct st_1000b9020_0 {
+    char padding_0[16];
+    struct st_1000b9020_1 *field_10;
+} st_1000b9020_0;
+
+typedef struct st_1000b9020_6 {
+    char padding_0[8];
+    unsigned long long field_8;
+    struct st_1000b9020_4 *field_10;
+} st_1000b9020_6;
+
+typedef struct st_1000b9020_4 {
+    char padding_0[24];
+    struct st_1000b9020_5 *field_18;
+} st_1000b9020_4;
+
+typedef struct st_1000b9020_3 {
+    char padding_0[16];
+    struct st_1000b9020_1 *field_10;
+    long long field_18;
+    struct st_1000b9020_2 *field_20;
+    unsigned long long field_28;
+} st_1000b9020_3;
+
+typedef struct st_1000b9020_5 {
+    unsigned long long field_0;
+} st_1000b9020_5;
+
+typedef struct st_1000b9020_1 {
+    char field_0;
+} st_1000b9020_1;
+
+extern st_1000b9020_2 g_10027db58;
+extern st_1000b9020_2 g_10027db80;
+extern st_1000b9020_2 g_10027dba8;
+extern st_1000b9020_2 g_10027dbd0;
+extern st_1000b9020_2 g_10027dbf8;
+extern st_1000b9020_2 g_10027dc20;
+extern st_1000b9020_2 g_10027dc48;
+extern unsigned long long *g_10028b840;
+
+int128_t flag.UnquoteUsage(st_1000b9020_3 *i)
+{
+    st_1000b9020_0 *v7;  // x28
+    unsigned long long v15;  // x0
+    unsigned long long v16;  // x1
+    unsigned long long v17;  // x8
+    unsigned long long *v18;  // x9
+    st_1000b9020_6 *v19;  // x8
+    unsigned long long t;  // x0
+    st_1000b9020_4 *v21;  // x1
+    unsigned int v22;  // w0
+    unsigned long v23;  // cc_dep1
+    unsigned long long v24;  // 4104
+    unsigned long long v25;  // 4104
+    char *v8;  // x2
+    long long v9;  // x3
+    long long j;  // x7
+    long long v11;  // x8
+    long long k;  // x8
+    st_1000b9020_2 *v13;  // x4
+    unsigned long v14;  // x5
+    char *v0;  // [bp-0x68]
+    unsigned long v1;  // [bp-0x60]
+    long long v2;  // [bp-0x20], Other Possible Types: unsigned long
+    unsigned long v3;  // [bp-0x18]
+    char *v4;  // [bp-0x10], Other Possible Types: long long
+    char v5;  // [bp+0x0]
+    st_1000b9020_3 *v6;  // [bp+0x8]
+
+    for (; &v5 <= v7->field_10; i = v6)
+    {
+        v6 = i;
+        runtime.morestack_noctxt();
+    }
+    v1 = x30;
+    v0 = &v5;
+    v8 = i->field_10;
+    v9 = i->field_18;
+    for (j = 0; v9 > j; j += 1)
+    {
+        if (v8[j] == 96)
+        {
+            v11 = j + 1;
+            k = v11;
+            break;
+            for (; v9 > k; k += 1)
+            {
+                if (v8[k] == 96)
+                {
+                    v2 = k - j - 1;
+                    v4 = &v8[v11 & (long long)(-v2) >> 63];
+                    runtime.concatstring3(0, v8, j, v4, v2, &v8[k + 1 & (long long)(-(v9 - k - 1)) >> 63], v9 - k - 1);
+                    return CONCAT(v2, v4);
+                }
+            }
+        }
+    }
+    v13 = i->field_20;
+    if (v13)
+    {
+        v14 = v13->field_10;
+        switch ((v14 * 0x80000000000000 | v14 >> 9) & 0xff8000000000000f & 15)
+        {
+        case 6:
+            if (v13 == &g_10027db80.padding_0[0])
+            {
+                v15 = 5;
+                v16 = "float  -%sErrorconstlabeldeferIDENTFLOATbreakrangelstatwritemkdirchmodclosegetwdsweeptestRtestWexecWhchanexecRschedsudogtimergscanmheaptracepanicsleepslicearm64";
+                break;
+            }
+            goto LABEL_1000b9150;
+        case 7:
+            if (v13 == &g_10027dbd0.padding_0[0])
+                goto LABEL_1000b90e0;
+            goto LABEL_1000b9150;
+        case 8:
+            if (v13 == &g_10027dbf8.padding_0[0])
+            {
+LABEL_1000b90e0:
+                v15 = 4;
+                v16 = "uinttypefunc in TypeBody";
+                break;
+            }
+            goto LABEL_1000b9150;
+        case 11:
+            if (v13 == &g_10027dba8.padding_0[0])
+            {
+                v15 = 6;
+                v16 = "string\n    \tStringFormat[]byte'chan'GoStmtIfStmtSTRINGimportreturnselectstructswitch";
+                break;
+            }
+            goto LABEL_1000b9150;
+        case 12:
+            if (v13 == &g_10027db58.padding_0[0])
+            {
+                v15 = 8;
+                v16 = "durationGoString, found TypeNameDotsTypeFuncTypeChanTypeSelectorTypeSpec";
+                break;
+            }
+            goto LABEL_1000b9150;
+        case 15:
+            if (v13 == &g_10027dc48.padding_0[0])
+            {
+LABEL_1000b9140:
+                v15 = 3;
+                v16 = "intnilbadvar";
+                break;
+            }
+            goto LABEL_1000b9150;
+        case 1:
+            if (v13 == &g_10027dc20.padding_0[0])
+                goto LABEL_1000b9140;
+        case 0: case 2: case 3: case 4: case 5: case 9: case 10: case 13: case 14:
+LABEL_1000b9150:
+            v2 = v9;
+            v4 = v8;
+            /* unsupported instruction */;
+            do
+            {
+                v17 = (v14 & *g_10028b840) * 24;
+                v18 = g_10028b840 + 1;
+                v19 = (char *)v18 + v17;
+                if (*(long long *)((char *)v18 + v17) == v13->field_8)
+                {
+                    t = v19->field_8;
+                    v21 = v19->field_10;
+                    goto LABEL_1000b91e0;
+                }
+            } while ((v14 += 1, *(long long *)((char *)v18 + v17)));
+            v3 = i->field_28;
+            t = runtime.interfaceSwitch(&g_10028b840);
+LABEL_1000b91e0:
+            if (t)
+            {
+                v15 = 5;
+                v16 = "valuefloat  -%sErrorconstlabeldeferIDENTFLOATbreakrangelstatwritemkdirchmodclosegetwdsweeptestRtestWexecWhchanexecRschedsudogtimergscanmheaptracepanicsleepslicearm64";
+                break;
+            }
+            else
+            {
+                v22 = v21->field_18();
+                v23 = v22 & 1;
+                if (!(v22 & 1))
+                {
+                    v16 = "valuefloat  -%sErrorconstlabeldeferIDENTFLOATbreakrangelstatwritemkdirchmodclosegetwdsweeptestRtestWexecWhchanexecRschedsudogtimergscanmheaptracepanicsleepslicearm64";
+                    v24 = arm64g_calculate_condition(9, v23, 0, 0);
+                    if (!(v24 & 1))
+                        goto LABEL_1000b9212;
+LABEL_1000b9211:
+                    v15 = 5;
+                }
+                else
+                {
+                    v16 = 0;
+                    v25 = arm64g_calculate_condition(9, v23, 0, 0);
+                    if (v25 & 1)
+                        goto LABEL_1000b9211;
+LABEL_1000b9212:
+                    v15 = 0;
+                }
+                break;
+            }
+        }
+    }
+    else
+    {
+        v15 = 5;
+        v16 = "valuefloat  -%sErrorconstlabeldeferIDENTFLOATbreakrangelstatwritemkdirchmodclosegetwdsweeptestRtestWexecWhchanexecRschedsudogtimergscanmheaptracepanicsleepslicearm64";
+    }
+    return CONCAT(v15, v16);
+}

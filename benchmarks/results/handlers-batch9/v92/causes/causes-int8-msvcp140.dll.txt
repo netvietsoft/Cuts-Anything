@@ -1,0 +1,109 @@
+statuses: {"Complete": 1330, "Partial": 602}
+
+## partial functions carrying each diagnostic
+    575  source IR coverage is partial
+     74  N unknown values are read
+     16  instruction is not modeled; its results are unknown
+      4  block continuation is unresolved
+      2  an edge leaves the recovered blocks
+      1  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+    515  source IR coverage is partial
+      6  instruction is not modeled; its results are unknown
+      4  N unknown values are read
+      4  block continuation is unresolved
+      2  an edge leaves the recovered blocks
+      1  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+     12  cvtdq2pd
+      5  vzeroupper
+      4  cvtdq2ps
+      3  pcmpeqw
+      3  vmovdqu
+      3  xgetbv
+      2  vpcmpeqw
+      2  vpmovmskb
+      1  vpbroadcastw
+
+## partial functions with an unmodeled mnemonic
+      8  cvtdq2pd
+      3  cvtdq2ps
+      3  xgetbv
+      2  pcmpeqw
+      2  vmovdqu
+      2  vpcmpeqw
+      2  vpmovmskb
+      2  vzeroupper
+      1  vpbroadcastw
+
+## partial functions whose only cause is one unmodeled mnemonic
+      4  cvtdq2pd
+      2  cvtdq2ps
+
+## lifter reasons of unmodeled instructions
+     35  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+    434  Windows FH4 exception entry state is unmodeled
+    291  Windows FH4 cleanup body extent is unsupported or overlaps existing code
+    289  Windows FH4 metadata: FH4 object or pointer destructor actions are unsupported
+    135  Windows exception metadata: unsupported PE x64 language handler
+    132  Windows exception continuation entry state is unmodeled
+     37  callee preserves: 0x18000b330 rcx rdx r8 r9
+     36  callee preserves: 0x18000b330 rcx rdx r8 r9 r10
+     35  callee preserves: 0x18000b330 rcx rdx r8
+     33  callee preserves: 0x18000b330 rcx rdx r8 r9 r11
+     18  callee preserves: 0x180016c80 rcx rdx
+      9  callee preserves: 0x18000b330 rcx rdx r8 r11; 0x18000bc60 rdx r11
+      9  callee writes: 0x18000bc60 rcx flags r8
+      6  callee preserves: 0x18000b330 rcx rdx r8 r11
+      4  callee preserves: 0x180016c80 rcx rdx r8 r9
+      4  unresolved indirect call at 0x18003b3ff
+      4  unresolved indirect call at 0x18003b41a
+      3  Windows exception metadata: unsupported or malformed PE x64 exception owner
+      3  callee preserves: 0x180016c80 rcx rdx r8
+      3  callee preserves: 0x180016c80 rcx rdx r8 r9 r10
+      3  callee writes: 0x18005fce0 flags
+      3  unresolved indirect call at 0x18003b2d9
+      2  Windows FH4 metadata: invalid FH4 unwind state backpointer
+      2  callee preserves: 0x18005fce0 rcx rdx r8 r9
+      2  unresolved indirect call at 0x18003b2a1
+      2  unresolved indirect call at 0x180044362
+      2  unresolved indirect call at 0x1800443b0
+      2  unresolved indirect call at 0x180044439
+      2  unresolved indirect call at 0x180044572
+      2  unresolved indirect call at 0x1800445c6
+      2  unresolved indirect call at 0x180044647
+
+## continuation diagnostics by mnemonic
+      4  block continuation is unresolved: jmp
+      2  an edge leaves the recovered blocks: <none>
+      2  an edge leaves the recovered blocks: jmp
+
+## used unknown values: variable after the cause's mnemonic
+    176  rdx after call
+     24  r9 after call
+      6  r8 after call
+      4  xmm0 after cvtdq2pd
+      4  xmm1 after cvtdq2pd
+      3  rax after xgetbv
+      3  rdx after xgetbv
+      2  rcx after vpmovmskb
+      2  xmm0 after pcmpeqw
+      1  xmm0 after cvtdq2ps
+      1  xmm1 after cvtdq2ps
+      1  xmm1 after pcmpeqw
+      1  xmm2 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+      4  rdx after call  e.g. 0x180044280 0x1800442fa 0x180044490 0x18004450a
+
+## examples
+N unknown values are read: 0x18000f260 0x180011090 0x18001d780 0x18001f6e0 0x180021640 0x180022540
+an edge leaves the recovered blocks: 0x18000ce70 0x18005fc60
+block continuation is unresolved: 0x180003710 0x180003720 0x180003730 0x1800608a0
+indirect jump may continue outside its inferred destinations: 0x180044bb0
+instruction is not modeled; its results are unknown: 0x18003a6d0 0x18003b260 0x18003b28f 0x18003b2c0 0x18003b2fb 0x18003b440
+source IR coverage is partial: 0x180001000 0x1800010b0 0x180001190 0x1800013e0 0x180001620 0x180001840

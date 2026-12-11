@@ -1,0 +1,62 @@
+binary: elf-x64-tar
+function: 0x21820
+borer listing: {'address': '0x21820', 'size': 182, 'blocks': 7, 'instrs': 50, 'callers': 0, 'callees': 3, 'src': '-', 'name': 'sub_21820'}
+zword: status=complete instructions=50 lines=26
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 3 calls with inferred arguments; saves of rbp, r13, r12, rbx not shown
+uint64_t sub_21820(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx) {
+    uint64_t v1, v2;
+    *(uint64_t*)(rsp - 0x30) = *(uint64_t*)(fs_base + 0x28);
+    v1 = *(uint64_t*)((*(uint64_t*)rcx << 4) + *(uint64_t*)(rdi + 0x140) + 8);
+    *(uint8_t*)(rsp - 0x34) = 0;
+    v2 = rsp - 0x34;
+    while (true) {
+        v2 = v2 - 1;
+        uint64_t v3 = __x86_wide_multiply_bits64(rax=v1, rdi=0xcccccccccccccccd).rdx;
+        uint64_t v4 = (v3 >> 3) + (v3 >> 3) * 4;
+        *(uint8_t*)v2 = (uint8_t)((uint32_t)(v1 - (v4 + v4)) + 0x30);
+        if (v1 <= 9) break;
+        v1 = v3 >> 3;
+    }
+    uint64_t v5 = strlen(v2);
+    sub_20e00(rdx, rsi, v2, v5);
+    uint64_t v6 = *(uint64_t*)(rsp - 0x30);
+    uint64_t v7 = *(uint64_t*)(fs_base + 0x28);
+    uint64_t v8 = v6 - v7;
+    if (v6 != v7) {
+        __stack_chk_fail();
+        __trap();
+    }
+    return v8;
+}
+
+============================== borer ==============================
+// sub_21820 @ 0x21820: 50 instructions, 7 blocks
+// checked vs binary: statements as emitted, 7/7 blocks: 5 proved vs lift, 2 tested x3 states; unchecked: C spelling, later text passes
+// signature: void sub_21820(void *a1, uint8_t *a2, uint64_t a3, uint64_t *a4)
+// folded: stack canary in local_28, 1 check; calls to __stack_chk_fail are left out (still replayed)
+// effects: 1 other store
+// shape: 1 more run this code with other operands, e.g. 0x212d0
+// note: &local_2d escapes; locals from there up are reloaded after calls
+extern size_t strlen(const char *s);
+extern void sub_20e00(uint64_t, uint8_t *, uint64_t, uint64_t);
+size_t var4;
+uint64_t var1, var2, var3;
+uint8_t local_2c;
+
+var1 = *(uint64_t*)((*(uint64_t*)a4 << 4) + *(uint64_t*)(a1 + 0x140) + 8);
+var2 = &local_2c;
+while (1) {
+  *(uint8_t*)(var2 - 1) = var1 % 10 + 48;
+  var3 = var1;
+  var1 = var1 / 10;
+  var2 -= 1;
+  if (var3 > 9) continue;
+  local_2c = 0;
+  var4 = strlen(var2);
+  sub_20e00(a3, a2, var2, var4);
+  return;
+}
+# since=2f003034
+# evidence: 4-87f3aa80

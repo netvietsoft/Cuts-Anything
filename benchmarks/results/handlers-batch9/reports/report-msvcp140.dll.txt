@@ -1,0 +1,76 @@
+before: 1932 functions; result status {'partial': 602, 'complete': 1330}; graph status {'partial': 1060, 'complete': 872}
+after: 1932 functions; result status {'complete': 1754, 'partial': 178}; graph status {'partial': 927, 'complete': 1005}
+
+before: 575 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+     434  Windows FH4 exception entry state is unmodeled
+     291  Windows FH4 cleanup body extent is unsupported or overlaps existing code
+     289  Windows FH4 metadata: FH4 object or pointer destructor actions are unsupported
+     135  Windows exception metadata: unsupported PE x64 language handler
+     132  Windows exception continuation entry state is unmodeled
+       3  Windows exception metadata: unsupported or malformed PE x64 exception owner
+       2  Windows FH4 metadata: invalid FH4 unwind state backpointer
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address
+
+before: ...whose only graph warning is that one
+      21  Windows exception metadata: unsupported PE x64 language handler
+      19  Windows FH4 exception entry state is unmodeled
+       1  Windows exception continuation entry state is unmodeled
+
+after: 133 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     132  Windows exception continuation entry state is unmodeled
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address
+
+after: ...whose only graph warning is that one
+       2  Windows exception continuation entry state is unmodeled
+
+result status, before -> after
+    1330  complete -> complete
+     424  partial -> complete
+     178  partial -> partial
+control (no exception metadata read): 1932 functions; result status {'complete': 1845, 'partial': 87}; graph status {'partial': 925, 'complete': 1007}
+
+result status, control -> after
+    1754  complete -> complete
+      91  complete -> partial
+      87  partial -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+      90  Windows exception continuation entry state is unmodeled
+       1  Windows FH4 metadata: FH4 catch has no explicit continuation address
+
+after: functions with exception evidence, by kind
+     525  fh4
+      47  gs_cookie_check
+       6  c_scope
+
+after: functions with exception evidence, by handler
+     434  fh4 handler 0x1800607c0 (import slot 0x1800632e8)
+      91  fh4 handler 0x18005fed0 (import slot 0x1800632e8)
+      47  gs_cookie_check handler 0x18005fbe0
+       6  c_scope handler 0x18006080a (import slot 0x180063260)
+
+after: functions whose handler is not identified
+
+after: continuations
+     579  detached blocks decoded
+     140  in-owner continuation addresses
+     132  ...of those functions, detached traversal complete
+     132  functions with an in-owner continuation
+
+after: unwind actions, by what the callback is in the sweep (one per naming function)
+     895  complete
+     441  frameless veneer decoded in the owner's graph
+     256  not a sweep function
+
+after: catch funclets, by what the callback is in the sweep (one per naming function)
+     137  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+       3  complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+       4  complete

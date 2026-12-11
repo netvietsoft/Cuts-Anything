@@ -1,0 +1,504 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "elf-x64-python3.12",
+ "phase": "ask",
+ "cpu": "26",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795630111.450601,
+ "load_average_1m": 2.80810546875,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 4944.373,
+   "result": {
+    "wall": 4944.3,
+    "wall_outer": 5135.342389489,
+    "cpu": 4927.030000000001,
+    "rss": 2159212,
+    "rss_sum": 5058132,
+    "init_s": 4.04582766299427,
+    "answer_s": 5131.127704209997,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 4944.3,
+      "wall_outer": 5135.342389489,
+      "init_s": 4.04582766299427,
+      "ready_s": null,
+      "answer_s": 5131.127704209997,
+      "cpu": 4927.030000000001,
+      "rss": 2159212,
+      "rss_sum": 5058132,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x510fb1",
+    "name": "FUN_00510fb1",
+    "truncated": false,
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 4944.3,
+      "cpu": 4927.030000000001,
+      "rss": 2159212,
+      "status": null
+     }
+    ],
+    "text_lines": 40,
+    "text_bytes": 1069,
+    "text_head": "\nlong * FUN_00510fb1(long *param_1)\n\n{\n  long lVar1;\n  long *plVar2;\n  long unaff_RBX;\n  long unaff_R12;\n  \n  lVar1 = *param_1;\n  *(undefined8 *)(unaff_R12 + 0xa8) = 0;\n  *(undefined8 *)(unaff_R12 + 0xb0) = 0;\n  if ((-1 < (int)lVar1) && (lVar1 = lVar1 + -1, *param_1 = lVar1, lVar1 == 0)) {\n    _Py_Dealloc();\n  }\n  lVar1 = *(long *)(*(long *)(unaff_RBX + 0x20) + 8);\n  plVar2 = (long *)(**(code **)(lVar1 + 0x130))(lVar1,0);\n  if (plVar2 != (long *)0x0) {\n    lVar1 = PyThread_allocate_lock();\n    *(undefined1 *)(plVar2 + 4) = 0;\n    plVar2[2] = lVar1;\n    plVar2[3] = 0;\n    if (lVar1 != 0) {\n      lVar1 = PyWeakref_NewRef(plVar2,0);\n      if (lVar1 != 0) {\n        *(long *)(unaff_R12 + 0xb0) = lVar1;\n        *(code **)(unaff_R12 + 0xa8) = FUN_006f8790;\n        return plVar2;\n      }\n      plVar2 = (long *)FUN_00510fe5();\n      return plVar2;\n    }\n    if ((-1 < (int)*plVar2) && (lVar1 = *plVar2 + -1, *plVar2 = lVar1, lVar1 == 0)) {\n      _Py_Dealloc(plVar2);\n    }\n    PyErr_SetString(PyExc_RuntimeError,\"can\\'t allocate lock\");\n  }\n  return (long *)0x0;\n}\n\n",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 28.328,
+   "result": {
+    "wall": 9.25,
+    "wall_outer": 9.309068233997095,
+    "cpu": 7.930000000000001,
+    "rss": 505016,
+    "rss_sum": 516800,
+    "init_s": 4.088139407002018,
+    "answer_s": 0.4630148569995072,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 9.01,
+      "wall_outer": 9.01769787700323,
+      "init_s": 3.869012188006309,
+      "ready_s": null,
+      "answer_s": 0.4907768510020105,
+      "cpu": 7.390000000000001,
+      "rss": 505016,
+      "rss_sum": 516800,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 3.049196894004126,
+    "live": 0.3119042729958892,
+    "live_samples": [
+     0.3239,
+     0.3159,
+     0.3119,
+     0.3001,
+     0.2921
+    ],
+    "function": "0x510fb1",
+    "name": "FUN_00510fb1",
+    "truncated": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 9.97,
+      "cpu": 9.41,
+      "rss": 472900,
+      "status": null
+     },
+     {
+      "wall": 9.25,
+      "cpu": 7.930000000000001,
+      "rss": 520560,
+      "status": null
+     },
+     {
+      "wall": 9.01,
+      "cpu": 7.390000000000001,
+      "rss": 505016,
+      "status": null
+     }
+    ],
+    "text_lines": 40,
+    "text_bytes": 1069,
+    "text_head": "\nlong * FUN_00510fb1(long *param_1)\n\n{\n  long lVar1;\n  long *plVar2;\n  long unaff_RBX;\n  long unaff_R12;\n  \n  lVar1 = *param_1;\n  *(undefined8 *)(unaff_R12 + 0xa8) = 0;\n  *(undefined8 *)(unaff_R12 + 0xb0) = 0;\n  if ((-1 < (int)lVar1) && (lVar1 = lVar1 + -1, *param_1 = lVar1, lVar1 == 0)) {\n    _Py_Dealloc();\n  }\n  lVar1 = *(long *)(*(long *)(unaff_RBX + 0x20) + 8);\n  plVar2 = (long *)(**(code **)(lVar1 + 0x130))(lVar1,0);\n  if (plVar2 != (long *)0x0) {\n    lVar1 = PyThread_allocate_lock();\n    *(undefined1 *)(plVar2 + 4) = 0;\n    plVar2[2] = lVar1;\n    plVar2[3] = 0;\n    if (lVar1 != 0) {\n      lVar1 = PyWeakref_NewRef(plVar2,0);\n      if (lVar1 != 0) {\n        *(long *)(unaff_R12 + 0xb0) = lVar1;\n        *(code **)(unaff_R12 + 0xa8) = FUN_006f8790;\n        return plVar2;\n      }\n      plVar2 = (long *)FUN_00510fe5();\n      return plVar2;\n    }\n    if ((-1 < (int)*plVar2) && (lVar1 = *plVar2 + -1, *plVar2 = lVar1, lVar1 == 0)) {\n      _Py_Dealloc(plVar2);\n    }\n    PyErr_SetString(PyExc_RuntimeError,\"can\\'t allocate lock\");\n  }\n  return (long *)0x0;\n}\n\n",
+    "text_ok": true,
+    "function_matches": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 20.724,
+   "result": {
+    "answer": [
+     "0x4486d9"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x4486d9"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.23,
+     "cpu": 6.9399999999999995,
+     "rss": 496560,
+     "wall_driver": 7.306019826995907
+    },
+    "agent": {
+     "bytes_median": 590,
+     "bytes_reps": [
+      590,
+      590,
+      590
+     ],
+     "tokens_approx": 148,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/elf-x64-python3.12 --project /out/state/elf-x64-python3.12/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3608,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.35,
+     "cpu": 7.01,
+     "rss": 505276,
+     "processes": 1,
+     "setup_s": 7.101228098996216,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.181
+     ],
+     "call_s": 0.181,
+     "reply_bytes": [
+      590
+     ],
+     "reply_bytes_total": 590,
+     "rows_returned": 2,
+     "names_returned": [
+      "PyUnstable_Code_New",
+      "PyUnstable_Code_NewWithPosOnlyArgs"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 22.911,
+   "result": {
+    "answer": [
+     "0x43db69",
+     "0x440a56"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x43db69",
+     "0x440a56"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 7.76,
+     "cpu": 7.67,
+     "rss": 521856,
+     "wall_driver": 8.106238829990616
+    },
+    "agent": {
+     "bytes_median": 1368,
+     "bytes_reps": [
+      1368,
+      1368,
+      1368
+     ],
+     "tokens_approx": 342,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/elf-x64-python3.12 --project /out/state/elf-x64-python3.12/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 4386,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 8.06,
+     "cpu": 7.67,
+     "rss": 523072,
+     "processes": 1,
+     "setup_s": 7.120894116000272,
+     "mcp_calls": 2,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.8057,
+      0.0641
+     ],
+     "call_s": 0.8698,
+     "reply_bytes": [
+      534,
+      834
+     ],
+     "reply_bytes_total": 1368,
+     "strings_matched": 1,
+     "reference_sites": 2
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 21.563,
+   "result": {
+    "answer": "0x510fb1",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x510fb1"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.07,
+     "cpu": 6.74,
+     "rss": 494092,
+     "wall_driver": 7.1166885959974024
+    },
+    "agent": {
+     "bytes_median": 671,
+     "bytes_reps": [
+      671,
+      671,
+      671
+     ],
+     "tokens_approx": 168,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/elf-x64-python3.12 --project /out/state/elf-x64-python3.12/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3689,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.01,
+     "cpu": 6.69,
+     "rss": 494092,
+     "processes": 1,
+     "setup_s": 6.8529731259914115,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0607
+     ],
+     "call_s": 0.0607,
+     "reply_bytes": [
+      671
+     ],
+     "reply_bytes_total": 671
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 21.588,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 40,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.51,
+     "cpu": 7.0,
+     "rss": 495932,
+     "wall_driver": 7.55520713700389
+    },
+    "agent": {
+     "bytes_median": 2602,
+     "bytes_reps": [
+      2602,
+      2602,
+      2602
+     ],
+     "tokens_approx": 650,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/elf-x64-python3.12 --project /out/state/elf-x64-python3.12/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 5620,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.51,
+     "cpu": 6.98,
+     "rss": 456480,
+     "processes": 1,
+     "setup_s": 7.0049451860104455,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.4509
+     ],
+     "call_s": 0.4509,
+     "reply_bytes": [
+      2602
+     ],
+     "reply_bytes_total": 2602
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 20.153,
+   "result": {
+    "answer": [
+     "0x6f86f4",
+     "0x9bc690",
+     "0xa22dbc"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x6f86f4",
+     "0x9bc690",
+     "0xa22dbc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.02,
+     "cpu": 6.71,
+     "rss": 473444,
+     "wall_driver": 7.076052623000578
+    },
+    "agent": {
+     "bytes_median": 909,
+     "bytes_reps": [
+      909,
+      909,
+      909
+     ],
+     "tokens_approx": 227,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/elf-x64-python3.12 --project /out/state/elf-x64-python3.12/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3927,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.22,
+     "cpu": 6.89,
+     "rss": 493832,
+     "processes": 1,
+     "setup_s": 7.085154126005364,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0704
+     ],
+     "call_s": 0.0704,
+     "reply_bytes": [
+      909
+     ],
+     "reply_bytes_total": 909
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 21.703,
+   "result": {
+    "answer": [],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 7.16,
+     "cpu": 6.83,
+     "rss": 500500,
+     "wall_driver": 7.210954994996428
+    },
+    "agent": {
+     "bytes_median": 501,
+     "bytes_reps": [
+      501,
+      501,
+      501
+     ],
+     "tokens_approx": 125,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "the adapter's per-call MCP reply bytes (setup excluded)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/venv/bin/ghidra-mcp --headless --binary /corpus/elf-x64-python3.12 --project /out/state/elf-x64-python3.12/proj --ghidra-install-dir /tool/ghidra_12.1.4_P",
+       "bytes": 3519,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 7.1,
+     "cpu": 6.7700000000000005,
+     "rss": 501736,
+     "processes": 1,
+     "setup_s": 6.968459124007495,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.0597
+     ],
+     "call_s": 0.0597,
+     "reply_bytes": [
+      501
+     ],
+     "reply_bytes_total": 501
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 8.552,
+   "result": {
+    "count": 15161,
+    "distinct_addresses": 15161,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795635221.3578727,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 5108.8,
+ "unit_limit_s": 10800.0
+}

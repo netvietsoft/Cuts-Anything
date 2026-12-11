@@ -1,0 +1,149 @@
+binary: macho-arm64-gofmt
+function: 0x1000c55e0
+borer listing: {'address': '0x1000c55e0', 'size': 244, 'blocks': 19, 'instrs': 61, 'callers': 2, 'callees': 2, 'src': 'sym', 'name': 'go/ast.(*nodeStack).pop'}
+zword: status=partial instructions=60 lines=67
+
+============================== zword ==============================
+// assumes: go_unresolved at 5 calls with inferred arguments
+uint64_t sub_1000c55e0(uint64_t x0, uint64_t x1) {
+    uint64_t v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v13;
+    v1 = x28;
+    v2 = sp;
+    v3 = x30;
+    v4 = x29;
+    v5 = x0;
+    v6 = x1;
+    while (v2 <= *(uint64_t*)(v1 + 0x10)) {
+        *(uint64_t*)(v2 + 8) = v5;
+        *(uint64_t*)(v2 + 0x10) = v6;
+        runtime_morestack_noctxt();
+        v5 = *(uint64_t*)(unknown_sp_1000c56c8 + 8);
+        v6 = *(uint64_t*)(unknown_sp_1000c56c8 + 0x10);
+        v1 = unknown_x28_1000c56c8;
+        v2 = unknown_sp_1000c56c8;
+        v3 = unknown_x30_1000c56c8;
+        v4 = unknown_x29_1000c56c8;
+    }
+    v7 = v2 - 0x30;
+    *(uint64_t*)v7 = v3;
+    *(uint64_t*)(v2 - 0x38) = v4;
+    *(uint64_t*)(v2 + 8) = v5;
+    *(uint64_t*)(v2 + 0x10) = v6;
+    v8 = *(uint64_t*)(v5 + 8);
+    v9 = 0;
+    v10 = 0;
+    while (true) {
+        if ((int64_t)v8 > 0) {
+            uint64_t v11 = *(uint64_t*)v5;
+            uint64_t v12 = v8 - 1;
+            if (*(uint64_t*)(v5 + 8) <= v12) {
+                runtime_panicBounds();
+                __trap();
+            }
+            *(uint64_t*)(v7 + 0x10) = v8;
+            *(uint64_t*)(v7 + 0x20) = v9;
+            *(uint64_t*)(v7 + 0x18) = v10;
+            (**(uint64_t*)(*(uint64_t*)(v11 + (v12 << 4)) + 0x18))();
+            v13 = (uint64_t)((int64_t)unknown_x0_1000c5650 <= (int64_t)*(uint64_t*)(unknown_sp_1000c5650 + 0x40));
+            v5 = *(uint64_t*)(unknown_sp_1000c5650 + 0x38);
+            v10 = *(uint64_t*)(unknown_sp_1000c5650 + 0x18);
+            v8 = *(uint64_t*)(unknown_sp_1000c5650 + 0x10);
+            v7 = unknown_sp_1000c5650;
+        } else {
+            v13 = 0;
+        }
+        if ((v13 & 1) == 0) {
+            if (v8 > *(uint64_t*)(v5 + 0x10)) {
+                runtime_panicBounds();
+                __trap();
+            }
+            *(uint64_t*)(v5 + 8) = v8;
+            return v10;
+        }
+        uint64_t v14 = *(uint64_t*)v5;
+        v8 = v8 - 1;
+        if (*(uint64_t*)(v5 + 8) <= v8) {
+            runtime_panicBounds();
+            __trap();
+        }
+        uint64_t v15 = v14 + (v8 << 4);
+        v10 = *(uint64_t*)v15;
+        v9 = *(uint64_t*)(v15 + 8);
+    }
+}
+
+============================== borer ==============================
+// go/ast.(*nodeStack).pop @ 0x1000c55e0: 61 instructions, 19 blocks
+// checked vs binary: statements as emitted, 0/19 blocks: 0 proved vs lift, 19 unknown; unchecked: 19 stack unknown, C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t go/ast.(*nodeStack).pop(void *a1, uint64_t a2)
+// source: go/ast/commentmap.go:102
+// effects: 10 other stores
+// hands back x1: a caller reads it after the call
+// layout sp: -0x38 u64, -0x30 u64, 0x8 u64, 0x10 u64, 0x18 u64, 0x20 u64, 0x38 u64, 0x40 u64
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+extern void runtime_panicBounds(void *, ...);
+uint64_t var1, var2, var3, var4, var5, var6, var7, x1, x2, x8, x29, sp;
+int64_t var8;
+uint32_t var9;
+
+var1 = a1;
+var2 = a2;
+while (1) {
+  if (sp > *(uint64_t*)(x28 + 0x10)) {
+    sp->field_neg0x30 = x30;
+    sp->field_neg0x38 = x29;
+    sp->field_0x8 = var1;
+    sp->field_0x10 = var2;
+    x2 = *(uint64_t*)(var1 + 8);
+    var3 = var4 = 0;
+    x29 = &sp->field_neg0x38;
+    sp -= 48;
+    while (1) {
+      if ((int64_t)x2 > 0) {
+        var5 = *(uint64_t*)var1;
+        var6 = *(uint64_t*)(var1 + 8);
+        var7 = x2 - 1;
+        if (var6 <= var7) break;
+        sp->field_0x10 = x2;
+        sp->field_0x20 = var3;
+        sp->field_0x18 = var4;
+        var8 = ((uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t))(*(uint64_t*)(*(uint64_t*)(var5 + (var7 << 4)) + 0x18)))(*(uint64_t*)(var5 + (var7 << 4) + 8), *(uint64_t*)(*(uint64_t*)(var5 + (var7 << 4)) + 0x18), x2, var3, var4, var5, var6, var7);
+        var9 = var8 <= (int64_t)sp->field_0x40;
+        var1 = sp->field_0x38;
+        var2 = sp->field_0x40;
+        x2 = sp->field_0x10;
+        var3 = sp->field_0x20;
+        var4 = sp->field_0x18;
+      } else {
+        var9 = 0;
+      }
+      if ((var9 & 1) == 0) {
+        if (x2 <= *(uint64_t*)(var1 + 0x10)) {
+          *(uint64_t*)(var1 + 8) = x2;
+          x1 = var3;
+          return var4;
+        }
+        runtime_panicBounds(x8);
+        runtime_panicBounds(x8);
+        break;
+      }
+      if (*(uint64_t*)(var1 + 8) <= x2 - 1) {
+        x2 -= 1;
+        runtime_panicBounds(x8);
+        break;
+      }
+      var3 = *(uint64_t*)(*(uint64_t*)var1 + ((x2 - 1) << 4) + 8);
+      var4 = *(uint64_t*)(*(uint64_t*)var1 + ((x2 - 1) << 4));
+      x2 -= 1;
+    }
+    var1 = runtime_panicBounds(x8);
+  }
+  sp->field_0x8 = var1;
+  sp->field_0x10 = var2;
+  runtime_morestack_noctxt_abi0(var1, var2, x2, x30);
+  var1 = sp->field_0x8;
+  var2 = sp->field_0x10;
+}
+# since=d7e8c09a
+# evidence: 7-17005df5

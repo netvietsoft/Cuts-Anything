@@ -1,0 +1,313 @@
+{
+ "tool": "rizin-mcp",
+ "base": "rizin",
+ "binary": "elf-a64-gofmt",
+ "phase": "ask",
+ "cpu": "30",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795622292.456359,
+ "load_average_1m": 20.3544921875,
+ "variant_note": "rizin's tasks through rizin-mcp 4ee627c (stdio MCP), open_file analysis=full as setup",
+ "steps": {
+  "mcp_setup": {
+   "status": "done",
+   "seconds": 12.851,
+   "result": {
+    "seconds": 12.851
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.018,
+   "result": {
+    "answer": null,
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": null,
+    "calls": 3,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0010953499950119294,
+     "cpu": 0.0,
+     "rss": null,
+     "wall_driver": 0.0058484189939918
+    },
+    "agent": {
+     "bytes_median": 783,
+     "bytes_reps": [
+      783,
+      783,
+      785
+     ],
+     "tokens_approx": 196,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 3,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin-mcp --transport pipe --rizin /tool/bin/rizin --startup-timeout 7200 --command-timeout 900 --max-output-bytes 16777216",
+       "bytes": 783,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0010953499950119294,
+     "cpu": 0.0,
+     "rss": null,
+     "processes": 0,
+     "requests": 3,
+     "mode": "mcp",
+     "open": {
+      "open_wall": 12.825045404002594,
+      "open_cpu": 12.68,
+      "ready_s": 0.020083506999071687,
+      "error": null,
+      "analysis": "full"
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.021,
+   "result": {
+    "answer": [
+     "0xa7480",
+     "sym.go.time.loadTzinfo"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7480"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0010629110038280487,
+     "cpu": 0.0,
+     "rss": null,
+     "wall_driver": 0.006922983004187699
+    },
+    "agent": {
+     "bytes_median": 3174,
+     "bytes_reps": [
+      3174,
+      3174,
+      3174
+     ],
+     "tokens_approx": 794,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin-mcp --transport pipe --rizin /tool/bin/rizin --startup-timeout 7200 --command-timeout 900 --max-output-bytes 16777216",
+       "bytes": 3174,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0010811870015459135,
+     "cpu": 0.0,
+     "rss": null,
+     "processes": 0,
+     "requests": 1,
+     "mode": "mcp",
+     "open": {
+      "open_wall": 12.825045404002594,
+      "open_cpu": 12.68,
+      "ready_s": 0.020083506999071687,
+      "error": null,
+      "analysis": "full"
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.091,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 27,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.01254085799882887,
+     "cpu": 0.009999999999999787,
+     "rss": null,
+     "wall_driver": 0.01461269299761625
+    },
+    "agent": {
+     "bytes_median": 1128,
+     "bytes_reps": [
+      1128,
+      1128,
+      1128
+     ],
+     "tokens_approx": 282,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin-mcp --transport pipe --rizin /tool/bin/rizin --startup-timeout 7200 --command-timeout 900 --max-output-bytes 16777216",
+       "bytes": 1128,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.05788579100044444,
+     "cpu": 0.05000000000000071,
+     "rss": null,
+     "processes": 0,
+     "requests": 1,
+     "mode": "mcp",
+     "error": null,
+     "engine": "ghidra",
+     "reply_keys": [
+      "decompiler",
+      "skipped"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.019,
+   "result": {
+    "answer": [
+     "0xa7548",
+     "0xa75c4",
+     "0xa77ac"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7548",
+     "0xa75c4",
+     "0xa77ac"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0007655910012545064,
+     "cpu": 0.0,
+     "rss": null,
+     "wall_driver": 0.006048901996109635
+    },
+    "agent": {
+     "bytes_median": 524,
+     "bytes_reps": [
+      524,
+      524,
+      524
+     ],
+     "tokens_approx": 131,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin-mcp --transport pipe --rizin /tool/bin/rizin --startup-timeout 7200 --command-timeout 900 --max-output-bytes 16777216",
+       "bytes": 524,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0006869220014777966,
+     "cpu": 0.0,
+     "rss": null,
+     "processes": 0,
+     "requests": 1,
+     "mode": "mcp",
+     "open": {
+      "open_wall": 12.825045404002594,
+      "open_cpu": 12.68,
+      "ready_s": 0.020083506999071687,
+      "error": null,
+      "analysis": "full"
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.041,
+   "result": {
+    "answer": [
+     "0xa7550"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xa7550"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.00811153700487921,
+     "cpu": 0.0,
+     "rss": null,
+     "wall_driver": 0.012409742994350381
+    },
+    "agent": {
+     "bytes_median": 208512,
+     "bytes_reps": [
+      208512,
+      208512,
+      208512
+     ],
+     "tokens_approx": 52128,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin-mcp --transport pipe --rizin /tool/bin/rizin --startup-timeout 7200 --command-timeout 900 --max-output-bytes 16777216",
+       "bytes": 208512,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.010729513000114821,
+     "cpu": 0.009999999999999787,
+     "rss": null,
+     "processes": 0,
+     "requests": 1,
+     "mode": "mcp",
+     "open": {
+      "open_wall": 12.825045404002594,
+      "open_cpu": 12.68,
+      "ready_s": 0.020083506999071687,
+      "error": null,
+      "analysis": "full"
+     },
+     "unattributed_call_sites": 0,
+     "error": null
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "no_target",
+   "error": "the gate has no target for this task on this binary"
+  }
+ },
+ "finished": 1795622305.499571,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 13.2,
+ "unit_limit_s": 10800.0
+}

@@ -1,0 +1,11 @@
+     187  0x180034208  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x180036740, which ends the process on every path, assuming the named system imports it calls behave as documented
+     156  0x18002bd10  language handler at 0x18002bd10 is not identified (it is this image's own export msvcrt.dll!__C_specific_handler #107 (a name the loader does not check), but its code does not have the documented dispatcher's shape: it transfers to 0x18000b1a0, which is not the unwinder, a stack-cookie check or a routine without other transfers); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      31  0x18000db10  language handler at 0x18000db10 is not identified (it is this image's own export msvcrt.dll!__CxxFrameHandler3 #111 (a name the loader does not check); a self-named export is accepted only for __C_specific_handler, after a scan of its code); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       5  0x180034958  language handler at 0x180034958 is not identified (it is this image's own export msvcrt.dll!__C_specific_handler #107 (a name the loader does not check), but its code does not have the documented dispatcher's shape: it transfers to 0x18000b1a0, which is not the unwinder, a stack-cookie check or a routine without other transfers); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+earlier reader  0x18000db10      31  refused: unsupported PE x64 language handler
+earlier reader  0x18002bd10     156  refused: unsupported PE x64 language handler
+earlier reader  0x180034208     175  refused: unsupported PE x64 language handler
+earlier reader  0x180034208      12  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x180034958       4  refused: unsupported PE x64 language handler
+earlier reader  0x180034958       1  refused: unsupported or malformed PE x64 exception owner
+other rows       6  first 0x180033828  fragment: note, no continuation

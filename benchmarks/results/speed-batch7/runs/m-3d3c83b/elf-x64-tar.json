@@ -1,0 +1,39 @@
+{
+ "binary": "elf-x64-tar",
+ "import": {
+  "instructions": 3672400,
+  "task_clock_ms": 5.85,
+  "peak_rss_kib": 11796,
+  "wall_s": 0.05,
+  "cpu_s": 0.01
+ },
+ "prepare": {
+  "instructions": 134815209,
+  "task_clock_ms": 18.07,
+  "peak_rss_kib": 14216,
+  "wall_s": 0.03,
+  "cpu_s": 0.01
+ },
+ "run": {
+  "instructions": 16387298237,
+  "task_clock_ms": 1887.26,
+  "peak_rss_kib": 29568,
+  "wall_s": 2.33,
+  "cpu_s": 1.8800000000000001
+ },
+ "wall_s": 2.41,
+ "cpu_s": 1.9,
+ "instructions": 16525785846,
+ "peak_rss_kib": 29568,
+ "counts": {
+  "candidate_count": 1034,
+  "complete": 930,
+  "partial": 104,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 1034,
+ "store_bytes": 2197852,
+ "store_files": 71
+}

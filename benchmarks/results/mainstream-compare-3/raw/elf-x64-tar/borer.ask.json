@@ -1,0 +1,478 @@
+{
+ "tool": "borer",
+ "base": "borer",
+ "binary": "elf-x64-tar",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "0.3.0 (sha256 7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a)",
+ "started": 1795637823.5383742,
+ "load_average_1m": 3.33349609375,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.331,
+   "result": {
+    "wall": 0.1,
+    "cpu": 0.09,
+    "rss": 53528,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 52276,
+      "ok": true
+     }
+    ],
+    "route": "borer decompile <path> <addr> full (empty state)",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.09,
+      "cpu": 0.08,
+      "rss": 53732,
+      "status": null
+     },
+     {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 53528,
+      "status": null
+     },
+     {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 52276,
+      "status": null
+     }
+    ],
+    "text_lines": 53,
+    "text_bytes": 1696,
+    "text_head": "// sub_2d810 @ 0x2d810: 74 instructions, 27 blocks\n// checked vs binary: statements as emitted, 25/27 blocks: 21 proved vs lift, 4 tested x3 states, 2 unknown; unchecked: 2 not in text, C spelling, later text passes\n// signature: uint32_t sub_2d810(uint8_t *a1)\n// effects: writes g8_6b9e0, g64_6b920; reads g32_6b8c8, g64_6b918, g64_6ba38, g8_6b9e1; 2 other stores\n// layout g64_6b920: 0x10 u64, 0x28 u32, 0x30 u64\n// layout var1: 0x18 u64, 0x28 u32, 0x30 u64\nextern uint64_t sub_23a40(uint64_t, uint64_t);\nextern void sub_26760(uint64_t);\nextern void sub_2d630(void);\nuint64_t var1, var2, var3, local_18;\nuint32_t g32_6b8c8; // @ 0x6b8c8\nuint64_t g64_6b918; // @ 0x6b918\nuint64_t g64_6b920; // @ 0x6b920\nuint8_t g8_6b9e0; // @ 0x6b9e0\nuint8_t g8_6b9e1; // @ 0x6b9e1\nuint64_t g64_6ba38; // @ 0x6ba38\n\nif (g64_6b920 == 0) {\n  return 1;\n}\nwhile (*(uint8_t*)g64_6b920->field_0x10 != 0) {\n  var1 = sub_23a40(a1, 0);\n  if (g8_6b9e0 == 0) {\n    if (var1 == 0) goto L_2d845;\n  } else {\n    if (g64_6b920 != var1) goto L_2d845;\n    g8_6b9e0 = 0;\n    if (var1 == 0) goto L_2d845;\n  }\n  var2 = var1->field_0x18;\n  var3 = var1->field_0x30;\n  if (!(*(uint8_t*)(a1 + var2) == 47) || (g32_6b8c8 == 0 || var3 == 0)) {\n    var1->field_0x30 = var3 + 1;\n    var3 += 1;\n  }\n  local_18 = var1;\n  sub_26760(var1->field_0x28);\n  if (g64_6ba38 != 0) {\n    return (local_18 & ~0xff) | *(uint64_t*)(local_18 + 0x30) == g64_6ba38;\n  }\n  return (local_18 & ~0xff) | *(uint64_t*)(local_18 + 0x30) != 0;\n  L_2d845:\n  if (!g8_6b9",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.741,
+   "result": {
+    "wall": 0.1,
+    "cpu": 0.09,
+    "rss": 52260,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.1,
+      "cpu": 0.08,
+      "rss": 51900,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0007050809945212677,
+     "cpu": 0.0004692022000000018,
+     "rss": 58380,
+     "repeats": 5
+    },
+    "route": "borer decompile on the indexed state",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 53180,
+      "status": null
+     },
+     {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 52260,
+      "status": null
+     },
+     {
+      "wall": 0.1,
+      "cpu": 0.08,
+      "rss": 51900,
+      "status": null
+     }
+    ],
+    "text_lines": 53,
+    "text_bytes": 1696,
+    "text_head": "// sub_2d810 @ 0x2d810: 74 instructions, 27 blocks\n// checked vs binary: statements as emitted, 25/27 blocks: 21 proved vs lift, 4 tested x3 states, 2 unknown; unchecked: 2 not in text, C spelling, later text passes\n// signature: uint32_t sub_2d810(uint8_t *a1)\n// effects: writes g8_6b9e0, g64_6b920; reads g32_6b8c8, g64_6b918, g64_6ba38, g8_6b9e1; 2 other stores\n// layout g64_6b920: 0x10 u64, 0x28 u32, 0x30 u64\n// layout var1: 0x18 u64, 0x28 u32, 0x30 u64\nextern uint64_t sub_23a40(uint64_t, uint64_t);\nextern void sub_26760(uint64_t);\nextern void sub_2d630(void);\nuint64_t var1, var2, var3, local_18;\nuint32_t g32_6b8c8; // @ 0x6b8c8\nuint64_t g64_6b918; // @ 0x6b918\nuint64_t g64_6b920; // @ 0x6b920\nuint8_t g8_6b9e0; // @ 0x6b9e0\nuint8_t g8_6b9e1; // @ 0x6b9e1\nuint64_t g64_6ba38; // @ 0x6ba38\n\nif (g64_6b920 == 0) {\n  return 1;\n}\nwhile (*(uint8_t*)g64_6b920->field_0x10 != 0) {\n  var1 = sub_23a40(a1, 0);\n  if (g8_6b9e0 == 0) {\n    if (var1 == 0) goto L_2d845;\n  } else {\n    if (g64_6b920 != var1) goto L_2d845;\n    g8_6b9e0 = 0;\n    if (var1 == 0) goto L_2d845;\n  }\n  var2 = var1->field_0x18;\n  var3 = var1->field_0x30;\n  if (!(*(uint8_t*)(a1 + var2) == 47) || (g32_6b8c8 == 0 || var3 == 0)) {\n    var1->field_0x30 = var3 + 1;\n    var3 += 1;\n  }\n  local_18 = var1;\n  sub_26760(var1->field_0x28);\n  if (g64_6ba38 != 0) {\n    return (local_18 & ~0xff) | *(uint64_t*)(local_18 + 0x30) == g64_6ba38;\n  }\n  return (local_18 & ~0xff) | *(uint64_t*)(local_18 + 0x30) != 0;\n  L_2d845:\n  if (!g8_6b9",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.624,
+   "result": {
+    "answer": [
+     "0x460a0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x460a0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44096,
+     "wall_driver": 0.20119962700118776,
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.08,
+      "rss": 44304
+     }
+    },
+    "agent": {
+     "bytes_median": 173,
+     "bytes_reps": [
+      173,
+      173,
+      173
+     ],
+     "tokens_approx": 43,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer functions /corpus/elf-x64-tar argp_parse",
+       "bytes": 173,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.1,
+     "cpu": 0.09,
+     "rss": 44768,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.08,
+      "rss": 44612
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 0.958,
+   "result": {
+    "answer": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15630",
+     "0x2db20"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44232,
+     "wall_driver": 0.2232735559955472,
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.08,
+      "rss": 44984
+     }
+    },
+    "agent": {
+     "bytes_median": 220,
+     "bytes_reps": [
+      220,
+      220,
+      220
+     ],
+     "tokens_approx": 55,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer findstr /corpus/elf-x64-tar A lone zero block at %s",
+       "bytes": 220,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44232,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.07,
+      "rss": 43776
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.673,
+   "result": {
+    "answer": "0x2d810",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2d810"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44748,
+     "wall_driver": 0.23546833200089168,
+     "cold": {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 44336
+     }
+    },
+    "agent": {
+     "bytes_median": 110,
+     "bytes_reps": [
+      110,
+      110,
+      110
+     ],
+     "tokens_approx": 28,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer addr /corpus/elf-x64-tar 0x2d814",
+       "bytes": 110,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44712,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.1,
+      "cpu": 0.09,
+      "rss": 43464
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.344,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 53,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.1,
+     "cpu": 0.09,
+     "rss": 53268,
+     "wall_driver": 0.1072469510108931
+    },
+    "agent": {
+     "bytes_median": 2129,
+     "bytes_reps": [
+      2129,
+      2129,
+      2129
+     ],
+     "tokens_approx": 532,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer decompile /corpus/elf-x64-tar 0x2d810 full 0 1000000",
+       "bytes": 2129,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.1,
+     "cpu": 0.08,
+     "rss": 53488,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.641,
+   "result": {
+    "answer": [
+     "0xd9e9",
+     "0xda15",
+     "0x2dcaf"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2dcaf",
+     "0xd9e9",
+     "0xda15"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44736,
+     "wall_driver": 0.2135141000035219,
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.09,
+      "rss": 44528
+     }
+    },
+    "agent": {
+     "bytes_median": 286,
+     "bytes_reps": [
+      286,
+      286,
+      286
+     ],
+     "tokens_approx": 72,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer xrefs /corpus/elf-x64-tar 0x2d810",
+       "bytes": 286,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 45308,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.09,
+      "rss": 44528
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": -0.623,
+   "result": {
+    "answer": [
+     "0xbbe0",
+     "0x2db20"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x2db20",
+     "0xbbe0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.09,
+     "cpu": 0.08,
+     "rss": 44686.0,
+     "wall_driver": 0.2008970640017651,
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.08,
+      "rss": 44268
+     }
+    },
+    "agent": {
+     "bytes_median": 344,
+     "bytes_reps": [
+      344,
+      344,
+      344
+     ],
+     "tokens_approx": 86,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/borer callgraph /corpus/elf-x64-tar 0x2d810 callers",
+       "bytes": 344,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.1006635230005486,
+     "cpu": null,
+     "rss": null,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.09,
+      "cpu": 0.08,
+      "rss": 44268
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 0.293,
+   "result": {
+    "count": 606,
+    "distinct_addresses": 606,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637827.5267317,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 4.1,
+ "unit_limit_s": 10800.0
+}

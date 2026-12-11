@@ -1,0 +1,19 @@
+    3240  0x1801b70d7  fh3_catch: named by the import msvcrt.dll!__CxxFrameHandler3, slot 0x1803aa7b0 (observed metadata; its code is in that module and is not examined)
+     288  0x1801b81b4  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x1801b7350, which ends the process on every path, assuming the named system imports it calls behave as documented
+      57  0x1801b823c  fh3_catch cookie@data+4: a cookie wrapper, by its code, in front of the import msvcrt.dll!__CxxFrameHandler3, slot 0x1803aa7b0 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1801b7350, which ends the process on every path, assuming the named system imports it calls behave as documented
+      33  0x1801b7306  c_scope: named by the import msvcrt.dll!__C_specific_handler, slot 0x1803aa638 (observed metadata; its code is in that module and is not examined)
+       1  0x18034abac  language handler at 0x18034abac is not identified (a path does not return the nonvolatile registers unchanged); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+earlier reader  0x1801b70d7       3  refused: FH3 parent stack allocation does not match HandlerType
+earlier reader  0x1801b70d7     701  refused: PE FH3 record lacks an exception handler flag
+earlier reader  0x1801b70d7    2376  refused: unsupported FH3 FuncInfo shape
+earlier reader  0x1801b70d7      14  refused: unsupported FH3 catch type or parent frame
+earlier reader  0x1801b70d7       1  refused: unsupported FH3 protected call and normal skip
+earlier reader  0x1801b70d7     145  refused: unsupported FH3 try-state interval
+earlier reader  0x1801b7306      15  accepted as c_scope
+earlier reader  0x1801b7306      18  no record made (no continuation row)
+earlier reader  0x1801b81b4     280  refused: unsupported PE x64 language handler
+earlier reader  0x1801b81b4       8  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1801b823c      52  refused: unsupported PE x64 language handler
+earlier reader  0x1801b823c       5  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x18034abac       1  refused: unsupported PE x64 language handler
+other rows       9  first 0x1800b2eed  fragment: note, no continuation

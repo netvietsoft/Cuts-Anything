@@ -1,0 +1,136 @@
+statuses: {"Complete": 23431, "Partial": 10849}
+
+## partial functions carrying each diagnostic
+  10526  source IR coverage is partial
+    252  N unknown values are read
+    140  block continuation is unresolved
+    103  instruction is not modeled; its results are unknown
+      8  an edge leaves the recovered blocks
+
+## partial functions whose only diagnostic is this one
+  10429  source IR coverage is partial
+    139  block continuation is unresolved
+     73  N unknown values are read
+     20  instruction is not modeled; its results are unknown
+      8  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+    164  cvtdq2ps
+     53  cvtdq2pd
+     37  cvtps2pd
+     24  shl
+      5  cvtpd2ps
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+     66  cvtdq2ps
+     20  cvtdq2pd
+     15  cvtps2pd
+      9  shl
+      2  cvtpd2ps
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+      9  cvtdq2ps
+      5  cvtdq2pd
+      3  cvtps2pd
+      1  cvtpd2ps
+
+## lifter reasons of unmodeled instructions
+    260  instruction semantics are not implemented
+     24  a zero shift count may suppress a memory write
+
+## graph warnings of partial functions with a partial graph
+  10551  Windows exception metadata: unsupported PE x64 language handler
+    160  callee writes: 0x18001abc0 r9 rcx flags
+    120  callee writes: 0x1800a4a40 flags
+     97  callee writes: 0x1800334a0 flags
+     87  callee preserves: 0x18001abc0 r11
+     83  callee writes: 0x18006e2c8 r8 flags
+     73  callee writes: 0x180084ac0 flags
+     72  callee writes: 0x180054540 rcx rdx flags
+     69  callee writes: 0x1800ceaa8 flags
+     64  callee preserves: 0x1800334a0 rcx r8 r9
+     61  callee preserves: 0x18006e2c8 rcx rdx r9
+     56  callee preserves: 0x1805d6340 rcx rdx r8 r9
+     52  callee preserves: 0x1800a4a40 rcx rdx r8 r9
+     47  callee writes: 0x1805d6340 flags
+     45  callee preserves: 0x180054540 r8 r9
+     43  callee preserves: 0x1800ceaa8 rcx rdx r8 r9 r10
+     41  callee preserves: 0x18001c130 rdx
+     37  callee preserves: 0x180084ac0 rcx rdx r8 r9
+     37  callee writes: 0x18001abc0 rcx flags
+     33  callee writes: 0x1800f88c0 r8 flags
+     26  callee writes: 0x18001abc0 r9 rcx flags; 0x18001c130 flags r8 r9
+     24  callee writes: 0x18001c130 flags r8 r9
+     23  additional warnings omitted after limit
+     20  callee preserves: 0x1800a4a40 rcx rdx r8 r9 r11
+     20  callee preserves: 0x1800f88c0 rcx rdx r9
+     19  callee preserves: 0x180084ac0 rcx rdx r8 r9 r11
+     19  callee writes: 0x1800e1548 flags
+     16  callee preserves: 0x18001abc0 r11; 0x18001c130 rdx
+     16  callee preserves: 0x1800a4a40 rcx rdx r8
+     16  callee writes: 0x180080c78 flags
+
+## continuation diagnostics by mnemonic
+    140  block continuation is unresolved: jmp
+      8  an edge leaves the recovered blocks: <none>
+      8  an edge leaves the recovered blocks: jmp
+
+## used unknown values: variable after the cause's mnemonic
+   1758  r10 after call
+   1610  r9 after call
+   1434  r11 after call
+    174  rcx after call
+    104  rdx after call
+     65  r8 after call
+     64  xmm0 after cvtdq2ps
+     32  xmm1 after cvtdq2ps
+     19  xmm0 after cvtdq2pd
+     18  xmm6 after cvtdq2ps
+     12  xmm1 after cvtdq2pd
+     10  xmm1 after call
+     10  xmm2 after cvtdq2ps
+      8  xmm1 after cvtps2pd
+      8  xmm7 after cvtdq2ps
+      6  xmm0 after cvtps2pd
+      5  xmm8 after cvtdq2ps
+      3  xmm2 after call
+      3  xmm2 after cvtdq2pd
+      3  xmm4 after cvtdq2ps
+      2  flags after call
+      2  xmm0 after cvtpd2ps
+      2  xmm1 after cvtpd2ps
+      2  xmm10 after cvtdq2ps
+      2  xmm3 after call
+      2  xmm3 after cvtdq2ps
+      2  xmm3 after cvtps2pd
+      2  xmm9 after cvtdq2ps
+      1  rax after xgetbv
+      1  rdx after xgetbv
+      1  xmm0 after call
+      1  xmm2 after cvtps2pd
+      1  xmm3 after cvtdq2pd
+      1  xmm4 after call
+      1  xmm6 after call
+      1  xmm6 after cvtps2pd
+      1  xmm8 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+     25  r8 after call  e.g. 0x1800835fc 0x180088340 0x1800a7eec 0x1800b21f0
+     20  r10 after call  e.g. 0x180082e34 0x1800a9f28 0x1801ddb90 0x1801ddec8
+     17  r11 after call  e.g. 0x180190888 0x1801d7640 0x1801ddec8 0x1802d4e70
+     13  rdx after call  e.g. 0x1800f2ce0 0x1801399d0 0x180166de0 0x1801b9810
+     12  r9 after call  e.g. 0x180082e34 0x1800b17d8 0x1800f2820 0x1801ddb90
+      5  rcx after call  e.g. 0x18011a8bc 0x18031cc90 0x1804d8d08 0x1804ebe1c
+      4  xmm1 after call  e.g. 0x1801da394 0x18025f8ac 0x1804ee870 0x18058b1c8
+      2  xmm2 after call  e.g. 0x1801da394 0x18057949c
+      2  xmm3 after call  e.g. 0x1801da394 0x18057949c
+      1  xmm4 after call  e.g. 0x1801da394
+
+## examples
+N unknown values are read: 0x18001cd44 0x180022af8 0x18002861c 0x180029bfc 0x18002c628 0x18002f708
+an edge leaves the recovered blocks: 0x180103ff8 0x180152ad0 0x18015f740 0x1801659d0 0x18016f4e4 0x1803ee6b0
+block continuation is unresolved: 0x1801f1b99 0x1801f37f4 0x1801f38eb 0x1801f3a06 0x1801f3b1b 0x1801f3cb4
+instruction is not modeled; its results are unknown: 0x18001cd44 0x18001d2f0 0x18002861c 0x180029bfc 0x18002f708 0x180034e30
+source IR coverage is partial: 0x180001008 0x180001444 0x180001564 0x180001680 0x1800017dc 0x1800018d8

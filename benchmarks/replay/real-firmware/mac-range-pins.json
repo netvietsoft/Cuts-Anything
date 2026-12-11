@@ -1,0 +1,93 @@
+{
+  "source": {
+    "url": "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw",
+    "etag": "\"b7d4078850407f8a1b18c7c75e1f01e0-3051\"",
+    "archive_bytes": 25595954706,
+    "tail_http_read_range": [
+      25595698706,
+      25595954705
+    ],
+    "zip64_eocd_offset": 25595954608,
+    "central_directory_entries": 1602,
+    "central_directory_bytes": 166325,
+    "central_directory_offset": 25595788283
+  },
+  "members": [
+    {
+      "name": "BootabilityBundle/Restore/Bootability/BootabilityBrain.framework/Versions/A/BootabilityBrain",
+      "scratch_name": "mac-BootabilityBrain",
+      "central_directory_index": 17,
+      "central_directory_entry_offset": 25595789914,
+      "compressed_bytes": 2395122,
+      "uncompressed_bytes": 6032784,
+      "crc32": "9165f1d3",
+      "local_header_offset": 23926461024,
+      "http_read_range": [
+        23926461024,
+        23928857169
+      ],
+      "compressed_data_range": [
+        23926461146,
+        23928856267
+      ],
+      "sha256": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058"
+    },
+    {
+      "name": "BuildManifest.plist",
+      "scratch_name": "mac-BuildManifest.plist",
+      "central_directory_index": 32,
+      "central_directory_entry_offset": 25595791863,
+      "compressed_bytes": 1567797,
+      "uncompressed_bytes": 31197074,
+      "crc32": "be17a3a0",
+      "local_header_offset": 23928863004,
+      "http_read_range": [
+        23928863004,
+        23930431824
+      ],
+      "compressed_data_range": [
+        23928863053,
+        23930430849
+      ],
+      "sha256": "45be69d19a69efd09e7ccf75664e524117604dc8257a4e1a03e6462f952face2"
+    },
+    {
+      "name": "EFI/SMCPayloads/SmcFlasher.efi",
+      "scratch_name": "mac-SmcFlasher.efi",
+      "central_directory_index": 35,
+      "central_directory_entry_offset": 25595792076,
+      "compressed_bytes": 81369,
+      "uncompressed_bytes": 189120,
+      "crc32": "eb22ca4c",
+      "local_header_offset": 23930430930,
+      "http_read_range": [
+        23930430930,
+        23930513322
+      ],
+      "compressed_data_range": [
+        23930430990,
+        23930512358
+      ],
+      "sha256": "a816555433f46fe73f29a6853582a5c985cb53cb286083056710270403ad1612"
+    },
+    {
+      "name": "kernelcache.release.vma2",
+      "scratch_name": "mac-kernelcache.release.vma2",
+      "central_directory_index": 1598,
+      "central_directory_entry_offset": 25595954302,
+      "compressed_bytes": 23189318,
+      "uncompressed_bytes": 23221549,
+      "crc32": "02bd7efb",
+      "local_header_offset": 25572596758,
+      "http_read_range": [
+        25572596758,
+        25595787099
+      ],
+      "compressed_data_range": [
+        25572596812,
+        25595786129
+      ],
+      "sha256": "bf8ef63d829e72a0681a9668fb83d287d33aff6ed1d0ade2fb0707d0356258f3"
+    }
+  ]
+}

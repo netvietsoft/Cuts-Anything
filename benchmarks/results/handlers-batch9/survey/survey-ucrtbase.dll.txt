@@ -1,0 +1,20 @@
+runtime functions: 4509; with a language handler: 869
+
+functions  handler rva  kind          what it is
+      521  0x000b1c80  c_scope       export ucrtbase.dll!__C_specific_handler
+                                   except_targets 16, filters 12, finally 510; undecodable 1
+      239  0x000b4020  gs_check      __GSHandlerCheck (29 bytes)
+       52  0x000ae640  fh3           export ucrtbase.dll!__CxxFrameHandler3
+                                   unwind_actions 21
+       45  0x000b1ea0  c_scope       export ucrtbase.dll!__C_specific_handler_noexcept
+                                   except_targets 4, filters 3, finally 41
+        6  0x000ed2bc  fh3           __GSHandlerCheck_EH (127 bytes, sha256 53f66d7579af) -> export ucrtbase.dll!__CxxFrameHandler3
+        5  0x000b40e8  c_scope       __GSHandlerCheck_SEH (133 bytes, sha256 01b9d39f0e3d) -> export ucrtbase.dll!__C_specific_handler
+                                   except_targets 3, filters 1, finally 4
+        1  0x000ed344  unidentified  local code, 73 bytes, sha256 6c2a7ff49109, 4 direct calls
+
+functions per handler kind: {'c_scope': 566, 'c_scope+gs': 5, 'fh3': 52, 'fh3+gs': 6, 'gs_check': 239, 'unidentified': 1}
+language-data targets (distinct per function): {'catch_funclets': 0, 'continuations': 0, 'except_targets': 23, 'filters': 16, 'finally': 555, 'unwind_actions': 21}
+functions naming at least one: {'catch_funclets': 0, 'continuations': 0, 'except_targets': 22, 'filters': 16, 'finally': 552, 'unwind_actions': 21}
+C scope rows: 590 FH3 states: 21 FH3 try blocks: 0 FH4 try blocks: 0
+undecodable language data: 1

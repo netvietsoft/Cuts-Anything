@@ -1,0 +1,353 @@
+{
+ "tool": "radare2-mcp",
+ "base": "radare2",
+ "binary": "pe-x64-shell32.dll",
+ "phase": "ask",
+ "cpu": "24",
+ "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+ "started": 1795634565.1825166,
+ "load_average_1m": 4.9833984375,
+ "variant_note": "radare2's tasks through r2mcp 1.9.0 (stdio MCP), open_file + analyze level 2 as setup",
+ "steps": {
+  "mcp_setup": {
+   "status": "done",
+   "seconds": 28.67,
+   "result": {
+    "seconds": 28.67,
+    "open_s": 0.21126972199999727,
+    "analyze_s": 29.534562913002446,
+    "setup_requests": 3,
+    "analyze_text": "Analysis completed with level 2.\nFound 31904 functions.\n\n<log>\n[INFO] Analyze all flags starting with sym. and entry0 (aa)\n[INFO] Analyze imports (af@@@i)\n[INFO] Name local plt stubs from their got re"
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 2.406,
+   "result": {
+    "answer": "0x18021d0e0",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18021d0e0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.7968166710052174,
+     "cpu": 0.7600000000000016,
+     "rss": null,
+     "wall_driver": 0.7971831759932684
+    },
+    "agent": {
+     "bytes_median": 113,
+     "bytes_reps": [
+      113,
+      113,
+      113
+     ],
+     "tokens_approx": 28,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2mcp",
+       "bytes": 113,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.8385839840047993,
+     "cpu": 0.8200000000000003,
+     "rss": null,
+     "processes": 0,
+     "task_mode": "mcp",
+     "requests": 1,
+     "setup_requests": 3,
+     "open_s": 0.21126972199999727,
+     "analyze_s": 29.534562913002446
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 2.526,
+   "result": {
+    "answer": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1804abc28",
+     "0x1804abf7c"
+    ],
+    "calls": 4,
+    "repeats": 3,
+    "median": {
+     "wall": 0.8138586589921033,
+     "cpu": 0.75,
+     "rss": null,
+     "wall_driver": 0.8222813520114869
+    },
+    "agent": {
+     "bytes_median": 882218,
+     "bytes_reps": [
+      882216,
+      882218,
+      882218
+     ],
+     "tokens_approx": 220554,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 4,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2mcp",
+       "bytes": 882216,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.8138586589921033,
+     "cpu": 0.75,
+     "rss": null,
+     "processes": 0,
+     "task_mode": "mcp",
+     "requests": 4,
+     "setup_requests": 3,
+     "open_s": 0.21126972199999727,
+     "analyze_s": 29.534562913002446,
+     "fallback": "flag derived from the query text (list_strings had no match)",
+     "flag_derived": true,
+     "listed_strings": 1,
+     "unresolved_flags": [],
+     "string_addresses": [
+      "0x180684ff8"
+     ]
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.008,
+   "result": {
+    "answer": [
+     "0x18038ee30",
+     "fcn.18038ee30"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x18038ee30"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0013448010140564293,
+     "cpu": 0.0,
+     "rss": null,
+     "wall_driver": 0.0016582669923081994
+    },
+    "agent": {
+     "bytes_median": 2068,
+     "bytes_reps": [
+      2068,
+      2068,
+      2068
+     ],
+     "tokens_approx": 517,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2mcp",
+       "bytes": 2068,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.00394656699791085,
+     "cpu": 0.00999999999999801,
+     "rss": null,
+     "processes": 0,
+     "task_mode": "mcp",
+     "requests": 1,
+     "setup_requests": 3,
+     "open_s": 0.21126972199999727,
+     "analyze_s": 29.534562913002446,
+     "header": "169: fcn.18038ee30 ("
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.093,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 33,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.012275076995138079,
+     "cpu": 0.020000000000003126,
+     "rss": null,
+     "wall_driver": 0.01262239899369888
+    },
+    "agent": {
+     "bytes_median": 768,
+     "bytes_reps": [
+      768,
+      768,
+      768
+     ],
+     "tokens_approx": 192,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2mcp",
+       "bytes": 768,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.06735464298981242,
+     "cpu": 0.05999999999999517,
+     "rss": null,
+     "processes": 0,
+     "task_mode": "mcp",
+     "requests": 1,
+     "pages_followed": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.002,
+   "result": {
+    "answer": [
+     "0x1801e1420",
+     "0x18038eb9e"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1420",
+     "0x18038eb9e"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.00033556600101292133,
+     "cpu": 0.0,
+     "rss": null,
+     "wall_driver": 0.0005468310118885711
+    },
+    "agent": {
+     "bytes_median": 170,
+     "bytes_reps": [
+      170,
+      170,
+      170
+     ],
+     "tokens_approx": 42,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2mcp",
+       "bytes": 170,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0005132139922352508,
+     "cpu": 0.0,
+     "rss": null,
+     "processes": 0,
+     "task_mode": "mcp",
+     "requests": 1,
+     "setup_requests": 3,
+     "open_s": 0.21126972199999727,
+     "analyze_s": 29.534562913002446
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 1.158,
+   "result": {
+    "answer": [
+     "0x1801e1378"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x1801e1378"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 0.7942319019930437,
+     "cpu": 0.740000000000002,
+     "rss": null,
+     "wall_driver": 0.7965800239908276
+    },
+    "agent": {
+     "bytes_median": 881986,
+     "bytes_reps": [
+      881986,
+      881986,
+      881986
+     ],
+     "tokens_approx": 220496,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/r2mcp",
+       "bytes": 881986,
+       "new": false
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.8281979150051484,
+     "cpu": 0.7700000000000031,
+     "rss": null,
+     "processes": 0,
+     "task_mode": "mcp",
+     "requests": 2,
+     "setup_requests": 3,
+     "open_s": 0.21126972199999727,
+     "analyze_s": 29.534562913002446,
+     "note": "axt text names the holder; mapped through list_functions (+1 request)"
+    },
+    "consistent": true
+   }
+  }
+ },
+ "finished": 1795634600.0493903,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 36.4,
+ "unit_limit_s": 10800.0
+}

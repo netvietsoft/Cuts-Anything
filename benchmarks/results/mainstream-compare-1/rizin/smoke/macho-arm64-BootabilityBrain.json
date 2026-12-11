@@ -1,0 +1,536 @@
+{
+ "binary": "macho-arm64-BootabilityBrain",
+ "cpu": "31",
+ "load_average_1m_start": 18.75,
+ "inputs": {
+  "address": "0x29b910",
+  "inside_address": "0x29b914",
+  "name": "UARPProtocolVersionResponseAdjustByProtocolVersion",
+  "string": "AMAuthInstallBasebandLocalSign"
+ },
+ "expected": {
+  "name": "0x194ae4",
+  "string_function": "0x27cf34"
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "mach0 arm 64-bit",
+   "info": {
+    "bintype": "mach0",
+    "class": "MACH064",
+    "arch": "arm",
+    "bits": 64,
+    "machine": "arm64e",
+    "os": "darwin",
+    "stripped": false,
+    "lang": "objc"
+   }
+  },
+  "cost": {
+   "wall": 0.2820713029941544,
+   "cpu": 0.1200000000000001,
+   "rss": null,
+   "processes": 0,
+   "requests": 1,
+   "mode": "mcp",
+   "open": {
+    "open_wall": 3.7900356149766594,
+    "open_cpu": 1.86,
+    "ready_s": 0.027993107913061976,
+    "error": null,
+    "analysis": "full"
+   },
+   "unattributed_call_sites": 18,
+   "error": null
+  },
+  "outer_s": 1.969268754008226
+ },
+ "analyse": {
+  "result": {
+   "wall": 1006.24,
+   "cpu": 503.04999999999995,
+   "rss": 707156,
+   "runs": [
+    {
+     "wall": 1006.24,
+     "cpu": 503.04999999999995,
+     "rss": 707156
+    }
+   ],
+   "levels": {
+    "aa": {
+     "wall": 24.03,
+     "cpu": 12.110000000000001,
+     "rss": 411896,
+     "functions": 14890,
+     "status": "complete",
+     "command": "aa; aflj"
+    },
+    "aaa": {
+     "wall": 103.89,
+     "cpu": 52.0,
+     "rss": 653664,
+     "functions": 14968,
+     "command": "aaa; Ps PRJ; aflj"
+    }
+   },
+   "analysis_level": "aaa",
+   "persisted": true,
+   "budget_s": 900.0,
+   "fn_timeout_s": 60.0,
+   "functions": 14968,
+   "imports": 600,
+   "disk": 53636828,
+   "discovery": {
+    "wall": 103.89,
+    "cpu": 52.0,
+    "rss": 653664
+   },
+   "counts": {
+    "decompiled": 11466,
+    "failed": 8
+   },
+   "not_reached": 2894,
+   "restarts": 0,
+   "fn_timeouts": 0,
+   "fn_timeout_addrs": [],
+   "decompiled": 11466,
+   "sweep": {
+    "wall": 902.35,
+    "cpu": 451.04999999999995,
+    "rss": 707156,
+    "processes": 1
+   },
+   "status": "partial"
+  },
+  "cost": {
+   "wall": 1006.24,
+   "cpu": 503.04999999999995,
+   "rss": 707156,
+   "processes": 2,
+   "mode": "project"
+  },
+  "outer_s": 1051.7647502479376
+ },
+ "first_answer": {
+  "result": {
+   "wall": 1.71,
+   "cpu": 0.8500000000000001,
+   "rss": 132520,
+   "runs": [
+    {
+     "wall": 1.71,
+     "cpu": 0.8500000000000001,
+     "rss": 132520,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "af @ 0x29b910; pdg @ 0x29b910",
+    "/corpus/macho-arm64-BootabilityBrain"
+   ],
+   "text": "[redacted: third-party code listing, 33 lines, 1145 bytes, sha256 152b69a9af05fca6a833b34e0f5472467199afb4b43a590cabfe947f9f5db380; original in the private archive]",
+   "status": "complete",
+   "analysis": "af @ 0x29b910",
+   "persisted": false,
+   "processes": 1,
+   "full": {
+    "wall": 92.89,
+    "cpu": 46.11,
+    "rss": 510128,
+    "runs": [
+     {
+      "wall": 92.89,
+      "cpu": 46.11,
+      "rss": 510128,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "aaa; pdg @ 0x29b910",
+     "/corpus/macho-arm64-BootabilityBrain"
+    ],
+    "status": "complete",
+    "analysis": "aaa"
+   }
+  },
+  "cost": {
+   "wall": 1.71,
+   "cpu": 0.8500000000000001,
+   "rss": 132520,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 95.81701110396534
+ },
+ "warm_read": {
+  "result": {
+   "wall": 11.07,
+   "cpu": 5.8,
+   "rss": 587528,
+   "runs": [
+    {
+     "wall": 11.07,
+     "cpu": 5.8,
+     "rss": 587528,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-p",
+    "/out/proj/macho-arm64-BootabilityBrain.rzdb",
+    "-c",
+    "pdg @ 0x29b910"
+   ],
+   "text": "[redacted: third-party code listing, 35 lines, 1214 bytes, sha256 932b10e28deb2943d5abf9304786d59c458593b43329252ded4bef63b8fde095; original in the private archive]",
+   "status": "complete",
+   "persisted": true,
+   "warm_cache_used": true,
+   "pseudocode_cached": false,
+   "disk": 53636828,
+   "project_built_here": false,
+   "live": {
+    "wall": 1.9500000000000004,
+    "cpu": 1.0699999999999998,
+    "calls": 5,
+    "method": "difference of 1-line and 1+N-line -i scripts"
+   },
+   "mcp_live": {
+    "wall": 0.05077472992707044,
+    "cpu": 0.020000000000003126,
+    "requests": 5,
+    "open": {
+     "open_wall": 101.92277020704933,
+     "open_cpu": 50.07,
+     "ready_s": 0.31852682307362556,
+     "error": null,
+     "analysis": "full"
+    },
+    "engine": "ghidra",
+    "error": null,
+    "via": "rizin-mcp decompile"
+   }
+  },
+  "cost": {
+   "wall": 11.07,
+   "cpu": 5.8,
+   "rss": 587528,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 150.74316409404855
+ },
+ "list_functions": {
+  "result": {
+   "count": 14968,
+   "imports": 600,
+   "head": [
+    [
+     "0x28",
+     "fcn.00000028"
+    ],
+    [
+     "0x18c0",
+     "method.BYBrain.firstSystemVolumeMountPoint"
+    ],
+    [
+     "0x1f38",
+     "method.BYBrain.makeVolumeBootableWithGroupUUID:authenticationHandler:options:error:"
+    ],
+    [
+     "0x2020",
+     "method.BYBrain.prepareVolumeForMediumSecurityUpdateWithGroupUUID:authenticationHandler:options:error:"
+    ],
+    [
+     "0x2120",
+     "method.BYBrain.verifyManifest:personalized:restoreBundle:error:"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 15.6,
+   "cpu": 8.11,
+   "rss": 625752,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 16.74644207302481
+ },
+ "mcp_server_exit_time": {
+  "macho-arm64-BootabilityBrain": [
+   70.92,
+   35.32,
+   506940
+  ]
+ },
+ "load_average_1m_end": 18.32,
+ "tasks_rerun_after_adapter_fix": "2026-11-20 19:58:02",
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    "0x194ae4",
+    1
+   ],
+   "cost": {
+    "wall": 10.84,
+    "cpu": 5.38,
+    "rss": 578060,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 10.903784067952074
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x14fd90",
+     "0x25a440",
+     "0x27cf20",
+     "0x27cf34",
+     "0x27cf48",
+     "0x27cf5c",
+     "0x27cf88",
+     "0x27cfb4",
+     "0x27cfe0",
+     "0x27d00c",
+     "0x27d038",
+     "0x27d064",
+     "0x27d090",
+     "0x27d0e0",
+     "0x27d0f4",
+     "0x27d108",
+     "0x27d11c",
+     "0x27d130"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 20.98,
+    "cpu": 10.76,
+    "rss": 587548,
+    "processes": 2,
+    "mode": "project",
+    "string_addresses": [
+     "0x38296b",
+     "0x3908f9"
+    ],
+    "unattributed_sites": 0
+   },
+   "outer_s": 21.720053292927332
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x29b910",
+     "sym.RoseRestoreHost::init___CFDictionary_const_____CFString_const_0x29b910"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 8.88,
+    "cpu": 4.46,
+    "rss": 588420,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 8.903093309956603
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x1c0f48"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 9.65,
+    "cpu": 5.17,
+    "rss": 587740,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 10.285972850979306
+  },
+  "callers": {
+   "result": [
+    [
+     "0x1c0b0c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 10.21,
+    "cpu": 5.119999999999999,
+    "rss": 577984,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [],
+    "unattributed_call_sites": 0
+   },
+   "outer_s": 10.248147698002867
+  }
+ },
+ "tasks_mcp": {
+  "find_by_name": {
+   "result": [
+    "0x194ae4",
+    3
+   ],
+   "cost": {
+    "wall": 0.0019967779517173767,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 3,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 71.69384938699659,
+     "open_cpu": 35.16,
+     "ready_s": 0.03393773897551,
+     "error": null,
+     "analysis": "full"
+    }
+   },
+   "outer_s": 71.7439196879277
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x14fd90",
+     "0x25a440",
+     "0x27cf20",
+     "0x27cf34",
+     "0x27cf48",
+     "0x27cf5c",
+     "0x27cf88",
+     "0x27cfb4",
+     "0x27cfe0",
+     "0x27d00c",
+     "0x27d038",
+     "0x27d064",
+     "0x27d090",
+     "0x27d0e0",
+     "0x27d0f4",
+     "0x27d108",
+     "0x27d11c",
+     "0x27d130"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 0.19350475899409503,
+    "cpu": 0.05000000000000426,
+    "rss": null,
+    "processes": 0,
+    "requests": 2,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 71.69384938699659,
+     "open_cpu": 35.16,
+     "ready_s": 0.03393773897551,
+     "error": null,
+     "analysis": "full"
+    },
+    "sites": 31,
+    "unattributed_sites": 0,
+    "hits": 20,
+    "error": null
+   },
+   "outer_s": 0.20318512606900185
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x29b910",
+     "sym.RoseRestoreHost::init___CFDictionary_const_____CFString_const_0x29b910"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.001218646066263318,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 71.69384938699659,
+     "open_cpu": 35.16,
+     "ready_s": 0.03393773897551,
+     "error": null,
+     "analysis": "full"
+    }
+   },
+   "outer_s": 0.009728959994390607
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x1c0f48"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0006948659429326653,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 71.69384938699659,
+     "open_cpu": 35.16,
+     "ready_s": 0.03393773897551,
+     "error": null,
+     "analysis": "full"
+    },
+    "truncated": false
+   },
+   "outer_s": 0.007015022914856672
+  },
+  "callers": {
+   "result": [
+    [
+     "0x1c0b0c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0754106380045414,
+    "cpu": 0.02999999999999403,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 71.69384938699659,
+     "open_cpu": 35.16,
+     "ready_s": 0.03393773897551,
+     "error": null,
+     "analysis": "full"
+    },
+    "unattributed_call_sites": 0,
+    "error": null
+   },
+   "outer_s": 0.08324128191452473
+  }
+ }
+}

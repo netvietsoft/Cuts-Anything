@@ -1,0 +1,151 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "elf-x64-python3.12",
+ "phase": "analyse",
+ "cpu": "26",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795624296.721484,
+ "load_average_1m": 7.705078125,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 4933.572,
+   "result": {
+    "wall": 4933.49,
+    "wall_outer": 5073.066584333006,
+    "cpu": 4917.04,
+    "rss": 2159224,
+    "rss_sum": 5105704,
+    "ready_s": 5067.5510288700025,
+    "init_s": 4.193017003999557,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 4933.49,
+      "wall_outer": 5073.066584333006,
+      "init_s": 4.193017003999557,
+      "ready_s": 5067.5510288700025,
+      "answer_s": null,
+      "cpu": 4917.04,
+      "rss": 2159224,
+      "rss_sum": 5105704,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 15161,
+    "functions_listed": 15161,
+    "disk": 94782461,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "elf-x64-python3.12",
+     "project_path": "/elf-x64-python3.12",
+     "executable_path": "/corpus/elf-x64-python3.12",
+     "executable_format": "Executable and Linking Format (ELF)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "gcc",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "00400000",
+     "min_address": "00400000",
+     "max_address": "_elfSectionHeaders::0000083f",
+     "memory_size": 8033596,
+     "function_count": 15161,
+     "external_function_count": 520,
+     "entry_points": [
+      "005b9cc0",
+      "00559590",
+      "0069d6a0",
+      "00671c50",
+      "00462b13",
+      "006a5b40",
+      "004a8579",
+      "0066d900",
+      "00663500",
+      "00609420",
+      "006bba20",
+      "006b2cb0",
+      "006a69c0",
+      "00a30720",
+      "006a55f0",
+      "006a9230",
+      "005feff0",
+      "006c7b70",
+      "00a30020",
+      "00a37fe0",
+      "005fc060",
+      "004bb402",
+      "004bb50e",
+      "00703000",
+      "00586090",
+      "0058f450",
+      "004a1e91",
+      "0054bba0",
+      "0045e83c",
+      "006c75d0",
+      "00583dd0",
+      "0066bf90"
+     ],
+     "md5": "889a058bf0c9cf12e239a83a59a405d0",
+     "sha256": "e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f"
+    },
+    "not_ready_retries_at_default": 168,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 4933.49,
+      "cpu": 4917.04,
+      "rss": 2159224,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 877.734,
+   "result": {
+    "wall_outer": 909.2272858439974,
+    "exit": 0,
+    "wall": 877.67,
+    "cpu": 128.84,
+    "rss": 554080,
+    "rss_sum": 1112088,
+    "processes_seen": 3239,
+    "gnu_time": {
+     "wall": 877.67,
+     "cpu": 128.84,
+     "rss": 553956
+    },
+    "functions": 15161,
+    "decompiled": 3230,
+    "failed": 0,
+    "budget_stopped": true,
+    "errors": {},
+    "mean_call_s": 0.2782829351627524,
+    "texts_seen": 3230,
+    "texts_with_pseudocode": 3230
+   }
+  }
+ },
+ "finished": 1795630108.0295036,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 5811.4,
+ "unit_limit_s": 14400.0
+}

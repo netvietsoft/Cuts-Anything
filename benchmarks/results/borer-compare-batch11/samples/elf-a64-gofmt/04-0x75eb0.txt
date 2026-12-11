@@ -1,0 +1,57 @@
+binary: elf-a64-gofmt
+function: 0x75eb0
+borer listing: {'address': '0x75eb0', 'blocks': 10, 'callees': 2, 'callers': 1, 'instrs': 30, 'name': 'runtime.(*timers).initHeap', 'size': 120, 'src': 'sym'}
+zword: status=complete instructions=30 lines=21
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 2 calls with inferred arguments; saves of x30, x29 not shown
+void runtime___timers__initHeap(uint64_t x0) {
+    uint64_t v1 = x0;
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v1;
+        runtime_morestack_noctxt(x3=x30);
+        v1 = *(uint64_t*)(sp + 8);
+    }
+    uint64_t v2 = *(uint64_t*)(v1 + 0x10);
+    if ((int64_t)v2 <= 1) return;
+    *(uint64_t*)(sp + 8) = v1;
+    uint64_t v3 = v2 - 2;
+    uint64_t v4 = v3 >> 2;
+    while (((v4 >> 63) & 1) == 0) {
+        *(uint64_t*)(sp - 0x10) = v4;
+        runtime___timers__siftDown(v1, v4, v3);
+        v3 = *(uint64_t*)(sp - 0x10);
+        v4 = v3 - 1;
+        v1 = *(uint64_t*)(sp + 8);
+    }
+}
+
+============================== borer ==============================
+// runtime.(*timers).initHeap @ 0x75eb0: 30 instructions, 10 blocks
+// checked vs binary: statements as emitted, 10/10 blocks: 0 proved vs lift, 10 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: void runtime.(*timers).initHeap(void *a1)
+// source: runtime/time.go:1380
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, local_10, arg_8, x1, x2, x8, arg_0;
+int64_t var2;
+
+var1 = a1;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  runtime_morestack_noctxt(var1, x1, x2, x30);
+  var1 = arg_8;
+}
+if ((int64_t)*(uint64_t*)(var1 + 0x10) <= 1) {
+  return;
+}
+arg_8 = var1;
+var2 = (*(uint64_t*)(var1 + 0x10) - 2) >> 2;
+while (var2 >= 0) {
+  local_10 = var2;
+  runtime.(*timers).siftDown(x8, var1, var2);
+  var1 = arg_8;
+  var2 = local_10 - 1;
+}
+# since=d390a6f8
+# evidence: 9-e082d3f3

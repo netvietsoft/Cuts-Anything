@@ -1,0 +1,535 @@
+{
+"gone": [],
+"new": [],
+"turned_partial": [
+"0x10000dd90",
+"0x100011450",
+"0x1000231f0",
+"0x10003ff70",
+"0x100043c50",
+"0x100080ff0",
+"0x1000814f0",
+"0x100082260",
+"0x1000829d0",
+"0x100083080",
+"0x1000858e0",
+"0x1000861f0",
+"0x100086a00",
+"0x100086c40",
+"0x1000938c0",
+"0x1000945d0",
+"0x1000a57d0",
+"0x1000a64e0",
+"0x1000a68c0",
+"0x1000a6a30",
+"0x1000a6d00",
+"0x1000a70f0",
+"0x1000a73e0",
+"0x1000a76b0",
+"0x1000a7840",
+"0x1000a79d0",
+"0x1000a8280",
+"0x1000a9ce0",
+"0x1000b8e60",
+"0x1000bca40",
+"0x1000bcc50",
+"0x1000bd430",
+"0x1000bd6a0",
+"0x1000cd310",
+"0x1000cd7a0",
+"0x1000d0540",
+"0x1000d06d0",
+"0x1000d1560",
+"0x1000d1fc0",
+"0x1000d2200",
+"0x1000d2460",
+"0x1000d25e0",
+"0x1000d2700",
+"0x1000d28b0",
+"0x1000d2b10",
+"0x1000d30d0",
+"0x1000d3730",
+"0x1000d3990",
+"0x1000d3ae0",
+"0x1000d3c30",
+"0x1000d4090",
+"0x1000d4eb0",
+"0x1000d50b0",
+"0x1000d53a0",
+"0x1000d5540",
+"0x1000d5cb0",
+"0x1000d5e90",
+"0x1000d60b0",
+"0x1000d6520",
+"0x1000d66a0",
+"0x1000d6860",
+"0x1000d6d60",
+"0x1000d7110",
+"0x1000d7310",
+"0x1000d7480",
+"0x1000d75f0",
+"0x1000d77a0",
+"0x1000d7bb0",
+"0x1000d7d10",
+"0x1000d7ed0",
+"0x1000d8740",
+"0x1000d8a70",
+"0x1000d8bb0",
+"0x1000d8d40",
+"0x1000d8f50",
+"0x1000d9790",
+"0x1000d9cc0",
+"0x1000da010",
+"0x1000da110",
+"0x1000daa00",
+"0x1000dabc0",
+"0x1000dad80",
+"0x1000daf30",
+"0x1000db560",
+"0x1000db830",
+"0x1000dbb70",
+"0x1000dbfd0",
+"0x1000dc480",
+"0x1000dc700",
+"0x1000dd150",
+"0x1000dd4f0",
+"0x1000dd8e0",
+"0x1000ddae0",
+"0x1000de2e0",
+"0x1000de670",
+"0x1000de950",
+"0x1000deb90",
+"0x1000e3440",
+"0x1000ec130",
+"0x1000ec330",
+"0x1000f7be0",
+"0x1000f8c20",
+"0x1000fa090",
+"0x1000fc290",
+"0x100100130",
+"0x10010d820",
+"0x100110e50",
+"0x1001111c0",
+"0x100114910",
+"0x1001182e0",
+"0x10011d360",
+"0x10011d740",
+"0x10011e0e0",
+"0x100120db0",
+"0x1001214c0",
+"0x1001220e0",
+"0x1001230e0"
+],
+"turned_complete": [
+"0x100001210",
+"0x100001980",
+"0x1000025f0",
+"0x100002600",
+"0x1000088d0",
+"0x100008910",
+"0x100009110",
+"0x100009470",
+"0x100012260",
+"0x100013dd0",
+"0x100022660",
+"0x100036aa0",
+"0x1000420d0",
+"0x10006bda0",
+"0x10006caa0",
+"0x10006dea0",
+"0x100075640",
+"0x100099a10",
+"0x10009b1f0",
+"0x10009b600",
+"0x1000a00b0",
+"0x1000a0ff0",
+"0x1000b22c0"
+],
+"turned_partial_groups": [
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x10000dd90",
+"0x100011450",
+"0x10003ff70",
+"0x100080ff0",
+"0x100082260",
+"0x1000a57d0",
+"0x1000a6a30",
+"0x1000a7840",
+"0x1000a8280",
+"0x1000a9ce0",
+"0x1000bd6a0",
+"0x1000d1fc0",
+"0x1000d2200",
+"0x1000d2460",
+"0x1000d25e0",
+"0x1000d2700",
+"0x1000d28b0",
+"0x1000d30d0",
+"0x1000d3730",
+"0x1000d3990",
+"0x1000d3ae0",
+"0x1000d3c30",
+"0x1000d4eb0",
+"0x1000d50b0",
+"0x1000d53a0",
+"0x1000d5cb0",
+"0x1000d5e90",
+"0x1000d60b0",
+"0x1000d6520",
+"0x1000d66a0",
+"0x1000d7110",
+"0x1000d7310",
+"0x1000d7480",
+"0x1000d75f0",
+"0x1000d7bb0",
+"0x1000d7d10",
+"0x1000d8740",
+"0x1000d8a70",
+"0x1000d8bb0",
+"0x1000d8d40",
+"0x1000da010",
+"0x1000daa00",
+"0x1000dabc0",
+"0x1000dad80",
+"0x1000daf30",
+"0x1000db830",
+"0x1000dbb70",
+"0x1000dc480",
+"0x1000dd150",
+"0x1000dd8e0",
+"0x1000ddae0",
+"0x1000de2e0",
+"0x1000de670",
+"0x1000de950",
+"0x1000deb90",
+"0x1000e3440",
+"0x1000ec130",
+"0x1000f7be0",
+"0x1000f8c20",
+"0x1000fc290",
+"0x100100130",
+"0x10010d820",
+"0x100110e50",
+"0x1001111c0",
+"0x10011d360",
+"0x10011d740",
+"0x100120db0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.gopanic does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000a64e0",
+"0x1000a68c0",
+"0x1000a73e0",
+"0x1000a76b0",
+"0x1000a79d0",
+"0x1000bcc50",
+"0x1000bd430",
+"0x1000cd310",
+"0x1000d0540",
+"0x1000d06d0",
+"0x1000d1560",
+"0x1000d2b10",
+"0x1000d4090",
+"0x1000d5540",
+"0x1000d6860",
+"0x1000d6d60",
+"0x1000d77a0",
+"0x1000d7ed0",
+"0x1000d8f50",
+"0x1000d9790",
+"0x1000d9cc0",
+"0x1000db560",
+"0x1000dd4f0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000861f0",
+"0x100086c40",
+"0x1000938c0",
+"0x1000da110",
+"0x1000dbfd0",
+"0x1000fa090",
+"0x1001182e0",
+"0x1001214c0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.gopanic does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000a6d00",
+"0x1000a70f0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x4 x5 x6 x7 x8 x9",
+"callee writes: 0xADDR x2 x3 x1",
+"noreturn: call at 0xADDR to 0xADDR: runtime.throw does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000231f0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.exit does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.fatal does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.throw does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x100043c50"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x3 x4 x5 x6; 0xADDR x2 x3 x4 x5 x6",
+"callee writes: 0xADDR x1 x2; 0xADDR x1",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000814f0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12",
+"noreturn: call at 0xADDR to 0xADDR: runtime.gopanic does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000829d0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x1 x2 x3 x4",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x100083080"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee writes: 0xADDR nzcv x6 x4 x5",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicmakeslicelen does not return"
+],
+"functions": [
+"0x1000858e0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicunsafeslicelen does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicunsafeslicenilptr does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x100086a00"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee writes: 0xADDR nzcv x6 x7 x4 x5",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000945d0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicnildottype does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000b8e60"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee writes: 0xADDR nzcv x6 x7 x4 x5",
+"noreturn: call at 0xADDR to 0xADDR: runtime.gopanic does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000bca40"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.gopanic does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return"
+],
+"functions": [
+"0x1000cd7a0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicdottypeI does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000dc700"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x2 x8 x9 x10 x11 x12 x13",
+"callee writes: 0xADDR x1 nzcv; 0xADDR nzcv x6 x7 x4 x5",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x1000ec330"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12",
+"callee writes: 0xADDR nzcv x6 x7 x4 x5",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x100114910"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"callee preserves: 0xADDR x5 x6 x7 x8 x9",
+"callee writes: 0xADDR nzcv x6 x7 x4 x5; 0xADDR x2 x1 x3 x4 nzcv",
+"noreturn: call at 0xADDR to 0xADDR: runtime.gopanic does not return",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return",
+"unresolved indirect call at 0xADDR"
+],
+"functions": [
+"0x10011e0e0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled",
+"noreturn: call at 0xADDR to 0xADDR: runtime.panicBounds does not return"
+],
+"functions": [
+"0x1001220e0"
+]
+},
+{
+"reasons": [
+"source IR coverage is partial"
+],
+"graph_warnings": [
+"Go panic recovery entry state is unmodeled"
+],
+"functions": [
+"0x1001230e0"
+]
+}
+]
+}

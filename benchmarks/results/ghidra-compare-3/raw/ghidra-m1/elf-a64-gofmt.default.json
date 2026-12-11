@@ -1,0 +1,284 @@
+{
+ "binary": "elf-a64-gofmt",
+ "config": "default",
+ "heap": "4G",
+ "launched_epoch_ms": 1795617936939.9697,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx4G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/elf-a64-gofmt",
+   "elf-a64-gofmt",
+   "-import",
+   "/corpus/elf-a64-gofmt",
+   "-scriptPath",
+   "/scripts",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/elf-a64-gofmt.all.json",
+   "/out/results/elf-a64-gofmt.texts.jsonl.gz",
+   "0xa7480",
+   "syscall.pwrite",
+   "-",
+   "0xa7484"
+  ],
+  "wall_s": 86.34558611999819,
+  "outer_wall_s": 86.38215052399755,
+  "cpu_s": 82.67656,
+  "gnu_time": {
+   "wall_s": 83.42,
+   "cpu_s": 82.67
+  },
+  "peak_rss_kib_gnu_time": 603080,
+  "peak_rss_kib_tree_sampled": 650764,
+  "peak_rss_kib": 650764,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 2192,
+  "thunks": 13,
+  "external_functions": 0,
+  "decompiled": 2192,
+  "timeouts": 0,
+  "failures": 0,
+  "statuses": {
+   "ok": 2192
+  },
+  "failure_examples": [],
+  "pseudocode_lines": 265382,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 26.084354563,
+  "script_seconds": 26.599139277,
+  "jvm_uptime_s": 85.719,
+  "instructions": 287550,
+  "language": "AARCH64:LE:64:v8A",
+  "compiler": "golang",
+  "max_heap_bytes": 4151836672,
+  "decompile_all_start": {
+   "epoch_ms": 1795617994656,
+   "jvm_cpu_s": 55.86,
+   "children_cpu_s": 0.0,
+   "jvm_hwm_kib": 581840,
+   "jvm_rss_kib": 581840,
+   "children_rss_kib": 9708
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795618019761,
+   "jvm_cpu_s": 66.0,
+   "children_cpu_s": 15.14,
+   "jvm_hwm_kib": 602540,
+   "jvm_rss_kib": 602544,
+   "children_rss_kib": 33716
+  },
+  "cold_answers": {
+   "analysis_done": {
+    "epoch_ms": 1795617994152,
+    "jvm_cpu_s": 55.6,
+    "children_cpu_s": 0.0,
+    "jvm_hwm_kib": 581184,
+    "jvm_rss_kib": 581184,
+    "children_rss_kib": 3724
+   },
+   "decompile": {
+    "reply": {
+     "task": "decompile",
+     "argument": "0xa7480",
+     "result": {
+      "status": "ok",
+      "created": false,
+      "name": "FUN_000a7480",
+      "instructions": 51,
+      "body_bytes": 204,
+      "decompile_ms": 15.259334,
+      "c": "\nvoid FUN_000a7480(undefined8 param_1,undefined8 param_2,int param_3,int param_4)\n\n{\n  int in_x28;\n  undefined8 in_x29;\n  undefined8 in_x30;\n  undefined8 local_38 [7];\n  \n  for (; register0x00000008 <= *(undefined1 **)(in_x28 + 0x10);\n      register0x00000008 = (BADSPACEBASE *)((int)register0x00000008 + 8)) {\n    *(undefined8 *)((int)register0x00000008 + 8) = param_1;\n    *(undefined8 *)((int)register0x00000008 + 0x10) = param_2;\n    *(int *)((int)register0x00000008 + 0x18) = param_3;\n    *(int *)((int)register0x00000008 + 0x20) = param_4;\n    in_x30 = 0xa7540;\n    FUN_0008f3b0();\n    param_1 = *(undefined8 *)((int)register0x00000008 + 0x10);\n    param_2 = *(undefined8 *)((int)register0x00000008 + 0x18);\n    param_3 = *(int *)((int)register0x00000008 + 0x20);\n    param_4 = *(int *)((int)register0x00000008 + 0x28);\n  }\n  *(undefined8 *)((int)register0x00000008 + -0x30) = in_x30;\n  *(undefined8 *)((int)register0x00000008 + -0x38) = in_x29;\n  *(undefined8 *)((int)register0x00000008 + 8) = param_1;\n  *(int *)((int)register0x00000008 + 0x18) = param_3;\n  if (5 < param_4) {\n    if ((*(sdword *)(param_3 + param_4 + -6) == 0x61647a74) &&\n       (*(short *)(param_3 + param_4 + -6 + 4) == 0x6174)) {\n      (*(code *)*DAT_002b2ec0)(param_3,param_4,param_1,param_2);\n      return;\n    }\n  }\n  FUN_000a6b60(param_3,param_4,param_1,param_2);\n  return;\n}\n\n"
+     },
+     "seconds": 0.261418476
+    },
+    "done": {
+     "epoch_ms": 1795617994421,
+     "jvm_cpu_s": 55.65,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 581588,
+     "jvm_rss_kib": 581588,
+     "children_rss_kib": 10032
+    }
+   },
+   "find_function_by_name": {
+    "reply": {
+     "task": "find_function_by_name",
+     "argument": "syscall.pwrite",
+     "functions": [],
+     "seconds": 0.010818789
+    },
+    "done": {
+     "epoch_ms": 1795617994438,
+     "jvm_cpu_s": 55.67,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 581596,
+     "jvm_rss_kib": 581596,
+     "children_rss_kib": 10032
+    }
+   },
+   "find_by_address": {
+    "reply": {
+     "task": "find_by_address",
+     "argument": "0xa7484",
+     "function": {
+      "address": "0xa7480",
+      "name": "FUN_000a7480",
+      "qualified": "FUN_000a7480",
+      "thunk": false,
+      "body_bytes": 204,
+      "instructions": 51,
+      "source": "DEFAULT"
+     },
+     "seconds": 0.000348284
+    },
+    "done": {
+     "epoch_ms": 1795617994439,
+     "jvm_cpu_s": 55.67,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 581596,
+     "jvm_rss_kib": 581596,
+     "children_rss_kib": 10032
+    }
+   },
+   "xrefs_to": {
+    "reply": {
+     "task": "xrefs_to",
+     "argument": "0xa7480",
+     "references": [
+      {
+       "source": "0xa75c4",
+       "type": "UNCONDITIONAL_CALL",
+       "function": "0xa7550"
+      },
+      {
+       "source": "0xa77ac",
+       "type": "UNCONDITIONAL_CALL",
+       "function": "0xa7550"
+      },
+      {
+       "source": "0xa7548",
+       "type": "UNCONDITIONAL_JUMP",
+       "function": "0xa7480"
+      }
+     ],
+     "seconds": 0.001597058
+    },
+    "done": {
+     "epoch_ms": 1795617994441,
+     "jvm_cpu_s": 55.67,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 581612,
+     "jvm_rss_kib": 581612,
+     "children_rss_kib": 10032
+    }
+   },
+   "callers": {
+    "reply": {
+     "task": "callers",
+     "argument": "0xa7480",
+     "callers": [
+      {
+       "address": "0xa7550",
+       "name": "FUN_000a7550"
+      }
+     ],
+     "function_found": true,
+     "seconds": 7.9979e-05
+    },
+    "done": {
+     "epoch_ms": 1795617994441,
+     "jvm_cpu_s": 55.67,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 581612,
+     "jvm_rss_kib": 581616,
+     "children_rss_kib": 10032
+    }
+   }
+  }
+ },
+ "analysis": {
+  "analyzers_s": {
+   "AARCH64 ELF PLT Thunks": 0.0,
+   "ASCII Strings": 1.025,
+   "Basic Constant Reference Analyzer": 14.575,
+   "Call Convention ID": 0.034,
+   "Call-Fixup Installer": 0.047,
+   "Create Address Tables": 0.389,
+   "Create Address Tables - One Time": 1.241,
+   "Create Function": 1.389,
+   "DWARF": 0.017,
+   "Data Reference": 1.103,
+   "Decompiler Switch Analysis": 7.28,
+   "Demangler GNU": 0.04,
+   "Disassemble": 0.129,
+   "Disassemble Entry Points": 4.114,
+   "Embedded Media": 0.067,
+   "External Entry References": 0.0,
+   "Function ID": 0.051,
+   "Function Start Search": 0.188,
+   "Function Start Search After Code": 0.296,
+   "Function Start Search After Data": 0.215,
+   "Function Start Search delayed - One Time": 0.009,
+   "Golang Strings": 0.003,
+   "Golang Symbols": 0.037,
+   "Non-Returning Functions - Discovered": 2.941,
+   "Non-Returning Functions - Known": 0.001,
+   "Reference": 1.92,
+   "Source Language Support": 0.007,
+   "Stack": 9.386,
+   "Subroutine References": 4.186,
+   "Subroutine References - One Time": 0.006,
+   "Variadic Function Signature Override": 0.719
+  },
+  "total_analysis_s": 51.0
+ },
+ "options_log": [],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations.",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Go symbol analyzer error: unable to get GoRttiMapper (GolangSymbolAnalyzer)  ",
+  "ERROR Untested Go version [1.27.4] (GoRttiMapper)  ",
+  "ERROR Go string analyzer error: unable to get GoRttiMapper (GolangStringAnalyzer)  "
+ ],
+ "project_bytes": 26887171,
+ "texts_bytes": 1689855,
+ "load_average_1m": 10.20556640625,
+ "retained_bytes": 28577026,
+ "status": "complete"
+}

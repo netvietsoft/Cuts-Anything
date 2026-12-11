@@ -1,0 +1,9901 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "arch": "x86_64",
+ "abi": "microsoft_x64",
+ "image_notes": [
+  "PE32+ base 0x180000000, 0 import slots bound to traps"
+ ],
+ "sample_rule": {
+  "common_entries": 4420,
+  "eligible": 4420,
+  "rule": "uniform over entries both tools list whose address is mapped, executable and not an import thunk; the lowest SHA-256 ranks of '<seed>:<address>' (common.stable_sample)",
+  "seed": "native-replay:20261120:pe-x64-ntdll.dll"
+ },
+ "seconds": 68.0,
+ "sampled": 100,
+ "replayable": 65,
+ "vectors_per_function": 8,
+ "tools": {
+  "zword": {
+   "sampled": 100,
+   "output_present": 100,
+   "structured": 77,
+   "compiled": 100,
+   "ran": 62,
+   "passed": 60,
+   "structured_and_passed": 45,
+   "failures": {
+    "not_replayable": 35,
+    "stopped": 4,
+    "mismatch_args": 1
+   },
+   "failure_examples": {
+    "stopped": [
+     {
+      "address": "0x18007b068",
+      "detail": "stopped x86_bit_scan_of_zero:_the_destination_is_undefined 0x0"
+     },
+     {
+      "address": "0x180165b80",
+      "detail": "stopped opaque 0x0"
+     },
+     {
+      "address": "0x180129ab0",
+      "detail": "stopped opaque 0x0"
+     },
+     {
+      "address": "0x18013cf50",
+      "detail": "stopped x86_bit_test_bits64 0x0"
+     }
+    ],
+    "mismatch_args": [
+     {
+      "address": "0x1801392e0",
+      "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+     }
+    ]
+   }
+  },
+  "borer": {
+   "sampled": 100,
+   "output_present": 100,
+   "structured": 67,
+   "compiled": 82,
+   "ran": 53,
+   "passed": 44,
+   "structured_and_passed": 29,
+   "failures": {
+    "not_replayable": 27,
+    "compile_error": 18,
+    "mismatch_return": 5,
+    "mismatch_args": 3,
+    "stopped": 1,
+    "crash": 1,
+    "mismatch_memory": 1
+   },
+   "failure_examples": {
+    "compile_error": [
+     {
+      "address": "0x18007b068",
+      "detail": "invalid operands to binary expression ('uint16_t' (aka 'unsigned short') and 'void *')"
+     },
+     {
+      "address": "0x18005a360",
+      "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+     },
+     {
+      "address": "0x1800c5eb0",
+      "detail": "use of undeclared identifier '__ImageBase'"
+     },
+     {
+      "address": "0x1800ac9e0",
+      "detail": "assignment to cast is illegal, lvalue casts are not supported"
+     }
+    ],
+    "stopped": [
+     {
+      "address": "0x180165b80",
+      "detail": "stopped unknown_value_FLAGS_UNKNOWN 0x0"
+     }
+    ],
+    "mismatch_return": [
+     {
+      "address": "0x180114790",
+      "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+     },
+     {
+      "address": "0x1800c1e40",
+      "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+     },
+     {
+      "address": "0x18007951c",
+      "detail": "native 0xc0000008 text 0xffffffffc0000008 (64 bits)"
+     },
+     {
+      "address": "0x18007c9b0",
+      "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+     }
+    ],
+    "crash": [
+     {
+      "address": "0x18001f440",
+      "detail": "fault segv 0x5000006afe"
+     }
+    ],
+    "mismatch_memory": [
+     {
+      "address": "0x1801454c0",
+      "detail": "native (2, '0x8beb1f8907284c7') text (2, '0x8beb2f89072867a') first [('0x3e00003092', 0)]"
+     }
+    ],
+    "mismatch_args": [
+     {
+      "address": "0x18013cf50",
+      "detail": "call 0 fn:0x18001d390 arg 1: native 0x11 text 0x0"
+     },
+     {
+      "address": "0x1800ee1e0",
+      "detail": "call 0 fn:0x180086b7c arg 1: native b1+0x3000 text 0x0"
+     },
+     {
+      "address": "0x1801392e0",
+      "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+     }
+    ]
+   }
+  },
+  "ghidra": {
+   "sampled": 100,
+   "output_present": 100,
+   "structured": 61,
+   "compiled": 100,
+   "ran": 63,
+   "passed": 56,
+   "structured_and_passed": 33,
+   "failures": {
+    "not_replayable": 35,
+    "mismatch_args": 4,
+    "mismatch_memory": 1,
+    "crash": 1,
+    "mismatch_calls": 1,
+    "stopped": 1,
+    "mismatch_return": 1
+   },
+   "failure_examples": {
+    "mismatch_memory": [
+     {
+      "address": "0x180165b80",
+      "detail": "native (5, '0xe7286dc7c4e1b9fe') text (6, '0x4071c89410f8286c') first [('0x3e00003001', 48)]"
+     }
+    ],
+    "crash": [
+     {
+      "address": "0x180111b4c",
+      "detail": "fault segv 0x50000067b0"
+     }
+    ],
+    "mismatch_args": [
+     {
+      "address": "0x18007951c",
+      "detail": "call 0 fn:0x180161f60 arg 0: native b0+0x3000 text 0x0"
+     },
+     {
+      "address": "0x1801462c0",
+      "detail": "call 0 fn:0x1800db3c0 arg 0: native b0+0x3000 text 0x0"
+     },
+     {
+      "address": "0x18005f4f8",
+      "detail": "call 0 fn:0x1801674c0 arg 1: native 0x1803b0458 text 0x1802cc444"
+     },
+     {
+      "address": "0x1801392e0",
+      "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+     }
+    ],
+    "mismatch_calls": [
+     {
+      "address": "0x1801462a0",
+      "detail": "native ['fn:0x1800e28c4'] text []"
+     }
+    ],
+    "stopped": [
+     {
+      "address": "0x180129ab0",
+      "detail": "stopped ghidra_user_operation_pshuflw 0x0"
+     }
+    ],
+    "mismatch_return": [
+     {
+      "address": "0x18013cf50",
+      "detail": "native 0x333231307a797800 text 0x0 (64 bits)"
+     }
+    ]
+   }
+  }
+ },
+ "functions": [
+  {
+   "address": "0x18015ae80",
+   "extent": 301,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x18015aeef",
+    "fault segv 0x18015aec0",
+    "fault segv 0x18015aeef"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "register arguments the convention does not pass dropped"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18007b068",
+   "extent": 261,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6155251,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped x86_bit_scan_of_zero:_the_destination_is_undefined 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped x86_bit_scan_of_zero:_the_destination_is_undefined 0x0"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint16_t' (aka 'unsigned short') and 'void *')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6157101,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180165b80",
+   "extent": 51,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6266084,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped opaque 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped opaque 0x0"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped unknown_value_FLAGS_UNKNOWN 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped unknown_value_FLAGS_UNKNOWN 0x0"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "auVarN[k] of an N-byte value: its byte k",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "undefined1 auVarN [16]: a 16-byte value"
+     ],
+     "instructions": 6266117,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_memory",
+       "detail": "native (5, '0xe7286dc7c4e1b9fe') text (6, '0x4071c89410f8286c') first [('0x3e00003001', 48)]"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_return",
+       "detail": "native 0x3e00011100 text 0x0 (64 bits)"
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_return",
+       "detail": "native 0x20393837363530 text 0x0 (64 bits)"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_memory",
+       "detail": "native (6, '0x1b4f127fb3a480c') text (8, '0xb2ad0a5fb49ea063') first [('0x3e00003001', 48)]"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_return",
+       "detail": "native 0x3e00021100 text 0x0 (64 bits)"
+      }
+     ],
+     "failure": "mismatch_memory",
+     "detail": "native (5, '0xe7286dc7c4e1b9fe') text (6, '0x4071c89410f8286c') first [('0x3e00003001', 48)]"
+    }
+   }
+  },
+  {
+   "address": "0x1801216b8",
+   "extent": 365,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6160583,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150455,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150449,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6160649,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180114790",
+   "extent": 92,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268306,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267266,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6267001,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ],
+     "failure": "mismatch_return",
+     "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6274344,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18005a360",
+   "extent": 391,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6149911,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6149919,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6149855,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180040560",
+   "extent": 82,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1800c1e40",
+   "extent": 136,
+   "patches": 6366,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    3
+   ],
+   "native_instructions": 6152241,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150207,
+     "vectors": [
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6152423,
+     "vectors": [
+      {
+       "vector": 3,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      }
+     ],
+     "failure": "mismatch_return",
+     "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6154638,
+     "vectors": [
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800b0520",
+   "extent": 366,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 6291298,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6312005,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6316153,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6334487,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801302c0",
+   "extent": 30,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268301,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267264,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "variadic signature: the variadic part is not passed"
+     ],
+     "instructions": 6267266,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "program types named like a built-in spelled zgt_<name>",
+      "variadic prototype: the variadic part is not passed"
+     ],
+     "instructions": 6274246,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180129a00",
+   "extent": 145,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x3e00003000",
+    "fault segv 0x180129a29",
+    "fault segv 0x3e00003000"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared",
+      "call to a jmp-rax trampoline with rax carried: a call to rax"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1800c5eb0",
+   "extent": 44,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x1800c5ebe",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "use of undeclared identifier '__ImageBase'"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18013bea0",
+   "extent": 127,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6268514,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266113,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266044,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800f394c",
+   "extent": 69,
+   "patches": 6366,
+   "native": {
+    "ok": 4,
+    "fault": 4
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    5,
+    7
+   ],
+   "native_instructions": 6266076,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266098,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266040,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180111a60",
+   "extent": 230,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6266089,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6266110,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266215,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266050,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800ac9e0",
+   "extent": 1657,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1800aca1f",
+    "fault segv 0x1800aca1f",
+    "fault segv 0x1800aca1f"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "assignment to cast is illegal, lvalue casts are not supported"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "in_stack_<offset>: the caller's frame at entry",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180111b4c",
+   "extent": 634,
+   "patches": 6366,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    5,
+    7
+   ],
+   "native_instructions": 6275419,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6274531,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6274041,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "crash",
+       "detail": "fault segv 0x50000067b0"
+      }
+     ],
+     "failure": "crash",
+     "detail": "fault segv 0x50000067b0"
+    }
+   }
+  },
+  {
+   "address": "0x18007758c",
+   "extent": 850,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268317,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6267030,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6268259,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "program types named like a built-in spelled zgt_<name>"
+     ],
+     "instructions": 6270862,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180076990",
+   "extent": 684,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6152320,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150429,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150408,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6154682,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800bf3d0",
+   "extent": 198,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault fpe 0x1800bf3ea",
+    "fault segv 0x1800bf3ea",
+    "fault segv 0x1800bf402"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180165270",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180165278",
+    "fault segv 0x180165278",
+    "fault segv 0x180165278"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18010d8b0",
+   "extent": 68,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268407,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6268123,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6268114,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6270813,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18014dab4",
+   "extent": 373,
+   "patches": 6366,
+   "native": {
+    "calls": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    3
+   ],
+   "native_instructions": 6152303,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6149931,
+     "vectors": [
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t *' (aka 'unsigned long long *') and 'int')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6149853,
+     "vectors": [
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18011da8c",
+   "extent": 127,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6277577,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267943,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267951,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6290843,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18005e030",
+   "extent": 73,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "in_/unaff_<register>: the register's value at entry",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18015b67c",
+   "extent": 100,
+   "patches": 6366,
+   "native": {
+    "fault": 7,
+    "timeout": 1
+   },
+   "native_defined_vectors": [],
+   "native_timeouts": {
+    "instructions": 1
+   },
+   "native_failures": [
+    "fault segv 0x18015b69f",
+    "fault segv 0x18015b67c",
+    "timeout instructions 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18010ccf8",
+   "extent": 212,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6288099,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6272962,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6272585,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry",
+      "program types named like a built-in spelled zgt_<name>"
+     ],
+     "instructions": 6290216,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801324c4",
+   "extent": 346,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180132519",
+    "fault segv 0x180132503",
+    "fault segv 0x1801325b6"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180146420",
+   "extent": 44,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x18014642c",
+    "fault segv 0x18014642c",
+    "fault segv 0x18014642c"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18007951c",
+   "extent": 112,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6270212,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267073,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6266939,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "mismatch_return",
+       "detail": "native 0xc0000008 text 0xffffffffc0000008 (64 bits)"
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ],
+     "failure": "mismatch_return",
+     "detail": "native 0xc0000008 text 0xffffffffc0000008 (64 bits)"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6273425,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native b0+0x3000 text 0x0"
+      },
+      {
+       "vector": 1,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native 0x1 text 0x0"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native b0+0x3000 text 0x0"
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native b0+0x3000 text 0x0"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native b0+0x3000 text 0x0"
+      },
+      {
+       "vector": 6,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native 0xc785540cfcd8341c text 0x0"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180161f60 arg 0: native b1+0x3000 text 0x0"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 0 fn:0x180161f60 arg 0: native b0+0x3000 text 0x0"
+    }
+   }
+  },
+  {
+   "address": "0x18001f440",
+   "extent": 2502,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6152023,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6151793,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "variadic signature: the variadic part is not passed"
+     ],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "crash",
+       "detail": "fault segv 0x5000006afe"
+      }
+     ],
+     "failure": "crash",
+     "detail": "fault segv 0x5000006afe"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6160176,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800cfbc0",
+   "extent": 96,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6266090,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266131,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266127,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266075,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18010da1c",
+   "extent": 378,
+   "patches": 6366,
+   "native": {
+    "ok": 4,
+    "fault": 4
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    5,
+    7
+   ],
+   "native_instructions": 6266103,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared",
+      "call to a jmp-rax trampoline with rax carried: a call to rax"
+     ],
+     "instructions": 6266131,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "a parameter list without types is only allowed in a function definition"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266055,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18009426c",
+   "extent": 909,
+   "patches": 6366,
+   "native": {
+    "fault": 6,
+    "calls": 2
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1800943f3",
+    "fault segv 0x1800943f3",
+    "fault segv 0x1800943f3"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "a parameter list without types is only allowed in a function definition"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "in_stack_<offset>: the caller's frame at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1801454c0",
+   "extent": 291,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6168624,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6154926,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "callee bodies printed inline are not used: the call is recorded"
+     ],
+     "instructions": 6154658,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_memory",
+       "detail": "native (2, '0x8beb1f8907284c7') text (2, '0x8beb2f89072867a') first [('0x3e00003092', 0)]"
+      }
+     ],
+     "failure": "mismatch_memory",
+     "detail": "native (2, '0x8beb1f8907284c7') text (2, '0x8beb2f89072867a') first [('0x3e00003092', 0)]"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6172017,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180163b90",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180163b98",
+    "fault segv 0x180163b98",
+    "fault segv 0x180163b98"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18010f7a0",
+   "extent": 71,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6271250,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266770,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266393,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6272813,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180053f3c",
+   "extent": 88,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6287464,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267230,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267225,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6287069,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18012cdec",
+   "extent": 73,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6155124,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150850,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150366,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6154640,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18007c9b0",
+   "extent": 154,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6266078,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266096,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6266097,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      }
+     ],
+     "failure": "mismatch_return",
+     "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6266045,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801634b0",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1801634b8",
+    "fault segv 0x1801634b8",
+    "fault segv 0x1801634b8"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1801476d0",
+   "extent": 32,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6266071,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266090,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('PVOID' (aka 'void *') and 'int')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266038,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18009adb0",
+   "extent": 787,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 6290641,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6276601,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6274734,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "program types named like a built-in spelled zgt_<name>"
+     ],
+     "instructions": 6339572,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18009a89c",
+   "extent": 124,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 6271484,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266948,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266985,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6273012,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180164c90",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180164c98",
+    "fault segv 0x180164c98",
+    "fault segv 0x180164c98"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1800f6414",
+   "extent": 160,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6292856,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6272441,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6271420,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6297864,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18008ed64",
+   "extent": 195,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x18008edd5",
+    "fault segv 0x18008edd5",
+    "fault segv 0x18008edd5"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18001ca80",
+   "extent": 23,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180124fe0",
+   "extent": 32,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268341,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6267095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6273684,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180096cf8",
+   "extent": 585,
+   "patches": 6366,
+   "native": {
+    "ok": 3,
+    "fault": 4,
+    "calls": 1
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    5
+   ],
+   "native_instructions": 6270741,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6266777,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266768,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "instructions": 6272866,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801462c0",
+   "extent": 65,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6152032,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150509,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150505,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6156641,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1800db3c0 arg 0: native b0+0x3000 text 0x0"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1800db3c0 arg 0: native b0+0x3000 text 0x0"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 0 fn:0x1800db3c0 arg 0: native b0+0x3000 text 0x0"
+    }
+   }
+  },
+  {
+   "address": "0x180144860",
+   "extent": 827,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6266088,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266105,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "instructions": 6266110,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266053,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180163630",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180163638",
+    "fault segv 0x180163638",
+    "fault segv 0x180163638"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180014e60",
+   "extent": 693,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180014ec0",
+    "fault segv 0x180014ec0",
+    "fault segv 0x180014ec0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "use of undeclared identifier 'STATUS_DLL_NOT_FOUND'"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180165610",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180165618",
+    "fault segv 0x180165618",
+    "fault segv 0x180165618"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180058220",
+   "extent": 162,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6266075,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266090,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266104,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "instructions": 6266026,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801462a0",
+   "extent": 16,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268394,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267162,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267188,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266053,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 1,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 3,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 6,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_calls",
+       "detail": "native ['fn:0x1800e28c4'] text []"
+      }
+     ],
+     "failure": "mismatch_calls",
+     "detail": "native ['fn:0x1800e28c4'] text []"
+    }
+   }
+  },
+  {
+   "address": "0x180161d30",
+   "extent": 6,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268390,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266493,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "a parameter list without types is only allowed in a function definition"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266610,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18006b7a0",
+   "extent": 659,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "native_instructions": 6284703,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6273051,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6273043,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "instructions": 6288870,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800079b4",
+   "extent": 1165,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1800079fe",
+    "fault segv 0x1800079d2",
+    "fault segv 0x3e00011268"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "in_stack_<offset>: the caller's frame at entry",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18014b0a0",
+   "extent": 16,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6268389,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266979,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266978,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6272921,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180164370",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180164378",
+    "fault segv 0x180164378",
+    "fault segv 0x180164378"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18007b208",
+   "extent": 169,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x3e00003000",
+    "fault segv 0x18007b21c",
+    "fault segv 0x22130"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1800f48f0",
+   "extent": 375,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6266082,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266097,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266104,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266039,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801626c0",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1801626c8",
+    "fault segv 0x1801626c8",
+    "fault segv 0x1801626c8"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180105f00",
+   "extent": 313,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180105f6b",
+    "fault segv 0x180105f19",
+    "fault segv 0x180105f55"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'uint8_t *' (aka 'unsigned char *'))"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180129ab0",
+   "extent": 144,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6266092,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped opaque 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped opaque 0x0"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "failure": "compile_error",
+     "detail": "first two arguments to '__builtin_shufflevector' must be vectors"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "auVarN[k] of an N-byte value: its byte k",
+      "in_/unaff_<register>: the register's value at entry",
+      "undefined1 auVarN [16]: a 16-byte value",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "stopped",
+       "detail": "stopped ghidra_user_operation_pshuflw 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped ghidra_user_operation_pshuflw 0x0"
+    }
+   }
+  },
+  {
+   "address": "0x180110660",
+   "extent": 104,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6271407,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266882,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266881,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6272936,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18012abc0",
+   "extent": 94,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6271364,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266927,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266695,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "program types named like a built-in spelled zgt_<name>"
+     ],
+     "instructions": 6272248,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800bf520",
+   "extent": 200,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 5,
+    "calls": 1
+   },
+   "native_defined_vectors": [
+    0,
+    5
+   ],
+   "native_instructions": 6266083,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266098,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266098,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6266042,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180108138",
+   "extent": 88,
+   "patches": 6366,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    7
+   ],
+   "native_instructions": 6266104,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266186,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266134,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266103,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18000f780",
+   "extent": 597,
+   "patches": 6366,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3
+   ],
+   "native_instructions": 6152307,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "register arguments the convention does not pass dropped"
+     ],
+     "instructions": 6149964,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6149928,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "mismatch_return",
+       "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+      }
+     ],
+     "failure": "mismatch_return",
+     "detail": "native 0xc000000d text 0xffffffffc000000d (64 bits)"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6149888,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800d2ddc",
+   "extent": 333,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1800d2e62",
+    "fault segv 0x1800d2e62",
+    "fault segv 0x1800d2e62"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "in_/unaff_<register>: the register's value at entry",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18008e810",
+   "extent": 138,
+   "patches": 6366,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    2,
+    7
+   ],
+   "native_instructions": 6266087,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266128,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266126,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266067,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18014d97c",
+   "extent": 304,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x18014d9ad",
+    "fault segv 0x18014d998",
+    "fault segv 0x18014d9b7"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18013cf50",
+   "extent": 69,
+   "patches": 6366,
+   "native": {
+    "exit": 4,
+    "fault": 3,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6271308,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6150602,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "stopped",
+       "detail": "stopped x86_bit_test_bits64 0x0"
+      }
+     ],
+     "failure": "stopped",
+     "detail": "stopped x86_bit_test_bits64 0x0"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6267187,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x18001d390 arg 1: native 0x11 text 0x0"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x18001d390 arg 1: native 0x11 text 0x0"
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x18001d390 arg 1: native 0x11 text 0x0"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x18001d390 arg 1: native 0x11 text 0x0"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 0 fn:0x18001d390 arg 1: native 0x11 text 0x0"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6271489,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_return",
+       "detail": "native 0x333231307a797800 text 0x0 (64 bits)"
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ],
+     "failure": "mismatch_return",
+     "detail": "native 0x333231307a797800 text 0x0 (64 bits)"
+    }
+   }
+  },
+  {
+   "address": "0x18000401c",
+   "extent": 307,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180004086",
+    "fault segv 0x180004086",
+    "fault segv 0x180004086"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18005f4f8",
+   "extent": 106,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6277210,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6273051,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6272788,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "instructions": 6278804,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1801674c0 arg 1: native 0x1803b0458 text 0x1802cc444"
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1801674c0 arg 1: native 0x1803b0458 text 0x1802cc444"
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1801674c0 arg 1: native 0x1801e8470@701502003e000000781503003e000000801500003e000000881501003e000000 text 0x1801e8450@501502003e000000581503003e000000601500003e000000681501003e000000"
+      },
+      {
+       "vector": 6,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1801674c0 arg 1: native 0x9c50a0010 text 0x5a2944220"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x1801674c0 arg 1: native 0xd801e8440 text 0x7801e8438"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 0 fn:0x1801674c0 arg 1: native 0x1803b0458 text 0x1802cc444"
+    }
+   }
+  },
+  {
+   "address": "0x180013664",
+   "extent": 672,
+   "patches": 6366,
+   "native": {
+    "ok": 3,
+    "fault": 5
+   },
+   "native_defined_vectors": [
+    0,
+    3,
+    6
+   ],
+   "native_instructions": 6152315,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150721,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150714,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6156792,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801724a4",
+   "extent": 269,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6160478,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6151421,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "callee bodies printed inline are not used: the call is recorded"
+     ],
+     "instructions": 6154811,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6167895,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180133a3c",
+   "extent": 575,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6157460,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6151917,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "assignment to cast is illegal, lvalue casts are not supported"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6167646,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180114750",
+   "extent": 26,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6271359,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6267406,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267404,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6270812,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18003de78",
+   "extent": 72,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x3e00003000",
+    "fault segv 0x18003de78",
+    "fault segv 0x32118"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18007b684",
+   "extent": 421,
+   "patches": 6366,
+   "native": {
+    "fault": 6,
+    "ok": 2
+   },
+   "native_defined_vectors": [
+    4,
+    5
+   ],
+   "native_instructions": 6266092,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266110,
+     "vectors": [
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('uint64_t' (aka 'unsigned long long') and 'void *')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6266040,
+     "vectors": [
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800a6a20",
+   "extent": 12,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x0",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "member reference base type 'void' is not a structure or union"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O",
+      "program types named like a built-in spelled zgt_<name>"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180031450",
+   "extent": 98,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x0",
+    "fault segv 0x180031479",
+    "fault segv 0x0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1801624c0",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1801624c8",
+    "fault segv 0x1801624c8",
+    "fault segv 0x1801624c8"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x18013cd48",
+   "extent": 499,
+   "patches": 6366,
+   "native": {
+    "ok": 1,
+    "fault": 7
+   },
+   "native_defined_vectors": [
+    0
+   ],
+   "native_instructions": 6149903,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6149915,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6149910,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6149855,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800ee1e0",
+   "extent": 138,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6279260,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266693,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6267684,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180086b7c arg 1: native b1+0x3000 text 0x0"
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180086b7c arg 1: native b1+0x3000 text 0x0"
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180086b7c arg 1: native 0x10 text 0x0"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180086b7c arg 1: native 0x1 text 0x0"
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 0 fn:0x180086b7c arg 1: native 0x7fffffff text 0x0"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 0 fn:0x180086b7c arg 1: native b1+0x3000 text 0x0"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6281031,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1801392e0",
+   "extent": 4357,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6284330,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6273612,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b1+0x3001 text 0x1"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [],
+     "instructions": 6274365,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b1+0x3001 text 0x1"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "piece access v._O_S_: S bytes of v at offset O"
+     ],
+     "instructions": 6309254,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b1+0x3001 text 0x1"
+      },
+      {
+       "vector": 5,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "mismatch_args",
+       "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+      }
+     ],
+     "failure": "mismatch_args",
+     "detail": "call 3 fn:0x180002be8 arg 2: native b2+0x3001 text 0x1"
+    }
+   }
+  },
+  {
+   "address": "0x1800ee540",
+   "extent": 16,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6266068,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266092,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266089,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266039,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180093df4",
+   "extent": 185,
+   "patches": 6366,
+   "native": {
+    "ok": 2,
+    "fault": 6
+   },
+   "native_defined_vectors": [
+    0,
+    2
+   ],
+   "native_instructions": 6154062,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150681,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6150223,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6157247,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800dac80",
+   "extent": 214,
+   "patches": 6366,
+   "native": {
+    "fault": 7,
+    "ok": 1
+   },
+   "native_defined_vectors": [
+    2
+   ],
+   "native_instructions": 6170805,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6153829,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": false,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "compile_error",
+     "detail": "invalid operands to binary expression ('void *' and 'unsigned long')"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6175312,
+     "vectors": [
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x18014ac08",
+   "extent": 70,
+   "patches": 6366,
+   "native": {
+    "ok": 8
+   },
+   "native_defined_vectors": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "native_instructions": 6271154,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6267398,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266900,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6274943,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 1,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 6,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x1800eb630",
+   "extent": 105,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    4,
+    5,
+    7
+   ],
+   "native_instructions": 6282812,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6272523,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6272512,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6282710,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 5,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180109834",
+   "extent": 102,
+   "patches": 6366,
+   "native": {
+    "ok": 5,
+    "fault": 3
+   },
+   "native_defined_vectors": [
+    0,
+    2,
+    3,
+    4,
+    7
+   ],
+   "native_instructions": 6266082,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [],
+     "instructions": 6266095,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "instructions": 6266039,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 2,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 3,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 4,
+       "result": "agree",
+       "detail": null
+      },
+      {
+       "vector": 7,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180055570",
+   "extent": 1933,
+   "patches": 6366,
+   "native": {
+    "ok": 1,
+    "fault": 7
+   },
+   "native_defined_vectors": [
+    0
+   ],
+   "native_instructions": 6179965,
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "arguments marked uncertain (/*?*/) passed and compared"
+     ],
+     "instructions": 6160159,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "borer": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "helpers Borer defines (static inline, no image function of that name) compiled"
+     ],
+     "instructions": 6158543,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    },
+    "ghidra": {
+     "output": true,
+     "structured": false,
+     "compiled": true,
+     "ran": true,
+     "passed": true,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)",
+      "local_res<offset>: starts with the caller's frame slot at entry"
+     ],
+     "instructions": 6221034,
+     "vectors": [
+      {
+       "vector": 0,
+       "result": "agree",
+       "detail": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "address": "0x180164dd0",
+   "extent": 24,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x180164dd8",
+    "fault segv 0x180164dd8",
+    "fault segv 0x180164dd8"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "PE: `long` is 32 bits (LLP64)",
+      "user-defined p-code operations without C semantics stop when reached"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x1800bfc4c",
+   "extent": 191,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1800bfcbe",
+    "fault segv 0x1800bfcbe",
+    "fault segv 0x1800bfcbe"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  },
+  {
+   "address": "0x180114958",
+   "extent": 167,
+   "patches": 6366,
+   "native": {
+    "fault": 8
+   },
+   "native_defined_vectors": [],
+   "native_failures": [
+    "fault segv 0x1801149d0",
+    "fault segv 0x1801149d0",
+    "fault segv 0x1801149d0"
+   ],
+   "tools": {
+    "zword": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "borer": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [],
+     "failure": "not_replayable"
+    },
+    "ghidra": {
+     "output": true,
+     "structured": true,
+     "compiled": true,
+     "ran": false,
+     "passed": false,
+     "notes": [
+      "Ghidra's TEB block fields read the thread block at gs",
+      "PE: `long` is 32 bits (LLP64)"
+     ],
+     "failure": "not_replayable"
+    }
+   }
+  }
+ ],
+ "original_runs": {
+  "budget": "instructions",
+  "instructions": 8000000000,
+  "cpu_ms": 20000,
+  "wall_s": 120,
+  "qemu_seed": "20261119",
+  "address_space_randomization": "off",
+  "original_executions": 2,
+  "second_execution": "under address-space randomization; a vector on which it differs is set aside",
+  "second_execution_seconds": 5.6,
+  "max_completed_instructions": 6339572
+ },
+ "set_aside": {
+  "functions": 0,
+  "vectors": 0,
+  "completed_vectors": 0,
+  "functions_without_a_reproducible_vector": 0,
+  "reasons": {},
+  "examples": []
+ },
+ "status": "ran"
+}

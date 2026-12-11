@@ -1,0 +1,171 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "address": "0x180060fbc",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.10243958400678821,
+   "median_cpu_s": 0.088152,
+   "median_peak_rss_kib": 27380,
+   "min_wall_s": 0.10164475798956119,
+   "max_wall_s": 0.10818032300448976
+  },
+  "trials": [
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/pe-x64-ntdll.dll",
+     "0x180060fbc",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.10818032300448976,
+    "outer_wall_s": 0.1655873310082825,
+    "cpu_s": 0.093247,
+    "gnu_time": {
+     "wall_s": 0.1,
+     "cpu_s": 0.08
+    },
+    "peak_rss_kib_gnu_time": 27568,
+    "peak_rss_kib_tree_sampled": 24944,
+    "peak_rss_kib": 27568,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/pe-x64-ntdll.dll",
+     "0x180060fbc",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.10243958400678821,
+    "outer_wall_s": 0.16544548299862072,
+    "cpu_s": 0.088152,
+    "gnu_time": {
+     "wall_s": 0.1,
+     "cpu_s": 0.08
+    },
+    "peak_rss_kib_gnu_time": 27376,
+    "peak_rss_kib_tree_sampled": 26348,
+    "peak_rss_kib": 27376,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/zw/zword",
+     "decompile",
+     "/corpus/pe-x64-ntdll.dll",
+     "0x180060fbc",
+     "--store",
+     "/out/store"
+    ],
+    "wall_s": 0.10164475798956119,
+    "outer_wall_s": 0.1694481110025663,
+    "cpu_s": 0.08739999999999999,
+    "gnu_time": {
+     "wall_s": 0.09,
+     "cpu_s": 0.08
+    },
+    "peak_rss_kib_gnu_time": 27380,
+    "peak_rss_kib_tree_sampled": 26440,
+    "peak_rss_kib": 27380,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 0.4612064490065677,
+   "median_cpu_s": 0.443976,
+   "median_peak_rss_kib": 73792,
+   "min_wall_s": 0.41895543500140775,
+   "max_wall_s": 0.4790797509922413
+  },
+  "trials": [
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/pe-x64-ntdll.dll",
+     "0x180060fbc",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.4790797509922413,
+    "outer_wall_s": 0.5185891270084539,
+    "cpu_s": 0.46133499999999994,
+    "gnu_time": {
+     "wall_s": 0.47,
+     "cpu_s": 0.45
+    },
+    "peak_rss_kib_gnu_time": 71440,
+    "peak_rss_kib_tree_sampled": 71272,
+    "peak_rss_kib": 71440,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/pe-x64-ntdll.dll",
+     "0x180060fbc",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.41895543500140775,
+    "outer_wall_s": 0.4731589820003137,
+    "cpu_s": 0.39792799999999995,
+    "gnu_time": {
+     "wall_s": 0.41,
+     "cpu_s": 0.39
+    },
+    "peak_rss_kib_gnu_time": 73552,
+    "peak_rss_kib_tree_sampled": 73792,
+    "peak_rss_kib": 73792,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   },
+   {
+    "argv": [
+     "/borer/borer",
+     "decompile",
+     "/corpus/pe-x64-ntdll.dll",
+     "0x180060fbc",
+     "full",
+     "0",
+     "1000000"
+    ],
+    "wall_s": 0.4612064490065677,
+    "outer_wall_s": 0.5175013019907055,
+    "cpu_s": 0.443976,
+    "gnu_time": {
+     "wall_s": 0.45,
+     "cpu_s": 0.43
+    },
+    "peak_rss_kib_gnu_time": 73716,
+    "peak_rss_kib_tree_sampled": 74144,
+    "peak_rss_kib": 74144,
+    "exit_code": 0,
+    "timed_out": false,
+    "ok": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+runtime functions: 747; with a language handler: 146
+
+functions  handler rva  kind          what it is
+      127  0x000386d4  gs_check      __GSHandlerCheck (29 bytes)
+        9  0x0003875c  c_scope       __GSHandlerCheck_SEH (133 bytes, sha256 f789d0b3262a) -> import thunk -> api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+                                   except_targets 4, filters 3, finally 6
+        8  0x00028a2c  c_scope       import thunk -> api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler
+                                   except_targets 3, filters 3, finally 5
+        2  0x00028ba8  fh3           import thunk -> api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler3
+                                   catch_funclets 2
+
+functions per handler kind: {'c_scope': 8, 'c_scope+gs': 9, 'fh3': 2, 'gs_check': 127}
+language-data targets (distinct per function): {'catch_funclets': 2, 'continuations': 0, 'except_targets': 7, 'filters': 6, 'finally': 11, 'unwind_actions': 0}
+functions naming at least one: {'catch_funclets': 2, 'continuations': 0, 'except_targets': 7, 'filters': 6, 'finally': 10, 'unwind_actions': 0}
+C scope rows: 22 FH3 states: 4 FH3 try blocks: 2 FH4 try blocks: 0
+undecodable language data: 0

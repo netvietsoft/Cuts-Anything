@@ -1,0 +1,15 @@
+pe-x64-notepad.exe     0x1400012dc _tlgWriteTransfer_EventWriteTransfer   tracelogging_write_transfer  ghidra FUN_1400012dc (DEFAULT): ghidra has no name
+pe-x64-notepad.exe     0x1400016f4 __local_stdio_printf_options           ucrt_printf_options          ghidra FUN_1400016f4 (DEFAULT): ghidra has no name
+pe-x64-notepad.exe     0x140001c24 _onexit                                msvc_onexit                  ghidra _onexit (ANALYSIS): same
+pe-x64-notepad.exe     0x140001c64 atexit                                 msvc_atexit                  ghidra atexit (ANALYSIS): same
+pe-x64-notepad.exe     0x140001c84 operator_delete                        msvc_sized_delete            ghidra API-MS-WIN-CRT-PRIVATE-L1-1-0.DLL::_o_free (DEFAULT): DIFFERENT
+pe-x64-notepad.exe     0x1400025e0 operator_delete                        msvc_delete_forward          ghidra API-MS-WIN-CRT-PRIVATE-L1-1-0.DLL::_o_free (DEFAULT): DIFFERENT
+pe-x64-notepad.exe     0x1400029f4 _vsnwprintf                            ucrt_vsnprintf               ghidra FID_conflict:_vsnprintf (ANALYSIS): DIFFERENT
+pe-x64-shell32.dll     0x1800014c0 _tlgWriteTransfer_EventWriteTransfer   tracelogging_write_transfer  ghidra FUN_1800014c0 (DEFAULT): ghidra has no name
+pe-x64-shell32.dll     0x180039f00 operator_delete                        msvc_delete_forward          ghidra FUN_180039f00 (DEFAULT): ghidra has no name
+pe-x64-shell32.dll     0x1801f1d0c __local_stdio_printf_options           ucrt_printf_options          ghidra FUN_1801f1d0c (DEFAULT): ghidra has no name
+pe-x64-shell32.dll     0x1801f2418 operator_delete                        msvc_sized_delete            ghidra thunk_FUN_180039f00 (DEFAULT): ghidra has no name
+pe-x64-shell32.dll     0x1801f286c _onexit                                msvc_onexit                  ghidra _onexit (ANALYSIS): same
+pe-x64-shell32.dll     0x1801f28ac atexit                                 msvc_atexit                  ghidra atexit (ANALYSIS): same
+pe-x64-shell32.dll     0x1801f3518 _vsnwprintf                            ucrt_vsnprintf               ghidra _vsnwprintf (ANALYSIS): same
+pe-x64-shell32.dll     0x1801f3688 _vsnprintf                             ucrt_vsnprintf               ghidra _vsnprintf (ANALYSIS): same

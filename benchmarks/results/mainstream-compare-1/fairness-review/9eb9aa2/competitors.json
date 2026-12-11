@@ -1,0 +1,225 @@
+{
+ "meta": {
+  "cpu": "31",
+  "started_load_1m": 2.4677734375,
+  "what": "competitors"
+ },
+ "data": {
+  "elf-x64-tar": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 1.06,
+      "wall": 1.13,
+      "rss": 69136,
+      "functions": 624
+     },
+     {
+      "cpu": 1.01,
+      "wall": 1.07,
+      "rss": 69348,
+      "functions": 624
+     },
+     {
+      "cpu": 1.04,
+      "wall": 1.11,
+      "rss": 69244,
+      "functions": 624
+     }
+    ],
+    "cpu": 1.04,
+    "wall": 1.11,
+    "rss": 69244,
+    "functions": 624
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 1.2600000000000002,
+      "wall": 1.35,
+      "rss": 68760,
+      "functions": 620
+     },
+     {
+      "cpu": 1.2799999999999998,
+      "wall": 1.36,
+      "rss": 70032,
+      "functions": 620
+     },
+     {
+      "cpu": 1.24,
+      "wall": 1.32,
+      "rss": 69968,
+      "functions": 620
+     }
+    ],
+    "cpu": 1.2600000000000002,
+    "wall": 1.35,
+    "rss": 69968,
+    "functions": 620
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 9.57,
+      "wall": 8.3,
+      "rss": 205204,
+      "functions": 4095
+     },
+     {
+      "cpu": 9.540000000000001,
+      "wall": 10.14,
+      "rss": 205268,
+      "functions": 4095
+     },
+     {
+      "cpu": 9.61,
+      "wall": 10.21,
+      "rss": 205200,
+      "functions": 4095
+     }
+    ],
+    "cpu": 9.57,
+    "wall": 10.14,
+    "rss": 205204,
+    "functions": 4095
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 6.42,
+      "wall": 6.83,
+      "rss": 220928,
+      "functions": 4095
+     },
+     {
+      "cpu": 6.38,
+      "wall": 4.92,
+      "rss": 221056,
+      "functions": 4095
+     },
+     {
+      "cpu": 6.27,
+      "wall": 6.67,
+      "rss": 220836,
+      "functions": 4095
+     }
+    ],
+    "cpu": 6.38,
+    "wall": 6.67,
+    "rss": 220928,
+    "functions": 4095
+   }
+  },
+  "elf-x64-python3.12": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 16.92,
+      "wall": 18.0,
+      "rss": 330512,
+      "functions": 4319
+     },
+     {
+      "cpu": 17.03,
+      "wall": 16.23,
+      "rss": 329668,
+      "functions": 4319
+     },
+     {
+      "cpu": 17.2,
+      "wall": 16.42,
+      "rss": 330388,
+      "functions": 4319
+     }
+    ],
+    "cpu": 17.03,
+    "wall": 16.42,
+    "rss": 330388,
+    "functions": 4319
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 12.270000000000001,
+      "wall": 13.06,
+      "rss": 414100,
+      "functions": 4304
+     },
+     {
+      "cpu": 11.93,
+      "wall": 12.71,
+      "rss": 414060,
+      "functions": 4304
+     },
+     {
+      "cpu": 12.26,
+      "wall": 11.12,
+      "rss": 414128,
+      "functions": 4304
+     }
+    ],
+    "cpu": 12.26,
+    "wall": 12.71,
+    "rss": 414100,
+    "functions": 4304
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "radare2": {
+    "reps": [
+     {
+      "cpu": 21.88,
+      "wall": 21.39,
+      "rss": 523832,
+      "functions": 17320
+     },
+     {
+      "cpu": 21.740000000000002,
+      "wall": 23.11,
+      "rss": 523820,
+      "functions": 17320
+     },
+     {
+      "cpu": 21.48,
+      "wall": 20.96,
+      "rss": 523864,
+      "functions": 17320
+     }
+    ],
+    "cpu": 21.740000000000002,
+    "wall": 21.39,
+    "rss": 523832,
+    "functions": 17320
+   },
+   "rizin": {
+    "reps": [
+     {
+      "cpu": 22.380000000000003,
+      "wall": 21.89,
+      "rss": 695900,
+      "functions": 17323
+     },
+     {
+      "cpu": 21.93,
+      "wall": 23.35,
+      "rss": 695580,
+      "functions": 17323
+     },
+     {
+      "cpu": 21.55,
+      "wall": 21.03,
+      "rss": 695548,
+      "functions": 17323
+     }
+    ],
+    "cpu": 21.93,
+    "wall": 21.89,
+    "rss": 695580,
+    "functions": 17323
+   }
+  }
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "tool": "retdec",
+ "base": "retdec",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "analyse",
+ "cpu": "20",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "started": 1795625696.8795595,
+ "load_average_1m": 7.6552734375,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 0.511,
+   "result": {
+    "wall": 0.5,
+    "cpu": 0.46,
+    "rss": 94188,
+    "samples": [
+     {
+      "wall": 0.5,
+      "cpu": 0.46,
+      "rss": 94188,
+      "exit": 1,
+      "timed_out": false
+     }
+    ],
+    "status": "failed",
+    "error": "[capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+    "functions": null,
+    "imports": 0,
+    "decompiled": 0,
+    "disk": 0,
+    "c_bytes": 0,
+    "persisted": true,
+    "budget_s": 3600.0,
+    "state": "/root/zword-bench/mainstream/retdec/out/state/macho-arm64-BootabilityBrain",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.5,
+      "cpu": 0.46,
+      "rss": 94188,
+      "status": "failed"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "seconds": 0.687,
+   "result": {
+    "status": "failed",
+    "format": "Mach-O",
+    "arch": "ARM (little endian, 64-bit mode)",
+    "detail": "Mach-O ARM (little endian, 64-bit mode): [capstone2llvmir]: Arm64: extractVectorValue(): Unknown VESS type (exit 1)",
+    "cost": {
+     "wall": 0.47,
+     "cpu": 0.43,
+     "rss": 93748
+    }
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 0.001,
+   "result": {
+    "status": "same_as_analyse",
+    "note": "this tool's analysis decompiles every function; see analyse",
+    "texts_seen": 0,
+    "texts_with_pseudocode": 0
+   }
+  }
+ },
+ "finished": 1795625698.0798507,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1.3,
+ "unit_limit_s": 14400.0
+}

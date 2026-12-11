@@ -1,0 +1,40 @@
+// flag.UnquoteUsage @ 0x1000b9020: 71 instructions, 16 blocks
+// checked vs binary: statements as emitted, 16/16 blocks: 0 proved vs lift, 16 tested x3 states; unchecked: C spelling, later text passes
+// warn: goto * 1x: an indirect jump whose targets were not recovered; undeclared x28, x30: read but declared nowhere
+// signature: uint64_t flag_UnquoteUsage(void *a1)
+// source: flag/flag.go:568
+// effects: reads g64_10023dd60
+// hands back x1: a caller reads it after the call
+extern uint64_t runtime_concatstring3(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, var3, i, local_20, local_10, arg_8, x1, x2, x8, arg_0;
+
+var1 = a1;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  runtime_morestack_noctxt_abi0(var1, x1, x2, x30);
+  var1 = arg_8;
+}
+var2 = *(uint64_t*)(var1 + 0x10);
+var3 = *(uint64_t*)(var1 + 0x18);
+for (i = 0; (int64_t)i < (int64_t)var3; i += 1) {
+  if (*(uint8_t*)(var2 + i) == 96) {
+    x1 = i + 1;
+    for (x8 = i + 1; (int64_t)x8 < (int64_t)var3; x8 += 1) {
+      if (*(uint8_t*)(var2 + x8) == 96) {
+        local_20 = x8 - i - 1;
+        local_10 = var2 + (x1 & ((int64_t)-(x8 - i - 1) >> 0x3f));
+        runtime_concatstring3(0, var2, i, var2 + (x1 & ((int64_t)-(x8 - i - 1) >> 0x3f)), x8 - i - 1, var2 + ((x8 + 1) & ((int64_t)-(var3 - x8 - 1) >> 0x3f)), var3 - x8 - 1);
+        x1 = local_20;
+        return local_10;
+      }
+    }
+    break;
+  }
+  i += 1;
+}
+if (*(uint64_t*)(var1 + 0x20) == 0) {
+  x1 = 5;
+  return "valuefloat  -%sErrorconstlabeldeferIDENTFLOATbreakrangelstatwritemkdirchmodclosegetwdsweeptestRtestWexecWhchanexecRsched...";
+}
+goto *((uint64_t*)&g64_10023dd60)[(*(uint32_t*)(*(uint64_t*)(var1 + 0x20) + 0x10) >> 9) & 0xf];

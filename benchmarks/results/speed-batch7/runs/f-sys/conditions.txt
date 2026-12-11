@@ -1,0 +1,3 @@
+start 2026-11-21T22:27:52+07:00 load 4.27 6.45 7.20
+7e6d665db4ff84a71df02eedb911a9576f1fff0459414cb142359659a2c0e5bb  /root/zword-bench/b7-speed-f0a41ef/target/release/zword
+end 2026-11-21T22:28:56+07:00 load 6.52 6.78 7.26

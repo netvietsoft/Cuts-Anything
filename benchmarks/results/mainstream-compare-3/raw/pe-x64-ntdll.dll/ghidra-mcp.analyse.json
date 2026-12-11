@@ -1,0 +1,163 @@
+{
+ "tool": "ghidra-mcp",
+ "base": "ghidra-mcp",
+ "binary": "pe-x64-ntdll.dll",
+ "phase": "analyse",
+ "cpu": "22",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "started": 1795620968.8095365,
+ "load_average_1m": 10.6669921875,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 307.631,
+   "result": {
+    "wall": 102.76,
+    "wall_outer": 104.871661733996,
+    "cpu": 102.29,
+    "rss": 916048,
+    "rss_sum": 921432,
+    "ready_s": 100.22762048499862,
+    "init_s": 4.424819669999124,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 101.18,
+      "wall_outer": 103.20453092000389,
+      "init_s": 4.484279233001871,
+      "ready_s": 98.34074257400061,
+      "answer_s": null,
+      "cpu": 100.63,
+      "rss": 916048,
+      "rss_sum": 921432,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 4656,
+    "functions_listed": 4656,
+    "disk": 33719315,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "pe-x64-ntdll.dll",
+     "project_path": "/pe-x64-ntdll.dll",
+     "executable_path": "/corpus/pe-x64-ntdll.dll",
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "180000000",
+     "min_address": "180000000",
+     "max_address": "ff0000184f",
+     "memory_size": 2529312,
+     "function_count": 4656,
+     "external_function_count": 0,
+     "entry_points": [
+      "180018fe0",
+      "180113490",
+      "180113000",
+      "180113750",
+      "18010f910",
+      "1800d7e60",
+      "180138cc0",
+      "180138ce0",
+      "1800e1310",
+      "1800e12d0",
+      "18005a710",
+      "1800f1770",
+      "1800e1270",
+      "1801090f0",
+      "18010b090",
+      "1800df870",
+      "180112f60",
+      "180113730",
+      "1800df9d0",
+      "18015e320",
+      "1800ee2e0",
+      "1800efc10",
+      "18015e350",
+      "1800d9290",
+      "1800d9560",
+      "1800d8d00",
+      "1800d9020",
+      "1800d9150",
+      "180135130",
+      "1800d9390",
+      "1800d8d60",
+      "1800d9360"
+     ],
+     "md5": "840afc91be91ae7bece5c273337d4a16",
+     "sha256": "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c"
+    },
+    "not_ready_retries_at_default": 3,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 103.53,
+      "cpu": 102.61999999999999,
+      "rss": 853268,
+      "status": "complete"
+     },
+     {
+      "wall": 102.76,
+      "cpu": 102.29,
+      "rss": 956404,
+      "status": "complete"
+     },
+     {
+      "wall": 101.18,
+      "cpu": 100.63,
+      "rss": 916048,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 892.351,
+   "result": {
+    "wall_outer": 907.8768019669951,
+    "exit": 0,
+    "wall": 892.27,
+    "cpu": 148.93,
+    "rss": 548964,
+    "rss_sum": 1094236,
+    "processes_seen": 3168,
+    "gnu_time": {
+     "wall": 892.27,
+     "cpu": 148.93,
+     "rss": 548608
+    },
+    "functions": 4656,
+    "decompiled": 3160,
+    "failed": 0,
+    "budget_stopped": true,
+    "errors": {},
+    "mean_call_s": 0.28462318705022144,
+    "texts_seen": 3160,
+    "texts_with_pseudocode": 3160
+   }
+  }
+ },
+ "finished": 1795622168.7931402,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1200.1,
+ "unit_limit_s": 14400.0
+}

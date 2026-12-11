@@ -1,0 +1,141 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "pe-x64-ntdll.dll",
+ "cpu": "30",
+ "started": "2026-11-20T21:15:01",
+ "load_avg_start": [
+  14.16259765625,
+  16.814453125,
+  21.173828125
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "PE AMD64"
+ },
+ "analyse_once": {
+  "wall": 1053.29,
+  "cpu": 267.52000000000004,
+  "rss": 745248,
+  "wall_outer": 1076.9626231159782,
+  "runs": [
+   {
+    "wall": 1053.29,
+    "wall_outer": 1076.9626231159782,
+    "cpu": 267.52000000000004,
+    "rss": 745248,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 4.5471,
+    "cpu": 1.0724
+   },
+   "load": {
+    "wall": 0.4266,
+    "cpu": 0.0935
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 1017.5529,
+    "cpu": 253.1521
+   },
+   "pickle": {
+    "wall": 40.0071,
+    "cpu": 9.6715
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-ntdll.dll",
+   "/out/state/pe-x64-ntdll.dll"
+  ],
+  "functions": 4931,
+  "functions_total": 5837,
+  "kinds": {
+   "code": 4931,
+   "alignment": 902,
+   "simprocedure": 4
+  },
+  "xrefs": 12034,
+  "arch": "AMD64",
+  "loader": "PE",
+  "disk": 37795605,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "list_functions": {
+  "count": 4931,
+  "cost": {
+   "wall": 24.0,
+   "cpu": 5.97,
+   "rss": 441280,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "warm_read_once": {
+  "wall": 22.74,
+  "cpu": 5.52,
+  "rss": 441280,
+  "wall_outer": 22.921134108910337,
+  "runs": [
+   {
+    "wall": 22.74,
+    "wall_outer": 22.921134108910337,
+    "cpu": 5.52,
+    "rss": 441280,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 5.9881,
+    "cpu": 1.462
+   },
+   "unpickle": {
+    "wall": 6.2538,
+    "cpu": 1.5192
+   },
+   "decompile": {
+    "wall": 3.9097,
+    "cpu": 0.9529
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/pe-x64-ntdll.dll",
+   "0x1800f99f0",
+   "/out/state/pe-x64-ntdll.dll"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 6.719472,
+   "repeat_median": 6.6e-05,
+   "requests": 2,
+   "session_cpu": 7.34,
+   "session_rss": 441164,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 37795605,
+  "text_lines": 92,
+  "text_head": "[redacted: third-party code listing, 67 lines, 1500 bytes, sha256 078ccd7ecfb9712a51234d9af63aa932c4c9bcbf026f863b3a157769268bbe3c; original in the private archive]",
+  "target": "0x1800f99f0"
+ },
+ "load_avg_end": [
+  10.84033203125,
+  10.69921875,
+  13.6708984375
+ ]
+}

@@ -1,0 +1,1261 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "address": "0x1800dfbf0",
+ "load_average_1m": 16.7080078125,
+ "named_function": {
+  "address": "0x1800e7200",
+  "name": "RtlAreLongPathsEnabled",
+  "src": "sym",
+  "zword_names": []
+ },
+ "string": {
+  "function": "0x1800e36a0",
+  "text": "LdrpDetectDetour",
+  "function_name": "sub_1800e36a0"
+ },
+ "inside_address": "0x1800dfbf4",
+ "zword_cli_commands": [
+  "inspect",
+  "dyld-image",
+  "dyld-select",
+  "dyld-cache",
+  "macho-slice-select",
+  "macho-slice-bytes",
+  "fileset-image",
+  "fileset-select",
+  "fileset-bytes",
+  "pe-imports",
+  "pe-delay-imports",
+  "pe-exports",
+  "cil-instructions",
+  "cil-control-flow",
+  "cil-persist",
+  "cil-read",
+  "cil-decompile",
+  "cil-read-decompilation",
+  "cil-sweep-prepare",
+  "cil-sweep-run",
+  "cil-sweep-progress",
+  "cil-sweep-page",
+  "dex-class-methods",
+  "dex-method-code",
+  "dex-method-instructions",
+  "dex-persist",
+  "dex-read",
+  "dex-decompile",
+  "dex-read-decompilation",
+  "dex-sweep-prepare",
+  "dex-sweep-run",
+  "dex-sweep-progress",
+  "dex-sweep-page",
+  "jvm-method",
+  "jvm-decompile",
+  "jvm-read-decompilation",
+  "jvm-sweep-prepare",
+  "jvm-sweep-run",
+  "jvm-sweep-progress",
+  "jvm-sweep-page",
+  "jvm-sweep-classes",
+  "wasm-function",
+  "wasm-persist",
+  "wasm-read",
+  "wasm-decompile",
+  "wasm-read-decompilation",
+  "wasm-sweep-prepare",
+  "wasm-sweep-run",
+  "wasm-sweep-progress",
+  "wasm-sweep-page",
+  "source-import",
+  "source-inventory",
+  "source-search",
+  "source-read",
+  "source-build-symbols",
+  "source-symbols",
+  "ipsw-inventory",
+  "firmware",
+  "img4-inspect",
+  "materialize",
+  "materialize-slice",
+  "materialize-img4-payload",
+  "decode-img4-payload",
+  "child-origin",
+  "materialize-dmg-volume",
+  "hfs-catalog",
+  "apfs-directory",
+  "apfs-file-extents",
+  "materialize-apfs-file",
+  "apple",
+  "materialize-hfs-file",
+  "import",
+  "analyze",
+  "analyze-id",
+  "decompile-id",
+  "read-decompilation",
+  "read-decompilation-diagnostics",
+  "read-semantic-document",
+  "read",
+  "sweep-prepare",
+  "sweep-run",
+  "sweep-progress",
+  "sweep-page",
+  "sweep-integrity",
+  "sweep-ranges",
+  "xref-build",
+  "xref-to",
+  "xref-from",
+  "read-native-bytes",
+  "strings-build",
+  "strings",
+  "strings-xrefs",
+  "functions",
+  "symbols",
+  "catalog",
+  "decompile-at",
+  "find-function",
+  "metadata",
+  "function-at",
+  "decompile",
+  "xrefs",
+  "callers",
+  "callees",
+  "find-string",
+  "prepare",
+  "kernel",
+  "kernel-sweep",
+  "help",
+  "zword",
+  "zword",
+  "zword",
+  "zword",
+  "zword"
+ ],
+ "zword_has_one_call_tools": true,
+ "peak_rss_note": "peak_rss_kib comes from wait4 on a child of the Python driver. Linux folds the forking process's own high-water mark into the child's at exec, so that figure never reads below the driver's resident size (tens of MiB) and overstates a small process. peak_rss_kib_gnu_time is one extra, untimed run of the same command under GNU time, whose own resident size is about 1 MiB.",
+ "tasks": {
+  "find_function_by_name": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer functions /root/zword-bench/corpus/pe-x64-ntdll.dll RtlAreLongPathsEnabled",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.42757854994852096,
+     "median_cpu_s": 0.409453,
+     "peak_rss_kib": 74144,
+     "answer_correct": true,
+     "answer_head": "# showing 1 of 1 functions; 249 exception funclets left out, filter=funclet lists them\n# entry size blocks instrs callers callees src name\n0x1800e7200 17 1 4 0 0 sym RtlAreLongPathsEnabled\n",
+     "peak_rss_kib_gnu_time": 72312
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.4127553990110755,
+     "median_cpu_s": 0.39523899999999995,
+     "peak_rss_kib": 72980,
+     "answer_correct": true,
+     "answer_head": "# showing 1 of 1 functions; 249 exception funclets left out, filter=funclet lists them\n# entry size blocks instrs callers callees src name\n0x1800e7200 17 1 4 0 0 sym RtlAreLongPathsEnabled\n",
+     "peak_rss_kib_gnu_time": 69692
+    },
+    "mcp_tool": "functions {\"filter\": \"RtlAreLongPathsEnabled\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0008491600165143609,
+     "first_call_wall_s": 0.41729391703847796,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "# showing 1 of 1 functions; 249 exception funclets left out, filter=funclet lists them\n# entry size blocks instrs callers callees src name\n0x1800e7200 17 1 4 0 0 sym RtlAreLongPathsEnabled\n# evidence: 7-e35a28ef\n"
+    }
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "absent",
+    "reason": "baseline route: no command took a function or symbol name against a binary without a prepared sweep (source-symbols covers Rust source snapshots only)",
+    "workaround": "PE only: page pe-exports and filter client-side (many calls); otherwise none"
+   },
+   "zword_one_call": {
+    "cli_command": "zword find-function <path> RtlAreLongPathsEnabled",
+    "mcp_tool": "find_function {\"name\": \"RtlAreLongPathsEnabled\", \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.18914892396423966,
+     "median_cpu_s": 0.071909,
+     "peak_rss_kib": 22272,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"functions\":[{\"address\":\"0x1800e7200\",\"confidence\":\"symbol_table\",\"end\":\"0x1800e7220\",\"extent\":\"next_start\",\"kind\":\"function\",\"name\":\"RtlAreLongPathsEnabled\",\"size\":32}],\"index\":{\"candidates_truncated\":false,\"discovery_s",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 22052
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "find-function",
+      "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+      "RtlAreLongPathsEnabled",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/onecall-cold/store"
+     ],
+     "wall_s": 0.12296356004662812,
+     "user_s": 0.04743,
+     "sys_s": 0.033832,
+     "cpu_s": 0.081262,
+     "peak_rss_kib": 22212,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 1199,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.003980998997576535,
+     "median_cpu_s": 0.003646,
+     "peak_rss_kib": 9700,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"functions\":[{\"address\":\"0x1800e7200\",\"confidence\":\"symbol_table\",\"end\":\"0x1800e7220\",\"extent\":\"next_start\",\"kind\":\"function\",\"name\":\"RtlAreLongPathsEnabled\",\"size\":32}],\"index\":{\"candidates_truncated\":false,\"discovery_s",
+     "peak_rss_kib_gnu_time": 9732
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0004538140492513776,
+     "first_call_wall_s": 0.0006394700612872839,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"binary_id\": \"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\", \"functions\": [{\"address\": \"0x1800e7200\", \"confidence\": \"symbol_table\", \"end\": \"0x1800e7220\", \"extent\": \"next_start\", \"kind\": \"function\", \"name\": \"RtlAreLongPathsEnabled\", \"size\": 32}], \"index\": {\"candidates_truncated\":"
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    }
+   }
+  },
+  "find_by_string": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer findstr /root/zword-bench/corpus/pe-x64-ntdll.dll LdrpDetectDetour",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.4185891469242051,
+     "median_cpu_s": 0.400227,
+     "peak_rss_kib": 72812,
+     "answer_correct": true,
+     "answer_head": "# showing 1 of 1 row: 1 function/string pairs match 'LdrpDetectDetour' across 1 string in 1 function\n# strings: 1=\"LdrpDetectDetour\"\n# entry name: string numbers\n0x1800e36a0 sub_1800e36a0: 1\n",
+     "peak_rss_kib_gnu_time": 69992,
+     "legacy_check": true
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.4268672870239243,
+     "median_cpu_s": 0.40865199999999996,
+     "peak_rss_kib": 70664,
+     "answer_correct": true,
+     "answer_head": "# showing 1 of 1 row: 1 function/string pairs match 'LdrpDetectDetour' across 1 string in 1 function\n# strings: 1=\"LdrpDetectDetour\"\n# entry name: string numbers\n0x1800e36a0 sub_1800e36a0: 1\n",
+     "peak_rss_kib_gnu_time": 73524,
+     "legacy_check": true
+    },
+    "mcp_tool": "find_function_by_string {\"filter\": \"LdrpDetectDetour\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0010798959992825985,
+     "first_call_wall_s": 0.0036036770325154066,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "# showing 1 of 1 row: 1 function/string pairs match 'LdrpDetectDetour' across 1 string in 1 function\n# strings: 1=\"LdrpDetectDetour\"\n# entry name: string numbers\n0x1800e36a0 sub_1800e36a0: 1\n# evidence: d-95ead05c\n",
+     "legacy_check": true
+    },
+    "judged_by": "gate reference (the CLI answer's listing; the MCP answer is the same query)"
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "absent",
+    "reason": "baseline route: string references need strings-build, a prepared and run sweep, and xref-build --include-data before strings-xrefs answers",
+    "workaround": "none in one call"
+   },
+   "zword_one_call": {
+    "cli_command": "zword find-string <path> LdrpDetectDetour --max-references 128 --limit 32",
+    "mcp_tool": "find_string {\"text\": \"LdrpDetectDetour\", \"max_references\": 128, \"limit\": 32, \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.18124281999189407,
+     "median_cpu_s": 0.12231,
+     "peak_rss_kib": 24660,
+     "answer_correct": true,
+     "answer_head": "{\"anchored_total\":0,\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"indexed_total\":1,\"input\":{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"imported\":true,\"path\":\"/root/zword-bench/corpus/pe-x64-ntdll.dll\",\"path_check\":\"full_digest\"},",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 24668,
+     "legacy_check": true
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "find-string",
+      "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+      "LdrpDetectDetour",
+      "--max-references",
+      "128",
+      "--limit",
+      "32",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/onecall-cold/store"
+     ],
+     "wall_s": 0.16922098107170314,
+     "user_s": 0.08668999999999999,
+     "sys_s": 0.031232999999999997,
+     "cpu_s": 0.11792299999999999,
+     "peak_rss_kib": 24640,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 1848,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.00812249700538814,
+     "median_cpu_s": 0.007658,
+     "peak_rss_kib": 12288,
+     "answer_correct": true,
+     "answer_head": "{\"anchored_total\":0,\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"indexed_total\":1,\"input\":{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"imported\":false,\"path\":\"/root/zword-bench/corpus/pe-x64-ntdll.dll\",\"path_check\":\"sampled\"},\"ne",
+     "peak_rss_kib_gnu_time": 12088,
+     "legacy_check": true
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005185769405215979,
+     "first_call_wall_s": 0.0011605980107560754,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"anchored_total\": 0, \"binary_id\": \"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\", \"indexed_total\": 1, \"next\": \"Pass a functions[].address to decompile, or a string address to xrefs for every reference row.\", \"next_offset\": null, \"note\": \"String bytes and offsets are observed. Th",
+     "legacy_check": true
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    },
+    "judged_by": "gate reference"
+   }
+  },
+  "find_by_address": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer addr /root/zword-bench/corpus/pe-x64-ntdll.dll 0x1800dfbf4",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.4165491790045053,
+     "median_cpu_s": 0.3988,
+     "peak_rss_kib": 70636,
+     "answer_correct": true,
+     "answer_head": "va:       0x1800dfbf4\nrva:      0xdfbf4\noffset:   0xdfbf4\nsection:  .text\nfunction: sub_1800dfbf0+0x4 (entry 0x1800dfbf0)\n",
+     "peak_rss_kib_gnu_time": 70724
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.4153048089938238,
+     "median_cpu_s": 0.397593,
+     "peak_rss_kib": 75284,
+     "answer_correct": true,
+     "answer_head": "va:       0x1800dfbf4\nrva:      0xdfbf4\noffset:   0xdfbf4\nsection:  .text\nfunction: sub_1800dfbf0+0x4 (entry 0x1800dfbf0)\n",
+     "peak_rss_kib_gnu_time": 69604
+    },
+    "mcp_tool": "function {\"address\": \"0x1800dfbf4\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0007561300881206989,
+     "first_call_wall_s": 0.0010577370412647724,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "name:    sub_1800dfbf0\nentry:   0x1800dfbf0\nrange:   0x1800dfbf0..0x1800dfcc8 (216 bytes)\ninstrs:  60  blocks: 19\ncallees: sub_1800205bc, RtlReleaseSRWLockShared, sub_1801216b8, sub_180121f90, sub_18014e284\ncallers: RtlFreeHeap, sub_180035470, sub_180035b30, sub_180037f70, sub_1800d5798\n# showing 19"
+    }
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "absent",
+    "reason": "baseline route: functions --containing needs a prepared and run sweep; analyze at an interior address starts a new graph there",
+    "workaround": "page every sweep row and every graph to test ranges client-side"
+   },
+   "zword_one_call": {
+    "cli_command": "zword function-at <path> 0x1800dfbf4",
+    "mcp_tool": "function_at {\"address\": \"0x1800dfbf4\", \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.1078762209508568,
+     "median_cpu_s": 0.071211,
+     "peak_rss_kib": 22392,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x1800dfbf4\",\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"function\":{\"address\":\"0x1800dfbf0\",\"confidence\":\"runtime_table\",\"end\":\"0x1800dfcc8\",\"evidence\":[\"unwind_table\",\"direct_call\"],\"extent\":\"declared\",\"size\":216},\"index\":{\"candidates_truncated\":false",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 22164
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "function-at",
+      "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+      "0x1800dfbf4",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/onecall-cold/store"
+     ],
+     "wall_s": 0.14904197095893323,
+     "user_s": 0.047070999999999995,
+     "sys_s": 0.027045999999999997,
+     "cpu_s": 0.07411699999999999,
+     "peak_rss_kib": 22268,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 1022,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.003986591938883066,
+     "median_cpu_s": 0.003666,
+     "peak_rss_kib": 9760,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x1800dfbf4\",\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"function\":{\"address\":\"0x1800dfbf0\",\"confidence\":\"runtime_table\",\"end\":\"0x1800dfcc8\",\"evidence\":[\"unwind_table\",\"direct_call\"],\"extent\":\"declared\",\"size\":216},\"index\":{\"candidates_truncated\":false",
+     "peak_rss_kib_gnu_time": 9492
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005285229999572039,
+     "first_call_wall_s": 0.0007321959128603339,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"address\": \"0x1800dfbf4\", \"binary_id\": \"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\", \"function\": {\"address\": \"0x1800dfbf0\", \"confidence\": \"runtime_table\", \"end\": \"0x1800dfcc8\", \"evidence\": [\"unwind_table\", \"direct_call\"], \"extent\": \"declared\", \"size\": 216}, \"index\": {\"candidat"
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    }
+   }
+  },
+  "decompile": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer decompile /root/zword-bench/corpus/pe-x64-ntdll.dll 0x1800dfbf0",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.4652890539728105,
+     "median_cpu_s": 0.44541699999999995,
+     "peak_rss_kib": 76408,
+     "answer_correct": true,
+     "answer_head": "// sub_1800dfbf0 @ 0x1800dfbf0: 60 instructions, 19 blocks\n// checked vs binary: statements as emitted, 18/19 blocks: 14 proved vs lift, 4 tested x3 states, 1 unknown; unchecked: 1 unmodeled, C spelling, later text passes\n// warn: callee RtlReleaseSRWLockShared: no prototype in the text, so argument",
+     "peak_rss_kib_gnu_time": 77968
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.45066636498086154,
+     "median_cpu_s": 0.42850900000000003,
+     "peak_rss_kib": 77524,
+     "answer_correct": true,
+     "answer_head": "// sub_1800dfbf0 @ 0x1800dfbf0: 60 instructions, 19 blocks\n// checked vs binary: statements as emitted, 18/19 blocks: 14 proved vs lift, 4 tested x3 states, 1 unknown; unchecked: 1 unmodeled, C spelling, later text passes\n// warn: callee RtlReleaseSRWLockShared: no prototype in the text, so argument",
+     "peak_rss_kib_gnu_time": 78124
+    },
+    "mcp_tool": "decompile {\"address\": \"0x1800dfbf0\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.000978596042841673,
+     "first_call_wall_s": 0.026727669988758862,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "// sub_1800dfbf0 @ 0x1800dfbf0: 60 instructions, 19 blocks\n// checked vs binary: statements as emitted, 18/19 blocks: 14 proved vs lift, 4 tested x3 states, 1 unknown; unchecked: 1 unmodeled, C spelling, later text passes\n// warn: callee RtlReleaseSRWLockShared: no prototype in the text, so argument"
+    }
+   },
+   "zword": {
+    "one_call": true,
+    "one_call_truncated": false,
+    "mcp_tool": "preview_native_function {path, address: 0x1800dfbf0, max_lines: 128, max_instructions: 1024}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.009741898975335062,
+     "first_call_wall_s": 0.01250741898547858,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "[redacted: third-party code listing, 7 lines, 300 bytes, sha256 5b3567539a4411ff6541c3ca03ac813d9c45c7f15339f6820033b26ecdb14c12; original in the private archive]"
+    },
+    "preview_lines": 43,
+    "full_pseudocode_lines": 43,
+    "status": "complete",
+    "cli_command": null,
+    "cli_note": "baseline CLI route: analyze + decompile-id + read-decompilation (one more per 128 lines); see metric 2 for its latency"
+   },
+   "zword_one_call": {
+    "cli_command": "zword decompile <path> 0x1800dfbf0",
+    "mcp_tool": "decompile {\"address\": \"0x1800dfbf0\", \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.2276267489651218,
+     "median_cpu_s": 0.084336,
+     "peak_rss_kib": 24208,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x1800dfbf0\",\"address_match\":\"entry\",\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"complete_text\":true,\"decompilation\":{\"artifact_id\":\"620cd9e0e3335d4f673fb24505d5997c831adb1adacec6dd496702d6fa0b6517\",\"boundary_confidence\":\"verified\",\"cached\":false,\"cove",
+     "statuses": [
+      "complete",
+      "complete",
+      "complete"
+     ],
+     "peak_rss_kib_gnu_time": 24196
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "decompile",
+      "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+      "0x1800dfbf0",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/onecall-cold/store"
+     ],
+     "wall_s": 0.21391196607146412,
+     "user_s": 0.065486,
+     "sys_s": 0.030477999999999998,
+     "cpu_s": 0.095964,
+     "peak_rss_kib": 24268,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 3512,
+     "status": "complete"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.004693782073445618,
+     "median_cpu_s": 0.0043289999999999995,
+     "peak_rss_kib": 11736,
+     "answer_correct": true,
+     "answer_head": "{\"address\":\"0x1800dfbf0\",\"address_match\":\"entry\",\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"complete_text\":true,\"decompilation\":{\"artifact_id\":\"620cd9e0e3335d4f673fb24505d5997c831adb1adacec6dd496702d6fa0b6517\",\"boundary_confidence\":\"verified\",\"cached\":true,\"cover",
+     "peak_rss_kib_gnu_time": 11088
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005475248908624053,
+     "first_call_wall_s": 0.07936003000941128,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"address\": \"0x1800dfbf0\", \"address_match\": \"entry\", \"binary_id\": \"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\", \"complete_text\": true, \"decompilation\": {\"artifact_id\": \"620cd9e0e3335d4f673fb24505d5997c831adb1adacec6dd496702d6fa0b6517\", \"boundary_confidence\": \"verified\", \"cached"
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    }
+   }
+  },
+  "xrefs_to": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer xrefs /root/zword-bench/corpus/pe-x64-ntdll.dll 0x1800dfbf0",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.43077891296707094,
+     "median_cpu_s": 0.41182399999999997,
+     "peak_rss_kib": 71524,
+     "answer_correct": true,
+     "answer_head": "# 5 xrefs to 0x1800dfbf0 in 5 groups, showing 5 of 5 from 0\n# function: site kind, ...\nRtlFreeHeap: 0x180027606 call\nsub_180035470: 0x1800356e1 call\nsub_180035b30: 0x180035dd1 call\nsub_180037f70: 0x18003876b call\nsub_1800d5798: 0x1800d5aba call\n",
+     "peak_rss_kib_gnu_time": 71676,
+     "legacy_check": true
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.4077269040280953,
+     "median_cpu_s": 0.390225,
+     "peak_rss_kib": 72300,
+     "answer_correct": true,
+     "answer_head": "# 5 xrefs to 0x1800dfbf0 in 5 groups, showing 5 of 5 from 0\n# function: site kind, ...\nRtlFreeHeap: 0x180027606 call\nsub_180035470: 0x1800356e1 call\nsub_180035b30: 0x180035dd1 call\nsub_180037f70: 0x18003876b call\nsub_1800d5798: 0x1800d5aba call\n",
+     "peak_rss_kib_gnu_time": 69396,
+     "legacy_check": true
+    },
+    "mcp_tool": "xrefs {\"address\": \"0x1800dfbf0\"}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.000708039035089314,
+     "first_call_wall_s": 0.0008937079692259431,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "# 5 xrefs to 0x1800dfbf0 in 5 groups, showing 5 of 5 from 0\n# function: site kind, ...\nRtlFreeHeap: 0x180027606 call\nsub_180035470: 0x1800356e1 call\nsub_180035b30: 0x180035dd1 call\nsub_180037f70: 0x18003876b call\nsub_1800d5798: 0x1800d5aba call\n# evidence: v-c80f6987\n",
+     "legacy_check": true
+    },
+    "judged_by": "gate reference (the CLI answer's listing; the MCP answer is the same query)"
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "needs_setup",
+    "reason": "baseline route: xref-to needs an index_id from xref-build, which needs a prepared and run sweep (import, sweep-prepare, sweep-run, xref-build)",
+    "xref_build": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "xref-build",
+      "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c",
+      "b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/zword-store"
+     ],
+     "wall_s": 1.2565468410030007,
+     "user_s": 0.9729099999999999,
+     "sys_s": 0.091263,
+     "cpu_s": 1.064173,
+     "peak_rss_kib": 26180,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 622
+    },
+    "index_status": "partial",
+    "index_coverage": {
+     "candidate_count": 6352,
+     "pending_candidates": 0,
+     "missing_graphs": 0,
+     "graphs_indexed": 6352,
+     "partial_graphs": 644,
+     "unreadable_graphs": 0,
+     "instructions_indexed": 554923,
+     "references": 117054,
+     "indirect_sites": 219,
+     "annotated_import_sites": 23,
+     "unresolved_direct_sites": 0,
+     "unexplored_bytes": 74162,
+     "discovery_status": "partial",
+     "budget_limited": false
+    },
+    "one_call_with_prebuilt_index": true,
+    "cli_command": "zword xref-to <binary-id> <index-id> 0x1800dfbf0",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.005135598010383546,
+     "median_cpu_s": 0.0047729999999999995,
+     "peak_rss_kib": 9024,
+     "answer_correct": true,
+     "answer_head": "{\"index\":{\"index_id\":\"85694031770fcc73fb6aee31bf28cf0af740441c3183b10495d453710a05971c\",\"schema_version\":3,\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"sweep_id\":\"b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842\",\"status\":\"partial\",\"coverage\":{\"cand"
+    },
+    "zword_reference_total": 43,
+    "zword_call_source_functions": [
+     "0x180027290",
+     "0x180035470",
+     "0x180035b30",
+     "0x180035bd6",
+     "0x180035d0f",
+     "0x180035d50",
+     "0x180035d75",
+     "0x180035edd",
+     "0x1800362bf",
+     "0x180036300",
+     "0x18003634e",
+     "0x180036360",
+     "0x1800363ae",
+     "0x1800363de",
+     "0x18003648c",
+     "0x180036495",
+     "0x1800364c3",
+     "0x180036549",
+     "0x1800365b8",
+     "0x1800365c1",
+     "0x180037f70",
+     "0x180037fe0",
+     "0x1800380c3",
+     "0x180088d17",
+     "0x180088d32",
+     "0x180088d7d",
+     "0x180088dde",
+     "0x180088e06",
+     "0x180088ec1",
+     "0x180088f35",
+     "0x18008bf99",
+     "0x18008c016",
+     "0x18008c084",
+     "0x18008c09a",
+     "0x18008c0d5",
+     "0x18008c0f8",
+     "0x18008c136",
+     "0x18008cfab",
+     "0x18008cfc1",
+     "0x18008d006",
+     "0x18008d052",
+     "0x18008d0d0",
+     "0x1800d5798"
+    ],
+    "borer_xref_count": 5
+   },
+   "zword_one_call": {
+    "cli_command": "zword xrefs <path> 0x1800dfbf0 --limit 256",
+    "mcp_tool": "xrefs {\"address\": \"0x1800dfbf0\", \"limit\": 256, \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.17687583493534476,
+     "median_cpu_s": 0.090942,
+     "peak_rss_kib": 24832,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"by_kind\":{\"call\":5},\"input\":{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"imported\":true,\"path\":\"/root/zword-bench/corpus/pe-x64-ntdll.dll\",\"path_check\":\"full_digest\"},\"next\":\"source i",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 23692,
+     "legacy_check": true
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "xrefs",
+      "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+      "0x1800dfbf0",
+      "--limit",
+      "256",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/onecall-cold/store"
+     ],
+     "wall_s": 0.14288575702812523,
+     "user_s": 0.062744,
+     "sys_s": 0.029196999999999997,
+     "cpu_s": 0.091941,
+     "peak_rss_kib": 23232,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 2077,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.0054760490311309695,
+     "median_cpu_s": 0.0050219999999999996,
+     "peak_rss_kib": 11092,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"by_kind\":{\"call\":5},\"input\":{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"imported\":false,\"path\":\"/root/zword-bench/corpus/pe-x64-ntdll.dll\",\"path_check\":\"sampled\"},\"next\":\"source is t",
+     "peak_rss_kib_gnu_time": 11088,
+     "legacy_check": true
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.0005914779612794518,
+     "first_call_wall_s": 0.0007982399547472596,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"binary_id\": \"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\", \"by_kind\": {\"call\": 5}, \"next\": \"source is the instruction or data slot that encodes the target. Pass a references[].function.address to decompile, or use callers for one row per calling function.\", \"next_offset\": null",
+     "legacy_check": true
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    },
+    "judged_by": "gate reference"
+   }
+  },
+  "callers": {
+   "borer": {
+    "one_call": true,
+    "cli_command": "borer callgraph /root/zword-bench/corpus/pe-x64-ntdll.dll 0x1800dfbf0 callers",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.4130925800418481,
+     "median_cpu_s": 0.39547299999999996,
+     "peak_rss_kib": 76996,
+     "answer_correct": true,
+     "answer_head": "graph TD\n  n0[\"sub_1800dfbf0\"]\n  n1[\"RtlFreeHeap\"]\n  n2[\"sub_180035470\"]\n  n3[\"sub_180035b30\"]\n  n4[\"sub_180037f70\"]\n  n5[\"sub_1800d5798\"]\n  n6[\"LdrQueryImageFileKeyOption\"]\n  n7[\"sub_180002eb4\"]\n  n8[\"sub_180006ac0\"]\n  n9[\"sub_18000c048\"]\n  n10[\"RtlGetUILanguageInfo\"]\n  n11[\"sub_18000d570\"]\n  n12[\"",
+     "peak_rss_kib_gnu_time": 69640,
+     "legacy_check": true
+    },
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.4304820100078359,
+     "median_cpu_s": 0.412136,
+     "peak_rss_kib": 74532,
+     "answer_correct": true,
+     "answer_head": "graph TD\n  n0[\"sub_1800dfbf0\"]\n  n1[\"RtlFreeHeap\"]\n  n2[\"sub_180035470\"]\n  n3[\"sub_180035b30\"]\n  n4[\"sub_180037f70\"]\n  n5[\"sub_1800d5798\"]\n  n6[\"LdrQueryImageFileKeyOption\"]\n  n7[\"sub_180002eb4\"]\n  n8[\"sub_180006ac0\"]\n  n9[\"sub_18000c048\"]\n  n10[\"RtlGetUILanguageInfo\"]\n  n11[\"sub_18000d570\"]\n  n12[\"",
+     "peak_rss_kib_gnu_time": 69928,
+     "legacy_check": true
+    },
+    "mcp_tool": "callgraph {\"address\": \"0x1800dfbf0\", \"callers\": true}",
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.000955875962972641,
+     "first_call_wall_s": 0.001141963992267847,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "graph TD\n  n0[\"sub_1800dfbf0\"]\n  n1[\"RtlFreeHeap\"]\n  n2[\"sub_180035470\"]\n  n3[\"sub_180035b30\"]\n  n4[\"sub_180037f70\"]\n  n5[\"sub_1800d5798\"]\n  n6[\"LdrQueryImageFileKeyOption\"]\n  n7[\"sub_180002eb4\"]\n  n8[\"sub_180006ac0\"]\n  n9[\"sub_18000c048\"]\n  n10[\"RtlGetUILanguageInfo\"]\n  n11[\"sub_18000d570\"]\n  n12[\"",
+     "legacy_check": true
+    },
+    "judged_by": "gate reference (the CLI answer's listing; the MCP answer is the same query)"
+   },
+   "zword": {
+    "one_call": false,
+    "capability": "needs_setup",
+    "reason": "baseline route: xref-to needs an index_id from xref-build, which needs a prepared and run sweep (import, sweep-prepare, sweep-run, xref-build)",
+    "xref_build": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "xref-build",
+      "651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c",
+      "b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/zword-store"
+     ],
+     "wall_s": 1.2565468410030007,
+     "user_s": 0.9729099999999999,
+     "sys_s": 0.091263,
+     "cpu_s": 1.064173,
+     "peak_rss_kib": 26180,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 622
+    },
+    "index_status": "partial",
+    "index_coverage": {
+     "candidate_count": 6352,
+     "pending_candidates": 0,
+     "missing_graphs": 0,
+     "graphs_indexed": 6352,
+     "partial_graphs": 644,
+     "unreadable_graphs": 0,
+     "instructions_indexed": 554923,
+     "references": 117054,
+     "indirect_sites": 219,
+     "annotated_import_sites": 23,
+     "unresolved_direct_sites": 0,
+     "unexplored_bytes": 74162,
+     "discovery_status": "partial",
+     "budget_limited": false
+    },
+    "one_call_with_prebuilt_index": true,
+    "cli_command": "zword xref-to <binary-id> <index-id> 0x1800dfbf0",
+    "cli": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.005135598010383546,
+     "median_cpu_s": 0.0047729999999999995,
+     "peak_rss_kib": 9024,
+     "answer_correct": true,
+     "answer_head": "{\"index\":{\"index_id\":\"85694031770fcc73fb6aee31bf28cf0af740441c3183b10495d453710a05971c\",\"schema_version\":3,\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"sweep_id\":\"b0a6bd0e77339b587c06772084b1d5289844426fdb3b9d466cc113a30e95d842\",\"status\":\"partial\",\"coverage\":{\"cand"
+    },
+    "zword_reference_total": 43,
+    "zword_call_source_functions": [
+     "0x180027290",
+     "0x180035470",
+     "0x180035b30",
+     "0x180035bd6",
+     "0x180035d0f",
+     "0x180035d50",
+     "0x180035d75",
+     "0x180035edd",
+     "0x1800362bf",
+     "0x180036300",
+     "0x18003634e",
+     "0x180036360",
+     "0x1800363ae",
+     "0x1800363de",
+     "0x18003648c",
+     "0x180036495",
+     "0x1800364c3",
+     "0x180036549",
+     "0x1800365b8",
+     "0x1800365c1",
+     "0x180037f70",
+     "0x180037fe0",
+     "0x1800380c3",
+     "0x180088d17",
+     "0x180088d32",
+     "0x180088d7d",
+     "0x180088dde",
+     "0x180088e06",
+     "0x180088ec1",
+     "0x180088f35",
+     "0x18008bf99",
+     "0x18008c016",
+     "0x18008c084",
+     "0x18008c09a",
+     "0x18008c0d5",
+     "0x18008c0f8",
+     "0x18008c136",
+     "0x18008cfab",
+     "0x18008cfc1",
+     "0x18008d006",
+     "0x18008d052",
+     "0x18008d0d0",
+     "0x1800d5798"
+    ],
+    "borer_xref_count": 5,
+    "note": "same xref-to call; rows with kind=call carry function_address"
+   },
+   "zword_one_call": {
+    "cli_command": "zword callers <path> 0x1800dfbf0 --limit 256",
+    "mcp_tool": "callers {\"address\": \"0x1800dfbf0\", \"limit\": 256, \"path\": \"<path>\"}",
+    "cli_cold": {
+     "runs": 3,
+     "ok_runs": 3,
+     "median_wall_s": 0.13362936000339687,
+     "median_cpu_s": 0.098909,
+     "peak_rss_kib": 24568,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"callers\":[{\"address\":\"0x180027290\",\"call_site_count\":1,\"call_sites\":[\"0x180027606\"],\"confidence\":\"symbol_table\",\"end\":\"0x180027d4c\",\"evidence\":[\"unwind_table\",\"pe_export\",\"direct_call\",\"pe_guard_cf_table\"],\"extent\":\"dec",
+     "statuses": [
+      "partial",
+      "partial",
+      "partial"
+     ],
+     "peak_rss_kib_gnu_time": 23516,
+     "legacy_check": true
+    },
+    "cli_cold_default_budget": {
+     "argv": [
+      "/root/zword-bench/src-ghidra6-bbf46c8/target/release/zword",
+      "callers",
+      "/root/zword-bench/corpus/pe-x64-ntdll.dll",
+      "0x1800dfbf0",
+      "--limit",
+      "256",
+      "--store",
+      "/root/zword-bench/work/ghidra6-gate/pe-x64-ntdll.dll/onecall-cold/store"
+     ],
+     "wall_s": 0.1286588399671018,
+     "user_s": 0.063373,
+     "sys_s": 0.029411,
+     "cpu_s": 0.092784,
+     "peak_rss_kib": 24528,
+     "peak_rss_source": "gnu_time",
+     "exit_code": 0,
+     "timed_out": false,
+     "stdout_bytes": 2509,
+     "status": "partial"
+    },
+    "cli_warm": {
+     "runs": 5,
+     "ok_runs": 5,
+     "median_wall_s": 0.004917662008665502,
+     "median_cpu_s": 0.004487,
+     "peak_rss_kib": 11268,
+     "answer_correct": true,
+     "answer_head": "{\"binary_id\":\"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\",\"callers\":[{\"address\":\"0x180027290\",\"call_site_count\":1,\"call_sites\":[\"0x180027606\"],\"confidence\":\"symbol_table\",\"end\":\"0x180027d4c\",\"evidence\":[\"unwind_table\",\"pe_export\",\"direct_call\",\"pe_guard_cf_table\"],\"extent\":\"dec",
+     "peak_rss_kib_gnu_time": 10984,
+     "legacy_check": true
+    },
+    "mcp_live": {
+     "runs": 5,
+     "median_wall_s": 0.000513997976668179,
+     "first_call_wall_s": 0.0007619070820510387,
+     "answer_correct": true,
+     "error": null,
+     "answer_head": "{\"binary_id\": \"651ac9041af8e6b5ebd331d53163244c0a27d36d1433f0f15cac1f28c5f2e82c\", \"callers\": [{\"address\": \"0x180027290\", \"call_site_count\": 1, \"call_sites\": [\"0x180027606\"], \"confidence\": \"symbol_table\", \"end\": \"0x180027d4c\", \"evidence\": [\"unwind_table\", \"pe_export\", \"direct_call\", \"pe_guard_cf_tabl",
+     "legacy_check": true
+    },
+    "one_call": true,
+    "answer_correct": {
+     "cli_cold": true,
+     "cli_warm": true,
+     "mcp_live": true
+    },
+    "judged_by": "gate reference"
+   }
+  }
+ },
+ "borer_xref_count": 5,
+ "zword_full_pseudocode_lines": 43,
+ "zword_one_call_checks": {
+  "find_function_by_name": {
+   "basis": "symbol table address of the name",
+   "want": "0x1800e7200",
+   "zword": [
+    "0x1800e7200"
+   ]
+  },
+  "find_by_string": {
+   "basis": "the function the string was sampled from (the sample is Borer's own fstrings answer); else every string zword returns contains the query and zword's users of it share a function with Borer's list for the query",
+   "zword_via_fragment": [],
+   "want": "0x1800e36a0",
+   "sampled_function_listed": true,
+   "zword_texts_hold_query": true,
+   "agreed_with_borer": [
+    "0x1800e36a0"
+   ],
+   "zword": [
+    "0x1800e36a0"
+   ],
+   "borer": [
+    "0x1800e36a0"
+   ],
+   "borer_not_in_zword": [],
+   "zword_not_in_borer": []
+  },
+  "find_by_address": {
+   "basis": "the function start the interior address was sampled from",
+   "want": "0x1800dfbf0",
+   "zword": "0x1800dfbf0",
+   "match": "body"
+  },
+  "decompile": {
+   "basis": "whole function in one answer: next_offset is null, the line count equals the artifact's, and it equals the multi-call route's line count when that route ran",
+   "lines": 43,
+   "artifact_line_count": 43,
+   "multi_call_route_lines": 43,
+   "status": "complete",
+   "address": "0x1800dfbf0"
+  },
+  "xrefs_to": {
+   "basis": "every reference site Borer lists must be listed by zword",
+   "zword_total": 5,
+   "zword_by_kind": {
+    "call": 5
+   },
+   "zword_sites": [
+    "0x180027606",
+    "0x1800356e1",
+    "0x180035dd1",
+    "0x18003876b",
+    "0x1800d5aba"
+   ],
+   "borer_sites": [
+    "0x180027606",
+    "0x1800356e1",
+    "0x180035dd1",
+    "0x18003876b",
+    "0x1800d5aba"
+   ],
+   "borer_shown_of": [
+    5,
+    5
+   ],
+   "borer_not_in_zword": [],
+   "zword_not_in_borer": []
+  },
+  "callers": {
+   "basis": "every direct caller in Borer's call graph must be a zword caller, compared by entry address: each Borer label is resolved through Borer's own function listing (sub_<hex> labels carry the address); a label the listing does not resolve is compared by name",
+   "borer_label_addresses": {
+    "RtlFreeHeap": [
+     "0x180027290"
+    ],
+    "sub_180035470": [
+     "0x180035470"
+    ],
+    "sub_180035b30": [
+     "0x180035b30"
+    ],
+    "sub_180037f70": [
+     "0x180037f70"
+    ],
+    "sub_1800d5798": [
+     "0x1800d5798"
+    ]
+   },
+   "zword_total": 5,
+   "zword_callers": [
+    {
+     "address": "0x180027290",
+     "name": "RtlFreeHeap"
+    },
+    {
+     "address": "0x180035470"
+    },
+    {
+     "address": "0x180035d75",
+     "fragment_of": {
+      "address": "0x180035b30",
+      "basis": "pe_chained_unwind"
+     }
+    },
+    {
+     "address": "0x1800380c3",
+     "fragment_of": {
+      "address": "0x180037f70",
+      "basis": "pe_chained_unwind"
+     }
+    },
+    {
+     "address": "0x1800d5798"
+    }
+   ],
+   "borer_direct_callers": [
+    "RtlFreeHeap",
+    "sub_180035470",
+    "sub_180035b30",
+    "sub_180037f70",
+    "sub_1800d5798"
+   ],
+   "borer_not_in_zword": []
+  }
+ },
+ "zword_one_call_server": {
+  "cpu_s": 0.151659,
+  "peak_rss_kib": 39244
+ },
+ "reference_checks": {
+  "xrefs_to": {
+   "zword_cli_cold": {
+    "pass": true,
+    "reference_sites": 5,
+    "matched": 5,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   },
+   "zword_cli_warm": {
+    "pass": true,
+    "reference_sites": 5,
+    "matched": 5,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   },
+   "zword_mcp_live": {
+    "pass": true,
+    "reference_sites": 5,
+    "matched": 5,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   },
+   "borer_cli": {
+    "pass": true,
+    "reference_sites": 5,
+    "matched": 5,
+    "missing": [],
+    "contradicted": [],
+    "truncated": false
+   }
+  },
+  "callers": {
+   "zword_cli_cold": {
+    "pass": true,
+    "reference_sites": 5,
+    "covered": 5,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "zword_cli_warm": {
+    "pass": true,
+    "reference_sites": 5,
+    "covered": 5,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "zword_mcp_live": {
+    "pass": true,
+    "reference_sites": 5,
+    "covered": 5,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "borer_cli": {
+    "pass": true,
+    "reference_sites": 5,
+    "covered": 5,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": true
+   }
+  },
+  "find_by_string": {
+   "zword_cli_cold": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "zword_cli_warm": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "zword_mcp_live": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   },
+   "borer_cli": {
+    "pass": true,
+    "reference_sites": 1,
+    "covered": 1,
+    "uncovered": [],
+    "uncovered_owners": {},
+    "listed_without_reference_site": [],
+    "truncated": false
+   }
+  }
+ },
+ "reference": {
+  "target": 6443367408,
+  "format": "pe",
+  "architecture": "x86-64",
+  "disassembler": "llvm-objdump -d --no-show-raw-insn",
+  "disassembler_version": "Ubuntu LLVM version 18.1.3",
+  "ownership_basis": "PE .pdata rows and their x64 chained unwind records",
+  "metadata_functions": 5648,
+  "call_sites": [
+   "0x180027606",
+   "0x1800356e1",
+   "0x180035dd1",
+   "0x18003876b",
+   "0x1800d5aba"
+  ],
+  "jump_sites": [],
+  "string_occurrences": [
+   "0x1801814b0"
+  ],
+  "string_target_ranges": 1,
+  "seconds": 0.62,
+  "string_sites": [
+   [
+    "0x1800e36fd",
+    "0x1801814b0"
+   ]
+  ],
+  "rules": "- xrefs_to T: every site where the disassembly has a direct call or jump to T must be\n  listed. A listed site where the disassembly decodes a direct branch to another target\n  contradicts the reference. A tool that says its list is cut short must list every\n  reference site it can (min(reference, listed) matches).\n- callers T: every direct call site to T must be covered by a listed caller. A caller\n  covers a site when its entry is the metadata function holding the site (or a function\n  that function's unwind chain names), or when its entry is at or below the site and no\n  metadata function starts between them.\n- find_by_string S: every code site that references S (directly, or through one pointer)\n  must be covered by a listed function under the same rule; with no such site the\n  reference cannot judge and both tools only need a non-empty answer.\n\nLinear disassembly can misread data in code and the metadata can be incomplete, so the\nreference is itself inferred. It is recorded beside each verdict."
+ }
+}

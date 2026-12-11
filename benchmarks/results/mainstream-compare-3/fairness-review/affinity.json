@@ -1,0 +1,28 @@
+{
+ "meta": {
+  "cpu": "16",
+  "started_load_1m": 2.3623046875,
+  "what": "affinity",
+  "zword_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+  "zword_bin": "/root/zword-bench/b12-rebase-3a7c67b8/target/dist",
+  "started": "2026-11-26 03:32:59"
+ },
+ "data": {
+  "radare2 aaa python3.12": {
+   "masks": [
+    "31"
+   ],
+   "max_threads": 1,
+   "time": "15.80 12.92 2.75 284532",
+   "driver_wall": 17.25
+  },
+  "rizin aaa python3.12": {
+   "masks": [
+    "31"
+   ],
+   "max_threads": 3,
+   "time": "8.13 7.55 0.24 326540",
+   "driver_wall": 8.23
+  }
+ }
+}

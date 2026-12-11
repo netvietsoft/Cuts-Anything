@@ -1,0 +1,34 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "analyse",
+ "cpu": "20",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795625694.209015,
+ "load_average_1m": 7.71240234375,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 1.49,
+   "result": {
+    "status": "unsupported",
+    "detail": "IndexError: list index out of range"
+   }
+  },
+  "analyse": {
+   "status": "unsupported",
+   "error": "IndexError: list index out of range"
+  },
+  "sweep": {
+   "status": "unsupported",
+   "error": "IndexError: list index out of range"
+  }
+ },
+ "finished": 1795625695.6996872,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 1.6,
+ "unit_limit_s": 14400.0
+}

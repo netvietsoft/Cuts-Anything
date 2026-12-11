@@ -1,0 +1,29 @@
+== rob4
+2026-11-26T04:47:22+07:00
+ 04:47:22 up 23:48,  0 user,  load average: 2.51, 2.17, 1.98
+2026-11-26T05:03:18+07:00
+ 05:03:18 up 1 day, 5 min,  0 user,  load average: 3.48, 11.89, 10.57
+== rob4-rerun
+2026-11-26T05:08:53+07:00
+ 05:08:53 up 1 day, 11 min,  0 user,  load average: 1.34, 6.21, 8.67
+2026-11-26T05:11:06+07:00
+== ext
+2026-11-26T05:11:06+07:00
+ 05:11:06 up 1 day, 13 min,  0 user,  load average: 5.02, 5.73, 8.15
+2026-11-26T05:13:11+07:00
+ 05:13:11 up 1 day, 15 min,  0 user,  load average: 14.59, 10.08, 9.49
+== ext-fix
+2026-11-26T05:20:01+07:00
+ 05:20:01 up 1 day, 22 min,  0 user,  load average: 4.54, 6.32, 7.95
+2026-11-26T05:21:47+07:00
+ 05:21:47 up 1 day, 24 min,  0 user,  load average: 10.54, 8.87, 8.75
+== onecall
+2026-11-26T05:13:11+07:00
+ 05:13:11 up 1 day, 15 min,  0 user,  load average: 14.59, 10.08, 9.49
+2026-11-26T05:13:35+07:00
+ 05:13:35 up 1 day, 15 min,  0 user,  load average: 15.04, 10.58, 9.67
+== onecall-fix
+2026-11-26T05:21:47+07:00
+ 05:21:47 up 1 day, 24 min,  0 user,  load average: 10.54, 8.87, 8.75
+2026-11-26T05:22:01+07:00
+ 05:22:01 up 1 day, 24 min,  0 user,  load average: 10.38, 8.89, 8.76

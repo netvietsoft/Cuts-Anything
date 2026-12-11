@@ -1,0 +1,25 @@
+{
+ "title": "Robustness sweep 3: batch 6 integration (int6 313c5b7), plus 154 object, archive and unsupported-object inputs",
+ "conditions": {
+  "host": "AMD Ryzen 9 9950X3D (16 cores / 32 threads), 61 GiB RAM, WSL2 Ubuntu 24.04, work directory on ext4",
+  "corpus": "ids 0-631: the 632 inputs of robustness-1, rebuilt with restore_corpus.py copy, extract_apple.py (same IPSW), make_hostile.py and add_views.py 24; restore_corpus.py verify: 632 ids, every stratum and reason equal; 8 SHA-256 differences, all OpenJDK files (ids 512, 513, 520-525) that the host's JDK package update changed since robustness-1 (environment, not zword). ids 632-785: 154 inputs appended by add_objects.py: the 9 formats-track fixtures, 14 GCC/glibc ELF objects, 8 MinGW/Rust COFF objects, 22 ar archives (glibc, libgcc, libc++, MinGW import and static libraries, Rust rlibs and an MSVC import library, a mixed-architecture llvm-ar archive and a thin archive), 53 archive members materialized with zword materialize, 17 objects of demo.c built by clang 18 for other targets (i386, ARM32, RISC-V, PPC64LE and big-endian AArch64 ELF; i386, ARMNT, ARM64EC, bigobj and CodeView COFF; x86-64 and arm64 Mach-O MH_OBJECT; LLVM bitcode) and 31 hostile objects and archives",
+  "builds": "313c5b7 (int6), built in WSL with cargo build --release --locked --offline",
+  "runner": "benchmarks/robustness/run_sweep.py with one fix: since e3bb873 (agent track) `zword inspect` prints image entry and segment addresses as hexadecimal strings, which made the unmodified runner fail with TypeError (runner_error) on every native file; the runner now converts them back to integers before its address checks",
+  "jobs": "8 files at a time, each job pinned with taskset to one CPU of 3-10; sweeps use sweep-run --all --workers 1",
+  "limits": "20 min wall per file (all steps), 4 GiB resident-memory cap per process; sweep-run gets --time-budget (remaining time minus 120 s, minus 360 s for files over 32 MiB)",
+  "load": "07:08:39 to 07:33:39 +07 (25 min); load average 19.0 at the start and 4.7 at the end (other jobs on other CPUs); wall times are noisy, counts are the comparable figures",
+  "steps per file": "as robustness-1 and -2: inspect, import, sweep-prepare, sweep-run, sweep-progress, warm reads; MCP route for a stratified subset of 60 (the subset differs from robustness-2 because the new strata take part in the round robin)",
+  "files": "summary.md, manifest.json, results.json, independent-counts.json, comparison-robustness-2.md, comparison-robustness-1.md, triage.json"
+ },
+ "defects": [
+  {"title": "R3-1. Unmodified robustness runner cannot run on int6 (semantic conflict, agent x formats)", "found in": "first run attempt: id 39 (MRT.exe) runner_error TypeError(\"'<=' not supported between instances of 'str' and 'int'\")", "cause": "e3bb873 changed CLI inspect to the MCP shape (addresses as hex strings, segments paged); run_sweep.py (formats track) compares segment addresses as integers", "fix in this run": "run_sweep.py as_int() normalisation (this worktree only)"},
+  {"title": "R3-2. Mach-O MH_OBJECT files are analyzed as linked images, with no layout, no relocations and no warning", "found in": "ids 750 (x86-64 macOS .o) and 751 (arm64 iOS .o)", "effect": "751: 6 of 6 functions complete; add_scaled decompiles as `sub_14();` (the unrelocated bl to itself, inside add_scaled) and greeting as `sub_88(0)` instead of puts(\"hello from demo\"); fabricated direct_call functions at 0x14, 0x88, 0xa8, 0xc0; 750: call to next instruction gives fabricated sub_11, sub_90, sub_ab, sub_bf"},
+  {"title": "R3-3. A relocation that fails for range keeps the stored branch, so calls go to the next instruction or to themselves", "found in": "0765 (hostile 64 TiB NOBITS .text) and real compiler output: big64-clang-aarch64.o (clang --target=aarch64-linux-gnu -O2, 200 MiB static .bss) and big-gcc-medium.o (gcc -O2 -mcmodel=medium, 3 GiB .lbss)", "effect": "the layout places the import stubs and GOT after zero-fill, out of CALL26 (+-128 MiB) or PLT32 (+-2 GiB) range; the call relocation is not applied and is not pointed at __zword_unresolved_relocation (also out of range); aarch64: touch() decompiles complete as `sub_10010();` and report(i) is lost, fabricated function 0x10010 complete"}
+ ],
+ "open": [
+  "id 732 (libcore rlib member, 2.3 MB COFF object from the Rust MSVC toolchain): failed_explicit, 'laying out the relocatable object: layout report exceeds its size limit'",
+  "id 743 (PPC64LE object): runner reports architecture_mismatch because zword names EM_PPC64 'machine_21' and the classifier 'ppc64'; zword's own state is an explicit unsupported",
+  "ids 768-771, 774 (hostile COFF objects): not recognised as COFF, so they end with the generic 'unrecognized input format' message (explicit unsupported)",
+  "id 478 (linux-rust) went from partial_budget to partial: a timing difference, the candidate count is the same"
+ ]
+}

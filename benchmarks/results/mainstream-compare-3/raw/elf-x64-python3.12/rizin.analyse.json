@@ -1,0 +1,174 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "elf-x64-python3.12",
+ "phase": "analyse",
+ "cpu": "26",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795623429.9639618,
+ "load_average_1m": 10.60546875,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 0.934,
+   "result": {
+    "status": "supported",
+    "detail": "elf x86 64-bit; supported: 4304 aaa functions incl. 502 sym.imp (Borer 11399): low discovery",
+    "info": {
+     "bintype": "elf",
+     "class": "ELF64",
+     "arch": "x86",
+     "bits": 64,
+     "machine": "AMD x86-64 architecture",
+     "os": "linux",
+     "stripped": true,
+     "lang": "c"
+    }
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 52.595,
+   "result": {
+    "wall": 13.49,
+    "cpu": 13.19,
+    "rss": 415456,
+    "runs": [
+     {
+      "wall": 13.2,
+      "cpu": 13.19,
+      "rss": 415456
+     }
+    ],
+    "levels": {
+     "aa": {
+      "wall": 3.19,
+      "cpu": 2.9499999999999997,
+      "rss": 177324,
+      "functions": 2353,
+      "status": "complete",
+      "command": "aa; aflj"
+     },
+     "aaa": {
+      "wall": 13.49,
+      "cpu": 13.19,
+      "rss": 415456,
+      "functions": 4304,
+      "command": "aaa; Ps PRJ; aflj"
+     }
+    },
+    "analysis_level": "aaa",
+    "persisted": true,
+    "budget_s": 900.0,
+    "fn_timeout_s": 60.0,
+    "functions": 4304,
+    "imports": 502,
+    "disk": 41745277,
+    "discovery": {
+     "wall": 13.49,
+     "cpu": 13.19,
+     "rss": 415456
+    },
+    "status": "complete",
+    "decompiled": false,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 15.38,
+      "cpu": 15.67,
+      "rss": 415464,
+      "status": "complete"
+     },
+     {
+      "wall": 13.49,
+      "cpu": 13.01,
+      "rss": 414008,
+      "status": "complete"
+     },
+     {
+      "wall": 13.2,
+      "cpu": 13.19,
+      "rss": 415456,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 644.13,
+   "result": {
+    "wall": 640.78,
+    "cpu": 641.07,
+    "rss": 2614064,
+    "runs": [
+     {
+      "wall": 640.78,
+      "cpu": 641.07,
+      "rss": 2614064
+     }
+    ],
+    "levels": {
+     "aa": {
+      "wall": 2.89,
+      "cpu": 2.95,
+      "rss": 178672,
+      "functions": 2353,
+      "status": "complete",
+      "command": "aa; aflj"
+     },
+     "aaa": {
+      "wall": 12.9,
+      "cpu": 13.01,
+      "rss": 415540,
+      "functions": 4304,
+      "command": "aaa; Ps PRJ; aflj"
+     }
+    },
+    "analysis_level": "aaa",
+    "persisted": true,
+    "budget_s": 900.0,
+    "fn_timeout_s": 60.0,
+    "functions": 4304,
+    "imports": 502,
+    "disk": 41745277,
+    "discovery": {
+     "wall": 12.9,
+     "cpu": 13.01,
+     "rss": 415540
+    },
+    "counts": {
+     "decompiled": 3797,
+     "failed": 5
+    },
+    "not_reached": 0,
+    "restarts": 5,
+    "fn_timeouts": 5,
+    "fn_timeout_addrs": [
+     "0x498dfa",
+     "0x498e14",
+     "0x54a610",
+     "0x5d5690",
+     "0x5d6630"
+    ],
+    "decompiled": 3797,
+    "sweep": {
+     "wall": 627.88,
+     "cpu": 628.06,
+     "rss": 2614064,
+     "processes": 6
+    },
+    "status": "complete",
+    "texts_seen": 3802,
+    "texts_with_pseudocode": 3797
+   }
+  }
+ },
+ "finished": 1795624127.6241603,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 697.8,
+ "unit_limit_s": 14400.0
+}

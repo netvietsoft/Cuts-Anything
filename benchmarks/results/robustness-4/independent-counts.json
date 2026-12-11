@@ -1,0 +1,2922 @@
+[
+ {
+  "id": 425,
+  "stratum": "linux-static",
+  "source": "symtab",
+  "floor": 20295,
+  "zword_candidates": 20296,
+  "ratio": 1.0
+ },
+ {
+  "id": 468,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 16197,
+  "zword_candidates": 16198,
+  "ratio": 1.0
+ },
+ {
+  "id": 467,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 7150,
+  "zword_candidates": 7151,
+  "ratio": 1.0
+ },
+ {
+  "id": 466,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 7075,
+  "zword_candidates": 7076,
+  "ratio": 1.0
+ },
+ {
+  "id": 465,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 5730,
+  "zword_candidates": 5731,
+  "ratio": 1.0
+ },
+ {
+  "id": 423,
+  "stratum": "linux-static",
+  "source": "symtab",
+  "floor": 6413,
+  "zword_candidates": 6414,
+  "ratio": 1.0
+ },
+ {
+  "id": 464,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 4015,
+  "zword_candidates": 4016,
+  "ratio": 1.0
+ },
+ {
+  "id": 463,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 4186,
+  "zword_candidates": 4187,
+  "ratio": 1.0
+ },
+ {
+  "id": 422,
+  "stratum": "linux-static",
+  "source": "symtab",
+  "floor": 3228,
+  "zword_candidates": 3229,
+  "ratio": 1.0
+ },
+ {
+  "id": 462,
+  "stratum": "linux-go",
+  "source": "symtab",
+  "floor": 2529,
+  "zword_candidates": 2530,
+  "ratio": 1.0
+ },
+ {
+  "id": 496,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 97,
+  "zword_candidates": 97,
+  "ratio": 1.0
+ },
+ {
+  "id": 653,
+  "stratum": "extra-elf-object",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 737,
+  "stratum": "extra-cross-object",
+  "source": "symtab",
+  "floor": 7,
+  "zword_candidates": 7,
+  "ratio": 1.0
+ },
+ {
+  "id": 765,
+  "stratum": "extra-hostile",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 3,
+  "ratio": 1.0
+ },
+ {
+  "id": 646,
+  "stratum": "extra-elf-object",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 642,
+  "stratum": "extra-elf-object",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 688,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 641,
+  "stratum": "extra-elf-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 2,
+  "ratio": 1.0
+ },
+ {
+  "id": 687,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 695,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 699,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 495,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 2,
+  "ratio": 1.0
+ },
+ {
+  "id": 503,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 2,
+  "ratio": 1.0
+ },
+ {
+  "id": 502,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 1,
+  "ratio": 1.0
+ },
+ {
+  "id": 494,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 2,
+  "ratio": 1.0
+ },
+ {
+  "id": 487,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 8632,
+  "zword_candidates": 8642,
+  "ratio": 1.001
+ },
+ {
+  "id": 136,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 918,
+  "zword_candidates": 919,
+  "ratio": 1.001
+ },
+ {
+  "id": 488,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 11829,
+  "zword_candidates": 11848,
+  "ratio": 1.002
+ },
+ {
+  "id": 135,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 466,
+  "zword_candidates": 467,
+  "ratio": 1.002
+ },
+ {
+  "id": 134,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 440,
+  "zword_candidates": 441,
+  "ratio": 1.002
+ },
+ {
+  "id": 132,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 505,
+  "zword_candidates": 506,
+  "ratio": 1.002
+ },
+ {
+  "id": 493,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 18144,
+  "zword_candidates": 18195,
+  "ratio": 1.003
+ },
+ {
+  "id": 473,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 4632,
+  "zword_candidates": 4644,
+  "ratio": 1.003
+ },
+ {
+  "id": 481,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 5464,
+  "zword_candidates": 5478,
+  "ratio": 1.003
+ },
+ {
+  "id": 133,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 336,
+  "zword_candidates": 337,
+  "ratio": 1.003
+ },
+ {
+  "id": 129,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 342,
+  "zword_candidates": 343,
+  "ratio": 1.003
+ },
+ {
+  "id": 128,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 253,
+  "zword_candidates": 254,
+  "ratio": 1.004
+ },
+ {
+  "id": 122,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 232,
+  "zword_candidates": 233,
+  "ratio": 1.004
+ },
+ {
+  "id": 477,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 43043,
+  "zword_candidates": 43260,
+  "ratio": 1.005
+ },
+ {
+  "id": 126,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 190,
+  "zword_candidates": 191,
+  "ratio": 1.005
+ },
+ {
+  "id": 125,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 189,
+  "zword_candidates": 190,
+  "ratio": 1.005
+ },
+ {
+  "id": 124,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 202,
+  "zword_candidates": 203,
+  "ratio": 1.005
+ },
+ {
+  "id": 485,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 4422,
+  "zword_candidates": 4448,
+  "ratio": 1.006
+ },
+ {
+  "id": 489,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 10105,
+  "zword_candidates": 10172,
+  "ratio": 1.007
+ },
+ {
+  "id": 475,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 8645,
+  "zword_candidates": 8705,
+  "ratio": 1.007
+ },
+ {
+  "id": 119,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 136,
+  "zword_candidates": 137,
+  "ratio": 1.007
+ },
+ {
+  "id": 118,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 140,
+  "zword_candidates": 141,
+  "ratio": 1.007
+ },
+ {
+  "id": 123,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 106,
+  "zword_candidates": 107,
+  "ratio": 1.009
+ },
+ {
+  "id": 120,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 108,
+  "zword_candidates": 109,
+  "ratio": 1.009
+ },
+ {
+  "id": 476,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 22684,
+  "zword_candidates": 22918,
+  "ratio": 1.01
+ },
+ {
+  "id": 117,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 78,
+  "zword_candidates": 79,
+  "ratio": 1.013
+ },
+ {
+  "id": 116,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 72,
+  "zword_candidates": 73,
+  "ratio": 1.014
+ },
+ {
+  "id": 114,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 64,
+  "zword_candidates": 65,
+  "ratio": 1.016
+ },
+ {
+  "id": 491,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 4787,
+  "zword_candidates": 4893,
+  "ratio": 1.022
+ },
+ {
+  "id": 139,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 1652,
+  "zword_candidates": 1697,
+  "ratio": 1.027
+ },
+ {
+  "id": 112,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 37,
+  "zword_candidates": 38,
+  "ratio": 1.027
+ },
+ {
+  "id": 115,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 36,
+  "zword_candidates": 37,
+  "ratio": 1.028
+ },
+ {
+  "id": 246,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 954,
+  "zword_candidates": 985,
+  "ratio": 1.032
+ },
+ {
+  "id": 31,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 330,
+  "zword_candidates": 346,
+  "ratio": 1.048
+ },
+ {
+  "id": 497,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 21,
+  "zword_candidates": 22,
+  "ratio": 1.048
+ },
+ {
+  "id": 140,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 8512,
+  "zword_candidates": 8947,
+  "ratio": 1.051
+ },
+ {
+  "id": 130,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 336,
+  "zword_candidates": 357,
+  "ratio": 1.062
+ },
+ {
+  "id": 271,
+  "stratum": "win-pf-wireshark",
+  "source": "pdata",
+  "floor": 119924,
+  "zword_candidates": 127821,
+  "ratio": 1.066
+ },
+ {
+  "id": 104,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 11155,
+  "zword_candidates": 12004,
+  "ratio": 1.076
+ },
+ {
+  "id": 70,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 281,
+  "zword_candidates": 303,
+  "ratio": 1.078
+ },
+ {
+  "id": 256,
+  "stratum": "win-pf-mullvad-vpn",
+  "source": "pdata",
+  "floor": 15815,
+  "zword_candidates": 17057,
+  "ratio": 1.079
+ },
+ {
+  "id": 138,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 1882,
+  "zword_candidates": 2045,
+  "ratio": 1.087
+ },
+ {
+  "id": 281,
+  "stratum": "win-pf-nvidia-corporation",
+  "source": "pdata",
+  "floor": 532342,
+  "zword_candidates": 581672,
+  "ratio": 1.093
+ },
+ {
+  "id": 235,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 234065,
+  "zword_candidates": 257521,
+  "ratio": 1.1
+ },
+ {
+  "id": 258,
+  "stratum": "win-pf-mullvad-vpn",
+  "source": "pdata",
+  "floor": 450003,
+  "zword_candidates": 497232,
+  "ratio": 1.105
+ },
+ {
+  "id": 474,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 7655,
+  "zword_candidates": 8457,
+  "ratio": 1.105
+ },
+ {
+  "id": 525,
+  "stratum": "linux-jdk-native",
+  "source": "symtab",
+  "floor": 833,
+  "zword_candidates": 921,
+  "ratio": 1.106
+ },
+ {
+  "id": 470,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 541,
+  "zword_candidates": 600,
+  "ratio": 1.109
+ },
+ {
+  "id": 137,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 931,
+  "zword_candidates": 1038,
+  "ratio": 1.115
+ },
+ {
+  "id": 232,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 4302,
+  "zword_candidates": 4847,
+  "ratio": 1.127
+ },
+ {
+  "id": 261,
+  "stratum": "win-pf-7-zip",
+  "source": "pdata",
+  "floor": 2500,
+  "zword_candidates": 2825,
+  "ratio": 1.13
+ },
+ {
+  "id": 106,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 26468,
+  "zword_candidates": 30200,
+  "ratio": 1.141
+ },
+ {
+  "id": 221,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 5173,
+  "zword_candidates": 5910,
+  "ratio": 1.142
+ },
+ {
+  "id": 222,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 6296,
+  "zword_candidates": 7202,
+  "ratio": 1.144
+ },
+ {
+  "id": 223,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 6359,
+  "zword_candidates": 7277,
+  "ratio": 1.144
+ },
+ {
+  "id": 265,
+  "stratum": "win-pf-winrar",
+  "source": "pdata",
+  "floor": 3721,
+  "zword_candidates": 4256,
+  "ratio": 1.144
+ },
+ {
+  "id": 277,
+  "stratum": "win-pf-google",
+  "source": "pdata",
+  "floor": 627072,
+  "zword_candidates": 718425,
+  "ratio": 1.146
+ },
+ {
+  "id": 478,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 93115,
+  "zword_candidates": 106726,
+  "ratio": 1.146
+ },
+ {
+  "id": 250,
+  "stratum": "win-pf-tailscale",
+  "source": "pdata",
+  "floor": 23107,
+  "zword_candidates": 26532,
+  "ratio": 1.148
+ },
+ {
+  "id": 249,
+  "stratum": "win-pf-tailscale",
+  "source": "pdata",
+  "floor": 14425,
+  "zword_candidates": 16668,
+  "ratio": 1.155
+ },
+ {
+  "id": 217,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 2853,
+  "zword_candidates": 3331,
+  "ratio": 1.168
+ },
+ {
+  "id": 216,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 2256,
+  "zword_candidates": 2640,
+  "ratio": 1.17
+ },
+ {
+  "id": 590,
+  "stratum": "hostile-synthetic",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 609,
+  "ratio": 1.171
+ },
+ {
+  "id": 492,
+  "stratum": "linux-peer-tools",
+  "source": "symtab",
+  "floor": 26957,
+  "zword_candidates": 31654,
+  "ratio": 1.174
+ },
+ {
+  "id": 244,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 351,
+  "zword_candidates": 412,
+  "ratio": 1.174
+ },
+ {
+  "id": 109,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 83260,
+  "zword_candidates": 98233,
+  "ratio": 1.18
+ },
+ {
+  "id": 33,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 1062,
+  "zword_candidates": 1253,
+  "ratio": 1.18
+ },
+ {
+  "id": 218,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 3633,
+  "zword_candidates": 4289,
+  "ratio": 1.181
+ },
+ {
+  "id": 471,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 65,
+  "zword_candidates": 77,
+  "ratio": 1.185
+ },
+ {
+  "id": 247,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 12103,
+  "zword_candidates": 14416,
+  "ratio": 1.191
+ },
+ {
+  "id": 224,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 13727,
+  "zword_candidates": 16511,
+  "ratio": 1.203
+ },
+ {
+  "id": 276,
+  "stratum": "win-pf-google",
+  "source": "pdata",
+  "floor": 14422,
+  "zword_candidates": 17350,
+  "ratio": 1.203
+ },
+ {
+  "id": 8,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 83,
+  "zword_candidates": 100,
+  "ratio": 1.205
+ },
+ {
+  "id": 108,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 61104,
+  "zword_candidates": 74045,
+  "ratio": 1.212
+ },
+ {
+  "id": 29,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 425,
+  "zword_candidates": 515,
+  "ratio": 1.212
+ },
+ {
+  "id": 69,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 389,
+  "zword_candidates": 472,
+  "ratio": 1.213
+ },
+ {
+  "id": 254,
+  "stratum": "win-pf-mullvad-vpn",
+  "source": "pdata",
+  "floor": 3869,
+  "zword_candidates": 4719,
+  "ratio": 1.22
+ },
+ {
+  "id": 9,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 82,
+  "zword_candidates": 100,
+  "ratio": 1.22
+ },
+ {
+  "id": 412,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 1101,
+  "zword_candidates": 1345,
+  "ratio": 1.222
+ },
+ {
+  "id": 243,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 256,
+  "zword_candidates": 313,
+  "ratio": 1.223
+ },
+ {
+  "id": 54,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 193,
+  "zword_candidates": 237,
+  "ratio": 1.228
+ },
+ {
+  "id": 245,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 653,
+  "zword_candidates": 804,
+  "ratio": 1.231
+ },
+ {
+  "id": 297,
+  "stratum": "win-pe-delayload",
+  "source": "pdata",
+  "floor": 849,
+  "zword_candidates": 1046,
+  "ratio": 1.232
+ },
+ {
+  "id": 127,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 237,
+  "zword_candidates": 292,
+  "ratio": 1.232
+ },
+ {
+  "id": 4,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 56,
+  "zword_candidates": 69,
+  "ratio": 1.232
+ },
+ {
+  "id": 225,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 17114,
+  "zword_candidates": 21146,
+  "ratio": 1.236
+ },
+ {
+  "id": 131,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 295,
+  "zword_candidates": 366,
+  "ratio": 1.241
+ },
+ {
+  "id": 273,
+  "stratum": "win-pf-google",
+  "source": "pdata",
+  "floor": 5440,
+  "zword_candidates": 6761,
+  "ratio": 1.243
+ },
+ {
+  "id": 93,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 4917,
+  "zword_candidates": 6122,
+  "ratio": 1.245
+ },
+ {
+  "id": 264,
+  "stratum": "win-pf-winrar",
+  "source": "pdata",
+  "floor": 986,
+  "zword_candidates": 1229,
+  "ratio": 1.246
+ },
+ {
+  "id": 39,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 2394,
+  "zword_candidates": 2992,
+  "ratio": 1.25
+ },
+ {
+  "id": 274,
+  "stratum": "win-pf-google",
+  "source": "pdata",
+  "floor": 6321,
+  "zword_candidates": 7899,
+  "ratio": 1.25
+ },
+ {
+  "id": 23,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 306,
+  "zword_candidates": 383,
+  "ratio": 1.252
+ },
+ {
+  "id": 231,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 2035,
+  "zword_candidates": 2558,
+  "ratio": 1.257
+ },
+ {
+  "id": 17,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 167,
+  "zword_candidates": 211,
+  "ratio": 1.263
+ },
+ {
+  "id": 406,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 520,
+  "zword_candidates": 659,
+  "ratio": 1.267
+ },
+ {
+  "id": 36,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 2255,
+  "zword_candidates": 2873,
+  "ratio": 1.274
+ },
+ {
+  "id": 20,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 256,
+  "zword_candidates": 327,
+  "ratio": 1.277
+ },
+ {
+  "id": 292,
+  "stratum": "win-pe-tls",
+  "source": "pdata",
+  "floor": 2300,
+  "zword_candidates": 2946,
+  "ratio": 1.281
+ },
+ {
+  "id": 87,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1554,
+  "zword_candidates": 1993,
+  "ratio": 1.282
+ },
+ {
+  "id": 220,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 5213,
+  "zword_candidates": 6691,
+  "ratio": 1.284
+ },
+ {
+  "id": 92,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1684,
+  "zword_candidates": 2169,
+  "ratio": 1.288
+ },
+ {
+  "id": 101,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 16796,
+  "zword_candidates": 21897,
+  "ratio": 1.304
+ },
+ {
+  "id": 262,
+  "stratum": "win-pf-7-zip",
+  "source": "pdata",
+  "floor": 6071,
+  "zword_candidates": 8020,
+  "ratio": 1.321
+ },
+ {
+  "id": 34,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 769,
+  "zword_candidates": 1021,
+  "ratio": 1.328
+ },
+ {
+  "id": 27,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 693,
+  "ratio": 1.333
+ },
+ {
+  "id": 588,
+  "stratum": "hostile-synthetic",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 693,
+  "ratio": 1.333
+ },
+ {
+  "id": 592,
+  "stratum": "hostile-synthetic",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 693,
+  "ratio": 1.333
+ },
+ {
+  "id": 594,
+  "stratum": "hostile-synthetic",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 693,
+  "ratio": 1.333
+ },
+ {
+  "id": 581,
+  "stratum": "hostile-synthetic",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 693,
+  "ratio": 1.333
+ },
+ {
+  "id": 260,
+  "stratum": "win-pf-7-zip",
+  "source": "pdata",
+  "floor": 18,
+  "zword_candidates": 24,
+  "ratio": 1.333
+ },
+ {
+  "id": 640,
+  "stratum": "extra-fixture",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 4,
+  "ratio": 1.333
+ },
+ {
+  "id": 759,
+  "stratum": "extra-hostile",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 4,
+  "ratio": 1.333
+ },
+ {
+  "id": 760,
+  "stratum": "extra-hostile",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 4,
+  "ratio": 1.333
+ },
+ {
+  "id": 761,
+  "stratum": "extra-hostile",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 4,
+  "ratio": 1.333
+ },
+ {
+  "id": 762,
+  "stratum": "extra-hostile",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 4,
+  "ratio": 1.333
+ },
+ {
+  "id": 766,
+  "stratum": "extra-hostile",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 4,
+  "ratio": 1.333
+ },
+ {
+  "id": 91,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 2325,
+  "zword_candidates": 3106,
+  "ratio": 1.336
+ },
+ {
+  "id": 88,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1616,
+  "zword_candidates": 2160,
+  "ratio": 1.337
+ },
+ {
+  "id": 589,
+  "stratum": "hostile-synthetic",
+  "source": "pdata",
+  "floor": 520,
+  "zword_candidates": 695,
+  "ratio": 1.337
+ },
+ {
+  "id": 411,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 4938,
+  "zword_candidates": 6608,
+  "ratio": 1.338
+ },
+ {
+  "id": 71,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 616,
+  "zword_candidates": 833,
+  "ratio": 1.352
+ },
+ {
+  "id": 290,
+  "stratum": "win-pe-tls",
+  "source": "pdata",
+  "floor": 2006,
+  "zword_candidates": 2716,
+  "ratio": 1.354
+ },
+ {
+  "id": 38,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 3739,
+  "zword_candidates": 5067,
+  "ratio": 1.355
+ },
+ {
+  "id": 13,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 248,
+  "zword_candidates": 336,
+  "ratio": 1.355
+ },
+ {
+  "id": 80,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 797,
+  "zword_candidates": 1082,
+  "ratio": 1.358
+ },
+ {
+  "id": 56,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 306,
+  "zword_candidates": 419,
+  "ratio": 1.369
+ },
+ {
+  "id": 76,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 910,
+  "zword_candidates": 1249,
+  "ratio": 1.373
+ },
+ {
+  "id": 61,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 350,
+  "zword_candidates": 481,
+  "ratio": 1.374
+ },
+ {
+  "id": 2,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 32,
+  "zword_candidates": 44,
+  "ratio": 1.375
+ },
+ {
+  "id": 24,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 389,
+  "zword_candidates": 537,
+  "ratio": 1.38
+ },
+ {
+  "id": 121,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 218,
+  "zword_candidates": 301,
+  "ratio": 1.381
+ },
+ {
+  "id": 16,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 176,
+  "zword_candidates": 244,
+  "ratio": 1.386
+ },
+ {
+  "id": 3,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 31,
+  "zword_candidates": 43,
+  "ratio": 1.387
+ },
+ {
+  "id": 78,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1192,
+  "zword_candidates": 1661,
+  "ratio": 1.393
+ },
+ {
+  "id": 257,
+  "stratum": "win-pf-mullvad-vpn",
+  "source": "pdata",
+  "floor": 12299,
+  "zword_candidates": 17172,
+  "ratio": 1.396
+ },
+ {
+  "id": 103,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 36382,
+  "zword_candidates": 50790,
+  "ratio": 1.396
+ },
+ {
+  "id": 22,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 462,
+  "zword_candidates": 645,
+  "ratio": 1.396
+ },
+ {
+  "id": 75,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1088,
+  "zword_candidates": 1521,
+  "ratio": 1.398
+ },
+ {
+  "id": 236,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 15,
+  "zword_candidates": 21,
+  "ratio": 1.4
+ },
+ {
+  "id": 251,
+  "stratum": "win-pf-tailscale",
+  "source": "pdata",
+  "floor": 23159,
+  "zword_candidates": 32458,
+  "ratio": 1.402
+ },
+ {
+  "id": 63,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 263,
+  "zword_candidates": 369,
+  "ratio": 1.403
+ },
+ {
+  "id": 241,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 146,
+  "zword_candidates": 205,
+  "ratio": 1.404
+ },
+ {
+  "id": 219,
+  "stratum": "win-pf-go",
+  "source": "pdata",
+  "floor": 3313,
+  "zword_candidates": 4655,
+  "ratio": 1.405
+ },
+ {
+  "id": 44,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 32,
+  "zword_candidates": 45,
+  "ratio": 1.406
+ },
+ {
+  "id": 84,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 455,
+  "zword_candidates": 640,
+  "ratio": 1.407
+ },
+ {
+  "id": 79,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 761,
+  "zword_candidates": 1080,
+  "ratio": 1.419
+ },
+ {
+  "id": 25,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 712,
+  "zword_candidates": 1012,
+  "ratio": 1.421
+ },
+ {
+  "id": 10,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 38,
+  "zword_candidates": 54,
+  "ratio": 1.421
+ },
+ {
+  "id": 446,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 26,
+  "zword_candidates": 37,
+  "ratio": 1.423
+ },
+ {
+  "id": 230,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 794,
+  "zword_candidates": 1133,
+  "ratio": 1.427
+ },
+ {
+  "id": 14,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 189,
+  "zword_candidates": 270,
+  "ratio": 1.429
+ },
+ {
+  "id": 111,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 21,
+  "zword_candidates": 30,
+  "ratio": 1.429
+ },
+ {
+  "id": 105,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 24131,
+  "zword_candidates": 34559,
+  "ratio": 1.432
+ },
+ {
+  "id": 5,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 37,
+  "zword_candidates": 53,
+  "ratio": 1.432
+ },
+ {
+  "id": 19,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 290,
+  "zword_candidates": 416,
+  "ratio": 1.434
+ },
+ {
+  "id": 35,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 2545,
+  "zword_candidates": 3666,
+  "ratio": 1.44
+ },
+ {
+  "id": 26,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 334,
+  "zword_candidates": 481,
+  "ratio": 1.44
+ },
+ {
+  "id": 74,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 517,
+  "zword_candidates": 749,
+  "ratio": 1.449
+ },
+ {
+  "id": 68,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 251,
+  "zword_candidates": 364,
+  "ratio": 1.45
+ },
+ {
+  "id": 18,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 246,
+  "zword_candidates": 357,
+  "ratio": 1.451
+ },
+ {
+  "id": 50,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 98,
+  "zword_candidates": 143,
+  "ratio": 1.459
+ },
+ {
+  "id": 59,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 276,
+  "zword_candidates": 403,
+  "ratio": 1.46
+ },
+ {
+  "id": 72,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 637,
+  "zword_candidates": 931,
+  "ratio": 1.462
+ },
+ {
+  "id": 289,
+  "stratum": "win-pe-tls",
+  "source": "pdata",
+  "floor": 572,
+  "zword_candidates": 836,
+  "ratio": 1.462
+ },
+ {
+  "id": 58,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 203,
+  "zword_candidates": 297,
+  "ratio": 1.463
+ },
+ {
+  "id": 239,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 115,
+  "zword_candidates": 169,
+  "ratio": 1.47
+ },
+ {
+  "id": 89,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 2523,
+  "zword_candidates": 3723,
+  "ratio": 1.476
+ },
+ {
+  "id": 96,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 4891,
+  "zword_candidates": 7228,
+  "ratio": 1.478
+ },
+ {
+  "id": 253,
+  "stratum": "win-pf-mullvad-vpn",
+  "source": "pdata",
+  "floor": 1156,
+  "zword_candidates": 1709,
+  "ratio": 1.478
+ },
+ {
+  "id": 240,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 127,
+  "zword_candidates": 189,
+  "ratio": 1.488
+ },
+ {
+  "id": 83,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1522,
+  "zword_candidates": 2270,
+  "ratio": 1.491
+ },
+ {
+  "id": 62,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 375,
+  "zword_candidates": 559,
+  "ratio": 1.491
+ },
+ {
+  "id": 66,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 236,
+  "zword_candidates": 353,
+  "ratio": 1.496
+ },
+ {
+  "id": 738,
+  "stratum": "extra-cross-object",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 9,
+  "ratio": 1.5
+ },
+ {
+  "id": 736,
+  "stratum": "extra-cross-object",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 9,
+  "ratio": 1.5
+ },
+ {
+  "id": 637,
+  "stratum": "extra-fixture",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 9,
+  "ratio": 1.5
+ },
+ {
+  "id": 632,
+  "stratum": "extra-fixture",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 9,
+  "ratio": 1.5
+ },
+ {
+  "id": 97,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 6926,
+  "zword_candidates": 10401,
+  "ratio": 1.502
+ },
+ {
+  "id": 107,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 48572,
+  "zword_candidates": 73238,
+  "ratio": 1.508
+ },
+ {
+  "id": 248,
+  "stratum": "win-pf-tailscale",
+  "source": "pdata",
+  "floor": 494,
+  "zword_candidates": 748,
+  "ratio": 1.514
+ },
+ {
+  "id": 49,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 157,
+  "zword_candidates": 238,
+  "ratio": 1.516
+ },
+ {
+  "id": 73,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 697,
+  "zword_candidates": 1061,
+  "ratio": 1.522
+ },
+ {
+  "id": 86,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1039,
+  "zword_candidates": 1586,
+  "ratio": 1.526
+ },
+ {
+  "id": 30,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 708,
+  "zword_candidates": 1082,
+  "ratio": 1.528
+ },
+ {
+  "id": 81,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 440,
+  "zword_candidates": 673,
+  "ratio": 1.53
+ },
+ {
+  "id": 7,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 75,
+  "zword_candidates": 115,
+  "ratio": 1.533
+ },
+ {
+  "id": 67,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 348,
+  "zword_candidates": 535,
+  "ratio": 1.537
+ },
+ {
+  "id": 11,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 120,
+  "zword_candidates": 185,
+  "ratio": 1.542
+ },
+ {
+  "id": 47,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 46,
+  "zword_candidates": 71,
+  "ratio": 1.543
+ },
+ {
+  "id": 102,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 28584,
+  "zword_candidates": 44256,
+  "ratio": 1.548
+ },
+ {
+  "id": 291,
+  "stratum": "win-pe-tls",
+  "source": "pdata",
+  "floor": 1916,
+  "zword_candidates": 2969,
+  "ratio": 1.55
+ },
+ {
+  "id": 28,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 269,
+  "zword_candidates": 417,
+  "ratio": 1.55
+ },
+ {
+  "id": 288,
+  "stratum": "win-pe-tls",
+  "source": "pdata",
+  "floor": 75,
+  "zword_candidates": 117,
+  "ratio": 1.56
+ },
+ {
+  "id": 370,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 25,
+  "zword_candidates": 39,
+  "ratio": 1.56
+ },
+ {
+  "id": 77,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 823,
+  "zword_candidates": 1285,
+  "ratio": 1.561
+ },
+ {
+  "id": 691,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 32,
+  "zword_candidates": 50,
+  "ratio": 1.562
+ },
+ {
+  "id": 94,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 4057,
+  "zword_candidates": 6355,
+  "ratio": 1.566
+ },
+ {
+  "id": 469,
+  "stratum": "linux-rust",
+  "source": "symtab",
+  "floor": 180,
+  "zword_candidates": 282,
+  "ratio": 1.567
+ },
+ {
+  "id": 15,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 243,
+  "zword_candidates": 382,
+  "ratio": 1.572
+ },
+ {
+  "id": 100,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 20350,
+  "zword_candidates": 32196,
+  "ratio": 1.582
+ },
+ {
+  "id": 372,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 35,
+  "zword_candidates": 56,
+  "ratio": 1.6
+ },
+ {
+  "id": 43,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 21,
+  "zword_candidates": 34,
+  "ratio": 1.619
+ },
+ {
+  "id": 293,
+  "stratum": "win-pe-tls",
+  "source": "pdata",
+  "floor": 86,
+  "zword_candidates": 140,
+  "ratio": 1.628
+ },
+ {
+  "id": 60,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 134,
+  "zword_candidates": 220,
+  "ratio": 1.642
+ },
+ {
+  "id": 48,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 40,
+  "zword_candidates": 66,
+  "ratio": 1.65
+ },
+ {
+  "id": 45,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 38,
+  "zword_candidates": 63,
+  "ratio": 1.658
+ },
+ {
+  "id": 296,
+  "stratum": "win-pe-delayload",
+  "source": "pdata",
+  "floor": 796,
+  "zword_candidates": 1325,
+  "ratio": 1.665
+ },
+ {
+  "id": 689,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 5,
+  "ratio": 1.667
+ },
+ {
+  "id": 645,
+  "stratum": "extra-elf-object",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 5,
+  "ratio": 1.667
+ },
+ {
+  "id": 37,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 3122,
+  "zword_candidates": 5239,
+  "ratio": 1.678
+ },
+ {
+  "id": 21,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 221,
+  "zword_candidates": 373,
+  "ratio": 1.688
+ },
+ {
+  "id": 227,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 78,
+  "zword_candidates": 132,
+  "ratio": 1.692
+ },
+ {
+  "id": 6,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 23,
+  "zword_candidates": 39,
+  "ratio": 1.696
+ },
+ {
+  "id": 266,
+  "stratum": "win-pf-wireshark",
+  "source": "pdata",
+  "floor": 33,
+  "zword_candidates": 56,
+  "ratio": 1.697
+ },
+ {
+  "id": 113,
+  "stratum": "win-drivers-sys",
+  "source": "pdata",
+  "floor": 53,
+  "zword_candidates": 90,
+  "ratio": 1.698
+ },
+ {
+  "id": 90,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1888,
+  "zword_candidates": 3238,
+  "ratio": 1.715
+ },
+ {
+  "id": 299,
+  "stratum": "win-pe-delayload",
+  "source": "pdata",
+  "floor": 25,
+  "zword_candidates": 43,
+  "ratio": 1.72
+ },
+ {
+  "id": 0,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 11,
+  "zword_candidates": 19,
+  "ratio": 1.727
+ },
+ {
+  "id": 356,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 26293,
+  "zword_candidates": 45883,
+  "ratio": 1.745
+ },
+ {
+  "id": 65,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 407,
+  "zword_candidates": 715,
+  "ratio": 1.757
+ },
+ {
+  "id": 57,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 68,
+  "zword_candidates": 121,
+  "ratio": 1.779
+ },
+ {
+  "id": 226,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 30,
+  "zword_candidates": 55,
+  "ratio": 1.833
+ },
+ {
+  "id": 85,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1397,
+  "zword_candidates": 2590,
+  "ratio": 1.854
+ },
+ {
+  "id": 298,
+  "stratum": "win-pe-delayload",
+  "source": "pdata",
+  "floor": 2419,
+  "zword_candidates": 4505,
+  "ratio": 1.862
+ },
+ {
+  "id": 32,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 923,
+  "zword_candidates": 1724,
+  "ratio": 1.868
+ },
+ {
+  "id": 1,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 8,
+  "zword_candidates": 15,
+  "ratio": 1.875
+ },
+ {
+  "id": 228,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 76,
+  "zword_candidates": 143,
+  "ratio": 1.882
+ },
+ {
+  "id": 53,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 150,
+  "zword_candidates": 284,
+  "ratio": 1.893
+ },
+ {
+  "id": 229,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 240,
+  "zword_candidates": 469,
+  "ratio": 1.954
+ },
+ {
+  "id": 294,
+  "stratum": "win-pe-delayload",
+  "source": "pdata",
+  "floor": 24,
+  "zword_candidates": 47,
+  "ratio": 1.958
+ },
+ {
+  "id": 275,
+  "stratum": "win-pf-google",
+  "source": "pdata",
+  "floor": 6669,
+  "zword_candidates": 13120,
+  "ratio": 1.967
+ },
+ {
+  "id": 255,
+  "stratum": "win-pf-mullvad-vpn",
+  "source": "pdata",
+  "floor": 6662,
+  "zword_candidates": 13109,
+  "ratio": 1.968
+ },
+ {
+  "id": 461,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 8,
+  "ratio": 2.0
+ },
+ {
+  "id": 295,
+  "stratum": "win-pe-delayload",
+  "source": "pdata",
+  "floor": 309,
+  "zword_candidates": 618,
+  "ratio": 2.0
+ },
+ {
+  "id": 453,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 8,
+  "ratio": 2.0
+ },
+ {
+  "id": 272,
+  "stratum": "win-pf-google",
+  "source": "pdata",
+  "floor": 2,
+  "zword_candidates": 4,
+  "ratio": 2.0
+ },
+ {
+  "id": 700,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 6,
+  "ratio": 2.0
+ },
+ {
+  "id": 697,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 7,
+  "zword_candidates": 14,
+  "ratio": 2.0
+ },
+ {
+  "id": 698,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 2,
+  "ratio": 2.0
+ },
+ {
+  "id": 684,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 2,
+  "ratio": 2.0
+ },
+ {
+  "id": 685,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 2,
+  "ratio": 2.0
+ },
+ {
+  "id": 683,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 2,
+  "ratio": 2.0
+ },
+ {
+  "id": 268,
+  "stratum": "win-pf-wireshark",
+  "source": "pdata",
+  "floor": 327,
+  "zword_candidates": 677,
+  "ratio": 2.07
+ },
+ {
+  "id": 98,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 1529,
+  "zword_candidates": 3274,
+  "ratio": 2.141
+ },
+ {
+  "id": 270,
+  "stratum": "win-pf-wireshark",
+  "source": "pdata",
+  "floor": 1621,
+  "zword_candidates": 3555,
+  "ratio": 2.193
+ },
+ {
+  "id": 238,
+  "stratum": "win-pf-git",
+  "source": "pdata",
+  "floor": 49,
+  "zword_candidates": 108,
+  "ratio": 2.204
+ },
+ {
+  "id": 267,
+  "stratum": "win-pf-wireshark",
+  "source": "pdata",
+  "floor": 79,
+  "zword_candidates": 179,
+  "ratio": 2.266
+ },
+ {
+  "id": 12,
+  "stratum": "win-system32-exe",
+  "source": "pdata",
+  "floor": 131,
+  "zword_candidates": 297,
+  "ratio": 2.267
+ },
+ {
+  "id": 397,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 92,
+  "zword_candidates": 212,
+  "ratio": 2.304
+ },
+ {
+  "id": 458,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 140,
+  "zword_candidates": 325,
+  "ratio": 2.321
+ },
+ {
+  "id": 403,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 258,
+  "zword_candidates": 610,
+  "ratio": 2.364
+ },
+ {
+  "id": 234,
+  "stratum": "win-pf-mozilla-firefox",
+  "source": "pdata",
+  "floor": 2574,
+  "zword_candidates": 6307,
+  "ratio": 2.45
+ },
+ {
+  "id": 686,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 5,
+  "ratio": 2.5
+ },
+ {
+  "id": 505,
+  "stratum": "aarch64-elf-bench",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 5,
+  "ratio": 2.5
+ },
+ {
+  "id": 269,
+  "stratum": "win-pf-wireshark",
+  "source": "pdata",
+  "floor": 87,
+  "zword_candidates": 221,
+  "ratio": 2.54
+ },
+ {
+  "id": 394,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 90,
+  "zword_candidates": 230,
+  "ratio": 2.556
+ },
+ {
+  "id": 110,
+  "stratum": "win-system32-largest-dll",
+  "source": "pdata",
+  "floor": 7575,
+  "zword_candidates": 19929,
+  "ratio": 2.631
+ },
+ {
+  "id": 692,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 8,
+  "ratio": 2.667
+ },
+ {
+  "id": 454,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 10,
+  "zword_candidates": 29,
+  "ratio": 2.9
+ },
+ {
+  "id": 694,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 90,
+  "zword_candidates": 262,
+  "ratio": 2.911
+ },
+ {
+  "id": 696,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 3,
+  "ratio": 3.0
+ },
+ {
+  "id": 413,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 41720,
+  "zword_candidates": 127038,
+  "ratio": 3.045
+ },
+ {
+  "id": 404,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 263,
+  "zword_candidates": 832,
+  "ratio": 3.163
+ },
+ {
+  "id": 456,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 48,
+  "zword_candidates": 155,
+  "ratio": 3.229
+ },
+ {
+  "id": 433,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 13,
+  "ratio": 3.25
+ },
+ {
+  "id": 389,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 23,
+  "zword_candidates": 75,
+  "ratio": 3.261
+ },
+ {
+  "id": 405,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 237,
+  "zword_candidates": 773,
+  "ratio": 3.262
+ },
+ {
+  "id": 95,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 3084,
+  "zword_candidates": 10273,
+  "ratio": 3.331
+ },
+ {
+  "id": 523,
+  "stratum": "linux-jdk-native",
+  "source": "symtab",
+  "floor": 16,
+  "zword_candidates": 54,
+  "ratio": 3.375
+ },
+ {
+  "id": 398,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 114,
+  "zword_candidates": 387,
+  "ratio": 3.395
+ },
+ {
+  "id": 82,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 697,
+  "zword_candidates": 2381,
+  "ratio": 3.416
+ },
+ {
+  "id": 701,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 10,
+  "zword_candidates": 37,
+  "ratio": 3.7
+ },
+ {
+  "id": 459,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 104,
+  "zword_candidates": 386,
+  "ratio": 3.712
+ },
+ {
+  "id": 408,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 167,
+  "zword_candidates": 662,
+  "ratio": 3.964
+ },
+ {
+  "id": 435,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 16,
+  "ratio": 4.0
+ },
+ {
+  "id": 434,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 16,
+  "ratio": 4.0
+ },
+ {
+  "id": 703,
+  "stratum": "extra-ar-member",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 4,
+  "ratio": 4.0
+ },
+ {
+  "id": 447,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 17,
+  "ratio": 4.25
+ },
+ {
+  "id": 443,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 17,
+  "ratio": 4.25
+ },
+ {
+  "id": 409,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 275,
+  "zword_candidates": 1189,
+  "ratio": 4.324
+ },
+ {
+  "id": 442,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 8,
+  "zword_candidates": 37,
+  "ratio": 4.625
+ },
+ {
+  "id": 280,
+  "stratum": "win-pf-nvidia-corporation",
+  "source": "pdata",
+  "floor": 6439,
+  "zword_candidates": 30650,
+  "ratio": 4.76
+ },
+ {
+  "id": 400,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 73,
+  "zword_candidates": 357,
+  "ratio": 4.89
+ },
+ {
+  "id": 460,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 26,
+  "zword_candidates": 130,
+  "ratio": 5.0
+ },
+ {
+  "id": 369,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 10,
+  "ratio": 5.0
+ },
+ {
+  "id": 436,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 20,
+  "ratio": 5.0
+ },
+ {
+  "id": 524,
+  "stratum": "linux-jdk-native",
+  "source": "symtab",
+  "floor": 25,
+  "zword_candidates": 127,
+  "ratio": 5.08
+ },
+ {
+  "id": 46,
+  "stratum": "win-system32-dll",
+  "source": "pdata",
+  "floor": 18,
+  "zword_candidates": 96,
+  "ratio": 5.333
+ },
+ {
+  "id": 440,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 22,
+  "ratio": 5.5
+ },
+ {
+  "id": 438,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 23,
+  "ratio": 5.75
+ },
+ {
+  "id": 437,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 23,
+  "ratio": 5.75
+ },
+ {
+  "id": 439,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 28,
+  "ratio": 7.0
+ },
+ {
+  "id": 324,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 16,
+  "zword_candidates": 125,
+  "ratio": 7.812
+ },
+ {
+  "id": 445,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 33,
+  "ratio": 8.25
+ },
+ {
+  "id": 387,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 8,
+  "zword_candidates": 66,
+  "ratio": 8.25
+ },
+ {
+  "id": 396,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 17,
+  "ratio": 8.5
+ },
+ {
+  "id": 441,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 34,
+  "ratio": 8.5
+ },
+ {
+  "id": 392,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 10,
+  "zword_candidates": 90,
+  "ratio": 9.0
+ },
+ {
+  "id": 388,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 375,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 376,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 377,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 378,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 379,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 380,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 381,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 382,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 383,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 384,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 385,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 386,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 19,
+  "ratio": 9.5
+ },
+ {
+  "id": 452,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 12,
+  "zword_candidates": 116,
+  "ratio": 9.667
+ },
+ {
+  "id": 399,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 20,
+  "ratio": 10.0
+ },
+ {
+  "id": 391,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 20,
+  "ratio": 10.0
+ },
+ {
+  "id": 407,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 108,
+  "zword_candidates": 1129,
+  "ratio": 10.454
+ },
+ {
+  "id": 444,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 50,
+  "ratio": 12.5
+ },
+ {
+  "id": 450,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 61,
+  "ratio": 15.25
+ },
+ {
+  "id": 371,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 3,
+  "zword_candidates": 47,
+  "ratio": 15.667
+ },
+ {
+  "id": 373,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 16,
+  "ratio": 16.0
+ },
+ {
+  "id": 393,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 13,
+  "zword_candidates": 211,
+  "ratio": 16.231
+ },
+ {
+  "id": 449,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 71,
+  "ratio": 17.75
+ },
+ {
+  "id": 448,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 73,
+  "ratio": 18.25
+ },
+ {
+  "id": 395,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 15,
+  "zword_candidates": 315,
+  "ratio": 21.0
+ },
+ {
+  "id": 455,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 107,
+  "ratio": 26.75
+ },
+ {
+  "id": 451,
+  "stratum": "linux-kernel-module",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 108,
+  "ratio": 27.0
+ },
+ {
+  "id": 390,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 4,
+  "zword_candidates": 115,
+  "ratio": 28.75
+ },
+ {
+  "id": 374,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 33,
+  "ratio": 33.0
+ },
+ {
+  "id": 410,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 25,
+  "zword_candidates": 991,
+  "ratio": 39.64
+ },
+ {
+  "id": 344,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 358,
+  "ratio": 59.667
+ },
+ {
+  "id": 402,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 10,
+  "zword_candidates": 696,
+  "ratio": 69.6
+ },
+ {
+  "id": 428,
+  "stratum": "linux-non-pie",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 1420,
+  "ratio": 236.667
+ },
+ {
+  "id": 351,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 1500,
+  "ratio": 250.0
+ },
+ {
+  "id": 429,
+  "stratum": "linux-non-pie",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 1910,
+  "ratio": 318.333
+ },
+ {
+  "id": 430,
+  "stratum": "linux-non-pie",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 1974,
+  "ratio": 329.0
+ },
+ {
+  "id": 354,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 1974,
+  "ratio": 329.0
+ },
+ {
+  "id": 367,
+  "stratum": "linux-usr-sbin",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 685,
+  "ratio": 342.5
+ },
+ {
+  "id": 353,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 6,
+  "zword_candidates": 2125,
+  "ratio": 354.167
+ },
+ {
+  "id": 401,
+  "stratum": "linux-shared-object",
+  "source": "symtab",
+  "floor": 1,
+  "zword_candidates": 481,
+  "ratio": 481.0
+ },
+ {
+  "id": 355,
+  "stratum": "linux-usr-bin",
+  "source": "symtab",
+  "floor": 2,
+  "zword_candidates": 2963,
+  "ratio": 1481.5
+ }
+]

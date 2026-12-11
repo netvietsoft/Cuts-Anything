@@ -1,0 +1,319 @@
+{
+ "binary": "pe-x64-ntdll.dll",
+ "config": "default",
+ "heap": "4G",
+ "launched_epoch_ms": 1795618028347.2073,
+ "run": {
+  "argv": [
+   "/ghidra/jdk/jdk-25.0.5.1+2/bin/java",
+   "-Djava.system.class.loader=ghidra.GhidraClassLoader",
+   "-Dfile.encoding=UTF8",
+   "-Duser.country=US",
+   "-Duser.language=en",
+   "-Duser.variant=",
+   "-Dsun.java2d.opengl=false",
+   "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.3",
+   "-Dcpu.core.limit=",
+   "-Dcpu.core.override=",
+   "-Dfont.size.override=",
+   "-Dpython.console.encoding=UTF-8",
+   "-Xshare:off",
+   "-XX:+UseCompactObjectHeaders",
+   "-Djavax.xml.accessExternalDTD=",
+   "-Djavax.xml.accessExternalSchema=",
+   "-Djavax.xml.accessExternalStylesheet=",
+   "--enable-native-access=ALL-UNNAMED",
+   "--sun-misc-unsafe-memory-access=allow",
+   "-Dsun.java2d.pmoffscreen=false",
+   "-Dsun.java2d.xrender=true",
+   "-Dsun.java2d.uiScale=1",
+   "-Dawt.useSystemAAFontSettings=on",
+   "-Xmx4G",
+   "-XX:ParallelGCThreads=2",
+   "-XX:CICompilerCount=2",
+   "-Djava.awt.headless=true",
+   "-Duser.home=/out/home",
+   "-Djava.io.tmpdir=/out/tmp",
+   "-cp",
+   "/ghidra/ghidra_12.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar",
+   "ghidra.Ghidra",
+   "ghidra.app.util.headless.AnalyzeHeadless",
+   "/out/projects/pe-x64-ntdll.dll",
+   "pe-x64-ntdll.dll",
+   "-import",
+   "/corpus/pe-x64-ntdll.dll",
+   "-scriptPath",
+   "/scripts",
+   "-postScript",
+   "ZwBench.java",
+   "all",
+   "/out/results/pe-x64-ntdll.dll.all.json",
+   "/out/results/pe-x64-ntdll.dll.texts.jsonl.gz",
+   "0x180060fbc",
+   "RtlValidateProcessHeaps",
+   "RtlGetAssemblyStorageRoot",
+   "0x180060fc0"
+  ],
+  "wall_s": 145.29518562900194,
+  "outer_wall_s": 145.35952375300258,
+  "cpu_s": 139.538995,
+  "gnu_time": {
+   "wall_s": 140.43,
+   "cpu_s": 139.51999999999998
+  },
+  "peak_rss_kib_gnu_time": 776356,
+  "peak_rss_kib_tree_sampled": 896876,
+  "peak_rss_kib": 896876,
+  "exit_code": 0,
+  "timed_out": false
+ },
+ "summary": {
+  "functions": 4656,
+  "thunks": 111,
+  "external_functions": 0,
+  "decompiled": 4656,
+  "timeouts": 0,
+  "failures": 0,
+  "statuses": {
+   "ok": 4656
+  },
+  "failure_examples": [],
+  "pseudocode_lines": 296985,
+  "decompile_timeout_s": 30,
+  "decompile_seconds": 50.129445734,
+  "script_seconds": 50.704709457,
+  "jvm_uptime_s": 145.021,
+  "instructions": 366698,
+  "language": "x86:LE:64:default",
+  "compiler": "windows",
+  "max_heap_bytes": 4151836672,
+  "decompile_all_start": {
+   "epoch_ms": 1795618120391,
+   "jvm_cpu_s": 78.84,
+   "children_cpu_s": 0.0,
+   "jvm_hwm_kib": 772660,
+   "jvm_rss_kib": 772660,
+   "children_rss_kib": 6228
+  },
+  "decompile_all_end": {
+   "epoch_ms": 1795618168545,
+   "jvm_cpu_s": 92.15,
+   "children_cpu_s": 35.36,
+   "jvm_hwm_kib": 775872,
+   "jvm_rss_kib": 775876,
+   "children_rss_kib": 87476
+  },
+  "cold_answers": {
+   "analysis_done": {
+    "epoch_ms": 1795618119841,
+    "jvm_cpu_s": 78.45,
+    "children_cpu_s": 0.0,
+    "jvm_hwm_kib": 772248,
+    "jvm_rss_kib": 772248,
+    "children_rss_kib": 0
+   },
+   "decompile": {
+    "reply": {
+     "task": "decompile",
+     "argument": "0x180060fbc",
+     "result": {
+      "status": "ok",
+      "created": false,
+      "name": "FUN_180060fbc",
+      "instructions": 42,
+      "body_bytes": 189,
+      "decompile_ms": 18.143731,
+      "c": "[redacted: third-party code listing, 50 lines, 1242 bytes, sha256 9126f6d6c86c0e377fe94ee617605b1ebfcd6900b18013d1d1eb5090d94c49ea; original in the private archive]"
+     },
+     "seconds": 0.263025035
+    },
+    "done": {
+     "epoch_ms": 1795618120107,
+     "jvm_cpu_s": 78.6,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 772532,
+     "jvm_rss_kib": 772532,
+     "children_rss_kib": 6840
+    }
+   },
+   "find_function_by_name": {
+    "reply": {
+     "task": "find_function_by_name",
+     "argument": "RtlValidateProcessHeaps",
+     "functions": [
+      {
+       "address": "0x180144670",
+       "name": "RtlValidateProcessHeaps",
+       "qualified": "RtlValidateProcessHeaps",
+       "thunk": false,
+       "body_bytes": 31,
+       "instructions": 9,
+       "source": "IMPORTED"
+      }
+     ],
+     "seconds": 0.000416719
+    },
+    "done": {
+     "epoch_ms": 1795618120108,
+     "jvm_cpu_s": 78.6,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 772536,
+     "jvm_rss_kib": 772536,
+     "children_rss_kib": 6840
+    }
+   },
+   "find_by_string": {
+    "reply": {
+     "task": "find_by_string",
+     "argument": "RtlGetAssemblyStorageRoot",
+     "strings": [
+      {
+       "address": "0x18017f190",
+       "text": "SXS: RtlGetAssemblyStorageRoot() unable to get activation context data, storage map and assembly roster header.  Status = 0x%08lx\n",
+       "functions": [
+        "0x1800b18c8"
+       ]
+      },
+      {
+       "address": "0x180180198",
+       "text": "RtlGetAssemblyStorageRoot",
+       "functions": [
+        "0x1800b18c8"
+       ]
+      },
+      {
+       "address": "0x180192ea0",
+       "text": "SXS: RtlGetAssemblyStorageRoot() unable to resolve storage map entry.  Status = 0x%08lx\n",
+       "functions": [
+        "0x1800b18c8"
+       ]
+      }
+     ],
+     "seconds": 0.046732148
+    },
+    "done": {
+     "epoch_ms": 1795618120156,
+     "jvm_cpu_s": 78.65,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 772576,
+     "jvm_rss_kib": 772576,
+     "children_rss_kib": 6840
+    }
+   },
+   "find_by_address": {
+    "reply": {
+     "task": "find_by_address",
+     "argument": "0x180060fc0",
+     "function": {
+      "address": "0x180060fbc",
+      "name": "FUN_180060fbc",
+      "qualified": "FUN_180060fbc",
+      "thunk": false,
+      "body_bytes": 189,
+      "instructions": 42,
+      "source": "DEFAULT"
+     },
+     "seconds": 0.000186275
+    },
+    "done": {
+     "epoch_ms": 1795618120161,
+     "jvm_cpu_s": 78.65,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 772576,
+     "jvm_rss_kib": 772576,
+     "children_rss_kib": 6840
+    }
+   },
+   "xrefs_to": {
+    "reply": {
+     "task": "xrefs_to",
+     "argument": "0x180060fbc",
+     "references": [
+      {
+       "source": "0x18005fb6f",
+       "type": "UNCONDITIONAL_CALL",
+       "function": "0x18005f570"
+      }
+     ],
+     "seconds": 0.000225359
+    },
+    "done": {
+     "epoch_ms": 1795618120162,
+     "jvm_cpu_s": 78.65,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 772576,
+     "jvm_rss_kib": 772576,
+     "children_rss_kib": 6840
+    }
+   },
+   "callers": {
+    "reply": {
+     "task": "callers",
+     "argument": "0x180060fbc",
+     "callers": [
+      {
+       "address": "0x18005f570",
+       "name": "FUN_18005f570"
+      }
+     ],
+     "function_found": true,
+     "seconds": 0.00012637
+    },
+    "done": {
+     "epoch_ms": 1795618120162,
+     "jvm_cpu_s": 78.65,
+     "children_cpu_s": 0.0,
+     "jvm_hwm_kib": 772580,
+     "jvm_rss_kib": 772580,
+     "children_rss_kib": 6840
+    }
+   }
+  }
+ },
+ "analysis": {
+  "analyzers_s": {
+   "ASCII Strings": 0.814,
+   "Apply Data Archives": 1.186,
+   "Call Convention ID": 0.356,
+   "Call-Fixup Installer": 0.083,
+   "Create Address Tables": 0.672,
+   "Create Address Tables - One Time": 0.093,
+   "Create Function": 0.117,
+   "DWARF": 0.011,
+   "Data Reference": 1.041,
+   "Decompiler Switch Analysis": 18.855,
+   "Demangler Microsoft": 0.631,
+   "Disassemble": 0.041,
+   "Disassemble Entry Points": 14.772,
+   "Embedded Media": 0.067,
+   "External Entry References": 0.028,
+   "Function ID": 2.694,
+   "Function Start Search": 0.118,
+   "Non-Returning Functions - Discovered": 5.023,
+   "Non-Returning Functions - Known": 0.025,
+   "PDB Universal": 0.031,
+   "Reference": 0.755,
+   "Scalar Operand References": 2.666,
+   "Shared Return Calls": 1.129,
+   "Source Language Support": 0.016,
+   "Stack": 13.23,
+   "Subroutine References": 0.494,
+   "Variadic Function Signature Override": 2.473,
+   "Windows x86 PE Exception Handling": 0.027,
+   "Windows x86 PE RTTI Analyzer": 0.018,
+   "Windows x86 Thread Environment Block (TEB) Analyzer": 0.033,
+   "WindowsResourceReference": 0.402,
+   "x86 Constant Reference Analyzer": 12.386
+  },
+  "total_analysis_s": 80.0
+ },
+ "options_log": [],
+ "errors_log": [
+  "ERROR No readable OS CA certificate bundle found among known Linux/BSD locations."
+ ],
+ "project_bytes": 33555471,
+ "texts_bytes": 1505496,
+ "load_average_1m": 9.85595703125,
+ "retained_bytes": 35060967,
+ "status": "complete"
+}

@@ -1,0 +1,43 @@
+// WARNING: Variable defined which should be unmapped: var_38h
+// WARNING: [rz-ghidra] Detected overlap for variable var_38h
+
+bool fcn.0002d810(int64_t arg1)
+{
+    int64_t iVar1;
+    int64_t var_48h;
+    int64_t var_38h;
+    
+    if (_data.0006b920 == 0) {
+        return true;
+    }
+    do {
+        if (**(char **)(_data.0006b920 + 0x10) == '\0') {
+            fcn.00026760((uint64_t)*(uint32_t *)(_data.0006b920 + 0x28));
+            _data.0006b920 = 0;
+            _data.0006b918 = 0;
+            return true;
+        }
+        iVar1 = fcn.00023a40(arg1, 0);
+        if (data.0006b9e0 == (code)0x0) {
+joined_r0x0002d8ea:
+            if (iVar1 != 0) {
+                if (((*(char *)(arg1 + *(int64_t *)(iVar1 + 0x18)) != '/') || (_data.0006b8c8 == 0)) ||
+                   (*(int64_t *)(iVar1 + 0x30) == 0)) {
+                    *(int64_t *)(iVar1 + 0x30) = *(int64_t *)(iVar1 + 0x30) + 1;
+                }
+                fcn.00026760((uint64_t)*(uint32_t *)(iVar1 + 0x28));
+                if (_data.0006ba38 == 0) {
+                    return *(int64_t *)(iVar1 + 0x30) != 0;
+                }
+                return *(int64_t *)(iVar1 + 0x30) == _data.0006ba38;
+            }
+        } else if (_data.0006b920 == iVar1) {
+            data.0006b9e0 = (code)0x0;
+            goto joined_r0x0002d8ea;
+        }
+        if (((data.0006b9e1 == (code)0x0) || (*(int64_t *)(_data.0006b920 + 0x30) == 0)) ||
+           (fcn.0002d630(), *(int64_t *)(_data.0006b920 + 0x30) != 0)) {
+            return false;
+        }
+    } while( true );
+}

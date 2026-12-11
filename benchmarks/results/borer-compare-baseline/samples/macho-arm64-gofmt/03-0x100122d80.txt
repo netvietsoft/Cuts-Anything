@@ -1,0 +1,334 @@
+binary: macho-arm64-gofmt
+function: 0x100122d80
+borer listing: {'address': '0x100122d80', 'size': 260, 'blocks': 14, 'instrs': 65, 'callers': 1, 'callees': 5, 'src': 'sym', 'name': 'main.parseExpr'}
+zword: status=partial instructions=65 lines=269
+
+============================== zword ==============================
+function sub_100122d80() {
+    d0 = live_in(Register { root: "sp" });
+    d1 = live_in(Register { root: "x0" });
+    d2 = live_in(Register { root: "x1" });
+    d3 = live_in(Register { root: "x16" });
+    d4 = live_in(Register { root: "x17" });
+    d5 = live_in(Register { root: "x2" });
+    d6 = live_in(Register { root: "x27" });
+    d7 = live_in(Register { root: "x28" });
+    d8 = live_in(Register { root: "x29" });
+    d9 = live_in(Register { root: "x3" });
+    d10 = live_in(Register { root: "x30" });
+    d11 = live_in(Register { root: "x4" });
+    d12 = live_in(Register { root: "x5" });
+    d13 = live_in(Register { root: "x6" });
+    d14 = live_in(Register { root: "x7" });
+    d15 = live_in(Nzcv);
+    d16 = live_in(Memory);
+    goto L_100122d80;
+L_100122d80:
+    d17 = d0;
+    d18 = d1;
+    d19 = d2;
+    d20 = d3;
+    d21 = d4;
+    d22 = d5;
+    d23 = d6;
+    d24 = d7;
+    d25 = d8;
+    d26 = d9;
+    d27 = d10;
+    d28 = d11;
+    d29 = d12;
+    d30 = d13;
+    d31 = d14;
+    d32 = d15;
+    d33 = d16;
+    while (true) {
+        d34 = load64(d33, wrap64(d24 + 16));
+        d35 = u64(d17 - u64(0x20));
+        d36 = aarch64_sub_nzcv(64, Subtract, d35, d34);
+        if (!(aarch64_condition(9, d36))) break;
+        d37 = store_pair64(d33, wrap64(d17 + 8), d18, d19);
+        d38 = store_pair64(d37, wrap64(d17 + 24), d22, d26);
+        d39 = u64(u64(0x0) | d27);
+        call(0x10007bff0); /* Go calling convention unresolved */
+        d40 = unknown_value();
+        d41 = unknown_value();
+        d42 = unknown_value();
+        d43 = unknown_value();
+        d44 = unknown_value();
+        d45 = unknown_value();
+        d46 = unknown_value();
+        d47 = unknown_value();
+        d48 = unknown_value();
+        d49 = unknown_value();
+        d50 = unknown_value();
+        d51 = unknown_value();
+        d52 = unknown_value();
+        d53 = unknown_value();
+        d54 = unknown_value();
+        d55 = unknown_value();
+        d56 = unknown_value();
+        d57 = load64(d56, wrap64(d40 + 8));
+        d58 = load64(d56, wrap64(d40 + 16));
+        d59 = load64(d56, wrap64(d40 + 24));
+        d60 = load64(d56, wrap64(d40 + 32));
+        /* continue to 0x100122d80 */
+        d17 = d40;
+        d18 = d57;
+        d19 = d58;
+        d20 = d43;
+        d21 = d44;
+        d22 = d59;
+        d23 = d46;
+        d24 = d47;
+        d25 = d48;
+        d26 = d60;
+        d27 = d50;
+        d28 = d51;
+        d29 = d52;
+        d30 = d53;
+        d31 = d54;
+        d32 = d55;
+        d33 = d56;
+    }
+    goto L_100122d90;
+L_100122d90:
+    d61 = store64(d33, wrap64(d17 + -160), d27);
+    d62 = u64(wrap64(d17 + -160));
+    d63 = store64(d61, wrap64(d62 + -8), d25);
+    d64 = u64(d62 - u64(0x8));
+    d65 = store64(d63, wrap64(d62 + 168), d18);
+    d66 = store64(d65, wrap64(d62 + 176), d19);
+    d67 = store64(d66, wrap64(d62 + 184), d22);
+    d68 = store64(d67, wrap64(d62 + 192), d26);
+    call(0x1000d08b0); /* inferred go_internal_arm64 ABI */ d69 = u64(0x100122db0); /* x30 link */
+    d70 = unknown_value();
+    d71 = unknown_value();
+    d72 = unknown_value();
+    d73 = unknown_value();
+    d74 = unknown_value();
+    d75 = unknown_value();
+    d76 = unknown_value();
+    d77 = unknown_value();
+    d78 = unknown_value();
+    d79 = unknown_value();
+    d80 = unknown_value();
+    d81 = unknown_value();
+    d82 = unknown_value();
+    if (d74 == 0) goto L_100122e5c;
+    goto L_100122db4;
+L_100122db4:
+    d103 = store64(d82, wrap64(d62 + 72), d70);
+    d104 = store64(d103, wrap64(d62 + 88), d71);
+    d105 = store64(d104, wrap64(d62 + 80), d74);
+    d106 = store64(d105, wrap64(d62 + 96), d76);
+    d107 = u64(d62 + u64(0x68));
+    d108 = store_pair64(d106, wrap64(d107 + 0), u64(0x0), u64(0x0));
+    d109 = store_pair64(d108, wrap64(d107 + 16), u64(0x0), u64(0x0));
+    d110 = store_pair64(d109, wrap64(d107 + 32), u64(0x0), u64(0x0));
+    d111 = load64(d110, wrap64(d62 + 184));
+    d112 = load64(d110, wrap64(d62 + 192));
+    call(0x100076000); /* inferred go_internal_arm64 ABI */ d113 = u64(0x100122de0); /* x30 link */
+    d114 = unknown_value();
+    d115 = unknown_value();
+    d116 = unknown_value();
+    d117 = unknown_value();
+    d118 = unknown_value();
+    d119 = unknown_value();
+    d120 = unknown_value();
+    d121 = unknown_value();
+    d122 = unknown_value();
+    d123 = unknown_value();
+    d124 = unknown_value();
+    d125 = unknown_value();
+    d126 = unknown_value();
+    d127 = u64(0x100262000);
+    d128 = u64(d127 + u64(0xb40));
+    d129 = store_pair64(d126, wrap64(d62 + 104), d128, d114);
+    d130 = load64(d129, wrap64(d62 + 168));
+    d131 = load64(d129, wrap64(d62 + 176));
+    call(0x100076000); /* inferred go_internal_arm64 ABI */ d132 = u64(0x100122df8); /* x30 link */
+    d133 = unknown_value();
+    d134 = unknown_value();
+    d135 = unknown_value();
+    d136 = unknown_value();
+    d137 = unknown_value();
+    d138 = unknown_value();
+    d139 = unknown_value();
+    d140 = unknown_value();
+    d141 = unknown_value();
+    d142 = unknown_value();
+    d143 = unknown_value();
+    d144 = unknown_value();
+    d145 = unknown_value();
+    d146 = u64(0x100262000);
+    d147 = u64(d146 + u64(0xb40));
+    d148 = store_pair64(d145, wrap64(d62 + 120), d147, d133);
+    d149 = load64(d148, wrap64(d62 + 80));
+    if (d149 == 0) {
+        d150 = u64(u64(0x0) | d149);
+        d152 = d62;
+        d153 = d149;
+        d154 = d134;
+        d155 = d135;
+        d156 = d136;
+        d157 = d150;
+        d158 = d138;
+        d159 = d24;
+        d160 = d64;
+        d161 = d139;
+        d162 = d132;
+        d163 = d140;
+        d164 = d141;
+        d165 = d142;
+        d166 = d143;
+        d167 = d144;
+        d168 = d148;
+    } else {
+        d151 = load64(d148, wrap64(d149 + 8));
+        /* continue to 0x100122e18 */
+        d152 = d62;
+        d153 = d149;
+        d154 = d134;
+        d155 = d135;
+        d156 = d136;
+        d157 = d151;
+        d158 = d138;
+        d159 = d24;
+        d160 = d64;
+        d161 = d139;
+        d162 = d132;
+        d163 = d140;
+        d164 = d141;
+        d165 = d142;
+        d166 = d143;
+        d167 = d144;
+        d168 = d148;
+    }
+    goto L_100122e18;
+L_100122e18:
+    d169 = load64(d168, wrap64(d152 + 96));
+    d170 = store_pair64(d168, wrap64(d152 + 136), d157, d169);
+    d171 = u64(0x100292000);
+    d172 = load64(d170, wrap64(d171 + 1464));
+    d173 = u64(0x10027d000);
+    d174 = u64(d173 + u64(0x5d8));
+    d175 = u64(0x100129000);
+    d176 = u64(d175 + u64(0x6f8));
+    d177 = u64(0x14);
+    d178 = u64(d152 + u64(0x68));
+    d179 = u64(u64(0x0) | u64(0x3));
+    d180 = u64(u64(0x0) | d179);
+    call(0x1000af390); /* inferred go_internal_arm64 ABI */ d181 = u64(0x100122e4c); /* x30 link */
+    d182 = unknown_value();
+    d183 = unknown_value();
+    d184 = unknown_value();
+    d185 = unknown_value();
+    d186 = unknown_value();
+    d187 = unknown_value();
+    d188 = unknown_value();
+    d189 = unknown_value();
+    d190 = unknown_value();
+    d191 = unknown_value();
+    d192 = unknown_value();
+    d193 = unknown_value();
+    d194 = unknown_value();
+    d195 = u64(u64(0x0) | u64(0x2));
+    call(0x1000abc00); /* inferred go_internal_arm64 ABI */ d196 = u64(0x100122e54); /* x30 link */
+    d197 = unknown_value();
+    d198 = unknown_value();
+    d199 = unknown_value();
+    d200 = unknown_value();
+    d201 = unknown_value();
+    d202 = unknown_value();
+    d203 = unknown_value();
+    d204 = unknown_value();
+    d205 = unknown_value();
+    d206 = unknown_value();
+    d207 = unknown_value();
+    d208 = unknown_value();
+    d209 = unknown_value();
+    d210 = load64(d209, wrap64(d152 + 72));
+    d211 = load64(d209, wrap64(d152 + 88));
+    goto L_100122e5c;
+L_100122e5c:
+    d83 = phi(L_100122d90: d62, L_100122e18: d152);
+    d84 = phi(L_100122d90: d70, L_100122e18: d210);
+    d85 = phi(L_100122d90: d71, L_100122e18: d211);
+    d86 = phi(L_100122d90: d72, L_100122e18: d199);
+    d87 = phi(L_100122d90: d73, L_100122e18: d200);
+    d88 = phi(L_100122d90: d74, L_100122e18: d201);
+    d89 = phi(L_100122d90: d75, L_100122e18: d202);
+    d90 = phi(L_100122d90: d24, L_100122e18: d159);
+    d91 = phi(L_100122d90: d64, L_100122e18: d160);
+    d92 = phi(L_100122d90: d76, L_100122e18: d203);
+    d93 = phi(L_100122d90: d69, L_100122e18: d196);
+    d94 = phi(L_100122d90: d77, L_100122e18: d204);
+    d95 = phi(L_100122d90: d78, L_100122e18: d205);
+    d96 = phi(L_100122d90: d79, L_100122e18: d206);
+    d97 = phi(L_100122d90: d80, L_100122e18: d207);
+    d98 = phi(L_100122d90: d81, L_100122e18: d208);
+    d99 = phi(L_100122d90: d82, L_100122e18: d209);
+    d100 = load64(d99, wrap64(d83 + -8));
+    d101 = load64(d99, wrap64(d83 + 0));
+    d102 = u64(wrap64(d83 + 160));
+    return_to_address(d101); /* x0 = d84 at return */ /* memory = d99 at return */
+}
+
+============================== borer ==============================
+// main.parseExpr @ 0x100122d80: 65 instructions, 14 blocks
+// checked vs binary: statements as emitted, 14/14 blocks: 0 proved vs lift, 14 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30, g64_100262b40, g64_10027d5d8: read but declared nowhere
+// signature: uint64_t main_parseExpr(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4)
+// source: cmd/gofmt/rewrite.go:40
+// effects: reads g64_100262b40, g64_10027d5d8
+// hands back x1: a caller reads it after the call
+// note: &local_40 escapes; locals from there up are reloaded after calls
+extern uint64_t fmt_Fprintf(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+extern uint64_t os_Exit(uint64_t);
+extern uint64_t runtime_convTstring(uint64_t, uint64_t);
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, var3, var4, var5, var6, var7, local_58, local_50, local_48, local_40, local_38, local_30, local_28, local_20, local_18, local_10, arg_8, arg_10, arg_18, arg_20, x1;
+uint64_t os_Stderr; // @ 0x1002925b8
+
+var1 = a1;
+x1 = a2;
+var2 = a3;
+var3 = a4;
+while (&local_20 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  arg_10 = x1;
+  arg_18 = var2;
+  arg_20 = var3;
+  runtime_morestack_noctxt_abi0(var1, x1, var2, x30);
+  var1 = arg_8;
+  x1 = arg_10;
+  var2 = arg_18;
+  var3 = arg_20;
+}
+arg_8 = var1;
+arg_10 = x1;
+arg_18 = var2;
+arg_20 = var3;
+var4 = go/parser_ParseExpr(var1, x1);
+if (var2 != 0) {
+  local_58 = var4;
+  local_50 = var2;
+  local_48 = x1;
+  local_40 = var3;
+  local_38 = local_30 = local_28 = local_20 = local_18 = local_10 = 0;
+  var5 = runtime_convTstring(arg_18, arg_20);
+  local_38 = &g64_100262b40;
+  local_30 = var5;
+  var6 = runtime_convTstring(arg_8, arg_10);
+  var7 = local_50 == 0 ? local_50 : (uint64_t)(*(uint64_t*)(local_50 + 8));
+  local_28 = &g64_100262b40;
+  local_20 = var6;
+  local_18 = var7;
+  local_10 = local_40;
+  fmt_Fprintf(&g64_10027d5d8, os_Stderr, "parsing %s %s at %s\nflag: help requestedillegal rune literal@@ -%d,%d +%d,%d @@\n$HOME is not definedfloating point error...", 20, &local_38, 3, 3);
+  os_Exit(2);
+  return local_58;
+}
+return var4;
+# since=648c582c
+# evidence: 6-d0eba87f

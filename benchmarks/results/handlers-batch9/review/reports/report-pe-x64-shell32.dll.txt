@@ -1,0 +1,101 @@
+before: 34280 functions; result status {'partial': 10849, 'complete': 23431}; graph status {'partial': 16443, 'complete': 17837}
+after: 34280 functions; result status {'complete': 33588, 'partial': 692}; graph status {'complete': 21874, 'partial': 12406}
+
+before: 10567 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+   10551  Windows exception metadata: unsupported PE x64 language handler
+       8  Windows exception continuation entry state is unmodeled
+       7  Windows exception metadata: unsupported or malformed PE x64 exception owner
+       1  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+
+before: ...whose only graph warning is that one
+    3502  Windows exception metadata: unsupported PE x64 language handler
+       4  Windows exception continuation entry state is unmodeled
+       2  Windows exception metadata: unsupported or malformed PE x64 exception owner
+       1  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+
+after: 284 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+     240  Windows exception continuation entry state is unmodeled
+      43  Windows FH4 metadata: FH4 catch has no explicit continuation address
+      34  Windows FH4 metadata: FH4 catch has no verified protected state interval
+       6  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+       3  Windows exception continuation: <a warning of the detached traversal>
+       1  Windows FH3 catch continuations are not decoded
+       1  Windows exception callback at <address> has no unwind row of its own and is not a decoded frameless veneer (N such callbacks)
+       1  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data has catch continuations that are not decoded
+
+after: ...whose only graph warning is that one
+     102  Windows exception continuation entry state is unmodeled
+       5  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+       1  Windows FH3 catch continuations are not decoded
+       1  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data has catch continuations that are not decoded
+
+result status, before -> after
+   23425  complete -> complete
+   10163  partial -> complete
+     686  partial -> partial
+       6  complete -> partial
+control (no exception metadata read): 34280 functions; result status {'complete': 33860, 'partial': 420}; graph status {'complete': 22040, 'partial': 12240}
+
+result status, control -> after
+   33588  complete -> complete
+     420  partial -> partial
+     272  complete -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+     187  Windows exception continuation entry state is unmodeled
+      34  Windows FH4 metadata: FH4 catch has no explicit continuation address
+      34  Windows FH4 metadata: FH4 catch has no verified protected state interval + Windows exception continuation entry state is unmodeled
+       7  Windows FH4 metadata: FH4 catch has no explicit continuation address + Windows exception continuation entry state is unmodeled
+       5  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data names the continuation <address>; continuations are decoded at that function's entry and not here
+       2  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+       1  Windows FH3 catch continuations are not decoded
+       1  Windows exception callback at <address> has no unwind row of its own and is not a decoded frameless veneer (N such callbacks)
+       1  Windows exception metadata: this code is inside the exception owner that starts at <address>, whose handler data has catch continuations that are not decoded
+
+after: functions with exception evidence, by kind
+    5844  gs_cookie_check
+    4735  fh4
+      16  c_scope
+       2  fh3_catch
+
+after: functions with exception evidence, by handler
+    5844  gs_cookie_check handler 0x1801f3230
+    2700  fh4 handler 0x1805d621c (import slot 0x180635f48)
+    2035  fh4 handler 0x1801f32fa (import slot 0x180635f48)
+      12  c_scope handler 0x1801f32ee (import slot 0x180635f60)
+       4  c_scope handler 0x1805d62a4 (import slot 0x180635f60)
+       2  fh3_catch handler 0x1801f34e8 (import slot 0x180635ec8)
+
+after: functions whose handler is not identified
+
+after: functions that carry a handler provenance warning: {'complete': 10218, 'partial': 405}
+after: ...by what the identification rests on (complete / partial / other)
+    4397      356      0  import name (observed metadata, code in another module)
+    5821       49      0  code: every path continues the search
+    2529      175      0  code: cookie wrapper in front of a named handler
+    8350      224      0  failure report: assumes named system imports behave as documented
+      48        1      0  the code is a chained fragment or an inner entry of the owner
+
+after: continuations
+     430  detached blocks decoded
+     267  in-owner continuation addresses
+     240  functions with an in-owner continuation
+     238  ...of those functions, detached traversal complete
+
+after: unwind actions, by what the callback is in the sweep (one per naming function)
+    8514  complete
+     185  frameless veneer decoded in the owner's graph
+
+after: catch funclets, by what the callback is in the sweep (one per naming function)
+     262  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      11  complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+       8  complete

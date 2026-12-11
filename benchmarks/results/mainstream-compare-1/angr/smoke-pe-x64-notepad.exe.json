@@ -1,0 +1,484 @@
+{
+ "tool": "angr",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "binary": "pe-x64-notepad.exe",
+ "cpu": "30",
+ "repeat": 3,
+ "started": "2026-11-20T22:56:39",
+ "load_avg_start": [
+  3.6962890625,
+  5.23388671875,
+  7.4990234375
+ ],
+ "supports": {
+  "status": "supported",
+  "detail": "PE AMD64"
+ },
+ "analyse": {
+  "wall": 16.08,
+  "cpu": 15.66,
+  "rss": 410460,
+  "wall_outer": 16.09988480503671,
+  "runs": [
+   {
+    "wall": 16.31,
+    "wall_outer": 16.332665032939985,
+    "cpu": 15.9,
+    "rss": 410460,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 14.97,
+    "wall_outer": 15.79079624498263,
+    "cpu": 15.37,
+    "rss": 410624,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 16.08,
+    "wall_outer": 16.09988480503671,
+    "cpu": 15.66,
+    "rss": 410360,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.8626,
+    "cpu": 0.843
+   },
+   "load": {
+    "wall": 0.0768,
+    "cpu": 0.0751
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 14.1008,
+    "cpu": 13.7449
+   },
+   "pickle": {
+    "wall": 0.1685,
+    "cpu": 0.1641
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-notepad.exe",
+   "/out/state/pe-x64-notepad.exe"
+  ],
+  "functions": 484,
+  "functions_total": 891,
+  "kinds": {
+   "code": 484,
+   "alignment": 27,
+   "plt": 39,
+   "simprocedure": 341
+  },
+  "xrefs": 4569,
+  "arch": "AMD64",
+  "loader": "PE",
+  "disk": 6060223,
+  "persisted": true,
+  "decompiled": false,
+  "status": "complete"
+ },
+ "analyse_light": {
+  "wall": 4.94,
+  "cpu": 4.800000000000001,
+  "rss": 226752,
+  "wall_outer": 4.985638965968974,
+  "runs": [
+   {
+    "wall": 4.94,
+    "wall_outer": 4.985638965968974,
+    "cpu": 4.8,
+    "rss": 226760,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 5.06,
+    "wall_outer": 5.116737903910689,
+    "cpu": 4.8999999999999995,
+    "rss": 226752,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 4.12,
+    "wall_outer": 4.954435601946898,
+    "cpu": 4.800000000000001,
+    "rss": 226716,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.889,
+    "cpu": 0.8676
+   },
+   "load": {
+    "wall": 0.1111,
+    "cpu": 0.1084
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast_light": {
+    "wall": 3.2351,
+    "cpu": 3.1574
+   }
+  },
+  "command": [
+   "angr_driver",
+   "analyse",
+   "/corpus/pe-x64-notepad.exe",
+   "/tmp/none",
+   "--light"
+  ],
+  "functions": 484,
+  "kinds": {
+   "code": 484,
+   "alignment": 27,
+   "plt": 39,
+   "simprocedure": 341
+  },
+  "disk": 0,
+  "persisted": false,
+  "decompiled": false,
+  "status": "complete",
+  "config": "CFGFast() defaults"
+ },
+ "list_functions": {
+  "count": 523,
+  "head": [
+   [
+    "0x140001008",
+    "sub_140001008"
+   ],
+   [
+    "0x140001094",
+    "sub_140001094"
+   ],
+   [
+    "0x1400011bc",
+    "sub_1400011bc"
+   ],
+   [
+    "0x140001260",
+    "sub_140001260"
+   ],
+   [
+    "0x1400012dc",
+    "sub_1400012dc"
+   ],
+   [
+    "0x140001380",
+    "sub_140001380"
+   ],
+   [
+    "0x1400013a0",
+    "sub_1400013a0"
+   ],
+   [
+    "0x140001440",
+    "sub_140001440"
+   ],
+   [
+    "0x140001480",
+    "sub_140001480"
+   ],
+   [
+    "0x1400014e0",
+    "sub_1400014e0"
+   ]
+  ],
+  "cost": {
+   "wall": 1.45,
+   "cpu": 1.4,
+   "rss": 182380,
+   "processes": 1,
+   "timed_out": false
+  }
+ },
+ "target": "0x140009798",
+ "first_answer": {
+  "wall": 15.97,
+  "cpu": 15.69,
+  "rss": 410684,
+  "wall_outer": 16.170921051991172,
+  "runs": [
+   {
+    "wall": 15.61,
+    "wall_outer": 15.676937138079666,
+    "cpu": 15.229999999999999,
+    "rss": 414452,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 15.97,
+    "wall_outer": 16.79332382895518,
+    "cpu": 16.32,
+    "rss": 410460,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 16.1,
+    "wall_outer": 16.170921051991172,
+    "cpu": 15.69,
+    "rss": 410684,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.8801,
+    "cpu": 0.8586
+   },
+   "load": {
+    "wall": 0.0946,
+    "cpu": 0.0923
+   },
+   "cfg_paging": "resident",
+   "cfg_segment_budget": null,
+   "cfgfast": {
+    "wall": 13.9129,
+    "cpu": 13.5651
+   },
+   "decompile": {
+    "wall": 0.2887,
+    "cpu": 0.2816
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/pe-x64-notepad.exe",
+   "0x140009798"
+  ],
+  "status": "complete",
+  "persisted": false,
+  "text_lines": 76,
+  "text_head": "[redacted: third-party code listing, 60 lines, 1500 bytes, sha256 6b49ea4792d7c24d6041952cf1a7d58f600e29a9ad536ea1bcba89ccd57c4b30; original in the private archive]"
+ },
+ "warm_read": {
+  "wall": 1.9,
+  "cpu": 1.8399999999999999,
+  "rss": 187548,
+  "wall_outer": 1.9607423179550096,
+  "runs": [
+   {
+    "wall": 1.89,
+    "wall_outer": 1.9186231310013682,
+    "cpu": 1.8399999999999999,
+    "rss": 187548,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 1.92,
+    "wall_outer": 1.9616115459939465,
+    "cpu": 1.8599999999999999,
+    "rss": 187512,
+    "exit": 0,
+    "timed_out": false
+   },
+   {
+    "wall": 1.9,
+    "wall_outer": 1.9607423179550096,
+    "cpu": 1.8399999999999999,
+    "rss": 188272,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.9507,
+    "cpu": 0.9275
+   },
+   "crypt_sentinels_restored": 0,
+   "unpickle": {
+    "wall": 0.1987,
+    "cpu": 0.1938
+   },
+   "decompile": {
+    "wall": 0.2656,
+    "cpu": 0.2591
+   }
+  },
+  "command": [
+   "angr_driver",
+   "decompile",
+   "/corpus/pe-x64-notepad.exe",
+   "0x140009798",
+   "/out/state/pe-x64-notepad.exe"
+  ],
+  "status": "complete",
+  "persisted": true,
+  "warm_cache_used": true,
+  "cache": "project pickle (CFG, functions, xrefs); pseudocode recomputed",
+  "primed": false,
+  "live": {
+   "first_request": 0.267476,
+   "repeat_median": 5.5e-06,
+   "requests": 5,
+   "session_cpu": 1.7899999999999998,
+   "session_rss": 187668,
+   "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+  },
+  "disk": 6060223,
+  "text_lines": 76,
+  "text_head": "[redacted: third-party code listing, 60 lines, 1500 bytes, sha256 6b49ea4792d7c24d6041952cf1a7d58f600e29a9ad536ea1bcba89ccd57c4b30; original in the private archive]"
+ },
+ "tasks": {
+  "find_by_name": {
+   "args": [
+    "_o__invalid_parameter_noinfo"
+   ],
+   "answer": [
+    "0x140002934",
+    "0x1401003d0"
+   ],
+   "calls_needed": 1,
+   "count": 2,
+   "wall": 1.5,
+   "cpu": 1.4500000000000002,
+   "rss": 182412,
+   "client_wall": 1.56
+  },
+  "find_by_string": {
+   "args": [
+    "Notepad"
+   ],
+   "answer": [
+    "0x14000a630",
+    "0x14000aac4",
+    "0x14000b3e4",
+    "0x140012a2c",
+    "0x140013154",
+    "0x14001e1dc",
+    "0x14001ea18",
+    "0x14001eee0",
+    "0x140021fc4",
+    "0x1400225a4",
+    "0x1400229e8",
+    "0x140023b80"
+   ],
+   "calls_needed": 1,
+   "count": 12,
+   "wall": 1.65,
+   "cpu": 1.5999999999999999,
+   "rss": 182404,
+   "client_wall": 1.702
+  },
+  "find_by_address": {
+   "args": [
+    "0x14000979c"
+   ],
+   "answer": [
+    "0x140009798",
+    "sub_140009798"
+   ],
+   "calls_needed": 1,
+   "count": null,
+   "wall": 1.62,
+   "cpu": 1.56,
+   "rss": 182372,
+   "client_wall": 1.718
+  },
+  "xrefs_to": {
+   "args": [
+    "0x140009798"
+   ],
+   "answer": [
+    "0x140005ee4",
+    "0x140005f1c"
+   ],
+   "calls_needed": 1,
+   "count": 2,
+   "wall": 0.69,
+   "cpu": 1.4300000000000002,
+   "rss": 182448,
+   "client_wall": 1.51
+  },
+  "callers": {
+   "args": [
+    "0x140009798"
+   ],
+   "answer": [
+    "0x140005e90"
+   ],
+   "calls_needed": 1,
+   "count": 1,
+   "wall": 1.62,
+   "cpu": 1.5699999999999998,
+   "rss": 182344,
+   "client_wall": 1.67
+  }
+ },
+ "sweep": {
+  "wall": 250.29,
+  "cpu": 250.16,
+  "rss": 928380,
+  "wall_outer": 256.6593995098956,
+  "runs": [
+   {
+    "wall": 250.29,
+    "wall_outer": 256.6593995098956,
+    "cpu": 250.16,
+    "rss": 928380,
+    "exit": 0,
+    "timed_out": false
+   }
+  ],
+  "phases": {
+   "import_angr": {
+    "wall": 0.8685,
+    "cpu": 0.8473
+   },
+   "crypt_sentinels_restored": 0,
+   "unpickle": {
+    "wall": 0.1568,
+    "cpu": 0.153
+   },
+   "save_error": null
+  },
+  "command": [
+   "angr_driver",
+   "sweep",
+   "/corpus/pe-x64-notepad.exe",
+   "/out/state/pe-x64-notepad.exe",
+   "300.0",
+   "60.0"
+  ],
+  "functions": 484,
+  "counts": {
+   "complete": 484,
+   "failed": 0,
+   "timeout": 0,
+   "not_reached": 0
+  },
+  "decompiled": 484,
+  "error_kinds": {},
+  "budget_s": 300.0,
+  "func_timeout_s": 60.0,
+  "budget_hit": false,
+  "sweep_wall": 248.39,
+  "disk": 7439082,
+  "status": "complete"
+ },
+ "load_avg_end": [
+  7.82958984375,
+  5.28369140625,
+  6.6181640625
+ ]
+}

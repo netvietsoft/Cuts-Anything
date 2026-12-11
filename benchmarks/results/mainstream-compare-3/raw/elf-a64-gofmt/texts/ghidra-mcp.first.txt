@@ -1,0 +1,37 @@
+
+void FUN_000a7480(undefined8 param_1,undefined8 param_2,int param_3,int param_4)
+
+{
+  int in_x28;
+  undefined8 in_x29;
+  undefined8 in_x30;
+  undefined8 local_38 [7];
+  
+  for (; register0x00000008 <= *(undefined1 **)(in_x28 + 0x10);
+      register0x00000008 = (BADSPACEBASE *)((int)register0x00000008 + 8)) {
+    *(undefined8 *)((int)register0x00000008 + 8) = param_1;
+    *(undefined8 *)((int)register0x00000008 + 0x10) = param_2;
+    *(int *)((int)register0x00000008 + 0x18) = param_3;
+    *(int *)((int)register0x00000008 + 0x20) = param_4;
+    in_x30 = 0xa7540;
+    FUN_0008f3b0();
+    param_1 = *(undefined8 *)((int)register0x00000008 + 0x10);
+    param_2 = *(undefined8 *)((int)register0x00000008 + 0x18);
+    param_3 = *(int *)((int)register0x00000008 + 0x20);
+    param_4 = *(int *)((int)register0x00000008 + 0x28);
+  }
+  *(undefined8 *)((int)register0x00000008 + -0x30) = in_x30;
+  *(undefined8 *)((int)register0x00000008 + -0x38) = in_x29;
+  *(undefined8 *)((int)register0x00000008 + 8) = param_1;
+  *(int *)((int)register0x00000008 + 0x18) = param_3;
+  if (5 < param_4) {
+    if ((*(sdword *)(param_3 + param_4 + -6) == 0x61647a74) &&
+       (*(short *)(param_3 + param_4 + -6 + 4) == 0x6174)) {
+      (*(code *)*DAT_002b2ec0)(param_3,param_4,param_1,param_2);
+      return;
+    }
+  }
+  FUN_000a6b60(param_3,param_4,param_1,param_2);
+  return;
+}
+

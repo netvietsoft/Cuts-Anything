@@ -1,0 +1,138 @@
+statuses: {"Complete": 33588, "Partial": 692}
+
+## partial functions carrying each diagnostic
+    295  source IR coverage is partial
+    252  N unknown values are read
+    140  block continuation is unresolved
+    103  instruction is not modeled; its results are unknown
+      8  an edge leaves the recovered blocks
+
+## partial functions whose only diagnostic is this one
+    272  source IR coverage is partial
+    147  N unknown values are read
+    139  block continuation is unresolved
+     20  instruction is not modeled; its results are unknown
+      8  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+    164  cvtdq2ps
+     53  cvtdq2pd
+     37  cvtps2pd
+     24  shl
+      5  cvtpd2ps
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+     66  cvtdq2ps
+     20  cvtdq2pd
+     15  cvtps2pd
+      9  shl
+      2  cvtpd2ps
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+      9  cvtdq2ps
+      5  cvtdq2pd
+      3  cvtps2pd
+      1  cvtpd2ps
+
+## lifter reasons of unmodeled instructions
+    260  instruction semantics are not implemented
+     24  a zero shift count may suppress a memory write
+
+## graph warnings of partial functions with a partial graph
+    240  Windows exception continuation entry state is unmodeled
+    160  Windows language handler provenance: 0x1805d621c is a cookie wrapper, by its code, in front of the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4, slot 0x180635f48 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1801f2170, which ends the process on every path, assuming the named system imports it calls behave as documented
+    146  Windows language handler provenance: 0x1801f32fa is named by the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler4, slot 0x180635f48 (observed metadata; its code is in that module and is not examined)
+     43  Windows FH4 metadata: FH4 catch has no explicit continuation address
+     43  Windows language handler provenance: 0x1801f3230 is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x1801f2170, which ends the process on every path, assuming the named system imports it calls behave as documented
+     34  Windows FH4 metadata: FH4 catch has no verified protected state interval
+     23  additional warnings omitted after limit
+      7  Windows language handler provenance: 0x1801f32ee is named by the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x180635f60 (observed metadata; its code is in that module and is not examined)
+      7  callee writes: 0x18025e170 flags
+      4  callee preserves: 0x1801f0e1c rcx rdx r8 r9
+      4  callee preserves: 0x18025e170 rcx rdx r8 r11
+      4  callee preserves: 0x180272b6c rdx
+      4  callee writes: 0x180272b6c rcx r8 flags r9
+      3  callee preserves: 0x18035a300 rdx
+      3  callee writes: 0x18001abc0 r9 rcx r10 flags
+      3  callee writes: 0x180272b24 rcx r8 flags r9
+      3  callee writes: 0x18035a300 rcx r8 flags r9
+      3  unresolved indirect branch at 0x1801f397c
+      2  Windows language handler provenance: 0x1801f34e8 is named by the import api-ms-win-crt-private-l1-1-0.dll!__CxxFrameHandler3, slot 0x180635ec8 (observed metadata; its code is in that module and is not examined)
+      2  Windows language handler provenance: 0x1805d62a4 is a cookie wrapper, by its code, in front of the import api-ms-win-crt-private-l1-1-0.dll!__C_specific_handler, slot 0x180635f60 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1801f2170, which ends the process on every path, assuming the named system imports it calls behave as documented
+      2  callee preserves: 0x18001abc0 r11
+      2  callee preserves: 0x18001c130 rdx
+      2  callee preserves: 0x1800334a0 rcx r8 r9
+      2  callee preserves: 0x1801eeb64 rdx r8 r9 r11
+      2  callee preserves: 0x18025e170 rcx rdx
+      2  callee preserves: 0x180272b24 rdx
+      2  callee preserves: 0x18045e8b0 rdx
+      2  callee writes: 0x18001c130 flags r8 r9
+      2  callee writes: 0x1800334a0 flags
+      2  callee writes: 0x1801eeb64 rcx flags
+
+## continuation diagnostics by mnemonic
+    140  block continuation is unresolved: jmp
+      8  an edge leaves the recovered blocks: <none>
+      8  an edge leaves the recovered blocks: jmp
+
+## used unknown values: variable after the cause's mnemonic
+   1758  r10 after call
+   1610  r9 after call
+   1434  r11 after call
+    174  rcx after call
+    104  rdx after call
+     65  r8 after call
+     64  xmm0 after cvtdq2ps
+     32  xmm1 after cvtdq2ps
+     19  xmm0 after cvtdq2pd
+     18  xmm6 after cvtdq2ps
+     12  xmm1 after cvtdq2pd
+     10  xmm1 after call
+     10  xmm2 after cvtdq2ps
+      8  xmm1 after cvtps2pd
+      8  xmm7 after cvtdq2ps
+      6  xmm0 after cvtps2pd
+      5  xmm8 after cvtdq2ps
+      3  xmm2 after call
+      3  xmm2 after cvtdq2pd
+      3  xmm4 after cvtdq2ps
+      2  flags after call
+      2  xmm0 after cvtpd2ps
+      2  xmm1 after cvtpd2ps
+      2  xmm10 after cvtdq2ps
+      2  xmm3 after call
+      2  xmm3 after cvtdq2ps
+      2  xmm3 after cvtps2pd
+      2  xmm9 after cvtdq2ps
+      1  rax after xgetbv
+      1  rdx after xgetbv
+      1  xmm0 after call
+      1  xmm2 after cvtps2pd
+      1  xmm3 after cvtdq2pd
+      1  xmm4 after call
+      1  xmm6 after call
+      1  xmm6 after cvtps2pd
+      1  xmm8 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+     52  r8 after call  e.g. 0x18003d924 0x180062c94 0x180063180 0x1800835fc
+     35  rdx after call  e.g. 0x180022af8 0x180045810 0x180046428 0x180063180
+     23  r10 after call  e.g. 0x180082e34 0x1800a9f28 0x1800b8ec4 0x1801ddb90
+     21  r11 after call  e.g. 0x180156458 0x180190888 0x1801d7640 0x1801ddec8
+     19  r9 after call  e.g. 0x180082e34 0x1800b17d8 0x1800f2820 0x1801623e0
+     15  rcx after call  e.g. 0x18003d924 0x180099330 0x1800f1cc0 0x18011a8bc
+      6  xmm1 after call  e.g. 0x1801da394 0x18025f8ac 0x1804ee870 0x180543d10
+      2  flags after call  e.g. 0x1801e9e30 0x180267930
+      2  xmm2 after call  e.g. 0x1801da394 0x18057949c
+      2  xmm3 after call  e.g. 0x1801da394 0x18057949c
+      1  xmm0 after call  e.g. 0x18028de9c
+      1  xmm4 after call  e.g. 0x1801da394
+
+## examples
+N unknown values are read: 0x18001cd44 0x180022af8 0x18002861c 0x180029bfc 0x18002c628 0x18002f708
+an edge leaves the recovered blocks: 0x180103ff8 0x180152ad0 0x18015f740 0x1801659d0 0x18016f4e4 0x1803ee6b0
+block continuation is unresolved: 0x1801f1b99 0x1801f37f4 0x1801f38eb 0x1801f3a06 0x1801f3b1b 0x1801f3cb4
+instruction is not modeled; its results are unknown: 0x18001cd44 0x18001d2f0 0x18002861c 0x180029bfc 0x18002f708 0x180034e30
+source IR coverage is partial: 0x18002b7e0 0x18002c628 0x18002cb60 0x180061258 0x180061724 0x180081cb0

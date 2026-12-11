@@ -1,0 +1,1567 @@
+{
+ "adapter": {
+  "name": "radare2",
+  "version": "radare2 6.2.6 + r2ghidra 6.2.6 (ghidra-native 0.7.2) + r2dec 6.2.0 + r2mcp 1.9.0",
+  "cpu": "30",
+  "repeat": 3,
+  "capabilities": {
+   "analyse": "aaa + persisted r2 project + whole-binary pdg sweep; `light` = aa",
+   "first_answer": "af + pdg (default) and aaa + pdg (variants)",
+   "warm_read": "project reopen (Po) + pdg; live = repeated pdg in one process",
+   "list_functions": "aflj",
+   "decompile": "pdg (r2ghidra); pdd (r2dec) via decompile(..., decompiler='pdd')",
+   "find_by_name": "aflj + name normalisation (1)",
+   "find_by_string": "izj, then axtj per matching string (2)",
+   "find_by_address": "afij @ A (1)",
+   "xrefs_to": "axtj @ A (1)",
+   "callers": "axtj @ A, CALL rows -> fcn_addr (1)",
+   "mcp": "r2mcp 1.9.0 stdio (mcp_argv, McpSession)"
+  }
+ },
+ "pe-x64-notepad.exe": {
+  "target": "0x140009798",
+  "inside": "0x14000979c",
+  "named": {
+   "address": "0x140027440",
+   "name": "__chkstk",
+   "src": "hlp",
+   "zword_names": []
+  },
+  "string": {
+   "function": "0x140009798",
+   "text": "ntdll.dll"
+  },
+  "supports": {
+   "status": "partial",
+   "detail": "pe x86/64 1 functions after aa",
+   "functions_aa": 1,
+   "format": "pe",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 2.16,
+   "cpu": 0.52,
+   "rss": 45224
+  },
+  "_client_s": {
+   "supports": 2.36,
+   "analyse": 163.85,
+   "list_functions_n": 4.44,
+   "first_answer": 29.43,
+   "warm_read": 43.86,
+   "decompile_pdd": 8.06,
+   "find_by_name": 3.87,
+   "find_by_string": 10.55,
+   "find_by_address": 3.36,
+   "xrefs_to": 5.65,
+   "callers": 5.99,
+   "mcp_open": 11.85,
+   "mcp_find_by_name": 7.74,
+   "mcp_find_by_string": 0.31,
+   "mcp_find_by_address": 0.02,
+   "mcp_xrefs_to": 0.01,
+   "mcp_callers": 0.3,
+   "mcp_decompile": 0.63
+  },
+  "analyse": {
+   "wall": 150.77,
+   "cpu": 36.82,
+   "rss": 625160,
+   "runs": [
+    {
+     "wall": 150.77,
+     "cpu": 36.82,
+     "rss": 625160
+    }
+   ],
+   "level": "aaa",
+   "decompiler": "pdg",
+   "pipeline": {
+    "wall": 14.8,
+    "cpu": 3.76,
+    "rss": 73540,
+    "what": "aaa + Ps (project save)"
+   },
+   "persisted": true,
+   "disk": 3200771,
+   "decompile_all": {
+    "wall": 135.97,
+    "cpu": 33.06,
+    "rss": 625160,
+    "func_timeout_s": 60.0,
+    "budget_s": 3600.0
+   },
+   "functions": 344,
+   "imports": 0,
+   "counts": {
+    "decompiled": 343,
+    "failed": 0,
+    "timeout": 1
+   },
+   "not_reached": 0,
+   "restarts": 0,
+   "timeouts": [
+    "0x140013154"
+   ],
+   "decompiled": true,
+   "status": "partial",
+   "levels": {
+    "aaa": {
+     "wall": 14.8,
+     "cpu": 3.76,
+     "rss": 73540,
+     "functions": 344,
+     "disk": 3200771,
+     "row": true
+    },
+    "aa": {
+     "level": "aa",
+     "wall": 1.73,
+     "cpu": 0.35,
+     "rss": 54240,
+     "functions": 1,
+     "disk": 1951149,
+     "status": "complete",
+     "what": "aa + Ps, no decompile"
+    },
+    "aaaa": {
+     "level": "aaaa",
+     "wall": 7.1,
+     "cpu": 1.77,
+     "rss": 73556,
+     "functions": 344,
+     "disk": 3202670,
+     "status": "complete",
+     "what": "aaaa + Ps, no decompile"
+    }
+   },
+   "light": {
+    "level": "aa",
+    "wall": 1.73,
+    "cpu": 0.35,
+    "rss": 54240,
+    "functions": 1,
+    "disk": 1951149,
+    "status": "complete",
+    "what": "aa + Ps, no decompile"
+   }
+  },
+  "list_functions_n": 344,
+  "first_answer": {
+   "wall": 1.71,
+   "cpu": 0.38,
+   "rss": 76980,
+   "runs": [
+    {
+     "wall": 1.71,
+     "cpu": 0.38,
+     "rss": 76980,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 2.0,
+     "cpu": 0.51,
+     "rss": 76980,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 1.5,
+     "cpu": 0.35,
+     "rss": 76868,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "r2",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-e",
+    "scr.interactive=false",
+    "-e",
+    "scr.utf8=false",
+    "-e",
+    "prj.vc=false",
+    "-e",
+    "log.level=1",
+    "-e",
+    "bin.relocs.apply=true",
+    "-e",
+    "dir.projects=/out/proj/_none",
+    "-i",
+    "/out/work/65e606ac21c84f03a995912c260e4795.r2",
+    "pe-x64-notepad.exe",
+    "-i <script>"
+   ],
+   "script": [
+    "af @ 0x140009798",
+    "?e R2BENCHMARK code",
+    "pdg @ 0x140009798"
+   ],
+   "text": "[redacted: third-party code listing, 24 lines, 616 bytes, sha256 1f95c81988c5f5dc860fb9185239d4101326caeb4c09bf0b0de5f2ad7168e39f; original in the private archive]",
+   "status": "complete",
+   "mode": "af",
+   "decompiler": "pdg",
+   "persisted": false,
+   "variants": {
+    "aaa": {
+     "wall": 8.22,
+     "cpu": 1.9300000000000002,
+     "rss": 89072,
+     "status": "complete",
+     "error": null,
+     "text_bytes": 1626
+    }
+   }
+  },
+  "warm_read": {
+   "wall": 6.84,
+   "cpu": 1.73,
+   "rss": 89532,
+   "runs": [
+    {
+     "wall": 7.34,
+     "cpu": 1.73,
+     "rss": 89740,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 6.84,
+     "cpu": 1.76,
+     "rss": 89532,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 5.72,
+     "cpu": 1.3399999999999999,
+     "rss": 89424,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "r2",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-e",
+    "scr.interactive=false",
+    "-e",
+    "scr.utf8=false",
+    "-e",
+    "prj.vc=false",
+    "-e",
+    "log.level=1",
+    "-e",
+    "bin.relocs.apply=true",
+    "-e",
+    "dir.projects=/out/proj/pe-x64-notepad.exe",
+    "-i",
+    "/out/work/a2f12d3eaba84f02b36e9f6ef11fb454.r2",
+    "pe-x64-notepad.exe",
+    "-i <script>"
+   ],
+   "script": [
+    "Po bench",
+    "?e R2BENCHMARK code",
+    "pdg @ 0x140009798"
+   ],
+   "text": "[redacted: third-party code listing, 24 lines, 616 bytes, sha256 ce6410da18e369a313dfbb1943a3db3866cb3a390040a9b0aa6ece42e088fe96; original in the private archive]",
+   "status": "complete",
+   "persisted": true,
+   "warm_cache_used": true,
+   "disk": 3200771,
+   "decompiler": "pdg",
+   "note": "the project stores analysis (flags, functions, xrefs, types), not pseudocode",
+   "live": {
+    "wall": 0.022000000000000065,
+    "cpu": 0.0,
+    "calls": 5,
+    "method": "difference of 1 and 1+N pdg in one process"
+   }
+  },
+  "decompile_pdd": "[redacted: third-party code listing, 23 lines, 616 bytes, sha256 f7c49d2fdbee629505030ff329161d86fdc2772dc9d56087916248d02b3734ac; original in the private archive]",
+  "find_by_name": {
+   "answer": [
+    null,
+    1
+   ],
+   "cost": {
+    "wall": 3.77,
+    "cpu": 0.9,
+    "rss": 66380,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "find_by_string": {
+   "answer": [
+    [
+     "0x140006634",
+     "0x140008bb8",
+     "0x140009798",
+     "0x1400099b4",
+     "0x140009a5c",
+     "0x140013154"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 10.27,
+    "cpu": 2.4299999999999997,
+    "rss": 66372,
+    "processes": 2,
+    "task_mode": "warm",
+    "string_addresses": [
+     "0x14002aa18"
+    ],
+    "matched": 1
+   }
+  },
+  "find_by_address": {
+   "answer": [
+    [
+     "0x140009798",
+     "fcn.140009798"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 3.23,
+    "cpu": 0.77,
+    "rss": 66412,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "xrefs_to": {
+   "answer": [
+    [
+     "0x140005ee4",
+     "0x140005f1c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 5.57,
+    "cpu": 1.3399999999999999,
+    "rss": 66256,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "callers": {
+   "answer": [
+    [
+     "0x140005e90"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 5.24,
+    "cpu": 1.42,
+    "rss": 66376,
+    "processes": 1,
+    "task_mode": "warm",
+    "call_sites": 2,
+    "sites_outside_functions": [],
+    "other_ref_types": []
+   }
+  },
+  "mcp_open": {
+   "wall": 11.67,
+   "cpu": 2.7600000000000002,
+   "rss": 71864,
+   "runs": [
+    {
+     "wall": 11.67,
+     "cpu": 2.7600000000000002,
+     "rss": 71864,
+     "open_s": 0.8573894320288673,
+     "analyze_s": 9.698166162939742,
+     "functions": 542,
+     "analyze_text": "Analysis completed with level 2.\nFound 542 functions.\n\n<log>\n[INFO] Analyze all flags starting with sym. and entry0 (aa)\n[INFO] Analyze imports (af@@@i)\n[INFO] Name local plt stubs from their got relo"
+    }
+   ]
+  },
+  "mcp_find_by_name": {
+   "answer": [
+    null,
+    1
+   ],
+   "cost": {
+    "wall": 0.2997654069913551,
+    "cpu": 0.08000000000000007,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 0.735122874029912,
+    "analyze_s": 6.283084055990912
+   }
+  },
+  "mcp_find_by_string": {
+   "answer": [
+    [
+     "0x140005230",
+     "0x140006634",
+     "0x140007d20",
+     "0x140007da0",
+     "0x140008514",
+     "0x140008bb8",
+     "0x140008d40",
+     "0x140009798",
+     "0x1400099b4",
+     "0x140009a5c",
+     "0x140013154"
+    ],
+    4
+   ],
+   "cost": {
+    "wall": 0.3089266100432724,
+    "cpu": 0.08000000000000007,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 4,
+    "setup_requests": 3,
+    "open_s": 0.735122874029912,
+    "analyze_s": 6.283084055990912,
+    "flag_derived": true,
+    "listed_strings": 1,
+    "unresolved_flags": [],
+    "string_addresses": [
+     "0x14002aa18"
+    ]
+   }
+  },
+  "mcp_find_by_address": {
+   "answer": [
+    [
+     "0x140009798",
+     "fcn.140009798"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.01820657995995134,
+    "cpu": 0.009999999999999787,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 0.735122874029912,
+    "analyze_s": 6.283084055990912,
+    "header": "357: fcn.140009798 ("
+   }
+  },
+  "mcp_xrefs_to": {
+   "answer": [
+    [
+     "0x140005ee4",
+     "0x140005f1c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.011110977968201041,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 0.735122874029912,
+    "analyze_s": 6.283084055990912
+   }
+  },
+  "mcp_callers": {
+   "answer": [
+    [
+     "0x140005e90"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 0.30092468799557537,
+    "cpu": 0.08999999999999986,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 2,
+    "setup_requests": 3,
+    "open_s": 0.735122874029912,
+    "analyze_s": 6.283084055990912,
+    "note": "axt text names the holder; mapped through list_functions (+1 request)"
+   }
+  },
+  "mcp_decompile": "[redacted: third-party code listing, 26 lines, 616 bytes, sha256 da9fba4e6ada1d8851fe47f90912cc6de31a32e3ecd428686b15d7b750dc9438; original in the private archive]"
+ },
+ "elf-x64-tar": {
+  "target": "0x488c0",
+  "inside": "0x488c4",
+  "named": {
+   "address": "0x470f0",
+   "name": "argp_usage",
+   "src": "sym",
+   "zword_names": []
+  },
+  "string": {
+   "function": "0x350c0",
+   "text": "filter the archive through %s"
+  },
+  "supports": {
+   "status": "supported",
+   "detail": "elf x86/64 233 functions after aa",
+   "functions_aa": 233,
+   "format": "elf",
+   "arch": "x86",
+   "bits": 64,
+   "wall": 1.93,
+   "cpu": 0.48000000000000004,
+   "rss": 40764
+  },
+  "_client_s": {
+   "supports": 2.1,
+   "analyse": 2568.55,
+   "list_functions_n": 3.26,
+   "first_answer": 25.71,
+   "warm_read": 23.62,
+   "decompile_pdd": 2.97,
+   "find_by_name": 3.12,
+   "find_by_string": 5.51,
+   "find_by_address": 2.57,
+   "xrefs_to": 2.83,
+   "callers": 2.61,
+   "mcp_open": 7.97,
+   "mcp_find_by_name": 7.47,
+   "mcp_find_by_string": 0.16,
+   "mcp_find_by_address": 0.0,
+   "mcp_xrefs_to": 0.01,
+   "mcp_callers": 0.18,
+   "mcp_decompile": 0.26
+  },
+  "analyse": {
+   "wall": 2503.9500000000003,
+   "cpu": 627.99,
+   "rss": 310192,
+   "runs": [
+    {
+     "wall": 2503.9500000000003,
+     "cpu": 627.99,
+     "rss": 310192
+    }
+   ],
+   "level": "aaa",
+   "decompiler": "pdg",
+   "pipeline": {
+    "wall": 4.62,
+    "cpu": 1.29,
+    "rss": 69456,
+    "what": "aaa + Ps (project save)"
+   },
+   "persisted": true,
+   "disk": 2586697,
+   "decompile_all": {
+    "wall": 2499.33,
+    "cpu": 626.7,
+    "rss": 310192,
+    "func_timeout_s": 60.0,
+    "budget_s": 3600.0
+   },
+   "functions": 624,
+   "imports": 214,
+   "counts": {
+    "decompiled": 409,
+    "failed": 0,
+    "timeout": 1
+   },
+   "not_reached": 0,
+   "restarts": 0,
+   "timeouts": [
+    "0x24e00"
+   ],
+   "decompiled": true,
+   "status": "partial",
+   "levels": {
+    "aaa": {
+     "wall": 4.62,
+     "cpu": 1.29,
+     "rss": 69456,
+     "functions": 624,
+     "disk": 2586697,
+     "row": true
+    },
+    "aa": {
+     "level": "aa",
+     "wall": 0.52,
+     "cpu": 0.12000000000000001,
+     "rss": 42816,
+     "functions": 233,
+     "disk": 557613,
+     "status": "complete",
+     "what": "aa + Ps, no decompile"
+    },
+    "aaaa": {
+     "level": "aaaa",
+     "wall": 4.54,
+     "cpu": 1.3800000000000001,
+     "rss": 70816,
+     "functions": 975,
+     "disk": 2960441,
+     "status": "complete",
+     "what": "aaaa + Ps, no decompile"
+    }
+   },
+   "light": {
+    "level": "aa",
+    "wall": 0.52,
+    "cpu": 0.12000000000000001,
+    "rss": 42816,
+    "functions": 233,
+    "disk": 557613,
+    "status": "complete",
+    "what": "aa + Ps, no decompile"
+   }
+  },
+  "list_functions_n": 624,
+  "first_answer": {
+   "wall": 0.51,
+   "cpu": 0.11,
+   "rss": 72212,
+   "runs": [
+    {
+     "wall": 0.51,
+     "cpu": 0.11,
+     "rss": 72248,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 0.53,
+     "cpu": 0.09999999999999999,
+     "rss": 72100,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 0.5,
+     "cpu": 0.11,
+     "rss": 72212,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "r2",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-e",
+    "scr.interactive=false",
+    "-e",
+    "scr.utf8=false",
+    "-e",
+    "prj.vc=false",
+    "-e",
+    "log.level=1",
+    "-e",
+    "bin.relocs.apply=true",
+    "-e",
+    "dir.projects=/out/proj/_none",
+    "-i",
+    "/out/work/b81fb79621f44a4f8aa73c980858b391.r2",
+    "elf-x64-tar",
+    "-i <script>"
+   ],
+   "script": [
+    "af @ 0x488c0",
+    "?e R2BENCHMARK code",
+    "pdg @ 0x488c0"
+   ],
+   "text": "[redacted: third-party code listing, 26 lines, 616 bytes, sha256 04c502337d40c0c96c6a1e5bed52850458f251f3bf931f335c710e7cffe5ee5e; original in the private archive]",
+   "status": "complete",
+   "mode": "af",
+   "decompiler": "pdg",
+   "persisted": false,
+   "variants": {
+    "aaa": {
+     "wall": 7.48,
+     "cpu": 1.8299999999999998,
+     "rss": 93916,
+     "status": "complete",
+     "error": null,
+     "text_bytes": 2235
+    }
+   }
+  },
+  "warm_read": {
+   "wall": 4.1,
+   "cpu": 0.93,
+   "rss": 93980,
+   "runs": [
+    {
+     "wall": 4.82,
+     "cpu": 1.1099999999999999,
+     "rss": 93700,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 4.1,
+     "cpu": 0.93,
+     "rss": 94108,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 3.54,
+     "cpu": 0.7899999999999999,
+     "rss": 93980,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "r2",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-e",
+    "scr.interactive=false",
+    "-e",
+    "scr.utf8=false",
+    "-e",
+    "prj.vc=false",
+    "-e",
+    "log.level=1",
+    "-e",
+    "bin.relocs.apply=true",
+    "-e",
+    "dir.projects=/out/proj/elf-x64-tar",
+    "-i",
+    "/out/work/6265768baa01498cb03dd85901e43388.r2",
+    "elf-x64-tar",
+    "-i <script>"
+   ],
+   "script": [
+    "Po bench",
+    "?e R2BENCHMARK code",
+    "pdg @ 0x488c0"
+   ],
+   "text": "[redacted: third-party code listing, 27 lines, 616 bytes, sha256 689a9d456735a7c0d06595934803cd9d4d2ba3a6c649b08f0ed2837757700c5e; original in the private archive]",
+   "status": "complete",
+   "persisted": true,
+   "warm_cache_used": true,
+   "disk": 2586697,
+   "decompiler": "pdg",
+   "note": "the project stores analysis (flags, functions, xrefs, types), not pseudocode",
+   "live": {
+    "wall": 0.0,
+    "cpu": 0.0,
+    "calls": 5,
+    "method": "difference of 1 and 1+N pdg in one process"
+   }
+  },
+  "decompile_pdd": "[redacted: third-party code listing, 28 lines, 616 bytes, sha256 06d6a8cf61e7df5048bed777a97302f4390dc89131d7e5c6224ff7b6069c0034; original in the private archive]",
+  "find_by_name": {
+   "answer": [
+    "0x470f0",
+    1
+   ],
+   "cost": {
+    "wall": 3.07,
+    "cpu": 0.73,
+    "rss": 66200,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "find_by_string": {
+   "answer": [
+    [],
+    2
+   ],
+   "cost": {
+    "wall": 4.76,
+    "cpu": 1.2999999999999998,
+    "rss": 66048,
+    "processes": 2,
+    "task_mode": "warm",
+    "string_addresses": [
+     "0x5601c"
+    ],
+    "matched": 1
+   }
+  },
+  "find_by_address": {
+   "answer": [
+    [
+     "0x488c0",
+     "sym._obstack_newchunk"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.53,
+    "cpu": 0.61,
+    "rss": 66224,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "xrefs_to": {
+   "answer": [
+    [
+     "0x20d5e",
+     "0x2105f",
+     "0x21079",
+     "0x2108f",
+     "0x2309a",
+     "0x230fe",
+     "0x2316e",
+     "0x231e3",
+     "0x2ac62",
+     "0x2ac76",
+     "0x2acb2",
+     "0x2acc6",
+     "0x2ad6b",
+     "0x2adc8",
+     "0x34ffd",
+     "0x35033",
+     "0x3536c",
+     "0x35386",
+     "0x353a0",
+     "0x3559e",
+     "0x355b6",
+     "0x355ce",
+     "0x355f8",
+     "0x35618",
+     "0x35638",
+     "0x36d5a",
+     "0x36f49",
+     "0x36fa1",
+     "0x37afe",
+     "0x37b91",
+     "0x37c08",
+     "0x37c93",
+     "0x54219",
+     "0x542da",
+     "0x542fc",
+     "0x5432c",
+     "0x5478e",
+     "0x5480e",
+     "0x54842",
+     "0x54880",
+     "0x548a2",
+     "0x54937"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.74,
+    "cpu": 0.63,
+    "rss": 65748,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "callers": {
+   "answer": [
+    [
+     "0x20d10",
+     "0x20e00",
+     "0x21f30",
+     "0x2ab70",
+     "0x2ace0",
+     "0x540b0",
+     "0x54340"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 2.57,
+    "cpu": 0.6,
+    "rss": 65972,
+    "processes": 1,
+    "task_mode": "warm",
+    "call_sites": 42,
+    "sites_outside_functions": [
+     "0x34ffd",
+     "0x35033",
+     "0x3536c",
+     "0x35386",
+     "0x353a0",
+     "0x3559e",
+     "0x355b6",
+     "0x355ce",
+     "0x355f8",
+     "0x35618",
+     "0x35638",
+     "0x36d5a",
+     "0x36f49",
+     "0x36fa1",
+     "0x37afe",
+     "0x37b91",
+     "0x37c08",
+     "0x37c93"
+    ],
+    "other_ref_types": []
+   }
+  },
+  "mcp_open": {
+   "wall": 7.88,
+   "cpu": 1.8399999999999999,
+   "rss": 71588,
+   "runs": [
+    {
+     "wall": 7.88,
+     "cpu": 1.8399999999999999,
+     "rss": 71588,
+     "open_s": 0.05578902503475547,
+     "analyze_s": 7.292381249018945,
+     "functions": 876,
+     "analyze_text": "Analysis completed with level 2.\nFound 876 functions.\n\n<log>\n[INFO] Analyze all flags starting with sym. and entry0 (aa)\n[INFO] Analyze imports (af@@@i)\n[INFO] Name local plt stubs from their got relo"
+    }
+   ]
+  },
+  "mcp_find_by_name": {
+   "answer": [
+    "0x470f0",
+    1
+   ],
+   "cost": {
+    "wall": 0.13664610695559531,
+    "cpu": 0.040000000000000036,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 0.06636104406788945,
+    "analyze_s": 7.169796459027566
+   }
+  },
+  "mcp_find_by_string": {
+   "answer": [
+    [
+     "0x340f0"
+    ],
+    4
+   ],
+   "cost": {
+    "wall": 0.15698400209657848,
+    "cpu": 0.030000000000000027,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 4,
+    "setup_requests": 3,
+    "open_s": 0.06636104406788945,
+    "analyze_s": 7.169796459027566,
+    "flag_derived": true,
+    "listed_strings": 1,
+    "unresolved_flags": [],
+    "string_addresses": [
+     "0x5601c"
+    ]
+   }
+  },
+  "mcp_find_by_address": {
+   "answer": [
+    [
+     "0x488c0",
+     "sym._obstack_newchunk"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.002391219954006374,
+    "cpu": 0.010000000000000009,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 0.06636104406788945,
+    "analyze_s": 7.169796459027566,
+    "header": "318: sym._obstack_newchunk ("
+   }
+  },
+  "mcp_xrefs_to": {
+   "answer": [
+    [
+     "0x20d5e",
+     "0x2105f",
+     "0x21079",
+     "0x2108f",
+     "0x2309a",
+     "0x230fe",
+     "0x2316e",
+     "0x231e3",
+     "0x2ac62",
+     "0x2ac76",
+     "0x2acb2",
+     "0x2acc6",
+     "0x2ad6b",
+     "0x2adc8",
+     "0x34ffd",
+     "0x35033",
+     "0x3536c",
+     "0x35386",
+     "0x353a0",
+     "0x3559e",
+     "0x355b6",
+     "0x355ce",
+     "0x355f8",
+     "0x35618",
+     "0x35638",
+     "0x36d5a",
+     "0x36f49",
+     "0x36fa1",
+     "0x37afe",
+     "0x37b91",
+     "0x37c08",
+     "0x37c93",
+     "0x54219",
+     "0x542da",
+     "0x542fc",
+     "0x5432c",
+     "0x5478e",
+     "0x5480e",
+     "0x54842",
+     "0x54880",
+     "0x548a2",
+     "0x54937"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.011828946997411549,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 0.06636104406788945,
+    "analyze_s": 7.169796459027566
+   }
+  },
+  "mcp_callers": {
+   "answer": [
+    [
+     "0x20d10",
+     "0x20e00",
+     "0x21f30",
+     "0x2ab70",
+     "0x2ace0",
+     "0x340f0",
+     "0x35650",
+     "0x540b0",
+     "0x54340"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 0.17769829602912068,
+    "cpu": 0.040000000000000036,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 2,
+    "setup_requests": 3,
+    "open_s": 0.06636104406788945,
+    "analyze_s": 7.169796459027566,
+    "note": "axt text names the holder; mapped through list_functions (+1 request)"
+   }
+  },
+  "mcp_decompile": "[redacted: third-party code listing, 31 lines, 616 bytes, sha256 f057768f0e3b3c97d7561a4f2f286696ce114d250ef173b2ea3b8e76bb019347; original in the private archive]"
+ },
+ "macho-arm64-BootabilityBrain": {
+  "target": "0x29b910",
+  "inside": "0x29b914",
+  "named": {
+   "address": "0x194ae4",
+   "name": "UARPProtocolVersionResponseAdjustByProtocolVersion",
+   "src": "sym",
+   "zword_names": []
+  },
+  "string": {
+   "function": "0x27cf34",
+   "text": "AMAuthInstallBasebandLocalSign"
+  },
+  "supports": {
+   "status": "supported",
+   "detail": "mach0 arm/64 loaded; 13921 functions after aa (aaa finds more)",
+   "functions_aa": 13921,
+   "format": "mach0",
+   "arch": "arm",
+   "bits": 64,
+   "wall": 58.68,
+   "cpu": 18.27,
+   "rss": 271308
+  },
+  "_client_s": {
+   "supports": 60.05,
+   "analyse": 2307.35,
+   "list_functions_n": 32.79,
+   "first_answer": 409.86,
+   "warm_read": 149.15,
+   "decompile_pdd": 25.0,
+   "find_by_name": 29.44,
+   "find_by_string": 48.61,
+   "find_by_address": 24.17,
+   "xrefs_to": 23.8,
+   "callers": 24.2,
+   "mcp_open": 129.48,
+   "mcp_find_by_name": 127.83,
+   "mcp_find_by_string": 2.63,
+   "mcp_find_by_address": 0.01,
+   "mcp_xrefs_to": 0.0,
+   "mcp_callers": 2.6,
+   "mcp_decompile": 0.22
+  },
+  "analyse": {
+   "wall": 1972.95,
+   "cpu": 499.88,
+   "rss": 505328,
+   "runs": [
+    {
+     "wall": 1972.95,
+     "cpu": 499.88,
+     "rss": 505328
+    }
+   ],
+   "level": "aaa",
+   "decompiler": "pdg",
+   "pipeline": {
+    "wall": 211.26,
+    "cpu": 52.54,
+    "rss": 424804,
+    "what": "aaa + Ps (project save)"
+   },
+   "persisted": true,
+   "disk": 47550428,
+   "decompile_all": {
+    "wall": 1761.69,
+    "cpu": 447.34,
+    "rss": 505328,
+    "func_timeout_s": 60.0,
+    "budget_s": 1800.0
+   },
+   "functions": 13942,
+   "imports": 566,
+   "counts": {
+    "decompiled": 2715,
+    "failed": 1,
+    "timeout": 0
+   },
+   "not_reached": 10660,
+   "restarts": 0,
+   "timeouts": [],
+   "decompiled": true,
+   "status": "partial",
+   "levels": {
+    "aaa": {
+     "wall": 211.26,
+     "cpu": 52.54,
+     "rss": 424804,
+     "functions": 13942,
+     "disk": 47550428,
+     "row": true
+    },
+    "aa": {
+     "level": "aa",
+     "wall": 94.31,
+     "cpu": 23.470000000000002,
+     "rss": 307172,
+     "functions": 13921,
+     "disk": 28819351,
+     "status": "complete",
+     "what": "aa + Ps, no decompile"
+    },
+    "aaaa": {
+     "level": "aaaa",
+     "wall": 189.66,
+     "cpu": 47.13,
+     "rss": 424848,
+     "functions": 13942,
+     "disk": 47551329,
+     "status": "complete",
+     "what": "aaaa + Ps, no decompile"
+    }
+   },
+   "light": {
+    "level": "aa",
+    "wall": 94.31,
+    "cpu": 23.470000000000002,
+    "rss": 307172,
+    "functions": 13921,
+    "disk": 28819351,
+    "status": "complete",
+    "what": "aa + Ps, no decompile"
+   }
+  },
+  "list_functions_n": 13760,
+  "first_answer": {
+   "wall": 2.68,
+   "cpu": 0.64,
+   "rss": 126976,
+   "runs": [
+    {
+     "wall": 2.68,
+     "cpu": 0.64,
+     "rss": 126976,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 3.81,
+     "cpu": 0.92,
+     "rss": 126848,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 2.59,
+     "cpu": 0.6200000000000001,
+     "rss": 126976,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "r2",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-e",
+    "scr.interactive=false",
+    "-e",
+    "scr.utf8=false",
+    "-e",
+    "prj.vc=false",
+    "-e",
+    "log.level=1",
+    "-e",
+    "bin.relocs.apply=true",
+    "-e",
+    "dir.projects=/out/proj/_none",
+    "-i",
+    "/out/work/13231a430dd74209bc63e2d6cc6c1089.r2",
+    "macho-arm64-BootabilityBrain",
+    "-i <script>"
+   ],
+   "script": [
+    "af @ 0x29b910",
+    "?e R2BENCHMARK code",
+    "pdg @ 0x29b910"
+   ],
+   "text": "[redacted: third-party code listing, 17 lines, 616 bytes, sha256 71fa6eb57f4fc4f9dacdf4e1b51412c4bb5140735c403a8a7d086330ad24974d; original in the private archive]",
+   "status": "complete",
+   "mode": "af",
+   "decompiler": "pdg",
+   "persisted": false,
+   "variants": {
+    "aaa": {
+     "wall": 135.53,
+     "cpu": 33.9,
+     "rss": 378204,
+     "status": "complete",
+     "error": null,
+     "text_bytes": 1038
+    }
+   }
+  },
+  "warm_read": {
+   "wall": 24.22,
+   "cpu": 6.09,
+   "rss": 381088,
+   "runs": [
+    {
+     "wall": 24.22,
+     "cpu": 6.04,
+     "rss": 380932,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 24.2,
+     "cpu": 6.09,
+     "rss": 381208,
+     "exit": 0,
+     "timed_out": false
+    },
+    {
+     "wall": 24.43,
+     "cpu": 6.1000000000000005,
+     "rss": 381088,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "r2",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-e",
+    "scr.interactive=false",
+    "-e",
+    "scr.utf8=false",
+    "-e",
+    "prj.vc=false",
+    "-e",
+    "log.level=1",
+    "-e",
+    "bin.relocs.apply=true",
+    "-e",
+    "dir.projects=/out/proj/macho-arm64-BootabilityBrain",
+    "-i",
+    "/out/work/a3a7229ffacf4b69bf7adf13f8d37cf8.r2",
+    "macho-arm64-BootabilityBrain",
+    "-i <script>"
+   ],
+   "script": [
+    "Po bench",
+    "?e R2BENCHMARK code",
+    "pdg @ 0x29b910"
+   ],
+   "text": "[redacted: third-party code listing, 18 lines, 616 bytes, sha256 438c18cc6738534ba4bc797fa022809e5caa8916be802eb1ea68f25ab418dacf; original in the private archive]",
+   "status": "complete",
+   "persisted": true,
+   "warm_cache_used": true,
+   "disk": 47550428,
+   "decompiler": "pdg",
+   "note": "the project stores analysis (flags, functions, xrefs, types), not pseudocode",
+   "live": {
+    "wall": 0.0,
+    "cpu": 0.0,
+    "calls": 5,
+    "method": "difference of 1 and 1+N pdg in one process"
+   }
+  },
+  "decompile_pdd": "[redacted: third-party code listing, 20 lines, 616 bytes, sha256 6807f8f4434d4b5ef1b6679425181c8a689a584b9caa59fe4811264b5a31c3e1; original in the private archive]",
+  "find_by_name": {
+   "answer": [
+    "0x194ae4",
+    1
+   ],
+   "cost": {
+    "wall": 28.28,
+    "cpu": 7.109999999999999,
+    "rss": 380956,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "find_by_string": {
+   "answer": [
+    [
+     "0x14fd90",
+     "0x25a440",
+     "0x27cf20",
+     "0x27cf34",
+     "0x27cf48",
+     "0x27cf5c",
+     "0x27cf88",
+     "0x27cfb4",
+     "0x27cfe0",
+     "0x27d00c",
+     "0x27d038",
+     "0x27d064",
+     "0x27d090",
+     "0x27d0e0",
+     "0x27d0f4",
+     "0x27d108",
+     "0x27d11c",
+     "0x27d130"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 47.120000000000005,
+    "cpu": 11.84,
+    "rss": 380948,
+    "processes": 2,
+    "task_mode": "warm",
+    "string_addresses": [
+     "0x38296b",
+     "0x3908f9"
+    ],
+    "matched": 2
+   }
+  },
+  "find_by_address": {
+   "answer": [
+    [
+     "0x29b910",
+     "method.RoseRestoreHost.init___CFDictionary_const____CFString_const___clone_.cold.1_"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 24.13,
+    "cpu": 5.84,
+    "rss": 381204,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "xrefs_to": {
+   "answer": [
+    [
+     "0x1c0f48"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 23.07,
+    "cpu": 5.82,
+    "rss": 381044,
+    "processes": 1,
+    "task_mode": "warm"
+   }
+  },
+  "callers": {
+   "answer": [
+    [
+     "0x1c0b0c"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 23.43,
+    "cpu": 5.86,
+    "rss": 381204,
+    "processes": 1,
+    "task_mode": "warm",
+    "call_sites": 1,
+    "sites_outside_functions": [],
+    "other_ref_types": []
+   }
+  },
+  "mcp_open": {
+   "wall": 126.61,
+   "cpu": 31.56,
+   "rss": 384088,
+   "runs": [
+    {
+     "wall": 126.61,
+     "cpu": 31.56,
+     "rss": 384088,
+     "open_s": 1.5764705560868606,
+     "analyze_s": 121.82256962102838,
+     "functions": 16329,
+     "analyze_text": "Analysis completed with level 2.\nFound 16329 functions.\n\n<log>\n[INFO] Analyze all flags starting with sym. and entry0 (aa)\n[INFO] Analyze imports (af@@@i)\n[INFO] Name local plt stubs from their got re"
+    }
+   ]
+  },
+  "mcp_find_by_name": {
+   "answer": [
+    "0x194ae4",
+    1
+   ],
+   "cost": {
+    "wall": 2.6576245160540566,
+    "cpu": 0.6500000000000021,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 1.7208294860320166,
+    "analyze_s": 123.33461129199713
+   }
+  },
+  "mcp_find_by_string": {
+   "answer": [
+    null,
+    2
+   ],
+   "cost": {
+    "wall": 2.6284463870106265,
+    "cpu": 0.639999999999997,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 2,
+    "setup_requests": 3,
+    "open_s": 1.7208294860320166,
+    "analyze_s": 123.33461129199713,
+    "flag_derived": true,
+    "listed_strings": 0,
+    "unresolved_flags": [],
+    "string_addresses": []
+   }
+  },
+  "mcp_find_by_address": {
+   "answer": [
+    [
+     "0x29b910",
+     "method.RoseRestoreHost.init___CFDictionary_const____CFString_const___clone_.cold.1_"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0066025370033457875,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 1.7208294860320166,
+    "analyze_s": 123.33461129199713,
+    "header": "148: method.RoseRestoreHost.init___CFDictionary_const____CFString_const___clone_.cold.1_ ("
+   }
+  },
+  "mcp_xrefs_to": {
+   "answer": [
+    [
+     "0x1c0f48"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0007335640257224441,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 1,
+    "setup_requests": 3,
+    "open_s": 1.7208294860320166,
+    "analyze_s": 123.33461129199713
+   }
+  },
+  "mcp_callers": {
+   "answer": [
+    [
+     "0x1c0b0c"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 2.6021689800545573,
+    "cpu": 0.629999999999999,
+    "rss": null,
+    "processes": 0,
+    "task_mode": "mcp",
+    "requests": 2,
+    "setup_requests": 3,
+    "open_s": 1.7208294860320166,
+    "analyze_s": 123.33461129199713,
+    "note": "axt text names the holder; mapped through list_functions (+1 request)"
+   }
+  },
+  "mcp_decompile": "[redacted: third-party code listing, 20 lines, 615 bytes, sha256 c1abb8883c519eb0072dcff369ed2fc426ef3eb7a287e3bf943f77898ec04e93; original in the private archive]"
+ }
+}

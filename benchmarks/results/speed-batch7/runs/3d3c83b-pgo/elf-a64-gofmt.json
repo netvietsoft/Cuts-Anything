@@ -1,0 +1,31 @@
+{
+ "binary": "elf-a64-gofmt",
+ "import": {
+  "instructions": 9724506,
+  "task_clock_ms": 11.68,
+  "peak_rss_kib": 12068
+ },
+ "prepare": {
+  "instructions": 364906007,
+  "task_clock_ms": 66.58,
+  "peak_rss_kib": 12588
+ },
+ "run": {
+  "instructions": 34708198105,
+  "task_clock_ms": 6093.82,
+  "peak_rss_kib": 27284
+ },
+ "instructions": 35082828618,
+ "peak_rss_kib": 27284,
+ "counts": {
+  "candidate_count": 3181,
+  "complete": 3036,
+  "partial": 145,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "rows": 3181,
+ "store_bytes": 8461103,
+ "store_files": 205
+}

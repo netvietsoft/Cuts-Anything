@@ -1,0 +1,3 @@
+start 2026-11-21T21:08:43+07:00 load 7.74 9.15 7.98
+639ed39d32c4be84e11513fa3b0ccb9365514ba8654ea638be899829f061ff18  /root/zword-bench/b7-speed-3d3c83b/target/x86_64-unknown-linux-gnu/release/zword
+end 2026-11-21T21:09:33+07:00 load 9.47 9.43 8.15

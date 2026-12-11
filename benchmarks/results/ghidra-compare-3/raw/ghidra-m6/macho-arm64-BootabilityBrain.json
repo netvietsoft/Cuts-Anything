@@ -1,0 +1,324 @@
+{
+ "binary": "macho-arm64-BootabilityBrain",
+ "tasks": {
+  "find_function_by_name": {
+   "argument": "i2d_RSA_OAEP_PARAMS",
+   "cli_warm": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 3.751458869999624,
+    "median_cpu_s": 3.568244,
+    "median_peak_rss_kib": 362636,
+    "min_wall_s": 3.6719272049958818,
+    "max_wall_s": 3.7739304580027238,
+    "reply_head": "{\"task\": \"find_function_by_name\", \"argument\": \"i2d_RSA_OAEP_PARAMS\", \"functions\": [{\"address\": \"0xb0a68\", \"name\": \"_i2d_RSA_OAEP_PARAMS\", \"qualified\": \"_i2d_RSA_OAEP_PARAMS\", \"thunk\": false, \"body_bytes\": 12, \"instructions\": 3, \"source\": \"IMPORTED\"}], \"seconds\": 0.007839448}",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "want": "0xb0a68",
+     "got": [
+      "0xb0a68"
+     ],
+     "basis": "symbol table address of the name"
+    }
+   },
+   "live": {
+    "calls": 3,
+    "median_wall_s": 0.0009916970011545345,
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "want": "0xb0a68",
+     "got": [
+      "0xb0a68"
+     ],
+     "basis": "symbol table address of the name"
+    }
+   },
+   "cli_cold": {
+    "wall_s": 293.81725146484376,
+    "cpu_s": 168.89,
+    "peak_rss_kib": 887144,
+    "basis": "import + default auto-analysis + this answer, in the metric 1 process: wall from launch to the answer; CPU of the JVM plus the decompiler processes alive then (finished analyzer decompilers are not counted: a lower bound); JVM high-water RSS plus the live decompilers' RSS then",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "want": "0xb0a68",
+     "got": [
+      "0xb0a68"
+     ],
+     "basis": "symbol table address of the name"
+    }
+   }
+  },
+  "find_by_string": {
+   "argument": "DeserializeVerifyPolicy",
+   "cli_warm": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 4.383193752990337,
+    "median_cpu_s": 4.156174,
+    "median_peak_rss_kib": 414032,
+    "min_wall_s": 4.333713945001364,
+    "max_wall_s": 4.40913436000119,
+    "reply_head": "{\"task\": \"find_by_string\", \"argument\": \"DeserializeVerifyPolicy\", \"strings\": [{\"address\": \"0x39314a\", \"text\": \"DeserializeVerifyPolicy\", \"functions\": []}, {\"address\": \"0x529758\", \"text\": \"_DeserializeVerifyPolicy\", \"functions\": []}], \"seconds\": 0.730574397}",
+    "answer_correct": false,
+    "verdict": {
+     "pass": false,
+     "reference_sites": 1,
+     "covered": 0,
+     "uncovered": [
+      "0x15bc50"
+     ],
+     "uncovered_owners": {
+      "0x15bc50": [
+       "0x15bc3c"
+      ]
+     },
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "live": {
+    "calls": 3,
+    "median_wall_s": 0.6448480960098095,
+    "answer_correct": false,
+    "verdict": {
+     "pass": false,
+     "reference_sites": 1,
+     "covered": 0,
+     "uncovered": [
+      "0x15bc50"
+     ],
+     "uncovered_owners": {
+      "0x15bc50": [
+       "0x15bc3c"
+      ]
+     },
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "cli_cold": {
+    "wall_s": 294.2082514648437,
+    "cpu_s": 169.26,
+    "peak_rss_kib": 887344,
+    "basis": "import + default auto-analysis + this answer, in the metric 1 process: wall from launch to the answer; CPU of the JVM plus the decompiler processes alive then (finished analyzer decompilers are not counted: a lower bound); JVM high-water RSS plus the live decompilers' RSS then",
+    "answer_correct": false,
+    "verdict": {
+     "pass": false,
+     "reference_sites": 1,
+     "covered": 0,
+     "uncovered": [
+      "0x15bc50"
+     ],
+     "uncovered_owners": {
+      "0x15bc50": [
+       "0x15bc3c"
+      ]
+     },
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  },
+  "find_by_address": {
+   "argument": "0x10a2c0",
+   "cli_warm": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 3.689709220008808,
+    "median_cpu_s": 3.510373,
+    "median_peak_rss_kib": 363420,
+    "min_wall_s": 3.641022335999878,
+    "max_wall_s": 3.7624955420033075,
+    "reply_head": "{\"task\": \"find_by_address\", \"argument\": \"0x10a2c0\", \"function\": {\"address\": \"0x10a2bc\", \"name\": \"_AMSupportRsaCreateDataFromPem\", \"qualified\": \"_AMSupportRsaCreateDataFromPem\", \"thunk\": false, \"body_bytes\": 264, \"instructions\": 66, \"source\": \"IMPORTED\"}, \"seconds\": 0.014268066}",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "want": "0x10a2bc",
+     "got": "0x10a2bc",
+     "basis": "the function start the interior address was sampled from"
+    }
+   },
+   "live": {
+    "calls": 3,
+    "median_wall_s": 0.0006576390005648136,
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "want": "0x10a2bc",
+     "got": "0x10a2bc",
+     "basis": "the function start the interior address was sampled from"
+    }
+   },
+   "cli_cold": {
+    "wall_s": 294.20925146484376,
+    "cpu_s": 169.26,
+    "peak_rss_kib": 887344,
+    "basis": "import + default auto-analysis + this answer, in the metric 1 process: wall from launch to the answer; CPU of the JVM plus the decompiler processes alive then (finished analyzer decompilers are not counted: a lower bound); JVM high-water RSS plus the live decompilers' RSS then",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "want": "0x10a2bc",
+     "got": "0x10a2bc",
+     "basis": "the function start the interior address was sampled from"
+    }
+   }
+  },
+  "decompile": {
+   "argument": "0x10a2bc",
+   "cli_warm": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 3.9239656729914714,
+    "median_cpu_s": 3.5323719999999996,
+    "median_peak_rss_kib": 374584,
+    "min_wall_s": 3.914214857009938,
+    "max_wall_s": 3.9245796559989685,
+    "reply_head": "[redacted: third-party code listing, 1 lines, 400 bytes, sha256 9c817c0df0aca05c35ecf5694fd0e160cd157d7729d6feb7f82e392e7ce278dc; original in the private archive]",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "status": "ok",
+     "lines": 58,
+     "basis": "the whole function's C in one answer, decompiler status ok"
+    }
+   },
+   "live": {
+    "calls": 3,
+    "median_wall_s": 0.021633264987030998,
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "status": "ok",
+     "lines": 58,
+     "basis": "the whole function's C in one answer, decompiler status ok"
+    }
+   },
+   "cli_cold": {
+    "wall_s": 293.81625146484373,
+    "cpu_s": 168.89,
+    "peak_rss_kib": 887140,
+    "basis": "import + default auto-analysis + this answer, in the metric 1 process: wall from launch to the answer; CPU of the JVM plus the decompiler processes alive then (finished analyzer decompilers are not counted: a lower bound); JVM high-water RSS plus the live decompilers' RSS then",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "status": "ok",
+     "lines": 58,
+     "basis": "the whole function's C in one answer, decompiler status ok"
+    }
+   }
+  },
+  "xrefs_to": {
+   "argument": "0x10a2bc",
+   "cli_warm": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 3.6690668179944623,
+    "median_cpu_s": 3.479964,
+    "median_peak_rss_kib": 364168,
+    "min_wall_s": 3.636443044000771,
+    "max_wall_s": 3.683521575992927,
+    "reply_head": "{\"task\": \"xrefs_to\", \"argument\": \"0x10a2bc\", \"references\": [{\"source\": \"0x0\", \"type\": \"EXTERNAL\", \"function\": null}, {\"source\": \"0x4c9ab3\", \"type\": \"DATA\", \"function\": null}, {\"source\": \"0x24a8b8\", \"type\": \"UNCONDITIONAL_CALL\", \"function\": \"0x24a864\"}, {\"source\": \"0x24a930\", \"type\": \"UNCONDITIONAL_CALL\", \"function\": \"0x24a864\"}], \"seconds\": 0.014922207}",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "reference_sites": 2,
+     "matched": 2,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "live": {
+    "calls": 3,
+    "median_wall_s": 0.0002819920046022162,
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "reference_sites": 2,
+     "matched": 2,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   },
+   "cli_cold": {
+    "wall_s": 294.21025146484374,
+    "cpu_s": 169.26,
+    "peak_rss_kib": 887348,
+    "basis": "import + default auto-analysis + this answer, in the metric 1 process: wall from launch to the answer; CPU of the JVM plus the decompiler processes alive then (finished analyzer decompilers are not counted: a lower bound); JVM high-water RSS plus the live decompilers' RSS then",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "reference_sites": 2,
+     "matched": 2,
+     "missing": [],
+     "contradicted": [],
+     "truncated": false
+    }
+   }
+  },
+  "callers": {
+   "argument": "0x10a2bc",
+   "cli_warm": {
+    "trials": 3,
+    "ok_trials": 3,
+    "median_wall_s": 3.5911540719971526,
+    "median_cpu_s": 3.41282,
+    "median_peak_rss_kib": 363932,
+    "min_wall_s": 3.542147539992584,
+    "max_wall_s": 3.77084502800426,
+    "reply_head": "{\"task\": \"callers\", \"argument\": \"0x10a2bc\", \"callers\": [{\"address\": \"0x24a864\", \"name\": \"_AMSupportRsaCreateKeyFromPEMBuffer\"}], \"function_found\": true, \"seconds\": 0.014919067}",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "reference_sites": 2,
+     "covered": 2,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "live": {
+    "calls": 3,
+    "median_wall_s": 0.00016861299809534103,
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "reference_sites": 2,
+     "covered": 2,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   },
+   "cli_cold": {
+    "wall_s": 294.21025146484374,
+    "cpu_s": 169.26,
+    "peak_rss_kib": 887348,
+    "basis": "import + default auto-analysis + this answer, in the metric 1 process: wall from launch to the answer; CPU of the JVM plus the decompiler processes alive then (finished analyzer decompilers are not counted: a lower bound); JVM high-water RSS plus the live decompilers' RSS then",
+    "answer_correct": true,
+    "verdict": {
+     "pass": true,
+     "reference_sites": 2,
+     "covered": 2,
+     "uncovered": [],
+     "uncovered_owners": {},
+     "listed_without_reference_site": [],
+     "truncated": false
+    }
+   }
+  }
+ },
+ "live_server": {
+  "cpu_s": 9.68,
+  "peak_rss_kib_gnu_time": 473188,
+  "peak_rss_kib_tree_sampled": 479512,
+  "peak_rss_kib": 479512,
+  "ready_s": 5.923160104008275
+ }
+}

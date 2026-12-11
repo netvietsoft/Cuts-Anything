@@ -1,0 +1,33 @@
+binary: elf-a64-gofmt
+function: 0xb32b0
+borer listing: {'address': '0xb32b0', 'size': 64, 'blocks': 4, 'instrs': 16, 'callers': 0, 'callees': 2, 'src': 'sym', 'name': 'reflect.funcLayout.func1'}
+zword: status=complete instructions=17 lines=9
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 2 calls with inferred arguments; saves of x30, x29 not shown
+// name: reflect_funcLayout_func1
+uint64_t sub_b32b0() {
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        runtime_morestack(x3=x30);
+    }
+    reflect_unsafe_New(*(uint64_t*)(x26 + 8));
+    return 0x27df80;
+}
+
+============================== borer ==============================
+// reflect.funcLayout.func1 @ 0xb32b0: 16 instructions, 4 blocks
+// checked vs binary: statements as emitted, 4/4 blocks: 0 proved vs lift, 4 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30, x26: read but declared nowhere
+// signature: uint64_t reflect_funcLayout_func1()
+// source: reflect/type.go:2888
+extern uint64_t reflect_unsafe_New(uint64_t);
+extern uint64_t runtime_morestack(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t x0, x1, x2, arg_0;
+
+if (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  runtime_morestack(x0, x1, x2, x30);
+}
+reflect_unsafe_New(*(uint64_t*)(x26 + 8));
+return 0x27df80;
+# since=d3d9c1de
+# evidence: 2-18308925

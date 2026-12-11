@@ -1,0 +1,2811 @@
+{
+  "fixture": {
+    "arch": "aarch64",
+    "input_bytes": 4784,
+    "sha256": "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+    "compile_argv": [
+      "clang",
+      "--target=aarch64-linux-gnu",
+      "-fuse-ld=lld",
+      "-fasynchronous-unwind-tables",
+      "-Wl,--eh-frame-hdr",
+      "-nostdlib",
+      "-no-pie",
+      "-O2",
+      "/tmp/zword-stripped-unwind-trials/input/fixture.c",
+      "-o",
+      "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64.elf"
+    ],
+    "specimens": [
+      {
+        "kind": "loop",
+        "name": "_start",
+        "address": "0x210cbc",
+        "size": 4,
+        "instructions": [
+          "0x210cbc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 41,
+        "name": "bench_constant_01",
+        "address": "0x210cc0",
+        "size": 8,
+        "instructions": [
+          "0x210cc0",
+          "0x210cc4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 43,
+        "name": "bench_constant_02",
+        "address": "0x210cc8",
+        "size": 8,
+        "instructions": [
+          "0x210cc8",
+          "0x210ccc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 45,
+        "name": "bench_constant_03",
+        "address": "0x210cd0",
+        "size": 8,
+        "instructions": [
+          "0x210cd0",
+          "0x210cd4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 47,
+        "name": "bench_constant_04",
+        "address": "0x210cd8",
+        "size": 8,
+        "instructions": [
+          "0x210cd8",
+          "0x210cdc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 49,
+        "name": "bench_constant_05",
+        "address": "0x210ce0",
+        "size": 8,
+        "instructions": [
+          "0x210ce0",
+          "0x210ce4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 51,
+        "name": "bench_constant_06",
+        "address": "0x210ce8",
+        "size": 8,
+        "instructions": [
+          "0x210ce8",
+          "0x210cec"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 53,
+        "name": "bench_constant_07",
+        "address": "0x210cf0",
+        "size": 8,
+        "instructions": [
+          "0x210cf0",
+          "0x210cf4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 55,
+        "name": "bench_constant_08",
+        "address": "0x210cf8",
+        "size": 8,
+        "instructions": [
+          "0x210cf8",
+          "0x210cfc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 57,
+        "name": "bench_constant_09",
+        "address": "0x210d00",
+        "size": 8,
+        "instructions": [
+          "0x210d00",
+          "0x210d04"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 59,
+        "name": "bench_constant_10",
+        "address": "0x210d08",
+        "size": 8,
+        "instructions": [
+          "0x210d08",
+          "0x210d0c"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 61,
+        "name": "bench_constant_11",
+        "address": "0x210d10",
+        "size": 8,
+        "instructions": [
+          "0x210d10",
+          "0x210d14"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 63,
+        "name": "bench_constant_12",
+        "address": "0x210d18",
+        "size": 8,
+        "instructions": [
+          "0x210d18",
+          "0x210d1c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 41,
+        "name": "bench_add_01",
+        "address": "0x210d20",
+        "size": 8,
+        "instructions": [
+          "0x210d20",
+          "0x210d24"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 43,
+        "name": "bench_add_02",
+        "address": "0x210d28",
+        "size": 8,
+        "instructions": [
+          "0x210d28",
+          "0x210d2c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 45,
+        "name": "bench_add_03",
+        "address": "0x210d30",
+        "size": 8,
+        "instructions": [
+          "0x210d30",
+          "0x210d34"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 47,
+        "name": "bench_add_04",
+        "address": "0x210d38",
+        "size": 8,
+        "instructions": [
+          "0x210d38",
+          "0x210d3c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 49,
+        "name": "bench_add_05",
+        "address": "0x210d40",
+        "size": 8,
+        "instructions": [
+          "0x210d40",
+          "0x210d44"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 51,
+        "name": "bench_add_06",
+        "address": "0x210d48",
+        "size": 8,
+        "instructions": [
+          "0x210d48",
+          "0x210d4c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 53,
+        "name": "bench_add_07",
+        "address": "0x210d50",
+        "size": 8,
+        "instructions": [
+          "0x210d50",
+          "0x210d54"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 55,
+        "name": "bench_add_08",
+        "address": "0x210d58",
+        "size": 8,
+        "instructions": [
+          "0x210d58",
+          "0x210d5c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 57,
+        "name": "bench_add_09",
+        "address": "0x210d60",
+        "size": 8,
+        "instructions": [
+          "0x210d60",
+          "0x210d64"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 59,
+        "name": "bench_add_10",
+        "address": "0x210d68",
+        "size": 8,
+        "instructions": [
+          "0x210d68",
+          "0x210d6c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 61,
+        "name": "bench_add_11",
+        "address": "0x210d70",
+        "size": 8,
+        "instructions": [
+          "0x210d70",
+          "0x210d74"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 63,
+        "name": "bench_add_12",
+        "address": "0x210d78",
+        "size": 8,
+        "instructions": [
+          "0x210d78",
+          "0x210d7c"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 41,
+        "name": "bench_xor_01",
+        "address": "0x210d80",
+        "size": 12,
+        "instructions": [
+          "0x210d80",
+          "0x210d84",
+          "0x210d88"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 43,
+        "name": "bench_xor_02",
+        "address": "0x210d8c",
+        "size": 12,
+        "instructions": [
+          "0x210d8c",
+          "0x210d90",
+          "0x210d94"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 45,
+        "name": "bench_xor_03",
+        "address": "0x210d98",
+        "size": 12,
+        "instructions": [
+          "0x210d98",
+          "0x210d9c",
+          "0x210da0"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 47,
+        "name": "bench_xor_04",
+        "address": "0x210da4",
+        "size": 12,
+        "instructions": [
+          "0x210da4",
+          "0x210da8",
+          "0x210dac"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 49,
+        "name": "bench_xor_05",
+        "address": "0x210db0",
+        "size": 12,
+        "instructions": [
+          "0x210db0",
+          "0x210db4",
+          "0x210db8"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 51,
+        "name": "bench_xor_06",
+        "address": "0x210dbc",
+        "size": 12,
+        "instructions": [
+          "0x210dbc",
+          "0x210dc0",
+          "0x210dc4"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 53,
+        "name": "bench_xor_07",
+        "address": "0x210dc8",
+        "size": 12,
+        "instructions": [
+          "0x210dc8",
+          "0x210dcc",
+          "0x210dd0"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 55,
+        "name": "bench_xor_08",
+        "address": "0x210dd4",
+        "size": 12,
+        "instructions": [
+          "0x210dd4",
+          "0x210dd8",
+          "0x210ddc"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 57,
+        "name": "bench_xor_09",
+        "address": "0x210de0",
+        "size": 12,
+        "instructions": [
+          "0x210de0",
+          "0x210de4",
+          "0x210de8"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 59,
+        "name": "bench_xor_10",
+        "address": "0x210dec",
+        "size": 12,
+        "instructions": [
+          "0x210dec",
+          "0x210df0",
+          "0x210df4"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 61,
+        "name": "bench_xor_11",
+        "address": "0x210df8",
+        "size": 12,
+        "instructions": [
+          "0x210df8",
+          "0x210dfc",
+          "0x210e00"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 63,
+        "name": "bench_xor_12",
+        "address": "0x210e04",
+        "size": 8,
+        "instructions": [
+          "0x210e04",
+          "0x210e08"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2055,
+        "name": "bench_multiply_01",
+        "address": "0x210e0c",
+        "size": 12,
+        "instructions": [
+          "0x210e0c",
+          "0x210e10",
+          "0x210e14"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2057,
+        "name": "bench_multiply_02",
+        "address": "0x210e18",
+        "size": 12,
+        "instructions": [
+          "0x210e18",
+          "0x210e1c",
+          "0x210e20"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2059,
+        "name": "bench_multiply_03",
+        "address": "0x210e24",
+        "size": 12,
+        "instructions": [
+          "0x210e24",
+          "0x210e28",
+          "0x210e2c"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2061,
+        "name": "bench_multiply_04",
+        "address": "0x210e30",
+        "size": 12,
+        "instructions": [
+          "0x210e30",
+          "0x210e34",
+          "0x210e38"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2063,
+        "name": "bench_multiply_05",
+        "address": "0x210e3c",
+        "size": 12,
+        "instructions": [
+          "0x210e3c",
+          "0x210e40",
+          "0x210e44"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2065,
+        "name": "bench_multiply_06",
+        "address": "0x210e48",
+        "size": 12,
+        "instructions": [
+          "0x210e48",
+          "0x210e4c",
+          "0x210e50"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2067,
+        "name": "bench_multiply_07",
+        "address": "0x210e54",
+        "size": 12,
+        "instructions": [
+          "0x210e54",
+          "0x210e58",
+          "0x210e5c"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2069,
+        "name": "bench_multiply_08",
+        "address": "0x210e60",
+        "size": 12,
+        "instructions": [
+          "0x210e60",
+          "0x210e64",
+          "0x210e68"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2071,
+        "name": "bench_multiply_09",
+        "address": "0x210e6c",
+        "size": 12,
+        "instructions": [
+          "0x210e6c",
+          "0x210e70",
+          "0x210e74"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2073,
+        "name": "bench_multiply_10",
+        "address": "0x210e78",
+        "size": 12,
+        "instructions": [
+          "0x210e78",
+          "0x210e7c",
+          "0x210e80"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2075,
+        "name": "bench_multiply_11",
+        "address": "0x210e84",
+        "size": 12,
+        "instructions": [
+          "0x210e84",
+          "0x210e88",
+          "0x210e8c"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2077,
+        "name": "bench_multiply_12",
+        "address": "0x210e90",
+        "size": 12,
+        "instructions": [
+          "0x210e90",
+          "0x210e94",
+          "0x210e98"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 1,
+        "name": "bench_shift_01",
+        "address": "0x210e9c",
+        "size": 8,
+        "instructions": [
+          "0x210e9c",
+          "0x210ea0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 2,
+        "name": "bench_shift_02",
+        "address": "0x210ea4",
+        "size": 8,
+        "instructions": [
+          "0x210ea4",
+          "0x210ea8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 3,
+        "name": "bench_shift_03",
+        "address": "0x210eac",
+        "size": 8,
+        "instructions": [
+          "0x210eac",
+          "0x210eb0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 4,
+        "name": "bench_shift_04",
+        "address": "0x210eb4",
+        "size": 8,
+        "instructions": [
+          "0x210eb4",
+          "0x210eb8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 5,
+        "name": "bench_shift_05",
+        "address": "0x210ebc",
+        "size": 8,
+        "instructions": [
+          "0x210ebc",
+          "0x210ec0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 6,
+        "name": "bench_shift_06",
+        "address": "0x210ec4",
+        "size": 8,
+        "instructions": [
+          "0x210ec4",
+          "0x210ec8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 7,
+        "name": "bench_shift_07",
+        "address": "0x210ecc",
+        "size": 8,
+        "instructions": [
+          "0x210ecc",
+          "0x210ed0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 8,
+        "name": "bench_shift_08",
+        "address": "0x210ed4",
+        "size": 8,
+        "instructions": [
+          "0x210ed4",
+          "0x210ed8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 9,
+        "name": "bench_shift_09",
+        "address": "0x210edc",
+        "size": 8,
+        "instructions": [
+          "0x210edc",
+          "0x210ee0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 10,
+        "name": "bench_shift_10",
+        "address": "0x210ee4",
+        "size": 8,
+        "instructions": [
+          "0x210ee4",
+          "0x210ee8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 11,
+        "name": "bench_shift_11",
+        "address": "0x210eec",
+        "size": 8,
+        "instructions": [
+          "0x210eec",
+          "0x210ef0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 12,
+        "name": "bench_shift_12",
+        "address": "0x210ef4",
+        "size": 8,
+        "instructions": [
+          "0x210ef4",
+          "0x210ef8"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 41,
+        "name": "bench_choose_01",
+        "address": "0x210efc",
+        "size": 12,
+        "instructions": [
+          "0x210efc",
+          "0x210f00",
+          "0x210f04"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 43,
+        "name": "bench_choose_02",
+        "address": "0x210f08",
+        "size": 12,
+        "instructions": [
+          "0x210f08",
+          "0x210f0c",
+          "0x210f10"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 45,
+        "name": "bench_choose_03",
+        "address": "0x210f14",
+        "size": 12,
+        "instructions": [
+          "0x210f14",
+          "0x210f18",
+          "0x210f1c"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 47,
+        "name": "bench_choose_04",
+        "address": "0x210f20",
+        "size": 12,
+        "instructions": [
+          "0x210f20",
+          "0x210f24",
+          "0x210f28"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 49,
+        "name": "bench_choose_05",
+        "address": "0x210f2c",
+        "size": 12,
+        "instructions": [
+          "0x210f2c",
+          "0x210f30",
+          "0x210f34"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 51,
+        "name": "bench_choose_06",
+        "address": "0x210f38",
+        "size": 12,
+        "instructions": [
+          "0x210f38",
+          "0x210f3c",
+          "0x210f40"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 53,
+        "name": "bench_choose_07",
+        "address": "0x210f44",
+        "size": 12,
+        "instructions": [
+          "0x210f44",
+          "0x210f48",
+          "0x210f4c"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 55,
+        "name": "bench_choose_08",
+        "address": "0x210f50",
+        "size": 12,
+        "instructions": [
+          "0x210f50",
+          "0x210f54",
+          "0x210f58"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 57,
+        "name": "bench_choose_09",
+        "address": "0x210f5c",
+        "size": 12,
+        "instructions": [
+          "0x210f5c",
+          "0x210f60",
+          "0x210f64"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 59,
+        "name": "bench_choose_10",
+        "address": "0x210f68",
+        "size": 12,
+        "instructions": [
+          "0x210f68",
+          "0x210f6c",
+          "0x210f70"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 61,
+        "name": "bench_choose_11",
+        "address": "0x210f74",
+        "size": 12,
+        "instructions": [
+          "0x210f74",
+          "0x210f78",
+          "0x210f7c"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 63,
+        "name": "bench_choose_12",
+        "address": "0x210f80",
+        "size": 12,
+        "instructions": [
+          "0x210f80",
+          "0x210f84",
+          "0x210f88"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 41,
+        "name": "bench_load_01",
+        "address": "0x210f8c",
+        "size": 12,
+        "instructions": [
+          "0x210f8c",
+          "0x210f90",
+          "0x210f94"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 43,
+        "name": "bench_load_02",
+        "address": "0x210f98",
+        "size": 12,
+        "instructions": [
+          "0x210f98",
+          "0x210f9c",
+          "0x210fa0"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 45,
+        "name": "bench_load_03",
+        "address": "0x210fa4",
+        "size": 12,
+        "instructions": [
+          "0x210fa4",
+          "0x210fa8",
+          "0x210fac"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 47,
+        "name": "bench_load_04",
+        "address": "0x210fb0",
+        "size": 12,
+        "instructions": [
+          "0x210fb0",
+          "0x210fb4",
+          "0x210fb8"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 49,
+        "name": "bench_load_05",
+        "address": "0x210fbc",
+        "size": 12,
+        "instructions": [
+          "0x210fbc",
+          "0x210fc0",
+          "0x210fc4"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 51,
+        "name": "bench_load_06",
+        "address": "0x210fc8",
+        "size": 12,
+        "instructions": [
+          "0x210fc8",
+          "0x210fcc",
+          "0x210fd0"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 53,
+        "name": "bench_load_07",
+        "address": "0x210fd4",
+        "size": 12,
+        "instructions": [
+          "0x210fd4",
+          "0x210fd8",
+          "0x210fdc"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 55,
+        "name": "bench_load_08",
+        "address": "0x210fe0",
+        "size": 12,
+        "instructions": [
+          "0x210fe0",
+          "0x210fe4",
+          "0x210fe8"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 57,
+        "name": "bench_load_09",
+        "address": "0x210fec",
+        "size": 12,
+        "instructions": [
+          "0x210fec",
+          "0x210ff0",
+          "0x210ff4"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 59,
+        "name": "bench_load_10",
+        "address": "0x210ff8",
+        "size": 12,
+        "instructions": [
+          "0x210ff8",
+          "0x210ffc",
+          "0x211000"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 61,
+        "name": "bench_load_11",
+        "address": "0x211004",
+        "size": 12,
+        "instructions": [
+          "0x211004",
+          "0x211008",
+          "0x21100c"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 63,
+        "name": "bench_load_12",
+        "address": "0x211010",
+        "size": 12,
+        "instructions": [
+          "0x211010",
+          "0x211014",
+          "0x211018"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 41,
+        "name": "bench_store_01",
+        "address": "0x21101c",
+        "size": 12,
+        "instructions": [
+          "0x21101c",
+          "0x211020",
+          "0x211024"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 43,
+        "name": "bench_store_02",
+        "address": "0x211028",
+        "size": 12,
+        "instructions": [
+          "0x211028",
+          "0x21102c",
+          "0x211030"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 45,
+        "name": "bench_store_03",
+        "address": "0x211034",
+        "size": 12,
+        "instructions": [
+          "0x211034",
+          "0x211038",
+          "0x21103c"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 47,
+        "name": "bench_store_04",
+        "address": "0x211040",
+        "size": 12,
+        "instructions": [
+          "0x211040",
+          "0x211044",
+          "0x211048"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 49,
+        "name": "bench_store_05",
+        "address": "0x21104c",
+        "size": 12,
+        "instructions": [
+          "0x21104c",
+          "0x211050",
+          "0x211054"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 51,
+        "name": "bench_store_06",
+        "address": "0x211058",
+        "size": 12,
+        "instructions": [
+          "0x211058",
+          "0x21105c",
+          "0x211060"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 53,
+        "name": "bench_store_07",
+        "address": "0x211064",
+        "size": 12,
+        "instructions": [
+          "0x211064",
+          "0x211068",
+          "0x21106c"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 55,
+        "name": "bench_store_08",
+        "address": "0x211070",
+        "size": 12,
+        "instructions": [
+          "0x211070",
+          "0x211074",
+          "0x211078"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 57,
+        "name": "bench_store_09",
+        "address": "0x21107c",
+        "size": 12,
+        "instructions": [
+          "0x21107c",
+          "0x211080",
+          "0x211084"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 59,
+        "name": "bench_store_10",
+        "address": "0x211088",
+        "size": 12,
+        "instructions": [
+          "0x211088",
+          "0x21108c",
+          "0x211090"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 61,
+        "name": "bench_store_11",
+        "address": "0x211094",
+        "size": 12,
+        "instructions": [
+          "0x211094",
+          "0x211098",
+          "0x21109c"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 63,
+        "name": "bench_store_12",
+        "address": "0x2110a0",
+        "size": 12,
+        "instructions": [
+          "0x2110a0",
+          "0x2110a4",
+          "0x2110a8"
+        ]
+      }
+    ],
+    "executable_address": "0x210cbc",
+    "executable_bytes": 1008,
+    "padding": [],
+    "defined_function_bytes": 1008,
+    "original_sha256": "d238b8b278948bde81a3dee5960c9b627833818afd75a9bd480d3c780f22f0cb",
+    "strip_argv": [
+      "llvm-strip-18",
+      "--strip-all",
+      "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64.elf",
+      "-o",
+      "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf"
+    ],
+    "retained_unwind_index": true,
+    "stripped_sections": "There are 7 section headers, starting at offset 0x10f0:\n\nSection Headers:\n  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al\n  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0\n  [ 1] .interp           PROGBITS        00000000002001c8 0001c8 00001b 00   A  0   0  1\n  [ 2] .note.gnu.build-id NOTE           00000000002001e4 0001e4 000018 00   A  0   0  4\n  [ 3] .eh_frame_hdr     PROGBITS        00000000002001fc 0001fc 000314 00   A  0   0  4\n  [ 4] .eh_frame         PROGBITS        0000000000200510 000510 0007ac 00   A  0   0  8\n  [ 5] .text             PROGBITS        0000000000210cbc 000cbc 0003f0 00  AX  0   0  4\n  [ 6] .shstrtab         STRTAB          0000000000000000 0010ac 000044 00      0   0  1\nKey to Flags:\n  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),\n  L (link order), O (extra OS processing required), G (group), T (TLS),\n  C (compressed), x (unknown), o (OS specific), E (exclude),\n  R (retain), p (processor specific)",
+    "text_sha256": "c20fc9ca63301f30d12a8fd1e5168962d069c6b2fe85ad424e29d8c6a3bcc072",
+    "stripped_program_headers": "Elf file type is EXEC (Executable file)\nEntry point 0x210cbc\nThere are 7 program headers, starting at offset 64\n\nProgram Headers:\n  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align\n  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000188 0x000188 R   0x8\n  INTERP         0x0001c8 0x00000000002001c8 0x00000000002001c8 0x00001b 0x00001b R   0x1\n      [Requesting program interpreter: /lib/ld-linux-aarch64.so.1]\n  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x000cbc 0x000cbc R   0x10000\n  LOAD           0x000cbc 0x0000000000210cbc 0x0000000000210cbc 0x0003f0 0x0003f0 R E 0x10000\n  GNU_EH_FRAME   0x0001fc 0x00000000002001fc 0x00000000002001fc 0x000314 0x000314 R   0x4\n  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x0\n  NOTE           0x0001e4 0x00000000002001e4 0x00000000002001e4 0x000018 0x000018 R   0x4\n\n Section to Segment mapping:\n  Segment Sections...\n   00     \n   01     .interp \n   02     .interp .note.gnu.build-id .eh_frame_hdr .eh_frame \n   03     .text \n   04     .eh_frame_hdr \n   05     \n   06     .note.gnu.build-id \n   None   .shstrtab"
+  },
+  "tools": {
+    "zword_path": "/tmp/zword-stripped-bench/zword-mcp",
+    "measured_at_utc": "2026-11-18T18:33:53Z",
+    "zword_sha256": "1ea1fadd69460d51c60139f82480c8cd5a2e6a914bfa7634eed3d6197ee9bd7f",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin",
+    "llvm_objdump": "Ubuntu LLVM version 18.1.3",
+    "rea_root": "/opt/rea-mcp/node_modules/rea-agents",
+    "rea_version": "6.5.0",
+    "rea_bridge_sha256": "db16aed4d16ab94da883843281ef7a8a33a244cd8379bd4013e8dee479c0a105",
+    "ghidra_install": "/tmp/zword-ghidra.2K8Dip/ghidra_12.1.4_PUBLIC",
+    "ghidra_version": "12.1.4",
+    "java": "openjdk 21.0.13.0.3 2026-10-24\nOpenJDK Runtime Environment (build 21.0.13.0.3+1-1-24.04.1-Ubuntu)\nOpenJDK 64-Bit Server VM (build 21.0.13.0.3+1-1-24.04.1-Ubuntu, mixed mode, sharing)",
+    "node": "v24.15.0",
+    "uname": "Linux <host> 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "cpu": [
+      {
+        "field": "Architecture:",
+        "data": "x86_64"
+      },
+      {
+        "field": "CPU op-mode(s):",
+        "data": "32-bit, 64-bit"
+      },
+      {
+        "field": "Address sizes:",
+        "data": "48 bits physical, 48 bits virtual"
+      },
+      {
+        "field": "Byte Order:",
+        "data": "Little Endian"
+      },
+      {
+        "field": "CPU(s):",
+        "data": "32"
+      },
+      {
+        "field": "On-line CPU(s) list:",
+        "data": "0-31"
+      },
+      {
+        "field": "Vendor ID:",
+        "data": "AuthenticAMD"
+      },
+      {
+        "field": "Model name:",
+        "data": "AMD Ryzen 9 9950X3D 16-Core Processor"
+      },
+      {
+        "field": "CPU family:",
+        "data": "26"
+      },
+      {
+        "field": "Model:",
+        "data": "68"
+      },
+      {
+        "field": "Thread(s) per core:",
+        "data": "2"
+      },
+      {
+        "field": "Core(s) per socket:",
+        "data": "16"
+      },
+      {
+        "field": "Socket(s):",
+        "data": "1"
+      },
+      {
+        "field": "Stepping:",
+        "data": "0"
+      },
+      {
+        "field": "BogoMIPS:",
+        "data": "8599.81"
+      },
+      {
+        "field": "Flags:",
+        "data": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx_vnni avx512_bf16 clzero xsaveerptr arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm avx512_vp2intersect"
+      },
+      {
+        "field": "Virtualization:",
+        "data": "AMD-V"
+      },
+      {
+        "field": "Hypervisor vendor:",
+        "data": "Microsoft"
+      },
+      {
+        "field": "Virtualization type:",
+        "data": "full"
+      },
+      {
+        "field": "L1d cache:",
+        "data": "768 KiB (16 instances)"
+      },
+      {
+        "field": "L1i cache:",
+        "data": "512 KiB (16 instances)"
+      },
+      {
+        "field": "L2 cache:",
+        "data": "16 MiB (16 instances)"
+      },
+      {
+        "field": "L3 cache:",
+        "data": "96 MiB (1 instance)"
+      },
+      {
+        "field": "NUMA node(s):",
+        "data": "1"
+      },
+      {
+        "field": "NUMA node0 CPU(s):",
+        "data": "0-31"
+      },
+      {
+        "field": "Vulnerability Gather data sampling:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Ghostwrite:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Indirect target selection:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Itlb multihit:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability L1tf:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Mds:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Meltdown:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Mmio stale data:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Old microcode:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Reg file data sampling:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Retbleed:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Spec rstack overflow:",
+        "data": "Vulnerable: Safe RET, no microcode"
+      },
+      {
+        "field": "Vulnerability Spec store bypass:",
+        "data": "Mitigation; Speculative Store Bypass disabled via prctl"
+      },
+      {
+        "field": "Vulnerability Spectre v1:",
+        "data": "Mitigation; usercopy/swapgs barriers and __user pointer sanitization"
+      },
+      {
+        "field": "Vulnerability Spectre v2:",
+        "data": "Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected"
+      },
+      {
+        "field": "Vulnerability Srbds:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Tsa:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Tsx async abort:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Vmscape:",
+        "data": "Not affected"
+      }
+    ],
+    "memtotal": "MemTotal:       64646280 kB",
+    "filesystem": "ext2/ext3"
+  },
+  "trials": [
+    {
+      "engine": "zword",
+      "round": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-1/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-1/export.json",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-1/store"
+      ],
+      "wall_s": 3.64,
+      "user_s": 0.07,
+      "system_s": 0.26,
+      "peak_rss_kib": 19736,
+      "retained_bytes": 574649,
+      "native_bytes": 528494,
+      "normalized_bytes": 46155,
+      "normalized_sha256": "3d3a2e9924f0ca8ca597c4a63c68432a761d016e587b01360ce9aae7aa269ca4",
+      "discovered": [
+        "0x210cbc",
+        "0x210cc0",
+        "0x210cc8",
+        "0x210cd0",
+        "0x210cd8",
+        "0x210ce0",
+        "0x210ce8",
+        "0x210cf0",
+        "0x210cf8",
+        "0x210d00",
+        "0x210d08",
+        "0x210d10",
+        "0x210d18",
+        "0x210d20",
+        "0x210d28",
+        "0x210d30",
+        "0x210d38",
+        "0x210d40",
+        "0x210d48",
+        "0x210d50",
+        "0x210d58",
+        "0x210d60",
+        "0x210d68",
+        "0x210d70",
+        "0x210d78",
+        "0x210d80",
+        "0x210d8c",
+        "0x210d98",
+        "0x210da4",
+        "0x210db0",
+        "0x210dbc",
+        "0x210dc8",
+        "0x210dd4",
+        "0x210de0",
+        "0x210dec",
+        "0x210df8",
+        "0x210e04",
+        "0x210e0c",
+        "0x210e18",
+        "0x210e24",
+        "0x210e30",
+        "0x210e3c",
+        "0x210e48",
+        "0x210e54",
+        "0x210e60",
+        "0x210e6c",
+        "0x210e78",
+        "0x210e84",
+        "0x210e90",
+        "0x210e9c",
+        "0x210ea4",
+        "0x210eac",
+        "0x210eb4",
+        "0x210ebc",
+        "0x210ec4",
+        "0x210ecc",
+        "0x210ed4",
+        "0x210edc",
+        "0x210ee4",
+        "0x210eec",
+        "0x210ef4",
+        "0x210efc",
+        "0x210f08",
+        "0x210f14",
+        "0x210f20",
+        "0x210f2c",
+        "0x210f38",
+        "0x210f44",
+        "0x210f50",
+        "0x210f5c",
+        "0x210f68",
+        "0x210f74",
+        "0x210f80",
+        "0x210f8c",
+        "0x210f98",
+        "0x210fa4",
+        "0x210fb0",
+        "0x210fbc",
+        "0x210fc8",
+        "0x210fd4",
+        "0x210fe0",
+        "0x210fec",
+        "0x210ff8",
+        "0x211004",
+        "0x211010",
+        "0x21101c",
+        "0x211028",
+        "0x211034",
+        "0x211040",
+        "0x21104c",
+        "0x211058",
+        "0x211064",
+        "0x211070",
+        "0x21107c",
+        "0x211088",
+        "0x211094",
+        "0x2110a0"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "add": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "load": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "store": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        }
+      },
+      "status": {
+        "complete": 97
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 0.015453230997081846,
+      "export_s": 3.6015955730108544,
+      "progress": {
+        "binary_id": "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+        "candidate_count": 97,
+        "complete": 97,
+        "decoded_bytes": 1008,
+        "decoded_instructions": 252,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "complete",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 0,
+        "pending": 0,
+        "scanned_bytes": 0,
+        "status": "complete",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 0,
+        "unexplored_range_count": 0,
+        "unsupported": 0
+      },
+      "ranges": [],
+      "candidate_evidence": {
+        "image_entry": 1,
+        "unwind_table": 97
+      },
+      "paged_artifacts": 97,
+      "unexplored_padding_bytes": 0,
+      "unexplored_other_bytes": 0,
+      "reopen_verified_artifacts": 97,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched",
+      "reopen_wall_s": 0.024294220027513802,
+      "reopen_lookup_s": 0.02198930998565629
+    },
+    {
+      "engine": "rea",
+      "round": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-unwind-trials/aarch64-rea-1/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf",
+        "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+        "/tmp/zword-stripped-unwind-trials/aarch64-rea-1/export.json"
+      ],
+      "wall_s": 12.63,
+      "user_s": 11.44,
+      "system_s": 0.98,
+      "peak_rss_kib": 679796,
+      "retained_bytes": 25751,
+      "native_bytes": 0,
+      "normalized_bytes": 25751,
+      "normalized_sha256": "af406c492f5e35d619b7fac642701932bbf585ba0b747790eba0177aace3d628",
+      "discovered": [
+        "0x210cbc",
+        "0x210cc0",
+        "0x210cc8",
+        "0x210cd0",
+        "0x210cd8",
+        "0x210ce0",
+        "0x210ce8",
+        "0x210cf0",
+        "0x210cf8",
+        "0x210d00",
+        "0x210d08",
+        "0x210d10",
+        "0x210d18",
+        "0x210d20",
+        "0x210d28",
+        "0x210d30",
+        "0x210d38",
+        "0x210d40",
+        "0x210d48",
+        "0x210d50",
+        "0x210d58",
+        "0x210d60",
+        "0x210d68",
+        "0x210d70",
+        "0x210d78",
+        "0x210d80",
+        "0x210d8c",
+        "0x210d98",
+        "0x210da4",
+        "0x210db0",
+        "0x210dbc",
+        "0x210dc8",
+        "0x210dd4",
+        "0x210de0",
+        "0x210dec",
+        "0x210df8",
+        "0x210e04",
+        "0x210e0c",
+        "0x210e18",
+        "0x210e24",
+        "0x210e30",
+        "0x210e3c",
+        "0x210e48",
+        "0x210e54",
+        "0x210e60",
+        "0x210e6c",
+        "0x210e78",
+        "0x210e84",
+        "0x210e90",
+        "0x210e9c",
+        "0x210ea4",
+        "0x210eac",
+        "0x210eb4",
+        "0x210ebc",
+        "0x210ec4",
+        "0x210ecc",
+        "0x210ed4",
+        "0x210edc",
+        "0x210ee4",
+        "0x210eec",
+        "0x210ef4",
+        "0x210efc",
+        "0x210f08",
+        "0x210f14",
+        "0x210f20",
+        "0x210f2c",
+        "0x210f38",
+        "0x210f44",
+        "0x210f50",
+        "0x210f5c",
+        "0x210f68",
+        "0x210f74",
+        "0x210f80",
+        "0x210f8c",
+        "0x210f98",
+        "0x210fa4",
+        "0x210fb0",
+        "0x210fbc",
+        "0x210fc8",
+        "0x210fd4",
+        "0x210fe0",
+        "0x210fec",
+        "0x210ff8",
+        "0x211004",
+        "0x211010",
+        "0x21101c",
+        "0x211028",
+        "0x211034",
+        "0x211040",
+        "0x21104c",
+        "0x211058",
+        "0x211064",
+        "0x211070",
+        "0x21107c",
+        "0x211088",
+        "0x211094",
+        "0x2110a0"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "add": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "load": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "store": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        }
+      },
+      "status": {
+        "rendered": 97
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 11.852528698,
+      "export_s": 12.374586929000001,
+      "scratch_bytes": 12392519
+    },
+    {
+      "engine": "rea",
+      "round": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-unwind-trials/aarch64-rea-2/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf",
+        "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+        "/tmp/zword-stripped-unwind-trials/aarch64-rea-2/export.json"
+      ],
+      "wall_s": 12.37,
+      "user_s": 11.22,
+      "system_s": 0.84,
+      "peak_rss_kib": 671672,
+      "retained_bytes": 25751,
+      "native_bytes": 0,
+      "normalized_bytes": 25751,
+      "normalized_sha256": "af406c492f5e35d619b7fac642701932bbf585ba0b747790eba0177aace3d628",
+      "discovered": [
+        "0x210cbc",
+        "0x210cc0",
+        "0x210cc8",
+        "0x210cd0",
+        "0x210cd8",
+        "0x210ce0",
+        "0x210ce8",
+        "0x210cf0",
+        "0x210cf8",
+        "0x210d00",
+        "0x210d08",
+        "0x210d10",
+        "0x210d18",
+        "0x210d20",
+        "0x210d28",
+        "0x210d30",
+        "0x210d38",
+        "0x210d40",
+        "0x210d48",
+        "0x210d50",
+        "0x210d58",
+        "0x210d60",
+        "0x210d68",
+        "0x210d70",
+        "0x210d78",
+        "0x210d80",
+        "0x210d8c",
+        "0x210d98",
+        "0x210da4",
+        "0x210db0",
+        "0x210dbc",
+        "0x210dc8",
+        "0x210dd4",
+        "0x210de0",
+        "0x210dec",
+        "0x210df8",
+        "0x210e04",
+        "0x210e0c",
+        "0x210e18",
+        "0x210e24",
+        "0x210e30",
+        "0x210e3c",
+        "0x210e48",
+        "0x210e54",
+        "0x210e60",
+        "0x210e6c",
+        "0x210e78",
+        "0x210e84",
+        "0x210e90",
+        "0x210e9c",
+        "0x210ea4",
+        "0x210eac",
+        "0x210eb4",
+        "0x210ebc",
+        "0x210ec4",
+        "0x210ecc",
+        "0x210ed4",
+        "0x210edc",
+        "0x210ee4",
+        "0x210eec",
+        "0x210ef4",
+        "0x210efc",
+        "0x210f08",
+        "0x210f14",
+        "0x210f20",
+        "0x210f2c",
+        "0x210f38",
+        "0x210f44",
+        "0x210f50",
+        "0x210f5c",
+        "0x210f68",
+        "0x210f74",
+        "0x210f80",
+        "0x210f8c",
+        "0x210f98",
+        "0x210fa4",
+        "0x210fb0",
+        "0x210fbc",
+        "0x210fc8",
+        "0x210fd4",
+        "0x210fe0",
+        "0x210fec",
+        "0x210ff8",
+        "0x211004",
+        "0x211010",
+        "0x21101c",
+        "0x211028",
+        "0x211034",
+        "0x211040",
+        "0x21104c",
+        "0x211058",
+        "0x211064",
+        "0x211070",
+        "0x21107c",
+        "0x211088",
+        "0x211094",
+        "0x2110a0"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "add": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "load": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "store": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        }
+      },
+      "status": {
+        "rendered": 97
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 11.516325681,
+      "export_s": 12.086590451,
+      "scratch_bytes": 12392519
+    },
+    {
+      "engine": "zword",
+      "round": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-2/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-2/export.json",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-2/store"
+      ],
+      "wall_s": 3.94,
+      "user_s": 0.08,
+      "system_s": 0.28,
+      "peak_rss_kib": 19648,
+      "retained_bytes": 574649,
+      "native_bytes": 528494,
+      "normalized_bytes": 46155,
+      "normalized_sha256": "3d3a2e9924f0ca8ca597c4a63c68432a761d016e587b01360ce9aae7aa269ca4",
+      "discovered": [
+        "0x210cbc",
+        "0x210cc0",
+        "0x210cc8",
+        "0x210cd0",
+        "0x210cd8",
+        "0x210ce0",
+        "0x210ce8",
+        "0x210cf0",
+        "0x210cf8",
+        "0x210d00",
+        "0x210d08",
+        "0x210d10",
+        "0x210d18",
+        "0x210d20",
+        "0x210d28",
+        "0x210d30",
+        "0x210d38",
+        "0x210d40",
+        "0x210d48",
+        "0x210d50",
+        "0x210d58",
+        "0x210d60",
+        "0x210d68",
+        "0x210d70",
+        "0x210d78",
+        "0x210d80",
+        "0x210d8c",
+        "0x210d98",
+        "0x210da4",
+        "0x210db0",
+        "0x210dbc",
+        "0x210dc8",
+        "0x210dd4",
+        "0x210de0",
+        "0x210dec",
+        "0x210df8",
+        "0x210e04",
+        "0x210e0c",
+        "0x210e18",
+        "0x210e24",
+        "0x210e30",
+        "0x210e3c",
+        "0x210e48",
+        "0x210e54",
+        "0x210e60",
+        "0x210e6c",
+        "0x210e78",
+        "0x210e84",
+        "0x210e90",
+        "0x210e9c",
+        "0x210ea4",
+        "0x210eac",
+        "0x210eb4",
+        "0x210ebc",
+        "0x210ec4",
+        "0x210ecc",
+        "0x210ed4",
+        "0x210edc",
+        "0x210ee4",
+        "0x210eec",
+        "0x210ef4",
+        "0x210efc",
+        "0x210f08",
+        "0x210f14",
+        "0x210f20",
+        "0x210f2c",
+        "0x210f38",
+        "0x210f44",
+        "0x210f50",
+        "0x210f5c",
+        "0x210f68",
+        "0x210f74",
+        "0x210f80",
+        "0x210f8c",
+        "0x210f98",
+        "0x210fa4",
+        "0x210fb0",
+        "0x210fbc",
+        "0x210fc8",
+        "0x210fd4",
+        "0x210fe0",
+        "0x210fec",
+        "0x210ff8",
+        "0x211004",
+        "0x211010",
+        "0x21101c",
+        "0x211028",
+        "0x211034",
+        "0x211040",
+        "0x21104c",
+        "0x211058",
+        "0x211064",
+        "0x211070",
+        "0x21107c",
+        "0x211088",
+        "0x211094",
+        "0x2110a0"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "add": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "load": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "store": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        }
+      },
+      "status": {
+        "complete": 97
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 0.015466530981939286,
+      "export_s": 3.909843656991143,
+      "progress": {
+        "binary_id": "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+        "candidate_count": 97,
+        "complete": 97,
+        "decoded_bytes": 1008,
+        "decoded_instructions": 252,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "complete",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 0,
+        "pending": 0,
+        "scanned_bytes": 0,
+        "status": "complete",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 0,
+        "unexplored_range_count": 0,
+        "unsupported": 0
+      },
+      "ranges": [],
+      "candidate_evidence": {
+        "unwind_table": 97,
+        "image_entry": 1
+      },
+      "paged_artifacts": 97,
+      "unexplored_padding_bytes": 0,
+      "unexplored_other_bytes": 0,
+      "reopen_verified_artifacts": 97,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched",
+      "reopen_wall_s": 0.017588175018317997,
+      "reopen_lookup_s": 0.015149837010540068
+    },
+    {
+      "engine": "zword",
+      "round": 3,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-3/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-3/export.json",
+        "/tmp/zword-stripped-unwind-trials/aarch64-zword-3/store"
+      ],
+      "wall_s": 3.7,
+      "user_s": 0.04,
+      "system_s": 0.27,
+      "peak_rss_kib": 19732,
+      "retained_bytes": 574649,
+      "native_bytes": 528494,
+      "normalized_bytes": 46155,
+      "normalized_sha256": "3d3a2e9924f0ca8ca597c4a63c68432a761d016e587b01360ce9aae7aa269ca4",
+      "discovered": [
+        "0x210cbc",
+        "0x210cc0",
+        "0x210cc8",
+        "0x210cd0",
+        "0x210cd8",
+        "0x210ce0",
+        "0x210ce8",
+        "0x210cf0",
+        "0x210cf8",
+        "0x210d00",
+        "0x210d08",
+        "0x210d10",
+        "0x210d18",
+        "0x210d20",
+        "0x210d28",
+        "0x210d30",
+        "0x210d38",
+        "0x210d40",
+        "0x210d48",
+        "0x210d50",
+        "0x210d58",
+        "0x210d60",
+        "0x210d68",
+        "0x210d70",
+        "0x210d78",
+        "0x210d80",
+        "0x210d8c",
+        "0x210d98",
+        "0x210da4",
+        "0x210db0",
+        "0x210dbc",
+        "0x210dc8",
+        "0x210dd4",
+        "0x210de0",
+        "0x210dec",
+        "0x210df8",
+        "0x210e04",
+        "0x210e0c",
+        "0x210e18",
+        "0x210e24",
+        "0x210e30",
+        "0x210e3c",
+        "0x210e48",
+        "0x210e54",
+        "0x210e60",
+        "0x210e6c",
+        "0x210e78",
+        "0x210e84",
+        "0x210e90",
+        "0x210e9c",
+        "0x210ea4",
+        "0x210eac",
+        "0x210eb4",
+        "0x210ebc",
+        "0x210ec4",
+        "0x210ecc",
+        "0x210ed4",
+        "0x210edc",
+        "0x210ee4",
+        "0x210eec",
+        "0x210ef4",
+        "0x210efc",
+        "0x210f08",
+        "0x210f14",
+        "0x210f20",
+        "0x210f2c",
+        "0x210f38",
+        "0x210f44",
+        "0x210f50",
+        "0x210f5c",
+        "0x210f68",
+        "0x210f74",
+        "0x210f80",
+        "0x210f8c",
+        "0x210f98",
+        "0x210fa4",
+        "0x210fb0",
+        "0x210fbc",
+        "0x210fc8",
+        "0x210fd4",
+        "0x210fe0",
+        "0x210fec",
+        "0x210ff8",
+        "0x211004",
+        "0x211010",
+        "0x21101c",
+        "0x211028",
+        "0x211034",
+        "0x211040",
+        "0x21104c",
+        "0x211058",
+        "0x211064",
+        "0x211070",
+        "0x21107c",
+        "0x211088",
+        "0x211094",
+        "0x2110a0"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "add": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "load": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "store": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        }
+      },
+      "status": {
+        "complete": 97
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 0.017316966026555747,
+      "export_s": 3.6625814859871753,
+      "progress": {
+        "binary_id": "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+        "candidate_count": 97,
+        "complete": 97,
+        "decoded_bytes": 1008,
+        "decoded_instructions": 252,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "complete",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 0,
+        "pending": 0,
+        "scanned_bytes": 0,
+        "status": "complete",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 0,
+        "unexplored_range_count": 0,
+        "unsupported": 0
+      },
+      "ranges": [],
+      "candidate_evidence": {
+        "unwind_table": 97,
+        "image_entry": 1
+      },
+      "paged_artifacts": 97,
+      "unexplored_padding_bytes": 0,
+      "unexplored_other_bytes": 0,
+      "reopen_verified_artifacts": 97,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched",
+      "reopen_wall_s": 0.018590848019812256,
+      "reopen_lookup_s": 0.016230034991167486
+    },
+    {
+      "engine": "rea",
+      "round": 3,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-unwind-trials/aarch64-rea-3/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-unwind-trials/input/corpus-aarch64-stripped.elf",
+        "0ee149c6e45bbeb4cd8be4b169bbc37ace7060591b942729df4d02866b7bed23",
+        "/tmp/zword-stripped-unwind-trials/aarch64-rea-3/export.json"
+      ],
+      "wall_s": 16.3,
+      "user_s": 12.65,
+      "system_s": 1.76,
+      "peak_rss_kib": 682080,
+      "retained_bytes": 25751,
+      "native_bytes": 0,
+      "normalized_bytes": 25751,
+      "normalized_sha256": "af406c492f5e35d619b7fac642701932bbf585ba0b747790eba0177aace3d628",
+      "discovered": [
+        "0x210cbc",
+        "0x210cc0",
+        "0x210cc8",
+        "0x210cd0",
+        "0x210cd8",
+        "0x210ce0",
+        "0x210ce8",
+        "0x210cf0",
+        "0x210cf8",
+        "0x210d00",
+        "0x210d08",
+        "0x210d10",
+        "0x210d18",
+        "0x210d20",
+        "0x210d28",
+        "0x210d30",
+        "0x210d38",
+        "0x210d40",
+        "0x210d48",
+        "0x210d50",
+        "0x210d58",
+        "0x210d60",
+        "0x210d68",
+        "0x210d70",
+        "0x210d78",
+        "0x210d80",
+        "0x210d8c",
+        "0x210d98",
+        "0x210da4",
+        "0x210db0",
+        "0x210dbc",
+        "0x210dc8",
+        "0x210dd4",
+        "0x210de0",
+        "0x210dec",
+        "0x210df8",
+        "0x210e04",
+        "0x210e0c",
+        "0x210e18",
+        "0x210e24",
+        "0x210e30",
+        "0x210e3c",
+        "0x210e48",
+        "0x210e54",
+        "0x210e60",
+        "0x210e6c",
+        "0x210e78",
+        "0x210e84",
+        "0x210e90",
+        "0x210e9c",
+        "0x210ea4",
+        "0x210eac",
+        "0x210eb4",
+        "0x210ebc",
+        "0x210ec4",
+        "0x210ecc",
+        "0x210ed4",
+        "0x210edc",
+        "0x210ee4",
+        "0x210eec",
+        "0x210ef4",
+        "0x210efc",
+        "0x210f08",
+        "0x210f14",
+        "0x210f20",
+        "0x210f2c",
+        "0x210f38",
+        "0x210f44",
+        "0x210f50",
+        "0x210f5c",
+        "0x210f68",
+        "0x210f74",
+        "0x210f80",
+        "0x210f8c",
+        "0x210f98",
+        "0x210fa4",
+        "0x210fb0",
+        "0x210fbc",
+        "0x210fc8",
+        "0x210fd4",
+        "0x210fe0",
+        "0x210fec",
+        "0x210ff8",
+        "0x211004",
+        "0x211010",
+        "0x21101c",
+        "0x211028",
+        "0x211034",
+        "0x211040",
+        "0x21104c",
+        "0x211058",
+        "0x211064",
+        "0x211070",
+        "0x21107c",
+        "0x211088",
+        "0x211094",
+        "0x2110a0"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "add": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "load": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        },
+        "store": {
+          "expected": 12,
+          "exact": 12,
+          "effect": 12,
+          "both": 12
+        }
+      },
+      "status": {
+        "rendered": 97
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 15.379141157,
+      "export_s": 16.028220136,
+      "scratch_bytes": 12392519
+    }
+  ],
+  "samples": {
+    "zword": [
+      {
+        "address": "0x210cbc",
+        "status": "complete",
+        "addresses": [
+          "0x210cbc"
+        ],
+        "pseudocode": "function sub_210cbc() {\n    goto L_210cbc;\nL_210cbc:\n    goto L_210cbc;\n}"
+      },
+      {
+        "address": "0x210cc0",
+        "status": "complete",
+        "addresses": [
+          "0x210cc0",
+          "0x210cc4"
+        ],
+        "pseudocode": "function sub_210cc0() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x30\" });\n    goto L_210cc0;\nL_210cc0:\n    d2 = zext64(u32(0x29));\n    return_to_address(d1);\n}"
+      },
+      {
+        "address": "0x210d20",
+        "status": "complete",
+        "addresses": [
+          "0x210d20",
+          "0x210d24"
+        ],
+        "pseudocode": "function sub_210d20() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x30\" });\n    goto L_210d20;\nL_210d20:\n    d2 = zext64(u32(extract_bits(d0, 0, 32) + u32(0x29)));\n    return_to_address(d1);\n}"
+      },
+      {
+        "address": "0x210d80",
+        "status": "complete",
+        "addresses": [
+          "0x210d80",
+          "0x210d84",
+          "0x210d88"
+        ],
+        "pseudocode": "function sub_210d80() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x30\" });\n    d2 = live_in(Register { root: \"x8\" });\n    goto L_210d80;\nL_210d80:\n    d3 = zext64(u32(0x29));\n    d4 = zext64(u32(extract_bits(d0, 0, 32) ^ extract_bits(d3, 0, 32)));\n    return_to_address(d1);\n}"
+      },
+      {
+        "address": "0x210e0c",
+        "status": "complete",
+        "addresses": [
+          "0x210e0c",
+          "0x210e10",
+          "0x210e14"
+        ],
+        "pseudocode": "function sub_210e0c() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x30\" });\n    d2 = live_in(Register { root: \"x8\" });\n    goto L_210e0c;\nL_210e0c:\n    d3 = zext64(u32(0x807));\n    d4 = zext64(u32(extract_bits(d0, 0, 32) * extract_bits(d3, 0, 32)));\n    return_to_address(d1);\n}"
+      },
+      {
+        "address": "0x210e9c",
+        "status": "complete",
+        "addresses": [
+          "0x210e9c",
+          "0x210ea0"
+        ],
+        "pseudocode": "function sub_210e9c() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x30\" });\n    goto L_210e9c;\nL_210e9c:\n    d2 = zext64(u32(extract_bits(d0, 0, 32) >> u32(0x1)));\n    return_to_address(d1);\n}"
+      },
+      {
+        "address": "0x210efc",
+        "status": "complete",
+        "addresses": [
+          "0x210efc",
+          "0x210f00",
+          "0x210f04"
+        ],
+        "pseudocode": "function sub_210efc() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x1\" });\n    d2 = live_in(Register { root: \"x30\" });\n    d3 = live_in(Nzcv);\n    goto L_210efc;\nL_210efc:\n    d4 = aarch64_sub_nzcv(32, Subtract, extract_bits(d0, 0, 32), u32(0x29));\n    d5 = zext64(u32(select(aarch64_condition(3, d4), extract_bits(d1, 0, 32), extract_bits(d0, 0, 32))));\n    return_to_address(d2);\n}"
+      },
+      {
+        "address": "0x210f8c",
+        "status": "complete",
+        "addresses": [
+          "0x210f8c",
+          "0x210f90",
+          "0x210f94"
+        ],
+        "pseudocode": "function sub_210f8c() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x2\" });\n    d2 = live_in(Register { root: \"x30\" });\n    d3 = live_in(Register { root: \"x8\" });\n    d4 = live_in(Memory);\n    goto L_210f8c;\nL_210f8c:\n    d5 = zext64(load32(d4, wrap64(d1 + 0)));\n    d6 = zext64(u32(extract_bits(d5, 0, 32) + u32(0x29)));\n    return_to_address(d2);\n}"
+      },
+      {
+        "address": "0x21101c",
+        "status": "complete",
+        "addresses": [
+          "0x21101c",
+          "0x211020",
+          "0x211024"
+        ],
+        "pseudocode": "function sub_21101c() {\n    d0 = live_in(Register { root: \"x0\" });\n    d1 = live_in(Register { root: \"x2\" });\n    d2 = live_in(Register { root: \"x30\" });\n    d3 = live_in(Register { root: \"x8\" });\n    d4 = live_in(Memory);\n    goto L_21101c;\nL_21101c:\n    d5 = zext64(u32(extract_bits(d0, 0, 32) + u32(0x29)));\n    d6 = store32(d4, wrap64(d1 + 0), extract_bits(d5, 0, 32));\n    return_to_address(d2);\n}"
+      }
+    ],
+    "rea": [
+      {
+        "address": "0x210cbc",
+        "status": "rendered",
+        "body_bytes": 4,
+        "addresses": [
+          "0x210cbc"
+        ],
+        "pseudocode": "\nvoid entry(void)\n\n{\n  do {\n                    /* WARNING: Do nothing block with infinite loop */\n  } while( true );\n}\n\n"
+      },
+      {
+        "address": "0x210cc0",
+        "status": "rendered",
+        "body_bytes": 8,
+        "addresses": [
+          "0x210cc0",
+          "0x210cc4"
+        ],
+        "pseudocode": "\nundefined8 FUN_00210cc0(void)\n\n{\n  return 0x29;\n}\n\n"
+      },
+      {
+        "address": "0x210d20",
+        "status": "rendered",
+        "body_bytes": 8,
+        "addresses": [
+          "0x210d20",
+          "0x210d24"
+        ],
+        "pseudocode": "\nint FUN_00210d20(int param_1)\n\n{\n  return param_1 + 0x29;\n}\n\n"
+      },
+      {
+        "address": "0x210d80",
+        "status": "rendered",
+        "body_bytes": 12,
+        "addresses": [
+          "0x210d80",
+          "0x210d84",
+          "0x210d88"
+        ],
+        "pseudocode": "\nuint FUN_00210d80(uint param_1)\n\n{\n  return param_1 ^ 0x29;\n}\n\n"
+      },
+      {
+        "address": "0x210e0c",
+        "status": "rendered",
+        "body_bytes": 12,
+        "addresses": [
+          "0x210e0c",
+          "0x210e10",
+          "0x210e14"
+        ],
+        "pseudocode": "\nint FUN_00210e0c(int param_1)\n\n{\n  return param_1 * 0x807;\n}\n\n"
+      },
+      {
+        "address": "0x210e9c",
+        "status": "rendered",
+        "body_bytes": 8,
+        "addresses": [
+          "0x210e9c",
+          "0x210ea0"
+        ],
+        "pseudocode": "\nulong FUN_00210e9c(ulong param_1)\n\n{\n  return param_1 >> 1 & 0x7fffffff;\n}\n\n"
+      },
+      {
+        "address": "0x210efc",
+        "status": "rendered",
+        "body_bytes": 12,
+        "addresses": [
+          "0x210efc",
+          "0x210f00",
+          "0x210f04"
+        ],
+        "pseudocode": "\nuint FUN_00210efc(uint param_1,uint param_2)\n\n{\n  if (0x28 < param_1) {\n    param_2 = param_1;\n  }\n  return param_2;\n}\n\n"
+      },
+      {
+        "address": "0x210f8c",
+        "status": "rendered",
+        "body_bytes": 12,
+        "addresses": [
+          "0x210f8c",
+          "0x210f90",
+          "0x210f94"
+        ],
+        "pseudocode": "\nint FUN_00210f8c(undefined8 param_1,undefined8 param_2,int *param_3)\n\n{\n  return *param_3 + 0x29;\n}\n\n"
+      },
+      {
+        "address": "0x21101c",
+        "status": "rendered",
+        "body_bytes": 12,
+        "addresses": [
+          "0x21101c",
+          "0x211020",
+          "0x211024"
+        ],
+        "pseudocode": "\nvoid FUN_0021101c(int param_1,undefined8 param_2,int *param_3)\n\n{\n  *param_3 = param_1 + 0x29;\n  return;\n}\n\n"
+      }
+    ]
+  }
+}

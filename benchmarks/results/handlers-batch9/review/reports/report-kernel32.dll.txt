@@ -1,0 +1,68 @@
+before: 2724 functions; result status {'complete': 2404, 'partial': 320}; graph status {'partial': 1993, 'complete': 731}
+after: 2724 functions; result status {'complete': 2635, 'partial': 89}; graph status {'partial': 1944, 'complete': 780}
+
+before: 296 partial functions carry a Windows exception warning
+
+before: partial functions by Windows exception warning
+     239  Windows exception metadata: unsupported PE x64 language handler
+      57  Windows exception continuation entry state is unmodeled
+       4  Windows exception continuation: <a warning of the detached traversal>
+
+before: ...whose only graph warning is that one
+      36  Windows exception metadata: unsupported PE x64 language handler
+      21  Windows exception continuation entry state is unmodeled
+
+after: 57 partial functions carry a Windows exception warning
+
+after: partial functions by Windows exception warning
+      57  Windows exception continuation entry state is unmodeled
+       4  Windows exception continuation: <a warning of the detached traversal>
+
+after: ...whose only graph warning is that one
+      21  Windows exception continuation entry state is unmodeled
+
+result status, before -> after
+    2404  complete -> complete
+     231  partial -> complete
+      89  partial -> partial
+control (no exception metadata read): 2724 functions; result status {'complete': 2692, 'partial': 32}; graph status {'partial': 1914, 'complete': 810}
+
+result status, control -> after
+    2635  complete -> complete
+      57  complete -> partial
+      32  partial -> partial
+
+after: partial only because of exception metadata (complete in the control), by the warnings it carries
+      53  Windows exception continuation entry state is unmodeled
+       4  Windows exception continuation entry state is unmodeled + Windows exception continuation: <a warning of the detached traversal>
+
+after: functions with exception evidence, by kind
+     239  gs_cookie_check
+     129  c_scope
+
+after: functions with exception evidence, by handler
+     239  gs_cookie_check handler 0x180084d68
+     109  c_scope handler 0x180056b9c (import slot 0x18008d040)
+      20  c_scope handler 0x180084df0 (import slot 0x18008d040)
+
+after: functions whose handler is not identified
+
+after: functions that carry a handler provenance warning: {'complete': 316, 'partial': 67}
+after: ...by what the identification rests on (complete / partial / other)
+      71       58      0  import name (observed metadata, code in another module)
+     245        9      0  code: every path continues the search
+       9       11      0  code: cookie wrapper in front of a named handler
+     254       20      0  failure report: assumes named system imports behave as documented
+      14        1      0  the code is a chained fragment or an inner entry of the owner
+
+after: continuations
+      59  in-owner continuation addresses
+      58  detached blocks decoded
+      57  functions with an in-owner continuation
+      53  ...of those functions, detached traversal complete
+
+after: __finally callbacks, by what the callback is in the sweep (one per naming function)
+      84  complete
+
+after: filter funclets, by what the callback is in the sweep (one per naming function)
+      53  complete

@@ -1,0 +1,99 @@
+binary: elf-a64-gofmt
+function: 0xbe450
+borer listing: {'address': '0xbe450', 'size': 72, 'blocks': 5, 'instrs': 18, 'callers': 0, 'callees': 2, 'src': 'sym', 'name': 'os.(*unixDirent).String'}
+zword: status=partial instructions=18 lines=74
+
+============================== zword ==============================
+function sub_be450() {
+    d0 = live_in(Register { root: "sp" });
+    d1 = live_in(Register { root: "x0" });
+    d2 = live_in(Register { root: "x1" });
+    d3 = live_in(Register { root: "x16" });
+    d4 = live_in(Register { root: "x28" });
+    d5 = live_in(Register { root: "x29" });
+    d6 = live_in(Register { root: "x3" });
+    d7 = live_in(Register { root: "x30" });
+    d8 = live_in(Nzcv);
+    d9 = live_in(Memory);
+    goto L_be450;
+L_be450:
+    d10 = d0;
+    d11 = d1;
+    d12 = d2;
+    d13 = d3;
+    d14 = d4;
+    d15 = d5;
+    d16 = d6;
+    d17 = d7;
+    d18 = d8;
+    d19 = d9;
+    while (true) {
+        d20 = load64(d19, wrap64(d14 + 16));
+        d21 = aarch64_sub_nzcv(64, Subtract, d10, d20);
+        if (!(aarch64_condition(9, d21))) break;
+        d22 = store64(d19, wrap64(d10 + 8), d11);
+        d23 = u64(u64(0x0) | d17);
+        call(0x8f3b0); /* Go calling convention unresolved */
+        d24 = unknown_value();
+        d25 = unknown_value();
+        d26 = unknown_value();
+        d27 = unknown_value();
+        d28 = unknown_value();
+        d29 = unknown_value();
+        d30 = unknown_value();
+        d31 = unknown_value();
+        d32 = unknown_value();
+        d33 = unknown_value();
+        d34 = load64(d33, wrap64(d24 + 8));
+        /* continue to 0xbe450 */
+        d10 = d24;
+        d11 = d34;
+        d12 = d26;
+        d13 = d27;
+        d14 = d28;
+        d15 = d29;
+        d16 = d30;
+        d17 = d31;
+        d18 = d32;
+        d19 = d33;
+    }
+    goto L_be45c;
+L_be45c:
+    d35 = store64(d19, wrap64(d10 + -32), d17);
+    d36 = u64(wrap64(d10 + -32));
+    d37 = store64(d35, wrap64(d36 + -8), d15);
+    d38 = u64(d36 - u64(0x8));
+    d39 = u64(u64(0x0) | d11);
+    d40 = u64(0x29a000);
+    d41 = u64(d40 + u64(0x6e8));
+    call(0xb6270); /* inferred go_internal_arm64 ABI */ d42 = u64(0xbe478); /* x30 link */
+    d43 = unknown_value();
+    d44 = unknown_value();
+    d45 = unknown_value();
+    d46 = unknown_value();
+    d47 = unknown_value();
+    d48 = unknown_value();
+    d49 = load64(d48, wrap64(d36 + -8));
+    d50 = load64(d48, wrap64(d36 + 0));
+    d51 = u64(wrap64(d36 + 32));
+    return_to_address(d50); /* x0 = d43 at return */ /* memory = d48 at return */
+}
+
+============================== borer ==============================
+// os.(*unixDirent).String @ 0xbe450: 18 instructions, 5 blocks
+// checked vs binary: statements as emitted, 5/5 blocks: 0 proved vs lift, 5 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t os.(*unixDirent).String(uint64_t a1)
+// source: os/file_unix.go:465
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, arg_8, x1, x2, arg_0;
+
+var1 = a1;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  runtime_morestack_noctxt(var1, x1, x2, x30);
+  var1 = arg_8;
+}
+return io/fs_FormatDirEntry(0x29a6e8, var1);
+# since=34820206
+# evidence: 4-56bff2d9

@@ -1,0 +1,938 @@
+{
+  "fixture": {
+    "arch": "x86_64",
+    "sha256": "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+    "compile_argv": [
+      "clang",
+      "--target=x86_64-linux-gnu",
+      "-fuse-ld=lld",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-nostdlib",
+      "-no-pie",
+      "-O2",
+      "/tmp/zword-stripped-reachable-trials/input/reachable.c",
+      "-o",
+      "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64.elf"
+    ],
+    "specimens": [
+      {
+        "name": "_start",
+        "kind": "reachable_entry",
+        "address": "0x201220",
+        "size": 34,
+        "instructions": [
+          "0x201220",
+          "0x201221",
+          "0x201227",
+          "0x20122c",
+          "0x201232",
+          "0x201240"
+        ],
+        "instruction_text": [
+          "pushq %rax",
+          "movl 0x101d(%rip), %edi      # 0x202244 <sink>",
+          "callq 0x201210 <reachable_call>",
+          "movl %eax, 0x1012(%rip)      # 0x202244 <sink>",
+          "nopw %cs:(%rax,%rax)",
+          "jmp 0x201240 <_start+0x20>"
+        ],
+        "call_target": "0x201210"
+      },
+      {
+        "name": "reachable_call",
+        "kind": "reachable_call",
+        "address": "0x201210",
+        "size": 11,
+        "instructions": [
+          "0x201210",
+          "0x201211",
+          "0x201216",
+          "0x201219",
+          "0x20121a"
+        ],
+        "instruction_text": [
+          "pushq %rax",
+          "callq 0x201200 <leaf>",
+          "addl $0x13, %eax",
+          "popq %rcx",
+          "retq "
+        ],
+        "call_target": "0x201200"
+      },
+      {
+        "name": "leaf",
+        "kind": "reachable_leaf",
+        "address": "0x201200",
+        "size": 4,
+        "instructions": [
+          "0x201200",
+          "0x201203"
+        ],
+        "instruction_text": [
+          "leal 0x25(%rdi), %eax",
+          "retq "
+        ],
+        "call_target": null
+      }
+    ],
+    "padding": [
+      {
+        "address": "0x201204",
+        "bytes": 12,
+        "mnemonic": "nopw"
+      },
+      {
+        "address": "0x20121b",
+        "bytes": 5,
+        "mnemonic": "nopl"
+      }
+    ],
+    "executable_address": "0x201200",
+    "executable_bytes": 66,
+    "defined_function_bytes": 49,
+    "original_sha256": "962e40f671c7d4da4f317f34e55081f6e64bc56ab983bb839fd52ace3818dac1",
+    "input_bytes": 1016,
+    "strip_argv": [
+      "llvm-strip-18",
+      "--strip-all",
+      "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64.elf",
+      "-o",
+      "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf"
+    ],
+    "retained_unwind_index": false,
+    "stripped_sections": "There are 6 section headers, starting at offset 0x278:\n\nSection Headers:\n  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al\n  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0\n  [ 1] .interp           PROGBITS        00000000002001c8 0001c8 00001c 00   A  0   0  1\n  [ 2] .note.gnu.build-id NOTE           00000000002001e4 0001e4 000018 00   A  0   0  4\n  [ 3] .text             PROGBITS        0000000000201200 000200 000042 00  AX  0   0 16\n  [ 4] .bss              NOBITS          0000000000202244 000244 000004 00  WA  0   0  4\n  [ 5] .shstrtab         STRTAB          0000000000000000 000244 000031 00      0   0  1\nKey to Flags:\n  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),\n  L (link order), O (extra OS processing required), G (group), T (TLS),\n  C (compressed), x (unknown), o (OS specific), E (exclude),\n  R (retain), l (large), p (processor specific)",
+    "text_sha256": "4559eab8ae7f751fd981bfc88be7c9c14f3f4dc277c2ac5cadcc9decb744d105",
+    "stripped_program_headers": "Elf file type is EXEC (Executable file)\nEntry point 0x201220\nThere are 7 program headers, starting at offset 64\n\nProgram Headers:\n  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align\n  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000188 0x000188 R   0x8\n  INTERP         0x0001c8 0x00000000002001c8 0x00000000002001c8 0x00001c 0x00001c R   0x1\n      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]\n  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x0001fc 0x0001fc R   0x1000\n  LOAD           0x000200 0x0000000000201200 0x0000000000201200 0x000042 0x000042 R E 0x1000\n  LOAD           0x000244 0x0000000000202244 0x0000000000202244 0x000000 0x000004 RW  0x1000\n  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x0\n  NOTE           0x0001e4 0x00000000002001e4 0x00000000002001e4 0x000018 0x000018 R   0x4\n\n Section to Segment mapping:\n  Segment Sections...\n   00     \n   01     .interp \n   02     .interp .note.gnu.build-id \n   03     .text \n   04     .bss \n   05     \n   06     .note.gnu.build-id \n   None   .shstrtab"
+  },
+  "tools": {
+    "zword_path": "/tmp/zword-stripped-bench/zword-mcp",
+    "measured_at_utc": "2026-11-18T18:34:52Z",
+    "zword_sha256": "1ea1fadd69460d51c60139f82480c8cd5a2e6a914bfa7634eed3d6197ee9bd7f",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin",
+    "llvm_objdump": "Ubuntu LLVM version 18.1.3",
+    "rea_root": "/opt/rea-mcp/node_modules/rea-agents",
+    "rea_version": "6.5.0",
+    "rea_bridge_sha256": "db16aed4d16ab94da883843281ef7a8a33a244cd8379bd4013e8dee479c0a105",
+    "ghidra_install": "/tmp/zword-ghidra.2K8Dip/ghidra_12.1.4_PUBLIC",
+    "ghidra_version": "12.1.4",
+    "java": "openjdk 21.0.13.0.3 2026-10-24\nOpenJDK Runtime Environment (build 21.0.13.0.3+1-1-24.04.1-Ubuntu)\nOpenJDK 64-Bit Server VM (build 21.0.13.0.3+1-1-24.04.1-Ubuntu, mixed mode, sharing)",
+    "node": "v24.15.0",
+    "uname": "Linux <host> 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "cpu": [
+      {
+        "field": "Architecture:",
+        "data": "x86_64"
+      },
+      {
+        "field": "CPU op-mode(s):",
+        "data": "32-bit, 64-bit"
+      },
+      {
+        "field": "Address sizes:",
+        "data": "48 bits physical, 48 bits virtual"
+      },
+      {
+        "field": "Byte Order:",
+        "data": "Little Endian"
+      },
+      {
+        "field": "CPU(s):",
+        "data": "32"
+      },
+      {
+        "field": "On-line CPU(s) list:",
+        "data": "0-31"
+      },
+      {
+        "field": "Vendor ID:",
+        "data": "AuthenticAMD"
+      },
+      {
+        "field": "Model name:",
+        "data": "AMD Ryzen 9 9950X3D 16-Core Processor"
+      },
+      {
+        "field": "CPU family:",
+        "data": "26"
+      },
+      {
+        "field": "Model:",
+        "data": "68"
+      },
+      {
+        "field": "Thread(s) per core:",
+        "data": "2"
+      },
+      {
+        "field": "Core(s) per socket:",
+        "data": "16"
+      },
+      {
+        "field": "Socket(s):",
+        "data": "1"
+      },
+      {
+        "field": "Stepping:",
+        "data": "0"
+      },
+      {
+        "field": "BogoMIPS:",
+        "data": "8599.81"
+      },
+      {
+        "field": "Flags:",
+        "data": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx_vnni avx512_bf16 clzero xsaveerptr arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm avx512_vp2intersect"
+      },
+      {
+        "field": "Virtualization:",
+        "data": "AMD-V"
+      },
+      {
+        "field": "Hypervisor vendor:",
+        "data": "Microsoft"
+      },
+      {
+        "field": "Virtualization type:",
+        "data": "full"
+      },
+      {
+        "field": "L1d cache:",
+        "data": "768 KiB (16 instances)"
+      },
+      {
+        "field": "L1i cache:",
+        "data": "512 KiB (16 instances)"
+      },
+      {
+        "field": "L2 cache:",
+        "data": "16 MiB (16 instances)"
+      },
+      {
+        "field": "L3 cache:",
+        "data": "96 MiB (1 instance)"
+      },
+      {
+        "field": "NUMA node(s):",
+        "data": "1"
+      },
+      {
+        "field": "NUMA node0 CPU(s):",
+        "data": "0-31"
+      },
+      {
+        "field": "Vulnerability Gather data sampling:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Ghostwrite:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Indirect target selection:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Itlb multihit:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability L1tf:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Mds:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Meltdown:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Mmio stale data:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Old microcode:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Reg file data sampling:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Retbleed:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Spec rstack overflow:",
+        "data": "Vulnerable: Safe RET, no microcode"
+      },
+      {
+        "field": "Vulnerability Spec store bypass:",
+        "data": "Mitigation; Speculative Store Bypass disabled via prctl"
+      },
+      {
+        "field": "Vulnerability Spectre v1:",
+        "data": "Mitigation; usercopy/swapgs barriers and __user pointer sanitization"
+      },
+      {
+        "field": "Vulnerability Spectre v2:",
+        "data": "Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected"
+      },
+      {
+        "field": "Vulnerability Srbds:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Tsa:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Tsx async abort:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Vmscape:",
+        "data": "Not affected"
+      }
+    ],
+    "memtotal": "MemTotal:       64646280 kB",
+    "filesystem": "ext2/ext3"
+  },
+  "trials": [
+    {
+      "engine": "zword",
+      "round": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-1/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-1/export.json",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-1/store"
+      ],
+      "wall_s": 0.15,
+      "user_s": 0.02,
+      "system_s": 0.02,
+      "peak_rss_kib": 19468,
+      "retained_bytes": 30096,
+      "native_bytes": 27666,
+      "normalized_bytes": 2430,
+      "normalized_sha256": "2820d0b886486f6c2a4935e561e8d098a634cce8e09afd21fcd4a0b03f1bbb96",
+      "discovered": [
+        "0x201200",
+        "0x201210",
+        "0x201220"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "reachable_entry": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 0,
+          "both": 0
+        },
+        "reachable_call": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 0,
+          "both": 0
+        },
+        "reachable_leaf": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        }
+      },
+      "status": {
+        "complete": 1,
+        "partial": 2
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "_start",
+          "status": "partial",
+          "exact": true,
+          "effect": false
+        },
+        {
+          "name": "reachable_call",
+          "status": "partial",
+          "exact": true,
+          "effect": false
+        }
+      ],
+      "discover_s": 0.016214956995099783,
+      "export_s": 0.11853878200054169,
+      "progress": {
+        "binary_id": "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+        "candidate_count": 3,
+        "complete": 1,
+        "decoded_bytes": 49,
+        "decoded_instructions": 13,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "partial",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 2,
+        "pending": 0,
+        "scanned_bytes": 17,
+        "status": "partial",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 17,
+        "unexplored_range_count": 2,
+        "unsupported": 0
+      },
+      "ranges": [
+        {
+          "end": "0x201210",
+          "start": "0x201204"
+        },
+        {
+          "end": "0x201220",
+          "start": "0x20121b"
+        }
+      ],
+      "candidate_evidence": {
+        "direct_call": 2,
+        "image_entry": 1
+      },
+      "paged_artifacts": 3,
+      "unexplored_padding_bytes": 17,
+      "unexplored_other_bytes": 0,
+      "reopen_wall_s": 0.0037007139762863517,
+      "reopen_lookup_s": 0.0014346599928103387,
+      "reopen_verified_artifacts": 3,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched"
+    },
+    {
+      "engine": "rea",
+      "round": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-reachable-trials/x86_64-rea-1/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf",
+        "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+        "/tmp/zword-stripped-reachable-trials/x86_64-rea-1/export.json"
+      ],
+      "wall_s": 11.19,
+      "user_s": 10.25,
+      "system_s": 0.72,
+      "peak_rss_kib": 638280,
+      "retained_bytes": 974,
+      "native_bytes": 0,
+      "normalized_bytes": 974,
+      "normalized_sha256": "005c409d24a11aa5c6b604ea2d956e37ed1acb6fc1041a912ee4d6af54967b65",
+      "discovered": [
+        "0x201200",
+        "0x201210",
+        "0x201220"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "reachable_entry": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "reachable_call": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "reachable_leaf": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        }
+      },
+      "status": {
+        "rendered": 3
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 10.822348740999999,
+      "export_s": 10.922676555,
+      "scratch_bytes": 12142784
+    },
+    {
+      "engine": "rea",
+      "round": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-reachable-trials/x86_64-rea-2/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf",
+        "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+        "/tmp/zword-stripped-reachable-trials/x86_64-rea-2/export.json"
+      ],
+      "wall_s": 11.25,
+      "user_s": 10.15,
+      "system_s": 0.73,
+      "peak_rss_kib": 633824,
+      "retained_bytes": 974,
+      "native_bytes": 0,
+      "normalized_bytes": 974,
+      "normalized_sha256": "005c409d24a11aa5c6b604ea2d956e37ed1acb6fc1041a912ee4d6af54967b65",
+      "discovered": [
+        "0x201200",
+        "0x201210",
+        "0x201220"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "reachable_entry": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "reachable_call": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "reachable_leaf": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        }
+      },
+      "status": {
+        "rendered": 3
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 10.86786503,
+      "export_s": 10.951650515,
+      "scratch_bytes": 12142784
+    },
+    {
+      "engine": "zword",
+      "round": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-2/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-2/export.json",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-2/store"
+      ],
+      "wall_s": 0.16,
+      "user_s": 0.03,
+      "system_s": 0.02,
+      "peak_rss_kib": 19620,
+      "retained_bytes": 30096,
+      "native_bytes": 27666,
+      "normalized_bytes": 2430,
+      "normalized_sha256": "2820d0b886486f6c2a4935e561e8d098a634cce8e09afd21fcd4a0b03f1bbb96",
+      "discovered": [
+        "0x201200",
+        "0x201210",
+        "0x201220"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "reachable_entry": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 0,
+          "both": 0
+        },
+        "reachable_call": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 0,
+          "both": 0
+        },
+        "reachable_leaf": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        }
+      },
+      "status": {
+        "complete": 1,
+        "partial": 2
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "_start",
+          "status": "partial",
+          "exact": true,
+          "effect": false
+        },
+        {
+          "name": "reachable_call",
+          "status": "partial",
+          "exact": true,
+          "effect": false
+        }
+      ],
+      "discover_s": 0.016828608000651002,
+      "export_s": 0.12691683002049103,
+      "progress": {
+        "binary_id": "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+        "candidate_count": 3,
+        "complete": 1,
+        "decoded_bytes": 49,
+        "decoded_instructions": 13,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "partial",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 2,
+        "pending": 0,
+        "scanned_bytes": 17,
+        "status": "partial",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 17,
+        "unexplored_range_count": 2,
+        "unsupported": 0
+      },
+      "ranges": [
+        {
+          "end": "0x201210",
+          "start": "0x201204"
+        },
+        {
+          "end": "0x201220",
+          "start": "0x20121b"
+        }
+      ],
+      "candidate_evidence": {
+        "direct_call": 2,
+        "image_entry": 1
+      },
+      "paged_artifacts": 3,
+      "unexplored_padding_bytes": 17,
+      "unexplored_other_bytes": 0,
+      "reopen_wall_s": 0.0039435739745385945,
+      "reopen_lookup_s": 0.002147526014596224,
+      "reopen_verified_artifacts": 3,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched"
+    },
+    {
+      "engine": "zword",
+      "round": 3,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-3/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-3/export.json",
+        "/tmp/zword-stripped-reachable-trials/x86_64-zword-3/store"
+      ],
+      "wall_s": 0.15,
+      "user_s": 0.01,
+      "system_s": 0.03,
+      "peak_rss_kib": 19484,
+      "retained_bytes": 30096,
+      "native_bytes": 27666,
+      "normalized_bytes": 2430,
+      "normalized_sha256": "2820d0b886486f6c2a4935e561e8d098a634cce8e09afd21fcd4a0b03f1bbb96",
+      "discovered": [
+        "0x201200",
+        "0x201210",
+        "0x201220"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "reachable_entry": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 0,
+          "both": 0
+        },
+        "reachable_call": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 0,
+          "both": 0
+        },
+        "reachable_leaf": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        }
+      },
+      "status": {
+        "complete": 1,
+        "partial": 2
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "_start",
+          "status": "partial",
+          "exact": true,
+          "effect": false
+        },
+        {
+          "name": "reachable_call",
+          "status": "partial",
+          "exact": true,
+          "effect": false
+        }
+      ],
+      "discover_s": 0.015771535981912166,
+      "export_s": 0.12508962699212134,
+      "progress": {
+        "binary_id": "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+        "candidate_count": 3,
+        "complete": 1,
+        "decoded_bytes": 49,
+        "decoded_instructions": 13,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "partial",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 2,
+        "pending": 0,
+        "scanned_bytes": 17,
+        "status": "partial",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 17,
+        "unexplored_range_count": 2,
+        "unsupported": 0
+      },
+      "ranges": [
+        {
+          "end": "0x201210",
+          "start": "0x201204"
+        },
+        {
+          "end": "0x201220",
+          "start": "0x20121b"
+        }
+      ],
+      "candidate_evidence": {
+        "direct_call": 2,
+        "image_entry": 1
+      },
+      "paged_artifacts": 3,
+      "unexplored_padding_bytes": 17,
+      "unexplored_other_bytes": 0,
+      "reopen_wall_s": 0.0044517890200950205,
+      "reopen_lookup_s": 0.001275466987863183,
+      "reopen_verified_artifacts": 3,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched"
+    },
+    {
+      "engine": "rea",
+      "round": 3,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-reachable-trials/x86_64-rea-3/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-reachable-trials/input/reachable-x86_64-stripped.elf",
+        "eeb69d38885606bdb8e1ee82d3714e56e6ef31e285272828be4fc1e83579d316",
+        "/tmp/zword-stripped-reachable-trials/x86_64-rea-3/export.json"
+      ],
+      "wall_s": 11.11,
+      "user_s": 10.16,
+      "system_s": 0.64,
+      "peak_rss_kib": 622924,
+      "retained_bytes": 974,
+      "native_bytes": 0,
+      "normalized_bytes": 974,
+      "normalized_sha256": "005c409d24a11aa5c6b604ea2d956e37ed1acb6fc1041a912ee4d6af54967b65",
+      "discovered": [
+        "0x201200",
+        "0x201210",
+        "0x201220"
+      ],
+      "missed": [],
+      "extra": [],
+      "counts": {
+        "reachable_entry": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "reachable_call": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "reachable_leaf": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        }
+      },
+      "status": {
+        "rendered": 3
+      },
+      "boundary_or_effect_misses": [],
+      "discover_s": 10.744626619,
+      "export_s": 10.844551073,
+      "scratch_bytes": 12142784
+    }
+  ],
+  "samples": {
+    "zword": [
+      {
+        "address": "0x201220",
+        "status": "partial",
+        "addresses": [
+          "0x201220",
+          "0x201221",
+          "0x201227",
+          "0x20122c",
+          "0x201232",
+          "0x201240"
+        ],
+        "pseudocode": "function sub_201220() {\n    d0 = live_in(Register { root: \"rax\" });\n    d1 = live_in(Register { root: \"rdi\" });\n    d2 = live_in(Register { root: \"rsp\" });\n    d3 = live_in(Memory);\n    goto L_201220;\nL_201220:\n    d4 = store64(d3, wrap64(d2 + -8), d0);\n    d5 = u64(d2 - u64(0x8));\n    d6 = zext64(load32(d4, wrap64(0x202244)));\n    call(0x201210);\n    unknown_effects(\"ABI-dependent call side effects are not modeled\");\n    d7 = unknown_value();\n    d8 = unknown_value();\n    d9 = unknown_value();\n    d10 = unknown_value();\n    d11 = store32(d10, wrap64(0x202244), extract_bits(d7, 0, 32));\n    /* nop */\n    goto L_201240;\nL_201240:\n    d12 = phi(L_201220: d7, L_201240: d12);\n    d13 = phi(L_201220: d8, L_201240: d13);\n    d14 = phi(L_201220: d9, L_201240: d14);\n    d15 = phi(L_201220: d11, L_201240: d15);\n    goto L_201240;\n}"
+      },
+      {
+        "address": "0x201210",
+        "status": "partial",
+        "addresses": [
+          "0x201210",
+          "0x201211",
+          "0x201216",
+          "0x201219",
+          "0x20121a"
+        ],
+        "pseudocode": "function sub_201210() {\n    d0 = live_in(Register { root: \"rax\" });\n    d1 = live_in(Register { root: \"rcx\" });\n    d2 = live_in(Register { root: \"rsp\" });\n    d3 = live_in(Flags);\n    d4 = live_in(Memory);\n    goto L_201210;\nL_201210:\n    d5 = store64(d4, wrap64(d2 + -8), d0);\n    d6 = u64(d2 - u64(0x8));\n    call(0x201200);\n    unknown_effects(\"ABI-dependent call side effects are not modeled\");\n    d7 = unknown_value();\n    d8 = unknown_value();\n    d9 = unknown_value();\n    d10 = unknown_value();\n    d11 = unknown_value();\n    d12 = zext64(u32(extract_bits(d7, 0, 32) + u32(0x13)));\n    d13 = x86_add_flags(32, Add, extract_bits(d7, 0, 32), u32(0x13));\n    d14 = u64(d9 + u64(0x8));\n    d15 = load64(d11, wrap64(d9 + 0));\n    return_to_caller(0);\n}"
+      },
+      {
+        "address": "0x201200",
+        "status": "complete",
+        "addresses": [
+          "0x201200",
+          "0x201203"
+        ],
+        "pseudocode": "function sub_201200() {\n    d0 = live_in(Register { root: \"rax\" });\n    d1 = live_in(Register { root: \"rdi\" });\n    goto L_201200;\nL_201200:\n    d2 = zext64(u32(wrap64(d1 + 37)));\n    return_to_caller(0);\n}"
+      }
+    ],
+    "rea": [
+      {
+        "address": "0x201220",
+        "status": "rendered",
+        "body_bytes": 34,
+        "addresses": [
+          "0x201220",
+          "0x201221",
+          "0x201227",
+          "0x20122c",
+          "0x201232",
+          "0x201240"
+        ],
+        "pseudocode": "\nvoid processEntry entry(void)\n\n{\n  FUN_00201210(DAT_00202244);\n  do {\n                    /* WARNING: Do nothing block with infinite loop */\n  } while( true );\n}\n\n"
+      },
+      {
+        "address": "0x201210",
+        "status": "rendered",
+        "body_bytes": 11,
+        "addresses": [
+          "0x201210",
+          "0x201211",
+          "0x201216",
+          "0x201219",
+          "0x20121a"
+        ],
+        "pseudocode": "\nint FUN_00201210(void)\n\n{\n  int iVar1;\n  \n  iVar1 = FUN_00201200();\n  return iVar1 + 0x13;\n}\n\n"
+      },
+      {
+        "address": "0x201200",
+        "status": "rendered",
+        "body_bytes": 4,
+        "addresses": [
+          "0x201200",
+          "0x201203"
+        ],
+        "pseudocode": "\nint FUN_00201200(int param_1)\n\n{\n  return param_1 + 0x25;\n}\n\n"
+      }
+    ]
+  }
+}

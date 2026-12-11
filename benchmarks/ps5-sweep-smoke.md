@@ -1,0 +1,38 @@
+# Sectionless PS5 ELF sweep smoke check
+
+The later v4 sweep profile retained the same 67 candidates and 87 unexplored ranges. Its saved status counts improved from 11 complete and 56 partial to 15 complete and 52 partial, with zero failures. The previous profile's pinned progress remained readable. This comparison reused the imported input and graph store.
+
+Input: decrypted `libSceVshBrotli.sprx.elf`, 231,664 bytes, SHA-256 `039e3f62a14deb0f87b710a697215065a4d621d3552f69af7b6207e8d1c02c2c`. The binary is local to the test host and is not distributed with cuts. The WSL run used the debug build and a pre-existing imported snapshot.
+
+Discovery found 66 function candidates, decoded 3,956 instructions covering 15,561 file-backed executable bytes, and reported 86 unexplored executable ranges totaling 18,133 bytes. Its two warnings were unresolved indirect successors and indirect call targets. The same file previously yielded 48 candidates before ELF unwind-table seeds were added.
+
+An address comparison with REA/Ghidra 12.1.4 found that its 66 listed procedures comprise 8 external entries and 58 internal entries. Of the internal entries, 51 lie within cuts's file-backed executable range `[0, 33694)`. The initial discovery matched 50 of those 51 and missed the PLT resolver at `0x8290`. Bounded dynamic metadata and resolver checks recovered that entry: current discovery has 67 candidates, 51 of 51 executable Ghidra starts in common, 3,958 decoded instructions, 15,573 decoded bytes, and 87 unexplored ranges totaling 18,121 bytes. The other 7 Ghidra internal entries are thunks outside the executable range. Sixteen cuts candidates remain absent from Ghidra's list; all have unwind-table evidence, and one also has a direct call. Ghidra's list is a reference, not ground truth, and matching starts does not establish matching boundaries or semantics. The raw 66-versus-66 count from the initial run was coincidental.
+
+One `sweep-run` process completed 8 candidates. Two additional processes then ran concurrently against the same sweep and store, each with a maximum slice of 32 candidates. The final durable progress reported 66 candidates processed, 6 complete, 60 partial, 0 unsupported, and 0 failed. A paged result contained pinned graph and decompilation artifact IDs. One process briefly observed 1 pending candidate while the other was publishing its result; the final progress showed 0 pending. This checks concurrent claim and publication behavior, not decompiler accuracy.
+
+The concurrent runs took roughly 2.6 seconds of wall time each in this smoke check. No service process CPU, peak RAM, I/O, retained disk, or matched-coverage Ghidra timing was recorded. Do not interpret this as a comparative benchmark. The [benchmark harness](harness.md) specifies the measurement protocol still required.
+
+After IR schema version 2 added supported stack and width-extension effects, opaque instruction instances across the 66 original pinned function graphs fell from 977 to 374 out of 3,972 rendered instruction instances. IR schema 3 and SSA schema 2 added supported increment, decrement, and shift effects, reducing the same count to 191. For the function starting at `0x10`, opaque effects fell from 26 to 1 out of 69. These counts measure modeled effects, not recovered source-level accuracy. Existing sweep IDs retain their pinned older results; a new analysis profile creates a new sweep ID.
+
+A sweep using IR schema 2 processed 67 candidates through two concurrent slices followed by a final slice. Durable progress reported 7 complete, 60 partial, 0 failed, and 0 pending. The current IR schema 3 / SSA schema 2 profile repeated that process and reported 11 complete, 56 partial, 0 failed, and 0 pending. Both older sweeps remained readable under their pinned IDs, but are read-only to prevent mixing semantic profiles.
+
+## Release resource baseline
+
+The optimized `cuts` binary ran on WSL2 with an ext4 `/tmp` store and an AMD Ryzen 9 9950X3D. This was a fresh store with a warm host page cache, one pass, and three sequential CLI sweep slices of 32, 32, and 8 candidates. GNU `/usr/bin/time` measured the `cuts` processes, excluding WSL command-launch overhead. Import took 0.02 s wall with 4,156 KiB peak RSS; discovery preparation took 0.03 s with 4,424 KiB. The three sweep processes took 1.41, 1.54, and 0.13 s wall (3.08 s total), 0.27 s combined user plus system CPU, and a maximum per-process RSS of 6,284 KiB. The final store held 6,073,258 apparent bytes across 894 files. Results were 11 complete, 56 partial, and 87 unexplored ranges, the same counts as the current debug run.
+
+These are single-host cuts resource observations with partial coverage. They do not measure Ghidra/REA at comparable work, correctness of pseudocode, concurrency scaling, or service process resources. Repeated controlled trials and the matched-coverage protocol in [harness.md](harness.md) remain necessary before a speed or memory superiority claim.
+
+## Returning native calls
+
+The IR 7 / SSA 6 release and the previous IR 6 / SSA 5 release swept the same imported digest in a shared WSL2 ext4 store, using slices of up to 32 candidates. Both processed 67 candidates with 15 complete, 52 partial, 0 unsupported, 0 failed, and 0 pending. Both decoded 3,958 instructions and left 87 unexplored ranges covering 18,121 bytes. The builds produced distinct sweep IDs. The newer release reopened the prior sweep and read a page of its pinned SSA as schema 5.
+
+At `0x10`, both decompilations used the same graph and rendered all 69 recorded instructions, with 66 exact, 2 partial, and 1 opaque. The two indirect calls at `0x51` and `0x72` now carry inferred System V AMD64 summaries in the saved IR. The SSA retains the tracked callee-saved registers `rbx`, `rbp`, `r12`–`r15`, and `rsp` across each call while giving volatile registers, flags, and memory unknown definitions. The call targets remain unresolved and the function remains partial. Reads of the pinned IR and SSA pages for both builds verified their stored SHA-256 digests.
+
+The prior release executable SHA-256 was `6a2d893fcb3c59caefdfeba8b5590407d5f84bb2a98b195eb678e605ce5d4ca4`. The ABI-aware release executable SHA-256 was `e1ef475f54d4b66052e1c1c47334d0b9aac35f6dec353326ac26579785529b68`. This run checked static coverage and stored call effects.
+
+The renderer upgrade compared complete v6 and v7 sweeps of the same imported ELF in one WSL2 ext4 store. Both sweeps published 67 results with 15 complete, 52 partial, zero failed or unsupported, and 87 unexplored ranges. Candidate records and graph artifact IDs matched. Renderer schema 6 produced five structured conditionals across five functions. Their paged instruction addresses, lengths, and bytes matched the previous rendering. The new binary also reread all 67 pinned schema 5 artifacts through the old sweep ID.
+
+The v8 loop renderer structured 16 loops across eight functions on the same ELF. Its sweep retained 67 candidates, 15 complete results, 52 partial results, and 87 unexplored ranges with zero failures or unsupported results. The v7 and v8 graph artifact IDs matched. The v8 reader reopened all 67 pinned artifacts from both sweeps and verified that each newly structured function retained the v7 instruction addresses, lengths, and bytes in its paged pseudocode.
+
+The v9 stack-access pass added 360 entry-relative records across 36 functions. Paired v8 and v9 sweeps of the same input returned the same candidate records, graph artifact IDs, status counts, IR and SSA digests, and all paged pseudocode text and source spans. The v9 reader reopened all 67 v8 artifacts. Each new stack record accompanies a source span and refers to the original SSA address-base definition.
+

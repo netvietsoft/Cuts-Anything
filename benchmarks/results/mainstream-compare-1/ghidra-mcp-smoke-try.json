@@ -1,0 +1,355 @@
+{
+ "adapter": "ghidra-mcp",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "cpu": "30",
+ "repeat": 1,
+ "rows": {
+  "pe-x64-notepad.exe": {
+   "queries": {
+    "named": {
+     "address": "0x140027440",
+     "name": "__chkstk",
+     "src": "hlp",
+     "zword_names": []
+    },
+    "string": {
+     "function": "0x140009798",
+     "text": "ntdll.dll",
+     "function_name": "sub_140009798"
+    },
+    "target": 5368747928
+   },
+   "analyse": {
+    "wall": 300.74,
+    "wall_outer": 305.6354480240261,
+    "cpu": 144.69,
+    "rss": 959544,
+    "rss_sum": 1781784,
+    "ready_s": 292.9144211449893,
+    "init_s": 11.627349809044972,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 300.74,
+      "wall_outer": 305.6354480240261,
+      "init_s": 11.627349809044972,
+      "ready_s": 292.9144211449893,
+      "answer_s": null,
+      "cpu": 144.69,
+      "rss": 959544,
+      "rss_sum": 1781784,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 519,
+    "functions_listed": 519,
+    "disk": 6292510,
+    "status": "complete",
+    "decompiled": false,
+    "program_info": {
+     "name": "pe-x64-notepad.exe",
+     "project_path": "/pe-x64-notepad.exe",
+     "executable_path": "/corpus/pe-x64-notepad.exe",
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "processor": "x86",
+     "endian": "little",
+     "pointer_size": 8,
+     "image_base": "140000000",
+     "min_address": "140000000",
+     "max_address": "ff0000184f",
+     "memory_size": 372624,
+     "function_count": 519,
+     "external_function_count": 334,
+     "entry_points": [
+      "1400019c0"
+     ],
+     "md5": "8a1d8175ccca97054cdb25acbb4cc07e",
+     "sha256": "468ffe129c395abf6b21a09efdf261910a95fb98aa982ead73caa7b2b684577e"
+    },
+    "not_ready_retries_at_default": 9,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "image_base": "140000000",
+     "function_count": 519,
+     "external_function_count": 334
+    }
+   },
+   "first_answer": {
+    "wall": 351.73,
+    "wall_outer": 358.3968878380256,
+    "cpu": 155.78,
+    "rss": 906500,
+    "rss_sum": 1774360,
+    "init_s": 20.231364884064533,
+    "answer_s": 337.4348454460269,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 351.73,
+      "wall_outer": 358.3968878380256,
+      "init_s": 20.231364884064533,
+      "ready_s": null,
+      "answer_s": 337.4348454460269,
+      "cpu": 155.78,
+      "rss": 906500,
+      "rss_sum": 1774360,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": false,
+    "function": "0x140009798",
+    "name": "FUN_140009798",
+    "truncated": false,
+    "text_head": "[redacted: third-party code listing, 23 lines, 600 bytes, sha256 e62b2914930505d3f247644dfaa681f19b7cc6e7ad4708a6870f9985d1898de4; original in the private archive]"
+   },
+   "warm_read": {
+    "wall": 73.15,
+    "wall_outer": 74.35830691503361,
+    "cpu": 32.53,
+    "rss": 444104,
+    "rss_sum": 856448,
+    "init_s": 36.467248148983344,
+    "answer_s": 3.1646165100391954,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 73.15,
+      "wall_outer": 74.35830691503361,
+      "init_s": 36.467248148983344,
+      "ready_s": null,
+      "answer_s": 3.1646165100391954,
+      "cpu": 32.53,
+      "rss": 444104,
+      "rss_sum": 856448,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "persisted": true,
+    "warm_cache_used": true,
+    "open_s": 28.090806680032983,
+    "live": 0.8866045420290902,
+    "live_samples": [
+     1.0046,
+     0.7762,
+     0.8147,
+     1.7043,
+     0.8866
+    ],
+    "function": "0x140009798",
+    "name": "FUN_140009798",
+    "truncated": false,
+    "text_len": 1655,
+    "text_head": "[redacted: third-party code listing, 23 lines, 600 bytes, sha256 e62b2914930505d3f247644dfaa681f19b7cc6e7ad4708a6870f9985d1898de4; original in the private archive]"
+   },
+   "tasks": {
+    "find_by_name": {
+     "arg": "__chkstk",
+     "answer": [
+      "0x140027440"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "want_contains": "0x140027440",
+     "matches_sample": true,
+     "cost": {
+      "wall": 24.3,
+      "cpu": 10.87,
+      "rss": 449696,
+      "processes": 1,
+      "setup_s": 24.95683621999342,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.0865
+      ],
+      "call_s": 0.0865,
+      "reply_bytes": [
+       398
+      ],
+      "reply_bytes_total": 398
+     }
+    },
+    "find_by_string": {
+     "arg": "ntdll.dll",
+     "answer": [
+      "0x140005230",
+      "0x140006634",
+      "0x140007d20",
+      "0x140007da0",
+      "0x140008514",
+      "0x140008bb8",
+      "0x140008d40",
+      "0x140009798",
+      "0x1400099b4",
+      "0x140009a5c",
+      "0x140013154"
+     ],
+     "answer_count": 11,
+     "calls_needed": 2,
+     "want_contains": "0x140009798",
+     "matches_sample": true,
+     "cost": {
+      "wall": 21.15,
+      "cpu": 9.63,
+      "rss": 457780,
+      "processes": 1,
+      "setup_s": 20.2197504369542,
+      "mcp_calls": 2,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.3834,
+       0.2844
+      ],
+      "call_s": 0.6678,
+      "reply_bytes": [
+       484,
+       3674
+      ],
+      "reply_bytes_total": 4158,
+      "strings_matched": 1,
+      "reference_sites": 12
+     }
+    },
+    "find_by_address": {
+     "arg": "0x140009798",
+     "answer": "0x140009798",
+     "answer_count": null,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 31.09,
+      "cpu": 14.549999999999999,
+      "rss": 461192,
+      "processes": 1,
+      "setup_s": 31.490916369017214,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.1417
+      ],
+      "call_s": 0.1417,
+      "reply_bytes": [
+       881
+      ],
+      "reply_bytes_total": 881
+     }
+    },
+    "xrefs_to": {
+     "arg": "0x140009798",
+     "answer": [
+      "0x140005ee4",
+      "0x140005f1c",
+      "0x140037738"
+     ],
+     "answer_count": 3,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 42.5,
+      "cpu": 19.470000000000002,
+      "rss": 430508,
+      "processes": 1,
+      "setup_s": 42.62856980913784,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.3701
+      ],
+      "call_s": 0.3701,
+      "reply_bytes": [
+       1059
+      ],
+      "reply_bytes_total": 1059
+     }
+    },
+    "callers": {
+     "arg": "0x140009798",
+     "answer": [
+      "0x140005e90"
+     ],
+     "answer_count": 1,
+     "calls_needed": 1,
+     "want_contains": null,
+     "matches_sample": null,
+     "cost": {
+      "wall": 58.56,
+      "cpu": 26.12,
+      "rss": 426484,
+      "processes": 1,
+      "setup_s": 58.55536806897726,
+      "mcp_calls": 1,
+      "setup_calls": 2,
+      "call_latencies": [
+       0.2627
+      ],
+      "call_s": 0.2627,
+      "reply_bytes": [
+       1253
+      ],
+      "reply_bytes_total": 1253
+     }
+    }
+   },
+   "list_functions": {
+    "count": 519,
+    "head": [
+     [
+      "0x140001008",
+      "FUN_140001008"
+     ],
+     [
+      "0x140001094",
+      "FUN_140001094"
+     ],
+     [
+      "0x1400011bc",
+      "FUN_1400011bc"
+     ],
+     [
+      "0x140001260",
+      "FUN_140001260"
+     ],
+     [
+      "0x1400012dc",
+      "FUN_1400012dc"
+     ]
+    ],
+    "cost": {
+     "wall": 39.71,
+     "cpu": 18.849999999999998,
+     "rss": 456740,
+     "processes": 1,
+     "setup_s": 39.76035898900591,
+     "mcp_calls": 1,
+     "setup_calls": 2,
+     "call_latencies": [
+      0.7914
+     ],
+     "call_s": 0.7914,
+     "reply_bytes": [
+      72842
+     ],
+     "reply_bytes_total": 72842
+    }
+   },
+   "elapsed_s": 944.4
+  }
+ }
+}

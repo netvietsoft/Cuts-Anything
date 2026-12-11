@@ -1,0 +1,67 @@
+binary: elf-a64-gofmt
+function: 0xcfad0
+borer listing: {'address': '0xcfad0', 'blocks': 8, 'callees': 4, 'callers': 0, 'instrs': 45, 'name': 'go/token.(*File).String', 'size': 180, 'src': 'sym'}
+zword: status=complete instructions=45 lines=26
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 5 calls with inferred arguments; saves of x30, x29 not shown
+uint64_t go_token___File__String(uint64_t x0) {
+    uint64_t v1 = x0;
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v1;
+        runtime_morestack_noctxt(x3=x30);
+        v1 = *(uint64_t*)(sp + 8);
+    }
+    uint64_t v2 = *(uint64_t*)v1;
+    uint64_t v3 = *(uint64_t*)(v1 + 0x10);
+    uint64_t v4 = *(uint64_t*)(v1 + 0x18);
+    *(uint64_t*)(sp - 0x48) = v3;
+    *(uint64_t*)(sp - 0x40) = v3 + v4;
+    uint64_t v5 = *(uint64_t*)(v1 + 8);
+    *(uint64_t*)(sp - 0x38) = *(uint64_t*)(sp - 0x30) = *(uint64_t*)(sp - 0x28) = *(uint64_t*)(sp - 0x20) = *(uint64_t*)(sp - 0x18) = *(uint64_t*)(sp - 0x10) = 0;
+    uint64_t v6 = runtime_convTstring(v2, v5, v2, sp - 0x38, v4);
+    *(uint64_t*)(sp - 0x38) = 0x27db40;
+    *(uint64_t*)(sp - 0x30) = v6;
+    uint64_t v7 = runtime_convT64(*(uint64_t*)(sp - 0x48));
+    *(uint64_t*)(sp - 0x28) = 0x27dd80;
+    *(uint64_t*)(sp - 0x20) = v7;
+    uint64_t v8 = runtime_convT64(*(uint64_t*)(sp - 0x40));
+    *(uint64_t*)(sp - 0x18) = 0x27f0a8;
+    *(uint64_t*)(sp - 0x10) = v8;
+    return fmt_Sprintf(0x140cd8, 9, sp - 0x38, 3, 3);
+}
+
+============================== borer ==============================
+// go/token.(*File).String @ 0xcfad0: 45 instructions, 8 blocks
+// checked vs binary: statements as emitted, 8/8 blocks: 0 proved vs lift, 8 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t go/token.(*File).String(void *a1)
+// source: go/token/position.go:116
+// note: &local_48 escapes; locals from there up are reloaded after calls
+extern uint64_t fmt_Sprintf(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+extern uint64_t runtime_convT64(uint64_t);
+extern uint64_t runtime_convTstring(uint64_t, uint64_t);
+extern uint64_t runtime_morestack_noctxt(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, var3, var4, local_48, local_40, local_38, local_30, local_28, local_20, local_18, local_10, arg_8, x1, x2, arg_0;
+
+var1 = a1;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  runtime_morestack_noctxt(var1, x1, x2, x30);
+  var1 = arg_8;
+}
+local_48 = *(uint64_t*)(var1 + 0x10);
+local_40 = *(uint64_t*)(var1 + 0x10) + *(uint64_t*)(var1 + 0x18);
+local_38 = local_30 = local_28 = local_20 = local_18 = local_10 = 0;
+var2 = runtime_convTstring(*(uint64_t*)var1, *(uint64_t*)(var1 + 8));
+local_38 = 0x27db40;
+local_30 = var2;
+var3 = runtime_convT64(local_48);
+local_28 = 0x27dd80;
+local_20 = var3;
+var4 = runtime_convT64(local_40);
+local_18 = 0x27f0a8;
+local_10 = var4;
+return fmt_Sprintf("%s(%d-%d)rwxrwxrwxtimerSendpollCachetypelinksprofBlockstackpoolhchanLeafwbufSpansxRegAllocspanSPMCsGC (idle)mSpanDeadini...", 9, &local_38, 3, 3);
+# since=c75b347b
+# evidence: b-872ca748

@@ -1,0 +1,591 @@
+{
+ "binary": "elf-x64-tar",
+ "cpu": "31",
+ "load_average_1m_start": 18.69,
+ "inputs": {
+  "address": "0x488c0",
+  "inside_address": "0x488c4",
+  "name": "argp_usage",
+  "string": "filter the archive through %s"
+ },
+ "expected": {
+  "name": "0x470f0",
+  "string_function": "0x350c0"
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "elf x86 64-bit",
+   "info": {
+    "bintype": "elf",
+    "class": "ELF64",
+    "arch": "x86",
+    "bits": 64,
+    "machine": "AMD x86-64 architecture",
+    "os": "linux",
+    "stripped": true,
+    "lang": "c"
+   }
+  },
+  "cost": {
+   "wall": 0.14748531801160425,
+   "cpu": 0.05999999999999983,
+   "rss": null,
+   "processes": 0,
+   "requests": 1,
+   "mode": "mcp",
+   "open": {
+    "open_wall": 3.245647385949269,
+    "open_cpu": 1.59,
+    "ready_s": 0.14787674404215068,
+    "error": null,
+    "analysis": "full"
+   },
+   "unattributed_call_sites": 0,
+   "error": null
+  },
+  "outer_s": 0.24634358508046716
+ },
+ "analyse": {
+  "result": {
+   "wall": 119.26,
+   "cpu": 58.29,
+   "rss": 175184,
+   "runs": [
+    {
+     "wall": 119.26,
+     "cpu": 58.29,
+     "rss": 175184
+    }
+   ],
+   "levels": {
+    "aa": {
+     "wall": 0.45,
+     "cpu": 0.21,
+     "rss": 35344,
+     "functions": 231,
+     "status": "complete",
+     "command": "aa; aflj"
+    },
+    "aaa": {
+     "wall": 4.31,
+     "cpu": 2.39,
+     "rss": 68580,
+     "functions": 620,
+     "command": "aaa; Ps PRJ; aflj"
+    }
+   },
+   "analysis_level": "aaa",
+   "persisted": true,
+   "budget_s": 900.0,
+   "fn_timeout_s": 60.0,
+   "functions": 620,
+   "imports": 211,
+   "disk": 3989202,
+   "discovery": {
+    "wall": 4.31,
+    "cpu": 2.39,
+    "rss": 68580
+   },
+   "counts": {
+    "decompiled": 409,
+    "failed": 0
+   },
+   "not_reached": 0,
+   "restarts": 0,
+   "fn_timeouts": 0,
+   "fn_timeout_addrs": [],
+   "decompiled": 409,
+   "sweep": {
+    "wall": 114.95,
+    "cpu": 55.9,
+    "rss": 175184,
+    "processes": 1
+   },
+   "status": "complete"
+  },
+  "cost": {
+   "wall": 119.26,
+   "cpu": 58.29,
+   "rss": 175184,
+   "processes": 2,
+   "mode": "project"
+  },
+  "outer_s": 122.25351747695822
+ },
+ "first_answer": {
+  "result": {
+   "wall": 1.07,
+   "cpu": 0.51,
+   "rss": 63576,
+   "runs": [
+    {
+     "wall": 1.07,
+     "cpu": 0.51,
+     "rss": 63576,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "af @ 0x488c0; pdg @ 0x488c0",
+    "/corpus/elf-x64-tar"
+   ],
+   "text": "uint64_t sym._obstack_newchunk(int64_t arg1, int64_t arg2)\n{\n    uint8_t uVar1;\n    int64_t iVar2;\n    undefined8 uVar3;\n    int64_t *piVar4;\n    uint64_t *puVar5;\n    uint64_t uVar6;\n    uint64_t *puVar7;\n    uint64_t *puVar8;\n    uint64_t uVar9;\n    uint64_t uVar10;\n    bool bVar11;\n    \n    uVar9 = *(int64_t *)(arg1 + 0x18) - *(int64_t *)(arg1 + 0x10);\n    uVar6 = arg2 + uVar9;\n    iVar2 = *(int64_t *)(arg1 + 8);\n    bVar11 = CARRY8(uVar6, *(uint64_t *)(arg1 + 0x30));\n    puVar7 = (uint64_t *)(uVar6 + *(uint64_t *)(arg1 + 0x30));\n    puVar5 = (uint64_t *)CONCAT71((unkint7)((uint64_t)arg1 >> 8), bVar11);\n    puVar8 = (uint64_t *)((int64_t)puVar7 + (uVar9 >> 3) + 100);\n    if (puVar7 < *(uint64_t **)arg1) {\n        puVar7 = *(uint64_t **)arg1;\n    }\n    if (puVar7 <= puVar8) {\n        puVar7 = puVar8;\n    }\n    puVar8 = puVar7;\n    if ((!CARRY8(arg2, uVar9)) && (puVar5 = (uint64_t *)(uint64_t)bVar11, puVar5 == (uint64_t *)0x0)) {\n        if ((*(uint8_t *)(arg1 + 0x50) & 1) == 0) {\n            puVar5 = puVar7;\n            piVar4 = (int64_t *)(**(code **)(arg1 + 0x38))();\n        } else {\n            puVar5 = *(uint64_t **)(arg1 + 0x48);\n            piVar4 = (int64_t *)(**(code **)(arg1 + 0x38))();\n        }\n        if (piVar4 != (int64_t *)0x0) {\n            *(int64_t **)(arg1 + 8) = piVar4;\n            uVar3 = *(undefined8 *)(arg1 + 0x10);\n            piVar4[1] = iVar2;\n            *(int64_t *)(arg1 + 0x20) = (int64_t)piVar4 + (int64_t)puVar7;\n            *piVar4 = (int64_t)piVar4 + (int64_t)puVar7;\n            uVar10 = (int64_t)piVar4 + *(uint64_t *)(arg1 + 0x30) + 0x10 & ~*(uint64_t *)(arg1 + 0x30);\n            uVar6 = sym.imp.memcpy(uVar10, uVar3, uVar9);\n            uVar1 = *(uint8_t *)(arg1 + 0x50);\n            if ((uVar1 & 2) == 0) {\n                uVar6 = ~*(uint64_t *)(arg1 + 0x30) & iVar2 + 0x10 + *(uint64_t *)(arg1 + 0x30);\n                if (*(uint64_t *)(arg1 + 0x10) == uVar6) {\n                    piVar4[1] = *(int64_t *)(iVar2 + 8);\n                    if ((uVar1 & 1) == 0) {\n                        uVar6 = (**(code **)(arg1 + 0x40))(iVar2);\n                    } else {\n                        uVar6 = (**(code **)(arg1 + 0x40))(*(undefined8 *)(arg1 + 0x48), iVar2);\n                    }\n                }\n            }\n            *(uint64_t *)(arg1 + 0x10) = uVar10;\n            *(uint8_t *)(arg1 + 0x50) = *(uint8_t *)(arg1 + 0x50) & 0xfd;\n            *(uint64_t *)(arg1 + 0x18) = uVar10 + uVar9;\n            return uVar6;\n        }\n    }\n    (*_obj.obstack_alloc_failed_handler)();\n    puVar5 = (uint64_t *)puVar5[1];\n    if (puVar5 == (uint64_t *)0x0) {\n        return 0;\n    }\n    while ((puVar8 <= puVar5 || ((uint64_t *)*puVar5 < puVar8))) {\n        puVar5 = (uint64_t *)puVar5[1];\n        if (puVar5 == (uint64_t *)0x0) {\n            return 0;\n        }\n    }\n    return 1;\n}",
+   "status": "complete",
+   "analysis": "af @ 0x488c0",
+   "persisted": false,
+   "processes": 1,
+   "full": {
+    "wall": 6.15,
+    "cpu": 3.01,
+    "rss": 89156,
+    "runs": [
+     {
+      "wall": 6.15,
+      "cpu": 3.01,
+      "rss": 89156,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "aaa; pdg @ 0x488c0",
+     "/corpus/elf-x64-tar"
+    ],
+    "status": "complete",
+    "analysis": "aaa"
+   }
+  },
+  "cost": {
+   "wall": 1.07,
+   "cpu": 0.51,
+   "rss": 63576,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 7.524848103988916
+ },
+ "warm_read": {
+  "result": {
+   "wall": 0.71,
+   "cpu": 0.32999999999999996,
+   "rss": 86472,
+   "runs": [
+    {
+     "wall": 0.71,
+     "cpu": 0.32999999999999996,
+     "rss": 86472,
+     "exit": 0,
+     "timed_out": false
+    }
+   ],
+   "command": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-p",
+    "/out/proj/elf-x64-tar.rzdb",
+    "-c",
+    "pdg @ 0x488c0"
+   ],
+   "text": "// WARNING: [rz-ghidra] Detected overlap for variable var_38h\n\nuint64_t sym._obstack_newchunk(int64_t arg1, unsigned long arg2)\n{\n    uint8_t uVar1;\n    int64_t iVar2;\n    undefined8 uVar3;\n    int64_t *piVar4;\n    uint64_t *puVar5;\n    uint64_t uVar6;\n    uint64_t *puVar7;\n    uint64_t *puVar8;\n    uint64_t uVar9;\n    uint64_t uVar10;\n    bool bVar11;\n    \n    uVar9 = *(int64_t *)(arg1 + 0x18) - *(int64_t *)(arg1 + 0x10);\n    uVar6 = arg2 + uVar9;\n    iVar2 = *(int64_t *)(arg1 + 8);\n    bVar11 = CARRY8(uVar6, *(uint64_t *)(arg1 + 0x30));\n    puVar7 = (uint64_t *)(uVar6 + *(uint64_t *)(arg1 + 0x30));\n    puVar5 = (uint64_t *)CONCAT71((unkint7)((uint64_t)arg1 >> 8), bVar11);\n    puVar8 = (uint64_t *)((int64_t)puVar7 + (uVar9 >> 3) + 100);\n    if (puVar7 < *(uint64_t **)arg1) {\n        puVar7 = *(uint64_t **)arg1;\n    }\n    if (puVar7 <= puVar8) {\n        puVar7 = puVar8;\n    }\n    puVar8 = puVar7;\n    if ((!CARRY8(arg2, uVar9)) && (puVar5 = (uint64_t *)(uint64_t)bVar11, puVar5 == (uint64_t *)0x0)) {\n        if ((*(uint8_t *)(arg1 + 0x50) & 1) == 0) {\n            puVar5 = puVar7;\n            piVar4 = (int64_t *)(**(code **)(arg1 + 0x38))();\n        } else {\n            puVar5 = *(uint64_t **)(arg1 + 0x48);\n            piVar4 = (int64_t *)(**(code **)(arg1 + 0x38))();\n        }\n        if (piVar4 != (int64_t *)0x0) {\n            *(int64_t **)(arg1 + 8) = piVar4;\n            uVar3 = *(undefined8 *)(arg1 + 0x10);\n            piVar4[1] = iVar2;\n            *(int64_t *)(arg1 + 0x20) = (int64_t)piVar4 + (int64_t)puVar7;\n            *piVar4 = (int64_t)piVar4 + (int64_t)puVar7;\n            uVar10 = (int64_t)piVar4 + *(uint64_t *)(arg1 + 0x30) + 0x10 & ~*(uint64_t *)(arg1 + 0x30);\n            uVar6 = sym.imp.memcpy(uVar10, uVar3, uVar9);\n            uVar1 = *(uint8_t *)(arg1 + 0x50);\n            if ((uVar1 & 2) == 0) {\n                uVar6 = ~*(uint64_t *)(arg1 + 0x30) & iVar2 + 0x10 + *(uint64_t *)(arg1 + 0x30);\n                if (*(uint64_t *)(arg1 + 0x10) == uVar6) {\n                    piVar4[1] = *(int64_t *)(iVar2 + 8);\n                    if ((uVar1 & 1) == 0) {\n                        uVar6 = (**(code **)(arg1 + 0x40))(iVar2);\n                    } else {\n                        uVar6 = (**(code **)(arg1 + 0x40))(*(undefined8 *)(arg1 + 0x48), iVar2);\n                    }\n                }\n            }\n            *(uint64_t *)(arg1 + 0x10) = uVar10;\n            *(uint8_t *)(arg1 + 0x50) = *(uint8_t *)(arg1 + 0x50) & 0xfd;\n            *(uint64_t *)(arg1 + 0x18) = uVar10 + uVar9;\n            return uVar6;\n        }\n    }\n    (*(code *)obstack_alloc_failed_handler)();\n    puVar5 = (uint64_t *)puVar5[1];\n    if (puVar5 == (uint64_t *)0x0) {\n        return 0;\n    }\n    while ((puVar8 <= puVar5 || ((uint64_t *)*puVar5 < puVar8))) {\n        puVar5 = (uint64_t *)puVar5[1];\n        if (puVar5 == (uint64_t *)0x0) {\n            return 0;\n        }\n    }\n    return 1;\n}",
+   "status": "complete",
+   "persisted": true,
+   "warm_cache_used": true,
+   "pseudocode_cached": false,
+   "disk": 3989202,
+   "project_built_here": false,
+   "live": {
+    "wall": 0.028000000000000004,
+    "cpu": 0.014000000000000002,
+    "calls": 5,
+    "method": "difference of 1-line and 1+N-line -i scripts"
+   },
+   "mcp_live": {
+    "wall": 0.04078231006860733,
+    "cpu": 0.020000000000000018,
+    "requests": 5,
+    "open": {
+     "open_wall": 2.854669670923613,
+     "open_cpu": 1.4,
+     "ready_s": 0.035662387032061815,
+     "error": null,
+     "analysis": "full"
+    },
+    "engine": "ghidra",
+    "error": null,
+    "via": "rizin-mcp decompile"
+   }
+  },
+  "cost": {
+   "wall": 0.71,
+   "cpu": 0.32999999999999996,
+   "rss": 86472,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 5.556877183960751
+ },
+ "list_functions": {
+  "result": {
+   "count": 620,
+   "imports": 211,
+   "head": [
+    [
+     "0xad60",
+     "fcn.0000ad60"
+    ],
+    [
+     "0xad70",
+     "fcn.0000ad70"
+    ],
+    [
+     "0xad80",
+     "fcn.0000ad80"
+    ],
+    [
+     "0xad90",
+     "sym.imp.__ctype_toupper_loc"
+    ],
+    [
+     "0xada0",
+     "sym.imp.__strcat_chk"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 0.57,
+   "cpu": 0.27,
+   "rss": 64044,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 0.6014887311030179
+ },
+ "mcp_server_exit_time": {
+  "elf-x64-tar": [
+   2.87,
+   1.32,
+   60308
+  ]
+ },
+ "load_average_1m_end": 18.75,
+ "tasks_rerun_after_adapter_fix": "2026-11-20 19:57:56",
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    "0x470f0",
+    1
+   ],
+   "cost": {
+    "wall": 0.49,
+    "cpu": 0.24,
+    "rss": 63756,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 0.5139704350149259
+  },
+  "find_by_string": {
+   "result": [
+    [],
+    2
+   ],
+   "cost": {
+    "wall": 0.8999999999999999,
+    "cpu": 0.43,
+    "rss": 63708,
+    "processes": 2,
+    "mode": "project",
+    "string_addresses": [
+     "0x5601c"
+    ],
+    "unattributed_sites": 7
+   },
+   "outer_s": 0.9470291601028293
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x488c0",
+     "sym._obstack_newchunk"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.43,
+    "cpu": 0.19999999999999998,
+    "rss": 63668,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 0.4483744599856436
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x20d5e",
+     "0x2105f",
+     "0x21079",
+     "0x2108f",
+     "0x2309a",
+     "0x230fe",
+     "0x2316e",
+     "0x231e3",
+     "0x2ac62",
+     "0x2ac76",
+     "0x2acb2",
+     "0x2acc6",
+     "0x2ad6b",
+     "0x2adc8",
+     "0x34ffd",
+     "0x35033",
+     "0x3536c",
+     "0x35386",
+     "0x353a0",
+     "0x3559e",
+     "0x355b6",
+     "0x355ce",
+     "0x355f8",
+     "0x35618",
+     "0x35638",
+     "0x36d5a",
+     "0x36f49",
+     "0x36fa1",
+     "0x37afe",
+     "0x37b91",
+     "0x37c08",
+     "0x37c93",
+     "0x54219",
+     "0x542da",
+     "0x542fc",
+     "0x5432c",
+     "0x5478e",
+     "0x5480e",
+     "0x54842",
+     "0x54880",
+     "0x548a2",
+     "0x54937"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.51,
+    "cpu": 0.24,
+    "rss": 63540,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 0.5305689970264211
+  },
+  "callers": {
+   "result": [
+    [
+     "0x20d10",
+     "0x20e00",
+     "0x21f30",
+     "0x2ab70",
+     "0x2ace0",
+     "0x540b0",
+     "0x54340"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.5,
+    "cpu": 0.24,
+    "rss": 63432,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [],
+    "unattributed_call_sites": 18
+   },
+   "outer_s": 0.5209286561002955
+  }
+ },
+ "tasks_mcp": {
+  "find_by_name": {
+   "result": [
+    "0x470f0",
+    2
+   ],
+   "cost": {
+    "wall": 0.0010053670266643167,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 2,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 2.6463572450447828,
+     "open_cpu": 1.29,
+     "ready_s": 0.03092323092278093,
+     "error": null,
+     "analysis": "full"
+    }
+   },
+   "outer_s": 2.6933724449481815
+  },
+  "find_by_string": {
+   "result": [
+    [],
+    2
+   ],
+   "cost": {
+    "wall": 0.10953700903337449,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 2,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 2.6463572450447828,
+     "open_cpu": 1.29,
+     "ready_s": 0.03092323092278093,
+     "error": null,
+     "analysis": "full"
+    },
+    "sites": 7,
+    "unattributed_sites": 7,
+    "hits": 1,
+    "error": null
+   },
+   "outer_s": 0.11781708500348032
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x488c0",
+     "sym._obstack_newchunk"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.001217662007547915,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 2.6463572450447828,
+     "open_cpu": 1.29,
+     "ready_s": 0.03092323092278093,
+     "error": null,
+     "analysis": "full"
+    }
+   },
+   "outer_s": 0.011357687064446509
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x20d5e",
+     "0x2105f",
+     "0x21079",
+     "0x2108f",
+     "0x2309a",
+     "0x230fe",
+     "0x2316e",
+     "0x231e3",
+     "0x2ac62",
+     "0x2ac76",
+     "0x2acb2",
+     "0x2acc6",
+     "0x2ad6b",
+     "0x2adc8",
+     "0x34ffd",
+     "0x35033",
+     "0x3536c",
+     "0x35386",
+     "0x353a0",
+     "0x3559e",
+     "0x355b6",
+     "0x355ce",
+     "0x355f8",
+     "0x35618",
+     "0x35638",
+     "0x36d5a",
+     "0x36f49",
+     "0x36fa1",
+     "0x37afe",
+     "0x37b91",
+     "0x37c08",
+     "0x37c93",
+     "0x54219",
+     "0x542da",
+     "0x542fc",
+     "0x5432c",
+     "0x5478e",
+     "0x5480e",
+     "0x54842",
+     "0x54880",
+     "0x548a2",
+     "0x54937"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.0010195770300924778,
+    "cpu": 0.0,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 2.6463572450447828,
+     "open_cpu": 1.29,
+     "ready_s": 0.03092323092278093,
+     "error": null,
+     "analysis": "full"
+    },
+    "truncated": false
+   },
+   "outer_s": 0.031526805949397385
+  },
+  "callers": {
+   "result": [
+    [
+     "0x20d10",
+     "0x20e00",
+     "0x21f30",
+     "0x2ab70",
+     "0x2ace0",
+     "0x540b0",
+     "0x54340"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 0.009502560016699135,
+    "cpu": 0.010000000000000009,
+    "rss": null,
+    "processes": 0,
+    "requests": 1,
+    "mode": "mcp",
+    "open": {
+     "open_wall": 2.6463572450447828,
+     "open_cpu": 1.29,
+     "ready_s": 0.03092323092278093,
+     "error": null,
+     "analysis": "full"
+    },
+    "unattributed_call_sites": 18,
+    "error": null
+   },
+   "outer_s": 0.019739915966056287
+  }
+ }
+}

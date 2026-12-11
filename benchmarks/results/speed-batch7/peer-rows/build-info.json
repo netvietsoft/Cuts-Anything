@@ -1,0 +1,3 @@
+{"schema": "zword-build-info-v1", "version": "zword 0.1.0 (commit f0a41ef, x86_64-unknown-linux-gnu)", "profile": "dist", "pgo": true,
+ "features": "mimalloc", "target": "x86_64-unknown-linux-gnu", "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+ "training_record_sha256": "5f878be8b2169c6de4c9f0e2bb9c6436eef8b049b7d89f0d9168e58f3690f778", "built_by": "scripts/pgo-build.sh"}

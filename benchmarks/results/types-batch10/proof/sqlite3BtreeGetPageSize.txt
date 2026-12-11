@@ -1,0 +1,60 @@
+// before (--no-types)
+// assumes: saves of rbp not shown
+uint64_t sqlite3BtreeGetPageSize(uint64_t rdi) {
+    *(uint64_t*)(rsp - 0x10) = rdi;
+    return (uint64_t)*(uint32_t*)(*(uint64_t*)(*(uint64_t*)(rsp - 0x10) + 8) + 0x34);
+}
+
+// after
+// assumes: saves of rbp not shown
+int sqlite3BtreeGetPageSize(Btree *p) {
+    p = p;
+    return (uint64_t)p->pBt->pageSize;
+}
+
+// types: {
+ "abi": "sysv-x86_64",
+ "applied": true,
+ "note": "Types were applied at read time: field names, parameter and local names and prototypes come from types and signatures a user or an agent declared or from a debug file the caller loaded (each listed with its source); zword did not infer them. Only exact matches are rewritten. Pass types false for the text without types.",
+ "revision": 1,
+ "signature": {
+  "decl": "int sqlite3BtreeGetPageSize(Btree *p)",
+  "source": "debug_info"
+ },
+ "substitution_count": 4,
+ "substitutions": [
+  {
+   "kind": "signature",
+   "shown": "int sqlite3BtreeGetPageSize(Btree *p)",
+   "was": "uint64_t sqlite3BtreeGetPageSize(uint64_t rdi)"
+  },
+  {
+   "kind": "local",
+   "shown": "p",
+   "was": "*(uint64_t*)(rsp - 0x10)"
+  },
+  {
+   "kind": "parameter",
+   "shown": "p",
+   "was": "rdi"
+  },
+  {
+   "kind": "field",
+   "shown": "p->pBt->pageSize",
+   "was": "*(uint32_t*)(*(uint64_t*)(*(uint64_t*)(rsp - 0x10) + 8) + 0x34)"
+  }
+ ],
+ "types_used": [
+  {
+   "name": "typedef BtShared",
+   "source": "debug_info"
+  },
+  {
+   "name": "typedef Btree",
+   "source": "debug_info"
+  }
+ ],
+ "variable_sources": [
+  "debug_info"
+ ]
+}

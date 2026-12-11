@@ -1,0 +1,47 @@
+    3902  0x140503e04  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x14053bfe0, which ends the process on every path, assuming the own exports it calls are the system routines they are named after
+     841  0x1404fd410  language handler at 0x1404fd410 is not identified (it is this image's own export ntoskrnl.exe!__C_specific_handler #3201 (a name the loader does not check), but its code does not have the documented dispatcher's shape: it transfers to 0x14043e580, which is not the unwinder, a stack-cookie check or a routine without other transfers); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+     309  0x1406ac5a4  language handler at 0x1406ac5a4 is not identified (it is this image's own export ntoskrnl.exe!__C_specific_handler #3201 (a name the loader does not check), but its code does not have the documented dispatcher's shape: it transfers to 0x14043e580, which is not the unwinder, a stack-cookie check or a routine without other transfers); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+      10  0x1405bd900  language handler at 0x1405bd900 is not identified (it transfers to 0x1404fd660, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       8  0x1405b1f14  language handler at 0x1405b1f14 is not identified (it transfers to 0x1404fd660, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       4  0x140bce080  continue_search: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame
+       2  0x1406baa50  language handler at 0x1406baa50 is not identified (the routine returns with an unbalanced stack); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x14058d528  language handler at 0x14058d528 is not identified (it transfers to 0x1404fd660, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x140482e64  language handler at 0x140482e64 is not identified (it transfers to 0x1404fd660, which is neither a named runtime handler nor a stack-cookie check); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406baf70  language handler at 0x1406baf70 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bafc0  language handler at 0x1406bafc0 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bbfc0  language handler at 0x1406bbfc0 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc080  language handler at 0x1406bc080 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc140  language handler at 0x1406bc140 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc200  language handler at 0x1406bc200 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc2c0  language handler at 0x1406bc2c0 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc380  language handler at 0x1406bc380 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc440  language handler at 0x1406bc440 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc500  language handler at 0x1406bc500 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc5c0  language handler at 0x1406bc5c0 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406bc680  language handler at 0x1406bc680 is not identified (an instruction is outside the supported handler subset); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+       1  0x1406c48c0  language handler at 0x1406c48c0 is not identified (the routine writes memory outside its own frame); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+earlier reader  0x140482e64       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1404fd410     841  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x140503e04    3902  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x14058d528       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1405b1f14       8  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1405bd900      10  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406ac5a4     309  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406baa50       2  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406baf70       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bafc0       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bbfc0       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc080       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc140       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc200       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc2c0       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc380       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc440       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc500       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc5c0       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406bc680       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1406c48c0       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x140bce080       4  refused: unsupported or malformed PE x64 exception owner
+other rows    1364  first 0x140208f87  fragment: note, no continuation
+other rows       1  first 0x141008010  partial: PE x64 exception owner is not file-backed executable code: the unwind row 0x....0x.. with unwind information at 0x.., so the language handler of this code, if it has one, is not read
+other rows     206  first 0x1406d663e  partial: this code is a chained fragment of the function at 0x..: language handler at 0x.. is not identified (it is this image's own export ntoskrnl.exe!__C_specific_handler #3201 (a name the loader does not check), but its code does not have the documented dispatcher's shape: it transfers to 0x.., which is not the unwinder, a stack-cookie check or a routine without other transfers); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check

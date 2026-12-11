@@ -1,0 +1,251 @@
+{
+ "schema": "fast-gate-speed-baseline-v1",
+ "commit": "dbefa",
+ "note": "",
+ "build_profile": "dist",
+ "threshold_pct": 3.0,
+ "rss_threshold_pct": 10.0,
+ "perf_version": "perf version 6.8.12",
+ "binaries": {
+  "elf-a64-gofmt": {
+   "instructions": 35405041345,
+   "peak_rss_kib": 26324,
+   "runs": 3,
+   "instructions_runs": [
+    35405041345,
+    35428687569,
+    35404110065
+   ],
+   "peak_rss_kib_runs": [
+    26324,
+    26064,
+    26700
+   ],
+   "spread_pct": 0.069,
+   "steps": {
+    "import": 10966652,
+    "prepare": 545339859,
+    "run": 34848797523
+   },
+   "counts": {
+    "candidate_count": 3181,
+    "complete": 2991,
+    "partial": 190,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "elf-x64-python3.12": {
+   "instructions": 137471981346,
+   "peak_rss_kib": 35220,
+   "runs": 3,
+   "instructions_runs": [
+    137471981346,
+    137477425467,
+    137458470631
+   ],
+   "peak_rss_kib_runs": [
+    33988,
+    35220,
+    35324
+   ],
+   "spread_pct": 0.014,
+   "steps": {
+    "import": 24332056,
+    "prepare": 1456856071,
+    "run": 135990793020
+   },
+   "counts": {
+    "candidate_count": 12221,
+    "complete": 11452,
+    "partial": 769,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "elf-x64-tar": {
+   "instructions": 11685512876,
+   "peak_rss_kib": 26160,
+   "runs": 3,
+   "instructions_runs": [
+    11683454691,
+    11686850777,
+    11685512876
+   ],
+   "peak_rss_kib_runs": [
+    26200,
+    26160,
+    25808
+   ],
+   "spread_pct": 0.029,
+   "steps": {
+    "import": 4803273,
+    "prepare": 146955507,
+    "run": 11533754096
+   },
+   "counts": {
+    "candidate_count": 1034,
+    "complete": 1005,
+    "partial": 29,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "macho-arm64-BootabilityBrain": {
+   "instructions": 90367478055,
+   "peak_rss_kib": 45412,
+   "runs": 3,
+   "instructions_runs": [
+    90372786129,
+    90367478055,
+    90352027202
+   ],
+   "peak_rss_kib_runs": [
+    45412,
+    45312,
+    45568
+   ],
+   "spread_pct": 0.023,
+   "steps": {
+    "import": 19236715,
+    "prepare": 1458482348,
+    "run": 88889378750
+   },
+   "counts": {
+    "candidate_count": 13905,
+    "complete": 13456,
+    "partial": 449,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "macho-arm64-gofmt": {
+   "instructions": 34771062233,
+   "peak_rss_kib": 27640,
+   "runs": 3,
+   "instructions_runs": [
+    34765277406,
+    34771062233,
+    34773054035
+   ],
+   "peak_rss_kib_runs": [
+    27660,
+    27448,
+    27640
+   ],
+   "spread_pct": 0.022,
+   "steps": {
+    "import": 14509562,
+    "prepare": 561432932,
+    "run": 34195120036
+   },
+   "counts": {
+    "candidate_count": 3254,
+    "complete": 3097,
+    "partial": 157,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "pe-x64-notepad.exe": {
+   "instructions": 4261174011,
+   "peak_rss_kib": 39720,
+   "runs": 3,
+   "instructions_runs": [
+    4261174011,
+    4262349674,
+    4260219041
+   ],
+   "peak_rss_kib_runs": [
+    40076,
+    39456,
+    39720
+   ],
+   "spread_pct": 0.05,
+   "steps": {
+    "import": 4626927,
+    "prepare": 81031515,
+    "run": 4175472332
+   },
+   "counts": {
+    "candidate_count": 523,
+    "complete": 504,
+    "partial": 19,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "pe-x64-ntdll.dll": {
+   "instructions": 63970093925,
+   "peak_rss_kib": 36560,
+   "runs": 3,
+   "instructions_runs": [
+    63973879163,
+    63970093925,
+    63969596674
+   ],
+   "peak_rss_kib_runs": [
+    36804,
+    36276,
+    36560
+   ],
+   "spread_pct": 0.007,
+   "steps": {
+    "import": 10317114,
+    "prepare": 806642897,
+    "run": 63153007092
+   },
+   "counts": {
+    "candidate_count": 6352,
+    "complete": 5884,
+    "partial": 468,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  },
+  "pe-x64-shell32.dll": {
+   "instructions": 178490302808,
+   "peak_rss_kib": 58216,
+   "runs": 3,
+   "instructions_runs": [
+    178490302808,
+    178596740925,
+    178439892156
+   ],
+   "peak_rss_kib_runs": [
+    58216,
+    58600,
+    57756
+   ],
+   "spread_pct": 0.088,
+   "steps": {
+    "import": 24547479,
+    "prepare": 3210800124,
+    "run": 175254631942
+   },
+   "counts": {
+    "candidate_count": 34280,
+    "complete": 33588,
+    "partial": 692,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0
+   },
+   "prepare_args": []
+  }
+ }
+}

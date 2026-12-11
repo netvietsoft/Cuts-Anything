@@ -1,0 +1,98 @@
+binary: elf-x64-tar
+function: 0x23f40
+borer listing: {'address': '0x23f40', 'size': 163, 'blocks': 3, 'instrs': 28, 'callers': 2, 'callees': 0, 'src': '-', 'name': 'sub_23f40'}
+zword: status=complete instructions=28 lines=58
+
+============================== zword ==============================
+function sub_23f40() {
+    d0 = live_in(Register { root: "rax" });
+    d1 = live_in(Register { root: "rcx" });
+    d2 = live_in(Register { root: "rdx" });
+    d3 = live_in(Register { root: "rsi" });
+    d4 = live_in(Register { root: "xmm0" });
+    d5 = live_in(Flags);
+    d6 = live_in(Memory);
+    goto L_23f40;
+L_23f40:
+    x86_endbranch64();
+    d7 = zext64(u32(extract_bits(d0, 0, 32) ^ extract_bits(d0, 0, 32)));
+    d8 = x86_logic_flags(32, Xor, extract_bits(d0, 0, 32), extract_bits(d0, 0, 32));
+    d9 = load128(d6, wrap64(0x5c2e0));
+    d10 = u64(wrap64(0x6bbc0));
+    d11 = u64(wrap64(0x5cac0));
+    d12 = store128(d6, wrap64(0x6bbc0), d9);
+    d13 = store128(d12, wrap64(0x6bbd0), d9);
+    d14 = store128(d13, wrap64(0x6bbe0), d9);
+    d15 = store128(d14, wrap64(0x6bbf0), d9);
+    d16 = store128(d15, wrap64(0x6bc00), d9);
+    d17 = store128(d16, wrap64(0x6bc10), d9);
+    d18 = store128(d17, wrap64(0x6bc20), d9);
+    d19 = store128(d18, wrap64(0x6bc30), d9);
+    d20 = store128(d19, wrap64(0x6bc40), d9);
+    d21 = store128(d20, wrap64(0x6bc50), d9);
+    d22 = store128(d21, wrap64(0x6bc60), d9);
+    d23 = store128(d22, wrap64(0x6bc70), d9);
+    d24 = store128(d23, wrap64(0x6bc80), d9);
+    d25 = store128(d24, wrap64(0x6bc90), d9);
+    d26 = store128(d25, wrap64(0x6bca0), d9);
+    d27 = store128(d26, wrap64(0x6bcb0), d9);
+    /* nop */
+    goto L_23fd0;
+L_23fd0:
+    d28 = d7;
+    d29 = d11;
+    d30 = d2;
+    d31 = d10;
+    d32 = d9;
+    d33 = d8;
+    d34 = d27;
+    while (true) {
+        d35 = u64(u64(load8(d34, wrap64(d29 + d28 * 1 + 0)) ^ u64(0x80)) - u64(0x80));
+        d36 = store8(d34, wrap64(d31 + d35 * 1 + 0), extract_bits(d28, 0, 8));
+        d37 = u64(d28 + u64(0x1));
+        d38 = x86_add_flags(64, Add, d28, u64(0x1));
+        d39 = x86_sub_flags(64, Subtract, d37, u64(0x40));
+        if (!(x86_condition("ne", d39))) break;
+        d28 = d37;
+        d30 = d35;
+        d33 = d39;
+        d34 = d36;
+    }
+    goto L_23fe2;
+L_23fe2:
+    return_to_caller(0); /* rax = d37 at return */ /* memory = d36 at return */
+}
+
+============================== borer ==============================
+// sub_23f40 @ 0x23f40: 28 instructions, 3 blocks
+// checked vs binary: statements as emitted, 3/3 blocks: 1 proved vs lift, 2 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared base64_alphabet: read but declared nowhere
+// signature: void sub_23f40()
+// effects: writes g128_6bbd0; reads g128_5c2e0, g128_6bbc0, g128_6bbe0, g128_6bbf0, g128_6bc00, g128_6bc10, g128_6bc20, g128_6bc30 (+8 more); 1 other store
+uint128_t var1;
+uint64_t i;
+static const uint128_t g128_5c2e0 = (uint128_t)0x4040404040404040 << 64 | 0x4040404040404040; // @ 0x5c2e0
+uint128_t g128_6bbc0; // @ 0x6bbc0
+uint128_t g128_6bbd0; // @ 0x6bbd0
+uint128_t g128_6bbe0; // @ 0x6bbe0
+uint128_t g128_6bbf0; // @ 0x6bbf0
+uint128_t g128_6bc00; // @ 0x6bc00
+uint128_t g128_6bc10; // @ 0x6bc10
+uint128_t g128_6bc20; // @ 0x6bc20
+uint128_t g128_6bc30; // @ 0x6bc30
+uint128_t g128_6bc40; // @ 0x6bc40
+uint128_t g128_6bc50; // @ 0x6bc50
+uint128_t g128_6bc60; // @ 0x6bc60
+uint128_t g128_6bc70; // @ 0x6bc70
+uint128_t g128_6bc80; // @ 0x6bc80
+uint128_t g128_6bc90; // @ 0x6bc90
+uint128_t g128_6bca0; // @ 0x6bca0
+uint128_t g128_6bcb0; // @ 0x6bcb0
+
+var1 = g128_6bbc0 = g128_5c2e0;
+g128_6bbd0 = g128_6bbe0 = g128_6bbf0 = g128_6bc00 = g128_6bc10 = g128_6bc20 = g128_6bc30 = g128_6bc40 = g128_6bc50 = g128_6bc60 = g128_6bc70 = g128_6bc80 = g128_6bc90 = g128_6bca0 = g128_6bcb0 = var1;
+for (i = 0; i != 64; i += 1) {
+  *(uint8_t*)((uintptr_t)&g128_6bbc0 + *(int8_t*)(base64_alphabet + i)) = i;
+}
+# since=67df3382
+# evidence: 6-ab52152d

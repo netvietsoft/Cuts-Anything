@@ -1,0 +1,196 @@
+statuses: {"Complete": 2936, "Partial": 245}
+
+## partial functions carrying each diagnostic
+    125  source IR coverage is partial
+     90  instruction is not modeled; its results are unknown
+     74  N unknown values are read
+     33  block continuation is unresolved
+     15  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+    123  source IR coverage is partial
+     15  N unknown values are read
+     14  indirect jump may continue outside its inferred destinations
+      2  instruction is not modeled; its results are unknown
+      1  block continuation is unresolved
+
+## unmodeled instruction occurrences by mnemonic
+     54  ldr
+     32  svc
+     23  dmb
+     16  sri
+     13  uaddlv
+     12  cnt
+      9  mrs
+      8  ldrsb
+      8  rev32
+      8  tbl
+      5  prfm
+      4  ld1
+      3  crc32cx
+      3  crc32x
+      3  ld4r
+      3  ldrsh
+      2  isb
+      2  msr
+      1  crc32b
+      1  crc32cb
+      1  crc32ch
+      1  crc32cw
+      1  crc32h
+      1  crc32w
+      1  ld1r
+      1  sys
+
+## partial functions with an unmodeled mnemonic
+     32  svc
+     22  dmb
+      9  uaddlv
+      8  cnt
+      7  ldrsb
+      6  ldr
+      6  mrs
+      5  prfm
+      2  ldrsh
+      1  crc32b
+      1  crc32cb
+      1  crc32ch
+      1  crc32cw
+      1  crc32cx
+      1  crc32h
+      1  crc32w
+      1  crc32x
+      1  isb
+      1  ld1
+      1  ld1r
+      1  ld4r
+      1  msr
+      1  rev32
+      1  sri
+      1  sys
+      1  tbl
+
+## partial functions whose only cause is one unmodeled mnemonic
+      1  dmb
+      1  mrs
+
+## lifter reasons of unmodeled instructions
+    203  AArch64 instruction semantics are not modeled
+      8  AArch64 vector pair or structure transfer is not modeled
+      5  unmodeled AArch64 load/store opcode
+
+## graph warnings of partial functions with a partial graph
+    125  Go panic recovery entry state is unmodeled
+      6  callee preserves: 0x8f3c0 x3 x4 x5 x6 x7 x8
+      6  callee writes: 0x8f410 x3 x4 x5 x6 x7 x8
+      3  callee writes: 0x916a0 nzcv x6 x7 x4 x5
+      2  callee writes: 0x7bd60 x2 x3 x1
+      1  callee preserves: 0x110e0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12
+      1  callee preserves: 0x11170 x1 x2 x3 x4
+      1  callee preserves: 0x1320c0 x5 x6 x7 x8 x9
+      1  callee preserves: 0x42eb0 x2 x3 x4 x5 x6
+      1  callee preserves: 0x7bd60 x4 x5 x6 x7 x8
+      1  callee preserves: 0x7bd60 x4 x5 x6 x7 x8 x9
+      1  callee preserves: 0x81560 x2 x8 x9 x10 x11 x12 x13
+      1  callee preserves: 0x8b900 x3 x4 x5 x6; 0x8b920 x2 x3 x4 x5 x6
+      1  callee preserves: 0x8d4c0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12
+      1  callee preserves: 0xbc4b0 x3 x4 x5 x6 x7 x8 x9 x10
+      1  callee writes: 0x42eb0 nzcv
+      1  callee writes: 0x81560 x1 nzcv; 0x916a0 nzcv x6 x7 x4 x5
+      1  callee writes: 0x8b900 x1 x2; 0x8b920 x1
+      1  callee writes: 0x916a0 nzcv x6 x4 x5
+      1  callee writes: 0x916a0 nzcv x6 x7 x4 x5; 0x1320c0 x2 x1 x3 x4 nzcv
+      1  callee writes: 0xbc4b0 x1 nzcv
+      1  interrupt or exception at 0x1d77c
+      1  interrupt or exception at 0x91198
+      1  interrupt or exception at 0x91aa8
+      1  interrupt or exception at 0x91ac4
+      1  interrupt or exception at 0x91ae4
+      1  interrupt or exception at 0x91b08
+      1  interrupt or exception at 0x91b30
+      1  interrupt or exception at 0x91b50
+      1  interrupt or exception at 0x91ba4
+
+## continuation diagnostics by mnemonic
+     32  block continuation is unresolved: svc
+      1  block continuation is unresolved: br
+
+## used unknown values: variable after the cause's mnemonic
+     22  sp after dmb
+     22  x28 after dmb
+     20  x5 after dmb
+     19  x3 after dmb
+     19  x4 after dmb
+     13  x0 after dmb
+     13  x2 after dmb
+     12  sp after ldr
+     12  x27 after ldr
+      9  v0 after uaddlv
+      8  fpcr after bl
+      7  sp after ldrsb
+      7  x0 after mrs
+      7  x1 after uaddlv
+      6  sp after uaddlv
+      6  x2 after uaddlv
+      6  x3 after ldr
+      6  x3 after uaddlv
+      5  v0 after bl
+      5  x0 after ldrsb
+      4  v0 after ld1
+      4  v1 after bl
+      4  v2 after ld1
+      4  x0 after uaddlv
+      4  x1 after ldrsb
+      4  x4 after prfm
+      4  x5 after uaddlv
+      4  x6 after ldrsb
+      4  x6 after uaddlv
+      3  sp after ldrsh
+      3  sp after mrs
+      3  x0 after prfm
+      3  x1 after mrs
+      3  x1 after prfm
+      3  x2 after ld1
+      3  x20 after blr
+      3  x21 after blr
+      3  x22 after blr
+      3  x26 after bl
+      3  x4 after uaddlv
+      3  x6 after dmb
+      3  x7 after ldrsb
+      2  sp after crc32cx
+      2  sp after crc32x
+      2  x1 after dmb
+      2  x10 after ldrsb
+      2  x10 after ldrsh
+      2  x10 after uaddlv
+      2  x11 after crc32cx
+      2  x11 after crc32x
+      2  x11 after ldrsb
+      2  x11 after uaddlv
+      2  x28 after mrs
+      2  x3 after ldrsb
+      2  x4 after ldrsb
+      2  x4 after ldrsh
+      2  x5 after ldrsb
+      2  x5 after prfm
+      2  x7 after dmb
+      2  x7 after ldrsh
+
+## functions whose only diagnostic is unknown reads, by unknown
+      4  fpcr after bl  e.g. 0x32c70 0x36dd0 0x3adb0 0x5fe20
+      4  v0 after bl  e.g. 0x391f0 0x3b1f0 0x3f660 0x5fe20
+      3  x26 after bl  e.g. 0x8f1b0 0x8f230 0x8f2e0
+      2  v1 after bl  e.g. 0x452c0 0x101c30
+      1  v0 after blr  e.g. 0x416a0
+      1  x11 after bl  e.g. 0xa3730
+      1  x20 after blr  e.g. 0x92340
+      1  x21 after blr  e.g. 0x92340
+      1  x22 after blr  e.g. 0x92340
+
+## examples
+N unknown values are read: 0x123c0 0x15390 0x18890 0x18f90 0x20470 0x297d0
+block continuation is unresolved: 0x1d760 0x8eb20 0x91aa0 0x91ab0 0x91ad0 0x91b00
+indirect jump may continue outside its inferred destinations: 0x245d0 0xc5090 0xcc420 0xda680 0xec5f0 0xf1570
+instruction is not modeled; its results are unknown: 0x123c0 0x15390 0x18890 0x18f90 0x1d760 0x20470
+source IR coverage is partial: 0x1ffe0 0x23b30 0x35e10 0x3a820 0x53370 0x570c0

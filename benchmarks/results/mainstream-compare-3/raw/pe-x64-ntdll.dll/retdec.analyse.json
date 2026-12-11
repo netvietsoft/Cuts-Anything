@@ -1,0 +1,86 @@
+{
+ "tool": "retdec",
+ "base": "retdec",
+ "binary": "pe-x64-ntdll.dll",
+ "phase": "analyse",
+ "cpu": "22",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "started": 1795624799.3936636,
+ "load_average_1m": 7.94580078125,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 694.785,
+   "result": {
+    "wall": 230.66,
+    "cpu": 229.88,
+    "rss": 4675132,
+    "samples": [
+     {
+      "wall": 233.86,
+      "cpu": 232.71,
+      "rss": 4675452,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "status": "partial",
+    "functions": 4746,
+    "imports": 0,
+    "decompiled": 4739,
+    "disk": 128771719,
+    "c_bytes": 13407181,
+    "persisted": true,
+    "budget_s": 3600.0,
+    "state": "/root/zword-bench/mainstream/retdec/out/state/pe-x64-ntdll.dll",
+    "library_functions_not_emitted": 0,
+    "note": "C output has 4739 of 4746 decompiler-defined functions",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 230.66,
+      "cpu": 229.88,
+      "rss": 4675132,
+      "status": "partial"
+     },
+     {
+      "wall": 229.79,
+      "cpu": 229.36999999999998,
+      "rss": 4674996,
+      "status": "partial"
+     },
+     {
+      "wall": 233.86,
+      "cpu": 232.71,
+      "rss": 4675452,
+      "status": "partial"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 0.001,
+   "result": {
+    "status": "same_as_analyse",
+    "note": "this tool's analysis decompiles every function; see analyse",
+    "texts_seen": 0,
+    "texts_with_pseudocode": 0
+   }
+  }
+ },
+ "finished": 1795625494.1853182,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 694.9,
+ "unit_limit_s": 14400.0
+}

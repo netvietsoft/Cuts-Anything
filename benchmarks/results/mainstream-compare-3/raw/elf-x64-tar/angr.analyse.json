@@ -1,0 +1,167 @@
+{
+ "tool": "angr",
+ "base": "angr",
+ "binary": "elf-x64-tar",
+ "phase": "analyse",
+ "cpu": "26",
+ "version": "10.0.7 (PyPI wheels, Python 3.12.3 venv)",
+ "started": 1795620153.3851404,
+ "load_average_1m": 14.2236328125,
+ "variant_note": null,
+ "steps": {
+  "supports": {
+   "status": "done",
+   "seconds": 2.287,
+   "result": {
+    "status": "supported",
+    "detail": "ELF AMD64; 791 code functions; analyse 60 s CPU, 0.32 GB; sweep 755/791 within 300 s CPU (quiet)"
+   }
+  },
+  "analyse": {
+   "status": "done",
+   "seconds": 129.279,
+   "result": {
+    "wall": 43.49,
+    "cpu": 43.089999999999996,
+    "rss": 346792,
+    "wall_outer": 44.56565297499765,
+    "runs": [
+     {
+      "wall": 43.49,
+      "wall_outer": 44.56565297499765,
+      "cpu": 43.089999999999996,
+      "rss": 346792,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8929,
+      "cpu": 0.865
+     },
+     "elf_pie_base": 0,
+     "load": {
+      "wall": 0.0942,
+      "cpu": 0.0913
+     },
+     "cfg_paging": "resident",
+     "cfg_segment_budget": null,
+     "cfgfast": {
+      "wall": 40.4889,
+      "cpu": 39.199
+     },
+     "pickle": {
+      "wall": 1.8484,
+      "cpu": 1.793
+     }
+    },
+    "command": [
+     "angr_driver",
+     "analyse",
+     "/corpus/elf-x64-tar",
+     "/out/state/elf-x64-tar"
+    ],
+    "functions": 791,
+    "functions_total": 3554,
+    "kinds": {
+     "code": 791,
+     "alignment": 2333,
+     "plt": 214,
+     "simprocedure": 216
+    },
+    "xrefs": 43199,
+    "arch": "AMD64",
+    "loader": "ELF",
+    "disk": 16473404,
+    "persisted": true,
+    "decompiled": false,
+    "status": "complete",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 41.8,
+      "cpu": 42.46,
+      "rss": 346408,
+      "status": "complete"
+     },
+     {
+      "wall": 43.86,
+      "cpu": 43.44,
+      "rss": 346892,
+      "status": "complete"
+     },
+     {
+      "wall": 43.49,
+      "cpu": 43.089999999999996,
+      "rss": 346792,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 329.43,
+   "result": {
+    "wall": 329.3,
+    "cpu": 328.37,
+    "rss": 796232,
+    "wall_outer": 339.45671392600343,
+    "runs": [
+     {
+      "wall": 329.3,
+      "wall_outer": 339.45671392600343,
+      "cpu": 328.37,
+      "rss": 796232,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "phases": {
+     "import_angr": {
+      "wall": 0.8851,
+      "cpu": 0.8585
+     },
+     "crypt_sentinels_restored": 0,
+     "unpickle": {
+      "wall": 0.9478,
+      "cpu": 0.9194
+     },
+     "save_error": null
+    },
+    "command": [
+     "angr_driver",
+     "sweep",
+     "/corpus/elf-x64-tar",
+     "/out/state/elf-x64-tar",
+     "900.0",
+     "60.0"
+    ],
+    "functions": 791,
+    "counts": {
+     "complete": 791,
+     "failed": 0,
+     "timeout": 0,
+     "not_reached": 0
+    },
+    "decompiled": 791,
+    "error_kinds": {},
+    "budget_s": 900.0,
+    "func_timeout_s": 60.0,
+    "budget_hit": false,
+    "sweep_wall": 332.131,
+    "disk": 18559648,
+    "status": "complete",
+    "texts_seen": 791,
+    "texts_with_pseudocode": 791
+   }
+  }
+ },
+ "finished": 1795620614.3816483,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 461.1,
+ "unit_limit_s": 14400.0
+}

@@ -1,0 +1,85 @@
+{
+ "tool": "retdec",
+ "base": "retdec",
+ "binary": "pe-x64-notepad.exe",
+ "phase": "analyse",
+ "cpu": "24",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "started": 1795620707.4246397,
+ "load_average_1m": 14.015625,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 513.134,
+   "result": {
+    "wall": 170.67,
+    "cpu": 170.37,
+    "rss": 1307188,
+    "samples": [
+     {
+      "wall": 170.67,
+      "cpu": 170.37,
+      "rss": 1307188,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "status": "complete",
+    "functions": 484,
+    "imports": 340,
+    "decompiled": 470,
+    "disk": 12555473,
+    "c_bytes": 1298186,
+    "persisted": true,
+    "budget_s": 3600.0,
+    "state": "/root/zword-bench/mainstream/retdec/out/state/pe-x64-notepad.exe",
+    "library_functions_not_emitted": 14,
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 174.08,
+      "cpu": 173.95,
+      "rss": 1307328,
+      "status": "complete"
+     },
+     {
+      "wall": 168.27,
+      "cpu": 168.58,
+      "rss": 1306908,
+      "status": "complete"
+     },
+     {
+      "wall": 170.67,
+      "cpu": 170.37,
+      "rss": 1307188,
+      "status": "complete"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "result": {
+    "status": "supported",
+    "detail": "derived from the analysis (the adapter's supports() would rerun it)"
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 0.001,
+   "result": {
+    "status": "same_as_analyse",
+    "note": "this tool's analysis decompiles every function; see analyse",
+    "texts_seen": 0,
+    "texts_with_pseudocode": 0
+   }
+  }
+ },
+ "finished": 1795621220.5603704,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 513.2,
+ "unit_limit_s": 14400.0
+}

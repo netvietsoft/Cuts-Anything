@@ -1,0 +1,41 @@
+binary: elf-x64-python3.12
+function: 0x650b40
+borer listing: {'address': '0x650b40', 'size': 61, 'blocks': 7, 'instrs': 17, 'callers': 10, 'callees': 3, 'src': '-', 'name': 'sub_650b40'}
+zword: status=complete instructions=20 lines=13
+
+============================== zword ==============================
+// assumes: sysv_amd64 at 3 calls with inferred arguments; saves of rbp not shown
+uint64_t sub_650b40(uint64_t rdi) {
+    uint64_t v1 = PyLong_AsUnsignedLong(rdi);
+    if (v1 == 0xffffffffffffffff) {
+        if (PyErr_Occurred() != 0) return (uint64_t)(uint32_t)0xffffffff;
+        PyErr_SetString(*(uint64_t*)0xa31a60, 0x716380);
+        return (uint64_t)(uint32_t)0xffffffff;
+    }
+    uint64_t v2 = (uint64_t)(uint32_t)v1;
+    if ((v1 >> 0x20) == 0) return (uint64_t)(uint32_t)v2;
+    PyErr_SetString(*(uint64_t*)0xa31a60, 0x716380);
+    return (uint64_t)(uint32_t)0xffffffff;
+}
+
+============================== borer ==============================
+// sub_650b40 @ 0x650b40: 17 instructions, 7 blocks
+// checked vs binary: statements as emitted, 6/7 blocks: 5 proved vs lift, 1 tested x3 states, 1 unknown; unchecked: 1 not in text, C spelling, later text passes
+// warn: goto * 1x: an indirect jump whose targets were not recovered; callee PyLong_AsUnsignedLong: no prototype in the text, so arguments and result are guesses
+// signature: uint32_t sub_650b40()
+// hands back rdx: a caller reads it after the call
+extern uint64_t PyErr_SetString(uint64_t, uint64_t);
+uint64_t var1;
+uint32_t rdx;
+uint64_t PyExc_OverflowError; // @ 0xa31a60
+
+var1 = PyLong_AsUnsignedLong();
+if (var1 == -1) goto *0x5166d1;
+rdx = var1;
+if (var1 >> 32 != 0) {
+  PyErr_SetString(PyExc_OverflowError, "mode out of range");
+  return 0xffffffff;
+}
+return rdx;
+# since=7d55cf5d
+# evidence: 3-537af15c

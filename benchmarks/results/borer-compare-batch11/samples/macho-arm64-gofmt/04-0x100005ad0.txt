@@ -1,0 +1,78 @@
+binary: macho-arm64-gofmt
+function: 0x100005ad0
+borer listing: {'address': '0x100005ad0', 'blocks': 13, 'callees': 2, 'callers': 1, 'instrs': 59, 'name': 'internal/runtime/maps.(*Iter).grownKeyElem', 'size': 236, 'src': 'sym'}
+zword: status=complete instructions=59 lines=30
+
+============================== zword ==============================
+// assumes: go_internal_arm64 at 3 calls with inferred arguments; saves of x30, x29 not shown
+uint64_t internal_runtime_maps___Iter__grownKeyElem(uint64_t x0, uint64_t x1, uint64_t x2) {
+    uint64_t v1 = x0;
+    uint64_t v2 = x1;
+    uint64_t v3 = x2;
+    while (sp <= *(uint64_t*)(x28 + 0x10)) {
+        *(uint64_t*)(sp + 8) = v1;
+        *(uint64_t*)(sp + 0x10) = v2;
+        *(uint64_t*)(sp + 0x18) = v3;
+        runtime_morestack_noctxt_abi0(x3=x30);
+        v1 = *(uint64_t*)(sp + 8);
+        v2 = *(uint64_t*)(sp + 0x10);
+        v3 = *(uint64_t*)(sp + 0x18);
+    }
+    *(uint64_t*)(sp + 8) = v1;
+    *(uint64_t*)(sp + 0x10) = v2;
+    *(uint64_t*)(sp + 0x18) = v3;
+    uint64_t v4 = *(uint64_t*)(v1 + 0x10);
+    uint64_t v6;
+    uint64_t v5 = internal_runtime_maps___Map__getWithKey(*(uint64_t*)(v1 + 0x18), v4, v2, v4, &x2=v6);
+    if (v6 & 1) return v5;
+    uint64_t v7 = *(uint64_t*)(sp + 8);
+    uint64_t v8 = *(uint64_t*)(v7 + 0x10);
+    uint64_t v9 = *(uint64_t*)(*(uint64_t*)(v7 + 0x18) + 0x28);
+    if (v9 != *(uint64_t*)(v7 + 0x30)) return 0;
+    uint64_t v10 = *(uint64_t*)(*(uint64_t*)(*(uint64_t*)(v8 + 0x30) + 0x18));
+    uint64_t v11 = (*v10)(*(uint64_t*)(sp + 0x10), *(uint64_t*)(sp + 0x10), v10, v7, *(uint64_t*)(v7 + 0x30), v8, v9);
+    if ((v11 & 1) != 0) return 0;
+    return *(uint64_t*)(sp + 0x10);
+}
+
+============================== borer ==============================
+// internal/runtime/maps.(*Iter).grownKeyElem @ 0x100005ad0: 59 instructions, 13 blocks
+// checked vs binary: statements as emitted, 13/13 blocks: 0 proved vs lift, 13 tested x3 states; unchecked: C spelling, later text passes
+// warn: undeclared x28, x30: read but declared nowhere
+// signature: uint64_t internal/runtime/maps.(*Iter).grownKeyElem(void *a1, uint64_t a2, uint64_t a3)
+// source: internal/runtime/maps/table.go:825
+// hands back x1: a caller reads it after the call
+// note: &arg_8 escapes; locals from there up are reloaded after calls
+extern uint64_t runtime_morestack_noctxt_abi0(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t var1, var2, var3, arg_8, arg_10, arg_18, x1, arg_0;
+uint32_t var4;
+
+var1 = a1;
+x1 = a2;
+var2 = a3;
+while (&arg_0 <= *(uint64_t*)(x28 + 0x10)) {
+  arg_8 = var1;
+  arg_10 = x1;
+  arg_18 = var2;
+  runtime_morestack_noctxt_abi0(var1, x1, var2, x30);
+  var1 = arg_8;
+  x1 = arg_10;
+  var2 = arg_18;
+}
+arg_8 = var1;
+arg_10 = x1;
+arg_18 = var2;
+var3 = internal/runtime/maps.(*Map).getWithKey(*(uint64_t*)(var1 + 0x18), *(uint64_t*)(var1 + 0x10), x1);
+if ((var2 & 1) != 0) {
+  return var3;
+}
+if (*(uint64_t*)(*(uint64_t*)(arg_8 + 0x18) + 0x28) == *(uint64_t*)(arg_8 + 0x30)) {
+  var4 = ((uint64_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t))(*(uint64_t*)*(uint64_t*)(*(uint64_t*)(*(uint64_t*)(arg_8 + 0x10) + 0x30) + 0x18)))(arg_10, arg_10, *(uint64_t*)*(uint64_t*)(*(uint64_t*)(*(uint64_t*)(arg_8 + 0x10) + 0x30) + 0x18), arg_8, *(uint64_t*)(arg_8 + 0x30), *(uint64_t*)(arg_8 + 0x10), *(uint64_t*)(*(uint64_t*)(arg_8 + 0x18) + 0x28));
+  if ((var4 & 1) == 0) {
+    return arg_10;
+  }
+}
+x1 = 0;
+return 0;
+# since=86c1dae2
+# evidence: 6-a548cf88

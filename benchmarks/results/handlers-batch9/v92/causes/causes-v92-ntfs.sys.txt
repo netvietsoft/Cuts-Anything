@@ -1,0 +1,133 @@
+statuses: {"Complete": 4460, "Partial": 821}
+
+## partial functions carrying each diagnostic
+    558  N unknown values are read
+    301  source IR coverage is partial
+     65  instruction is not modeled; its results are unknown
+     51  block continuation is unresolved
+      4  an edge leaves the recovered blocks
+      1  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+    445  N unknown values are read
+    204  source IR coverage is partial
+     10  instruction is not modeled; its results are unknown
+      7  block continuation is unresolved
+      1  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+     38  int
+     24  bt
+      4  movntps
+      2  sar
+      2  shl
+      1  cli
+      1  sti
+      1  vmcall
+      1  vmfunc
+      1  vmmcall
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+     36  int
+     18  bt
+      2  sar
+      2  shl
+      1  cli
+      1  movntps
+      1  sti
+      1  vmcall
+      1  vmfunc
+      1  vmmcall
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+      2  sar
+      2  shl
+      1  cli
+      1  movntps
+      1  sti
+      1  vmcall
+      1  vmfunc
+      1  vmmcall
+
+## lifter reasons of unmodeled instructions
+     38  trap or transactional control flow is not modeled
+     32  instruction semantics are not implemented
+      4  a zero shift count may suppress a memory write
+      2  call target and side effects are not modeled
+
+## graph warnings of partial functions with a partial graph
+    288  Windows language handler provenance: 0x14003e75d is named by the import ntoskrnl.exe!__C_specific_handler, slot 0x1400ad4d8 (observed metadata; its code is in that module and is not examined)
+    204  Windows exception continuation entry state is unmodeled
+    138  Windows language handler provenance: 0x1400578d4 is a cookie wrapper, by its code, in front of the import ntoskrnl.exe!__C_specific_handler, slot 0x1400ad4d8 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x14003e740, which ends in int 0x29 on every path
+     28  callee writes: 0x14000c3c0 flags
+     25  Windows exception metadata: PE C protected range is outside its exception owner
+     15  Windows language handler provenance: 0x140057848 is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x14003e740, which ends in int 0x29 on every path
+     15  callee writes: 0x14000b2c0 rdx r8 flags
+     15  callee writes: 0x140058320 rdx rcx flags r8 r9
+     13  callee preserves: 0x14000c3c0 rcx rdx r8 r9 r10 r11
+     13  callee writes: 0x140008700 rdx r8 flags; 0x14000b2c0 rdx r8 flags
+     12  callee writes: 0x140008700 rdx r8 flags
+     10  callee preserves: 0x140008700 rcx r9 r10 r11
+     10  callee writes: 0x1400198f0 rcx flags
+     10  interrupt or exception at 0x140014ce7
+     10  unresolved indirect branch at 0x14005e465
+      9  callee preserves: 0x14000c3c0 rcx rdx r8 r9 r11
+      8  callee preserves: 0x140008700 rcx r9; 0x14000b2c0 rcx r9
+      8  callee preserves: 0x14000c3c0 rcx rdx r8 r9
+      8  callee preserves: 0x1400198f0 rdx r8 r9 r11
+      8  unresolved indirect call at 0x140014d28
+      7  callee preserves: 0x14000b2c0 rcx r9 r10 r11
+      7  interrupt or exception at 0x140014803
+      7  unresolved indirect branch at 0x14005e33b
+      7  unresolved indirect call at 0x140014995
+      7  unresolved indirect call at 0x140014a0b
+      7  unresolved indirect call at 0x14005e368
+      7  unresolved indirect call at 0x14005e376
+      7  unresolved indirect call at 0x14005e385
+      6  Windows language handler provenance: 0x140057848 is identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x14003e740, which ends in int 0x29 on every path; this code is a chained fragment of the function at 0x140028ca0, whose handler data names no continuation
+      6  callee writes: 0x140017e90 rcx r9 flags
+
+## continuation diagnostics by mnemonic
+     38  block continuation is unresolved: int
+     38  block continuation is unresolved: jmp
+      4  an edge leaves the recovered blocks: <none>
+
+## used unknown values: variable after the cause's mnemonic
+   1207  r9 after call
+    811  rdx after call
+    395  r8 after call
+    133  rcx after call
+     42  r10 after call
+     37  r11 after call
+     35  flags after call
+     24  flags after bt
+      3  xmm2 after call
+      2  xmm1 after call
+      1  rax after xgetbv
+      1  xmm3 after call
+      1  xmm4 after call
+      1  xmm5 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+    191  rdx after call  e.g. 0x140001690 0x140002140 0x140005880 0x14000f9c0
+    189  r9 after call  e.g. 0x140002b30 0x140003b10 0x14000f9c0 0x140012200
+     99  r8 after call  e.g. 0x14000d7dc 0x14000f9c0 0x140012b7c 0x14001fd44
+     70  rcx after call  e.g. 0x14000f9c0 0x1400120c0 0x140012b7c 0x14001fd44
+     27  r10 after call  e.g. 0x14005759c 0x1400575dc 0x1400bb584 0x1400ceb30
+     18  flags after call  e.g. 0x1400289b8 0x1400b8438 0x1400c0328 0x1400d0df4
+     18  r11 after call  e.g. 0x14005743c 0x14005752c 0x1400d9a50 0x1400f531c
+      3  xmm2 after call  e.g. 0x140134b4c 0x1402588e8 0x1402d842c
+      2  xmm1 after call  e.g. 0x1402588e8 0x1402d842c
+      1  xmm3 after call  e.g. 0x140134b4c
+      1  xmm4 after call  e.g. 0x140134b4c
+      1  xmm5 after call  e.g. 0x140134b4c
+
+## examples
+N unknown values are read: 0x140001690 0x140002140 0x140002b30 0x140003b10 0x140005880 0x140008dac
+an edge leaves the recovered blocks: 0x14001456c 0x14001458c 0x1400149a6 0x14005e238
+block continuation is unresolved: 0x140001450 0x14000148a 0x14000152b 0x14000c1b0 0x14000c1f7 0x14000c255
+indirect jump may continue outside its inferred destinations: 0x140024550
+instruction is not modeled; its results are unknown: 0x140001450 0x14000148a 0x14000152b 0x140003f80 0x14000c1b0 0x14000c1f7
+source IR coverage is partial: 0x140005470 0x140005ec0 0x140007340 0x140008dac 0x14000a37c 0x14000b8cc

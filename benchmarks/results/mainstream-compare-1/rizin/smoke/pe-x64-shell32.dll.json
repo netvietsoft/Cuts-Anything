@@ -1,0 +1,214 @@
+{
+ "binary": "pe-x64-shell32.dll",
+ "cpu": "31",
+ "load_average_1m_start": 27.54,
+ "inputs": {
+  "address": "0x1805d0cec",
+  "inside_address": "0x1805d0cf0",
+  "name": "Ordinal_270",
+  "string": "UEME_CTLSESSION"
+ },
+ "expected": {
+  "name": "0x1801ffa20",
+  "string_function": "0x18001ca74"
+ },
+ "supports": {
+  "result": {
+   "status": "supported",
+   "detail": "pe x86 64-bit",
+   "info": {
+    "bintype": "pe",
+    "class": "PE32+",
+    "arch": "x86",
+    "bits": 64,
+    "machine": "AMD 64",
+    "os": "windows",
+    "stripped": false,
+    "lang": "msvc"
+   }
+  },
+  "cost": {
+   "wall": 1.92,
+   "cpu": 1.23,
+   "rss": 178088,
+   "processes": 1,
+   "mode": "project",
+   "jump_holders": [
+    "sym._reflect.specialChannelAssignability"
+   ],
+   "unattributed_call_sites": 0
+  },
+  "outer_s": 2.0215807990171015
+ },
+ "ensure_project": {
+  "result": {
+   "argv": [
+    "rizin",
+    "-q",
+    "-e",
+    "scr.color=0",
+    "-c",
+    "aaa; Ps /out/proj/pe-x64-shell32.dll.rzdb",
+    "/corpus/pe-x64-shell32.dll"
+   ],
+   "wall": 96.17,
+   "outer_wall": 98.04786181403324,
+   "cpu": 48.07,
+   "rss": 695672,
+   "exit": 0,
+   "timed_out": false,
+   "stdout": "",
+   "stderr": "\rWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84):var_rename: code should not be reached\nWARNING: (../../src/rizin-v0.9.1/librz/core/analysis_tp.c:84... [12121 chars]"
+  },
+  "cost": {
+   "wall": 1.92,
+   "cpu": 1.23,
+   "rss": 178088,
+   "processes": 1,
+   "mode": "project",
+   "jump_holders": [
+    "sym._reflect.specialChannelAssignability"
+   ],
+   "unattributed_call_sites": 0
+  },
+  "outer_s": 98.04841686796863
+ },
+ "decompile": {
+  "result": "[redacted: third-party code listing, 52 lines, 1831 bytes, sha256 6a11311eff848fcf6be31e0dc2bd28641635c355d4bd0e01e87abcd46617ece0; original in the private archive]",
+  "cost": {
+   "wall": 11.99,
+   "cpu": 5.98,
+   "rss": 646132,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 12.010179323959164
+ },
+ "list_functions": {
+  "result": {
+   "count": 17323,
+   "imports": 0,
+   "head": [
+    [
+     "0x180001008",
+     "fcn.180001008"
+    ],
+    [
+     "0x180001444",
+     "fcn.180001444"
+    ],
+    [
+     "0x1800014c0",
+     "fcn.1800014c0"
+    ],
+    [
+     "0x180001564",
+     "fcn.180001564"
+    ],
+    [
+     "0x180001680",
+     "fcn.180001680"
+    ]
+   ]
+  },
+  "cost": {
+   "wall": 15.51,
+   "cpu": 8.0,
+   "rss": 686880,
+   "processes": 1,
+   "mode": "project"
+  },
+  "outer_s": 16.885138327954337
+ },
+ "tasks_project": {
+  "find_by_name": {
+   "result": [
+    "0x1801ffa20",
+    1
+   ],
+   "cost": {
+    "wall": 13.84,
+    "cpu": 6.8500000000000005,
+    "rss": 645580,
+    "processes": 1,
+    "mode": "project",
+    "matched": "symbol"
+   },
+   "outer_s": 13.923581077018753
+  },
+  "find_by_string": {
+   "result": [
+    [
+     "0x18001ca74",
+     "0x18001d6d8",
+     "0x18001f28c"
+    ],
+    2
+   ],
+   "cost": {
+    "wall": 36.18,
+    "cpu": 18.259999999999998,
+    "rss": 646944,
+    "processes": 2,
+    "mode": "project",
+    "string_addresses": [
+     "0x180648088"
+    ],
+    "unattributed_sites": 0
+   },
+   "outer_s": 36.95275233499706
+  },
+  "find_by_address": {
+   "result": [
+    [
+     "0x1805d0cec",
+     "fcn.1805d0cec"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 33.72,
+    "cpu": 16.98,
+    "rss": 646992,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 34.405753928935155
+  },
+  "xrefs_to": {
+   "result": [
+    [
+     "0x18012d134"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 23.68,
+    "cpu": 12.16,
+    "rss": 645840,
+    "processes": 1,
+    "mode": "project"
+   },
+   "outer_s": 24.43075719999615
+  },
+  "callers": {
+   "result": [
+    [
+     "0x18012cf74"
+    ],
+    1
+   ],
+   "cost": {
+    "wall": 18.93,
+    "cpu": 9.75,
+    "rss": 645752,
+    "processes": 1,
+    "mode": "project",
+    "jump_holders": [],
+    "unattributed_call_sites": 0
+   },
+   "outer_s": 19.854247673996724
+  }
+ },
+ "load_average_1m_end": 29.6
+}

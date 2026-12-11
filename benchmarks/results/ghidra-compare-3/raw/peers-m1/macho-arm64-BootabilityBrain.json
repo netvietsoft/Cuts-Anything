@@ -1,0 +1,107 @@
+{
+ "binary": "macho-arm64-BootabilityBrain",
+ "zword": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 9.885232519984129,
+   "median_cpu_s": 9.425354999999998,
+   "median_peak_rss_kib": 45724,
+   "min_wall_s": 9.862822264010902,
+   "max_wall_s": 9.885845083015738
+  },
+  "trials": [
+   {
+    "processes": 3,
+    "wall_s": 9.885845083015738,
+    "cpu_s": 9.436988,
+    "peak_rss_kib": 45748,
+    "ok": true,
+    "binary_id": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058",
+    "sweep_id": "4db2cf29d448d46f1ef8cb8081dcf257609eae2e6adf73e742acf81aa0832a8b",
+    "candidate_count": 13905,
+    "complete": 13456,
+    "partial": 449,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0,
+    "retained_bytes": 20738223
+   },
+   {
+    "processes": 3,
+    "wall_s": 9.862822264010902,
+    "cpu_s": 9.425354999999998,
+    "peak_rss_kib": 45632,
+    "ok": true,
+    "binary_id": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058",
+    "sweep_id": "4db2cf29d448d46f1ef8cb8081dcf257609eae2e6adf73e742acf81aa0832a8b",
+    "candidate_count": 13905,
+    "complete": 13456,
+    "partial": 449,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0,
+    "retained_bytes": 20738223
+   },
+   {
+    "processes": 3,
+    "wall_s": 9.885232519984129,
+    "cpu_s": 9.42343,
+    "peak_rss_kib": 45724,
+    "ok": true,
+    "binary_id": "df0ab0fad1c77f50a6f4ea431df7f384677498257340caece639e43216e46058",
+    "sweep_id": "4db2cf29d448d46f1ef8cb8081dcf257609eae2e6adf73e742acf81aa0832a8b",
+    "candidate_count": 13905,
+    "complete": 13456,
+    "partial": 449,
+    "unsupported": 0,
+    "failed": 0,
+    "pending": 0,
+    "retained_bytes": 20738223
+   }
+  ]
+ },
+ "borer": {
+  "summary": {
+   "trials": 3,
+   "ok_trials": 3,
+   "median_wall_s": 46.95133878699562,
+   "median_cpu_s": 44.939237000000006,
+   "median_peak_rss_kib": 229136,
+   "min_wall_s": 46.55602676499984,
+   "max_wall_s": 47.34509108900966
+  },
+  "trials": [
+   {
+    "processes": 1,
+    "wall_s": 46.95133878699562,
+    "cpu_s": 44.939237000000006,
+    "peak_rss_kib": 229492,
+    "ok": true,
+    "indexed": 13952,
+    "panics": 0,
+    "retained_bytes": 34706610
+   },
+   {
+    "processes": 1,
+    "wall_s": 46.55602676499984,
+    "cpu_s": 44.617661,
+    "peak_rss_kib": 227124,
+    "ok": true,
+    "indexed": 13952,
+    "panics": 0,
+    "retained_bytes": 34706610
+   },
+   {
+    "processes": 1,
+    "wall_s": 47.34509108900966,
+    "cpu_s": 45.353871,
+    "peak_rss_kib": 229136,
+    "ok": true,
+    "indexed": 13952,
+    "panics": 0,
+    "retained_bytes": 34706610
+   }
+  ]
+ }
+}

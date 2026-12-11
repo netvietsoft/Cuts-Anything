@@ -1,0 +1,14 @@
+runtime functions: 1532; with a language handler: 368
+
+functions  handler rva  kind          what it is
+      239  0x00084d68  gs_check      __GSHandlerCheck (29 bytes)
+      109  0x00056b9c  c_scope       import thunk -> ntdll.dll!__C_specific_handler
+                                   except_targets 47, filters 41, finally 70
+       20  0x00084df0  c_scope       __GSHandlerCheck_SEH (133 bytes, sha256 dc14afd87112) -> import thunk -> ntdll.dll!__C_specific_handler
+                                   except_targets 12, filters 12, finally 14
+
+functions per handler kind: {'c_scope': 109, 'c_scope+gs': 20, 'gs_check': 239}
+language-data targets (distinct per function): {'catch_funclets': 0, 'continuations': 0, 'except_targets': 59, 'filters': 53, 'finally': 84, 'unwind_actions': 0}
+functions naming at least one: {'catch_funclets': 0, 'continuations': 0, 'except_targets': 57, 'filters': 51, 'finally': 83, 'unwind_actions': 0}
+C scope rows: 155 FH3 states: 0 FH3 try blocks: 0 FH4 try blocks: 0
+undecodable language data: 0

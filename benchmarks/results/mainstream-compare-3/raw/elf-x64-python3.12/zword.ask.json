@@ -1,0 +1,474 @@
+{
+ "tool": "zword",
+ "base": "zword",
+ "binary": "elf-x64-python3.12",
+ "phase": "ask",
+ "cpu": "16",
+ "version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu) (/root/zword-bench/b12-rebase-3a7c67b8/target/dist)",
+ "started": 1795637686.0084007,
+ "reported_version": "zword 0.1.0 (commit 3a7c67b8, x86_64-unknown-linux-gnu)",
+ "load_average_1m": 2.53564453125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 0.519,
+   "result": {
+    "wall": 0.15,
+    "cpu": 0.12,
+    "rss": 35068,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "processes": 1,
+    "route": "zword decompile <path> <addr> --budget-ms 600000 (empty store)",
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0.18,
+      "cpu": 0.13,
+      "rss": 35068,
+      "ok": true
+     }
+    ],
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.15,
+      "cpu": 0.12,
+      "rss": 34940,
+      "status": null
+     },
+     {
+      "wall": 0.15,
+      "cpu": 0.12,
+      "rss": 35296,
+      "status": null
+     },
+     {
+      "wall": 0.18,
+      "cpu": 0.13,
+      "rss": 35068,
+      "status": null
+     }
+    ],
+    "text_lines": 43,
+    "text_bytes": 1587,
+    "text_head": "// assumes: sysv_amd64 at 7 calls with inferred arguments\nuint64_t sub_510fb1(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9, uint64_t stack_8, uint64_t stack_10) {\n    uint64_t v1 = *(uint64_t*)rdi;\n    *(uint64_t*)(r12 + 0xa8) = *(uint64_t*)(r12 + 0xb0) = 0;\n    if ((int32_t)(uint32_t)v1 >= 0) {\n        *(uint64_t*)rdi = v1 - 1;\n        if (v1 == 1) _Py_Dealloc(rdi, rsi, rdx, 0);\n    }\n    uint64_t v2 = *(uint64_t*)(*(uint64_t*)(rbx + 0x20) + 8);\n    uint64_t v3 = (**(uint64_t*)(v2 + 0x130))(v2, 0);\n    if (v3 == 0) return 0;\n    uint64_t v4 = PyThread_allocate_lock();\n    *(uint8_t*)(v3 + 0x20) = 0;\n    *(uint64_t*)(v3 + 0x10) = v4;\n    *(uint64_t*)(v3 + 0x18) = 0;\n    if (v4 == 0) {\n        uint64_t v5 = *(uint64_t*)v3;\n        if ((int32_t)(uint32_t)v5 < 0) {\n            PyErr_SetString(*(uint64_t*)0xa340a0, \"can't allocate lock\" /* 0x703755 */);\n            return 0;\n        }\n        *(uint64_t*)v3 = v5 - 1;\n        if (v5 != 1) {\n            PyErr_SetString(*(uint64_t*)0xa340a0, \"can't allocate lock\" /* 0x703755 */);\n            return 0;\n        }\n        _Py_Dealloc(v3);\n        PyErr_SetString(*(uint64_t*)0xa340a0, \"can't allocate lock\" /* 0x703755 */);\n        return 0;\n    }\n    uint64_t v6 = PyWeakref_NewRef(v3, 0, 0);\n    if (v6 != 0) {\n        *(uint64_t*)(r12 + 0xb0) = v6;\n        *(uint64_t*)(r12 + 0xa8) = 0x6f8790;\n        return v3;\n    }\n    uint64_t v7 = *(uint64_t*)v3;\n    if ((int32_t)(uint32_t)v7 < 0) return 0;\n    *(",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 0.109,
+   "result": {
+    "wall": 0,
+    "cpu": 0,
+    "rss": 16468,
+    "repeats": 1,
+    "ok_repeats": 1,
+    "persisted": true,
+    "processes": 1,
+    "samples": [
+     {
+      "processes": 1,
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16748,
+      "ok": true
+     }
+    ],
+    "live": {
+     "wall": 0.0001422770001227036,
+     "cpu": 7.855999999999974e-05,
+     "rss": 21156,
+     "repeats": 5
+    },
+    "route": "zword decompile <binary-id> <addr> on the persisted sweep store",
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16468,
+      "status": null
+     },
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16396,
+      "status": null
+     },
+     {
+      "wall": 0,
+      "cpu": 0,
+      "rss": 16748,
+      "status": null
+     }
+    ],
+    "text_lines": 43,
+    "text_bytes": 1503,
+    "text_head": "// assumes: sysv_amd64 at 7 calls with inferred arguments\nuint64_t sub_510fb1(uint64_t rdi, uint64_t rsi, uint64_t rdx, uint64_t rcx, uint64_t r8, uint64_t r9, uint64_t stack_8, uint64_t stack_10) {\n    uint64_t v1 = *(uint64_t*)rdi;\n    *(uint64_t*)(r12 + 0xa8) = *(uint64_t*)(r12 + 0xb0) = 0;\n    if ((int32_t)(uint32_t)v1 >= 0) {\n        *(uint64_t*)rdi = v1 - 1;\n        if (v1 == 1) _Py_Dealloc(rdi, rsi, rdx, 0);\n    }\n    uint64_t v2 = *(uint64_t*)(*(uint64_t*)(rbx + 0x20) + 8);\n    uint64_t v3 = (**(uint64_t*)(v2 + 0x130))(v2, 0);\n    if (v3 == 0) return 0;\n    uint64_t v4 = PyThread_allocate_lock();\n    *(uint8_t*)(v3 + 0x20) = 0;\n    *(uint64_t*)(v3 + 0x10) = v4;\n    *(uint64_t*)(v3 + 0x18) = 0;\n    if (v4 == 0) {\n        uint64_t v5 = *(uint64_t*)v3;\n        if ((int32_t)(uint32_t)v5 < 0) {\n            PyErr_SetString(*(uint64_t*)0xa340a0, 0x703755);\n            return 0;\n        }\n        *(uint64_t*)v3 = v5 - 1;\n        if (v5 != 1) {\n            PyErr_SetString(*(uint64_t*)0xa340a0, 0x703755);\n            return 0;\n        }\n        _Py_Dealloc(v3);\n        PyErr_SetString(*(uint64_t*)0xa340a0, 0x703755);\n        return 0;\n    }\n    uint64_t v6 = PyWeakref_NewRef(v3, 0, 0);\n    if (v6 != 0) {\n        *(uint64_t*)(r12 + 0xb0) = v6;\n        *(uint64_t*)(r12 + 0xa8) = 0x6f8790;\n        return v3;\n    }\n    uint64_t v7 = *(uint64_t*)v3;\n    if ((int32_t)(uint32_t)v7 < 0) return 0;\n    *(uint64_t*)v3 = v7 - 1;\n    if (v7 != 1) return 0;\n    _Py_Dealloc(v3);\n    return 0;",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 0.402,
+   "result": {
+    "answer": [
+     "0x4486d9"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x4486d9"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 11804,
+     "wall_driver": 0.12919925400638022,
+     "cold": {
+      "wall": 0.11,
+      "cpu": 0.09000000000000001,
+      "rss": 23060
+     }
+    },
+    "agent": {
+     "bytes_median": 209,
+     "bytes_reps": [
+      209,
+      209,
+      209
+     ],
+     "tokens_approx": 52,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-function e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f PyUnstable_Code_New --store /out/store/elf-x64-python3.12",
+       "bytes": 209,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 11516,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.11,
+      "cpu": 0.09000000000000001,
+      "rss": 22972
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 0.811,
+   "result": {
+    "answer": [
+     "0x43db4b",
+     "0x440a56",
+     "0x543c70"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x43db4b",
+     "0x440a56",
+     "0x543c70"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.01,
+     "cpu": 0.0,
+     "rss": 16180,
+     "wall_driver": 0.26615476100414526,
+     "cold": {
+      "wall": 0.23,
+      "cpu": 0.2,
+      "rss": 36628
+     }
+    },
+    "agent": {
+     "bytes_median": 395,
+     "bytes_reps": [
+      395,
+      395,
+      395
+     ],
+     "tokens_approx": 99,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword find-string e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f cannot add more objects to bytearray --max-references 128 --limit 32 --",
+       "bytes": 395,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.01,
+     "cpu": 0.01,
+     "rss": 16180,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.23,
+      "cpu": 0.2,
+      "rss": 36628
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 0.426,
+   "result": {
+    "answer": "0x510fb1",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x510fb1"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15424,
+     "wall_driver": 0.14362967701163143,
+     "cold": {
+      "wall": 0.12,
+      "cpu": 0.1,
+      "rss": 25260
+     }
+    },
+    "agent": {
+     "bytes_median": 206,
+     "bytes_reps": [
+      206,
+      206,
+      206
+     ],
+     "tokens_approx": 52,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword function-at e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x510fb5 --store /out/store/elf-x64-python3.12",
+       "bytes": 206,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15632,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.12,
+      "cpu": 0.11,
+      "rss": 25480
+     }
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 0.067,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 43,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 16496,
+     "wall_driver": 0.012830181993194856
+    },
+    "agent": {
+     "bytes_median": 2047,
+     "bytes_reps": [
+      2047,
+      2047,
+      2047
+     ],
+     "tokens_approx": 512,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword decompile e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x510fb1 --store /out/store/elf-x64-python3.12",
+       "bytes": 2047,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 16436,
+     "processes": 1
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 0.571,
+   "result": {
+    "answer": [
+     "0x6f86f4"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x6f86f4"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15332,
+     "wall_driver": 0.1859936950058909,
+     "cold": {
+      "wall": 0.16,
+      "cpu": 0.14,
+      "rss": 34540
+     }
+    },
+    "agent": {
+     "bytes_median": 284,
+     "bytes_reps": [
+      284,
+      284,
+      284
+     ],
+     "tokens_approx": 71,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword xrefs e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x510fb1 --limit 256 --store /out/store/elf-x64-python3.12",
+       "bytes": 284,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15360,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.16,
+      "cpu": 0.14,
+      "rss": 34548
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 0.665,
+   "result": {
+    "answer": [
+     "0x6f86d0"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x6f86d0"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 0.0,
+     "cpu": 0.0,
+     "rss": 15596,
+     "wall_driver": 0.21482171599927824,
+     "cold": {
+      "wall": 0.17,
+      "cpu": 0.15,
+      "rss": 34064
+     }
+    },
+    "agent": {
+     "bytes_median": 308,
+     "bytes_reps": [
+      308,
+      308,
+      308
+     ],
+     "tokens_approx": 77,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/zword callers e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f 0x510fb1 --limit 256 --store /out/store/elf-x64-python3.12",
+       "bytes": 308,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 0.02,
+     "cpu": 0.01,
+     "rss": 23592,
+     "processes": 1,
+     "mode": "warm",
+     "cold": {
+      "wall": 0.17,
+      "cpu": 0.15,
+      "rss": 34064
+     },
+     "truncated": false
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 1.15,
+   "result": {
+    "count": 12221,
+    "distinct_addresses": 12221,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795637690.736959,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 4.8,
+ "unit_limit_s": 10800.0
+}

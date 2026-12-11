@@ -1,0 +1,84 @@
+statuses: {"Complete": 2404, "Partial": 320}
+
+## partial functions carrying each diagnostic
+    294  source IR coverage is partial
+     13  N unknown values are read
+      9  block continuation is unresolved
+      8  instruction is not modeled; its results are unknown
+      3  indirect jump may continue outside its inferred destinations
+
+## partial functions whose only diagnostic is this one
+    288  source IR coverage is partial
+      9  block continuation is unresolved
+      7  N unknown values are read
+      7  instruction is not modeled; its results are unknown
+      2  indirect jump may continue outside its inferred destinations
+
+## unmodeled instruction occurrences by mnemonic
+      8  cvtdq2pd
+
+## partial functions with an unmodeled mnemonic
+      8  cvtdq2pd
+
+## partial functions whose only cause is one unmodeled mnemonic
+      7  cvtdq2pd
+
+## lifter reasons of unmodeled instructions
+      8  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+    239  Windows exception metadata: unsupported PE x64 language handler
+     57  Windows exception continuation entry state is unmodeled
+      4  callee preserves: 0x1800011b0 r9
+      4  callee writes: 0x1800011b0 flags r8 rdx r11 rcx r10
+      4  unresolved indirect branch at 0x180004575
+      4  unresolved indirect call at 0x18000435a
+      3  callee preserves: 0x1800130b8 rcx rdx r8 r9
+      3  callee preserves: 0x1800314e4 r8
+      3  callee writes: 0x180001060 rdx flags
+      3  callee writes: 0x1800130b8 flags
+      3  callee writes: 0x18001f2e8 r9 r8 flags
+      3  callee writes: 0x18004cfd4 flags
+      2  callee preserves: 0x180001060 rcx r8 r9
+      2  callee preserves: 0x180012a70 rcx
+      2  callee preserves: 0x180014b20 r11; 0x180014e78 r9 r11
+      2  callee preserves: 0x180017860 r11
+      2  callee preserves: 0x18004c510 rcx rdx r8 r9
+      2  callee preserves: 0x180051510 rcx rdx r9; 0x1800555c8 r9 r10 r11
+      2  callee preserves: 0x18007938c r8 r11
+      2  callee preserves: 0x18007ecb0 r8
+      2  callee writes: 0x180017860 r9 r8 flags
+      2  callee writes: 0x180017860 r9 r8 r10 flags
+      2  callee writes: 0x180020524 rdx r8 r9 rcx flags
+      2  callee writes: 0x1800314e4 flags rcx rdx r9
+      2  callee writes: 0x18004c510 flags
+      2  callee writes: 0x180051510 r11 r10 flags r8; 0x180051f2c r8 r11 rdx r10 rcx flags r9; 0x1800555c8 rdx r8 rcx flags
+      2  callee writes: 0x18007938c rdx r9 rcx flags
+      2  callee writes: 0x18007ecb0 rdx r9 flags rcx
+      2  unresolved indirect call at 0x180049a85
+      2  unresolved indirect call at 0x180049d63
+
+## continuation diagnostics by mnemonic
+      9  block continuation is unresolved: jmp
+
+## used unknown values: variable after the cause's mnemonic
+      9  rcx after call
+      5  r8 after call
+      2  r9 after call
+      2  rdx after call
+      1  r11 after call
+      1  xmm0 after cvtdq2pd
+      1  xmm2 after call
+
+## functions whose only diagnostic is unknown reads, by unknown
+      4  rcx after call  e.g. 0x18000fed4 0x18005d184 0x18007469c 0x1800748b4
+      2  r8 after call  e.g. 0x18001149c 0x180011d7c
+      1  r9 after call  e.g. 0x18000fed4
+      1  xmm2 after call  e.g. 0x180017f80
+
+## examples
+N unknown values are read: 0x18000fed4 0x18001149c 0x180011d7c 0x180017f80 0x180023ca0 0x1800264c8
+block continuation is unresolved: 0x180003210 0x180004080 0x1800040c1 0x180004391 0x180005bcf 0x180057dd6
+indirect jump may continue outside its inferred destinations: 0x1800066c0 0x180047ee0 0x18004801b
+instruction is not modeled; its results are unknown: 0x180066834 0x180066acc 0x180066c00 0x180067c24 0x180067d40 0x180067dc0
+source IR coverage is partial: 0x180002520 0x180005c40 0x18000cc90 0x18000cfa0 0x18000d090 0x18000d1f0

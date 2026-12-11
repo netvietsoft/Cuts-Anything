@@ -1,0 +1,8 @@
+# robustness-4 corpus, extension run and one-call run with int8's head
+zword 0.1.0 (commit 8c154c94, x86_64-unknown-linux-gnu)
+5391d769c3370bfb05d420d9fe0b0a63c47c4dd85b4b3025a943888ac13881e0  /root/zword-bench/b12-checks-8c154c94/target/dist/zword
+b4bfec3c6775b287d75a5e3dbba951beb8f91c8a9ca041471a231acacbfa201b  /root/zword-bench/b12-checks-8c154c94/target/dist/zword-mcp
+# the fix (ext-fix, onecall-fix)
+zword 0.1.0 (commit 54700ad4, x86_64-unknown-linux-gnu)
+593059556d5417479c9f3db25e725fce74f0c40fdddc442562bbbb518248b49a  /root/zword-bench/b12-checks-54700ad4/target/dist/zword
+2262857ddcbcd064135f48808714a4df19196264764aa235dfb94ea1bc542b1f  /root/zword-bench/b12-checks-54700ad4/target/dist/zword-mcp

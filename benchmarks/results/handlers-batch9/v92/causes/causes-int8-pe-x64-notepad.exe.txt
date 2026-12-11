@@ -1,0 +1,83 @@
+statuses: {"Complete": 433, "Partial": 90}
+
+## partial functions carrying each diagnostic
+     78  source IR coverage is partial
+      7  N unknown values are read
+      7  block continuation is unresolved
+      1  an edge leaves the recovered blocks
+      1  instruction is not modeled; its results are unknown
+
+## partial functions whose only diagnostic is this one
+     75  source IR coverage is partial
+      7  block continuation is unresolved
+      3  N unknown values are read
+      1  an edge leaves the recovered blocks
+
+## unmodeled instruction occurrences by mnemonic
+      1  xgetbv
+
+## partial functions with an unmodeled mnemonic
+      1  xgetbv
+
+## partial functions whose only cause is one unmodeled mnemonic
+
+## lifter reasons of unmodeled instructions
+      1  instruction semantics are not implemented
+
+## graph warnings of partial functions with a partial graph
+     72  Windows exception metadata: unsupported PE x64 language handler
+      4  Windows exception continuation entry state is unmodeled
+      3  callee preserves: 0x140027440 rcx rdx r8 r9
+      3  callee writes: 0x140027440 flags
+      2  callee preserves: 0x140008384 r11
+      2  callee writes: 0x1400082b0 rdx r8 r11 r9 rcx flags
+      2  callee writes: 0x1400082b0 rdx r8 r9 rcx flags
+      1  Windows exception metadata: FH3 parent stack allocation does not match HandlerType
+      1  additional warnings omitted after limit
+      1  callee preserves: 0x140001a14 rdx r8 r9; 0x140001bc8 rcx r8 r9; 0x1400020d0 rcx rdx r8 r9; 0x1400020e0 rcx rdx r8 r9
+      1  callee preserves: 0x1400039e4 rcx r8 r9
+      1  callee preserves: 0x140006e9c rcx rdx r8; 0x140027440 rcx rdx r8
+      1  callee preserves: 0x14000bf34 rcx rdx r8 r9 r11; 0x140011abc r11
+      1  callee writes: 0x140001b28 flags rcx r8 rdx r9
+      1  callee writes: 0x1400039e4 rdx flags
+      1  callee writes: 0x140006e9c flags; 0x140027440 flags
+      1  callee writes: 0x1400082b0 rdx r8 rcx flags; 0x140008384 r8 flags
+      1  callee writes: 0x140008384 r9 r8 flags
+      1  callee writes: 0x140008384 r9 r8 r10 flags
+      1  callee writes: 0x14000bf34 flags; 0x140011abc rcx r9 r8 flags rdx
+      1  callee writes: 0x14001f5f0 flags rcx r8 r11 rdx r9
+      1  interrupt or exception at 0x1400019b0
+      1  interrupt or exception at 0x14000460a
+      1  interrupt or exception at 0x14000461c
+      1  interrupt or exception at 0x14000462e
+      1  interrupt or exception at 0x14000463b
+      1  interrupt or exception at 0x14000464d
+      1  interrupt or exception at 0x14000465f
+      1  interrupt or exception at 0x140004671
+      1  interrupt or exception at 0x140004683
+
+## continuation diagnostics by mnemonic
+      7  block continuation is unresolved: jmp
+      1  an edge leaves the recovered blocks: <none>
+      1  an edge leaves the recovered blocks: jmp
+
+## used unknown values: variable after the cause's mnemonic
+      6  rdx after call
+      5  r8 after call
+      3  rcx after call
+      2  r10 after call
+      2  r11 after call
+      1  r9 after call
+      1  rax after xgetbv
+      1  rdx after xgetbv
+
+## functions whose only diagnostic is unknown reads, by unknown
+      2  r8 after call  e.g. 0x140009910 0x14001ed0c
+      1  rcx after call  e.g. 0x1400052e0
+
+## examples
+N unknown values are read: 0x140001840 0x140002418 0x1400052e0 0x140009910 0x140013154 0x14001ed0c
+an edge leaves the recovered blocks: 0x140008e80
+block continuation is unresolved: 0x140002aa3 0x140002b40 0x140002c5b 0x140002cf8 0x140002e01 0x140002eb0
+instruction is not modeled; its results are unknown: 0x140002418
+source IR coverage is partial: 0x140001008 0x140001094 0x1400011bc 0x140001840 0x140001b28 0x140001c90

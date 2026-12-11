@@ -1,0 +1,143 @@
+{
+ "meta": {
+  "cpu": "31",
+  "started_load_1m": 1.197265625,
+  "what": "live",
+  "zword_version": "zword 0.1.0 (commit bbf46c8, x86_64-unknown-linux-gnu)",
+  "zword_bin": "/root/zword-bench/src-bbf46c8/target/release",
+  "started": "2026-11-21 19:35:08"
+ },
+ "data": {
+  "pe-x64-notepad.exe": {
+   "address": "0x140009798",
+   "angr": {
+    "first_request": 0.22216276195831597,
+    "repeat_median": 2.5314977392554283e-05,
+    "requests": 6,
+    "server_side_median": 6e-06,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.00027386797592043877,
+    "cpu": 0.00010641200000000017,
+    "rss": 22156,
+    "repeats": 5
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "address": "0x1800dfbf0",
+   "angr": {
+    "first_request": 0.350035740993917,
+    "repeat_median": 2.878298982977867e-05,
+    "requests": 6,
+    "server_side_median": 9e-06,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.00024095701519399881,
+    "cpu": 0.00010688200000000085,
+    "rss": 21020,
+    "repeats": 5
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "address": "0x1805d0cec",
+   "angr": {
+    "first_request": 0.2082005739212036,
+    "repeat_median": 2.6401015929877758e-05,
+    "requests": 6,
+    "server_side_median": 7e-06,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.00023819005582481623,
+    "cpu": 8.602199999999983e-05,
+    "rss": 22252,
+    "repeats": 5
+   }
+  },
+  "elf-x64-tar": {
+   "address": "0x488c0",
+   "angr": {
+    "first_request": 0.2523717030417174,
+    "repeat_median": 3.541307523846626e-05,
+    "requests": 6,
+    "server_side_median": 1e-05,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.00023616605903953314,
+    "cpu": 9.752200000000093e-05,
+    "rss": 21424,
+    "repeats": 5
+   }
+  },
+  "elf-x64-python3.12": {
+   "address": "0x4a282f",
+   "angr": {
+    "first_request": 0.352078799973242,
+    "repeat_median": 2.7345027774572372e-05,
+    "requests": 6,
+    "server_side_median": 7e-06,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.000234242994338274,
+    "cpu": 9.047199999999943e-05,
+    "rss": 21404,
+    "repeats": 5
+   }
+  },
+  "elf-a64-gofmt": {
+   "address": "0x113e80",
+   "angr": {
+    "first_request": 0.13900838501285762,
+    "repeat_median": 4.515703767538071e-05,
+    "requests": 6,
+    "server_side_median": 9e-06,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.00027633795980364084,
+    "cpu": 0.0001376539999999992,
+    "rss": 20696,
+    "repeats": 5
+   }
+  },
+  "macho-arm64-BootabilityBrain": {
+   "address": "0x29b910",
+   "angr": {
+    "status": "unsupported"
+   },
+   "zword": {
+    "wall": 0.000257782987318933,
+    "cpu": 0.00010713199999999937,
+    "rss": 22752,
+    "repeats": 5
+   }
+  },
+  "macho-arm64-gofmt": {
+   "address": "0x10009bac0",
+   "angr": {
+    "first_request": 0.29848970694001764,
+    "repeat_median": 2.673896960914135e-05,
+    "requests": 6,
+    "server_side_median": 7e-06,
+    "timing": "client round trip (request written to reply read)",
+    "note": "adapter JSON-lines REPL over angr's Python API (not MCP)"
+   },
+   "zword": {
+    "wall": 0.0002242830814793706,
+    "cpu": 8.322199999999912e-05,
+    "rss": 21064,
+    "repeats": 5
+   }
+  }
+ }
+}

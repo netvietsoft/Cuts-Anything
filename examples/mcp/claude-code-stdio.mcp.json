@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cuts": {
+      "command": "/abs/path/to/cuts-mcp",
+      "args": ["--store", "/abs/path/to/cuts-store", "--import-root", "/abs/path/to/samples"]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+    4203  0x1807f419c  gs_cookie_check cookie@data: identified by its code: every path returns ExceptionContinueSearch or ends in int 0x29 and stores nothing outside its frame; a cookie mismatch goes to 0x1807eeed0, which ends the process on every path, assuming the named system imports it calls behave as documented
+     139  0x1807ef4b3  fh4: named by the import msvcrt.dll!__CxxFrameHandler4, slot 0x1813b92f8 (observed metadata; its code is in that module and is not examined)
+     108  0x1807ef481  c_scope: named by the import msvcrt.dll!__C_specific_handler, slot 0x1813b93f8 (observed metadata; its code is in that module and is not examined)
+      19  0x1810ecf1c  fh4 cookie@data+4: a cookie wrapper, by its code, in front of the import msvcrt.dll!__CxxFrameHandler4, slot 0x1813b92f8 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1807eeed0, which ends the process on every path, assuming the named system imports it calls behave as documented
+       6  0x1810ecfa4  c_scope cookie@after-scope-table: a cookie wrapper, by its code, in front of the import msvcrt.dll!__C_specific_handler, slot 0x1813b93f8 (observed metadata; its code is in that module and is not examined); a cookie mismatch goes to 0x1807eeed0, which ends the process on every path, assuming the named system imports it calls behave as documented
+       2  0x1807efa16  fh3_catch: named by the import msvcrt.dll!__CxxFrameHandler3, slot 0x1813b9290 (observed metadata; its code is in that module and is not examined)
+earlier reader  0x1807ef481      22  accepted as c_scope
+earlier reader  0x1807ef481       9  no record made (no continuation row)
+earlier reader  0x1807ef481      77  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1807ef4b3      76  refused: unsupported PE x64 language handler
+earlier reader  0x1807ef4b3      63  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1807efa16       1  refused: unsupported FH3 protected call and normal skip
+earlier reader  0x1807efa16       1  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1807f419c    2717  refused: unsupported PE x64 language handler
+earlier reader  0x1807f419c    1486  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1810ecf1c      11  refused: unsupported PE x64 language handler
+earlier reader  0x1810ecf1c       8  refused: unsupported or malformed PE x64 exception owner
+earlier reader  0x1810ecfa4       4  refused: unsupported PE x64 language handler
+earlier reader  0x1810ecfa4       2  refused: unsupported or malformed PE x64 exception owner
+other rows      13  first 0x1807f6e99  fragment: note, no continuation

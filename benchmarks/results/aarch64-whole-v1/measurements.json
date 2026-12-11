@@ -1,0 +1,1158 @@
+{
+  "fixture_sha256": "d8242f045ffd937600f036c6f61808019e481e4fa55a29065c2d7b8662e927fc",
+  "host": {
+    "uname": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "lscpu": [
+      "Architecture:                            x86_64",
+      "CPU op-mode(s):                          32-bit, 64-bit",
+      "Address sizes:                           48 bits physical, 48 bits virtual",
+      "Byte Order:                              Little Endian",
+      "CPU(s):                                  32",
+      "On-line CPU(s) list:                     0-31",
+      "Vendor ID:                               AuthenticAMD",
+      "Model name:                              AMD Ryzen 9 9950X3D 16-Core Processor",
+      "CPU family:                              26",
+      "Model:                                   68",
+      "Thread(s) per core:                      2",
+      "Core(s) per socket:                      16",
+      "Socket(s):                               1",
+      "Stepping:                                0",
+      "BogoMIPS:                                8599.81",
+      "Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx_vnni avx512_bf16 clzero xsaveerptr arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm avx512_vp2intersect"
+    ],
+    "memory_total": "MemTotal:       64646280 kB",
+    "filesystem": "WSL2 ext4, warmed OS cache, fresh process and persisted analysis destination per trial",
+    "cold_affinity": "logical CPU 12, engines timed in separate batches, one logical CPU available per invocation",
+    "zword_warm_affinity": "logical CPUs 20,22,24,26, four worker slots",
+    "resource_accounting": "GNU time maximum single-process RSS as reported for command and waited descendants; not aggregate concurrent RSS"
+  },
+  "tools": {
+    "zword": {
+      "version": "v40, IR 27, SSA 8",
+      "binary_sha256": "58e691f8282a1f7dc9aa0cc7ff834e7b6d2d7b2928f0136c80c89a93b4850aa8",
+      "runtime": "Rust 1.100.0, MCP 2025-03-26 Streamable HTTP, one worker and one sweep worker"
+    },
+    "ghidra": {
+      "version": "12.2 PUBLIC",
+      "url": "https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.2_build"
+    },
+    "rea": {
+      "version": "6.9.0 / Ghidra 12.1.4",
+      "package_sha256": "322338a1505e2557702a16012e7d46abdb5729641d98938662762dfbfb79262a",
+      "bridge_sha256": "0349679d67ad76b68414f04427e4f606a83aa543010deaabd7293a83b9ee8dd3",
+      "node_sha256": "e32e2d16081cf644f88392934288086e7662529d0d43277c34f7aad2207cfafb",
+      "runtime": "Node 24.22.1, JDK 21, MCP stdio",
+      "url": "https://github.com/morluto/rea/releases/tag/rea-agents-6.9.0"
+    },
+    "kuna": {
+      "version": "1.1000",
+      "binary_sha256": "be2664ed0a727fdef33300706aec1a1bd73b1f1cd58de094bcb8e29bf6576530",
+      "url": "https://github.com/Noelo-Lab/kuna/releases/tag/v1.1000"
+    },
+    "borer": {
+      "version": "0.3.0 release (binary reports 0.3.0-dev ce05e9974feb)",
+      "binary_sha256": "7c160f4d5dc067855576567774b328539315986dd8aab5950176d8974c20cf6a",
+      "runtime": "MCP stdio for discovery, first answer and evidence; CLI for index and export",
+      "url": "https://github.com/imjustprism/borer/releases/tag/v0.3.0"
+    }
+  },
+  "medians": {
+    "zword": {
+      "stored_s": 1.2085088330204599,
+      "first_s": 0.046861974988132715,
+      "all_evidence_s": 1.3587517170235515,
+      "user_s": 0.21,
+      "system_s": 0.25,
+      "cpu_s": 0.45999999999999996,
+      "peak_rss_kib": 42728,
+      "native_bytes": 539402,
+      "evidence_bytes": 379827,
+      "retained_logical_bytes": 919229,
+      "warm_p95_ms": {
+        "1": 0.5621140007860959,
+        "4": 1.9455659785307944,
+        "8": 4.525085038039833
+      }
+    },
+    "ghidra": {
+      "stored_s": 8.050055594998412,
+      "first_s": 7.79902152804425,
+      "all_evidence_s": 8.050055594998412,
+      "user_s": 7.16,
+      "system_s": 0.55,
+      "cpu_s": 7.71,
+      "peak_rss_kib": 544088,
+      "native_bytes": 1147966,
+      "evidence_bytes": 23510,
+      "retained_logical_bytes": 1171476
+    },
+    "rea": {
+      "stored_s": 16.557808199955616,
+      "first_s": 14.998358402983285,
+      "all_evidence_s": 17.281533553963527,
+      "user_s": 14.75,
+      "system_s": 1.41,
+      "cpu_s": 16.29,
+      "peak_rss_kib": 676328,
+      "native_bytes": 426863,
+      "evidence_bytes": 235033,
+      "retained_logical_bytes": 661896
+    },
+    "kuna": {
+      "stored_s": 0.41678582201711833,
+      "first_s": 0.3101892209961079,
+      "all_evidence_s": 0.530158023990225,
+      "user_s": 0.3,
+      "system_s": 0.22,
+      "cpu_s": 0.53,
+      "peak_rss_kib": 78076,
+      "native_bytes": 40175,
+      "evidence_bytes": 134821,
+      "retained_logical_bytes": 174996
+    },
+    "borer": {
+      "stored_s": 0.09851025597890839,
+      "first_s": 0.015070486988406628,
+      "all_evidence_s": 0.15398187097162008,
+      "user_s": 0.13,
+      "system_s": 0.06,
+      "cpu_s": 0.2,
+      "peak_rss_kib": 45500,
+      "native_bytes": 103620,
+      "evidence_bytes": 57393,
+      "retained_logical_bytes": 161013
+    }
+  },
+  "trials": {
+    "zword": [
+      {
+        "trial": 1,
+        "stored_s": 1.235829996992834,
+        "first_s": 0.046861974988132715,
+        "all_evidence_s": 1.4439889140194282,
+        "user_s": 0.24,
+        "system_s": 0.24,
+        "cpu_s": 0.48,
+        "peak_rss_kib": 42728,
+        "native_bytes": 539402,
+        "evidence_bytes": 379827,
+        "retained_logical_bytes": 919229,
+        "discovery_s": 0.02843526896322146,
+        "server_process_s": 1.44,
+        "warm": {
+          "1": {
+            "p50_ms": 0.4374060081318021,
+            "p95_ms": 0.517286011017859,
+            "p99_ms": 0.6086520152166486,
+            "requests": 128,
+            "wall_s": 0.05907736095832661
+          },
+          "4": {
+            "p50_ms": 1.0212140041403472,
+            "p95_ms": 2.0295510184951127,
+            "p99_ms": 9.252240997739136,
+            "requests": 512,
+            "wall_s": 0.18163403600919992
+          },
+          "8": {
+            "p50_ms": 2.2068770485930145,
+            "p95_ms": 4.454970010556281,
+            "p99_ms": 5.834996001794934,
+            "requests": 1024,
+            "wall_s": 0.3205313039943576
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/paired-1/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/paired-1/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/paired-1/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16140,
+          "process_wall_s": 0.75,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.25,
+          "user_s": 0.32
+        }
+      },
+      {
+        "trial": 2,
+        "stored_s": 1.2085088330204599,
+        "first_s": 0.04316972498781979,
+        "all_evidence_s": 1.3492171880207025,
+        "user_s": 0.15,
+        "system_s": 0.27,
+        "cpu_s": 0.42000000000000004,
+        "peak_rss_kib": 42728,
+        "native_bytes": 539402,
+        "evidence_bytes": 379827,
+        "retained_logical_bytes": 919229,
+        "discovery_s": 0.023811704013496637,
+        "server_process_s": 1.35,
+        "warm": {
+          "1": {
+            "p50_ms": 0.4576659994199872,
+            "p95_ms": 0.5854229675605893,
+            "p99_ms": 0.6083670305088162,
+            "requests": 128,
+            "wall_s": 0.06350690295221284
+          },
+          "4": {
+            "p50_ms": 1.0370649979449809,
+            "p95_ms": 1.9455659785307944,
+            "p99_ms": 2.4186139926314354,
+            "requests": 512,
+            "wall_s": 0.14931611000793055
+          },
+          "8": {
+            "p50_ms": 2.180909039452672,
+            "p95_ms": 4.525085038039833,
+            "p99_ms": 9.094412962440401,
+            "requests": 1024,
+            "wall_s": 0.3501247669919394
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/paired-2/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/paired-2/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/paired-2/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 15988,
+          "process_wall_s": 0.74,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.28,
+          "user_s": 0.28
+        }
+      },
+      {
+        "trial": 3,
+        "stored_s": 1.169830881000962,
+        "first_s": 0.06360941403545439,
+        "all_evidence_s": 1.3587517170235515,
+        "user_s": 0.21,
+        "system_s": 0.25,
+        "cpu_s": 0.45999999999999996,
+        "peak_rss_kib": 42740,
+        "native_bytes": 539402,
+        "evidence_bytes": 379827,
+        "retained_logical_bytes": 919229,
+        "discovery_s": 0.03795955399982631,
+        "server_process_s": 0.18,
+        "warm": {
+          "1": {
+            "p50_ms": 0.45115000102669,
+            "p95_ms": 0.5621140007860959,
+            "p99_ms": 0.6772089982405305,
+            "requests": 128,
+            "wall_s": 0.06293790601193905
+          },
+          "4": {
+            "p50_ms": 0.9925909689627588,
+            "p95_ms": 1.696916006039828,
+            "p99_ms": 2.035774989053607,
+            "requests": 512,
+            "wall_s": 0.13822953996714205
+          },
+          "8": {
+            "p50_ms": 2.241053036414087,
+            "p95_ms": 4.65985998744145,
+            "p99_ms": 6.313383986707777,
+            "requests": 1024,
+            "wall_s": 0.3465128829702735
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/paired-3/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/paired-3/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/paired-3/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16392,
+          "process_wall_s": 0.75,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.26,
+          "user_s": 0.28
+        }
+      }
+    ],
+    "ghidra": [
+      {
+        "trial": 1,
+        "stored_s": 8.050055594998412,
+        "first_s": 7.79902152804425,
+        "all_evidence_s": 8.050055594998412,
+        "user_s": 7.16,
+        "system_s": 0.55,
+        "cpu_s": 7.71,
+        "peak_rss_kib": 546524,
+        "native_bytes": 1147966,
+        "evidence_bytes": 23510,
+        "retained_logical_bytes": 1171476,
+        "discovery_s": 7.50755888101412,
+        "output_ready_s": 7.997606421995442,
+        "process_exit_s": 8.400840627029538
+      },
+      {
+        "trial": 2,
+        "stored_s": 8.082101901993155,
+        "first_s": 7.814475136983674,
+        "all_evidence_s": 8.082101901993155,
+        "user_s": 7.26,
+        "system_s": 0.55,
+        "cpu_s": 7.81,
+        "peak_rss_kib": 544088,
+        "native_bytes": 1147966,
+        "evidence_bytes": 23510,
+        "retained_logical_bytes": 1171476,
+        "discovery_s": 7.493206437968183,
+        "output_ready_s": 8.031754450988956,
+        "process_exit_s": 8.488641578995157
+      },
+      {
+        "trial": 3,
+        "stored_s": 7.741123717976734,
+        "first_s": 7.469156617997214,
+        "all_evidence_s": 7.741123717976734,
+        "user_s": 6.78,
+        "system_s": 0.62,
+        "cpu_s": 7.4,
+        "peak_rss_kib": 539912,
+        "native_bytes": 1147966,
+        "evidence_bytes": 23510,
+        "retained_logical_bytes": 1171476,
+        "discovery_s": 7.1626846810104325,
+        "output_ready_s": 7.681982323003467,
+        "process_exit_s": 8.087616338976659
+      }
+    ],
+    "rea": [
+      {
+        "trial": 1,
+        "stored_s": 16.557808199955616,
+        "first_s": 14.998358402983285,
+        "all_evidence_s": 17.281533553963527,
+        "user_s": 14.75,
+        "system_s": 1.54,
+        "cpu_s": 16.29,
+        "peak_rss_kib": 676328,
+        "native_bytes": 426863,
+        "evidence_bytes": 235033,
+        "retained_logical_bytes": 661896,
+        "discovery_s": 14.92061372299213,
+        "process_exit_s": 17.450267982960213
+      },
+      {
+        "trial": 2,
+        "stored_s": 16.152360127016436,
+        "first_s": 14.396200810035225,
+        "all_evidence_s": 17.051054868032224,
+        "user_s": 14.62,
+        "system_s": 1.39,
+        "cpu_s": 16.009999999999998,
+        "peak_rss_kib": 671316,
+        "native_bytes": 426863,
+        "evidence_bytes": 235033,
+        "retained_logical_bytes": 661896,
+        "discovery_s": 14.349457553005777,
+        "process_exit_s": 17.216831573983654
+      },
+      {
+        "trial": 3,
+        "stored_s": 16.748509372002445,
+        "first_s": 15.137304770993069,
+        "all_evidence_s": 17.766774150019046,
+        "user_s": 15.35,
+        "system_s": 1.41,
+        "cpu_s": 16.759999999999998,
+        "peak_rss_kib": 678656,
+        "native_bytes": 426863,
+        "evidence_bytes": 235033,
+        "retained_logical_bytes": 661896,
+        "discovery_s": 15.075553336995654,
+        "process_exit_s": 17.98755771201104
+      }
+    ],
+    "kuna": [
+      {
+        "trial": 1,
+        "stored_s": 0.37497461802558973,
+        "first_s": 0.2768592609791085,
+        "all_evidence_s": 0.4775302659836598,
+        "user_s": 0.25,
+        "system_s": 0.22,
+        "cpu_s": 0.47,
+        "peak_rss_kib": 77712,
+        "native_bytes": 40175,
+        "evidence_bytes": 134821,
+        "retained_logical_bytes": 174996,
+        "discovery_s": 0.14851397700840607,
+        "process_exit_s": 0.4775854750187136
+      },
+      {
+        "trial": 2,
+        "stored_s": 0.41678582201711833,
+        "first_s": 0.3101892209961079,
+        "all_evidence_s": 0.530158023990225,
+        "user_s": 0.35,
+        "system_s": 0.18,
+        "cpu_s": 0.53,
+        "peak_rss_kib": 78076,
+        "native_bytes": 40175,
+        "evidence_bytes": 134821,
+        "retained_logical_bytes": 174996,
+        "discovery_s": 0.14961188402958214,
+        "process_exit_s": 0.5301904980442487
+      },
+      {
+        "trial": 3,
+        "stored_s": 0.4497105980408378,
+        "first_s": 0.3403812110191211,
+        "all_evidence_s": 0.5525935790501535,
+        "user_s": 0.3,
+        "system_s": 0.25,
+        "cpu_s": 0.55,
+        "peak_rss_kib": 78080,
+        "native_bytes": 40175,
+        "evidence_bytes": 134821,
+        "retained_logical_bytes": 174996,
+        "discovery_s": 0.20604805002221838,
+        "process_exit_s": 0.5526470970362425
+      }
+    ],
+    "borer": [
+      {
+        "trial": 1,
+        "stored_s": 0.09851025597890839,
+        "first_s": 0.02421680698171258,
+        "all_evidence_s": 0.15398187097162008,
+        "user_s": 0.14,
+        "system_s": 0.06,
+        "cpu_s": 0.2,
+        "peak_rss_kib": 43348,
+        "native_bytes": 103620,
+        "evidence_bytes": 57393,
+        "retained_logical_bytes": 161013,
+        "discovery_s": 0.014705268025863916,
+        "process_exit_s": 0.1580651139956899
+      },
+      {
+        "trial": 2,
+        "stored_s": 0.07765192503575236,
+        "first_s": 0.012275933986529708,
+        "all_evidence_s": 0.13243667699862272,
+        "user_s": 0.1,
+        "system_s": 0.04,
+        "cpu_s": 0.14,
+        "peak_rss_kib": 47480,
+        "native_bytes": 103620,
+        "evidence_bytes": 57393,
+        "retained_logical_bytes": 161013,
+        "discovery_s": 0.008068501017987728,
+        "process_exit_s": 0.1357556150178425
+      },
+      {
+        "trial": 3,
+        "stored_s": 0.10892182501265779,
+        "first_s": 0.015070486988406628,
+        "all_evidence_s": 0.1897640079841949,
+        "user_s": 0.13,
+        "system_s": 0.07,
+        "cpu_s": 0.2,
+        "peak_rss_kib": 45500,
+        "native_bytes": 103620,
+        "evidence_bytes": 57393,
+        "retained_logical_bytes": 161013,
+        "discovery_s": 0.010035145038273185,
+        "process_exit_s": 0.19312520301900804
+      }
+    ]
+  },
+  "cold_trial_count_per_tool": 3,
+  "ranking": "evaluated separately by shared first-answer and whole-artifact oracles",
+  "out_of_series": {
+    "ghidra_stock_headless": {
+      "pilot": {
+        "metrics": {
+          "import_ready": 3.878824378014542,
+          "analysis_start": 7.055570581986103,
+          "analysis_complete": 9.035572852008045,
+          "first_decompiled": 25.840606793004554,
+          "export_complete": 26.03628037200542,
+          "project_saved": 26.09759058203781,
+          "exited": 26.46226864401251,
+          "return_code": 0,
+          "project_bytes": 1147966,
+          "project_allocated_bytes": 1167360,
+          "export_bytes": 23510,
+          "export_allocated_bytes": 421888
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 /tmp/zword-whole-ghidra/ghidra_12.2_PUBLIC/support/analyzeHeadless /tmp/zword-whole-ghidra/pilot/project fixture -import /tmp/zword-whole-ghidra/pilot/corpus-aarch64.elf -max-cpu 1 -scriptPath /tmp/zword-whole-ghidra -postScript WholeExport.java /tmp/zword-whole-ghidra/pilot/export\"\n\tUser time (seconds): 23.98\n\tSystem time (seconds): 1.17\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:25.34\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 930084\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 3\n\tMinor (reclaiming a frame) page faults: 262834\n\tVoluntary context switches: 21066\n\tInvoluntary context switches: 16414\n\tSwaps: 0\n\tFile system inputs: 744\n\tFile system outputs: 35440\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+        "outcome": "complete",
+        "diagnostic_lines": []
+      },
+      "trial-1": {
+        "metrics": {
+          "import_ready": 3.631539343041368,
+          "analysis_start": 6.8038753070286475,
+          "analysis_complete": 8.647570187051315,
+          "first_decompiled": 26.53634442202747,
+          "export_complete": 26.80915804003598,
+          "project_saved": 26.870441179024056,
+          "exited": 27.26415124104824,
+          "return_code": 0,
+          "project_bytes": 1147966,
+          "project_allocated_bytes": 1167360,
+          "export_bytes": 23510,
+          "export_allocated_bytes": 421888
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 /tmp/zword-whole-ghidra/ghidra_12.2_PUBLIC/support/analyzeHeadless /tmp/zword-whole-ghidra/trial-1/project fixture -import /tmp/zword-whole-ghidra/trial-1/corpus-aarch64.elf -max-cpu 1 -scriptPath /tmp/zword-whole-ghidra -postScript WholeExport.java /tmp/zword-whole-ghidra/trial-1/export\"\n\tUser time (seconds): 24.77\n\tSystem time (seconds): 1.14\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:26.14\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 892440\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 255992\n\tVoluntary context switches: 21071\n\tInvoluntary context switches: 17177\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 21024\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+        "outcome": "complete",
+        "diagnostic_lines": []
+      },
+      "trial-2": {
+        "metrics": {
+          "import_ready": 3.4885570949991234,
+          "analysis_start": 6.5848558970028535,
+          "analysis_complete": 8.314774795027915,
+          "first_decompiled": 25.436418880010024,
+          "export_complete": 25.64855957700638,
+          "project_saved": 25.771046085981652,
+          "exited": 26.145428774994798,
+          "return_code": 0,
+          "project_bytes": 1147966,
+          "project_allocated_bytes": 1167360,
+          "export_bytes": 23510,
+          "export_allocated_bytes": 421888
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 /tmp/zword-whole-ghidra/ghidra_12.2_PUBLIC/support/analyzeHeadless /tmp/zword-whole-ghidra/trial-2/project fixture -import /tmp/zword-whole-ghidra/trial-2/corpus-aarch64.elf -max-cpu 1 -scriptPath /tmp/zword-whole-ghidra -postScript WholeExport.java /tmp/zword-whole-ghidra/trial-2/export\"\n\tUser time (seconds): 23.79\n\tSystem time (seconds): 1.05\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:24.99\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 926876\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 260036\n\tVoluntary context switches: 21081\n\tInvoluntary context switches: 16240\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 21000\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+        "outcome": "complete",
+        "diagnostic_lines": []
+      },
+      "trial-3": {
+        "metrics": {
+          "import_ready": 3.633471801993437,
+          "analysis_start": 6.445694720954634,
+          "analysis_complete": 8.184872221958358,
+          "project_saved": 25.839879317965824,
+          "exited": 26.219549792993348,
+          "return_code": 0,
+          "project_bytes": 1147966,
+          "project_allocated_bytes": 1167360
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 /tmp/zword-whole-ghidra/ghidra_12.2_PUBLIC/support/analyzeHeadless /tmp/zword-whole-ghidra/trial-3/project fixture -import /tmp/zword-whole-ghidra/trial-3/corpus-aarch64.elf -max-cpu 1 -scriptPath /tmp/zword-whole-ghidra -postScript WholeExport.java /tmp/zword-whole-ghidra/trial-3/export\"\n\tUser time (seconds): 23.82\n\tSystem time (seconds): 1.06\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:25.08\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 926116\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 256740\n\tVoluntary context switches: 18776\n\tInvoluntary context switches: 15953\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 20336\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+        "outcome": "failed_export",
+        "diagnostic_lines": [
+          "25.752448 ERROR DmgInputStream.java:9: error: package org.catacombae.io does not exist",
+          "25.753814 ERROR REPORT SCRIPT ERROR: WholeExport.java : The class could not be found. It must be the public class of the .java file: Failed to get OSGi bundle containing script: /tmp/zword-whole-ghidra/WholeExport.java (HeadlessAnalyzer) ghidra.app.script.GhidraScriptLoadException: The class could not be found. It must be the public class of the .java file: Failed to get OSGi bundle containing script: /tmp/zword-whole-ghidra/WholeExport.java"
+        ]
+      }
+    },
+    "zword_first_checks_additional_ir_and_ssa": [
+      {
+        "cold": {
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/matched-1/cold.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "12",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "1",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/matched-1/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/matched-1/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "cpu_affinity": "12",
+          "first_entry": "0x2101c4",
+          "first_read_s": 0.08679439901607111,
+          "first_status": "complete",
+          "inventory_s": 0.06213469401700422,
+          "native_bytes": 539402,
+          "normalized_bytes": 379827,
+          "normalized_sha256": "d7e52d89eea116ac9d8da1fb0de11269da7a90d035db89bbfc22d526ea848dd8",
+          "peak_rss_kib": 18580,
+          "process_wall_s": 1.32,
+          "retained_bytes": 919229,
+          "statuses": {
+            "complete": 97
+          },
+          "stored_export_s": 1.3269354370422661,
+          "stored_s": 1.1660806530271657,
+          "system_s": 0.19,
+          "user_s": 0.07
+        },
+        "warm": {
+          "1": {
+            "p50_ms": 0.4329619696363807,
+            "p95_ms": 0.503268965985626,
+            "p99_ms": 0.5382780218496919,
+            "requests": 128,
+            "wall_s": 0.05797948798863217
+          },
+          "4": {
+            "p50_ms": 0.9815440280362964,
+            "p95_ms": 3.8503389805555344,
+            "p99_ms": 12.05976097844541,
+            "requests": 512,
+            "wall_s": 0.18453816301189363
+          },
+          "8": {
+            "p50_ms": 2.037234022282064,
+            "p95_ms": 4.232564999256283,
+            "p99_ms": 5.501191015355289,
+            "requests": 1024,
+            "wall_s": 0.2966067310189828
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/matched-1/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/matched-1/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/matched-1/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16440,
+          "process_wall_s": 0.71,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.23,
+          "user_s": 0.29
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 python3 capture.py cold matched-1 12\"\n\tUser time (seconds): 0.19\n\tSystem time (seconds): 0.22\n\tPercent of CPU this job got: 30%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:01.39\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 42452\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 10468\n\tVoluntary context switches: 3590\n\tInvoluntary context switches: 1157\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 2936\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+      },
+      {
+        "cold": {
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/matched-2/cold.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "12",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "1",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/matched-2/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/matched-2/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "cpu_affinity": "12",
+          "first_entry": "0x2101c4",
+          "first_read_s": 0.0390772019745782,
+          "first_status": "complete",
+          "inventory_s": 0.020461198990233243,
+          "native_bytes": 539402,
+          "normalized_bytes": 379827,
+          "normalized_sha256": "d7e52d89eea116ac9d8da1fb0de11269da7a90d035db89bbfc22d526ea848dd8",
+          "peak_rss_kib": 18040,
+          "process_wall_s": 1.28,
+          "retained_bytes": 919229,
+          "statuses": {
+            "complete": 97
+          },
+          "stored_export_s": 1.2799134549568407,
+          "stored_s": 1.1351572369458154,
+          "system_s": 0.2,
+          "user_s": 0.06
+        },
+        "warm": {
+          "1": {
+            "p50_ms": 0.44498598435893655,
+            "p95_ms": 0.5243199993856251,
+            "p99_ms": 0.7866669911891222,
+            "requests": 128,
+            "wall_s": 0.06773223599884659
+          },
+          "4": {
+            "p50_ms": 0.8750800043344498,
+            "p95_ms": 1.7409989959560335,
+            "p99_ms": 2.6618490228429437,
+            "requests": 512,
+            "wall_s": 0.14031393895857036
+          },
+          "8": {
+            "p50_ms": 2.1657069446519017,
+            "p95_ms": 5.413376959040761,
+            "p99_ms": 14.816106006037444,
+            "requests": 1024,
+            "wall_s": 0.3625596160418354
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/matched-2/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/matched-2/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/matched-2/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 15972,
+          "process_wall_s": 0.75,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.27,
+          "user_s": 0.29
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 python3 capture.py cold matched-2 12\"\n\tUser time (seconds): 0.17\n\tSystem time (seconds): 0.23\n\tPercent of CPU this job got: 30%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:01.34\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 42472\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 10329\n\tVoluntary context switches: 3648\n\tInvoluntary context switches: 1094\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 2936\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+      },
+      {
+        "cold": {
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/matched-3/cold.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "12",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "1",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/matched-3/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/matched-3/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "cpu_affinity": "12",
+          "first_entry": "0x2101c4",
+          "first_read_s": 0.04084487201180309,
+          "first_status": "complete",
+          "inventory_s": 0.021539256966207176,
+          "native_bytes": 539402,
+          "normalized_bytes": 379827,
+          "normalized_sha256": "d7e52d89eea116ac9d8da1fb0de11269da7a90d035db89bbfc22d526ea848dd8",
+          "peak_rss_kib": 17740,
+          "process_wall_s": 1.25,
+          "retained_bytes": 919229,
+          "statuses": {
+            "complete": 97
+          },
+          "stored_export_s": 1.25918344699312,
+          "stored_s": 1.1212314430158585,
+          "system_s": 0.2,
+          "user_s": 0.04
+        },
+        "warm": {
+          "1": {
+            "p50_ms": 0.43950503459200263,
+            "p95_ms": 0.5144840106368065,
+            "p99_ms": 0.5320700001902878,
+            "requests": 128,
+            "wall_s": 0.05922382802236825
+          },
+          "4": {
+            "p50_ms": 1.0269730119034648,
+            "p95_ms": 1.8896569963544607,
+            "p99_ms": 2.3533389903604984,
+            "requests": 512,
+            "wall_s": 0.1465509639820084
+          },
+          "8": {
+            "p50_ms": 2.2312250221148133,
+            "p95_ms": 5.090493999887258,
+            "p99_ms": 13.472653983626515,
+            "requests": 1024,
+            "wall_s": 0.36292803997639567
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/matched-3/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/matched-3/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/matched-3/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16368,
+          "process_wall_s": 0.75,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.24,
+          "user_s": 0.33
+        },
+        "gnu_time": "\tCommand being timed: \"taskset -c 12 python3 capture.py cold matched-3 12\"\n\tUser time (seconds): 0.12\n\tSystem time (seconds): 0.26\n\tPercent of CPU this job got: 29%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:01.32\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 42460\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 10320\n\tVoluntary context switches: 3679\n\tInvoluntary context switches: 1116\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 2936\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+      }
+    ],
+    "zword_inner_time_only": [
+      {
+        "cold": {
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/trial-1/cold.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "12",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "1",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/trial-1/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/trial-1/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "cpu_affinity": "12",
+          "first_entry": "0x2101c4",
+          "first_read_s": 0.03922524896916002,
+          "first_status": "complete",
+          "inventory_s": 0.020453660981729627,
+          "native_bytes": 539402,
+          "normalized_bytes": 379827,
+          "normalized_sha256": "d7e52d89eea116ac9d8da1fb0de11269da7a90d035db89bbfc22d526ea848dd8",
+          "peak_rss_kib": 17964,
+          "process_wall_s": 1.27,
+          "retained_bytes": 919229,
+          "statuses": {
+            "complete": 97
+          },
+          "stored_export_s": 1.2737343659973703,
+          "stored_s": 1.129272518970538,
+          "system_s": 0.18,
+          "user_s": 0.06
+        },
+        "warm": {
+          "1": {
+            "p50_ms": 0.46879297588020563,
+            "p95_ms": 0.5561030120588839,
+            "p99_ms": 0.6724229897372425,
+            "requests": 128,
+            "wall_s": 0.06362737895688042
+          },
+          "4": {
+            "p50_ms": 1.138258958235383,
+            "p95_ms": 2.003170026000589,
+            "p99_ms": 2.4138030130416155,
+            "requests": 512,
+            "wall_s": 0.16006278397981077
+          },
+          "8": {
+            "p50_ms": 2.1781210089102387,
+            "p95_ms": 5.402783048339188,
+            "p99_ms": 10.290972015354782,
+            "requests": 1024,
+            "wall_s": 0.3525311410194263
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/trial-1/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/trial-1/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/trial-1/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16640,
+          "process_wall_s": 0.76,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.25,
+          "user_s": 0.33
+        }
+      },
+      {
+        "cold": {
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/trial-2/cold.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "12",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "1",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/trial-2/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/trial-2/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "cpu_affinity": "12",
+          "first_entry": "0x2101c4",
+          "first_read_s": 0.07306454004719853,
+          "first_status": "complete",
+          "inventory_s": 0.05497281701536849,
+          "native_bytes": 539402,
+          "normalized_bytes": 379827,
+          "normalized_sha256": "d7e52d89eea116ac9d8da1fb0de11269da7a90d035db89bbfc22d526ea848dd8",
+          "peak_rss_kib": 17516,
+          "process_wall_s": 1.24,
+          "retained_bytes": 919229,
+          "statuses": {
+            "complete": 97
+          },
+          "stored_export_s": 1.241042350011412,
+          "stored_s": 1.0906420610263012,
+          "system_s": 0.19,
+          "user_s": 0.06
+        },
+        "warm": {
+          "1": {
+            "p50_ms": 0.44221198186278343,
+            "p95_ms": 0.4913809825666249,
+            "p99_ms": 0.5910919862799346,
+            "requests": 128,
+            "wall_s": 0.05936670897062868
+          },
+          "4": {
+            "p50_ms": 1.028600032441318,
+            "p95_ms": 2.1928389905951917,
+            "p99_ms": 11.858467012643814,
+            "requests": 512,
+            "wall_s": 0.19281612103804946
+          },
+          "8": {
+            "p50_ms": 2.1688949782401323,
+            "p95_ms": 4.327358037699014,
+            "p99_ms": 5.64783503068611,
+            "requests": 1024,
+            "wall_s": 0.30933384102536365
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/trial-2/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/trial-2/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/trial-2/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16152,
+          "process_wall_s": 0.74,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.24,
+          "user_s": 0.3
+        }
+      },
+      {
+        "cold": {
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/trial-3/cold.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "12",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "1",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/trial-3/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/trial-3/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "cpu_affinity": "12",
+          "first_entry": "0x2101c4",
+          "first_read_s": 0.05314810399431735,
+          "first_status": "complete",
+          "inventory_s": 0.031470463960431516,
+          "native_bytes": 539402,
+          "normalized_bytes": 379827,
+          "normalized_sha256": "d7e52d89eea116ac9d8da1fb0de11269da7a90d035db89bbfc22d526ea848dd8",
+          "peak_rss_kib": 17568,
+          "process_wall_s": 1.23,
+          "retained_bytes": 919229,
+          "statuses": {
+            "complete": 97
+          },
+          "stored_export_s": 1.234177111997269,
+          "stored_s": 1.0612892860081047,
+          "system_s": 0.18,
+          "user_s": 0.06
+        },
+        "warm": {
+          "1": {
+            "p50_ms": 0.44173095375299454,
+            "p95_ms": 0.5307450192049146,
+            "p99_ms": 0.69387600524351,
+            "requests": 128,
+            "wall_s": 0.061003413051366806
+          },
+          "4": {
+            "p50_ms": 0.9959490271285176,
+            "p95_ms": 1.8116100109182298,
+            "p99_ms": 2.204485994298011,
+            "requests": 512,
+            "wall_s": 0.1411861309898086
+          },
+          "8": {
+            "p50_ms": 2.1856020321138203,
+            "p95_ms": 4.529147001449019,
+            "p99_ms": 7.04238296020776,
+            "requests": 1024,
+            "wall_s": 0.3515584069536999
+          },
+          "argv": [
+            "/usr/bin/time",
+            "-o",
+            "/tmp/zword-whole-qualification-v40/trial-3/restart.time",
+            "-f",
+            "%e %U %S %M",
+            "taskset",
+            "-c",
+            "20,22,24,26",
+            "/tmp/zword-xref-target/release/zword-mcp",
+            "--jobs",
+            "4",
+            "--listen",
+            "127.0.0.1:0",
+            "--store",
+            "/tmp/zword-whole-qualification-v40/trial-3/store",
+            "--import-root",
+            "/tmp/zword-whole-qualification-v40/trial-3/input",
+            "--sweep-jobs",
+            "1"
+          ],
+          "peak_rss_kib": 16116,
+          "process_wall_s": 0.78,
+          "reopened_graph_pseudocode_ir_ssa": 97,
+          "system_s": 0.24,
+          "user_s": 0.32
+        }
+      }
+    ],
+    "competitor_cpu14_probes": {
+      "rea": "{'engine': 'rea', 'discover_s': 15.748193209990859, 'first_s': 15.828284798015375, 'native_s': 17.720756495022215, 'evidence_s': 18.63249618600821, 'native_bytes': 426863, 'evidence_bytes': 235029, 'child_maxrss_kib': 677292, 'process_exit_s': 18.80097697599558}\n",
+      "kuna": "{'engine': 'kuna', 'discover_s': 0.6322412459994666, 'first_s': 1.030322277045343, 'native_s': 1.4001875670510344, 'evidence_s': 1.735415413044393, 'native_bytes': 40175, 'evidence_bytes': 134819, 'child_maxrss_kib': 77664, 'process_exit_s': 1.7354697800474241}\n",
+      "borer": "{'engine': 'borer', 'discover_s': 0.06608835601946339, 'first_s': 0.09683190501527861, 'native_s': 0.3052031699917279, 'evidence_s': 0.45434898999519646, 'native_bytes': 103620, 'evidence_bytes': 57389, 'child_maxrss_kib': 48404, 'process_exit_s': 0.4862662749947049}\n"
+    }
+  }
+}

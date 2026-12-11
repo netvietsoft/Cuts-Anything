@@ -1,0 +1,83 @@
+{
+ "tool": "retdec",
+ "base": "retdec",
+ "binary": "elf-x64-python3.12",
+ "phase": "analyse",
+ "cpu": "26",
+ "version": "v5.0 (53e55b4b26e9b843787f0e06d867441e32b1604e), release asset SHA-256 e5a7dd82987ff52b8c714892277d0b1d0190ab778c03036d01eb69c7658ab1a5",
+ "started": 1795637181.1809883,
+ "load_average_1m": 1.0009765625,
+ "variant_note": null,
+ "steps": {
+  "analyse": {
+   "status": "done",
+   "seconds": 540.319,
+   "result": {
+    "wall": 540.3,
+    "cpu": 473.90000000000003,
+    "rss": 24645512,
+    "samples": [
+     {
+      "wall": 540.3,
+      "cpu": 473.90000000000003,
+      "rss": 24645512,
+      "exit": 139,
+      "timed_out": false
+     }
+    ],
+    "status": "failed",
+    "error": "timeout: the monitored command dumped core (exit 139)",
+    "functions": null,
+    "imports": 0,
+    "decompiled": 0,
+    "disk": 206467775,
+    "c_bytes": 0,
+    "persisted": true,
+    "budget_s": 3600.0,
+    "state": "/root/zword-bench/mainstream/retdec/out/state/elf-x64-python3.12",
+    "repeats_done": 1,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 540.3,
+      "cpu": 473.90000000000003,
+      "rss": 24645512,
+      "status": "failed"
+     }
+    ]
+   }
+  },
+  "supports": {
+   "status": "done",
+   "seconds": 165.436,
+   "result": {
+    "status": "supported",
+    "format": "ELF",
+    "arch": "x86-64",
+    "functions": 37288,
+    "imports": 521,
+    "detail": "ELF x86-64 functions=37288 imports=521",
+    "index_cost": {
+     "wall": 164.86,
+     "cpu": 164.28,
+     "rss": 4420800
+    }
+   }
+  },
+  "sweep": {
+   "status": "done",
+   "seconds": 0.002,
+   "result": {
+    "status": "same_as_analyse",
+    "note": "this tool's analysis decompiles every function; see analyse",
+    "texts_seen": 0,
+    "texts_with_pseudocode": 0
+   }
+  }
+ },
+ "finished": 1795637886.9386473,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 705.9,
+ "unit_limit_s": 14400.0
+}

@@ -1,0 +1,492 @@
+{
+ "tool": "rizin",
+ "base": "rizin",
+ "binary": "macho-arm64-BootabilityBrain",
+ "phase": "ask",
+ "cpu": "20",
+ "version": "rizin 0.9.1 (rizin-src-v0.9.1.tar.xz sha256 7ac1cd7d...) + rz-ghidra 0.9.0 (rz-ghidra-src-v0.9.0.tar.gz sha256 6e1027bb...) + rizin-mcp 4ee627c (untagged); meson 1.12.1 buildtype=release, gcc 13.3",
+ "started": 1795623013.064317,
+ "load_average_1m": 8.24658203125,
+ "variant_note": null,
+ "steps": {
+  "first_answer": {
+   "status": "done",
+   "seconds": 77.888,
+   "result": {
+    "wall": 0.71,
+    "cpu": 0.7000000000000001,
+    "rss": 132568,
+    "runs": [
+     {
+      "wall": 0.71,
+      "cpu": 0.7000000000000001,
+      "rss": 132452,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-c",
+     "af @ 0x10a2bc; pdg @ 0x10a2bc",
+     "/corpus/macho-arm64-BootabilityBrain"
+    ],
+    "status": "complete",
+    "analysis": "af @ 0x10a2bc",
+    "persisted": false,
+    "processes": 1,
+    "full": {
+     "wall": 25.12,
+     "cpu": 25.08,
+     "rss": 510168,
+     "runs": [
+      {
+       "wall": 24.9,
+       "cpu": 25.06,
+       "rss": 510144,
+       "exit": 0,
+       "timed_out": false
+      }
+     ],
+     "command": [
+      "rizin",
+      "-q",
+      "-e",
+      "scr.color=0",
+      "-c",
+      "aaa; pdg @ 0x10a2bc",
+      "/corpus/macho-arm64-BootabilityBrain"
+     ],
+     "status": "complete",
+     "analysis": "aaa"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 0.68,
+      "cpu": 0.66,
+      "rss": 132568,
+      "status": "complete"
+     },
+     {
+      "wall": 0.72,
+      "cpu": 0.7100000000000001,
+      "rss": 132572,
+      "status": "complete"
+     },
+     {
+      "wall": 0.71,
+      "cpu": 0.7000000000000001,
+      "rss": 132452,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 55,
+    "text_bytes": 1796,
+    "text_head": "[redacted: third-party code listing, 45 lines, 1500 bytes, sha256 a83a90107e183b2a42ec53d56c698b90818eb7515548425a7c831d147a9e697e; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "warm_read": {
+   "status": "done",
+   "seconds": 105.359,
+   "result": {
+    "wall": 3.41,
+    "cpu": 3.35,
+    "rss": 587500,
+    "runs": [
+     {
+      "wall": 3.41,
+      "cpu": 3.35,
+      "rss": 597556,
+      "exit": 0,
+      "timed_out": false
+     }
+    ],
+    "command": [
+     "rizin",
+     "-q",
+     "-e",
+     "scr.color=0",
+     "-p",
+     "/out/proj/macho-arm64-BootabilityBrain.rzdb",
+     "-c",
+     "pdg @ 0x10a2bc"
+    ],
+    "status": "complete",
+    "persisted": true,
+    "warm_cache_used": true,
+    "pseudocode_cached": false,
+    "disk": 53636828,
+    "project_built_here": false,
+    "live": {
+     "wall": 0.0,
+     "cpu": 0.007999999999999919,
+     "calls": 5,
+     "method": "difference of 1-line and 1+N-line -i scripts"
+    },
+    "mcp_live": {
+     "wall": 0.017233320002560504,
+     "cpu": 0.019999999999999574,
+     "requests": 5,
+     "open": {
+      "open_wall": 25.383125120999466,
+      "open_cpu": 24.74,
+      "ready_s": 0.012051847006659955,
+      "error": null,
+      "analysis": "full"
+     },
+     "engine": "ghidra",
+     "error": null,
+     "via": "rizin-mcp decompile"
+    },
+    "repeats_done": 3,
+    "repeat_rule": "up to 3; not repeated when the first run took > 300 s or failed",
+    "repeat_figures": [
+     {
+      "wall": 3.33,
+      "cpu": 3.2199999999999998,
+      "rss": 578348,
+      "status": "complete"
+     },
+     {
+      "wall": 3.64,
+      "cpu": 3.46,
+      "rss": 587500,
+      "status": "complete"
+     },
+     {
+      "wall": 3.41,
+      "cpu": 3.35,
+      "rss": 597556,
+      "status": "complete"
+     }
+    ],
+    "text_lines": 55,
+    "text_bytes": 1820,
+    "text_head": "[redacted: third-party code listing, 44 lines, 1500 bytes, sha256 cd6a79f82a4e7d0408097a68ec7ec0226b012c1a7c9069233063c11c5b7adfc9; original in the private archive]",
+    "text_ok": true
+   }
+  },
+  "task:find_by_name": {
+   "status": "done",
+   "seconds": 9.84,
+   "result": {
+    "answer": "0xb0a68",
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0xb0a68"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.34,
+     "cpu": 3.44,
+     "rss": 578244,
+     "wall_driver": 3.5930263759946683
+    },
+    "agent": {
+     "bytes_median": 9191770,
+     "bytes_reps": [
+      9191770,
+      9191770,
+      9191770
+     ],
+     "tokens_approx": 2297942,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c afl; echo RZBENCHSEP; isj",
+       "bytes": 9191770,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.55,
+     "cpu": 3.44,
+     "rss": 569652,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_string": {
+   "status": "done",
+   "seconds": 20.441,
+   "result": {
+    "answer": [
+     "0x15bc3c"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x15bc3c"
+    ],
+    "calls": 2,
+    "repeats": 3,
+    "median": {
+     "wall": 6.82,
+     "cpu": 6.59,
+     "rss": 587448,
+     "wall_driver": 6.883197839000786
+    },
+    "agent": {
+     "bytes_median": 3623174,
+     "bytes_reps": [
+      3623174,
+      3623174,
+      3623174
+     ],
+     "tokens_approx": 905794,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 2,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c izj",
+       "bytes": 2529512,
+       "new": true
+      },
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c axt @ 0x39314a; echo RZBENCHSEP; afl",
+       "bytes": 1093662,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 6.49,
+     "cpu": 6.3,
+     "rss": 587448,
+     "processes": 2,
+     "mode": "project",
+     "string_addresses": [
+      "0x39314a"
+     ],
+     "unattributed_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "task:find_by_address": {
+   "status": "done",
+   "seconds": 9.242,
+   "result": {
+    "answer": [
+     "0x10a2bc",
+     "sym._AMSupportRsaCreateDataFromPem"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x10a2bc"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.26,
+     "cpu": 3.2399999999999998,
+     "rss": 579016,
+     "wall_driver": 3.3469136850035284
+    },
+    "agent": {
+     "bytes_median": 2256,
+     "bytes_reps": [
+      2256,
+      2256,
+      2256
+     ],
+     "tokens_approx": 564,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c afij @ 0x10a2c0",
+       "bytes": 2256,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.26,
+     "cpu": 3.16,
+     "rss": 577908,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:decompile": {
+   "status": "done",
+   "seconds": 10.144,
+   "result": {
+    "answer": null,
+    "answer_text_lines": 55,
+    "answer_text_ok": true,
+    "addresses": null,
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.41,
+     "cpu": 3.3,
+     "rss": 579328,
+     "wall_driver": 3.4187239349994343
+    },
+    "agent": {
+     "bytes_median": 1822,
+     "bytes_reps": [
+      1822,
+      1822,
+      1822
+     ],
+     "tokens_approx": 456,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c pdg @ 0x10a2bc",
+       "bytes": 1822,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.41,
+     "cpu": 3.3,
+     "rss": 589572,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:xrefs_to": {
+   "status": "done",
+   "seconds": 10.004,
+   "result": {
+    "answer": [
+     "0x24a8b8",
+     "0x24a930"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x24a8b8",
+     "0x24a930"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.36,
+     "cpu": 3.2399999999999998,
+     "rss": 587828,
+     "wall_driver": 3.370018732995959
+    },
+    "agent": {
+     "bytes_median": 90,
+     "bytes_reps": [
+      90,
+      90,
+      90
+     ],
+     "tokens_approx": 22,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c axtj @ 0x10a2bc",
+       "bytes": 90,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.12,
+     "cpu": 3.02,
+     "rss": 587828,
+     "processes": 1,
+     "mode": "project"
+    },
+    "consistent": true
+   }
+  },
+  "task:callers": {
+   "status": "done",
+   "seconds": 9.477,
+   "result": {
+    "answer": [
+     "0x24a864"
+    ],
+    "answer_text_lines": null,
+    "answer_text_ok": null,
+    "addresses": [
+     "0x24a864"
+    ],
+    "calls": 1,
+    "repeats": 3,
+    "median": {
+     "wall": 3.34,
+     "cpu": 3.26,
+     "rss": 587520,
+     "wall_driver": 3.388595600001281
+    },
+    "agent": {
+     "bytes_median": 1093760,
+     "bytes_reps": [
+      1093760,
+      1093760,
+      1093760
+     ],
+     "tokens_approx": 273440,
+     "tokens_rule": "bytes / 4 (no tokenizer available offline)",
+     "bytes_source": "child stdout (CLI output or MCP reply lines)",
+     "calls": 1,
+     "processes_first_rep": [
+      {
+       "argv": "/tool/bin/rizin -q -e scr.color=0 -p /out/proj/macho-arm64-BootabilityBrain.rzdb -c axt @ 0x10a2bc; echo RZBENCHSEP; afl",
+       "bytes": 1093760,
+       "new": true
+      }
+     ]
+    },
+    "cost_detail": {
+     "wall": 3.43,
+     "cpu": 3.31,
+     "rss": 598976,
+     "processes": 1,
+     "mode": "project",
+     "jump_holders": [],
+     "unattributed_call_sites": 0
+    },
+    "consistent": true
+   }
+  },
+  "list_functions": {
+   "status": "done",
+   "seconds": 5.515,
+   "result": {
+    "count": 14968,
+    "distinct_addresses": 14968,
+    "target_listed": true
+   }
+  }
+ },
+ "finished": 1795623270.9788408,
+ "exit_code": 0,
+ "timed_out": false,
+ "unit_seconds": 258.0,
+ "unit_limit_s": 10800.0
+}

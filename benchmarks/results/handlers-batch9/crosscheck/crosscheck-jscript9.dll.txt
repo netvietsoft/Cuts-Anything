@@ -1,0 +1,23 @@
+    3619  functions with a handler
+     288  kind agrees: gs_cookie_check
+      22  except_targets: script
+      22  except_targets: zword
+      22  except_targets: in both
+      21  finally: script
+      21  finally: zword
+      21  finally: in both
+    4439  unwind_actions: script
+    4439  unwind_actions: zword
+    4439  unwind_actions: in both
+   13316  catch_funclets: script
+   13316  catch_funclets: zword
+   13316  catch_funclets: in both
+       0  continuations: script
+       0  continuations: zword
+       0  continuations: in both
+    3297  kind agrees: fh3
+      33  kind agrees: c_scope
+       1  zword: partial with reason
+       1    reason: language handler at 0x18034abac is not identified (unsupported interrupt); expected an import or export named __C_specific_handler, __CxxFrameHandler3 or __CxxFrameHandler4, or a stack-cookie check
+
+differences: 0

@@ -1,0 +1,45 @@
+{
+ "schema": "fast-gate-speed-v1",
+ "binary": "elf-a64-gofmt",
+ "cpu": "4",
+ "workers": 1,
+ "prepare_args": [],
+ "zword": "/root/zword-bench/b7-speed-3d3c83b/target/release/zword",
+ "load_average_start": 31.18994140625,
+ "started": "2026-11-21T21:17:57+0700",
+ "perf": "/usr/lib/linux-tools/6.8.0-151-generic/perf",
+ "perf_version": "perf version 6.8.12",
+ "counts": {
+  "candidate_count": 3181,
+  "complete": 3036,
+  "partial": 145,
+  "unsupported": 0,
+  "failed": 0,
+  "pending": 0
+ },
+ "steps": {
+  "import": {
+   "instructions": 9849210,
+   "peak_rss_kib": 12088,
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "prepare": {
+   "instructions": 486897884,
+   "peak_rss_kib": 15576,
+   "exit_code": 0,
+   "timed_out": false
+  },
+  "run": {
+   "instructions": 39464298415,
+   "peak_rss_kib": 30332,
+   "exit_code": 0,
+   "timed_out": false
+  }
+ },
+ "status": "measured",
+ "instructions": 39961045509,
+ "peak_rss_kib": 30332,
+ "load_average_end": 32.0771484375,
+ "finished": "2026-11-21T21:18:06+0700"
+}

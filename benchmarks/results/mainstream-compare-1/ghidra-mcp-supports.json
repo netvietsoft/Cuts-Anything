@@ -1,0 +1,238 @@
+{
+ "adapter": "ghidra-mcp",
+ "version": "GhidraMCP 2.0 (1e980252087b2479a21b9ca6d82d5829538651a7) on Ghidra 12.1.4 PUBLIC",
+ "cpu": "30",
+ "repeat": 1,
+ "rows": {
+  "elf-a64-gofmt": {
+   "analyse": {
+    "wall": 192.71,
+    "wall_outer": 196.71251828200184,
+    "cpu": 102.53999999999999,
+    "rss": 713016,
+    "rss_sum": 1336416,
+    "ready_s": 179.52113426092546,
+    "init_s": 16.344757526065223,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 192.71,
+      "wall_outer": 196.71251828200184,
+      "init_s": 16.344757526065223,
+      "ready_s": 179.52113426092546,
+      "answer_s": null,
+      "cpu": 102.53999999999999,
+      "rss": 713016,
+      "rss_sum": 1336416,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 2192,
+    "functions_listed": 2192,
+    "disk": 26969098,
+    "status": "complete",
+    "decompiled": false,
+    "not_ready_retries_at_default": 5,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Executable and Linking Format (ELF)",
+     "language_id": "AARCH64:LE:64:v8A",
+     "compiler_spec": "golang",
+     "image_base": "00010000",
+     "function_count": 2192,
+     "external_function_count": 0
+    }
+   }
+  },
+  "macho-arm64-gofmt": {
+   "analyse": {
+    "wall": 277.36,
+    "wall_outer": 283.3256669200491,
+    "cpu": 145.78,
+    "rss": 750008,
+    "rss_sum": 1466356,
+    "ready_s": 270.1533690239303,
+    "init_s": 12.356111058034003,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 277.36,
+      "wall_outer": 283.3256669200491,
+      "init_s": 12.356111058034003,
+      "ready_s": 270.1533690239303,
+      "answer_s": null,
+      "cpu": 145.78,
+      "rss": 750008,
+      "rss_sum": 1466356,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 3321,
+    "functions_listed": 3321,
+    "disk": 52839450,
+    "status": "complete",
+    "decompiled": false,
+    "not_ready_retries_at_default": 9,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Mac OS X Mach-O",
+     "language_id": "AARCH64:LE:64:AppleSilicon",
+     "compiler_spec": "golang",
+     "image_base": "100000000",
+     "function_count": 3321,
+     "external_function_count": 68
+    }
+   }
+  },
+  "pe-x64-ntdll.dll": {
+   "analyse": {
+    "wall": 269.86,
+    "wall_outer": 275.94809968501795,
+    "cpu": 138.41,
+    "rss": 909444,
+    "rss_sum": 914716,
+    "ready_s": 263.2539953360101,
+    "init_s": 11.635758012067527,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 269.86,
+      "wall_outer": 275.94809968501795,
+      "init_s": 11.635758012067527,
+      "ready_s": 263.2539953360101,
+      "answer_s": null,
+      "cpu": 138.41,
+      "rss": 909444,
+      "rss_sum": 914716,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 4656,
+    "functions_listed": 4656,
+    "disk": 33686550,
+    "status": "complete",
+    "decompiled": false,
+    "not_ready_retries_at_default": 8,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "image_base": "180000000",
+     "function_count": 4656,
+     "external_function_count": 0
+    }
+   }
+  },
+  "elf-x64-python3.12": {
+   "analyse": {
+    "wall": 5291.41,
+    "wall_outer": 5409.052568463027,
+    "cpu": 2645.8300000000004,
+    "rss": 2157612,
+    "rss_sum": 5124592,
+    "ready_s": 5394.938624575967,
+    "init_s": 11.241116698016413,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 5291.41,
+      "wall_outer": 5409.052568463027,
+      "init_s": 11.241116698016413,
+      "ready_s": 5394.938624575967,
+      "answer_s": null,
+      "cpu": 2645.8300000000004,
+      "rss": 2157612,
+      "rss_sum": 5124592,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 15161,
+    "functions_listed": 15161,
+    "disk": 94749696,
+    "status": "complete",
+    "decompiled": false,
+    "not_ready_retries_at_default": 179,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Executable and Linking Format (ELF)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "gcc",
+     "image_base": "00400000",
+     "function_count": 15161,
+     "external_function_count": 520
+    }
+   }
+  },
+  "pe-x64-shell32.dll": {
+   "analyse": {
+    "wall": 1500.46,
+    "wall_outer": 1536.0964835110353,
+    "cpu": 715.33,
+    "rss": 1058508,
+    "rss_sum": 1445256,
+    "ready_s": 1522.9726735069416,
+    "init_s": 9.595253556035459,
+    "runs": 1,
+    "ok_runs": 1,
+    "samples": [
+     {
+      "wall": 1500.46,
+      "wall_outer": 1536.0964835110353,
+      "init_s": 9.595253556035459,
+      "ready_s": 1522.9726735069416,
+      "answer_s": null,
+      "cpu": 715.33,
+      "rss": 1058508,
+      "rss_sum": 1445256,
+      "exit": 0,
+      "error": null
+     }
+    ],
+    "functions": 32455,
+    "functions_listed": 32455,
+    "disk": 148227102,
+    "status": "complete",
+    "decompiled": false,
+    "not_ready_retries_at_default": 50,
+    "processes": "ghidra-mcp (Python + in-process JVM) + decompile helpers",
+    "config": "default auto-analysis; --ready-timeout raised"
+   },
+   "supports": {
+    "status": "supported",
+    "detail": {
+     "executable_format": "Portable Executable (PE)",
+     "language_id": "x86:LE:64:default",
+     "compiler_spec": "windows",
+     "image_base": "180000000",
+     "function_count": 32455,
+     "external_function_count": 3077
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,6129 @@
+{
+  "fixture": {
+    "arch": "aarch64",
+    "input_bytes": 1824,
+    "sha256": "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+    "compile_argv": [
+      "clang",
+      "--target=aarch64-linux-gnu",
+      "-fuse-ld=lld",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-nostdlib",
+      "-no-pie",
+      "-O2",
+      "/tmp/zword-stripped-bare-trials/input/fixture.c",
+      "-o",
+      "/tmp/zword-stripped-bare-trials/input/corpus-aarch64.elf"
+    ],
+    "specimens": [
+      {
+        "kind": "loop",
+        "name": "_start",
+        "address": "0x2101c4",
+        "size": 4,
+        "instructions": [
+          "0x2101c4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 41,
+        "name": "bench_constant_01",
+        "address": "0x2101c8",
+        "size": 8,
+        "instructions": [
+          "0x2101c8",
+          "0x2101cc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 43,
+        "name": "bench_constant_02",
+        "address": "0x2101d0",
+        "size": 8,
+        "instructions": [
+          "0x2101d0",
+          "0x2101d4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 45,
+        "name": "bench_constant_03",
+        "address": "0x2101d8",
+        "size": 8,
+        "instructions": [
+          "0x2101d8",
+          "0x2101dc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 47,
+        "name": "bench_constant_04",
+        "address": "0x2101e0",
+        "size": 8,
+        "instructions": [
+          "0x2101e0",
+          "0x2101e4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 49,
+        "name": "bench_constant_05",
+        "address": "0x2101e8",
+        "size": 8,
+        "instructions": [
+          "0x2101e8",
+          "0x2101ec"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 51,
+        "name": "bench_constant_06",
+        "address": "0x2101f0",
+        "size": 8,
+        "instructions": [
+          "0x2101f0",
+          "0x2101f4"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 53,
+        "name": "bench_constant_07",
+        "address": "0x2101f8",
+        "size": 8,
+        "instructions": [
+          "0x2101f8",
+          "0x2101fc"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 55,
+        "name": "bench_constant_08",
+        "address": "0x210200",
+        "size": 8,
+        "instructions": [
+          "0x210200",
+          "0x210204"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 57,
+        "name": "bench_constant_09",
+        "address": "0x210208",
+        "size": 8,
+        "instructions": [
+          "0x210208",
+          "0x21020c"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 59,
+        "name": "bench_constant_10",
+        "address": "0x210210",
+        "size": 8,
+        "instructions": [
+          "0x210210",
+          "0x210214"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 61,
+        "name": "bench_constant_11",
+        "address": "0x210218",
+        "size": 8,
+        "instructions": [
+          "0x210218",
+          "0x21021c"
+        ]
+      },
+      {
+        "kind": "constant",
+        "value": 63,
+        "name": "bench_constant_12",
+        "address": "0x210220",
+        "size": 8,
+        "instructions": [
+          "0x210220",
+          "0x210224"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 41,
+        "name": "bench_add_01",
+        "address": "0x210228",
+        "size": 8,
+        "instructions": [
+          "0x210228",
+          "0x21022c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 43,
+        "name": "bench_add_02",
+        "address": "0x210230",
+        "size": 8,
+        "instructions": [
+          "0x210230",
+          "0x210234"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 45,
+        "name": "bench_add_03",
+        "address": "0x210238",
+        "size": 8,
+        "instructions": [
+          "0x210238",
+          "0x21023c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 47,
+        "name": "bench_add_04",
+        "address": "0x210240",
+        "size": 8,
+        "instructions": [
+          "0x210240",
+          "0x210244"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 49,
+        "name": "bench_add_05",
+        "address": "0x210248",
+        "size": 8,
+        "instructions": [
+          "0x210248",
+          "0x21024c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 51,
+        "name": "bench_add_06",
+        "address": "0x210250",
+        "size": 8,
+        "instructions": [
+          "0x210250",
+          "0x210254"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 53,
+        "name": "bench_add_07",
+        "address": "0x210258",
+        "size": 8,
+        "instructions": [
+          "0x210258",
+          "0x21025c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 55,
+        "name": "bench_add_08",
+        "address": "0x210260",
+        "size": 8,
+        "instructions": [
+          "0x210260",
+          "0x210264"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 57,
+        "name": "bench_add_09",
+        "address": "0x210268",
+        "size": 8,
+        "instructions": [
+          "0x210268",
+          "0x21026c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 59,
+        "name": "bench_add_10",
+        "address": "0x210270",
+        "size": 8,
+        "instructions": [
+          "0x210270",
+          "0x210274"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 61,
+        "name": "bench_add_11",
+        "address": "0x210278",
+        "size": 8,
+        "instructions": [
+          "0x210278",
+          "0x21027c"
+        ]
+      },
+      {
+        "kind": "add",
+        "value": 63,
+        "name": "bench_add_12",
+        "address": "0x210280",
+        "size": 8,
+        "instructions": [
+          "0x210280",
+          "0x210284"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 41,
+        "name": "bench_xor_01",
+        "address": "0x210288",
+        "size": 12,
+        "instructions": [
+          "0x210288",
+          "0x21028c",
+          "0x210290"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 43,
+        "name": "bench_xor_02",
+        "address": "0x210294",
+        "size": 12,
+        "instructions": [
+          "0x210294",
+          "0x210298",
+          "0x21029c"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 45,
+        "name": "bench_xor_03",
+        "address": "0x2102a0",
+        "size": 12,
+        "instructions": [
+          "0x2102a0",
+          "0x2102a4",
+          "0x2102a8"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 47,
+        "name": "bench_xor_04",
+        "address": "0x2102ac",
+        "size": 12,
+        "instructions": [
+          "0x2102ac",
+          "0x2102b0",
+          "0x2102b4"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 49,
+        "name": "bench_xor_05",
+        "address": "0x2102b8",
+        "size": 12,
+        "instructions": [
+          "0x2102b8",
+          "0x2102bc",
+          "0x2102c0"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 51,
+        "name": "bench_xor_06",
+        "address": "0x2102c4",
+        "size": 12,
+        "instructions": [
+          "0x2102c4",
+          "0x2102c8",
+          "0x2102cc"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 53,
+        "name": "bench_xor_07",
+        "address": "0x2102d0",
+        "size": 12,
+        "instructions": [
+          "0x2102d0",
+          "0x2102d4",
+          "0x2102d8"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 55,
+        "name": "bench_xor_08",
+        "address": "0x2102dc",
+        "size": 12,
+        "instructions": [
+          "0x2102dc",
+          "0x2102e0",
+          "0x2102e4"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 57,
+        "name": "bench_xor_09",
+        "address": "0x2102e8",
+        "size": 12,
+        "instructions": [
+          "0x2102e8",
+          "0x2102ec",
+          "0x2102f0"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 59,
+        "name": "bench_xor_10",
+        "address": "0x2102f4",
+        "size": 12,
+        "instructions": [
+          "0x2102f4",
+          "0x2102f8",
+          "0x2102fc"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 61,
+        "name": "bench_xor_11",
+        "address": "0x210300",
+        "size": 12,
+        "instructions": [
+          "0x210300",
+          "0x210304",
+          "0x210308"
+        ]
+      },
+      {
+        "kind": "xor",
+        "value": 63,
+        "name": "bench_xor_12",
+        "address": "0x21030c",
+        "size": 8,
+        "instructions": [
+          "0x21030c",
+          "0x210310"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2055,
+        "name": "bench_multiply_01",
+        "address": "0x210314",
+        "size": 12,
+        "instructions": [
+          "0x210314",
+          "0x210318",
+          "0x21031c"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2057,
+        "name": "bench_multiply_02",
+        "address": "0x210320",
+        "size": 12,
+        "instructions": [
+          "0x210320",
+          "0x210324",
+          "0x210328"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2059,
+        "name": "bench_multiply_03",
+        "address": "0x21032c",
+        "size": 12,
+        "instructions": [
+          "0x21032c",
+          "0x210330",
+          "0x210334"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2061,
+        "name": "bench_multiply_04",
+        "address": "0x210338",
+        "size": 12,
+        "instructions": [
+          "0x210338",
+          "0x21033c",
+          "0x210340"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2063,
+        "name": "bench_multiply_05",
+        "address": "0x210344",
+        "size": 12,
+        "instructions": [
+          "0x210344",
+          "0x210348",
+          "0x21034c"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2065,
+        "name": "bench_multiply_06",
+        "address": "0x210350",
+        "size": 12,
+        "instructions": [
+          "0x210350",
+          "0x210354",
+          "0x210358"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2067,
+        "name": "bench_multiply_07",
+        "address": "0x21035c",
+        "size": 12,
+        "instructions": [
+          "0x21035c",
+          "0x210360",
+          "0x210364"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2069,
+        "name": "bench_multiply_08",
+        "address": "0x210368",
+        "size": 12,
+        "instructions": [
+          "0x210368",
+          "0x21036c",
+          "0x210370"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2071,
+        "name": "bench_multiply_09",
+        "address": "0x210374",
+        "size": 12,
+        "instructions": [
+          "0x210374",
+          "0x210378",
+          "0x21037c"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2073,
+        "name": "bench_multiply_10",
+        "address": "0x210380",
+        "size": 12,
+        "instructions": [
+          "0x210380",
+          "0x210384",
+          "0x210388"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2075,
+        "name": "bench_multiply_11",
+        "address": "0x21038c",
+        "size": 12,
+        "instructions": [
+          "0x21038c",
+          "0x210390",
+          "0x210394"
+        ]
+      },
+      {
+        "kind": "multiply",
+        "value": 2077,
+        "name": "bench_multiply_12",
+        "address": "0x210398",
+        "size": 12,
+        "instructions": [
+          "0x210398",
+          "0x21039c",
+          "0x2103a0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 1,
+        "name": "bench_shift_01",
+        "address": "0x2103a4",
+        "size": 8,
+        "instructions": [
+          "0x2103a4",
+          "0x2103a8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 2,
+        "name": "bench_shift_02",
+        "address": "0x2103ac",
+        "size": 8,
+        "instructions": [
+          "0x2103ac",
+          "0x2103b0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 3,
+        "name": "bench_shift_03",
+        "address": "0x2103b4",
+        "size": 8,
+        "instructions": [
+          "0x2103b4",
+          "0x2103b8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 4,
+        "name": "bench_shift_04",
+        "address": "0x2103bc",
+        "size": 8,
+        "instructions": [
+          "0x2103bc",
+          "0x2103c0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 5,
+        "name": "bench_shift_05",
+        "address": "0x2103c4",
+        "size": 8,
+        "instructions": [
+          "0x2103c4",
+          "0x2103c8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 6,
+        "name": "bench_shift_06",
+        "address": "0x2103cc",
+        "size": 8,
+        "instructions": [
+          "0x2103cc",
+          "0x2103d0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 7,
+        "name": "bench_shift_07",
+        "address": "0x2103d4",
+        "size": 8,
+        "instructions": [
+          "0x2103d4",
+          "0x2103d8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 8,
+        "name": "bench_shift_08",
+        "address": "0x2103dc",
+        "size": 8,
+        "instructions": [
+          "0x2103dc",
+          "0x2103e0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 9,
+        "name": "bench_shift_09",
+        "address": "0x2103e4",
+        "size": 8,
+        "instructions": [
+          "0x2103e4",
+          "0x2103e8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 10,
+        "name": "bench_shift_10",
+        "address": "0x2103ec",
+        "size": 8,
+        "instructions": [
+          "0x2103ec",
+          "0x2103f0"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 11,
+        "name": "bench_shift_11",
+        "address": "0x2103f4",
+        "size": 8,
+        "instructions": [
+          "0x2103f4",
+          "0x2103f8"
+        ]
+      },
+      {
+        "kind": "shift",
+        "value": 12,
+        "name": "bench_shift_12",
+        "address": "0x2103fc",
+        "size": 8,
+        "instructions": [
+          "0x2103fc",
+          "0x210400"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 41,
+        "name": "bench_choose_01",
+        "address": "0x210404",
+        "size": 12,
+        "instructions": [
+          "0x210404",
+          "0x210408",
+          "0x21040c"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 43,
+        "name": "bench_choose_02",
+        "address": "0x210410",
+        "size": 12,
+        "instructions": [
+          "0x210410",
+          "0x210414",
+          "0x210418"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 45,
+        "name": "bench_choose_03",
+        "address": "0x21041c",
+        "size": 12,
+        "instructions": [
+          "0x21041c",
+          "0x210420",
+          "0x210424"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 47,
+        "name": "bench_choose_04",
+        "address": "0x210428",
+        "size": 12,
+        "instructions": [
+          "0x210428",
+          "0x21042c",
+          "0x210430"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 49,
+        "name": "bench_choose_05",
+        "address": "0x210434",
+        "size": 12,
+        "instructions": [
+          "0x210434",
+          "0x210438",
+          "0x21043c"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 51,
+        "name": "bench_choose_06",
+        "address": "0x210440",
+        "size": 12,
+        "instructions": [
+          "0x210440",
+          "0x210444",
+          "0x210448"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 53,
+        "name": "bench_choose_07",
+        "address": "0x21044c",
+        "size": 12,
+        "instructions": [
+          "0x21044c",
+          "0x210450",
+          "0x210454"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 55,
+        "name": "bench_choose_08",
+        "address": "0x210458",
+        "size": 12,
+        "instructions": [
+          "0x210458",
+          "0x21045c",
+          "0x210460"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 57,
+        "name": "bench_choose_09",
+        "address": "0x210464",
+        "size": 12,
+        "instructions": [
+          "0x210464",
+          "0x210468",
+          "0x21046c"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 59,
+        "name": "bench_choose_10",
+        "address": "0x210470",
+        "size": 12,
+        "instructions": [
+          "0x210470",
+          "0x210474",
+          "0x210478"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 61,
+        "name": "bench_choose_11",
+        "address": "0x21047c",
+        "size": 12,
+        "instructions": [
+          "0x21047c",
+          "0x210480",
+          "0x210484"
+        ]
+      },
+      {
+        "kind": "choose",
+        "value": 63,
+        "name": "bench_choose_12",
+        "address": "0x210488",
+        "size": 12,
+        "instructions": [
+          "0x210488",
+          "0x21048c",
+          "0x210490"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 41,
+        "name": "bench_load_01",
+        "address": "0x210494",
+        "size": 12,
+        "instructions": [
+          "0x210494",
+          "0x210498",
+          "0x21049c"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 43,
+        "name": "bench_load_02",
+        "address": "0x2104a0",
+        "size": 12,
+        "instructions": [
+          "0x2104a0",
+          "0x2104a4",
+          "0x2104a8"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 45,
+        "name": "bench_load_03",
+        "address": "0x2104ac",
+        "size": 12,
+        "instructions": [
+          "0x2104ac",
+          "0x2104b0",
+          "0x2104b4"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 47,
+        "name": "bench_load_04",
+        "address": "0x2104b8",
+        "size": 12,
+        "instructions": [
+          "0x2104b8",
+          "0x2104bc",
+          "0x2104c0"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 49,
+        "name": "bench_load_05",
+        "address": "0x2104c4",
+        "size": 12,
+        "instructions": [
+          "0x2104c4",
+          "0x2104c8",
+          "0x2104cc"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 51,
+        "name": "bench_load_06",
+        "address": "0x2104d0",
+        "size": 12,
+        "instructions": [
+          "0x2104d0",
+          "0x2104d4",
+          "0x2104d8"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 53,
+        "name": "bench_load_07",
+        "address": "0x2104dc",
+        "size": 12,
+        "instructions": [
+          "0x2104dc",
+          "0x2104e0",
+          "0x2104e4"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 55,
+        "name": "bench_load_08",
+        "address": "0x2104e8",
+        "size": 12,
+        "instructions": [
+          "0x2104e8",
+          "0x2104ec",
+          "0x2104f0"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 57,
+        "name": "bench_load_09",
+        "address": "0x2104f4",
+        "size": 12,
+        "instructions": [
+          "0x2104f4",
+          "0x2104f8",
+          "0x2104fc"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 59,
+        "name": "bench_load_10",
+        "address": "0x210500",
+        "size": 12,
+        "instructions": [
+          "0x210500",
+          "0x210504",
+          "0x210508"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 61,
+        "name": "bench_load_11",
+        "address": "0x21050c",
+        "size": 12,
+        "instructions": [
+          "0x21050c",
+          "0x210510",
+          "0x210514"
+        ]
+      },
+      {
+        "kind": "load",
+        "value": 63,
+        "name": "bench_load_12",
+        "address": "0x210518",
+        "size": 12,
+        "instructions": [
+          "0x210518",
+          "0x21051c",
+          "0x210520"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 41,
+        "name": "bench_store_01",
+        "address": "0x210524",
+        "size": 12,
+        "instructions": [
+          "0x210524",
+          "0x210528",
+          "0x21052c"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 43,
+        "name": "bench_store_02",
+        "address": "0x210530",
+        "size": 12,
+        "instructions": [
+          "0x210530",
+          "0x210534",
+          "0x210538"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 45,
+        "name": "bench_store_03",
+        "address": "0x21053c",
+        "size": 12,
+        "instructions": [
+          "0x21053c",
+          "0x210540",
+          "0x210544"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 47,
+        "name": "bench_store_04",
+        "address": "0x210548",
+        "size": 12,
+        "instructions": [
+          "0x210548",
+          "0x21054c",
+          "0x210550"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 49,
+        "name": "bench_store_05",
+        "address": "0x210554",
+        "size": 12,
+        "instructions": [
+          "0x210554",
+          "0x210558",
+          "0x21055c"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 51,
+        "name": "bench_store_06",
+        "address": "0x210560",
+        "size": 12,
+        "instructions": [
+          "0x210560",
+          "0x210564",
+          "0x210568"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 53,
+        "name": "bench_store_07",
+        "address": "0x21056c",
+        "size": 12,
+        "instructions": [
+          "0x21056c",
+          "0x210570",
+          "0x210574"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 55,
+        "name": "bench_store_08",
+        "address": "0x210578",
+        "size": 12,
+        "instructions": [
+          "0x210578",
+          "0x21057c",
+          "0x210580"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 57,
+        "name": "bench_store_09",
+        "address": "0x210584",
+        "size": 12,
+        "instructions": [
+          "0x210584",
+          "0x210588",
+          "0x21058c"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 59,
+        "name": "bench_store_10",
+        "address": "0x210590",
+        "size": 12,
+        "instructions": [
+          "0x210590",
+          "0x210594",
+          "0x210598"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 61,
+        "name": "bench_store_11",
+        "address": "0x21059c",
+        "size": 12,
+        "instructions": [
+          "0x21059c",
+          "0x2105a0",
+          "0x2105a4"
+        ]
+      },
+      {
+        "kind": "store",
+        "value": 63,
+        "name": "bench_store_12",
+        "address": "0x2105a8",
+        "size": 12,
+        "instructions": [
+          "0x2105a8",
+          "0x2105ac",
+          "0x2105b0"
+        ]
+      }
+    ],
+    "executable_address": "0x2101c4",
+    "executable_bytes": 1008,
+    "padding": [],
+    "defined_function_bytes": 1008,
+    "original_sha256": "d8242f045ffd937600f036c6f61808019e481e4fa55a29065c2d7b8662e927fc",
+    "strip_argv": [
+      "llvm-strip-18",
+      "--strip-all",
+      "/tmp/zword-stripped-bare-trials/input/corpus-aarch64.elf",
+      "-o",
+      "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf"
+    ],
+    "retained_unwind_index": false,
+    "stripped_sections": "There are 5 section headers, starting at offset 0x5e0:\n\nSection Headers:\n  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al\n  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0\n  [ 1] .interp           PROGBITS        0000000000200190 000190 00001b 00   A  0   0  1\n  [ 2] .note.gnu.build-id NOTE           00000000002001ac 0001ac 000018 00   A  0   0  4\n  [ 3] .text             PROGBITS        00000000002101c4 0001c4 0003f0 00  AX  0   0  4\n  [ 4] .shstrtab         STRTAB          0000000000000000 0005b4 00002c 00      0   0  1\nKey to Flags:\n  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),\n  L (link order), O (extra OS processing required), G (group), T (TLS),\n  C (compressed), x (unknown), o (OS specific), E (exclude),\n  R (retain), p (processor specific)",
+    "text_sha256": "c20fc9ca63301f30d12a8fd1e5168962d069c6b2fe85ad424e29d8c6a3bcc072",
+    "stripped_program_headers": "Elf file type is EXEC (Executable file)\nEntry point 0x2101c4\nThere are 6 program headers, starting at offset 64\n\nProgram Headers:\n  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align\n  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000150 0x000150 R   0x8\n  INTERP         0x000190 0x0000000000200190 0x0000000000200190 0x00001b 0x00001b R   0x1\n      [Requesting program interpreter: /lib/ld-linux-aarch64.so.1]\n  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x0001c4 0x0001c4 R   0x10000\n  LOAD           0x0001c4 0x00000000002101c4 0x00000000002101c4 0x0003f0 0x0003f0 R E 0x10000\n  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x0\n  NOTE           0x0001ac 0x00000000002001ac 0x00000000002001ac 0x000018 0x000018 R   0x4\n\n Section to Segment mapping:\n  Segment Sections...\n   00     \n   01     .interp \n   02     .interp .note.gnu.build-id \n   03     .text \n   04     \n   05     .note.gnu.build-id \n   None   .shstrtab"
+  },
+  "tools": {
+    "zword_path": "/tmp/zword-stripped-bench/zword-mcp",
+    "measured_at_utc": "2026-11-18T18:36:43Z",
+    "zword_sha256": "1ea1fadd69460d51c60139f82480c8cd5a2e6a914bfa7634eed3d6197ee9bd7f",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin",
+    "llvm_objdump": "Ubuntu LLVM version 18.1.3",
+    "rea_root": "/opt/rea-mcp/node_modules/rea-agents",
+    "rea_version": "6.5.0",
+    "rea_bridge_sha256": "db16aed4d16ab94da883843281ef7a8a33a244cd8379bd4013e8dee479c0a105",
+    "ghidra_install": "/tmp/zword-ghidra.2K8Dip/ghidra_12.1.4_PUBLIC",
+    "ghidra_version": "12.1.4",
+    "java": "openjdk 21.0.13.0.3 2026-10-24\nOpenJDK Runtime Environment (build 21.0.13.0.3+1-1-24.04.1-Ubuntu)\nOpenJDK 64-Bit Server VM (build 21.0.13.0.3+1-1-24.04.1-Ubuntu, mixed mode, sharing)",
+    "node": "v24.15.0",
+    "uname": "Linux <host> 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "cpu": [
+      {
+        "field": "Architecture:",
+        "data": "x86_64"
+      },
+      {
+        "field": "CPU op-mode(s):",
+        "data": "32-bit, 64-bit"
+      },
+      {
+        "field": "Address sizes:",
+        "data": "48 bits physical, 48 bits virtual"
+      },
+      {
+        "field": "Byte Order:",
+        "data": "Little Endian"
+      },
+      {
+        "field": "CPU(s):",
+        "data": "32"
+      },
+      {
+        "field": "On-line CPU(s) list:",
+        "data": "0-31"
+      },
+      {
+        "field": "Vendor ID:",
+        "data": "AuthenticAMD"
+      },
+      {
+        "field": "Model name:",
+        "data": "AMD Ryzen 9 9950X3D 16-Core Processor"
+      },
+      {
+        "field": "CPU family:",
+        "data": "26"
+      },
+      {
+        "field": "Model:",
+        "data": "68"
+      },
+      {
+        "field": "Thread(s) per core:",
+        "data": "2"
+      },
+      {
+        "field": "Core(s) per socket:",
+        "data": "16"
+      },
+      {
+        "field": "Socket(s):",
+        "data": "1"
+      },
+      {
+        "field": "Stepping:",
+        "data": "0"
+      },
+      {
+        "field": "BogoMIPS:",
+        "data": "8599.81"
+      },
+      {
+        "field": "Flags:",
+        "data": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx_vnni avx512_bf16 clzero xsaveerptr arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm avx512_vp2intersect"
+      },
+      {
+        "field": "Virtualization:",
+        "data": "AMD-V"
+      },
+      {
+        "field": "Hypervisor vendor:",
+        "data": "Microsoft"
+      },
+      {
+        "field": "Virtualization type:",
+        "data": "full"
+      },
+      {
+        "field": "L1d cache:",
+        "data": "768 KiB (16 instances)"
+      },
+      {
+        "field": "L1i cache:",
+        "data": "512 KiB (16 instances)"
+      },
+      {
+        "field": "L2 cache:",
+        "data": "16 MiB (16 instances)"
+      },
+      {
+        "field": "L3 cache:",
+        "data": "96 MiB (1 instance)"
+      },
+      {
+        "field": "NUMA node(s):",
+        "data": "1"
+      },
+      {
+        "field": "NUMA node0 CPU(s):",
+        "data": "0-31"
+      },
+      {
+        "field": "Vulnerability Gather data sampling:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Ghostwrite:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Indirect target selection:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Itlb multihit:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability L1tf:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Mds:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Meltdown:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Mmio stale data:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Old microcode:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Reg file data sampling:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Retbleed:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Spec rstack overflow:",
+        "data": "Vulnerable: Safe RET, no microcode"
+      },
+      {
+        "field": "Vulnerability Spec store bypass:",
+        "data": "Mitigation; Speculative Store Bypass disabled via prctl"
+      },
+      {
+        "field": "Vulnerability Spectre v1:",
+        "data": "Mitigation; usercopy/swapgs barriers and __user pointer sanitization"
+      },
+      {
+        "field": "Vulnerability Spectre v2:",
+        "data": "Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected"
+      },
+      {
+        "field": "Vulnerability Srbds:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Tsa:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Tsx async abort:",
+        "data": "Not affected"
+      },
+      {
+        "field": "Vulnerability Vmscape:",
+        "data": "Not affected"
+      }
+    ],
+    "memtotal": "MemTotal:       64646280 kB",
+    "filesystem": "ext2/ext3"
+  },
+  "trials": [
+    {
+      "engine": "zword",
+      "round": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-1/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-1/export.json",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-1/store"
+      ],
+      "wall_s": 0.1,
+      "user_s": 0.02,
+      "system_s": 0.02,
+      "peak_rss_kib": 19464,
+      "retained_bytes": 6262,
+      "native_bytes": 6056,
+      "normalized_bytes": 206,
+      "normalized_sha256": "646acf729bda5f2911c392c31218c0027435fd1fb10f3722c477db9ee345bd5a",
+      "discovered": [
+        "0x2101c4"
+      ],
+      "missed": [
+        "0x2101c8",
+        "0x2101d0",
+        "0x2101d8",
+        "0x2101e0",
+        "0x2101e8",
+        "0x2101f0",
+        "0x2101f8",
+        "0x210200",
+        "0x210208",
+        "0x210210",
+        "0x210218",
+        "0x210220",
+        "0x210228",
+        "0x210230",
+        "0x210238",
+        "0x210240",
+        "0x210248",
+        "0x210250",
+        "0x210258",
+        "0x210260",
+        "0x210268",
+        "0x210270",
+        "0x210278",
+        "0x210280",
+        "0x210288",
+        "0x210294",
+        "0x2102a0",
+        "0x2102ac",
+        "0x2102b8",
+        "0x2102c4",
+        "0x2102d0",
+        "0x2102dc",
+        "0x2102e8",
+        "0x2102f4",
+        "0x210300",
+        "0x21030c",
+        "0x210314",
+        "0x210320",
+        "0x21032c",
+        "0x210338",
+        "0x210344",
+        "0x210350",
+        "0x21035c",
+        "0x210368",
+        "0x210374",
+        "0x210380",
+        "0x21038c",
+        "0x210398",
+        "0x2103a4",
+        "0x2103ac",
+        "0x2103b4",
+        "0x2103bc",
+        "0x2103c4",
+        "0x2103cc",
+        "0x2103d4",
+        "0x2103dc",
+        "0x2103e4",
+        "0x2103ec",
+        "0x2103f4",
+        "0x2103fc",
+        "0x210404",
+        "0x210410",
+        "0x21041c",
+        "0x210428",
+        "0x210434",
+        "0x210440",
+        "0x21044c",
+        "0x210458",
+        "0x210464",
+        "0x210470",
+        "0x21047c",
+        "0x210488",
+        "0x210494",
+        "0x2104a0",
+        "0x2104ac",
+        "0x2104b8",
+        "0x2104c4",
+        "0x2104d0",
+        "0x2104dc",
+        "0x2104e8",
+        "0x2104f4",
+        "0x210500",
+        "0x21050c",
+        "0x210518",
+        "0x210524",
+        "0x210530",
+        "0x21053c",
+        "0x210548",
+        "0x210554",
+        "0x210560",
+        "0x21056c",
+        "0x210578",
+        "0x210584",
+        "0x210590",
+        "0x21059c",
+        "0x2105a8"
+      ],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "add": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "load": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "store": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        }
+      },
+      "status": {
+        "complete": 1
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "bench_constant_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        }
+      ],
+      "discover_s": 0.017435400979593396,
+      "export_s": 0.05609165597707033,
+      "progress": {
+        "binary_id": "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+        "candidate_count": 1,
+        "complete": 1,
+        "decoded_bytes": 4,
+        "decoded_instructions": 1,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "partial",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 0,
+        "pending": 0,
+        "scanned_bytes": 1004,
+        "status": "partial",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 1004,
+        "unexplored_range_count": 1,
+        "unsupported": 0
+      },
+      "ranges": [
+        {
+          "end": "0x2105b4",
+          "start": "0x2101c8"
+        }
+      ],
+      "candidate_evidence": {
+        "image_entry": 1
+      },
+      "paged_artifacts": 1,
+      "unexplored_padding_bytes": 0,
+      "unexplored_other_bytes": 1004,
+      "reopen_wall_s": 0.0024817530065774918,
+      "reopen_lookup_s": 0.0009023590246215463,
+      "reopen_verified_artifacts": 1,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched"
+    },
+    {
+      "engine": "rea",
+      "round": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-bare-trials/aarch64-rea-1/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf",
+        "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+        "/tmp/zword-stripped-bare-trials/aarch64-rea-1/export.json"
+      ],
+      "wall_s": 13.85,
+      "user_s": 10.91,
+      "system_s": 1.33,
+      "peak_rss_kib": 674780,
+      "retained_bytes": 280,
+      "native_bytes": 0,
+      "normalized_bytes": 280,
+      "normalized_sha256": "7337a51a7b15acd8152661f81755cb7a85885fd38e327e93919c9852c51add1a",
+      "discovered": [
+        "0x2101c4"
+      ],
+      "missed": [
+        "0x2101c8",
+        "0x2101d0",
+        "0x2101d8",
+        "0x2101e0",
+        "0x2101e8",
+        "0x2101f0",
+        "0x2101f8",
+        "0x210200",
+        "0x210208",
+        "0x210210",
+        "0x210218",
+        "0x210220",
+        "0x210228",
+        "0x210230",
+        "0x210238",
+        "0x210240",
+        "0x210248",
+        "0x210250",
+        "0x210258",
+        "0x210260",
+        "0x210268",
+        "0x210270",
+        "0x210278",
+        "0x210280",
+        "0x210288",
+        "0x210294",
+        "0x2102a0",
+        "0x2102ac",
+        "0x2102b8",
+        "0x2102c4",
+        "0x2102d0",
+        "0x2102dc",
+        "0x2102e8",
+        "0x2102f4",
+        "0x210300",
+        "0x21030c",
+        "0x210314",
+        "0x210320",
+        "0x21032c",
+        "0x210338",
+        "0x210344",
+        "0x210350",
+        "0x21035c",
+        "0x210368",
+        "0x210374",
+        "0x210380",
+        "0x21038c",
+        "0x210398",
+        "0x2103a4",
+        "0x2103ac",
+        "0x2103b4",
+        "0x2103bc",
+        "0x2103c4",
+        "0x2103cc",
+        "0x2103d4",
+        "0x2103dc",
+        "0x2103e4",
+        "0x2103ec",
+        "0x2103f4",
+        "0x2103fc",
+        "0x210404",
+        "0x210410",
+        "0x21041c",
+        "0x210428",
+        "0x210434",
+        "0x210440",
+        "0x21044c",
+        "0x210458",
+        "0x210464",
+        "0x210470",
+        "0x21047c",
+        "0x210488",
+        "0x210494",
+        "0x2104a0",
+        "0x2104ac",
+        "0x2104b8",
+        "0x2104c4",
+        "0x2104d0",
+        "0x2104dc",
+        "0x2104e8",
+        "0x2104f4",
+        "0x210500",
+        "0x21050c",
+        "0x210518",
+        "0x210524",
+        "0x210530",
+        "0x21053c",
+        "0x210548",
+        "0x210554",
+        "0x210560",
+        "0x21056c",
+        "0x210578",
+        "0x210584",
+        "0x210590",
+        "0x21059c",
+        "0x2105a8"
+      ],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "add": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "load": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "store": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        }
+      },
+      "status": {
+        "rendered": 1
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "bench_constant_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        }
+      ],
+      "discover_s": 13.363553508,
+      "export_s": 13.414817413000002,
+      "scratch_bytes": 11947133
+    },
+    {
+      "engine": "rea",
+      "round": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-bare-trials/aarch64-rea-2/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf",
+        "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+        "/tmp/zword-stripped-bare-trials/aarch64-rea-2/export.json"
+      ],
+      "wall_s": 12.63,
+      "user_s": 11.18,
+      "system_s": 0.98,
+      "peak_rss_kib": 686528,
+      "retained_bytes": 280,
+      "native_bytes": 0,
+      "normalized_bytes": 280,
+      "normalized_sha256": "7337a51a7b15acd8152661f81755cb7a85885fd38e327e93919c9852c51add1a",
+      "discovered": [
+        "0x2101c4"
+      ],
+      "missed": [
+        "0x2101c8",
+        "0x2101d0",
+        "0x2101d8",
+        "0x2101e0",
+        "0x2101e8",
+        "0x2101f0",
+        "0x2101f8",
+        "0x210200",
+        "0x210208",
+        "0x210210",
+        "0x210218",
+        "0x210220",
+        "0x210228",
+        "0x210230",
+        "0x210238",
+        "0x210240",
+        "0x210248",
+        "0x210250",
+        "0x210258",
+        "0x210260",
+        "0x210268",
+        "0x210270",
+        "0x210278",
+        "0x210280",
+        "0x210288",
+        "0x210294",
+        "0x2102a0",
+        "0x2102ac",
+        "0x2102b8",
+        "0x2102c4",
+        "0x2102d0",
+        "0x2102dc",
+        "0x2102e8",
+        "0x2102f4",
+        "0x210300",
+        "0x21030c",
+        "0x210314",
+        "0x210320",
+        "0x21032c",
+        "0x210338",
+        "0x210344",
+        "0x210350",
+        "0x21035c",
+        "0x210368",
+        "0x210374",
+        "0x210380",
+        "0x21038c",
+        "0x210398",
+        "0x2103a4",
+        "0x2103ac",
+        "0x2103b4",
+        "0x2103bc",
+        "0x2103c4",
+        "0x2103cc",
+        "0x2103d4",
+        "0x2103dc",
+        "0x2103e4",
+        "0x2103ec",
+        "0x2103f4",
+        "0x2103fc",
+        "0x210404",
+        "0x210410",
+        "0x21041c",
+        "0x210428",
+        "0x210434",
+        "0x210440",
+        "0x21044c",
+        "0x210458",
+        "0x210464",
+        "0x210470",
+        "0x21047c",
+        "0x210488",
+        "0x210494",
+        "0x2104a0",
+        "0x2104ac",
+        "0x2104b8",
+        "0x2104c4",
+        "0x2104d0",
+        "0x2104dc",
+        "0x2104e8",
+        "0x2104f4",
+        "0x210500",
+        "0x21050c",
+        "0x210518",
+        "0x210524",
+        "0x210530",
+        "0x21053c",
+        "0x210548",
+        "0x210554",
+        "0x210560",
+        "0x21056c",
+        "0x210578",
+        "0x210584",
+        "0x210590",
+        "0x21059c",
+        "0x2105a8"
+      ],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "add": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "load": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "store": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        }
+      },
+      "status": {
+        "rendered": 1
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "bench_constant_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        }
+      ],
+      "discover_s": 12.182466811,
+      "export_s": 12.274831589,
+      "scratch_bytes": 11947133
+    },
+    {
+      "engine": "zword",
+      "round": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-2/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-2/export.json",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-2/store"
+      ],
+      "wall_s": 0.14,
+      "user_s": 0.04,
+      "system_s": 0.01,
+      "peak_rss_kib": 19488,
+      "retained_bytes": 6262,
+      "native_bytes": 6056,
+      "normalized_bytes": 206,
+      "normalized_sha256": "646acf729bda5f2911c392c31218c0027435fd1fb10f3722c477db9ee345bd5a",
+      "discovered": [
+        "0x2101c4"
+      ],
+      "missed": [
+        "0x2101c8",
+        "0x2101d0",
+        "0x2101d8",
+        "0x2101e0",
+        "0x2101e8",
+        "0x2101f0",
+        "0x2101f8",
+        "0x210200",
+        "0x210208",
+        "0x210210",
+        "0x210218",
+        "0x210220",
+        "0x210228",
+        "0x210230",
+        "0x210238",
+        "0x210240",
+        "0x210248",
+        "0x210250",
+        "0x210258",
+        "0x210260",
+        "0x210268",
+        "0x210270",
+        "0x210278",
+        "0x210280",
+        "0x210288",
+        "0x210294",
+        "0x2102a0",
+        "0x2102ac",
+        "0x2102b8",
+        "0x2102c4",
+        "0x2102d0",
+        "0x2102dc",
+        "0x2102e8",
+        "0x2102f4",
+        "0x210300",
+        "0x21030c",
+        "0x210314",
+        "0x210320",
+        "0x21032c",
+        "0x210338",
+        "0x210344",
+        "0x210350",
+        "0x21035c",
+        "0x210368",
+        "0x210374",
+        "0x210380",
+        "0x21038c",
+        "0x210398",
+        "0x2103a4",
+        "0x2103ac",
+        "0x2103b4",
+        "0x2103bc",
+        "0x2103c4",
+        "0x2103cc",
+        "0x2103d4",
+        "0x2103dc",
+        "0x2103e4",
+        "0x2103ec",
+        "0x2103f4",
+        "0x2103fc",
+        "0x210404",
+        "0x210410",
+        "0x21041c",
+        "0x210428",
+        "0x210434",
+        "0x210440",
+        "0x21044c",
+        "0x210458",
+        "0x210464",
+        "0x210470",
+        "0x21047c",
+        "0x210488",
+        "0x210494",
+        "0x2104a0",
+        "0x2104ac",
+        "0x2104b8",
+        "0x2104c4",
+        "0x2104d0",
+        "0x2104dc",
+        "0x2104e8",
+        "0x2104f4",
+        "0x210500",
+        "0x21050c",
+        "0x210518",
+        "0x210524",
+        "0x210530",
+        "0x21053c",
+        "0x210548",
+        "0x210554",
+        "0x210560",
+        "0x21056c",
+        "0x210578",
+        "0x210584",
+        "0x210590",
+        "0x21059c",
+        "0x2105a8"
+      ],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "add": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "load": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "store": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        }
+      },
+      "status": {
+        "complete": 1
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "bench_constant_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        }
+      ],
+      "discover_s": 0.019080658035818487,
+      "export_s": 0.06444424903020263,
+      "progress": {
+        "binary_id": "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+        "candidate_count": 1,
+        "complete": 1,
+        "decoded_bytes": 4,
+        "decoded_instructions": 1,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "partial",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 0,
+        "pending": 0,
+        "scanned_bytes": 1004,
+        "status": "partial",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 1004,
+        "unexplored_range_count": 1,
+        "unsupported": 0
+      },
+      "ranges": [
+        {
+          "end": "0x2105b4",
+          "start": "0x2101c8"
+        }
+      ],
+      "candidate_evidence": {
+        "image_entry": 1
+      },
+      "paged_artifacts": 1,
+      "unexplored_padding_bytes": 0,
+      "unexplored_other_bytes": 1004,
+      "reopen_wall_s": 0.0024998330045491457,
+      "reopen_lookup_s": 0.0008623979520052671,
+      "reopen_verified_artifacts": 1,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched"
+    },
+    {
+      "engine": "zword",
+      "round": 3,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-3/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/usr/bin/python3",
+        "/tmp/zword-stripped-bench/whole.py",
+        "zword",
+        "/tmp/zword-stripped-bench/zword-mcp",
+        "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-3/export.json",
+        "/tmp/zword-stripped-bare-trials/aarch64-zword-3/store"
+      ],
+      "wall_s": 0.1,
+      "user_s": 0.03,
+      "system_s": 0.02,
+      "peak_rss_kib": 19484,
+      "retained_bytes": 6262,
+      "native_bytes": 6056,
+      "normalized_bytes": 206,
+      "normalized_sha256": "646acf729bda5f2911c392c31218c0027435fd1fb10f3722c477db9ee345bd5a",
+      "discovered": [
+        "0x2101c4"
+      ],
+      "missed": [
+        "0x2101c8",
+        "0x2101d0",
+        "0x2101d8",
+        "0x2101e0",
+        "0x2101e8",
+        "0x2101f0",
+        "0x2101f8",
+        "0x210200",
+        "0x210208",
+        "0x210210",
+        "0x210218",
+        "0x210220",
+        "0x210228",
+        "0x210230",
+        "0x210238",
+        "0x210240",
+        "0x210248",
+        "0x210250",
+        "0x210258",
+        "0x210260",
+        "0x210268",
+        "0x210270",
+        "0x210278",
+        "0x210280",
+        "0x210288",
+        "0x210294",
+        "0x2102a0",
+        "0x2102ac",
+        "0x2102b8",
+        "0x2102c4",
+        "0x2102d0",
+        "0x2102dc",
+        "0x2102e8",
+        "0x2102f4",
+        "0x210300",
+        "0x21030c",
+        "0x210314",
+        "0x210320",
+        "0x21032c",
+        "0x210338",
+        "0x210344",
+        "0x210350",
+        "0x21035c",
+        "0x210368",
+        "0x210374",
+        "0x210380",
+        "0x21038c",
+        "0x210398",
+        "0x2103a4",
+        "0x2103ac",
+        "0x2103b4",
+        "0x2103bc",
+        "0x2103c4",
+        "0x2103cc",
+        "0x2103d4",
+        "0x2103dc",
+        "0x2103e4",
+        "0x2103ec",
+        "0x2103f4",
+        "0x2103fc",
+        "0x210404",
+        "0x210410",
+        "0x21041c",
+        "0x210428",
+        "0x210434",
+        "0x210440",
+        "0x21044c",
+        "0x210458",
+        "0x210464",
+        "0x210470",
+        "0x21047c",
+        "0x210488",
+        "0x210494",
+        "0x2104a0",
+        "0x2104ac",
+        "0x2104b8",
+        "0x2104c4",
+        "0x2104d0",
+        "0x2104dc",
+        "0x2104e8",
+        "0x2104f4",
+        "0x210500",
+        "0x21050c",
+        "0x210518",
+        "0x210524",
+        "0x210530",
+        "0x21053c",
+        "0x210548",
+        "0x210554",
+        "0x210560",
+        "0x21056c",
+        "0x210578",
+        "0x210584",
+        "0x210590",
+        "0x21059c",
+        "0x2105a8"
+      ],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "add": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "load": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "store": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        }
+      },
+      "status": {
+        "complete": 1
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "bench_constant_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        }
+      ],
+      "discover_s": 0.0182501960080117,
+      "export_s": 0.059181169024668634,
+      "progress": {
+        "binary_id": "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+        "candidate_count": 1,
+        "complete": 1,
+        "decoded_bytes": 4,
+        "decoded_instructions": 1,
+        "discovery_limits": {
+          "max_candidates": 4096,
+          "max_instructions": 100000,
+          "max_scan_bytes": 8388608
+        },
+        "discovery_status": "partial",
+        "discovery_warnings": [],
+        "failed": 0,
+        "function_limits": {
+          "max_blocks": 2048,
+          "max_instructions": 8192
+        },
+        "partial": 0,
+        "pending": 0,
+        "scanned_bytes": 1004,
+        "status": "partial",
+        "sweep_id": "73807ba16eadb388efc9317b8996eab5a904c3669a62a58e4c9e995fa95d30c1",
+        "unexplored_bytes": 1004,
+        "unexplored_range_count": 1,
+        "unsupported": 0
+      },
+      "ranges": [
+        {
+          "end": "0x2105b4",
+          "start": "0x2101c8"
+        }
+      ],
+      "candidate_evidence": {
+        "image_entry": 1
+      },
+      "paged_artifacts": 1,
+      "unexplored_padding_bytes": 0,
+      "unexplored_other_bytes": 1004,
+      "reopen_wall_s": 0.0023681449820287526,
+      "reopen_lookup_s": 0.0007263750303536654,
+      "reopen_verified_artifacts": 1,
+      "reopen_check": "fresh process, saved sweep and pinned pseudocode only; status, addresses and text matched"
+    },
+    {
+      "engine": "rea",
+      "round": 3,
+      "argv": [
+        "/usr/bin/time",
+        "-o",
+        "/tmp/zword-stripped-bare-trials/aarch64-rea-3/resources.txt",
+        "-f",
+        "%e %U %S %M",
+        "taskset",
+        "-c",
+        "0",
+        "/opt/node-v24.15.0-linux-x64/bin/node",
+        "/tmp/zword-stripped-bench/rea-whole.mjs",
+        "/tmp/zword-stripped-bare-trials/input/corpus-aarch64-stripped.elf",
+        "10ffa2a00868355cc7bb4cc116d849b509760cf8c89d76b1397ade7228fe4605",
+        "/tmp/zword-stripped-bare-trials/aarch64-rea-3/export.json"
+      ],
+      "wall_s": 13.68,
+      "user_s": 12.28,
+      "system_s": 0.96,
+      "peak_rss_kib": 673060,
+      "retained_bytes": 280,
+      "native_bytes": 0,
+      "normalized_bytes": 280,
+      "normalized_sha256": "7337a51a7b15acd8152661f81755cb7a85885fd38e327e93919c9852c51add1a",
+      "discovered": [
+        "0x2101c4"
+      ],
+      "missed": [
+        "0x2101c8",
+        "0x2101d0",
+        "0x2101d8",
+        "0x2101e0",
+        "0x2101e8",
+        "0x2101f0",
+        "0x2101f8",
+        "0x210200",
+        "0x210208",
+        "0x210210",
+        "0x210218",
+        "0x210220",
+        "0x210228",
+        "0x210230",
+        "0x210238",
+        "0x210240",
+        "0x210248",
+        "0x210250",
+        "0x210258",
+        "0x210260",
+        "0x210268",
+        "0x210270",
+        "0x210278",
+        "0x210280",
+        "0x210288",
+        "0x210294",
+        "0x2102a0",
+        "0x2102ac",
+        "0x2102b8",
+        "0x2102c4",
+        "0x2102d0",
+        "0x2102dc",
+        "0x2102e8",
+        "0x2102f4",
+        "0x210300",
+        "0x21030c",
+        "0x210314",
+        "0x210320",
+        "0x21032c",
+        "0x210338",
+        "0x210344",
+        "0x210350",
+        "0x21035c",
+        "0x210368",
+        "0x210374",
+        "0x210380",
+        "0x21038c",
+        "0x210398",
+        "0x2103a4",
+        "0x2103ac",
+        "0x2103b4",
+        "0x2103bc",
+        "0x2103c4",
+        "0x2103cc",
+        "0x2103d4",
+        "0x2103dc",
+        "0x2103e4",
+        "0x2103ec",
+        "0x2103f4",
+        "0x2103fc",
+        "0x210404",
+        "0x210410",
+        "0x21041c",
+        "0x210428",
+        "0x210434",
+        "0x210440",
+        "0x21044c",
+        "0x210458",
+        "0x210464",
+        "0x210470",
+        "0x21047c",
+        "0x210488",
+        "0x210494",
+        "0x2104a0",
+        "0x2104ac",
+        "0x2104b8",
+        "0x2104c4",
+        "0x2104d0",
+        "0x2104dc",
+        "0x2104e8",
+        "0x2104f4",
+        "0x210500",
+        "0x21050c",
+        "0x210518",
+        "0x210524",
+        "0x210530",
+        "0x21053c",
+        "0x210548",
+        "0x210554",
+        "0x210560",
+        "0x21056c",
+        "0x210578",
+        "0x210584",
+        "0x210590",
+        "0x21059c",
+        "0x2105a8"
+      ],
+      "extra": [],
+      "counts": {
+        "loop": {
+          "expected": 1,
+          "exact": 1,
+          "effect": 1,
+          "both": 1
+        },
+        "constant": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "add": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "xor": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "multiply": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "shift": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "choose": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "load": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        },
+        "store": {
+          "expected": 12,
+          "exact": 0,
+          "effect": 0,
+          "both": 0
+        }
+      },
+      "status": {
+        "rendered": 1
+      },
+      "boundary_or_effect_misses": [
+        {
+          "name": "bench_constant_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_constant_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_add_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_xor_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_multiply_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_shift_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_choose_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_load_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_01",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_02",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_03",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_04",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_05",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_06",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_07",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_08",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_09",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_10",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_11",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        },
+        {
+          "name": "bench_store_12",
+          "status": "not_discovered",
+          "exact": false,
+          "effect": false
+        }
+      ],
+      "discover_s": 13.253219823,
+      "export_s": 13.307346208999999,
+      "scratch_bytes": 11947133
+    }
+  ],
+  "samples": {
+    "zword": [
+      {
+        "address": "0x2101c4",
+        "status": "complete",
+        "addresses": [
+          "0x2101c4"
+        ],
+        "pseudocode": "function sub_2101c4() {\n    goto L_2101c4;\nL_2101c4:\n    goto L_2101c4;\n}"
+      }
+    ],
+    "rea": [
+      {
+        "address": "0x2101c4",
+        "status": "rendered",
+        "body_bytes": 4,
+        "addresses": [
+          "0x2101c4"
+        ],
+        "pseudocode": "\nvoid entry(void)\n\n{\n  do {\n                    /* WARNING: Do nothing block with infinite loop */\n  } while( true );\n}\n\n"
+      }
+    ]
+  }
+}

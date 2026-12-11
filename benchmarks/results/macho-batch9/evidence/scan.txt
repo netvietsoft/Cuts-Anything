@@ -1,0 +1,99 @@
+build 771b018 exit 0 in 94s
+   771b018 macho-arm64-gofmt cand 3254 complete 3142 partial 112 inline None rss 32004
+   771b018 elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30172
+   771b018 macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50224
+build b9078ba exit 0 in 81s
+   b9078ba macho-arm64-gofmt cand 3254 complete 3142 partial 112 inline None rss 32464
+   b9078ba elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30620
+   b9078ba macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50432
+build 6fe5fbb exit 0 in 78s
+   6fe5fbb macho-arm64-gofmt cand 3254 complete 3142 partial 112 inline None rss 32332
+   6fe5fbb elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30488
+   6fe5fbb macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50256
+build 67c33bb exit 0 in 73s
+   67c33bb elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30728
+   67c33bb macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32812
+   67c33bb macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50520
+build 19ef700 exit 101 in 18s
+build 91c5dea exit 0 in 75s
+   91c5dea macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32524
+   91c5dea elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 31176
+   91c5dea macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 51716
+build 2cce8d7 exit 0 in 84s
+   2cce8d7 macho-arm64-gofmt cand 3254 complete 3042 partial 212 inline None rss 33240
+   2cce8d7 elf-a64-gofmt cand 3181 complete 2929 partial 252 inline None rss 31284
+   2cce8d7 macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 51980
+build 681fafb exit 0 in 92s
+   681fafb elf-a64-gofmt cand 3181 complete 2929 partial 252 inline None rss 31524
+   681fafb macho-arm64-gofmt cand 3254 complete 3042 partial 212 inline None rss 33084
+   681fafb macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 52564
+build 237896b exit 0 in 88s
+   237896b macho-arm64-gofmt cand 3254 complete 3042 partial 212 inline None rss 33460
+   237896b elf-a64-gofmt cand 3181 complete 2929 partial 252 inline None rss 31868
+   237896b macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 52608
+build 9e5c200 exit 0 in 80s
+   9e5c200 macho-arm64-gofmt cand 3254 complete 3042 partial 212 inline None rss 32880
+   9e5c200 elf-a64-gofmt cand 3181 complete 2929 partial 252 inline None rss 31452
+   9e5c200 macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 52232
+build 0785c52 exit 0 in 83s
+   0785c52 macho-arm64-gofmt cand 3254 complete 3044 partial 210 inline None rss 33920
+   0785c52 elf-a64-gofmt cand 3181 complete 2932 partial 249 inline None rss 31956
+   0785c52 macho-arm64-BootabilityBrain cand 13957 complete 13415 partial 542 inline None rss 52880
+build c739691 exit 0 in 115s
+   c739691 macho-arm64-gofmt cand 3254 complete 3044 partial 210 inline None rss 33404
+   c739691 elf-a64-gofmt cand 3181 complete 2932 partial 249 inline None rss 31864
+   c739691 macho-arm64-BootabilityBrain cand 13905 complete 13371 partial 534 inline 52 rss 52984
+build 0617770 exit 0 in 102s
+   0617770 macho-arm64-gofmt cand 3254 complete 3044 partial 210 inline None rss 34232
+   0617770 elf-a64-gofmt cand 3181 complete 2932 partial 249 inline None rss 32012
+   0617770 macho-arm64-BootabilityBrain cand 13905 complete 13371 partial 534 inline 52 rss 53332
+build 5328da3 exit 0 in 98s
+   5328da3 elf-a64-gofmt cand 3181 complete 2929 partial 252 inline None rss 31384
+   5328da3 macho-arm64-gofmt cand 3254 complete 3042 partial 212 inline None rss 33672
+   5328da3 macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 52508
+build 2075dcd exit 0 in 88s
+   2075dcd macho-arm64-gofmt cand 3254 complete 3044 partial 210 inline None rss 33548
+   2075dcd elf-a64-gofmt cand 3181 complete 2932 partial 249 inline None rss 32092
+   2075dcd macho-arm64-BootabilityBrain cand 13957 complete 13415 partial 542 inline None rss 52736
+build 0aa12a8 exit 0 in 87s
+   0aa12a8 elf-a64-gofmt cand 3181 complete 2934 partial 247 inline None rss 36956
+   0aa12a8 macho-arm64-gofmt cand 3254 complete 3046 partial 208 inline None rss 41160
+   0aa12a8 macho-arm64-BootabilityBrain cand 13905 complete 13372 partial 533 inline 52 rss 61468
+build af356c1 exit 0 in 96s
+   af356c1 macho-arm64-gofmt cand 3254 complete 3048 partial 206 inline None rss 40196
+   af356c1 elf-a64-gofmt cand 3181 complete 2936 partial 245 inline None rss 37536
+   af356c1 macho-arm64-BootabilityBrain cand 13905 complete 13372 partial 533 inline 52 rss 61420
+build 1c718fe exit 0 in 73s
+   1c718fe macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32180
+   1c718fe elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30720
+   1c718fe macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 51000
+build 34e0cee exit 0 in 68s
+   34e0cee macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32544
+   34e0cee elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30752
+   34e0cee macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 51252
+build 73cddf6 exit 0 in 73s
+   73cddf6 elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30716
+   73cddf6 macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32664
+   73cddf6 macho-arm64-BootabilityBrain cand 13957 complete 13410 partial 547 inline None rss 51076
+build 08bbc51 exit 0 in 77s
+   08bbc51 elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 31220
+   08bbc51 macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32644
+   08bbc51 macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50432
+build 8615dc7 exit 0 in 89s
+   8615dc7 elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30728
+   8615dc7 macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 32284
+   8615dc7 macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50524
+0785c52: BB functions 13957, common with Borer 13351, gate sample = old (int7) sample; elf gofmt 0x18890 partial aese=False; macho gofmt 0x1000025f0 complete dit=True
+c739691: BB functions 13905, common with Borer 13305, gate sample = new (e2ba425) sample; elf gofmt 0x18890 partial aese=False; macho gofmt 0x1000025f0 complete dit=True
+5328da3: BB functions 13957, common with Borer 13351, gate sample = old (int7) sample; elf gofmt 0x18890 partial aese=False; macho gofmt 0x1000025f0 partial dit=False
+2075dcd: BB functions 13957, common with Borer 13351, gate sample = old (int7) sample; elf gofmt 0x18890 partial aese=False; macho gofmt 0x1000025f0 complete dit=True
+0aa12a8: BB functions 13905, common with Borer 13305, gate sample = new (e2ba425) sample; elf gofmt 0x18890 partial aese=False; macho gofmt 0x1000025f0 complete dit=True
+af356c1: BB functions 13905, common with Borer 13305, gate sample = new (e2ba425) sample; elf gofmt 0x18890 partial aese=True; macho gofmt 0x1000025f0 complete dit=True
+build 5ce4e83 exit 0 in 82s
+   5ce4e83 elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30932
+   5ce4e83 macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 31884
+   5ce4e83 macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50404
+build 87fe917 exit 0 in 79s
+   87fe917 macho-arm64-gofmt cand 3254 complete 3160 partial 94 inline None rss 31964
+   87fe917 elf-a64-gofmt cand 3181 complete 3052 partial 129 inline None rss 30708
+   87fe917 macho-arm64-BootabilityBrain cand 13957 complete 13709 partial 248 inline None rss 50632
