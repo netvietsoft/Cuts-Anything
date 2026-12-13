@@ -691,6 +691,18 @@ pub(crate) enum DalvikValueKind {
     Object,
 }
 
+/// Decoded `@kotlin.Metadata` annotation extracted from a DEX `class_def_item`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DexKotlinMetadata {
+    pub kind: i32,
+    pub mv: Vec<i32>,
+    pub d1: Vec<String>,
+    pub d2: Vec<String>,
+    pub xs: Option<String>,
+    pub pn: Option<String>,
+    pub xi: i32,
+}
+
 impl<'a> DalvikReferences<'a> {
     pub(crate) fn data_bounds(&self) -> std::ops::Range<usize> {
         let header = &self.0.header;
@@ -842,6 +854,533 @@ impl<'a> DalvikReferences<'a> {
     pub(crate) fn method_id(&self, index: u32) -> Result<DexMethodId, &'static str> {
         self.0.method(index).map_err(|(_, issue)| issue.message)
     }
+
+    pub(crate) fn class_count(&self) -> usize {
+        self.0.header.class_defs.count
+    }
+
+    pub(crate) fn class_def(&self, index: usize) -> Result<DexClass, &'static str> {
+        self.0.class(index).map_err(|(_, issue)| issue.message)
+    }
+
+    pub(crate) fn class_interfaces(&self, cls: &DexClass) -> Vec<String> {
+        let mut out = Vec::new();
+        let Ok(count) = self.0.type_list_count(cls.interfaces_offset) else {
+            return out;
+        };
+        for i in 0..count.min(256) {
+            let entry = cls.interfaces_offset + 4 + i * 2;
+            if entry + 2 > self.0.data_end {
+                break;
+            }
+            let tidx = u32::from(read_u16(self.0.bytes, entry));
+            if let Ok(name) = self.type_descriptor(tidx, entry) {
+                out.push(name.value);
+            }
+        }
+        out
+    }
+
+    pub(crate) fn full_parameter_descriptors(&self, parameters_offset: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        let Ok(count) = self.0.type_list_count(parameters_offset) else {
+            return out;
+        };
+        for i in 0..count.min(256) {
+            let entry = parameters_offset + 4 + i * 2;
+            if entry + 2 > self.0.data_end {
+                break;
+            }
+            let tidx = u32::from(read_u16(self.0.bytes, entry));
+            if let Ok(name) = self.type_descriptor(tidx, entry) {
+                out.push(name.value);
+            }
+        }
+        out
+    }
+
+    pub(crate) fn class_fields(&self, cls: &DexClass) -> Vec<DalvikFieldDef> {
+        let mut out = Vec::new();
+        if cls.class_data_offset == 0
+            || self.0.data(cls.class_data_offset, 1, 1).is_err()
+        {
+            return out;
+        }
+        let mut cursor = Cursor {
+            bytes: &self.0.bytes[..self.0.data_end],
+            at: cls.class_data_offset,
+        };
+        let Ok(static_count) = cursor.uleb().map(|v| v as usize) else {
+            return out;
+        };
+        let Ok(instance_count) = cursor.uleb().map(|v| v as usize) else {
+            return out;
+        };
+        if cursor.uleb().is_err() || cursor.uleb().is_err() {
+            return out;
+        }
+        if static_count.saturating_add(instance_count) > MAX_CLASS_MEMBERS {
+            return out;
+        }
+
+        let mut prev = 0u32;
+        for ordinal in 0..static_count {
+            let at = cursor.at;
+            let Ok(delta) = cursor.uleb() else {
+                return out;
+            };
+            let Ok(field_index) = delta_index(prev, delta, ordinal == 0, at).map_err(|(_, i)| i.message) else {
+                return out;
+            };
+            prev = field_index;
+            let Ok(access_flags) = cursor.uleb() else {
+                return out;
+            };
+            if let Ok(fref) = self.field(field_index, at) {
+                out.push(DalvikFieldDef {
+                    field_index,
+                    name: fref.name.value,
+                    descriptor: fref.descriptor.value,
+                    access_flags,
+                    is_static: true,
+                    initial_value: None,
+                });
+            }
+        }
+
+        let mut prev = 0u32;
+        for ordinal in 0..instance_count {
+            let at = cursor.at;
+            let Ok(delta) = cursor.uleb() else {
+                return out;
+            };
+            let Ok(field_index) = delta_index(prev, delta, ordinal == 0, at).map_err(|(_, i)| i.message) else {
+                return out;
+            };
+            prev = field_index;
+            let Ok(access_flags) = cursor.uleb() else {
+                return out;
+            };
+            if let Ok(fref) = self.field(field_index, at) {
+                out.push(DalvikFieldDef {
+                    field_index,
+                    name: fref.name.value,
+                    descriptor: fref.descriptor.value,
+                    access_flags,
+                    is_static: false,
+                    initial_value: None,
+                });
+            }
+        }
+
+        if cls.static_values_offset != 0
+            && self.0.data(cls.static_values_offset, 1, 1).is_ok()
+        {
+            let mut vc = Cursor {
+                bytes: &self.0.bytes[..self.0.data_end],
+                at: cls.static_values_offset,
+            };
+            if let Ok(arr_len) = vc.uleb().map(|v| v as usize) {
+                for slot in out.iter_mut().filter(|f| f.is_static).take(arr_len) {
+                    let Some(val) = self.read_encoded_value(&mut vc) else {
+                        break;
+                    };
+                    slot.initial_value = Some(val);
+                }
+            }
+        }
+
+        out
+    }
+
+    fn read_encoded_value(&self, cursor: &mut Cursor<'_>) -> Option<DalvikEncodedConst> {
+        let hdr = cursor.byte().ok()?;
+        let vtype = hdr & 0x1f;
+        let varg = usize::from(hdr >> 5);
+        let at = cursor.at;
+        let read_signed_le = |c: &mut Cursor<'_>, len: usize| -> Option<i64> {
+            if len == 0 || len > 8 {
+                return None;
+            }
+            let mut buf = [0u8; 8];
+            for item in buf.iter_mut().take(len) {
+                *item = c.byte().ok()?;
+            }
+            let sign = if buf[len - 1] & 0x80 != 0 { 0xff } else { 0x00 };
+            for item in buf.iter_mut().skip(len) {
+                *item = sign;
+            }
+            Some(i64::from_le_bytes(buf))
+        };
+        let read_unsigned_le = |c: &mut Cursor<'_>, len: usize| -> Option<u64> {
+            if len == 0 || len > 8 {
+                return None;
+            }
+            let mut buf = [0u8; 8];
+            for item in buf.iter_mut().take(len) {
+                *item = c.byte().ok()?;
+            }
+            Some(u64::from_le_bytes(buf))
+        };
+        let read_right_zero_4 = |c: &mut Cursor<'_>, len: usize| -> Option<u32> {
+            if len == 0 || len > 4 {
+                return None;
+            }
+            let mut buf = [0u8; 4];
+            for item in buf.iter_mut().skip(4 - len) {
+                *item = c.byte().ok()?;
+            }
+            Some(u32::from_le_bytes(buf))
+        };
+        let read_right_zero_8 = |c: &mut Cursor<'_>, len: usize| -> Option<u64> {
+            if len == 0 || len > 8 {
+                return None;
+            }
+            let mut buf = [0u8; 8];
+            for item in buf.iter_mut().skip(8 - len) {
+                *item = c.byte().ok()?;
+            }
+            Some(u64::from_le_bytes(buf))
+        };
+        match vtype {
+            0x00 => Some(DalvikEncodedConst::Byte(read_signed_le(cursor, 1)? as i8)),
+            0x02 => Some(DalvikEncodedConst::Short(read_signed_le(cursor, varg + 1)? as i16)),
+            0x03 => Some(DalvikEncodedConst::Char(read_unsigned_le(cursor, varg + 1)? as u16)),
+            0x04 => Some(DalvikEncodedConst::Int(read_signed_le(cursor, varg + 1)? as i32)),
+            0x06 => Some(DalvikEncodedConst::Long(read_signed_le(cursor, varg + 1)?)),
+            0x10 => Some(DalvikEncodedConst::Float(read_right_zero_4(cursor, varg + 1)?)),
+            0x11 => Some(DalvikEncodedConst::Double(read_right_zero_8(cursor, varg + 1)?)),
+            0x17 => {
+                let idx = u32::try_from(read_unsigned_le(cursor, varg + 1)?).ok()?;
+                let s = self.string(idx, at).ok()?;
+                Some(DalvikEncodedConst::String(s.value))
+            }
+            0x18 => {
+                let idx = u32::try_from(read_unsigned_le(cursor, varg + 1)?).ok()?;
+                let t = self.type_descriptor(idx, at).ok()?;
+                Some(DalvikEncodedConst::Type(t.value))
+            }
+            0x1e => Some(DalvikEncodedConst::Null),
+            0x1f => Some(DalvikEncodedConst::Bool(varg != 0)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn class_and_method_signatures(
+        &self,
+        cls: &DexClass,
+    ) -> (Option<String>, std::collections::BTreeMap<u32, String>) {
+        let mut method_sigs = std::collections::BTreeMap::new();
+        if cls.annotations_offset == 0
+            || self.0.data(cls.annotations_offset, 16, 4).is_err()
+        {
+            return (None, method_sigs);
+        }
+        let off = cls.annotations_offset;
+        let class_ann_off = read_u32(self.0.bytes, off) as usize;
+        let fields_size = read_u32(self.0.bytes, off + 4) as usize;
+        let methods_size = read_u32(self.0.bytes, off + 8) as usize;
+        let class_sig = self.extract_dalvik_signature(class_ann_off);
+        let Some(methods_off) = off
+            .checked_add(16)
+            .and_then(|o| o.checked_add(fields_size.checked_mul(8)?))
+        else {
+            return (class_sig, method_sigs);
+        };
+        for i in 0..methods_size.min(65_536) {
+            let Some(entry_off) = methods_off.checked_add(i * 8) else {
+                break;
+            };
+            if entry_off + 8 > self.0.data_end {
+                break;
+            }
+            let method_idx = read_u32(self.0.bytes, entry_off);
+            let ann_set_off = read_u32(self.0.bytes, entry_off + 4) as usize;
+            if let Some(sig) = self.extract_dalvik_signature(ann_set_off) {
+                method_sigs.insert(method_idx, sig);
+            }
+        }
+        (class_sig, method_sigs)
+    }
+
+    fn extract_dalvik_signature(&self, annotation_set_off: usize) -> Option<String> {
+        if annotation_set_off == 0 || self.0.data(annotation_set_off, 4, 4).is_err() {
+            return None;
+        }
+        let size = read_u32(self.0.bytes, annotation_set_off) as usize;
+        if annotation_set_off + 4 + size.saturating_mul(4) > self.0.data_end {
+            return None;
+        }
+        for i in 0..size.min(64) {
+            let ann_item_off = read_u32(self.0.bytes, annotation_set_off + 4 + i * 4) as usize;
+            if ann_item_off == 0 || self.0.data(ann_item_off, 3, 1).is_err() {
+                continue;
+            }
+            let mut c = Cursor {
+                bytes: &self.0.bytes[..self.0.data_end],
+                at: ann_item_off + 1, // skip visibility
+            };
+            let tidx_at = c.at;
+            let Ok(type_idx) = c.uleb() else {
+                continue;
+            };
+            let Ok(desc) = self.type_descriptor(type_idx, tidx_at) else {
+                continue;
+            };
+            if desc.value != "Ldalvik/annotation/Signature;" {
+                continue;
+            }
+            let Ok(elem_count) = c.uleb() else {
+                continue;
+            };
+            if elem_count == 0 || c.uleb().is_err() {
+                continue;
+            }
+            let Ok(arr_hdr) = c.byte() else {
+                continue;
+            };
+            if (arr_hdr & 0x1f) != 0x1c {
+                continue;
+            }
+            let Ok(arr_len) = c.uleb() else {
+                continue;
+            };
+            let mut combined = String::new();
+            let mut ok = true;
+            for _ in 0..(arr_len as usize).min(256) {
+                let s_at = c.at;
+                if let Some(DalvikEncodedConst::String(piece)) = self.read_encoded_value(&mut c) {
+                    combined.push_str(&piece);
+                } else {
+                    let _ = s_at;
+                    ok = false;
+                    break;
+                }
+            }
+            if ok && !combined.is_empty() {
+                return Some(combined);
+            }
+        }
+        None
+    }
+
+    pub(crate) fn kotlin_class_metadata(&self, cls: &DexClass) -> Option<DexKotlinMetadata> {
+        if cls.annotations_offset == 0 || self.0.data(cls.annotations_offset, 16, 4).is_err() {
+            return None;
+        }
+        let class_ann_off = read_u32(self.0.bytes, cls.annotations_offset) as usize;
+        if class_ann_off == 0 || self.0.data(class_ann_off, 4, 4).is_err() {
+            return None;
+        }
+        let size = read_u32(self.0.bytes, class_ann_off) as usize;
+        if size == 0 || self.0.data(class_ann_off, 4 + size.min(64) * 4, 4).is_err() {
+            return None;
+        }
+        for i in 0..size.min(64) {
+            let ann_item_off = read_u32(self.0.bytes, class_ann_off + 4 + i * 4) as usize;
+            if ann_item_off == 0 || self.0.data(ann_item_off, 3, 1).is_err() {
+                continue;
+            }
+            let mut c = Cursor {
+                bytes: &self.0.bytes[..self.0.data_end],
+                at: ann_item_off + 1,
+            };
+            let tidx_at = c.at;
+            let Ok(type_idx) = c.uleb() else {
+                continue;
+            };
+            let Ok(desc) = self.type_descriptor(type_idx, tidx_at) else {
+                continue;
+            };
+            if desc.value != "Lkotlin/Metadata;" {
+                continue;
+            }
+            let Ok(elem_count) = c.uleb() else {
+                return None;
+            };
+            let mut meta = DexKotlinMetadata {
+                kind: 1,
+                mv: Vec::new(),
+                d1: Vec::new(),
+                d2: Vec::new(),
+                xs: None,
+                pn: None,
+                xi: 0,
+            };
+            for _ in 0..elem_count.min(16) {
+                let name_at = c.at;
+                let Ok(name_idx) = c.uleb() else {
+                    break;
+                };
+                let Ok(name) = self.string(name_idx, name_at) else {
+                    break;
+                };
+                let Some(hdr_idx) = self.0.bytes.get(c.at).copied() else {
+                    break;
+                };
+                if (hdr_idx & 0x1f) == 0x1c {
+                    let _ = c.byte();
+                    let Ok(arr_len) = c.uleb() else {
+                        break;
+                    };
+                    let capped = (arr_len as usize).min(4096);
+                    match name.value.as_str() {
+                        "mv" => {
+                            for _ in 0..capped {
+                                match self.read_encoded_value(&mut c) {
+                                    Some(DalvikEncodedConst::Int(v)) => meta.mv.push(v),
+                                    Some(_) => {}
+                                    None => return Some(meta),
+                                }
+                            }
+                        }
+                        "d1" => {
+                            for _ in 0..capped {
+                                match self.read_encoded_value(&mut c) {
+                                    Some(DalvikEncodedConst::String(s)) => meta.d1.push(s),
+                                    Some(_) => {}
+                                    None => return Some(meta),
+                                }
+                            }
+                        }
+                        "d2" => {
+                            for _ in 0..capped {
+                                match self.read_encoded_value(&mut c) {
+                                    Some(DalvikEncodedConst::String(s)) => meta.d2.push(s),
+                                    Some(_) => {}
+                                    None => return Some(meta),
+                                }
+                            }
+                        }
+                        _ => {
+                            for _ in 0..capped {
+                                if self.read_encoded_value(&mut c).is_none() {
+                                    return Some(meta);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    let Some(val) = self.read_encoded_value(&mut c) else {
+                        break;
+                    };
+                    match (name.value.as_str(), val) {
+                        ("k", DalvikEncodedConst::Int(v)) => meta.kind = v,
+                        ("xi", DalvikEncodedConst::Int(v)) => meta.xi = v,
+                        ("xs", DalvikEncodedConst::String(s)) => meta.xs = Some(s),
+                        ("pn", DalvikEncodedConst::String(s)) => meta.pn = Some(s),
+                        _ => {}
+                    }
+                }
+            }
+            return Some(meta);
+        }
+        None
+    }
+
+    pub(crate) fn debug_names(
+        &self,
+        item: &DexCodeItem,
+    ) -> (Vec<Option<String>>, std::collections::BTreeMap<u16, String>) {
+        let mut params = Vec::new();
+        let mut locals = std::collections::BTreeMap::new();
+        if item.debug_info_offset == 0
+            || self.0.data(item.debug_info_offset, 1, 1).is_err()
+        {
+            return (params, locals);
+        }
+        let mut c = Cursor {
+            bytes: &self.0.bytes[..self.0.data_end],
+            at: item.debug_info_offset,
+        };
+        if c.uleb().is_err() {
+            return (params, locals);
+        }
+        let Ok(param_cnt) = c.uleb().map(|v| (v as usize).min(256)) else {
+            return (params, locals);
+        };
+        for _ in 0..param_cnt {
+            let at = c.at;
+            let Ok(idx_opt) = c.uleb128p1() else {
+                return (params, locals);
+            };
+            let name = idx_opt
+                .and_then(|idx| self.string(idx, at).ok())
+                .map(|s| s.value)
+                .filter(|v| !v.is_empty());
+            params.push(name);
+        }
+        for _ in 0..4_096 {
+            let Ok(op) = c.byte() else {
+                break;
+            };
+            match op {
+                0x00 => break,
+                0x01 => {
+                    if c.uleb().is_err() {
+                        break;
+                    }
+                }
+                0x02 => {
+                    if c.sleb().is_err() {
+                        break;
+                    }
+                }
+                0x03 | 0x04 => {
+                    let Ok(reg) = c.uleb() else { break };
+                    let at = c.at;
+                    let Ok(name_idx) = c.uleb128p1() else { break };
+                    if c.uleb128p1().is_err() {
+                        break;
+                    }
+                    if op == 0x04 && c.uleb128p1().is_err() {
+                        break;
+                    }
+                    if let (Ok(reg16), Some(idx)) = (u16::try_from(reg), name_idx)
+                        && let Ok(name) = self.string(idx, at)
+                        && !name.value.is_empty()
+                    {
+                        locals.entry(reg16).or_insert(name.value);
+                    }
+                }
+                0x05 | 0x06 => {
+                    if c.uleb().is_err() {
+                        break;
+                    }
+                }
+                0x07 | 0x08 => {}
+                0x09 if c.uleb128p1().is_err() => break,
+                _ => {}
+            }
+        }
+        (params, locals)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum DalvikEncodedConst {
+    Bool(bool),
+    Byte(i8),
+    Short(i16),
+    Char(u16),
+    Int(i32),
+    Long(i64),
+    Float(u32),
+    Double(u64),
+    String(String),
+    Type(String),
+    Null,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Clone)]
+pub(crate) struct DalvikFieldDef {
+    pub field_index: u32,
+    pub name: String,
+    pub descriptor: String,
+    pub access_flags: u32,
+    pub is_static: bool,
+    pub initial_value: Option<DalvikEncodedConst>,
 }
 
 fn descriptor_shorty(descriptor: &DexName, allows_spaces: bool) -> Result<u8, &'static str> {
@@ -1509,6 +2048,30 @@ impl Cursor<'_> {
             value |= u32::from(byte & 0x7f) << shift;
             if byte & 0x80 == 0 {
                 return Ok(value);
+            }
+        }
+        unreachable!()
+    }
+
+    fn uleb128p1(&mut self) -> ReadResult<Option<u32>> {
+        Ok(self.uleb()?.checked_sub(1))
+    }
+
+    fn sleb(&mut self) -> ReadResult<i32> {
+        let start = self.at;
+        let mut value = 0i32;
+        for shift in [0, 7, 14, 21, 28] {
+            let byte = self.byte()?;
+            value |= i32::from(byte & 0x7f) << shift;
+            if byte & 0x80 == 0 {
+                let sign_bit = shift + 7;
+                if sign_bit < 32 && (byte & 0x40) != 0 {
+                    value |= !0i32 << sign_bit;
+                }
+                return Ok(value);
+            }
+            if shift == 28 {
+                return Err(failure(start, "DEX SLEB128 overflows 32 bits"));
             }
         }
         unreachable!()

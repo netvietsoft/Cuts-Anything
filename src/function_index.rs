@@ -1323,8 +1323,8 @@ fn thunk_slot(isa: InstructionSet, address: u64, bytes: &[u8]) -> Option<u64> {
         InstructionSet::Riscv(crate::riscv::Xlen::Rv64) => {
             crate::riscv::plt_entry_slot(address, bytes)
         }
-        InstructionSet::Arm32(_)
-        | InstructionSet::MipsI
+        InstructionSet::Arm32(_) => crate::analysis::arm32_plt_slot(address, bytes),
+        InstructionSet::MipsI
         | InstructionSet::R5900
         | InstructionSet::Cell(_)
         | InstructionSet::Riscv(_)

@@ -127,6 +127,7 @@ impl Scratch {
         let path = std::env::current_dir()?
             .join(std::env::temp_dir())
             .join(format!("cuts-bench-{}-{nonce}", std::process::id()));
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut directory = fs::DirBuilder::new();
         #[cfg(unix)]
         {

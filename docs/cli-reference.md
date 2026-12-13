@@ -66,8 +66,10 @@ cuts pyc-sweep-page <binary-id> <sweep-id> [--store DIR] [--offset N] [--limit N
 cuts pyc-dump <path-or-id> [--store DIR] [--module SUBSTR] [--scripts-only] [--code-index N] [--max-modules N] [--text]
 cuts lua-dump <path> [--proto N] [--xxtea-key KEY] [--xxtea-sign SIGN] [--inspect-only] [--json]
 cuts hermes-dump <path> [--function NAME_OR_ID] [--inspect-only] [--json]
-cuts il2cpp-inspect <metadata> [--binary FILE] [--offset N] [--limit N] [--json]
+cuts il2cpp-inspect <metadata> [--binary FILE] [--store DIR] [--offset N] [--limit N] [--json]
 cuts il2cpp-decompile --metadata <metadata> --method <method> <binary> [--apply-annotations] [--store DIR] [--json]
+cuts axml-dump <path> [--member MEMBER] [--inspect-only] [--json]
+cuts unityfs-inspect <path> [--member MEMBER] [--offset N] [--limit N] [--extract EXTRACT] [--output OUTPUT]
 cuts dart-inspect <path> [--decompile NAME_OR_ADDR] [--store DIR] [--json]
 cuts unreal-dump <path> [--export INDEX] [--extract ENTRY] [--output PATH] [--aes-key HEX] [--offset N] [--limit N] [--json]
 cuts upx-unpack <path> [--output FILE] [--inspect-only] [--json]
@@ -126,7 +128,7 @@ cuts decompile-at <binary-id> 0xADDRESS [--limit N] [--store DIR]
 
 Commands write JSON to stdout. `analyze` captures an immutable input and records a reachable disassembly graph for x86-64, AArch64, linked i386 ELF or PE, and linked little-endian ARM32 ELF in ARM or Thumb mode. `decompile-id` lifts a stored graph into IR and SSA and persists C-like pseudocode with byte and address provenance. Unsupported effects and uncertain function boundaries remain explicit. `sweep-prepare` discovers candidates and records unexplored executable ranges. Repeated `sweep-run` calls decompile bounded slices. Separate processes can claim different candidates concurrently and resume after restart. Stored graphs, pseudocode, and diagnostic pages use immutable artifact IDs.
 
-`inspect` recognizes IMG4/IM4P wrappers, PS5 SLB2 v3 outer tables, UDIF disk images, encrypted DMG signatures, HFS volumes, APFS containers, dyld shared caches, and Java class headers by content. `img4-inspect` reports wrapper metadata and the payload offset. `materialize-img4-payload` copies the original payload bytes with their encoding intact. `decode-img4-payload` expands supported plaintext `complzss` and LZFSE into a separate child, capped at 1 GiB by default. `materialize-dmg-volume` decodes one supported UDIF block map into a raw volume. APFS inspection verifies supported checkpoints and reports volume metadata. Use `hfs-catalog` and `materialize-hfs-file` to select an ordinary data fork without mounting the volume. Dyld inspection reports mappings, image paths, and subcache references for the supplied file.
+`inspect` recognizes IMG4/IM4P wrappers, PS5 SLB2 v3 outer tables, UDIF disk images, encrypted DMG signatures, HFS volumes, APFS containers, dyld shared caches, Java class headers, ByteDance Komprese containers (`komprese`, `\x7fKOM`), Android binary XML (`android_axml`) and compiled resource tables (`android_arsc`), Unity asset bundles (`unity_fs`, `UnityFS`), and PE ZIP overlays (`PK\x03\x04` appended to installers) by content; `materialize` extracts members from ZIP archives, PE ZIP overlays, and decoded Komprese streams into content-addressed child files. `img4-inspect` reports wrapper metadata and the payload offset. `materialize-img4-payload` copies the original payload bytes with their encoding intact. `decode-img4-payload` expands supported plaintext `complzss` and LZFSE into a separate child, capped at 1 GiB by default. `materialize-dmg-volume` decodes one supported UDIF block map into a raw volume. APFS inspection verifies supported checkpoints and reports volume metadata. Use `hfs-catalog` and `materialize-hfs-file` to select an ordinary data fork without mounting the volume. Dyld inspection reports mappings, image paths, and subcache references for the supplied file. Use `axml-dump` to decode `AndroidManifest.xml` (directly or inside an `.apk`/`.zip`), and `unityfs-inspect` to list or extract nodes from `UnityFS` asset bundles.
 
 Successful MCP ZIP, Mach-O slice, Image4, and UDIF materializations return an `origin_id`. Save this alongside the child binary ID. `read_child_origin` and `cuts child-origin` reopen its digest-verified source record after restart, including when the parent and child snapshots are offline. [Agent workflow](agent-workflow.md)
 
@@ -347,3 +349,89 @@ The native renderer structures verified branch diamonds and single-entry loops. 
 Saved native pseudocode lines can include inferred stack reads and writes relative to the entry stack pointer. Each record gives its width, displacement and SSA base definition. The existing memory state and source span remain available for verification.
 
 Build a pinned reference index from the published graphs of any sweep. A target query returns direct calls, direct branches, and inferred jump table edges with their instruction bytes and graph pins. Overlapping graph evidence is retained per function. Pending candidates, indirect sites with or without table evidence, partial graphs, and unexplored bytes appear in the coverage summary.
+
+## Crypto, Algebraic & 6-Stage Reconstruction Commands (Batch 16)
+
+- `cuts hash [PATH] [--text TEXT | --hex HEX] [--algo all|md5|sha1|sha256|sha512|sha3-256|sha3-512|keccak256|blake2b-512|shake128|shake256] [--bits N] [--hmac-key-hex HEX]`
+  Computes standard and arbitrary-length XOF digests (`128`, `160`, `256`, `512`, `1024`, `1028`, or any `1..=65536`-bit length) and HMAC tags over files, raw UTF-8 strings, or hex buffers.
+- `cuts crypto-scan [--verify] <PATH>`
+  Scans a binary for embedded cryptographic tables/constants (`secp256k1`, `P-256`, `AES`, `SHA-256`, `SHA-512`, `MD5`, `Keccak`, `BLAKE2b`, `XXTEA`); `--verify` runs bounded emulation digest-oracle matching against lifted functions.
+- `cuts secp256k1-check --msg-hash HEX --sig HEX [--pubkey HEX] [--recid N] [--msg-hash2 HEX --sig2 HEX]`
+  Verifies DER or compact 64/65-byte ECDSA signatures, checks Low-S canonicality, performs `ecrecover` (compressed/uncompressed pubkey + Ethereum address), and recovers reused-nonce private keys when a second `(msg_hash2, sig2)` with the same `r` is given.
+- `cuts algebra-solve <ecdlp|dlp|wiener|factor|shor-sim|shor-estimate> [OPTIONS]`
+  Runs the 128-bit classical solvers (multi-threaded Kangaroo, BSGS, Pohlig-Hellman + CRT, Brent Rho, Wiener small-`d` RSA, bounded secp256k1 Kangaroo with `--threads`) or the 20-qubit Shor Statevector IQFT simulator / resource estimator (`--n`, `--a`, `--bits`).
+- `cuts reconstruct <PATH> --output DIR [--mode delta|slice|static-c] [--entry VA_OR_SYM] [--max-functions N] [--verify-crypto] [--xxtea-key HEX] [--store DIR]`
+  Runs Stages 1-5: recursive peeling, crypto auditing and store annotation injection, cross-artifact stitching (PE/ELF, Android AXML/ARSC/DEX/JNI, Unity IL2CPP/UnityFS, `.pyc`/`.luac`), and runnable emission in `delta` (provenance C + `@cuts_template`), `slice` (IR-to-C99 closure), or `static-c` (Pinned-Arena CMake project) with `stub_functions == 0`.
+- `cuts rebuild <PROJECT_DIR> [--output FILE_OR_DIR]`
+  Compiles `@cuts_override` (`return:`, `expr:`, `asm:`) patches inside a `reconstruct` workspace in-place or by injecting a `.cuts_tx` executable cave + jump trampoline for PE/ELF binaries (or repacking modified Asar archives) and verifies before/after output via emulation.
+- `cuts pipeline <PATH> --output DIR [--mode delta|slice|static-c] [--entry VA_OR_SYM] [--max-functions N] [--verify-crypto] [--xxtea-key HEX] [--store DIR]`
+  Runs the end-to-end 6-stage closed-loop flow (`reconstruct` Stages 1-5 followed by Stage 6 `crate::emulate::run` verification and `stub_functions == 0` gate).
+
+## High-Level DEX -> Java AST Decompilation & Cross-Layer APK Linking (Batch 17)
+
+- `cuts dex-java <PATH> [--class FILTER] [--method FILTER] [--arsc PATH] [--native PATH]... [--max-classes N] [--output-dir DIR] [--hide-synthetic] [--json]`
+  Decompiles standalone `.dex` files or `.apk` archives into structured, `javac`-compilable Java source files (`package`, `import`, generic signatures, `for`/`while`/`do-while`/`switch`/`if-else`/`?:`/`try-catch-finally`/`synchronized`, `StringBuilder` folding, `new T[]{...}` array initializers) with cross-layer linking:
+  - Maps `0x7f......` resource constants using `resources.arsc` (embedded in APK or supplied via `--arsc`) to `R.<type>.<name>` and emits a compilable `R.java`.
+  - Scans embedded or `--native` `.so` ELF libraries for `Java_*` JNI exports and embedded cryptographic constants, annotating matching Java `native` declarations with `@cuts_jni_bridge` (`library`, `va`, `symbol`, `c_file`) and `@cuts_native_crypto` (`@cuts_java_crypto` is emitted on methods using `javax.crypto.*` / `MessageDigest`).
+  - Use the MCP tool `render_dex_java` (`path`, optional `class_filter`, `method_filter`, `arsc_path`, `native_paths`, `max_classes`, `output_dir`, `hide_synthetic`) for interactive MCP queries.
+
+## Polyglot Developer-Grade AST & Adaptive Open-Source Resolution (Batch 18)
+
+- Adaptive Open-Source & Naming Flags on `reconstruct`, `pipeline`, `dex-java`, `kotlin-ast`, `cpp-ast`, `csharp-ast`, `dart-ast`:
+  - `--oss-policy <auto|replace|graft|stub|decompile>`: Controls how detected open-source libraries (Maven/Gradle, NuGet, CMake native C/C++, Dart pub) are handled during reconstruction (`OssExact` vs `OssForked` detection for tampered/JNI/custom-crypto derivatives).
+  - `--oss-cache <DIR>`: Supplies local upstream sources for `--oss-policy graft` or `--oss-policy auto`.
+  - `--no-semantic-names`: Preserves raw placeholder slot names instead of contextual `SemanticNamer` identifiers.
+  - Emits ecosystem dependency manifests (`deps-manifest.json`, `build.gradle.kts`, `Reconstructed.csproj`, `CMakeLists.txt`, `pubspec.yaml`), inheritance/call lineage graphs (`lineage-graph.json`), and obfuscated symbol rename suggestions (`symbol-suggestions.json`).
+- `cuts kotlin-ast <PATH> [--class FILTER] [--max-classes N] [--oss-policy POLICY] [--all-classes] [--no-semantic-names] [--output-dir DIR] [--json]`
+  Lifts Kotlin `@kotlin.Metadata` classes from DEX/APK/JAR/`.class` inputs into idiomatic `.kt` files (`data class`, `object`, `companion object`, `enum`, properties, KDoc lineage, stripped `Intrinsics`). MCP equivalent: `render_kotlin_ast`.
+- `cuts cpp-ast <PATH> [--class FILTER] [--max-functions N] [--oss-policy POLICY] [--oss-cache DIR] [--output-dir DIR] [--json]`
+  Recovers C++ `.hpp`/`.cpp` classes, `this->field_0xNN` members, STL normalization, Doxygen comments, and virtual slot overrides from ELF/PE/Mach-O binaries (including `-fno-rtti` unowned vtable recovery). MCP equivalent: `render_cpp_ast`.
+- `cuts csharp-ast <PATH> [--metadata PATH] [--class FILTER] [--max-types N] [--oss-policy POLICY] [--no-semantic-names] [--output-dir DIR] [--json]`
+  Reconstructs `.cs` source files with XML `/// <summary>` docs, auto-properties, `[DllImport]` P/Invoke signatures, `override` lineage, and `csc.exe`-compilable bodies from ECMA-335 `.NET CIL` assemblies or Unity IL2CPP `global-metadata.dat` pairs. MCP equivalent: `render_csharp_ast`.
+- `cuts dart-ast <PATH> [--class FILTER] [--max-classes N] [--oss-policy POLICY] [--no-semantic-names] [--output-dir DIR] [--json]`
+  Reconstructs Dart `.dart` classes with `///` DartDoc, Flutter `MethodChannel` bridge extraction, and `pubspec.yaml` from Dart AOT snapshots (`libapp.so` / APK / Mach-O / snapshot blob). MCP equivalent: `render_dart_ast`.
+
+## System Architecture Reconstructor (SAR Engine, Tiers 3-7 — Batch 19)
+
+- `cuts arch-reconstruct <PATH> --output DIR [--mode delta|slice|static-c] [--entry VA_OR_SYM] [--max-functions N] [--oss-policy POLICY] [--oss-cache DIR] [--emit-docker] [--store DIR]`
+  Runs the full 7-tier SAR workflow end-to-end: Tier 3 Unity scenes/prefabs & `.cs.meta` GUIDs / Android `res/layout/*.xml` + `values/*.xml` + Dagger/Hilt DI / Web/Electron ASAR & JSX/Vue debundling, Tier 4 Kotlin coroutine & C# async unfolding + navigation/FSM extraction, Tier 5 Protobuf/SQL/OpenAPI 3.1/signing-chain recovery, Tier 6 C4 subsystems (`architecture/SYSTEM_ARCHITECTURE.md` + `architecture/component-graph.json`), optional multi-stage `Dockerfile` + `docker-compose.yml` (`--emit-docker`), and Tier 7 Behavioral Twin (`mock_server/`, `verification/equivalence-vectors.json`). MCP equivalents: `reconstruct_system_architecture`, `inspect_component_graph`, `inspect_state_flows`, `extract_protocol_schemas`.
+- `cuts unity-project <PATH> [--metadata PATH] [--max-assets N] [--output DIR] [--json]`
+  Reconstructs Unity `SerializedFile` (v15-v22, including `.split0..N`) and `UnityFS` containers into `.unity` YAML scenes, `.prefab`, deterministic 32-hex `.cs.meta` GUID files, `ProjectSettings/`, `Packages/manifest.json`, and `unity/scene-hierarchy.json`. Paired 2-way `rebuild` repacks edited `.unity` assets back via LZ4 `UnityFS`.
+- `cuts android-res <PATH> [--output DIR] [--json]`
+  Decodes binary `res/layout*/*.xml`, `res/navigation*`, and `res/menu*` with `resources.arsc` `@type/name` resolution, synthesizes `values/*.xml`, maps `Activity/Fragment <-> R.layout <-> R.id`, and extracts Dagger/Hilt bindings (`android/ui-containers.json`). Paired 2-way `rebuild` encodes modified layout XML back to AXML and builds a 4-byte `zipalign`-aligned `.apk` with `META-INF/MANIFEST.MF` and `CUTS.SF` SHA-256 digests.
+- `cuts web-unbundle <PATH> [--output DIR] [--json]`
+  Debundles Electron `app.asar` archives, inline SourceMaps, and Webpack/Vite chunk maps, lifting nested `React.createElement`/`_jsx` calls into `.tsx`, Vue SFC `.vue`, Redux/Zustand stores, and Electron `ipcRenderer` channel inventories.
+- `cuts protocol-extract <PATH> [--output-dir DIR] [--json]`
+  Recovers wire `FileDescriptorProto` and `GeneratedMessageLite`/`IMessage` `.proto` definitions, SQLite/DDL `schema.sql`, OpenAPI 3.1.0 `openapi.yaml`, and JNI-linked API request signing pipelines.
+- `cuts mock-serve <SPEC_OR_DIR> [--host 127.0.0.1] [--port 8080]`
+  Launches a live `axum` behavioral twin HTTP server directly from `mock_server/routes.json` (or synthesizes routes from a SAR output workspace or binary target) with `/{param}` dispatch and a route catalog at `/__cuts_routes`.
+
+## SAR Reconstruction Diagnostics, Process Self-Tests & Visual Diagrams (Batch 20)
+
+- Automatic `[CUTS-NOTIFY]` alerts in `cuts reconstruct`, `cuts pipeline`, and `cuts arch-reconstruct`:
+  - Every SAR run automatically emits `diagnostics/reconstruction-diagnostics.json`, `diagnostics/DIAGNOSTIC_REPORT.md`, and 4 Mermaid diagram documents in `diagrams/` (`feature-tree.md`, `lineage-tree.md`, `system-activity.md`, `process-flows.md`), prints `[CUTS-NOTIFY]` diagnostics and process self-test summaries to `stderr` while keeping `stdout` strict JSON, and populates diagnostic summary counters on `ReconstructReport`.
+- `cuts arch-diagnose <PATH_OR_WORKSPACE> [--output DIR] [--max-functions N] [--json]` (alias: `cuts diagnose`)
+  Audits file integrity (`empty`, `truncated`, `missing_dependency`, `undecodable`, `partial_decode`), function/feature health via static + bounded `emulate::run` checks (`obfuscated`, `non_functional`, `misbehaving`, `degraded_partial`), and end-to-end process connectivity self-tests (`Passed` / `Degraded` / `Failed` across `BL`/`CALL`, JNI bridges, UI layout bindings, Unity `MonoBehaviour -> MonoScript`, and API mock twin routes), generating or refreshing the 4 Mermaid diagrams and diagnostic reports. Now reloads persisted Tier 3-7 workspace JSONs (`unity/`, `android/`, `api/`, `mock_server/`, `flow/`, `oss/`) offline. MCP equivalent: `diagnose_reconstruction`.
+
+## Batch 21: Apple Bundles, 130+ OSS Debloat, PQC Suite, Build Gate & Studio
+
+- Additional flags on `reconstruct`, `pipeline`, and `arch-reconstruct`:
+  - `--oss-catalog <PATH>`: Loads a custom JSON third-party SDK catalog alongside the built-in 5-ecosystem catalog (130+ SDKs).
+  - `--oss-strip <COMMA_SEPARATED>`: Removes targeted third-party SDK binaries/manifest components and generates compilable No-Op Shims.
+  - `--oss-fetch`: Resolves and fetches clean upstream packages into `--oss-cache` (offline manifest mode by default).
+  - `--clean-unpacked`: Deletes the temporary unpacked binary buffer (`unpacked/`) once reconstruction and diagnostics complete.
+- `cuts apple-app <INPUT> --output <DIR> [--oss-strip LIST] [--max-functions 64] [--repack-ipa <PATH>]`
+  Reconstructs `.ipa` / `.app` / Mach-O containers (`bplist00` & XML plists, Fat/Universal slice extraction, FairPlay `cryptid != 0` alert, Entitlements, Storyboards, `.swift`, ObjC `.h`/`.m`, `Package.swift`, `Podfile`) and optionally performs a 2-way ad-hoc `.ipa` repack. MCP equivalent: `reconstruct_apple_app`.
+- `cuts oss-fetch <TARGET> [--cache-dir <DIR>] [--online]`
+  Resolves third-party SDK versions across the 5-ecosystem catalog and prepares clean upstream substitution manifests/packages.
+- `cuts pqc-crypto <ACTION>` (alias: `cuts crypto-suite <ACTION>`)
+  - `scan <PATH>`: Scans binaries and buffers for classical + NIST PQC NTT tables, OIDs, and hardware AES/SHA/AVX/NEON instructions, reporting a CNSA 2.0 quantum readiness matrix. MCP equivalent: `audit_post_quantum_crypto`.
+  - `ml-kem-test [--variant 512|768|1024]`: Runs FIPS 203 ML-KEM keygen/encaps/decaps verification.
+  - `ml-dsa-test [--variant 44|65|87] [--message <TEXT>]`: Runs FIPS 204 ML-DSA sign/verify verification.
+  - `slh-dsa-test [--variant <PROFILE>] [--message <TEXT>]`: Runs FIPS 205 SLH-DSA sign/verify verification.
+  - `hybrid-test`: Verifies `X25519MLKEM768` and composite `ML-DSA-65+Ed25519` roundtrips.
+  - `rsa-audit <PATH>`: Audits RSA DER/PEM public keys for Wiener, Fermat, Shared Batch-GCD, and `e=3` weaknesses.
+- `cuts verify-build <WORKSPACE>`
+  Synthesizes missing Type-Safe SDK Stubs (Java/C#/Swift) and invokes available compilers (`javac`, `.NET`) to verify workspace buildability (`verification/build-verification.json`). MCP equivalent: `verify_reconstructed_build`.
+- `cuts studio <WORKSPACE> [--host 127.0.0.1] [--port 8090]`
+  Starts an embedded interactive local web inspector (`axum`) serving offline SVG Mermaid diagrams, `[CUTS-NOTIFY]` & PQC reports, path-jailed `/api/source` browsing, and live Behavioral Twin routes under `/twin/*`.

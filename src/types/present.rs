@@ -1232,10 +1232,35 @@ pub fn apply(
     definitions: &[SourceLine],
     whole_function: bool,
 ) -> Option<Applied> {
+    apply_for_config(
+        set,
+        None,
+        binary_id,
+        entry,
+        artifact,
+        lines,
+        definitions,
+        whole_function,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn apply_for_config(
+    set: &AnnotationSet,
+    inferred_config: Option<(Abi, Platform)>,
+    binary_id: &str,
+    entry: u64,
+    artifact: &str,
+    lines: &[SourceLine],
+    definitions: &[SourceLine],
+    whole_function: bool,
+) -> Option<Applied> {
     if !has_types(set) {
         return None;
     }
-    let (abi, platform) = store::config_of(set).unwrap_or((Abi::SYSV_X86_64, Platform::Posix));
+    let (abi, platform) = store::config_of(set)
+        .or(inferred_config)
+        .unwrap_or((Abi::SYSV_X86_64, Platform::Posix));
     let resolvers = Resolvers::new(set, &abi, platform);
     let _ = binary_id;
     let globals = globals(set, &abi, &resolvers);

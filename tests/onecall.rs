@@ -848,7 +848,7 @@ fn a_later_call_reuses_the_import_and_accepts_the_binary_id() {
     let mut changed = onecall_fixtures::elf(fixtures::elf64());
     changed[0x200] = b'J';
     std::fs::write(&cold.path, &changed).unwrap();
-    let third = ok(&store, &["find-string", &cold.path, "Jello, cuts!"]);
+    let third = ok(&store, &["find-string", &cold.path, "Jello, cutsa!"]);
     assert_eq!(
         third["binary_id"],
         format!("{:x}", Sha256::digest(&changed))

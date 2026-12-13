@@ -22,7 +22,7 @@
 //! register writes (`Insert`) carry the old value only when something
 //! reads the merged value.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::mem::Discriminant;
 use std::path::PathBuf;
@@ -492,6 +492,8 @@ pub struct StoredReads {
     jni_methods: OnceLock<HashMap<u64, Arc<super::library_types::jni::JniFunctionSig>>>,
     /// ELF `.plt` stub and defined function symbol names, keyed by address.
     callee_symbols: OnceLock<HashMap<u64, String>>,
+    /// ELF `.init`/`.fini`/`.init_array`/`.fini_array`/`.preinit_array` entry points.
+    lifecycle_entries: OnceLock<HashSet<u64>>,
     /// Exact pure-float argument counts (`1..=8`) for callees proven to take 0
     /// GPR arguments and 0 stack arguments.
     pure_float_arities: Mutex<HashMap<(u64, Discriminant<CallConvention>), Option<u8>>>,
@@ -520,6 +522,7 @@ impl StoredReads {
             float_voids: Mutex::new(HashMap::new()),
             jni_methods: OnceLock::new(),
             callee_symbols: OnceLock::new(),
+            lifecycle_entries: OnceLock::new(),
             pure_float_arities: Mutex::new(HashMap::new()),
         }
     }
@@ -553,6 +556,17 @@ impl StoredReads {
                 .unwrap_or_default()
         });
         map.get(&address).cloned()
+    }
+
+    pub fn is_void_elf_lifecycle(&self, address: u64) -> bool {
+        self.lifecycle_entries
+            .get_or_init(|| {
+                self.image()
+                    .and_then(|img| img.elf_lifecycle_starts().ok())
+                    .map(|starts| starts.entries.into_iter().map(|e| e.address).collect())
+                    .unwrap_or_default()
+            })
+            .contains(&address)
     }
 
     fn callee_symbol(&self, entry: u64) -> Option<&str> {
@@ -1889,9 +1903,11 @@ fn scan_elf_jni_methods(
     if image.info.format != "elf" {
         return HashMap::new();
     }
-    let aarch64 = match image.info.architecture.as_str() {
-        "aarch64" => true,
-        "x86_64" => false,
+    let (ptr_size, is_aarch64, is_arm32) = match image.info.architecture.as_str() {
+        "aarch64" => (8usize, true, false),
+        "x86_64" => (8usize, false, false),
+        "arm" | "arm32" | "armv7" | "thumb" => (4usize, false, true),
+        "x86" | "i386" | "i686" | "x86_32" => (4usize, false, false),
         _ => return HashMap::new(),
     };
     let mut exec_ranges: Vec<(u64, u64)> = Vec::new();
@@ -1932,11 +1948,17 @@ fn scan_elf_jni_methods(
     if exec_ranges.is_empty() || data_segs.is_empty() {
         return HashMap::new();
     }
-    let in_exec = |addr: u64| {
-        (!aarch64 || addr & 3 == 0)
+    let in_exec_target = |addr: u64| {
+        let check = if is_arm32 { addr & !1 } else { addr };
+        (!is_aarch64 || check & 3 == 0)
             && exec_ranges
                 .iter()
-                .any(|&(start, end)| addr >= start && addr < end)
+                .any(|&(start, end)| check >= start && check < end)
+    };
+    let in_any_exec_bytes = |addr: u64| {
+        exec_ranges
+            .iter()
+            .any(|&(start, end)| addr >= start && addr < end)
     };
     let relocs: HashMap<u64, u64> = if image.elf_metadata_linked() {
         image
@@ -1955,7 +1977,8 @@ fn scan_elf_jni_methods(
                 return bytes.get((addr - *start) as usize).copied();
             }
         }
-        if in_exec(addr) {
+        // String literals in `.rodata` merged into an RX segment may sit at arbitrary 1-byte offsets.
+        if in_any_exec_bytes(addr) {
             return image.read_code(addr, 1).ok().and_then(|c| c.first().copied());
         }
         None
@@ -1973,9 +1996,7 @@ fn scan_elf_jni_methods(
                 return std::str::from_utf8(&slice[..nul]).ok().map(str::to_owned);
             }
         }
-        if exec_ranges
-            .iter()
-            .any(|&(start, end)| addr >= start && addr < end)
+        if in_any_exec_bytes(addr)
             && let Ok(bytes) = image.read_code(addr, max_len)
             && let Some(nul) = bytes.iter().position(|&b| b == 0)
         {
@@ -1983,35 +2004,42 @@ fn scan_elf_jni_methods(
         }
         None
     };
+    let read_ptr_in = |bytes: &[u8], off: usize, va: u64| -> Option<u64> {
+        if let Some(&rel) = relocs.get(&va) {
+            return (rel != 0).then_some(rel);
+        }
+        let raw = if ptr_size == 8 {
+            u64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?)
+        } else {
+            u64::from(u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?))
+        };
+        (raw != 0).then_some(raw)
+    };
     let mut found: HashMap<u64, Option<Arc<JniFunctionSig>>> = HashMap::new();
+    let triple_bytes = ptr_size * 3;
     for (seg_addr, bytes) in &data_segs {
         let mut off = 0usize;
-        while off + 24 <= bytes.len() {
-            let fn_va = seg_addr.wrapping_add((off + 16) as u64);
-            let fn_ptr = relocs.get(&fn_va).copied().or_else(|| {
-                let raw = u64::from_le_bytes(bytes[off + 16..off + 24].try_into().ok()?);
-                (raw != 0).then_some(raw)
-            });
-            let Some(fn_ptr) = fn_ptr.filter(|&addr| in_exec(addr)) else {
-                off += 8;
+        while off + triple_bytes <= bytes.len() {
+            let fn_va = seg_addr.wrapping_add((off + ptr_size * 2) as u64);
+            let Some(raw_fn) = read_ptr_in(bytes, off + ptr_size * 2, fn_va)
+                .filter(|&addr| in_exec_target(addr))
+            else {
+                off += ptr_size;
                 continue;
             };
-            let sig_va = seg_addr.wrapping_add((off + 8) as u64);
-            let sig_ptr = relocs.get(&sig_va).copied().or_else(|| {
-                let raw = u64::from_le_bytes(bytes[off + 8..off + 16].try_into().ok()?);
-                (raw != 0).then_some(raw)
-            });
-            let Some(sig_ptr) = sig_ptr.filter(|&addr| first_byte_at(addr) == Some(b'(')) else {
-                off += 8;
+            let fn_ptr = if is_arm32 { raw_fn & !1 } else { raw_fn };
+            let sig_va = seg_addr.wrapping_add((off + ptr_size) as u64);
+            let Some(sig_ptr) =
+                read_ptr_in(bytes, off + ptr_size, sig_va).filter(|&addr| first_byte_at(addr) == Some(b'('))
+            else {
+                off += ptr_size;
                 continue;
             };
             let name_va = seg_addr.wrapping_add(off as u64);
-            let name_ptr = relocs.get(&name_va).copied().or_else(|| {
-                let raw = u64::from_le_bytes(bytes[off..off + 8].try_into().ok()?);
-                (raw != 0).then_some(raw)
-            });
-            let Some(name_ptr) = name_ptr.filter(|&addr| addr != sig_ptr) else {
-                off += 8;
+            let Some(name_ptr) =
+                read_ptr_in(bytes, off, name_va).filter(|&addr| addr != sig_ptr)
+            else {
+                off += ptr_size;
                 continue;
             };
             if let Some(sig_str) = read_cstr(sig_ptr, 1024)
@@ -2029,7 +2057,7 @@ fn scan_elf_jni_methods(
                     }
                 }
             }
-            off += 8;
+            off += ptr_size;
         }
     }
     found

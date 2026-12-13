@@ -489,7 +489,7 @@ fn lift_bpf_range(
                     };
                     if ins.dst == 10 && code == 0x00 {
                         // Ignore stack-pointer arithmetic directly into registers unless tracking FP+off
-                    } else if src_is_reg && ins.dst == ins.dst && ctx.reg(ins.dst) == "fp" {
+                    } else if !src_is_reg && code == 0x00 && ctx.reg(ins.dst) == "fp" {
                         // rX += imm -> stack ptr adjustment `fp - off`
                         let cur = ctx.reg(ins.dst);
                         let adj = format_ptr_offset(10, &cur, ins.imm as i16);

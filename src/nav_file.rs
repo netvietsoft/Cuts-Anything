@@ -57,6 +57,7 @@ pub(crate) enum ReadOutcome {
 }
 
 /// Read and verify a container. `max_bytes` bounds the allocation.
+#[allow(dead_code)]
 pub(crate) fn read(path: &Path, magic: &[u8; 8], max_bytes: u64) -> Result<ReadOutcome> {
     read_with_admission(path, magic, max_bytes, |_| Ok(()))
 }

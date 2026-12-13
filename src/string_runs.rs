@@ -347,6 +347,66 @@ pub fn pointer_slots(
     (slots, complete && !dropped)
 }
 
+/// Adjacent `(ptr, len)` word pairs in `ranges` whose slice `[ptr .. ptr + len)`
+/// starts inside `[run_start .. match_addr)` and covers `[match_addr .. match_end)`
+/// within `run_end` (for Rust `&str` fat pointers into concatenated literals).
+pub fn covering_slice_slots(
+    image: &Image,
+    ranges: &[(u64, u64)],
+    width: usize,
+    big_endian: bool,
+    spans: &[(u64, u64, u64, u64)],
+) -> (Vec<(usize, Slot)>, bool) {
+    if spans.is_empty() || (width != 4 && width != 8) {
+        return (Vec::new(), true);
+    }
+    let mut slots: Vec<(usize, Slot)> = Vec::new();
+    let mut per_span: Vec<usize> = vec![0; spans.len()];
+    let mut dropped = false;
+    let mut scanned = 0_u64;
+    let mut prev: Option<(u64, u64)> = None;
+    let complete = crate::quick_refs::scan_data_words(
+        image,
+        ranges,
+        width,
+        big_endian,
+        MAX_POINTER_SCAN_BYTES,
+        &mut scanned,
+        |address, value| {
+            if let Some((prev_addr, prev_val)) = prev
+                && prev_addr.checked_add(width as u64) == Some(address)
+                && (1..=65_536).contains(&value)
+            {
+                let ptr = prev_val;
+                let slice_end = ptr.saturating_add(value);
+                for (index, &(run_start, match_addr, match_end, run_end)) in spans.iter().enumerate()
+                {
+                    if run_start <= ptr
+                        && ptr < match_addr
+                        && slice_end >= match_end
+                        && slice_end <= run_end
+                    {
+                        if per_span[index] >= MAX_SLOTS_PER_TARGET || slots.len() >= MAX_SLOTS {
+                            dropped = true;
+                        } else {
+                            per_span[index] += 1;
+                            slots.push((
+                                index,
+                                Slot {
+                                    address: prev_addr,
+                                    value: ptr,
+                                },
+                            ));
+                        }
+                    }
+                }
+            }
+            prev = Some((address, value));
+        },
+    );
+    (slots, complete && !dropped)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -658,8 +658,22 @@ fn rewrite_decompilation(
     // One answer on this interface holds at most this many bytes: the
     // pseudocode budget and, when the caller gave one, the reply budget.
     let answer_bytes = answer_bytes(session, max_bytes);
+    let inferred_config = if typed && crate::types::store::config_of(set).is_none() {
+        crate::types::tools::infer_config_from_store(root, binary_id)
+    } else {
+        None
+    };
     let mut applied = if typed {
-        crate::types::present::apply(set, binary_id, entry, &artifact, lines, &definitions, whole)
+        crate::types::present::apply_for_config(
+            set,
+            inferred_config,
+            binary_id,
+            entry,
+            &artifact,
+            lines,
+            &definitions,
+            whole,
+        )
     } else {
         None
     };
@@ -688,8 +702,9 @@ fn rewrite_decompilation(
         *summary = snapshot.expect("a semantic rewrite has a snapshot");
         commented = commented_before.expect("a semantic rewrite has a snapshot");
         applied = if typed {
-            crate::types::present::apply(
+            crate::types::present::apply_for_config(
                 set,
+                inferred_config,
                 binary_id,
                 entry,
                 &artifact,

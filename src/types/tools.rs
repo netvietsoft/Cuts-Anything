@@ -478,6 +478,13 @@ fn row(
     out
 }
 
+pub(crate) fn infer_config_from_store(root: &Path, binary_id: &str) -> Option<(Abi, Platform)> {
+    let OpenedImage::Image(image) = crate::lookup::open_image_in_store(root, binary_id).ok()? else {
+        return None;
+    };
+    store::abi_for(&image.info.format, &image.info.architecture)
+}
+
 /// List, search and read types, signatures and applied types.
 pub fn list(root: &Path, binary_id: &str, listing: &Listing) -> Result<Value> {
     ensure!(
@@ -485,7 +492,9 @@ pub fn list(root: &Path, binary_id: &str, listing: &Listing) -> Result<Value> {
         "limit must be between 1 and {MAX_LIST}"
     );
     let set = load(root, binary_id)?;
-    let (abi, platform) = store::config_of(&set).unwrap_or((Abi::SYSV_X86_64, Platform::Posix));
+    let (abi, platform) = store::config_of(&set)
+        .or_else(|| infer_config_from_store(root, binary_id))
+        .unwrap_or((Abi::SYSV_X86_64, Platform::Posix));
     let resolvers = Resolvers::new(&set, &abi, platform);
     let query = listing.query.as_ref().map(|query| query.to_lowercase());
     let kinds: Vec<&str> = match &listing.kind {

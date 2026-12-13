@@ -1063,6 +1063,8 @@ pub enum PackedBinaryOp {
     UnsignedSaturatingSubtract,
     /// For each pair of corresponding equal lanes, fill the result lane with ones.
     CompareEqual,
+    /// For each lane pair, fill the result lane with ones when the signed left lane is greater.
+    CompareGreaterSigned,
     /// Add adjacent pairs modulo their lane width. The reduced left source
     /// supplies the low output half, and the reduced right source the high half.
     AddPairs,
@@ -1076,7 +1078,10 @@ impl PackedBinaryOp {
                 bits == 32 && matches!(lane_bits, 8 | 16)
             }
             Self::Add if bits == 32 => lane_bits == 8,
-            Self::CompareEqual | Self::AddPairs => vector && lane_bits < bits,
+            Self::CompareEqual | Self::CompareGreaterSigned => {
+                vector && (bits == 128 || lane_bits < bits)
+            }
+            Self::AddPairs => vector && lane_bits < bits,
             _ => vector,
         }
     }
@@ -1305,6 +1310,8 @@ pub enum CallConvention {
     SysvAmd64,
     MicrosoftX64,
     Aapcs64,
+    /// AAPCS32 for 32-bit Arm ELF/Mach-O/firmware images (`arm_r0..arm_r3`, `arm_r13`).
+    Aapcs32,
     MipsO32,
     /// The RISC-V LP64D convention of the RISC-V ELF psABI.
     RiscvLp64,
@@ -1384,6 +1391,7 @@ impl CallConvention {
             ("elf" | "pe" | "macho" | "raw_firmware", isa) if crate::aarch64::is_aarch64(isa) => {
                 Some(Self::Aapcs64)
             }
+            ("elf" | "raw_firmware", "arm") => Some(Self::Aapcs32),
             ("elf", crate::riscv::RV64_ARCHITECTURE) => Some(Self::RiscvLp64),
             ("elf", architecture) => crate::power::Variant::for_architecture(architecture)
                 .map(crate::power_ir::convention)
@@ -1409,6 +1417,7 @@ impl CallConvention {
             Self::SysvAmd64 => "sysv_amd64",
             Self::MicrosoftX64 => "microsoft_x64",
             Self::Aapcs64 => "aapcs64",
+            Self::Aapcs32 => "aapcs32",
             Self::MipsO32 => "mips_o32",
             Self::RiscvLp64 => "riscv_lp64",
             Self::Ppc64ElfV2 => "ppc64_elfv2",
@@ -1497,6 +1506,7 @@ impl CallConvention {
                 "ppc32_r10",
             ],
             Self::Aapcs64 => &["sp", "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"],
+            Self::Aapcs32 => &["arm_r13", "arm_r0", "arm_r1", "arm_r2", "arm_r3"],
             // `$t9` holds the callee's own address at a PIC entry.
             Self::Mips32O32 | Self::Mips32O32Be => &[
                 "mips32_r29",
@@ -1593,6 +1603,18 @@ impl CallConvention {
                     | "x27"
                     | "x28"
                     | "x29"
+            ),
+            Self::Aapcs32 => matches!(
+                root,
+                "arm_r13"
+                    | "arm_r4"
+                    | "arm_r5"
+                    | "arm_r6"
+                    | "arm_r7"
+                    | "arm_r8"
+                    | "arm_r9"
+                    | "arm_r10"
+                    | "arm_r11"
             ),
             // RISC-V ELF psABI: sp, s0-s11 and fs0-fs11 are callee-saved;
             // gp and tp are not allocatable, so no callee changes them.
@@ -3590,7 +3612,8 @@ pub fn lift_function(graph: &FunctionGraph) -> FunctionIr {
 }
 
 pub(crate) fn lift_function_for_schema(graph: &FunctionGraph, schema_version: u32) -> FunctionIr {
-    let convention = CallConvention::for_image(&graph.format, &graph.architecture);
+    let convention = CallConvention::for_image(&graph.format, &graph.architecture)
+        .filter(|&c| c != CallConvention::Aapcs32 || schema_version >= NATIVE_COVERAGE_IR_SCHEMA_VERSION);
     let mut exact_count = 0;
     let mut partial_count = 0;
     let mut opaque_count = 0;

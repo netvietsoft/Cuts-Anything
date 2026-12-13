@@ -92,6 +92,8 @@ pub struct Progress {
     pub complete: usize,
     pub partial: usize,
     pub unsupported: usize,
+    #[serde(default)]
+    pub absent: usize,
     pub failed: usize,
 }
 
@@ -374,7 +376,7 @@ impl Runner {
 
     pub fn progress(&self) -> Result<Progress> {
         let results = checked_directory(&self.directory, "results", false)?;
-        Ok(self.summarize(&self.statuses(&results)?, None))
+        Ok(self.summarize(&results, &self.statuses(&results)?, None))
     }
 
     /// Resolve the verified snapshot only after acquiring claims for pending rows.
@@ -416,7 +418,7 @@ impl Runner {
                 }
             }
             drop(claims);
-            let progress = self.summarize(&self.statuses(&results)?, Some(processed));
+            let progress = self.summarize(&results, &self.statuses(&results)?, Some(processed));
             io_stats::flush("dex_slice", processed);
             return Ok(progress);
         }
@@ -601,7 +603,7 @@ impl Runner {
         if max_total.is_none() && statuses.iter().any(Option::is_some) {
             crate::store::sync_directory(&results)?;
         }
-        let progress = self.summarize(&statuses, Some(processed));
+        let progress = self.summarize(&results, &statuses, Some(processed));
         io_stats::flush(
             if max_total.is_some() {
                 "dex_slice"
@@ -883,6 +885,7 @@ impl Runner {
 
     fn summarize(
         &self,
+        results: &Path,
         statuses: &[Option<SweepResultStatus>],
         processed_this_call: Option<usize>,
     ) -> Progress {
@@ -897,6 +900,7 @@ impl Runner {
             complete: 0,
             partial: 0,
             unsupported: 0,
+            absent: 0,
             failed: 0,
         };
         for status in statuses {
@@ -908,8 +912,34 @@ impl Runner {
                 Some(SweepResultStatus::Failed) => progress.failed += 1,
             }
         }
+        if progress.unsupported > 0 {
+            if let Ok(index) = self.result_index(results) {
+                let mut absent_count = 0usize;
+                let mut cursor = 0usize;
+                while cursor < statuses.len() {
+                    if statuses[cursor] != Some(SweepResultStatus::Unsupported) {
+                        cursor += 1;
+                        continue;
+                    }
+                    let start = cursor;
+                    while cursor < statuses.len()
+                        && statuses[cursor] == Some(SweepResultStatus::Unsupported)
+                    {
+                        cursor += 1;
+                    }
+                    let _ = index.visit_records(results, start..cursor, |_, row: StoredResult| {
+                        if row.result.status == MethodStatus::Absent {
+                            absent_count += 1;
+                        }
+                        Ok(())
+                    });
+                }
+                progress.absent = absent_count;
+                progress.unsupported = progress.unsupported.saturating_sub(absent_count);
+            }
+        }
         progress.status = match progress.pending {
-            0 if progress.complete == method_count => SweepStatus::Complete,
+            0 if progress.complete + progress.absent == method_count => SweepStatus::Complete,
             0 if progress.unsupported == method_count => SweepStatus::Unsupported,
             0 if progress.failed == method_count => SweepStatus::Failed,
             0 => SweepStatus::Partial,
@@ -1324,7 +1354,11 @@ mod tests {
             let progress = reopened.progress()?;
             assert_eq!((progress.pending, progress.method_count), (0, 34));
             assert_eq!(
-                progress.complete + progress.partial + progress.unsupported + progress.failed,
+                progress.complete
+                    + progress.partial
+                    + progress.unsupported
+                    + progress.absent
+                    + progress.failed,
                 34
             );
             let page = reopened.read_page(0, 512)?;
@@ -1698,7 +1732,10 @@ mod tests {
 
         let restarted = Runner::open(root, id, &plan.sweep_id)?;
         let done = restarted.run_with_snapshot(&cache, 1, || Ok(snapshot.path.clone()))?;
-        assert_eq!((done.pending, done.complete, done.unsupported), (0, 1, 1));
+        assert_eq!(
+            (done.pending, done.complete, done.unsupported, done.absent),
+            (0, 1, 0, 1)
+        );
         let page = restarted.read_page(0, 2)?;
         for entry in page.entries {
             let pin = cache.build_with_snapshot(
@@ -1892,7 +1929,10 @@ mod tests {
         assert_eq!(first.pending, 1);
         let restarted = Runner::open(root, binary_id, sweep_id)?;
         let last = restarted.run_with_snapshot(&cache, 1, || Ok(snapshot.path.clone()))?;
-        assert_eq!((last.pending, last.unsupported, last.failed), (0, 1, 0));
+        assert_eq!(
+            (last.pending, last.unsupported, last.absent, last.failed),
+            (0, 0, 1, 0)
+        );
         fs::remove_file(source)?;
         #[cfg(windows)]
         {

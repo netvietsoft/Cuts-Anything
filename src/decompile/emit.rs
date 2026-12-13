@@ -1098,6 +1098,7 @@ fn hide_saves(
             );
             let mips = crate::mips64_ir::convention_variant(convention);
             let width: u16 = if convention == CallConvention::Ppc32Sysv
+                || convention == CallConvention::Aapcs32
                 || matches!(convention, CallConvention::I386(_))
             {
                 32
@@ -1114,6 +1115,7 @@ fn hide_saves(
             let link = ((root == "x30"
                 || (root == "ra" && convention == CallConvention::RiscvLp64))
                 && stack_pointer(convention) == Some("sp"))
+                || (convention == CallConvention::Aapcs32 && root == "arm_r14")
                 || (power && matches!(root.as_str(), "ppc_lr" | "ppc32_lr"))
                 || (mips.is_some() && matches!(root.as_str(), "mips32_r31" | "mips64_r31"));
             // PowerPC's back chain: the entry stack pointer stored at the

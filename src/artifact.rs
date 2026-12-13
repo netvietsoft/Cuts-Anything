@@ -103,11 +103,19 @@ pub enum ArtifactKind {
     LuaJit,
     Asar,
     Hermes,
+    #[serde(rename = "il2cpp_metadata")]
     Il2CppMetadata,
     DartSnapshot,
     UnrealPak,
     UnrealAsset,
     Spirv,
+    Komprese,
+    #[serde(rename = "android_axml")]
+    AndroidAxml,
+    #[serde(rename = "android_arsc")]
+    AndroidArsc,
+    #[serde(rename = "unity_fs")]
+    UnityFs,
     Unknown,
 }
 
@@ -285,6 +293,25 @@ pub struct ArtifactInfo {
     pub spirv: Option<crate::spirv::SpirvReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ebpf: Option<crate::ebpf::EbpfReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub komprese: Option<crate::komprese::KompreseReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub android_axml: Option<crate::android_axml::AxmlReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub android_arsc: Option<AndroidArscReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unity_fs: Option<crate::unity_fs::UnityFsReport>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AndroidArscReport {
+    pub status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<crate::android_resources::ResourceSummary>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sample_entries: Vec<crate::android_resources::ResourceRow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 /// A relocatable object has no image layout until it is linked. `status`
@@ -813,6 +840,14 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::UnrealAsset
     } else if crate::spirv::has_magic(bytes) {
         ArtifactKind::Spirv
+    } else if crate::komprese::has_magic(bytes) {
+        ArtifactKind::Komprese
+    } else if crate::unity_fs::has_magic(bytes) {
+        ArtifactKind::UnityFs
+    } else if crate::android_axml::has_magic(bytes) {
+        ArtifactKind::AndroidAxml
+    } else if has_arsc_magic(bytes) {
+        ArtifactKind::AndroidArsc
     } else if crate::unreal::probe_pak(file, length)? {
         ArtifactKind::UnrealPak
     } else {
@@ -1067,9 +1102,20 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         }
         _ => None,
     };
-    let archive = if kind == ArtifactKind::Zip {
-        let file = File::open(path)?;
-        let mut zip = ZipIterable::try_new(file, ZipConfig::default())?;
+    let zip_slice_base = if kind == ArtifactKind::Zip {
+        Some(0_u64)
+    } else if kind == ArtifactKind::Pe {
+        detect_pe_zip_overlay(&mut File::open(path)?, file_len)?
+    } else {
+        None
+    };
+    let mut archive = if let Some(zip_base) = zip_slice_base {
+        let slice = SliceReader::new(
+            File::open(path)?,
+            zip_base,
+            file_len.saturating_sub(zip_base),
+        )?;
+        let mut zip = ZipIterable::try_new(slice, ZipConfig::default())?;
         let total_entries = zip.len();
         let end = offset.saturating_add(limit).min(total_entries);
         let mut entries = Vec::with_capacity(end.saturating_sub(offset));
@@ -1514,6 +1560,191 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
+    let komprese = if kind == ArtifactKind::Komprese {
+        Some(
+            match read_bounded(
+                path,
+                crate::komprese::MAX_UNCOMPRESSED_BYTES as u64,
+                "Komprese container exceeds inspection limit",
+            ) {
+                Ok(bytes) => match crate::komprese::inspect(&bytes) {
+                    Ok(report) => report,
+                    Err(error) => crate::komprese::KompreseReport {
+                        status: "failed",
+                        version: 0,
+                        header_crc: 0,
+                        metadata_crc: 0,
+                        header_crc_valid: false,
+                        metadata_crc_valid: false,
+                        uncompressed_size: 0,
+                        scratch_size: 0,
+                        filter_group_count: 0,
+                        total_filter_ops: 0,
+                        payload_offset: 0,
+                        compressed_payload_size: 0,
+                        filter_groups: Vec::new(),
+                        message: Some(error.to_string()),
+                    },
+                },
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::komprese::KompreseReport {
+                        status: "unsupported",
+                        version: 0,
+                        header_crc: 0,
+                        metadata_crc: 0,
+                        header_crc_valid: false,
+                        metadata_crc_valid: false,
+                        uncompressed_size: 0,
+                        scratch_size: 0,
+                        filter_group_count: 0,
+                        total_filter_ops: 0,
+                        payload_offset: 0,
+                        compressed_payload_size: 0,
+                        filter_groups: Vec::new(),
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let android_axml = if kind == ArtifactKind::AndroidAxml {
+        Some(
+            match read_bounded(
+                path,
+                crate::android_axml::MAX_AXML_BYTES as u64,
+                "Android AXML exceeds inspection limit",
+            ) {
+                Ok(bytes) => crate::android_axml::inspect(&bytes),
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    crate::android_axml::AxmlReport {
+                        status: "unsupported",
+                        byte_size: 0,
+                        string_count: 0,
+                        element_count: 0,
+                        manifest: None,
+                        xml: None,
+                        message: Some(error.to_string()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let android_arsc = if kind == ArtifactKind::AndroidArsc {
+        Some(
+            match read_bounded(
+                path,
+                crate::android_resources::MAX_INPUT_BYTES as u64,
+                "Android resources.arsc exceeds inspection limit",
+            ) {
+                Ok(bytes) => match crate::android_resources::parse(&bytes) {
+                    Ok(parsed) => AndroidArscReport {
+                        status: "complete",
+                        summary: Some(parsed.summary),
+                        sample_entries: parsed.rows.into_iter().take(limit.min(64)).collect(),
+                        message: None,
+                    },
+                    Err(error) => AndroidArscReport {
+                        status: "failed",
+                        summary: None,
+                        sample_entries: Vec::new(),
+                        message: Some(error.to_string()),
+                    },
+                },
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => AndroidArscReport {
+                    status: "unsupported",
+                    summary: None,
+                    sample_entries: Vec::new(),
+                    message: Some(error.to_string()),
+                },
+                Err(error) => return Err(error.into()),
+            },
+        )
+    } else {
+        None
+    };
+    let unity_fs = if kind == ArtifactKind::UnityFs {
+        Some(crate::unity_fs::inspect_reader(
+            &mut File::open(path)?,
+            file_len,
+            offset,
+            limit,
+        ))
+    } else {
+        None
+    };
+    if archive.is_none() {
+        if let Some(ref k) = komprese
+            && k.status == "complete"
+        {
+            let fname = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("payload");
+            let virt_name = fname
+                .strip_suffix(".kom")
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("{fname}.decompressed"));
+            let entries = if offset == 0 && limit > 0 {
+                vec![ArchiveEntry {
+                    index: 0,
+                    name: virt_name,
+                    size: k.uncompressed_size,
+                    compressed_size: file_len,
+                    is_directory: false,
+                    headers: ZipMemberHeaders {
+                        local_header_offset: u64::try_from(k.payload_offset).unwrap_or(0),
+                        central_directory_offset: 0,
+                        flags: 0,
+                        compression_method: 0,
+                        declared_crc32: k.header_crc,
+                    },
+                }]
+            } else {
+                Vec::new()
+            };
+            archive = Some(ArchiveInfo {
+                total_entries: 1,
+                offset,
+                entries,
+                has_more: false,
+                next_offset: None,
+            });
+        } else if let Some(ref u) = unity_fs
+            && u.status == "complete"
+        {
+            let entries = u
+                .nodes
+                .iter()
+                .map(|node| ArchiveEntry {
+                    index: node.index,
+                    name: node.path.clone(),
+                    size: node.size,
+                    compressed_size: node.size,
+                    is_directory: false,
+                    headers: ZipMemberHeaders {
+                        local_header_offset: node.offset,
+                        central_directory_offset: 0,
+                        flags: u16::try_from(node.flags & 0xffff).unwrap_or(0),
+                        compression_method: 0,
+                        declared_crc32: 0,
+                    },
+                })
+                .collect();
+            archive = Some(ArchiveInfo {
+                total_entries: u.total_nodes,
+                offset: u.offset,
+                entries,
+                has_more: u.has_more,
+                next_offset: u.next_offset,
+            });
+        }
+    }
     Ok(ArtifactInfo {
         path: path.display().to_string(),
         size: metadata.len(),
@@ -1570,6 +1801,10 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         upx,
         spirv,
         ebpf,
+        komprese,
+        android_axml,
+        android_arsc,
+        unity_fs,
     })
 }
 
@@ -2195,6 +2430,25 @@ pub fn materialize_entry(
                     max_bytes,
                 );
             }
+            if classified_kind == ArtifactKind::Komprese {
+                return materialize_komprese_member(
+                    archive_path,
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
+            }
+            if classified_kind == ArtifactKind::UnityFs {
+                probe.seek(SeekFrom::Start(0))?;
+                return materialize_unityfs_member(
+                    archive_path,
+                    probe,
+                    file_len,
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
+            }
             match disc_layout {
                 Some(DiscLayout::Iso9660(layout)) => {
                     return materialize_disc_member(
@@ -2230,9 +2484,33 @@ pub fn materialize_entry(
                     max_bytes,
                 );
             }
+            if classified_kind == ArtifactKind::Pe
+                && let Some(zip_base) = detect_pe_zip_overlay(&mut probe, file_len)?
+            {
+                return materialize_zip_slice(
+                    archive_path,
+                    zip_base,
+                    file_len.saturating_sub(zip_base),
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
+            }
         }
     }
-    let mut file = File::open(archive_path)?;
+    let file_len = File::open(archive_path)?.metadata()?.len();
+    materialize_zip_slice(archive_path, 0, file_len, index, output_dir, max_bytes)
+}
+
+fn materialize_zip_slice(
+    archive_path: &Path,
+    zip_base: u64,
+    slice_len: u64,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let mut file = SliceReader::new(File::open(archive_path)?, zip_base, slice_len)?;
     let entry = {
         let mut archive =
             ZipIterable::try_new(&mut file, ZipConfig::default())?.enforce_header_consistency(true);
@@ -2260,9 +2538,11 @@ pub fn materialize_entry(
     let mut entry = entry.with_reader(&mut file, ZipReadOptions::default())?;
     let source = ZipMemberSource {
         headers,
-        stored_offset: entry
-            .data_start()
-            .context("ZIP member has no verified data offset")?,
+        stored_offset: zip_base.saturating_add(
+            entry
+                .data_start()
+                .context("ZIP member has no verified data offset")?,
+        ),
         stored_size: entry.compressed_size(),
     };
     let (final_path, size, sha256) = persist_stream(&mut entry, output_dir, expected_size)?;
@@ -2281,6 +2561,159 @@ pub fn materialize_entry(
         orbis_pkg_member: None,
         pyinstaller_member: None,
     })
+}
+
+/// Bounded `Read + Seek` view over `[base .. base + len)` within an outer file.
+pub(crate) struct SliceReader<R> {
+    inner: R,
+    base: u64,
+    len: u64,
+    pos: u64,
+}
+
+impl<R: Seek> SliceReader<R> {
+    pub(crate) fn new(mut inner: R, base: u64, len: u64) -> io::Result<Self> {
+        inner.seek(SeekFrom::Start(base))?;
+        Ok(Self {
+            inner,
+            base,
+            len,
+            pos: 0,
+        })
+    }
+}
+
+impl<R: Read> Read for SliceReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let remaining = self.len.saturating_sub(self.pos);
+        if remaining == 0 {
+            return Ok(0);
+        }
+        let max_read = remaining.min(buf.len() as u64) as usize;
+        let n = self.inner.read(&mut buf[..max_read])?;
+        self.pos = self.pos.saturating_add(n as u64);
+        Ok(n)
+    }
+}
+
+impl<R: Seek> Seek for SliceReader<R> {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        let next = match pos {
+            SeekFrom::Start(off) => i128::from(off),
+            SeekFrom::End(delta) => i128::from(self.len) + i128::from(delta),
+            SeekFrom::Current(delta) => i128::from(self.pos) + i128::from(delta),
+        };
+        if next < 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid seek before slice start",
+            ));
+        }
+        let next_u64 = u64::try_from(next).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidInput, "slice seek offset overflow")
+        })?;
+        let physical = self.base.checked_add(next_u64).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "physical slice offset overflow")
+        })?;
+        self.inner.seek(SeekFrom::Start(physical))?;
+        self.pos = next_u64;
+        Ok(self.pos)
+    }
+}
+
+/// Locate a concatenated ZIP archive appended to a PE executable (SFX installer overlay)
+/// and return the base offset to pass to `SliceReader`.
+fn detect_pe_zip_overlay(file: &mut File, file_len: u64) -> Result<Option<u64>> {
+    const MAX_TAIL: u64 = 65_558;
+    if file_len < 64 {
+        return Ok(None);
+    }
+    let tail_len = file_len.min(MAX_TAIL) as usize;
+    let tail_start = file_len - tail_len as u64;
+    let mut tail = vec![0_u8; tail_len];
+    file.seek(SeekFrom::Start(tail_start))?;
+    file.read_exact(&mut tail)?;
+    if tail.len() < 22 {
+        return Ok(None);
+    }
+    for eocd_pos in (0..=tail.len() - 22).rev() {
+        if &tail[eocd_pos..eocd_pos + 4] != b"PK\x05\x06" {
+            continue;
+        }
+        let comment_len = u16::from_le_bytes([tail[eocd_pos + 20], tail[eocd_pos + 21]]) as usize;
+        if eocd_pos + 22 + comment_len > tail.len() {
+            continue;
+        }
+        let eocd_abs = tail_start + eocd_pos as u64;
+        let mut cd_size = u64::from(u32::from_le_bytes([
+            tail[eocd_pos + 12],
+            tail[eocd_pos + 13],
+            tail[eocd_pos + 14],
+            tail[eocd_pos + 15],
+        ]));
+        let mut cd_offset = u64::from(u32::from_le_bytes([
+            tail[eocd_pos + 16],
+            tail[eocd_pos + 17],
+            tail[eocd_pos + 18],
+            tail[eocd_pos + 19],
+        ]));
+        if (cd_size == u64::from(u32::MAX) || cd_offset == u64::from(u32::MAX))
+            && eocd_pos >= 20
+            && &tail[eocd_pos - 20..eocd_pos - 16] == b"PK\x06\x07"
+        {
+            let zip64_off = u64::from_le_bytes(tail[eocd_pos - 12..eocd_pos - 4].try_into()?);
+            if zip64_off.saturating_add(56) <= eocd_abs {
+                let mut rec = [0_u8; 56];
+                file.seek(SeekFrom::Start(zip64_off))?;
+                file.read_exact(&mut rec)?;
+                if &rec[0..4] == b"PK\x06\x06" {
+                    cd_size = u64::from_le_bytes(rec[40..48].try_into()?);
+                    cd_offset = u64::from_le_bytes(rec[48..56].try_into()?);
+                }
+            }
+        }
+        let Some(implied_base) = eocd_abs
+            .checked_sub(cd_size)
+            .and_then(|value| value.checked_sub(cd_offset))
+        else {
+            continue;
+        };
+        let mut candidates = Vec::with_capacity(2);
+        if implied_base > 0 {
+            candidates.push(implied_base);
+        }
+        if cd_offset > 0 && cd_offset < eocd_abs && !candidates.contains(&0) {
+            candidates.push(0);
+        }
+        for base in candidates {
+            let Some(cd_abs) = base.checked_add(cd_offset) else {
+                continue;
+            };
+            if cd_abs.saturating_add(4) > file_len {
+                continue;
+            }
+            let mut sig = [0_u8; 4];
+            file.seek(SeekFrom::Start(cd_abs))?;
+            file.read_exact(&mut sig)?;
+            if &sig != b"PK\x01\x02" {
+                continue;
+            }
+            if base > 0 {
+                file.seek(SeekFrom::Start(base))?;
+                file.read_exact(&mut sig)?;
+                if &sig != b"PK\x03\x04" {
+                    continue;
+                }
+            }
+            let slice = SliceReader::new(file.try_clone()?, base, file_len - base)?;
+            if let Ok(zip) = ZipIterable::try_new(slice, ZipConfig::default())
+                && !zip.is_empty()
+            {
+                return Ok(Some(base));
+            }
+        }
+    }
+    Ok(None)
 }
 
 fn materialize_pyz_member(
@@ -2350,6 +2783,91 @@ fn materialize_unreal_pak_member(
         archive: archive_path.display().to_string(),
         entry_index: index,
         entry_name: entry.path,
+        path: path.display().to_string(),
+        size,
+        sha256,
+        kind: kind(&path)?,
+        source: None,
+        ar_member: None,
+        disc_member: None,
+        xdvdfs_member: None,
+        orbis_pkg_member: None,
+        pyinstaller_member: None,
+    })
+}
+
+fn has_arsc_magic(bytes: &[u8]) -> bool {
+    bytes.len() >= 16
+        && bytes[0..4] == [0x02, 0x00, 0x0c, 0x00]
+        && bytes[12..16] == [0x01, 0x00, 0x1c, 0x00]
+}
+
+fn materialize_komprese_member(
+    archive_path: &Path,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    ensure!(index == 0, "Komprese container has only entry index 0");
+    let compressed = read_bounded(
+        archive_path,
+        crate::komprese::MAX_UNCOMPRESSED_BYTES as u64,
+        "Komprese input exceeds limit",
+    )?;
+    let decompress_limit = usize::try_from(
+        max_bytes.min(crate::komprese::MAX_UNCOMPRESSED_BYTES as u64),
+    )?;
+    let decompressed = crate::komprese::decompress(&compressed, decompress_limit)?;
+    let fname = archive_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("payload");
+    let entry_name = fname
+        .strip_suffix(".kom")
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("{fname}.decompressed"));
+    let (path, size, sha256, ()) = persist_generated(output_dir, max_bytes, |output| {
+        output.write_all(&decompressed)?;
+        Ok(())
+    })?;
+    Ok(MaterializedEntry {
+        archive: archive_path.display().to_string(),
+        entry_index: index,
+        entry_name,
+        path: path.display().to_string(),
+        size,
+        sha256,
+        kind: kind(&path)?,
+        source: None,
+        ar_member: None,
+        disc_member: None,
+        xdvdfs_member: None,
+        orbis_pkg_member: None,
+        pyinstaller_member: None,
+    })
+}
+
+fn materialize_unityfs_member(
+    archive_path: &Path,
+    mut file: File,
+    file_len: u64,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let (path, size, sha256, node) = persist_generated(output_dir, max_bytes, |output| {
+        crate::unity_fs::extract_node_to_writer(
+            &mut file,
+            file_len,
+            &index.to_string(),
+            max_bytes,
+            output,
+        )
+    })?;
+    Ok(MaterializedEntry {
+        archive: archive_path.display().to_string(),
+        entry_index: index,
+        entry_name: node.path,
         path: path.display().to_string(),
         size,
         sha256,
@@ -4589,6 +5107,60 @@ mod tests {
             assert_eq!(page.next_offset, None);
             let output = materialize_macho_slice(&path, 1, &dir, 64)?;
             assert_eq!(fs::read(output.path)?, b"b");
+            Ok(())
+        })();
+        fs::remove_dir_all(dir)?;
+        result
+    }
+
+    #[test]
+    fn pe_zip_overlay_inspects_and_materializes_without_losing_pe_kind() -> Result<()> {
+        let dir = temporary_path(&std::env::temp_dir());
+        fs::create_dir(&dir)?;
+        let result = (|| {
+            let mut pe_and_zip = vec![0_u8; 0x200];
+            pe_and_zip[0..2].copy_from_slice(b"MZ");
+            pe_and_zip[0x3c..0x40].copy_from_slice(&0x80_u32.to_le_bytes());
+            pe_and_zip[0x80..0x84].copy_from_slice(b"PE\0\0");
+            pe_and_zip[0x84..0x86].copy_from_slice(&0x8664_u16.to_le_bytes()); // AMD64
+            pe_and_zip[0x86..0x88].copy_from_slice(&0_u16.to_le_bytes());
+            pe_and_zip[0x94..0x96].copy_from_slice(&0xf0_u16.to_le_bytes()); // SizeOfOptionalHeader
+            pe_and_zip[0x98..0x9a].copy_from_slice(&0x020b_u16.to_le_bytes()); // PE32+
+            let mut overlay_cursor = std::io::Cursor::new(Vec::new());
+            {
+                let mut zip = zip::ZipWriter::new(&mut overlay_cursor);
+                let opts = zip::write::SimpleFileOptions::default();
+                zip.start_file("app/payload.txt", opts)?;
+                zip.write_all(b"overlay payload bytes")?;
+                zip.start_file("app/second.bin", opts)?;
+                zip.write_all(b"123456")?;
+                zip.finish()?;
+            }
+            let overlay = overlay_cursor.into_inner();
+            let overlay_base = pe_and_zip.len() as u64;
+            pe_and_zip.extend_from_slice(&overlay);
+
+            let path = dir.join("installer.exe");
+            fs::write(&path, &pe_and_zip)?;
+
+            let info = inspect(&path, 16)?;
+            assert_eq!(info.kind, ArtifactKind::Pe);
+            let archive = info.archive.context("PE overlay archive")?;
+            assert_eq!(archive.total_entries, 2);
+            assert_eq!(archive.entries[0].name, "app/payload.txt");
+            assert_eq!(archive.entries[1].name, "app/second.bin");
+
+            let out_dir = dir.join("out");
+            fs::create_dir(&out_dir)?;
+            let mat = materialize_entry(&path, 0, &out_dir, 4096)?;
+            assert_eq!(mat.entry_name, "app/payload.txt");
+            assert_eq!(fs::read(&mat.path)?, b"overlay payload bytes");
+            assert!(
+                mat.source
+                    .context("zip source")?
+                    .stored_offset
+                    >= overlay_base
+            );
             Ok(())
         })();
         fs::remove_dir_all(dir)?;

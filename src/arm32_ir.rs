@@ -6,8 +6,9 @@ use super::{
     ARM32_CONTROL_IR_SCHEMA_VERSION, ARM32_PARALLEL_IR_SCHEMA_VERSION,
     ARM32_TRANSFERS_IR_SCHEMA_VERSION, ARM32_WIDE_IR_SCHEMA_VERSION, Arm32Condition, BinaryOp,
     ControlTarget, Effect, EffectiveAddress, EffectiveAddressParts, FlagRule, InstructionIr,
-    LiftStatus, Location, PackedBinaryOp, RegisterSlice, SelectCondition,
-    THUMB_IT_IR_SCHEMA_VERSION, Value, binary, decode_hex_into, opaque, unsupported,
+    LiftStatus, Location, NATIVE_COVERAGE_IR_SCHEMA_VERSION, PackedBinaryOp, RegisterSlice,
+    SelectCondition, THUMB_IT_IR_SCHEMA_VERSION, Value, binary, decode_hex_into, opaque,
+    unsupported,
 };
 use crate::analysis::InstructionRecord;
 use crate::arm32::{self, ArmMode, DecodeProfile, Decoded};
@@ -41,6 +42,7 @@ pub(super) fn lift_record(
     let enable_transfers = schema_version >= ARM32_TRANSFERS_IR_SCHEMA_VERSION;
     let enable_wide = schema_version >= ARM32_WIDE_IR_SCHEMA_VERSION;
     let enable_parallel = schema_version >= ARM32_PARALLEL_IR_SCHEMA_VERSION;
+    let enable_native = schema_version >= NATIVE_COVERAGE_IR_SCHEMA_VERSION;
     let profile = if enable_parallel {
         DecodeProfile::Parallel
     } else if enable_transfers {
@@ -66,7 +68,7 @@ pub(super) fn lift_record(
     });
     let extended = thumb_it.or_else(|| {
         if enable_transfers {
-            lift_transfers(mode, record, bytes, &decoded, None, enable_wide)
+            lift_transfers(mode, record, bytes, &decoded, None, enable_wide, enable_native)
         } else {
             None
         }
@@ -85,6 +87,13 @@ pub(super) fn lift_record(
         }
     });
     let upgraded = upgraded.or_else(|| {
+        (enable_native
+            && mode == ArmMode::Thumb
+            && decoded.flow() == Some(FlowControl::Return))
+        .then(|| lift_thumb_ldr_pc_return(bytes))
+        .flatten()
+    });
+    let upgraded = upgraded.or_else(|| {
         (schema_version >= ARM32_CONTROL_IR_SCHEMA_VERSION)
             .then(|| {
                 stack::lift(mode, bytes, &decoded).or_else(|| match decoded.flow() {
@@ -92,6 +101,7 @@ pub(super) fn lift_record(
                     Some(FlowControl::ConditionalBranch) => {
                         Some(conditional_control(mode, bytes, record.address, &decoded))
                     }
+                    Some(FlowControl::IndirectCall) if enable_native => indirect_call(mode, bytes),
                     _ => None,
                 })
             })
@@ -124,6 +134,7 @@ fn lift_transfers(
     decoded: &Decoded,
     slot: Option<ThumbItSlot>,
     enable_wide: bool,
+    enable_native: bool,
 ) -> Option<Lifted> {
     if !is_next(record, decoded) {
         return None;
@@ -139,7 +150,36 @@ fn lift_transfers(
             .then(|| indexed::lift(mode, bytes, record.address))
             .flatten()
     })?;
-    if slot.is_some_and(|slot| slot.condition < 14) {
+    if let Some(slot) = slot.filter(|slot| slot.condition < 14) {
+        if enable_native
+            && let (
+                LiftStatus::Exact,
+                [
+                    Effect::Write {
+                        destination,
+                        value,
+                        zero_extend_upper: false,
+                    },
+                ],
+            ) = (transfer.0, transfer.1.as_slice())
+            && let Some(bits) = location_bits(destination)
+        {
+            return Some((
+                LiftStatus::Exact,
+                vec![Effect::Write {
+                    destination: destination.clone(),
+                    value: Value::Select {
+                        condition: SelectCondition::Arm32 {
+                            code: slot.condition,
+                        },
+                        when_true: Box::new(value.clone()),
+                        when_false: Box::new(read_location(destination.clone())),
+                        bits,
+                    },
+                    zero_extend_upper: false,
+                }],
+            ));
+        }
         return Some(partial_thumb_it(
             "Thumb IT predicated memory effects are unsupported",
         ));
@@ -164,6 +204,7 @@ fn lift_thumb_it(
     let enable_transfers = schema_version >= ARM32_TRANSFERS_IR_SCHEMA_VERSION;
     let enable_wide = schema_version >= ARM32_WIDE_IR_SCHEMA_VERSION;
     let enable_parallel = schema_version >= ARM32_PARALLEL_IR_SCHEMA_VERSION;
+    let enable_native = schema_version >= NATIVE_COVERAGE_IR_SCHEMA_VERSION;
     if record.flow == "thumb_it" {
         if record.thumb_it.is_none()
             && bytes.len() == 2
@@ -193,6 +234,7 @@ fn lift_thumb_it(
             decoded,
             Some(slot),
             enable_wide,
+            enable_native,
         )
     {
         return lifted;
@@ -234,7 +276,99 @@ fn lift_thumb_it(
         && record.flow == "return"
         && record.successors.is_empty()
         && decoded.flow() == Some(FlowControl::Return)
-        && let Some(lifted) = stack::lift(ArmMode::Thumb, bytes, decoded)
+        && let Some(lifted) = enable_native
+            .then(|| lift_thumb_ldr_pc_return(bytes))
+            .flatten()
+            .or_else(|| stack::lift(ArmMode::Thumb, bytes, decoded))
+    {
+        return lifted;
+    }
+    if enable_native
+        && slot.last
+        && slot.condition < 14
+        && record.flow == "conditional_branch"
+        && record.successors.len() <= 2
+        && record.successors.contains(&next)
+        && decoded.flow() == Some(FlowControl::Return)
+        && let Some(&ret_site) = record.successors.iter().find(|&&s| s != next)
+        && record
+            .successors
+            .iter()
+            .all(|&s| s == ret_site || s == next)
+        && let Some((LiftStatus::Exact, raw_effects)) =
+            lift_thumb_ldr_pc_return(bytes).or_else(|| stack::lift(ArmMode::Thumb, bytes, decoded))
+        && let Some((Effect::Arm32Return { target }, prefix)) = raw_effects.split_last()
+        && thumb_it_register_value(target, true)
+    {
+        let mut guarded = Vec::with_capacity(prefix.len() + 2);
+        let needs_lr_write = *target != read(14);
+        let mut inserted_lr = !needs_lr_write;
+        let guard_write = |destination: Location, value: Value, bits: u16| Effect::Write {
+            destination: destination.clone(),
+            value: Value::Select {
+                condition: SelectCondition::Arm32 {
+                    code: slot.condition,
+                },
+                when_true: Box::new(value),
+                when_false: Box::new(read_location(destination)),
+                bits,
+            },
+            zero_extend_upper: false,
+        };
+        let mut ok = true;
+        for eff in prefix {
+            let Effect::Write {
+                destination: dest @ Location::Register { slice },
+                value,
+                zero_extend_upper: false,
+            } = eff
+            else {
+                ok = false;
+                break;
+            };
+            if !thumb_it_register_value(value, true) {
+                ok = false;
+                break;
+            }
+            // Insert `lr = cond ? target : lr` BEFORE the `sp` (r13) writeback
+            // so `target` (`[sp + offset]`) reads the pre-increment stack pointer.
+            if !inserted_lr && slice == &register(13) {
+                guarded.push(guard_write(
+                    Location::Register {
+                        slice: register(14),
+                    },
+                    target.clone(),
+                    32,
+                ));
+                inserted_lr = true;
+            }
+            guarded.push(guard_write(dest.clone(), value.clone(), u16::from(slice.bits)));
+        }
+        if ok {
+            if !inserted_lr {
+                guarded.push(guard_write(
+                    Location::Register {
+                        slice: register(14),
+                    },
+                    target.clone(),
+                    32,
+                ));
+            }
+            guarded.push(Effect::Arm32Branch {
+                target: ret_site,
+                condition: Arm32Condition::Nzcv {
+                    code: slot.condition,
+                },
+            });
+            return (LiftStatus::Exact, guarded);
+        }
+    }
+    if enable_native
+        && slot.last
+        && slot.condition == 14
+        && record.flow == "indirect_call"
+        && decoded.flow() == Some(FlowControl::IndirectCall)
+        && let Some(lifted) = indirect_call(ArmMode::Thumb, bytes)
     {
         return lifted;
     }
@@ -249,7 +383,7 @@ fn lift_thumb_it(
     {
         return lifted;
     }
-    let Some((status, mut effects)) = (slot.condition == 14)
+    let Some((status, mut effects)) = (slot.condition == 14 || enable_native)
         .then(|| stack::lift(ArmMode::Thumb, bytes, decoded))
         .flatten()
         .or_else(|| {
@@ -289,45 +423,75 @@ fn lift_thumb_it(
         [flags @ Effect::Flags { .. }] => {
             if enable_wide
                 && status == LiftStatus::Exact
-                && let Some(guarded) = guard_thumb_flags(flags, slot.condition)
+                && let Some(guarded) = guard_thumb_flags(flags, slot.condition, enable_native)
             {
                 return (status, vec![guarded]);
             }
             return partial_thumb_it("Thumb IT predicated flag effects are unsupported");
         }
+        _ if enable_native && status == LiftStatus::Exact && effects.len() > 1 => {
+            let mut guarded = Vec::with_capacity(effects.len());
+            for effect in &effects {
+                let Effect::Write {
+                    destination: dest @ Location::Register { slice },
+                    value,
+                    zero_extend_upper: false,
+                } = effect
+                else {
+                    return partial_thumb_it(reason);
+                };
+                if !thumb_it_register_value(value, true) {
+                    return partial_thumb_it(reason);
+                }
+                guarded.push(Effect::Write {
+                    destination: dest.clone(),
+                    value: Value::Select {
+                        condition: SelectCondition::Arm32 {
+                            code: slot.condition,
+                        },
+                        when_true: Box::new(value.clone()),
+                        when_false: Box::new(read_location(dest.clone())),
+                        bits: u16::from(slice.bits),
+                    },
+                    zero_extend_upper: false,
+                });
+            }
+            return (status, guarded);
+        }
         _ => return partial_thumb_it(reason),
     };
-    let Effect::Write {
-        destination: Location::Register { slice },
-        value,
-        zero_extend_upper: false,
-    } = write
-    else {
-        return partial_thumb_it(reason);
+    let (destination, value, bits) = match write {
+        Effect::Write {
+            destination: dest @ Location::Register { slice },
+            value,
+            zero_extend_upper: false,
+        } => (dest.clone(), value, u16::from(slice.bits)),
+        Effect::Write {
+            destination: dest @ Location::Memory { bits, .. },
+            value,
+            zero_extend_upper: false,
+        } if enable_native => (dest.clone(), value, *bits),
+        _ => return partial_thumb_it(reason),
     };
-    if !thumb_it_register_value(value) {
+    if !thumb_it_register_value(value, enable_native) {
         return partial_thumb_it(reason);
     }
     let write = Effect::Write {
-        destination: Location::Register {
-            slice: slice.clone(),
-        },
+        destination: destination.clone(),
         value: Value::Select {
             condition: SelectCondition::Arm32 {
                 code: slot.condition,
             },
             when_true: Box::new(value.clone()),
-            when_false: Box::new(read_location(Location::Register {
-                slice: slice.clone(),
-            })),
-            bits: 32,
+            when_false: Box::new(read_location(destination)),
+            bits,
         },
         zero_extend_upper: false,
     };
     if writes_flags {
         if enable_wide
             && status == LiftStatus::Exact
-            && let Some(guarded) = guard_thumb_flags(&effects[1], slot.condition)
+            && let Some(guarded) = guard_thumb_flags(&effects[1], slot.condition, enable_native)
         {
             return (status, vec![write, guarded]);
         }
@@ -337,7 +501,7 @@ fn lift_thumb_it(
     }
 }
 
-fn guard_thumb_flags(effect: &Effect, condition: u8) -> Option<Effect> {
+fn guard_thumb_flags(effect: &Effect, condition: u8, enable_native: bool) -> Option<Effect> {
     let Effect::Flags {
         op,
         rule,
@@ -348,7 +512,10 @@ fn guard_thumb_flags(effect: &Effect, condition: u8) -> Option<Effect> {
     else {
         return None;
     };
-    if !rule.is_arm32() || !thumb_it_register_value(left) || !thumb_it_register_value(right) {
+    if !rule.is_arm32()
+        || !thumb_it_register_value(left, enable_native)
+        || !thumb_it_register_value(right, enable_native)
+    {
         return None;
     }
     Some(Effect::Arm32GuardedFlags {
@@ -361,18 +528,71 @@ fn guard_thumb_flags(effect: &Effect, condition: u8) -> Option<Effect> {
     })
 }
 
-fn thumb_it_register_value(value: &Value) -> bool {
+fn thumb_it_register_value(value: &Value, allow_extended: bool) -> bool {
     match value {
         Value::Constant { .. } => true,
-        Value::Read { location } => matches!(location.as_ref(), Location::Register { .. }),
+        Value::Address { .. } => allow_extended,
+        Value::Read { location } => {
+            matches!(location.as_ref(), Location::Register { .. })
+                || (allow_extended && matches!(location.as_ref(), Location::Memory { .. }))
+        }
         Value::Binary { left, right, .. } | Value::PackedBinary { left, right, .. } => {
-            thumb_it_register_value(left) && thumb_it_register_value(right)
+            thumb_it_register_value(left, allow_extended)
+                && thumb_it_register_value(right, allow_extended)
         }
         Value::Extend { value, .. }
         | Value::ByteSwap { value, .. }
-        | Value::CountLeadingZeros { value, .. } => thumb_it_register_value(value),
+        | Value::CountLeadingZeros { value, .. } => thumb_it_register_value(value, allow_extended),
         _ => false,
     }
+}
+
+fn location_bits(location: &Location) -> Option<u16> {
+    match location {
+        Location::Register { slice } => Some(u16::from(slice.bits)),
+        Location::Memory { bits, .. } => Some(*bits),
+    }
+}
+
+fn lift_thumb_ldr_pc_return(bytes: &[u8]) -> Option<Lifted> {
+    let [0x5d, 0xf8, imm, 0xfb] = *bytes else {
+        return None;
+    };
+    if imm == 0 || imm % 4 != 0 {
+        return None;
+    }
+    Some((
+        LiftStatus::Exact,
+        vec![
+            Effect::Write {
+                destination: Location::Register {
+                    slice: register(13),
+                },
+                value: binary(BinaryOp::Add, read(13), constant(u32::from(imm)), 32),
+                zero_extend_upper: false,
+            },
+            Effect::Arm32Return {
+                target: read_location(memory(13, 0)),
+            },
+        ],
+    ))
+}
+
+fn indirect_call(mode: ArmMode, bytes: &[u8]) -> Option<Lifted> {
+    let rm = match (mode, bytes) {
+        (ArmMode::Thumb, [lo, 0x47]) if lo & 0x87 == 0x80 => u32::from((lo >> 3) & 0xf),
+        (ArmMode::Arm, [b0, 0xff, 0x2f, 0xe1]) if (b0 & 0xf0) == 0x30 => u32::from(b0 & 0xf),
+        _ => return None,
+    };
+    if rm == 15 {
+        return None;
+    }
+    Some(partial(
+        Effect::Call {
+            target: ControlTarget::Indirect { value: read(rm) },
+        },
+        "ARM32 link register, execution mode and ABI effects are unsupported",
+    ))
 }
 
 fn partial_thumb_it(reason: &str) -> Lifted {
@@ -1463,5 +1683,141 @@ mod tests {
             ]
         );
         assert!(matches!(instruction.effects[2], Effect::Opaque { .. }));
+    }
+
+    #[test]
+    fn native_schema_lifts_thumb_ldr_pc_blx_cbz_and_predicated_it_loads() {
+        let legacy = lift_with_schema(ArmMode::Thumb, "5df804fb", THUMB_IT_IR_SCHEMA_VERSION);
+        assert_eq!(legacy.status, LiftStatus::Opaque);
+
+        let native = lift_with_schema(
+            ArmMode::Thumb,
+            "5df804fb",
+            NATIVE_COVERAGE_IR_SCHEMA_VERSION,
+        );
+        assert_eq!(native.status, LiftStatus::Exact);
+        assert!(matches!(
+            native.effects.as_slice(),
+            [Effect::Write { .. }, Effect::Arm32Return { .. }]
+        ));
+
+        for (mode, bytes) in [(ArmMode::Thumb, "9847"), (ArmMode::Arm, "33ff2fe1")] {
+            let rec = it_record(bytes, "indirect_call", vec![0x1000 + (bytes.len() as u64 / 2)], None);
+            let lifted = lift_record(&rec, mode, NATIVE_COVERAGE_IR_SCHEMA_VERSION);
+            assert_eq!(lifted.status, LiftStatus::Partial);
+            assert!(matches!(
+                lifted.effects.first(),
+                Some(Effect::Call {
+                    target: ControlTarget::Indirect { .. }
+                })
+            ));
+        }
+
+        let cbz = lift_record(
+            &it_record("08b1", "conditional_branch", vec![0x1006, 0x1002], None),
+            ArmMode::Thumb,
+            NATIVE_COVERAGE_IR_SCHEMA_VERSION,
+        );
+        assert_eq!(cbz.status, LiftStatus::Exact);
+        assert!(matches!(
+            cbz.effects.as_slice(),
+            [Effect::Arm32Branch {
+                condition: Arm32Condition::Zero { negate: false, .. },
+                ..
+            }]
+        ));
+
+        let mut it_ldr = it_record("0868", "next", vec![0x1002], Some((0, true)));
+        it_ldr.thumb_it = Some(ThumbItSlot {
+            origin: 0xffe,
+            condition: 0,
+            last: true,
+        });
+        assert_eq!(
+            lift_record(&it_ldr, ArmMode::Thumb, THUMB_IT_IR_SCHEMA_VERSION).status,
+            LiftStatus::Partial
+        );
+        let lifted_it = lift_record(&it_ldr, ArmMode::Thumb, NATIVE_COVERAGE_IR_SCHEMA_VERSION);
+        assert_eq!(lifted_it.status, LiftStatus::Exact);
+        assert!(matches!(
+            lifted_it.effects.as_slice(),
+            [Effect::Write {
+                value: Value::Select {
+                    condition: SelectCondition::Arm32 { code: 0 },
+                    ..
+                },
+                ..
+            }]
+        ));
+    }
+
+    #[test]
+    fn native_schema_lifts_predicated_thumb_it_pop_and_conditional_pop_return() {
+        let mut pop_regs = it_record("bde80007", "next", vec![0x1004], Some((0, false)));
+        pop_regs.thumb_it = Some(ThumbItSlot {
+            origin: 0xffa,
+            condition: 0,
+            last: false,
+        });
+        let lifted_regs = lift_record(&pop_regs, ArmMode::Thumb, NATIVE_COVERAGE_IR_SCHEMA_VERSION);
+        assert_eq!(lifted_regs.status, LiftStatus::Exact);
+        assert_eq!(lifted_regs.effects.len(), 4);
+        assert!(lifted_regs.effects.iter().all(|effect| {
+            matches!(
+                effect,
+                Effect::Write {
+                    value: Value::Select {
+                        condition: SelectCondition::Arm32 { code: 0 },
+                        ..
+                    },
+                    ..
+                }
+            )
+        }));
+
+        let mut pop_ret = it_record(
+            "f0bd",
+            "conditional_branch",
+            vec![0x1200, 0x1002],
+            Some((0, true)),
+        );
+        pop_ret.thumb_it = Some(ThumbItSlot {
+            origin: 0xffa,
+            condition: 0,
+            last: true,
+        });
+        let lifted_ret = lift_record(&pop_ret, ArmMode::Thumb, NATIVE_COVERAGE_IR_SCHEMA_VERSION);
+        assert_eq!(lifted_ret.status, LiftStatus::Exact);
+        assert_eq!(lifted_ret.effects.len(), 7);
+        // Saved PC load into LR must happen before the SP writeback.
+        assert!(matches!(
+            &lifted_ret.effects[4],
+            Effect::Write {
+                destination: Location::Register { slice },
+                value: Value::Select {
+                    condition: SelectCondition::Arm32 { code: 0 },
+                    ..
+                },
+                ..
+            } if *slice == register(14)
+        ));
+        assert!(matches!(
+            &lifted_ret.effects[5],
+            Effect::Write {
+                destination: Location::Register { slice },
+                value: Value::Select {
+                    condition: SelectCondition::Arm32 { code: 0 },
+                    ..
+                },
+                ..
+            } if *slice == register(13)
+        ));
+        assert!(matches!(
+            lifted_ret.effects.last(),
+            Some(Effect::Arm32Branch {
+                target: 0x1200,
+                condition: Arm32Condition::Nzcv { code: 0 },
+            })
+        ));
     }
 }

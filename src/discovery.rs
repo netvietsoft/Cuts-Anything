@@ -35,12 +35,12 @@ const MAX_DECODE_ATTEMPTS: usize = MAX_DISCOVERY_DECODE_ATTEMPTS;
 const MAX_SCAN_BYTES: usize = MAX_DISCOVERY_SCAN_BYTES;
 /// File bytes read for decoding before any executable byte was seen. The
 /// budget of one discovery adds a multiple of the executable bytes.
-const MIN_DECODE_READ_BYTES: usize = 128 * 1024 * 1024;
+const MIN_DECODE_READ_BYTES: usize = 256 * 1024 * 1024;
 /// Aligned code chunks kept for decoding. Traversal jumps between distant
 /// functions, so one window is reread for most branch targets.
 const CODE_CHUNK_BYTES: usize = 32 * 1024;
 const CODE_CHUNK_OVERLAP: usize = 32;
-const MAX_CACHED_CODE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_CACHED_CODE_BYTES: usize = 64 * 1024 * 1024;
 /// Addresses per bitmap page of the decoded-instruction sets.
 const BITS_PAGE_SHIFT: u32 = 15;
 const BITS_PAGE_WORDS: usize = 1 << (BITS_PAGE_SHIFT - 6);
@@ -805,7 +805,7 @@ fn discover_core(
                 total.saturating_add(
                     usize::try_from(range.end - range.start)
                         .unwrap_or(usize::MAX)
-                        .saturating_mul(8),
+                        .saturating_mul(32),
                 )
             }),
         warnings: BTreeSet::new(),

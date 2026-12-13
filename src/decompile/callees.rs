@@ -1465,7 +1465,12 @@ pub fn convert(
     }
     for (index, loc) in assignment.params.iter().enumerate() {
         let fits = match (&loc.place, registers.get(index)) {
-            (Place::Regs(list), Some(register)) => list.as_slice() == [*register],
+            (Place::Regs(list), Some(register)) => {
+                list.as_slice() == [*register]
+                    || (convention == crate::ir::CallConvention::Aapcs32
+                        && list.len() == 1
+                        && register.strip_prefix("arm_") == Some(list.as_slice()[0]))
+            }
             (Place::Stack(_), None) => true,
             _ => false,
         };
@@ -1781,6 +1786,12 @@ impl CalleeSource for CalleeNames {
         address: u64,
     ) -> Option<std::sync::Arc<super::library_types::jni::JniFunctionSig>> {
         self.reads.as_ref()?.jni_registered_method(address)
+    }
+
+    fn is_void_elf_lifecycle(&self, address: u64) -> bool {
+        self.reads
+            .as_ref()
+            .is_some_and(|reads| reads.is_void_elf_lifecycle(address))
     }
 
     fn exact_pure_float_arity(&self, address: u64, convention: crate::ir::CallConvention) -> Option<u8> {

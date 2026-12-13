@@ -45,6 +45,7 @@ fn register(function: &Function, root: &str) -> Option<VarId> {
 fn link_register(convention: CallConvention) -> Option<&'static str> {
     match convention {
         CallConvention::Aapcs64 | CallConvention::GoInternalArm64 => Some("x30"),
+        CallConvention::Aapcs32 => Some("arm_r14"),
         _ => None,
     }
 }

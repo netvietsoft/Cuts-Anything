@@ -2644,6 +2644,12 @@ fn packed(op: PackedBinaryOp, left: u128, right: u128, bits: u16, lane: u16) -> 
                     0
                 }
             }
+            PackedBinaryOp::CompareGreaterSigned => {
+                let sign_bit = 1u128 << (lane - 1);
+                let sa = ((a ^ sign_bit) as i128) - (sign_bit as i128);
+                let sb = ((b ^ sign_bit) as i128) - (sign_bit as i128);
+                if sa > sb { mask(lane) } else { 0 }
+            }
             PackedBinaryOp::AddPairs => unreachable!("handled above"),
         } & mask(lane);
         out |= value << (index * lane);

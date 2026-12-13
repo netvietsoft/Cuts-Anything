@@ -456,6 +456,12 @@ pub trait CalleeSource {
         None
     }
 
+    /// Whether `address` is a declared ELF init/fini lifecycle entry point
+    /// (`.init_array`, `.fini_array`, `.preinit_array`, `DT_INIT`, `DT_FINI`).
+    fn is_void_elf_lifecycle(&self, _address: u64) -> bool {
+        false
+    }
+
     /// Exact pure-float arity (`1..=8`) for an intra-module callee proven to
     /// read 0 GPR arguments, 0 incoming stack slots, and `v0..v<arity-1>`.
     fn exact_pure_float_arity(&self, _address: u64, _convention: CallConvention) -> Option<u8> {
@@ -553,6 +559,7 @@ pub fn convention_for_image(format: &str, architecture: &str) -> Option<CallConv
         ("elf" | "pe" | "macho", isa) if crate::aarch64::is_aarch64(isa) => {
             Some(CallConvention::Aapcs64)
         }
+        ("elf" | "raw_firmware", "arm") => Some(CallConvention::Aapcs32),
         ("elf", crate::riscv::RV64_ARCHITECTURE) => Some(CallConvention::RiscvLp64),
         ("elf", architecture) => crate::power::Variant::for_architecture(architecture)
             .map(crate::power_ir::convention)
@@ -963,6 +970,7 @@ pub fn argument_registers(convention: CallConvention) -> &'static [&'static str]
         CallConvention::SysvAmd64 => &["rdi", "rsi", "rdx", "rcx", "r8", "r9"],
         CallConvention::MicrosoftX64 => &["rcx", "rdx", "r8", "r9"],
         CallConvention::Aapcs64 => &["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7"],
+        CallConvention::Aapcs32 => &["arm_r0", "arm_r1", "arm_r2", "arm_r3"],
         CallConvention::MipsO32 => MIPS_O32.int_args,
         CallConvention::RiscvLp64 => super::abi::RISCV_LP64D.int_args,
         CallConvention::Ppc64ElfV2 => super::abi::PPC64_ELFV2.int_args,
@@ -1014,6 +1022,7 @@ pub fn stack_pointer(convention: CallConvention) -> Option<&'static str> {
         | CallConvention::MicrosoftX64
         | CallConvention::GoInternalAmd64 => Some("rsp"),
         CallConvention::Aapcs64 | CallConvention::GoInternalArm64 => Some("sp"),
+        CallConvention::Aapcs32 => Some("arm_r13"),
         CallConvention::MipsO32 => Some(MIPS_O32.stack_pointer),
         CallConvention::RiscvLp64 => Some("sp"),
         CallConvention::Ppc64ElfV2 | CallConvention::Ppc64ElfV1 => Some("ppc_r1"),
@@ -1041,7 +1050,10 @@ pub fn stack_pointer(convention: CallConvention) -> Option<&'static str> {
 pub fn outgoing_stack_base(convention: CallConvention) -> Option<i64> {
     match convention {
         CallConvention::MicrosoftX64 => Some(0x20),
-        CallConvention::SysvAmd64 | CallConvention::Aapcs64 | CallConvention::RiscvLp64 => Some(0),
+        CallConvention::SysvAmd64
+        | CallConvention::Aapcs64
+        | CallConvention::Aapcs32
+        | CallConvention::RiscvLp64 => Some(0),
         CallConvention::MipsO32 => Some(i64::from(MIPS_O32.shadow)),
         CallConvention::Ppc64ElfV2
         | CallConvention::Ppc64ElfV1
@@ -1079,7 +1091,7 @@ pub fn incoming_stack_base(convention: CallConvention) -> Option<i64> {
     match convention {
         CallConvention::MicrosoftX64 => Some(0x28),
         CallConvention::SysvAmd64 => Some(8),
-        CallConvention::Aapcs64 | CallConvention::RiscvLp64 => Some(0),
+        CallConvention::Aapcs64 | CallConvention::Aapcs32 | CallConvention::RiscvLp64 => Some(0),
         CallConvention::MipsO32 => Some(i64::from(MIPS_O32.shadow)),
         CallConvention::Ppc64ElfV2
         | CallConvention::Ppc64ElfV1
@@ -1137,7 +1149,7 @@ pub(crate) fn stack_argument_slot_bytes(convention: CallConvention) -> i64 {
         CallConvention::Mips32O32 | CallConvention::Mips32O32Be => {
             i64::from(super::abi::MIPS32_O32.stack_slot)
         }
-        CallConvention::I386(_) => 4,
+        CallConvention::I386(_) | CallConvention::Aapcs32 => 4,
         _ => 8,
     }
 }
@@ -2788,6 +2800,7 @@ fn reads_are_asked(convention: CallConvention) -> bool {
         CallConvention::MicrosoftX64
             | CallConvention::SysvAmd64
             | CallConvention::Aapcs64
+            | CallConvention::Aapcs32
             | CallConvention::RiscvLp64
             | CallConvention::Ppc64ElfV2
             | CallConvention::Ppc64ElfV1
@@ -4674,6 +4687,262 @@ fn carry_return_registers(function: &Function, table: &mut CallTable, through_lo
     }
 }
 
+fn function_has_indirect_call(function: &Function) -> bool {
+    function.blocks.iter().any(|block| {
+        block.body.iter().any(|&id| {
+            matches!(
+                &function.value(id).op,
+                Op::Call(site) if matches!(site.target, Target::Indirect { .. })
+            )
+        }) || matches!(
+            &block.term,
+            Terminator::TailCall { site, .. } if matches!(site.target, Target::Indirect { .. })
+        )
+    })
+}
+
+pub(super) fn infer_structural_jni_env_param0(function: &Function) -> bool {
+    use super::library_types::jni::JniHandleKind;
+
+    if !function_has_indirect_call(function) {
+        return false;
+    }
+
+    let (convention, ptr_bytes, ptr_bits): (CallConvention, u64, u16) = if function
+        .vars
+        .iter()
+        .enumerate()
+        .any(|(i, _)| VarId::try_from(i).is_ok_and(|v| function.var_is(v, "x0")))
+    {
+        (CallConvention::Aapcs64, 8, 64)
+    } else if function
+        .vars
+        .iter()
+        .enumerate()
+        .any(|(i, _)| VarId::try_from(i).is_ok_and(|v| function.var_is(v, "rdi")))
+    {
+        (CallConvention::SysvAmd64, 8, 64)
+    } else if function
+        .vars
+        .iter()
+        .enumerate()
+        .any(|(i, _)| VarId::try_from(i).is_ok_and(|v| function.var_is(v, "arm_r0")))
+    {
+        (CallConvention::Aapcs32, 4, 32)
+    } else {
+        return false;
+    };
+    let registers = argument_registers(convention);
+    let Some(arg0_reg) = registers.first() else {
+        return false;
+    };
+    let Some(arg0_var) = register(function, arg0_reg) else {
+        return false;
+    };
+    let sp_var = stack_pointer(convention).and_then(|name| register(function, name));
+    let sp_live_ins: Vec<ValueId> = sp_var
+        .map(|sp| {
+            function
+                .values
+                .iter()
+                .enumerate()
+                .filter_map(|(id, v)| (v.op == Op::LiveIn(sp)).then_some(id as ValueId))
+                .collect()
+        })
+        .unwrap_or_default();
+    let stack_offset = |mut val: ValueId| -> Option<i64> {
+        let mut acc = 0i64;
+        for _ in 0..4 {
+            if sp_live_ins.contains(&val) {
+                return Some(acc);
+            }
+            match function.values.get(val as usize)?.op {
+                Op::Bin(BinaryOp::Add, a, b) => {
+                    if let Op::Const(c) = function.value(b).op {
+                        acc = acc.checked_add(c.get() as u64 as i64)?;
+                        val = a;
+                    } else if let Op::Const(c) = function.value(a).op {
+                        acc = acc.checked_add(c.get() as u64 as i64)?;
+                        val = b;
+                    } else {
+                        return None;
+                    }
+                }
+                Op::Bin(BinaryOp::Subtract, a, b) => {
+                    if let Op::Const(c) = function.value(b).op {
+                        acc = acc.checked_sub(c.get() as u64 as i64)?;
+                        val = a;
+                    } else {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        None
+    };
+    let split_const = |val: ValueId| -> (ValueId, i64) {
+        if let Some(value) = function.values.get(val as usize) {
+            match value.op {
+                Op::Bin(BinaryOp::Add, a, b) => {
+                    if let Op::Const(c) = function.value(b).op {
+                        return (a, c.get() as u64 as i64);
+                    }
+                    if let Op::Const(c) = function.value(a).op {
+                        return (b, c.get() as u64 as i64);
+                    }
+                }
+                Op::Bin(BinaryOp::Subtract, a, b) => {
+                    if let Op::Const(c) = function.value(b).op {
+                        return (a, -(c.get() as u64 as i64));
+                    }
+                }
+                _ => {}
+            }
+        }
+        (val, 0)
+    };
+
+    let n = function.values.len();
+    let mut is_arg0 = vec![false; n];
+    let mut has_livein = false;
+    for (id, value) in function.values.iter().enumerate() {
+        if value.op == Op::LiveIn(arg0_var) && value.bits == ptr_bits {
+            is_arg0[id] = true;
+            has_livein = true;
+        }
+    }
+    if !has_livein {
+        return false;
+    }
+    let mut is_vtable = vec![false; n];
+    let mut slot_arg0: BTreeMap<i64, bool> = BTreeMap::new();
+    let mut slot_vtable: BTreeMap<i64, bool> = BTreeMap::new();
+
+    for _ in 0..4 {
+        let mut changed = false;
+        for (id, value) in function.values.iter().enumerate() {
+            match &value.op {
+                Op::Phi { inputs, .. } if !inputs.is_empty() => {
+                    if !is_arg0[id]
+                        && inputs
+                            .iter()
+                            .all(|&(_, inp)| inp as usize == id || is_arg0.get(inp as usize).copied() == Some(true))
+                        && inputs.iter().any(|&(_, inp)| inp as usize != id)
+                    {
+                        is_arg0[id] = true;
+                        changed = true;
+                    }
+                    if !is_vtable[id]
+                        && inputs
+                            .iter()
+                            .all(|&(_, inp)| inp as usize == id || is_vtable.get(inp as usize).copied() == Some(true))
+                        && inputs.iter().any(|&(_, inp)| inp as usize != id)
+                    {
+                        is_vtable[id] = true;
+                        changed = true;
+                    }
+                }
+                Op::Store { addr, v, .. } if function.value(*v).bits == ptr_bits => {
+                    if let Some(slot) = stack_offset(*addr) {
+                        let a_flag = is_arg0.get(*v as usize).copied() == Some(true);
+                        slot_arg0
+                            .entry(slot)
+                            .and_modify(|e| *e &= a_flag)
+                            .or_insert(a_flag);
+                        let v_flag = is_vtable.get(*v as usize).copied() == Some(true);
+                        slot_vtable
+                            .entry(slot)
+                            .and_modify(|e| *e &= v_flag)
+                            .or_insert(v_flag);
+                    }
+                }
+                Op::Load { addr, .. } if value.bits == ptr_bits => {
+                    if !is_arg0[id]
+                        && let Some(slot) = stack_offset(*addr)
+                        && slot_arg0.get(&slot).copied() == Some(true)
+                    {
+                        is_arg0[id] = true;
+                        changed = true;
+                    }
+                    if !is_vtable[id] {
+                        if let Some(slot) = stack_offset(*addr)
+                            && slot_vtable.get(&slot).copied() == Some(true)
+                        {
+                            is_vtable[id] = true;
+                            changed = true;
+                        }
+                        let (base, off) = split_const(*addr);
+                        if off == 0 && is_arg0.get(base as usize).copied() == Some(true) {
+                            is_vtable[id] = true;
+                            changed = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let mut matched_slots = BTreeSet::new();
+    let mut max_off = 0u64;
+    let mut contradicted = false;
+    let mut check_site = |site: &CallSite| {
+        let Target::Indirect { value: target_val } = site.target else {
+            return;
+        };
+        let Some(Op::Load { addr, .. }) = function
+            .values
+            .get(target_val as usize)
+            .filter(|v| v.bits == ptr_bits)
+            .map(|v| &v.op)
+        else {
+            return;
+        };
+        let (vtable_ptr, slot_off) = split_const(*addr);
+        if is_vtable.get(vtable_ptr as usize).copied() != Some(true) {
+            return;
+        }
+        let Ok(slot_off) = u64::try_from(slot_off) else {
+            contradicted = true;
+            return;
+        };
+        if slot_off < ptr_bytes * 4
+            || !slot_off.is_multiple_of(ptr_bytes)
+            || JniHandleKind::Env.method_at_stride(slot_off, ptr_bytes).is_none()
+        {
+            contradicted = true;
+            return;
+        }
+        let passes_arg0 = site
+            .args
+            .iter()
+            .find(|a| a.loc == ArgLoc::Register(arg0_var))
+            .is_some_and(|a| is_arg0.get(a.value as usize).copied() == Some(true));
+        if !passes_arg0 {
+            contradicted = true;
+            return;
+        }
+        matched_slots.insert(slot_off);
+        max_off = max_off.max(slot_off);
+    };
+    for block in &function.blocks {
+        for &id in &block.body {
+            if let Op::Call(site) = &function.value(id).op {
+                check_site(site);
+            }
+        }
+        if let Terminator::TailCall { site, .. } = &block.term {
+            check_site(site);
+        }
+    }
+    let min_off = ptr_bytes * 16;
+    !contradicted && (max_off >= min_off || matched_slots.len() >= 2)
+}
+
 pub(super) fn jni_indirect_calls(
     function: &Function,
     callees: &dyn CalleeSource,
@@ -4686,20 +4955,31 @@ pub(super) fn jni_indirect_calls(
 > {
     use super::library_types::jni::{self, JniHandleKind};
 
-    let convention = if function
+    if !function_has_indirect_call(function) {
+        return IdMap::default();
+    }
+
+    let (convention, ptr_bytes, ptr_bits): (CallConvention, u64, u16) = if function
         .vars
         .iter()
         .enumerate()
         .any(|(i, _)| VarId::try_from(i).is_ok_and(|v| function.var_is(v, "x0")))
     {
-        CallConvention::Aapcs64
+        (CallConvention::Aapcs64, 8, 64)
     } else if function
         .vars
         .iter()
         .enumerate()
         .any(|(i, _)| VarId::try_from(i).is_ok_and(|v| function.var_is(v, "rdi")))
     {
-        CallConvention::SysvAmd64
+        (CallConvention::SysvAmd64, 8, 64)
+    } else if function
+        .vars
+        .iter()
+        .enumerate()
+        .any(|(i, _)| VarId::try_from(i).is_ok_and(|v| function.var_is(v, "arm_r0")))
+    {
+        (CallConvention::Aapcs32, 4, 32)
     } else {
         return IdMap::default();
     };
@@ -4787,11 +5067,24 @@ pub(super) fn jni_indirect_calls(
                 continue;
             };
             for (id, value) in function.values.iter().enumerate() {
-                if value.op == Op::LiveIn(var) && value.bits == 64 {
+                if value.op == Op::LiveIn(var) && value.bits == ptr_bits {
                     handle_kind.insert(id as ValueId, kind);
                 }
             }
         }
+    } else if infer_structural_jni_env_param0(function) {
+        if let Some(reg_name) = registers.first()
+            && let Some(var) = register(function, reg_name)
+        {
+            for (id, value) in function.values.iter().enumerate() {
+                if value.op == Op::LiveIn(var) && value.bits == ptr_bits {
+                    handle_kind.insert(id as ValueId, JniHandleKind::Env);
+                }
+            }
+        }
+    }
+    if handle_kind.is_empty() {
+        return IdMap::default();
     }
 
     let mut slot_kind: BTreeMap<i64, Option<JniHandleKind>> = BTreeMap::new();
@@ -4861,7 +5154,7 @@ pub(super) fn jni_indirect_calls(
                         }
                     }
                 }
-                Op::Store { addr, v, .. } if function.value(*v).bits == 64 => {
+                Op::Store { addr, v, .. } if function.value(*v).bits == ptr_bits => {
                     if let Some(kind) = handle_kind.get(v).copied()
                         && let Some(slot) = stack_offset(*addr)
                     {
@@ -4877,7 +5170,7 @@ pub(super) fn jni_indirect_calls(
                         }
                     }
                 }
-                Op::Load { addr, .. } if value.bits == 64 => {
+                Op::Load { addr, .. } if value.bits == ptr_bits => {
                     if !handle_kind.contains_key(&vid)
                         && let Some(slot) = stack_offset(*addr)
                         && let Some(&Some(kind)) = slot_kind.get(&slot)
@@ -4907,7 +5200,7 @@ pub(super) fn jni_indirect_calls(
                 let Some(Op::Load { addr, .. }) = function
                     .values
                     .get(target_val as usize)
-                    .filter(|v| v.bits == 64)
+                    .filter(|v| v.bits == ptr_bits)
                     .map(|v| &v.op)
                 else {
                     return;
@@ -4919,7 +5212,7 @@ pub(super) fn jni_indirect_calls(
                 let Some(&kind) = vtable_kind.get(&vtable_ptr) else {
                     return;
                 };
-                let Some(sig) = kind.method_at(slot_off) else {
+                let Some(sig) = kind.method_at_stride(slot_off, ptr_bytes) else {
                     return;
                 };
                 if found.insert(insn, (kind, sig)).is_none() {

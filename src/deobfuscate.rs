@@ -21,8 +21,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::{Result, ensure};
-use object::{Object, ObjectSection};
-use serde::Serialize;
+use object::{Object, ObjectSection, ObjectSymbol};
+use serde::{Deserialize, Serialize};
 
 use crate::annotations;
 use crate::emulate;
@@ -35,6 +35,14 @@ pub struct DecryptedString {
     pub address: String,
     pub value: String,
     pub init_function: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DexVmpBinding {
+    pub java_method: String,
+    pub signature: String,
+    pub native_va: String,
+    pub opcode_handlers: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -796,13 +804,19 @@ pub fn unflatten_cff_source(src: &str) -> (String, bool, usize) {
     for (idx, line) in lines.iter().enumerate() {
         let t = line.trim();
         if t.starts_with("switch (") && t.ends_with(") {") {
-            let sv = t
+            let mut sv = t
                 .trim_start_matches("switch (")
                 .trim_end_matches(") {")
-                .trim()
-                .to_owned();
-            // Look backwards up to 10 lines for enclosing loop + initial `sv = K;`
-            for back in (idx.saturating_sub(6)..idx).rev() {
+                .trim();
+            // Handle AArch64 casts like `switch ((int32_t)w8) {`.
+            if let Some(after_cast) = sv.strip_prefix('(') {
+                if let Some((_, rest)) = after_cast.split_once(')') {
+                    sv = rest.trim();
+                }
+            }
+            let sv = sv.trim_matches(|c| c == '(' || c == ')').trim().to_owned();
+            // Look backwards up to 12 lines for enclosing loop + initial `sv = K;`
+            for back in (idx.saturating_sub(12)..idx).rev() {
                 let bt = lines[back].trim();
                 if bt.starts_with("while") || bt.starts_with("for (;;)") || bt == "do {" {
                     loop_start = Some(back);
@@ -810,12 +824,13 @@ pub fn unflatten_cff_source(src: &str) -> (String, bool, usize) {
                 }
             }
             if let Some(ls) = loop_start {
-                for init_scan in (ls.saturating_sub(8)..ls).rev() {
+                for init_scan in (ls.saturating_sub(16)..ls).rev() {
                     let it = lines[init_scan].trim();
                     if let Some((lhs, rhs)) = it.split_once(" = ") {
                         let lhs_var = lhs.split_whitespace().last().unwrap_or("");
                         if lhs_var == sv {
-                            if let Some(val) = parse_c_int(rhs.trim_end_matches(';')) {
+                            let clean_rhs = strip_c_cast_prefix(rhs.trim_end_matches(';').trim());
+                            if let Some(val) = parse_c_int(clean_rhs) {
                                 init_state = Some(val);
                                 state_var = Some(sv);
                                 switch_line = Some(idx);
@@ -975,11 +990,47 @@ fn parse_case_block(state: i128, raw_lines: &[String], sv: &str) -> CffCaseBlock
                 break;
             }
         }
+        // Single-line `if (cond) { sv = Kt; } else { sv = Kf; }` or `if (cond) sv = Kt; else sv = Kf;`
+        if let Some(rest) = t.strip_prefix("if (") {
+            if let Some((cond, after)) = rest.split_once(") ") {
+                if let Some((true_part, false_part)) = after.split_once(" else ") {
+                    let tp = true_part.trim().trim_matches(|c| c == '{' || c == '}').trim();
+                    let fp = false_part.trim().trim_matches(|c| c == '{' || c == '}').trim();
+                    if let (Some(kt), Some(kf)) = (
+                        extract_state_assign(tp, sv),
+                        extract_state_assign(fp, sv),
+                    ) {
+                        next = Some(NextState::Cond {
+                            cond: strip_outer_parens(cond.trim()).to_owned(),
+                            true_state: kt,
+                            false_state: kf,
+                        });
+                        break;
+                    }
+                } else {
+                    let tp = after.trim().trim_matches(|c| c == '{' || c == '}').trim();
+                    if let Some(kt) = extract_state_assign(tp, sv) {
+                        if let Some(kf) = raw_lines.get(i + 1).and_then(|l| extract_state_assign(l, sv)) {
+                            next = Some(NextState::Cond {
+                                cond: strip_outer_parens(cond.trim()).to_owned(),
+                                true_state: kt,
+                                false_state: kf,
+                            });
+                            break;
+                        }
+                    }
+                }
+            }
+        }
         // Ternary `sv = cond ? Kt : Kf;`
         if let Some(rhs) = extract_state_rhs(t, sv) {
+            let rhs = strip_c_cast_prefix(rhs);
             if let Some((cond, branches)) = rhs.split_once(" ? ") {
                 if let Some((kt_s, kf_s)) = branches.split_once(" : ") {
-                    if let (Some(kt), Some(kf)) = (parse_c_int(kt_s), parse_c_int(kf_s)) {
+                    if let (Some(kt), Some(kf)) = (
+                        parse_c_int(strip_c_cast_prefix(kt_s)),
+                        parse_c_int(strip_c_cast_prefix(kf_s)),
+                    ) {
                         next = Some(NextState::Cond {
                             cond: strip_outer_parens(cond).to_owned(),
                             true_state: kt,
@@ -1005,11 +1056,26 @@ fn parse_case_block(state: i128, raw_lines: &[String], sv: &str) -> CffCaseBlock
     CffCaseBlock { _state: state, body, next }
 }
 
+fn strip_c_cast_prefix(s: &str) -> &str {
+    let mut cur = s.trim();
+    while let Some(after) = cur.strip_prefix('(') {
+        let Some((inside, rest)) = after.split_once(')') else {
+            break;
+        };
+        if inside.contains("_t") || matches!(inside.trim(), "int" | "unsigned" | "long" | "short") {
+            cur = rest.trim();
+        } else {
+            break;
+        }
+    }
+    cur
+}
+
 fn extract_state_rhs<'a>(line: &'a str, sv: &str) -> Option<&'a str> {
     let t = line.trim().trim_end_matches(';');
     let (lhs, rhs) = t.split_once(" = ")?;
     if lhs.trim() == sv {
-        Some(rhs.trim())
+        Some(strip_c_cast_prefix(rhs.trim()))
     } else {
         None
     }
@@ -1109,17 +1175,30 @@ pub fn decrypt_init_array_strings(
         let Ok(name) = sec.name() else {
             continue;
         };
-        if matches!(name, ".init_array" | ".ctors" | ".CRT$XCU") {
-            let data = sec.data().unwrap_or(&[]);
-            for chunk in data.chunks_exact(ptr_size) {
+        if matches!(
+            name,
+            ".init_array" | ".ctors" | ".CRT$XCU" | "__mod_init_func"
+        ) {
+            let mapped = image
+                .read_mapped_prefix(sec.address(), (sec.size() as usize).min(64 * 1024))
+                .map(|mb| mb.bytes)
+                .unwrap_or_else(|_| sec.data().unwrap_or(&[]).to_vec());
+            for chunk in mapped.chunks_exact(ptr_size) {
                 let va = if ptr_size == 8 {
                     u64::from_le_bytes(chunk.try_into().unwrap())
                 } else {
                     u64::from(u32::from_le_bytes(chunk.try_into().unwrap()))
                 };
-                if va != 0 && va != u64::MAX {
+                if va != 0 && va != u64::MAX && !init_vas.contains(&va) {
                     init_vas.push(va);
                 }
+            }
+        }
+    }
+    if let Some(hdr) = crate::apple_bundle::inspect_macho_headers(&bytes) {
+        for va in hdr.mod_init_vas {
+            if va != 0 && !init_vas.contains(&va) {
+                init_vas.push(va);
             }
         }
     }
@@ -1191,6 +1270,154 @@ pub fn decrypt_init_array_strings(
     }
 
     Ok(results)
+}
+
+fn read_mapped_cstr(image: &Image, va: u64, cap: usize) -> Option<String> {
+    if va == 0 {
+        return None;
+    }
+    let bytes = image.read_mapped_prefix(va, cap).ok()?.bytes;
+    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    let s = std::str::from_utf8(&bytes[..end]).ok()?.trim().to_owned();
+    (!s.is_empty()).then_some(s)
+}
+
+fn read_mapped_ptr(image: &Image, va: u64, ptr_size: usize) -> Option<u64> {
+    let mb = image.read_mapped_prefix(va, ptr_size).ok()?;
+    let b = mb.bytes.get(..ptr_size)?;
+    Some(if ptr_size == 8 {
+        u64::from_le_bytes(b.try_into().ok()?)
+    } else {
+        u64::from(u32::from_le_bytes(b.try_into().ok()?))
+    })
+}
+
+/// Emulate `JNI_OnLoad` with the smart JNIEnv*/JavaVM* arena to intercept `RegisterNatives`
+/// (`JNINativeInterface` slot 215) and recover dynamic `DEX-VMP` / obfuscated JNI bindings.
+pub fn recover_dex_vmp_bindings(image: &Image, binary_path: &Path) -> Vec<DexVmpBinding> {
+    let Ok(bytes) = std::fs::read(binary_path) else {
+        return Vec::new();
+    };
+    let Ok(obj) = object::File::parse(&*bytes) else {
+        return Vec::new();
+    };
+    let mut jni_onload_va = None;
+    for sym in obj.dynamic_symbols().chain(obj.symbols()) {
+        if let Ok(nm) = sym.name()
+            && (nm == "JNI_OnLoad" || nm == "_JNI_OnLoad")
+            && sym.address() != 0
+        {
+            jni_onload_va = Some(sym.address());
+            break;
+        }
+    }
+    if jni_onload_va.is_none()
+        && let Ok(exps) = obj.exports()
+    {
+        for e in exps.flatten() {
+            if let Ok(nm) = std::str::from_utf8(match e.name() {
+                object::NameOrOrdinal::Name(b) => b,
+                _ => continue,
+            }) && (nm == "JNI_OnLoad" || nm == "_JNI_OnLoad")
+                && let object::ExportTarget::Address { address } = e.target()
+            {
+                jni_onload_va = Some(address);
+                break;
+            }
+        }
+    }
+    let Some(onload_va) = jni_onload_va else {
+        return Vec::new();
+    };
+
+    let ptr_size = match image.info.architecture.as_str() {
+        "aarch64" | "x86_64" | "riscv64" => 8usize,
+        _ => 4usize,
+    };
+    let env = emulate::Environment {
+        image,
+        callee_name: &|_| None,
+        function_start: &|_| false,
+        slot_name: &|_| None,
+        import_stub: &|_| false,
+        defined: &|_| None,
+    };
+    let req = emulate::build_smart_probe_request(image, onload_va, "JNI_OnLoad", 120_000, 12);
+    let Ok(Ok(rep)) = emulate::run(
+        &env,
+        &req,
+        emulate::Render {
+            full: false,
+            offset: 0,
+            limit: 16,
+            include_stack: false,
+        },
+    ) else {
+        return Vec::new();
+    };
+
+    let mut out = Vec::new();
+    let Some(rows) = rep
+        .body
+        .get("calls")
+        .and_then(|c| c.get("rows"))
+        .and_then(|r| r.as_array())
+    else {
+        return out;
+    };
+
+    for row in rows {
+        if row.get("kind").and_then(|k| k.as_str()) != Some("smart_jni_register_natives") {
+            continue;
+        }
+        let Some(args) = row.get("arguments").and_then(|a| a.as_array()) else {
+            continue;
+        };
+        let methods_ptr = args
+            .get(2)
+            .and_then(|v| v.as_str())
+            .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0);
+        let count = args
+            .get(3)
+            .and_then(|v| v.as_str())
+            .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0)
+            .min(64) as usize;
+        let stride = (ptr_size * 3) as u64;
+        for i in 0..count {
+            let entry_va = methods_ptr + (i as u64) * stride;
+            let name_ptr = read_mapped_ptr(image, entry_va, ptr_size).unwrap_or(0);
+            let sig_ptr = read_mapped_ptr(image, entry_va + ptr_size as u64, ptr_size).unwrap_or(0);
+            let fn_ptr =
+                read_mapped_ptr(image, entry_va + (ptr_size * 2) as u64, ptr_size).unwrap_or(0);
+            if fn_ptr == 0 {
+                continue;
+            }
+            let java_method = read_mapped_cstr(image, name_ptr, 128)
+                .unwrap_or_else(|| format!("vmp_method_{i}"));
+            let signature =
+                read_mapped_cstr(image, sig_ptr, 128).unwrap_or_else(|| "()V".into());
+            let opcode_handlers = crate::instruction_window::decode_window(image, fn_ptr, 64, false)
+                .map(|w| {
+                    w.instructions
+                        .iter()
+                        .filter(|ins| {
+                            let d = ins.instruction.to_ascii_lowercase();
+                            d.starts_with("br ") || d.starts_with("jmp ") || d.starts_with("b.")
+                        })
+                        .count()
+                })
+                .unwrap_or(0);
+            out.push(DexVmpBinding {
+                java_method,
+                signature,
+                native_va: format!("0x{fn_ptr:x}"),
+                opcode_handlers,
+            });
+        }
+    }
+    out
 }
 
 fn extract_c_string_from_written(buf: &[u8]) -> Option<String> {
@@ -1403,5 +1630,39 @@ int64_t secret_fn(int64_t a, int64_t b) {
         assert!(clean.contains("acc = acc - 10;"));
         assert!(clean.contains("acc = acc + 5;"));
         assert!(clean.contains("return acc;"));
+    }
+
+    #[test]
+    fn aarch64_ollvm_cff_with_casts_unflattens() {
+        let obf = "\
+uint64_t sub_2e58(uint64_t x0, uint64_t x1) {
+  uint32_t w8 = (uint32_t)0x100;
+  uint64_t x2 = 0;
+  while (1) {
+    switch ((int32_t)w8) {
+      case 0x100:
+        x2 = x0 + 1;
+        if ((int64_t)x0 > (int64_t)x1) w8 = (uint32_t)0x200; else w8 = 0x300;
+        break;
+      case 0x200:
+        x2 = x2 * 2;
+        w8 = 0x400;
+        break;
+      case 0x300:
+        x2 = x2 + 3;
+        w8 = 0x400;
+        break;
+      case 0x400:
+        return x2;
+    }
+  }
+}";
+        let (unflat, did_cff, states) = unflatten_cff_source(obf);
+        assert!(did_cff);
+        assert_eq!(states, 4);
+        assert!(!unflat.contains("switch ("));
+        assert!(unflat.contains("if ((int64_t)x0 > (int64_t)x1) {"));
+        assert!(unflat.contains("x2 = x2 * 2;"));
+        assert!(unflat.contains("return x2;"));
     }
 }

@@ -2113,6 +2113,7 @@ impl Expression<'_> {
                     PackedBinaryOp::UnsignedSaturatingAdd => "packed_usat_add",
                     PackedBinaryOp::UnsignedSaturatingSubtract => "packed_usat_sub",
                     PackedBinaryOp::CompareEqual => "packed_cmp_eq",
+                    PackedBinaryOp::CompareGreaterSigned => "packed_cmp_gt",
                     PackedBinaryOp::AddPairs => "packed_add_pairs",
                 };
                 let left = self.value(left);

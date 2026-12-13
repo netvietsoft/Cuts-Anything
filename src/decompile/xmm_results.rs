@@ -856,11 +856,32 @@ pub(crate) fn excuse(
                     .map(std::sync::Arc::new)
             })
     };
+    let aarch64_hint_ret_stub = convention == FloatConvention::Aapcs64
+        && ir.blocks.len() == 1
+        && ir.blocks[0].successors.is_empty()
+        && (2..=4).contains(&ir.blocks[0].instructions.len())
+        && ir.blocks[0].instructions[..ir.blocks[0].instructions.len() - 1]
+            .iter()
+            .all(|insn| {
+                matches!(
+                    insn.effects.as_slice(),
+                    [Effect::Nop | Effect::Aarch64Bti { .. }]
+                )
+            })
+        && matches!(
+            ir.blocks[0]
+                .instructions
+                .last()
+                .map(|insn| insn.effects.as_slice()),
+            Some([Effect::RegisterReturn { .. } | Effect::Return { .. }])
+        );
     let own_is_ctor_dtor = use_types
-        && (callees
-            .name(function.entry)
-            .as_deref()
-            .is_some_and(super::itanium_sig::is_ctor_or_dtor)
+        && (aarch64_hint_ret_stub
+            || callees.is_void_elf_lifecycle(function.entry)
+            || callees
+                .name(function.entry)
+                .as_deref()
+                .is_some_and(super::itanium_sig::is_ctor_or_dtor)
             || callees
                 .jni_registered_method(function.entry)
                 .is_some_and(|sig| sig.returns_non_float())

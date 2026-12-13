@@ -699,7 +699,6 @@ fn elf_loader(
         return Loader::new("elf_dynamic", Filter::Incomplete);
     };
     let little = header[5] == 1;
-    let wide = header[4] == 2;
     let kind = if little {
         u16::from_le_bytes([header[16], header[17]])
     } else {
@@ -713,24 +712,34 @@ fn elf_loader(
         loader.notes.push(format!("ELF type {kind} is not decoded"));
         return loader;
     }
-    let relative = match image.info.architecture.as_str() {
-        "x86_64" => 8,
-        "aarch64" => 1027,
-        other => {
-            loader
-                .notes
-                .push(format!("{other} ELF relocations are not decoded"));
-            return loader;
-        }
-    };
-    if !(little && wide) {
+    let arch = image.info.architecture.as_str();
+    if !matches!(
+        arch,
+        "x86_64"
+            | "aarch64"
+            | "arm"
+            | "arm32"
+            | "armv7"
+            | "thumb"
+            | "x86"
+            | "i386"
+            | "i686"
+            | "x86_32"
+            | crate::riscv::RV64_ARCHITECTURE
+    ) {
         loader
             .notes
-            .push("only little-endian ELF64 relocations are decoded".into());
+            .push(format!("{arch} ELF relocations are not decoded"));
         return loader;
     }
-    let dynamic = match image.elf_dynamic_bytes() {
-        Ok(Some((dynamic, _))) => dynamic,
+    if !little || header[4] == 0 || header[4] > 2 {
+        loader
+            .notes
+            .push("only little-endian ELF32/ELF64 relocations are decoded".into());
+        return loader;
+    }
+    let (dynamic, is_64, little_endian) = match image.elf_any_dynamic_bytes() {
+        Ok(Some(dyn_info)) => dyn_info,
         Ok(None) => {
             // A position-independent image without a dynamic table.
             loader.filter = Filter::NotApplicable;
@@ -741,43 +750,63 @@ fn elf_loader(
             return loader;
         }
     };
-    let mut tags: HashMap<u64, u64> = HashMap::new();
-    for row in dynamic.chunks_exact(16) {
-        let tag = u64::from_le_bytes(row[..8].try_into().expect("8 bytes"));
-        if tag == 0 {
-            break;
-        }
-        tags.entry(tag)
-            .or_insert(u64::from_le_bytes(row[8..].try_into().expect("8 bytes")));
-    }
-    // DT_REL, DT_ANDROID_REL, DT_ANDROID_RELA, DT_ANDROID_RELR.
-    for (tag, name) in [
-        (17, "DT_REL"),
-        (0x6000_000f, "DT_ANDROID_REL"),
-        (0x6000_0011, "DT_ANDROID_RELA"),
-        (0x6fff_e000, "DT_ANDROID_RELR"),
-    ] {
-        if tags.contains_key(&tag) {
-            loader.notes.push(format!("{name} is not decoded"));
-            return loader;
-        }
-    }
+    let tags = crate::elf_relocs::parse_dynamic_tags(&dynamic, is_64, little_endian);
+    let ptr_bytes = if is_64 { 8u64 } else { 4u64 };
     let mut complete = true;
     let mut rows_left = MAX_RELA_ROWS;
     let mut symbol = Vec::new();
-    for (address, size, applies) in [
-        (tags.get(&7), tags.get(&8), true),
-        (tags.get(&23), tags.get(&2), tags.get(&20) == Some(&7)),
+    let rela_row_bytes = if is_64 { 24u64 } else { 12u64 };
+    let rel_row_bytes = if is_64 { 16u64 } else { 8u64 };
+
+    fn apply_reloc_slice(
+        decoded: &[crate::elf_relocs::DynamicReloc],
+        loader: &mut Loader,
+        symbol: &mut Vec<u64>,
+        complete: &mut bool,
+    ) {
+        for &rel in decoded {
+            match rel.kind {
+                crate::elf_relocs::RelocKind::None => {}
+                crate::elf_relocs::RelocKind::Relative => {
+                    if rel.has_explicit_addend {
+                        loader.relative.insert(rel.offset, rel.addend as u64);
+                    } else if loader.relr.len() < MAX_RELR_SLOTS {
+                        loader.relr.push(rel.offset);
+                    } else {
+                        *complete = false;
+                    }
+                }
+                crate::elf_relocs::RelocKind::Copy | crate::elf_relocs::RelocKind::Symbol => {
+                    symbol.push(rel.offset);
+                }
+            }
+        }
+    }
+
+    // 1. DT_RELA, DT_REL, and DT_JMPREL
+    for (addr_tag, size_tag, is_rela, valid_type) in [
+        (crate::elf_relocs::DT_RELA, crate::elf_relocs::DT_RELASZ, true, true),
+        (crate::elf_relocs::DT_REL, crate::elf_relocs::DT_RELSZ, false, true),
+        (
+            crate::elf_relocs::DT_JMPREL,
+            crate::elf_relocs::DT_PLTRELSZ,
+            tags.get(&crate::elf_relocs::DT_PLTREL) == Some(&crate::elf_relocs::DT_RELA),
+            matches!(
+                tags.get(&crate::elf_relocs::DT_PLTREL).copied(),
+                Some(x) if x == crate::elf_relocs::DT_RELA || x == crate::elf_relocs::DT_REL
+            ),
+        ),
     ] {
-        let (Some(&address), Some(&size)) = (address, size) else {
+        let (Some(&address), Some(&size)) = (tags.get(&addr_tag), tags.get(&size_tag)) else {
             continue;
         };
-        if !applies {
-            loader.notes.push("DT_JMPREL is not RELA".into());
+        if !valid_type {
+            loader.notes.push("DT_JMPREL has unsupported DT_PLTREL".into());
             complete = false;
             continue;
         }
-        let rows = size / 24;
+        let row_bytes = if is_rela { rela_row_bytes } else { rel_row_bytes };
+        let rows = size / row_bytes;
         if rows > rows_left {
             complete = false;
         }
@@ -785,7 +814,7 @@ fn elf_loader(
         rows_left -= rows;
         let Some(bytes) = image
             .pe_file_offset(address)
-            .and_then(|offset| read_at(source, offset, rows * 24, stop))
+            .and_then(|offset| read_at(source, offset, rows * row_bytes, stop))
         else {
             loader
                 .notes
@@ -793,58 +822,109 @@ fn elf_loader(
             complete = false;
             continue;
         };
-        for row in bytes.chunks_exact(24) {
-            let slot = u64::from_le_bytes(row[..8].try_into().expect("8 bytes"));
-            let info = u64::from_le_bytes(row[8..16].try_into().expect("8 bytes"));
-            let addend = u64::from_le_bytes(row[16..].try_into().expect("8 bytes"));
-            match info & 0xffff_ffff {
-                0 => {}
-                kind if kind == relative => {
-                    loader.relative.insert(slot, addend);
-                }
-                _ => symbol.push(slot),
-            }
-        }
+        let (decoded, _) = if is_rela {
+            crate::elf_relocs::decode_rela(
+                &bytes,
+                is_64,
+                little_endian,
+                arch,
+                crate::elf_relocs::MAX_RELOCATIONS,
+            )
+        } else {
+            crate::elf_relocs::decode_rel(
+                &bytes,
+                is_64,
+                little_endian,
+                arch,
+                crate::elf_relocs::MAX_RELOCATIONS,
+            )
+        };
+        apply_reloc_slice(&decoded, &mut loader, &mut symbol, &mut complete);
     }
-    // DT_RELR (36), DT_RELRSZ (35).
-    if let (Some(&address), Some(&size)) = (tags.get(&36), tags.get(&35)) {
-        match image
-            .pe_file_offset(address)
-            .and_then(|offset| read_at(source, offset, size - size % 8, stop))
+
+    // 2. DT_ANDROID_RELA (0x6000_0011) & DT_ANDROID_REL (0x6000_000f)
+    for (addr_tag, size_tag) in [
+        (
+            crate::elf_relocs::DT_ANDROID_RELA,
+            crate::elf_relocs::DT_ANDROID_RELASZ,
+        ),
+        (
+            crate::elf_relocs::DT_ANDROID_REL,
+            crate::elf_relocs::DT_ANDROID_RELSZ,
+        ),
+    ] {
+        if let (Some(&address), Some(&size)) = (tags.get(&addr_tag), tags.get(&size_tag))
+            && (6..=crate::elf_relocs::MAX_TABLE_BYTES as u64).contains(&size)
         {
-            Some(bytes) => {
-                let mut base = 0_u64;
-                'entries: for entry in bytes.chunks_exact(8) {
-                    let entry = u64::from_le_bytes(entry.try_into().expect("8 bytes"));
-                    if entry & 1 == 0 {
-                        loader.relr.push(entry);
-                        base = entry.wrapping_add(8);
-                    } else {
-                        let mut bits = entry >> 1;
-                        let mut slot = base;
-                        while bits != 0 {
-                            if bits & 1 != 0 {
-                                loader.relr.push(slot);
+            match image
+                .pe_file_offset(address)
+                .and_then(|offset| read_at(source, offset, size, stop))
+            {
+                Some(bytes) => {
+                    match crate::elf_relocs::decode_aps2(
+                        &bytes,
+                        arch,
+                        is_64,
+                        crate::elf_relocs::MAX_RELOCATIONS,
+                    ) {
+                        Ok((decoded, trunc)) => {
+                            if trunc {
+                                complete = false;
                             }
-                            bits >>= 1;
-                            slot = slot.wrapping_add(8);
+                            apply_reloc_slice(&decoded, &mut loader, &mut symbol, &mut complete);
                         }
-                        base = base.wrapping_add(63 * 8);
-                    }
-                    if loader.relr.len() >= MAX_RELR_SLOTS {
-                        complete = false;
-                        break 'entries;
+                        Err(error) => {
+                            loader.notes.push(format!("Android packed relocations: {error:#}"));
+                            complete = false;
+                        }
                     }
                 }
-                loader.relr.sort_unstable();
-                loader.relr.dedup();
-            }
-            None => {
-                loader.notes.push("DT_RELR table is unreadable".into());
-                complete = false;
+                None => {
+                    loader
+                        .notes
+                        .push(format!("relocation table at 0x{address:x} is unreadable"));
+                    complete = false;
+                }
             }
         }
     }
+
+    // 3. DT_RELR (36/35) & DT_ANDROID_RELR (0x6fff_e000/1)
+    for (addr_tag, size_tag) in [
+        (crate::elf_relocs::DT_RELR, crate::elf_relocs::DT_RELRSZ),
+        (
+            crate::elf_relocs::DT_ANDROID_RELR,
+            crate::elf_relocs::DT_ANDROID_RELRSZ,
+        ),
+    ] {
+        if let (Some(&address), Some(&size)) = (tags.get(&addr_tag), tags.get(&size_tag))
+            && size >= ptr_bytes
+        {
+            match image
+                .pe_file_offset(address)
+                .and_then(|offset| read_at(source, offset, size - (size % ptr_bytes), stop))
+            {
+                Some(bytes) => {
+                    let (relr_slots, trunc) = crate::elf_relocs::decode_relr(
+                        &bytes,
+                        is_64,
+                        little_endian,
+                        MAX_RELR_SLOTS.saturating_sub(loader.relr.len()),
+                    );
+                    if trunc {
+                        complete = false;
+                    }
+                    loader.relr.extend(relr_slots);
+                }
+                None => {
+                    loader.notes.push("DT_RELR table is unreadable".into());
+                    complete = false;
+                }
+            }
+        }
+    }
+    loader.relr.sort_unstable();
+    loader.relr.dedup();
     symbol.sort_unstable();
     symbol.dedup();
     loader.symbol = symbol;

@@ -133,6 +133,16 @@ fn build_selected(
     if !canonical_dex_member(input.dex_member) {
         return Err(unsupported("expected a canonical root classes*.dex member"));
     }
+    if !input.elf_member.starts_with("lib/") || !input.elf_member.ends_with(".so") {
+        return Err(unsupported(
+            "selected native member is not a lib/<abi>/lib*.so ELF shared object (Split Base APKs package native libraries in split_config.<abi>.apk)",
+        ));
+    }
+    if !elf_bytes.starts_with(b"\x7fELF") {
+        return Err(unsupported(
+            "selected native member does not begin with an ELF header (\\x7fELF)",
+        ));
+    }
     let class = dex::jni_class_methods(dex_bytes, input.class_index, input.method_index).map_err(
         |(status, issue)| match status {
             DexStatus::Unsupported => unsupported(issue.message),
@@ -606,5 +616,41 @@ mod tests {
         assert!(selected_abi("lib/arm64-v8a/libtermux.so", "termux").is_ok());
         assert!(selected_abi("lib/arm64-v8a/other/libtermux.so", "termux").is_err());
         assert!(selected_abi("lib/arm64-v8a/libnottermux.so", "termux").is_err());
+
+        let split_res = build(
+            &[],
+            b"<?xml",
+            BindingInput {
+                dex_member: "classes.dex",
+                elf_member: "AndroidManifest.xml",
+                class_index: 0,
+                method_index: 0,
+            },
+        );
+        assert_eq!(split_res.status, BindingStatus::Unsupported);
+        assert!(
+            split_res
+                .diagnostic
+                .as_deref()
+                .is_some_and(|d| d.contains("Split Base APKs"))
+        );
+
+        let non_elf_res = build(
+            &[],
+            b"NOTELF",
+            BindingInput {
+                dex_member: "classes.dex",
+                elf_member: "lib/arm64-v8a/libfake.so",
+                class_index: 0,
+                method_index: 0,
+            },
+        );
+        assert_eq!(non_elf_res.status, BindingStatus::Unsupported);
+        assert!(
+            non_elf_res
+                .diagnostic
+                .as_deref()
+                .is_some_and(|d| d.contains("ELF header"))
+        );
     }
 }

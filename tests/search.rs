@@ -64,8 +64,8 @@ fn bytes_are_found_by_address_offset_and_section() {
         search::search_bytes(
             session,
             &ByteSearch {
-                // "Hello, z" with a masked nibble and a wildcard byte.
-                pattern: "48 65 6c 6c 6? 2c ?? 7a".into(),
+                // "Hello, c" with a masked nibble and a wildcard byte.
+                pattern: "48 65 6c 6c 6? 2c ?? 63".into(),
                 scope: Scope::Mapped,
                 paging: paging(8),
             },
@@ -78,7 +78,7 @@ fn bytes_are_found_by_address_offset_and_section() {
     assert_eq!(hit["address"], "0x600200");
     assert_eq!(hit["file_offset"], 0x200);
     assert_eq!(hit["section"], ".rodata");
-    assert_eq!(hit["bytes"], "48 65 6c 6c 6f 2c 20 7a");
+    assert_eq!(hit["bytes"], "48 65 6c 6c 6f 2c 20 63");
 
     // .comment is not mapped: only scope file finds it, with no address.
     let comment = |scope: Scope| {

@@ -740,7 +740,11 @@ fn decoded_flow(instruction: &Instruction) -> Option<FlowControl> {
         }
         Opcode::LDR
             if pc_dest
-                && matches!(second, Operand::RegDerefPostindexOffset(reg, 4, true, true) if reg.number() == 13) =>
+                && matches!(
+                    second,
+                    Operand::RegDerefPostindexOffset(reg, offset, true, _)
+                        if reg.number() == 13 && offset > 0 && offset % 4 == 0
+                ) =>
         {
             FlowControl::Return
         }

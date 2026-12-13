@@ -5694,6 +5694,7 @@ pub fn integer_return_register(convention: CallConvention) -> Option<&'static st
         // in RAX. A caller reads it after a call only for that result: the
         // convention preserves no argument register.
         CallConvention::Aapcs64 | CallConvention::GoInternalArm64 => Some("x0"),
+        CallConvention::Aapcs32 => Some("arm_r0"),
         CallConvention::MipsO32 => Some("mips_r2"),
         CallConvention::RiscvLp64 => Some("a0"),
         CallConvention::Ppc64ElfV2 | CallConvention::Ppc64ElfV1 => Some("ppc_r3"),

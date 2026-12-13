@@ -1486,7 +1486,8 @@ mod tests {
 
     #[test]
     fn v4_array_above_inline_budget_stays_partial_and_paged() -> Result<()> {
-        for (width, count, budget) in [(1_u16, 1537_u16, 1536_usize), (8, 257, 2048)] {
+        for (width, count) in [(2_u16, 32_769_u16), (8, 8_193)] {
+            let hex_preview_budget = 6 * 1024;
             let staging =
                 Materialization::new(&crate::store::trust::tests::scratch("dex-pseudocode"))?;
             let root = staging.directory();
@@ -1521,7 +1522,7 @@ mod tests {
             )?;
             assert_eq!(page.lines.len(), 3);
             assert_eq!(page.lines[0].text, "opaque fill-array-data;");
-            assert_eq!(page.lines[2].bytes_hex.len(), (budget + 8) * 2);
+            assert_eq!(page.lines[2].bytes_hex.len(), (hex_preview_budget + 8) * 2);
             assert!(serde_json::to_vec(&page.lines)?.len() <= MAX_PAGE_BYTES);
         }
         Ok(())

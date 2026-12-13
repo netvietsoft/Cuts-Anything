@@ -2328,6 +2328,8 @@ enum Command {
         metadata: PathBuf,
         #[arg(long)]
         binary: Option<PathBuf>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
         #[arg(long, default_value_t = 0)]
         offset: usize,
         #[arg(long, default_value_t = 64)]
@@ -2434,6 +2436,423 @@ enum Command {
         function: Option<String>,
         #[arg(long)]
         json: bool,
+    },
+    /// Decode an Android binary XML (`AXML`, e.g. `AndroidManifest.xml`) directly or inside an `.apk`/`.zip`.
+    AxmlDump {
+        path: PathBuf,
+        #[arg(long)]
+        member: Option<String>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or extract nodes from a UnityFS asset bundle (`data.unity3d`, `.bundle`) directly or inside an `.apk`/`.zip`.
+    UnityfsInspect {
+        path: PathBuf,
+        #[arg(long)]
+        member: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
+        #[arg(long)]
+        extract: Option<String>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Compute cryptographic digests (MD5/128, SHA-1/160, SHA-256, SHA-512, SHA3, Keccak-256, BLAKE2b, SHAKE128/256 128/512/1024/1028/N-bit) or HMAC.
+    Hash {
+        path: Option<PathBuf>,
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(long)]
+        hex: Option<String>,
+        #[arg(long, default_value = "all")]
+        algo: String,
+        #[arg(long)]
+        bits: Option<usize>,
+        #[arg(long)]
+        hmac_key_hex: Option<String>,
+    },
+    /// Scan a binary for cryptographic constants (secp256k1, P-256, AES, SHA-256/512, MD5, Keccak, BLAKE2b, XXTEA) and optionally run emulator digest oracle.
+    CryptoScan {
+        path: PathBuf,
+        #[arg(long)]
+        verify: bool,
+    },
+    /// Verify/recover secp256k1 ECDSA signatures (DER or 64/65-byte compact, Low-S, ecrecover, Ethereum address, reused-nonce private-key recovery).
+    Secp256k1Check {
+        #[arg(long)]
+        msg_hash: String,
+        #[arg(long)]
+        sig: String,
+        #[arg(long)]
+        pubkey: Option<String>,
+        #[arg(long)]
+        recid: Option<u8>,
+        #[arg(long)]
+        msg_hash2: Option<String>,
+        #[arg(long)]
+        sig2: Option<String>,
+    },
+    /// Solve classical 128-bit algebraic/ECC problems (Kangaroo, Pohlig-Hellman, Wiener RSA) or simulate quantum Shor IQFT circuits & resource estimates.
+    AlgebraSolve {
+        kind: String,
+        #[arg(long)]
+        n: Option<String>,
+        #[arg(long)]
+        a: Option<String>,
+        #[arg(long)]
+        b: Option<String>,
+        #[arg(long)]
+        p: Option<String>,
+        #[arg(long)]
+        g: Option<String>,
+        #[arg(long)]
+        h: Option<String>,
+        #[arg(long)]
+        gx: Option<String>,
+        #[arg(long)]
+        gy: Option<String>,
+        #[arg(long, alias = "px")]
+        qx: Option<String>,
+        #[arg(long, alias = "py")]
+        qy: Option<String>,
+        #[arg(long)]
+        order: Option<String>,
+        #[arg(long, alias = "min-k")]
+        low: Option<String>,
+        #[arg(long, alias = "max-k")]
+        high: Option<String>,
+        #[arg(long)]
+        e: Option<String>,
+        #[arg(long)]
+        bits: Option<u32>,
+        #[arg(long)]
+        threads: Option<usize>,
+    },
+    /// Run 6-stage recursive peel, crypto annotation, cross-artifact stitching, and buildable reconstruction (`delta`, `slice`, or `static-c`).
+    Reconstruct {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "delta")]
+        mode: String,
+        #[arg(long)]
+        entry: Option<String>,
+        #[arg(long, default_value_t = 64)]
+        max_functions: usize,
+        #[arg(long)]
+        verify_crypto: bool,
+        #[arg(long)]
+        xxtea_key: Option<String>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        oss_cache: Option<PathBuf>,
+        #[arg(long)]
+        no_semantic_names: bool,
+        #[arg(long)]
+        emit_docker: bool,
+        #[arg(long)]
+        oss_catalog: Option<PathBuf>,
+        #[arg(long, value_delimiter = ',')]
+        oss_strip: Vec<String>,
+        #[arg(long)]
+        oss_fetch: bool,
+        #[arg(long)]
+        clean_unpacked: bool,
+    },
+    /// Apply `@cuts_override` patches in a reconstructed project, injecting aligned `.cuts_tx` section caves when patches outgrow the original function.
+    Rebuild {
+        project_dir: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Run the complete 6-stage closed-loop pipeline (peel -> crypto audit -> annotate -> stitch -> reconstruct -> emulate verification).
+    Pipeline {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "delta")]
+        mode: String,
+        #[arg(long)]
+        entry: Option<String>,
+        #[arg(long, default_value_t = 64)]
+        max_functions: usize,
+        #[arg(long)]
+        verify_crypto: bool,
+        #[arg(long)]
+        xxtea_key: Option<String>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        oss_cache: Option<PathBuf>,
+        #[arg(long)]
+        no_semantic_names: bool,
+        #[arg(long)]
+        emit_docker: bool,
+        #[arg(long)]
+        oss_catalog: Option<PathBuf>,
+        #[arg(long, value_delimiter = ',')]
+        oss_strip: Vec<String>,
+        #[arg(long)]
+        oss_fetch: bool,
+        #[arg(long)]
+        clean_unpacked: bool,
+    },
+    /// Run the full 7-Tier System Architecture Reconstructor (Containers, Components, State Flows, Schemas, C4 Architecture, Mock Server & Equivalence Vectors).
+    ArchReconstruct {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "delta")]
+        mode: String,
+        #[arg(long)]
+        entry: Option<String>,
+        #[arg(long, default_value_t = 64)]
+        max_functions: usize,
+        #[arg(long)]
+        verify_crypto: bool,
+        #[arg(long)]
+        xxtea_key: Option<String>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        oss_cache: Option<PathBuf>,
+        #[arg(long)]
+        no_semantic_names: bool,
+        #[arg(long)]
+        emit_docker: bool,
+        #[arg(long)]
+        oss_catalog: Option<PathBuf>,
+        #[arg(long, value_delimiter = ',')]
+        oss_strip: Vec<String>,
+        #[arg(long)]
+        oss_fetch: bool,
+        #[arg(long)]
+        clean_unpacked: bool,
+    },
+    /// Reconstruct Unity `.unity` Scenes, `.prefab` hierarchies, `GameObject <-> MonoBehaviour` links & deterministic `.cs.meta` GUIDs.
+    UnityProject {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        metadata: Option<PathBuf>,
+        #[arg(long, default_value_t = 32)]
+        max_assets: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct Android `res/layout/*.xml`, `res/values/*.xml`, View Containers & Dagger/Hilt DI graphs.
+    AndroidRes {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unbundle Webpack/Vite/Electron ASAR JS bundles into React JSX/TSX, Vue SFC, and Redux/Zustand state containers.
+    WebUnbundle {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract `.proto` schemas, SQL DDL `schema.sql`, OpenAPI 3.1 specs & request-signing pipelines.
+    ProtocolExtract {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Serve the reconstructed Behavioral Twin mock HTTP backend from `<PROJECT_DIR>/mock_server/routes.json`.
+    MockServe {
+        project_dir: PathBuf,
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, default_value_t = 8080)]
+        port: u16,
+    },
+    /// Audit file integrity (empty/truncated/missing/undecodable/partial), function health (obfuscated/broken/misbehaving), end-to-end process connectivity self-tests, and emit 4 Mermaid diagrams.
+    #[command(visible_alias = "diagnose")]
+    ArchDiagnose {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 64)]
+        max_functions: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile DEX, APK, or JVM `.class`/`.jar` classes into structured Java AST with R.*, lineage, and JNI linking.
+    DexJava {
+        path: PathBuf,
+        #[arg(long = "class")]
+        class_filter: Option<String>,
+        #[arg(long = "method")]
+        method_filter: Option<String>,
+        #[arg(long)]
+        arsc: Option<PathBuf>,
+        #[arg(long = "native")]
+        natives: Vec<PathBuf>,
+        #[arg(long, default_value_t = 64)]
+        max_classes: usize,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        hide_synthetic: bool,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Lift Kotlin `@kotlin.Metadata` classes from DEX/APK/JAR/class into idiomatic `.kt` files with KDoc lineage.
+    KotlinAst {
+        path: PathBuf,
+        #[arg(long = "class")]
+        class_filter: Option<String>,
+        #[arg(long)]
+        max_classes: Option<usize>,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        all_classes: bool,
+        #[arg(long)]
+        no_semantic_names: bool,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover C++ `.hpp`/`.cpp` classes, member offsets, and virtual overrides from native ELF/PE/Mach-O binaries.
+    CppAst {
+        path: PathBuf,
+        #[arg(long = "class")]
+        class_filter: Option<String>,
+        #[arg(long, default_value_t = 128)]
+        max_functions: usize,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        oss_cache: Option<PathBuf>,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct C# `.cs` files from managed `.NET CIL` PEs or Unity IL2CPP `global-metadata.dat` pairs.
+    CsharpAst {
+        path: PathBuf,
+        #[arg(long)]
+        metadata: Option<PathBuf>,
+        #[arg(long = "class")]
+        class_filter: Option<String>,
+        #[arg(long)]
+        max_types: Option<usize>,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        no_semantic_names: bool,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Lift Flutter/Dart AOT snapshots into `.dart` libraries and extract `MethodChannel` bridges.
+    DartAst {
+        path: PathBuf,
+        #[arg(long = "package")]
+        package_filter: Option<String>,
+        #[arg(long, default_value_t = 96)]
+        max_functions: usize,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct Apple `.ipa`/`.app`/Mach-O bundles (`bplist00`, FairPlay DRM audit, Entitlements, Swift & ObjC AST, ad-hoc repack).
+    AppleApp {
+        input: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, value_delimiter = ',')]
+        oss_strip: Vec<String>,
+        #[arg(long, default_value_t = 64)]
+        max_functions: usize,
+        #[arg(long)]
+        repack_ipa: Option<PathBuf>,
+    },
+    /// Resolve, stage, or download detected 3rd-party SDK packages from `deps-manifest.json` (`oss-fetch`).
+    OssFetch {
+        target: PathBuf,
+        #[arg(long)]
+        cache_dir: Option<PathBuf>,
+        #[arg(long)]
+        online: bool,
+    },
+    /// Run Classical + NIST Post-Quantum Cryptography (FIPS 203/204/205/206, HQC, LMS, Hybrids) scanner and verification suite.
+    #[command(visible_alias = "crypto-suite")]
+    PqcCrypto {
+        #[command(subcommand)]
+        action: PqcCryptoAction,
+    },
+    /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
+    VerifyBuild {
+        workspace: PathBuf,
+    },
+    /// Launch the embedded CUTS Studio interactive Web UI inspector (4 Mermaid diagrams, source viewer & `/twin/*` mock routes).
+    Studio {
+        workspace: PathBuf,
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, default_value_t = 8090)]
+        port: u16,
+    },
+}
+
+#[derive(Subcommand)]
+enum PqcCryptoAction {
+    /// Scan a binary, library, or container for classical + NIST PQC signatures, NTT tables, OIDs & hardware crypto ISA.
+    Scan {
+        path: PathBuf,
+    },
+    /// Execute FIPS 203 ML-KEM (512/768/1024) KeyGen/Encaps/Decaps self-test.
+    MlKemTest {
+        #[arg(long, default_value = "768")]
+        variant: String,
+    },
+    /// Execute FIPS 204 ML-DSA (44/65/87) KeyGen/Sign/Verify self-test.
+    MlDsaTest {
+        #[arg(long, default_value = "65")]
+        variant: String,
+        #[arg(long, default_value = "cuts-pqc-message")]
+        message: String,
+    },
+    /// Execute FIPS 205 SLH-DSA stateful/stateless hash-based signature self-test.
+    SlhDsaTest {
+        #[arg(long, default_value = "shake-128f")]
+        variant: String,
+        #[arg(long, default_value = "cuts-slh-message")]
+        message: String,
+    },
+    /// Execute X25519+ML-KEM-768 and Composite ML-DSA-65+Ed25519 hybrid round-trip tests.
+    HybridTest,
+    /// Audit RSA public key DER/PEM parameters (Batch-GCD, Fermat, Wiener small-d).
+    RsaAudit {
+        path: PathBuf,
     },
 }
 
@@ -5067,10 +5486,18 @@ fn run(command: Command) -> Result<()> {
         Command::Il2cppInspect {
             metadata,
             binary,
+            store,
             offset,
             limit,
             json,
-        } => run_il2cpp_inspect(&metadata, binary.as_deref(), offset, limit, json)?,
+        } => run_il2cpp_inspect(
+            &metadata,
+            binary.as_deref(),
+            &store,
+            offset,
+            limit,
+            json,
+        )?,
         Command::Il2cppDecompile {
             binary,
             metadata,
@@ -5146,6 +5573,426 @@ fn run(command: Command) -> Result<()> {
             function,
             json,
         } => run_legacy_dump(&path, function.as_deref(), json)?,
+        Command::AxmlDump {
+            path,
+            member,
+            inspect_only,
+            json,
+        } => run_axml_dump(&path, member.as_deref(), inspect_only, json)?,
+        Command::UnityfsInspect {
+            path,
+            member,
+            offset,
+            limit,
+            extract,
+            output,
+        } => run_unityfs_inspect(
+            &path,
+            member.as_deref(),
+            offset,
+            limit,
+            extract.as_deref(),
+            output.as_deref(),
+        )?,
+        Command::Hash {
+            path,
+            text,
+            hex,
+            algo,
+            bits,
+            hmac_key_hex,
+        } => run_hash_cli(
+            path.as_deref(),
+            text.as_deref(),
+            hex.as_deref(),
+            &algo,
+            bits,
+            hmac_key_hex.as_deref(),
+        )?,
+        Command::CryptoScan { path, verify } => {
+            let rep = cuts::secp256k1_audit::scan_crypto_path(&path, verify)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Secp256k1Check {
+            msg_hash,
+            sig,
+            pubkey,
+            recid,
+            msg_hash2,
+            sig2,
+        } => {
+            let rep = cuts::secp256k1_audit::check_secp256k1_signature(
+                &msg_hash,
+                &sig,
+                pubkey.as_deref(),
+                recid,
+                msg_hash2.as_deref(),
+                sig2.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AlgebraSolve {
+            kind,
+            n,
+            a,
+            b,
+            p,
+            g,
+            h,
+            gx,
+            gy,
+            qx,
+            qy,
+            order,
+            low,
+            high,
+            e,
+            bits,
+            threads,
+        } => {
+            let rep = cuts::shor_algebra::run_algebra_solve(
+                &kind,
+                n.as_deref(),
+                a.as_deref(),
+                b.as_deref(),
+                p.as_deref(),
+                g.as_deref(),
+                h.as_deref(),
+                gx.as_deref(),
+                gy.as_deref(),
+                qx.as_deref(),
+                qy.as_deref(),
+                order.as_deref(),
+                low.as_deref(),
+                high.as_deref(),
+                e.as_deref(),
+                bits,
+                threads,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Reconstruct {
+            path,
+            output,
+            mode,
+            entry,
+            max_functions,
+            verify_crypto,
+            xxtea_key,
+            store,
+            oss_policy,
+            oss_cache,
+            no_semantic_names,
+            emit_docker,
+            oss_catalog,
+            oss_strip,
+            oss_fetch,
+            clean_unpacked,
+        } => run_reconstruct_cli(
+            &path,
+            &output,
+            &mode,
+            entry,
+            max_functions,
+            verify_crypto,
+            xxtea_key.as_deref(),
+            &store,
+            &oss_policy,
+            oss_cache,
+            !no_semantic_names,
+            emit_docker,
+            oss_catalog,
+            oss_strip,
+            oss_fetch,
+            clean_unpacked,
+        )?,
+        Command::Rebuild { project_dir, output } => {
+            let rep = cuts::reconstruct::rebuild_project(&project_dir, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Pipeline {
+            path,
+            output,
+            mode,
+            entry,
+            max_functions,
+            verify_crypto,
+            xxtea_key,
+            store,
+            oss_policy,
+            oss_cache,
+            no_semantic_names,
+            emit_docker,
+            oss_catalog,
+            oss_strip,
+            oss_fetch,
+            clean_unpacked,
+        }
+        | Command::ArchReconstruct {
+            path,
+            output,
+            mode,
+            entry,
+            max_functions,
+            verify_crypto,
+            xxtea_key,
+            store,
+            oss_policy,
+            oss_cache,
+            no_semantic_names,
+            emit_docker,
+            oss_catalog,
+            oss_strip,
+            oss_fetch,
+            clean_unpacked,
+        } => run_pipeline_cli(
+            &path,
+            &output,
+            &mode,
+            entry,
+            max_functions,
+            verify_crypto,
+            xxtea_key.as_deref(),
+            &store,
+            &oss_policy,
+            oss_cache,
+            !no_semantic_names,
+            emit_docker,
+            oss_catalog,
+            oss_strip,
+            oss_fetch,
+            clean_unpacked,
+        )?,
+        Command::UnityProject {
+            path,
+            output,
+            metadata,
+            max_assets,
+            json,
+        } => {
+            let rep = cuts::unity_scene::reconstruct_unity_project(
+                &path,
+                metadata.as_deref(),
+                Some(&output),
+                max_assets,
+            )?;
+            if json || true {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::AndroidRes { path, output, json } => {
+            let rep = cuts::android_components::reconstruct_android_components(
+                &path,
+                Some(&output),
+                &[],
+                &[],
+            )?;
+            if json || true {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::WebUnbundle { path, output, json } => {
+            let rep = cuts::web_components::unbundle_web_artifacts(&path, Some(&output))?;
+            if json || true {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::ProtocolExtract {
+            path,
+            output_dir,
+            json,
+        } => {
+            let rep = cuts::protocol_schema::extract_protocol_and_schemas(
+                &path,
+                &[],
+                &[],
+                &[],
+                output_dir.as_deref(),
+            )?;
+            if json || true {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::MockServe {
+            project_dir,
+            host,
+            port,
+        } => {
+            tokio::runtime::Runtime::new()?
+                .block_on(cuts::behavioral_twin::serve_mock_http(&project_dir, &host, port))?;
+        }
+        Command::ArchDiagnose {
+            path,
+            output,
+            max_functions,
+            json,
+        } => {
+            let rep = cuts::sar_diagnostics::diagnose_path_or_workspace(
+                &path,
+                output.as_deref(),
+                max_functions,
+            )?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!("{}", cuts::sar_diagnostics::format_cuts_notification_banner(&rep));
+                if !rep.written_files.is_empty() {
+                    println!("Written files:\n  {}", rep.written_files.join("\n  "));
+                }
+            }
+        }
+        Command::DexJava {
+            path,
+            class_filter,
+            method_filter,
+            arsc,
+            natives,
+            max_classes,
+            output_dir,
+            hide_synthetic,
+            oss_policy,
+            json,
+        } => run_dex_java_cli(
+            &path,
+            class_filter,
+            method_filter,
+            arsc.as_deref(),
+            &natives,
+            max_classes,
+            output_dir.as_deref(),
+            hide_synthetic,
+            &oss_policy,
+            json,
+        )?,
+        Command::KotlinAst {
+            path,
+            class_filter,
+            max_classes,
+            oss_policy,
+            all_classes,
+            no_semantic_names,
+            output_dir,
+            json,
+        } => run_kotlin_ast_cli(
+            &path,
+            class_filter,
+            max_classes,
+            &oss_policy,
+            !all_classes,
+            !no_semantic_names,
+            output_dir.as_deref(),
+            json,
+        )?,
+        Command::CppAst {
+            path,
+            class_filter,
+            max_functions,
+            oss_policy,
+            oss_cache,
+            output_dir,
+            json,
+        } => run_cpp_ast_cli(
+            &path,
+            class_filter,
+            max_functions,
+            &oss_policy,
+            oss_cache,
+            output_dir.as_deref(),
+            json,
+        )?,
+        Command::CsharpAst {
+            path,
+            metadata,
+            class_filter,
+            max_types,
+            oss_policy,
+            no_semantic_names,
+            output_dir,
+            json,
+        } => run_csharp_ast_cli(
+            &path,
+            metadata.as_deref(),
+            class_filter,
+            max_types,
+            &oss_policy,
+            !no_semantic_names,
+            output_dir.as_deref(),
+            json,
+        )?,
+        Command::DartAst {
+            path,
+            package_filter,
+            max_functions,
+            oss_policy,
+            output_dir,
+            json,
+        } => run_dart_ast_cli(
+            &path,
+            package_filter,
+            max_functions,
+            &oss_policy,
+            output_dir.as_deref(),
+            json,
+        )?,
+        Command::AppleApp {
+            input,
+            output,
+            oss_strip,
+            max_functions,
+            repack_ipa,
+        } => {
+            let rep = cuts::apple_bundle::reconstruct_apple_app(
+                &input,
+                &output,
+                None,
+                cuts::oss_resolver::OssPolicy::Auto,
+                &oss_strip,
+                max_functions,
+            )?;
+            let repack_rep = if let Some(ref out_ipa) = repack_ipa {
+                let plist_xml = std::fs::read_to_string(output.join("apple/Info.plist")).ok();
+                Some(cuts::apple_bundle::repack_ipa_adhoc(
+                    &input,
+                    out_ipa,
+                    &oss_strip,
+                    plist_xml.as_deref(),
+                )?)
+            } else {
+                None
+            };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "apple_bundle": rep,
+                    "ipa_repack": repack_rep,
+                }))?
+            );
+        }
+        Command::OssFetch {
+            target,
+            cache_dir,
+            online,
+        } => {
+            let rep = cuts::oss_resolver::resolve_and_fetch_oss_packages(
+                &target,
+                cache_dir.as_deref(),
+                online,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PqcCrypto { action } => run_pqc_crypto_cli(action)?,
+        Command::VerifyBuild { workspace } => {
+            let rep = cuts::verify_build::verify_workspace_build(&workspace)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Studio {
+            workspace,
+            host,
+            port,
+        } => {
+            tokio::runtime::Runtime::new()?
+                .block_on(cuts::studio_server::serve_studio_http(&workspace, &host, port))?;
+        }
     }
     Ok(())
 }
@@ -5970,16 +6817,31 @@ fn run_hermes_dump(
     Ok(())
 }
 
+fn resolve_store_snapshot_or_path(store: &Path, input: &Path) -> Result<PathBuf> {
+    if input.exists() {
+        return Ok(input.to_path_buf());
+    }
+    if let Some(raw) = input.to_str() {
+        if raw.len() == 64 && raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return cuts::store::open_snapshot(store, &raw.to_ascii_lowercase());
+        }
+    }
+    Ok(input.to_path_buf())
+}
+
 fn run_il2cpp_inspect(
     metadata: &Path,
     binary: Option<&Path>,
+    store: &Path,
     offset: usize,
     limit: usize,
     json: bool,
 ) -> Result<()> {
-    let meta_bytes = std::fs::read(metadata)?;
-    if let Some(bin_path) = binary {
-        let parsed = cuts::il2cpp::recover_method_addresses(bin_path, &meta_bytes)?;
+    let metadata_path = resolve_store_snapshot_or_path(store, metadata)?;
+    let meta_bytes = std::fs::read(&metadata_path)?;
+    if let Some(bin_input) = binary {
+        let bin_path = resolve_store_snapshot_or_path(store, bin_input)?;
+        let parsed = cuts::il2cpp::recover_method_addresses(&bin_path, &meta_bytes)?;
         let resolved: Vec<cuts::il2cpp::Il2CppMethodInfo> = parsed
             .methods
             .iter()
@@ -6060,7 +6922,9 @@ fn run_il2cpp_decompile(
     store: &Path,
     json: bool,
 ) -> Result<()> {
-    let val = cuts::il2cpp::decompile_method(store, binary, metadata, method)?;
+    let bin_path = resolve_store_snapshot_or_path(store, binary)?;
+    let meta_path = resolve_store_snapshot_or_path(store, metadata)?;
+    let val = cuts::il2cpp::decompile_method(store, &bin_path, &meta_path, method)?;
     if json {
         println!("{}", serde_json::to_string_pretty(&val)?);
     } else {
@@ -6333,6 +7197,673 @@ fn run_legacy_dump(path: &Path, function: Option<&str>, json: bool) -> Result<()
         println!("{}", serde_json::to_string_pretty(&dec)?);
     } else {
         print!("{}", dec.c_code);
+    }
+    Ok(())
+}
+
+fn run_axml_dump(
+    path: &Path,
+    member: Option<&str>,
+    inspect_only: bool,
+    json: bool,
+) -> Result<()> {
+    let bytes = cuts::android_axml::read_axml_from_path(path, member)?;
+    let report = cuts::android_axml::decode(&bytes, !inspect_only)?;
+    if json || inspect_only {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else if let Some(xml) = report.xml {
+        print!("{xml}");
+    }
+    Ok(())
+}
+
+fn run_unityfs_inspect(
+    path: &Path,
+    member: Option<&str>,
+    offset: usize,
+    limit: usize,
+    extract: Option<&str>,
+    output: Option<&Path>,
+) -> Result<()> {
+    if let Some(selector) = extract {
+        let out_path = output
+            .ok_or_else(|| anyhow::anyhow!("--output <path> is required when using --extract"))?;
+        let node = cuts::unity_fs::extract_path(
+            path,
+            member,
+            selector,
+            cuts::unity_fs::MAX_EXTRACT_NODE_BYTES,
+            out_path,
+        )?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": "complete",
+                "extracted": node,
+                "output": out_path.display().to_string(),
+            }))?
+        );
+        return Ok(());
+    }
+    let rep = cuts::unity_fs::inspect_path(path, member, offset, limit)?;
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    if rep.status != "complete" {
+        anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+    }
+    Ok(())
+}
+
+fn run_hash_cli(
+    path: Option<&Path>,
+    text: Option<&str>,
+    hex: Option<&str>,
+    algo: &str,
+    bits: Option<usize>,
+    hmac_key_hex: Option<&str>,
+) -> Result<()> {
+    let data = match (path, text, hex) {
+        (Some(p), None, None) => std::fs::read(p)?,
+        (None, Some(t), None) => t.as_bytes().to_vec(),
+        (None, None, Some(h)) => cuts::crypto_hash::hex_decode(h)?,
+        _ => anyhow::bail!("provide exactly one input source: <PATH>, --text <TEXT>, or --hex <HEX>"),
+    };
+    let hmac_key = hmac_key_hex
+        .map(cuts::crypto_hash::hex_decode)
+        .transpose()?;
+    let rep = cuts::crypto_hash::compute_hashes(&data, algo, bits, hmac_key.as_deref())?;
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn parse_reconstruct_opts(
+    path: &Path,
+    output: &Path,
+    mode: &str,
+    entry: Option<String>,
+    max_functions: usize,
+    verify_crypto: bool,
+    xxtea_key: Option<&str>,
+    store: &Path,
+    oss_policy: &str,
+    oss_cache: Option<PathBuf>,
+    semantic_names: bool,
+    emit_docker: bool,
+    oss_catalog: Option<PathBuf>,
+    oss_strip: Vec<String>,
+    oss_fetch: bool,
+    clean_unpacked: bool,
+) -> Result<cuts::reconstruct::ReconstructOptions> {
+    let mut opts = cuts::reconstruct::ReconstructOptions::new(
+        path.to_path_buf(),
+        output.to_path_buf(),
+        store.to_path_buf(),
+    );
+    opts.mode = cuts::reconstruct::BuildMode::parse(mode)?;
+    opts.entry = entry;
+    opts.max_functions = max_functions;
+    opts.verify_crypto = verify_crypto;
+    opts.oss_policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
+    opts.oss_cache = oss_cache;
+    opts.oss_catalog = oss_catalog;
+    opts.oss_strip = oss_strip;
+    opts.oss_fetch = oss_fetch;
+    opts.clean_unpacked = clean_unpacked;
+    opts.semantic_names = semantic_names;
+    opts.emit_docker = emit_docker;
+    opts.xxtea_key = match xxtea_key {
+        Some(k) => {
+            let trimmed = k.trim();
+            if trimmed.len().is_multiple_of(2)
+                && trimmed.len() >= 16
+                && trimmed.bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                Some(cuts::crypto_hash::hex_decode(trimmed)?)
+            } else {
+                Some(k.as_bytes().to_vec())
+            }
+        }
+        None => None,
+    };
+    Ok(opts)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_reconstruct_cli(
+    path: &Path,
+    output: &Path,
+    mode: &str,
+    entry: Option<String>,
+    max_functions: usize,
+    verify_crypto: bool,
+    xxtea_key: Option<&str>,
+    store: &Path,
+    oss_policy: &str,
+    oss_cache: Option<PathBuf>,
+    semantic_names: bool,
+    emit_docker: bool,
+    oss_catalog: Option<PathBuf>,
+    oss_strip: Vec<String>,
+    oss_fetch: bool,
+    clean_unpacked: bool,
+) -> Result<()> {
+    let opts = parse_reconstruct_opts(
+        path,
+        output,
+        mode,
+        entry,
+        max_functions,
+        verify_crypto,
+        xxtea_key,
+        store,
+        oss_policy,
+        oss_cache,
+        semantic_names,
+        emit_docker,
+        oss_catalog,
+        oss_strip,
+        oss_fetch,
+        clean_unpacked,
+    )?;
+    let rep = cuts::reconstruct::reconstruct_project(&opts)?;
+    if let Ok(raw) = std::fs::read_to_string(output.join("diagnostics/reconstruction-diagnostics.json"))
+        && let Ok(diag) = serde_json::from_str::<cuts::sar_diagnostics::SarDiagnosticsReport>(&raw)
+    {
+        eprintln!("{}", cuts::sar_diagnostics::format_cuts_notification_banner(&diag));
+    }
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_pipeline_cli(
+    path: &Path,
+    output: &Path,
+    mode: &str,
+    entry: Option<String>,
+    max_functions: usize,
+    verify_crypto: bool,
+    xxtea_key: Option<&str>,
+    store: &Path,
+    oss_policy: &str,
+    oss_cache: Option<PathBuf>,
+    semantic_names: bool,
+    emit_docker: bool,
+    oss_catalog: Option<PathBuf>,
+    oss_strip: Vec<String>,
+    oss_fetch: bool,
+    clean_unpacked: bool,
+) -> Result<()> {
+    let opts = parse_reconstruct_opts(
+        path,
+        output,
+        mode,
+        entry,
+        max_functions,
+        verify_crypto,
+        xxtea_key,
+        store,
+        oss_policy,
+        oss_cache,
+        semantic_names,
+        emit_docker,
+        oss_catalog,
+        oss_strip,
+        oss_fetch,
+        clean_unpacked,
+    )?;
+    let rep = cuts::reconstruct::run_full_pipeline(&opts)?;
+    if let Ok(raw) = std::fs::read_to_string(output.join("diagnostics/reconstruction-diagnostics.json"))
+        && let Ok(diag) = serde_json::from_str::<cuts::sar_diagnostics::SarDiagnosticsReport>(&raw)
+    {
+        eprintln!("{}", cuts::sar_diagnostics::format_cuts_notification_banner(&diag));
+    }
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    Ok(())
+}
+
+fn run_pqc_crypto_cli(action: PqcCryptoAction) -> Result<()> {
+    match action {
+        PqcCryptoAction::Scan { path } => {
+            let pqc = cuts::pqc_crypto::scan_modern_and_pqc_binary(&path)?;
+            let sec = cuts::secp256k1_audit::scan_crypto_path(&path, false)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "pqc_scan": pqc,
+                    "classical_scan": sec,
+                }))?
+            );
+        }
+        PqcCryptoAction::MlKemTest { variant } => {
+            let param = cuts::pqc_crypto::MlKemParam::parse(&variant)?;
+            let (ek, dk) = cuts::pqc_crypto::ml_kem_keygen(param, &[0x12u8; 32], &[0x34u8; 32]);
+            let (ss_enc, ct) = cuts::pqc_crypto::ml_kem_encaps(param, &ek, &[0x56u8; 32])?;
+            let ss_dec = cuts::pqc_crypto::ml_kem_decaps(param, &dk, &ct)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "algorithm": param.name(),
+                    "ek_bytes": ek.len(),
+                    "dk_bytes": dk.len(),
+                    "ct_bytes": ct.len(),
+                    "roundtrip_ok": ss_enc == ss_dec,
+                    "shared_secret_sha256": cuts::crypto_hash::hex_encode(&ss_enc),
+                }))?
+            );
+        }
+        PqcCryptoAction::MlDsaTest { variant, message } => {
+            let param = cuts::pqc_crypto::MlDsaParam::parse(&variant)?;
+            let (pk, sk) = cuts::pqc_crypto::ml_dsa_keygen(param, &[0x7bu8; 32])?;
+            let sig = cuts::pqc_crypto::ml_dsa_sign(param, &sk, message.as_bytes(), &[0x01u8; 32])?;
+            let ok = cuts::pqc_crypto::ml_dsa_verify(param, &pk, message.as_bytes(), &sig);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "algorithm": param.name(),
+                    "pk_bytes": pk.len(),
+                    "sk_bytes": sk.len(),
+                    "sig_bytes": sig.len(),
+                    "verified": ok,
+                }))?
+            );
+        }
+        PqcCryptoAction::SlhDsaTest { variant, message } => {
+            let param = cuts::pqc_crypto::SlhDsaParam::parse(&variant)?;
+            let (pk, sk) = cuts::pqc_crypto::slh_dsa_keygen(
+                param,
+                &[0x11u8; 32],
+                &[0x22u8; 32],
+                &[0x33u8; 32],
+            )?;
+            let sig = cuts::pqc_crypto::slh_dsa_sign(param, &sk, message.as_bytes(), &[0x44u8; 32])?;
+            let ok = cuts::pqc_crypto::slh_dsa_verify(param, &pk, message.as_bytes(), &sig);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "algorithm": format!("{param:?}"),
+                    "pk_bytes": pk.len(),
+                    "sig_bytes": sig.len(),
+                    "verified": ok,
+                }))?
+            );
+        }
+        PqcCryptoAction::HybridTest => {
+            let (comb_pk, comb_dk) = cuts::pqc_crypto::hybrid_x25519_mlkem768_keygen(
+                &[0x1au8; 32],
+                &[0x2bu8; 32],
+                &[0x3cu8; 32],
+            );
+            let (ss_a, ct) = cuts::pqc_crypto::hybrid_x25519_mlkem768_encaps(
+                &comb_pk,
+                &[0x4du8; 32],
+                &[0x5eu8; 32],
+            )?;
+            let ss_b = cuts::pqc_crypto::hybrid_x25519_mlkem768_decaps(&comb_dk, &ct)?;
+            let (comp_sig, comp_ok) = cuts::pqc_crypto::composite_mldsa65_ed25519_sign_and_verify(
+                &[0x21u8; 32],
+                &[0x32u8; 32],
+                b"cuts-hybrid-test",
+            )?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "x25519_mlkem768_ok": ss_a == ss_b,
+                    "x25519_mlkem768_ct_bytes": ct.len(),
+                    "composite_mldsa65_ed25519_ok": comp_ok,
+                    "composite_sig_bytes": comp_sig.len(),
+                }))?
+            );
+        }
+        PqcCryptoAction::RsaAudit { path } => {
+            let raw = std::fs::read(&path)?;
+            let pk = cuts::modern_crypto::parse_rsa_public_key_der_or_pem(&raw)?;
+            let rep = cuts::modern_crypto::audit_rsa_parameters(&[pk]);
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+    }
+    Ok(())
+}
+
+fn write_rel_output(dir: &Path, rel_path: &str, content: &str, written: &mut Vec<String>) -> Result<()> {
+    let mut safe = PathBuf::new();
+    for comp in Path::new(rel_path).components() {
+        if let std::path::Component::Normal(seg) = comp {
+            safe.push(seg);
+        }
+    }
+    let dest = dir.join(safe);
+    if let Some(p) = dest.parent() {
+        std::fs::create_dir_all(p)?;
+    }
+    std::fs::write(&dest, content)?;
+    written.push(dest.display().to_string());
+    Ok(())
+}
+
+fn looks_like_jvm_class_or_jar(path: &Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
+    if bytes.starts_with(b"\xca\xfe\xba\xbe") {
+        return true;
+    }
+    if bytes.starts_with(b"PK\x03\x04") {
+        let cur = std::io::Cursor::new(bytes);
+        if let Ok(mut arch) = zip::ZipArchive::new(cur) {
+            let mut has_class = false;
+            let mut has_dex = false;
+            for i in 0..arch.len().min(2048) {
+                if let Ok(e) = arch.by_index(i)
+                    && let Ok(n) = e.name()
+                {
+                    if n.starts_with("classes") && n.ends_with(".dex") {
+                        has_dex = true;
+                        break;
+                    }
+                    if n.ends_with(".class") {
+                        has_class = true;
+                    }
+                }
+            }
+            return has_class && !has_dex;
+        }
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_dex_java_cli(
+    path: &Path,
+    class_filter: Option<String>,
+    method_filter: Option<String>,
+    arsc: Option<&Path>,
+    natives: &[PathBuf],
+    max_classes: usize,
+    output_dir: Option<&Path>,
+    hide_synthetic: bool,
+    oss_policy: &str,
+    json: bool,
+) -> Result<()> {
+    let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
+    if looks_like_jvm_class_or_jar(path) {
+        let rep = cuts::jvm_java_ast::decompile_jvm_path(
+            path,
+            &cuts::jvm_java_ast::JvmJavaDecompileOptions {
+                max_classes: Some(max_classes),
+                class_filter,
+                oss_policy: policy,
+                semantic_names: true,
+            },
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
+        if let Some(dir) = output_dir {
+            std::fs::create_dir_all(dir)?;
+            let mut written = Vec::new();
+            for cls in &rep.files {
+                write_rel_output(dir, &cls.relative_path, &cls.java_source, &mut written)?;
+            }
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": rep.status,
+                    "classes_emitted": rep.classes_emitted,
+                    "oss_classes_skipped": rep.oss_classes_skipped,
+                    "methods_lifted": rep.methods_lifted,
+                    "written_files": written,
+                }))?
+            );
+        } else if json {
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        } else {
+            for cls in &rep.files {
+                println!("{}", cls.java_source);
+            }
+        }
+        return Ok(());
+    }
+
+    let opts = cuts::dalvik_java::JavaDecompileOptions {
+        class_filter,
+        method_filter,
+        max_classes,
+        max_methods_per_class: 256,
+        hide_synthetic,
+    };
+    let rep = cuts::dalvik_java::decompile_dex_or_apk_path(path, &opts, arsc, natives)?;
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        let mut written = Vec::new();
+        if let (Some(r_rel), Some(r_src)) = (&rep.r_java_path, &rep.r_java_source) {
+            write_rel_output(dir, r_rel, r_src, &mut written)?;
+        }
+        for cls in &rep.classes {
+            write_rel_output(dir, &cls.relative_path, &cls.source, &mut written)?;
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": rep.status,
+                "app_package": rep.app_package,
+                "dex_count": rep.dex_count,
+                "classes_emitted": rep.classes_emitted,
+                "methods_emitted": rep.methods_emitted,
+                "jni_links_annotated": rep.jni_links_annotated,
+                "resource_refs_resolved": rep.resource_refs_resolved,
+                "crypto_annotations": rep.crypto_annotations,
+                "fallback_dispatch_methods": rep.fallback_dispatch_methods,
+                "written_files": written,
+            }))?
+        );
+    } else if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        if let Some(ref r_src) = rep.r_java_source {
+            println!("{r_src}");
+        }
+        for cls in &rep.classes {
+            println!("{}", cls.source);
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_kotlin_ast_cli(
+    path: &Path,
+    class_filter: Option<String>,
+    max_classes: Option<usize>,
+    oss_policy: &str,
+    only_kotlin: bool,
+    semantic_names: bool,
+    output_dir: Option<&Path>,
+    json: bool,
+) -> Result<()> {
+    let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
+    let rep = cuts::kotlin_ast::decompile_kotlin_path(
+        path,
+        &cuts::kotlin_ast::KotlinDecompileOptions {
+            max_classes,
+            class_filter,
+            oss_policy: policy,
+            only_kotlin,
+            semantic_names,
+        },
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        let mut written = Vec::new();
+        for f in &rep.files {
+            write_rel_output(dir, &f.relative_path, &f.kotlin_source, &mut written)?;
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": rep.status,
+                "metadata_classes_found": rep.metadata_classes_found,
+                "classes_emitted": rep.classes_emitted,
+                "functions_lifted": rep.functions_lifted,
+                "written_files": written,
+            }))?
+        );
+    } else if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        for f in &rep.files {
+            println!("{}", f.kotlin_source);
+        }
+    }
+    Ok(())
+}
+
+fn run_cpp_ast_cli(
+    path: &Path,
+    class_filter: Option<String>,
+    max_functions: usize,
+    oss_policy: &str,
+    oss_cache: Option<PathBuf>,
+    output_dir: Option<&Path>,
+    json: bool,
+) -> Result<()> {
+    let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
+    let rep = cuts::cpp_ast::decompile_cpp_path(
+        path,
+        None,
+        &cuts::cpp_ast::CppDecompileOptions {
+            max_functions,
+            class_filter,
+            oss_policy: policy,
+            oss_cache,
+            normalize_stl: true,
+        },
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        let mut written = Vec::new();
+        for f in rep.headers.iter().chain(rep.sources.iter()) {
+            write_rel_output(dir, &f.relative_path, &f.source, &mut written)?;
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": rep.status,
+                "abi": rep.abi,
+                "classes_recovered": rep.classes_recovered,
+                "fields_inferred": rep.fields_inferred,
+                "vtable_overrides_resolved": rep.vtable_overrides_resolved,
+                "functions_lifted": rep.functions_lifted,
+                "written_files": written,
+            }))?
+        );
+    } else if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        for f in rep.headers.iter().chain(rep.sources.iter()) {
+            println!("// === {} ===\n{}", f.relative_path, f.source);
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_csharp_ast_cli(
+    path: &Path,
+    metadata: Option<&Path>,
+    class_filter: Option<String>,
+    max_types: Option<usize>,
+    oss_policy: &str,
+    semantic_names: bool,
+    output_dir: Option<&Path>,
+    json: bool,
+) -> Result<()> {
+    let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
+    let rep = cuts::csharp_ast::decompile_csharp_path(
+        path,
+        metadata,
+        None,
+        &cuts::csharp_ast::CSharpDecompileOptions {
+            max_types,
+            max_native_methods: 96,
+            class_filter,
+            oss_policy: policy,
+            oss_cache: None,
+            semantic_names,
+        },
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        let mut written = Vec::new();
+        for f in &rep.files {
+            write_rel_output(dir, &f.relative_path, &f.csharp_source, &mut written)?;
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": rep.status,
+                "mode": rep.mode,
+                "types_found": rep.types_found,
+                "files_emitted": rep.files_emitted,
+                "methods_lifted": rep.methods_lifted,
+                "written_files": written,
+            }))?
+        );
+    } else if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        for f in &rep.files {
+            println!("{}", f.csharp_source);
+        }
+    }
+    Ok(())
+}
+
+fn run_dart_ast_cli(
+    path: &Path,
+    package_filter: Option<String>,
+    max_functions: usize,
+    oss_policy: &str,
+    output_dir: Option<&Path>,
+    json: bool,
+) -> Result<()> {
+    let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
+    let rep = cuts::dart_ast::decompile_dart_bytes_or_path(
+        path,
+        None,
+        &cuts::dart_ast::DartDecompileOptions {
+            max_functions,
+            package_filter,
+            oss_policy: policy,
+            oss_cache: None,
+        },
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        let mut written = Vec::new();
+        for f in &rep.files {
+            write_rel_output(dir, &f.relative_path, &f.dart_source, &mut written)?;
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": rep.status,
+                "architecture": rep.architecture,
+                "packages_detected": rep.packages_detected,
+                "files_emitted": rep.files_emitted,
+                "functions_lifted": rep.functions_lifted,
+                "method_channels": rep.method_channels,
+                "written_files": written,
+            }))?
+        );
+    } else if json {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        for f in &rep.files {
+            println!("{}", f.dart_source);
+        }
     }
     Ok(())
 }

@@ -2832,6 +2832,18 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::Spirv => {
             "this is a SPIR-V or DXBC GPU shader module: decompile to GLSL with CLI spirv-dump or MCP decompile_spirv_shader"
         }
+        ArtifactKind::Komprese => {
+            "this is a Komprese (\\x7fKOM\\x01) compressed binary container: materialize entry 0 with CLI materialize or MCP materialize_member to unpack the inner ELF/binary"
+        }
+        ArtifactKind::AndroidAxml => {
+            "this is a compiled Android binary XML (AXML) file: decode it with CLI axml-dump or MCP dump_android_axml"
+        }
+        ArtifactKind::AndroidArsc => {
+            "this is a compiled Android resources.arsc table: inspect it with CLI inspect or MCP inspect_artifact"
+        }
+        ArtifactKind::UnityFs => {
+            "this is a UnityFS asset bundle: list nodes with CLI unityfs-inspect / MCP inspect_unityfs or extract any node by index with CLI materialize"
+        }
         // MH_PRELOAD (filetype 5): firmware whose segments describe a
         // preloaded memory image rather than a file the Mach-O loader maps.
         ArtifactKind::MachO

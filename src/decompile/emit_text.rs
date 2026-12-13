@@ -5537,6 +5537,7 @@ impl Printer<'_> {
             self.summary.convention,
             Some(
                 crate::ir::CallConvention::MipsO32
+                    | crate::ir::CallConvention::Aapcs32
                     | crate::ir::CallConvention::Ppc32Sysv
                     | crate::ir::CallConvention::Sparc32
                     | crate::ir::CallConvention::XtensaCall0

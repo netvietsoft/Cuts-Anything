@@ -3630,6 +3630,241 @@ struct DecompileLegacyRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct DumpAndroidAxmlRequest {
+    /// SHA-256 of the imported Android binary XML file or APK/ZIP archive.
+    binary_id: String,
+    /// Optional ZIP/APK member path (defaults to `AndroidManifest.xml` for ZIP/APK inputs).
+    member: Option<String>,
+    /// Omit full XML text and return only the structured manifest summary.
+    #[serde(default)]
+    inspect_only: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectUnityFsRequest {
+    /// SHA-256 of the imported UnityFS bundle (`data.unity3d`, `.bundle`) or APK/ZIP archive.
+    binary_id: String,
+    /// Optional ZIP/APK member path when inspecting a bundle stored inside an APK/ZIP.
+    member: Option<String>,
+    /// Pagination offset into the bundle node table (defaults to 0).
+    offset: Option<usize>,
+    /// Maximum number of nodes to return (defaults to 100).
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ComputeHashesRequest {
+    /// UTF-8 input text to hash (provide exactly one of `text` or `hex`).
+    text: Option<String>,
+    /// Hex-encoded input bytes to hash (provide exactly one of `text` or `hex`).
+    hex: Option<String>,
+    /// Algorithm: all, 128, 512, 1024, 1028, md5, sha1, sha256, sha512, sha3-256, sha3-512, keccak256, blake2b, shake128, shake256.
+    algo: Option<String>,
+    /// Custom XOF bit length (1..=65536) for shake128/shake256.
+    bits: Option<usize>,
+    /// Optional HMAC key in hex.
+    hmac_key_hex: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ScanCryptoSignaturesRequest {
+    /// SHA-256 of an imported native binary to scan for crypto constants.
+    binary_id: String,
+    /// Also probe matching candidate functions with cuts's IR emulator digest oracle.
+    verify_with_emulator: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VerifySecp256k1Request {
+    /// 32-byte message hash in hex (64 hex chars).
+    msg_hash: String,
+    /// DER or 64/65-byte compact (r||s[||v]) signature in hex.
+    sig: String,
+    /// Optional 33-byte compressed or 65-byte uncompressed public key in hex.
+    pubkey: Option<String>,
+    /// Optional recovery ID (0..=3 or 27..=34) when using 64-byte compact signatures.
+    recid: Option<u8>,
+    /// Optional second message hash in hex to test ECDSA nonce reuse key recovery.
+    msg_hash2: Option<String>,
+    /// Optional second signature in hex sharing the same R value.
+    sig2: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SolveAlgebraicProblemRequest {
+    /// Problem kind: factor, period, dlp, ecdlp, secp256k1-kangaroo, rsa-small-d, shor-sim, shor-estimate.
+    kind: String,
+    n: Option<String>,
+    a: Option<String>,
+    b: Option<String>,
+    p: Option<String>,
+    g: Option<String>,
+    h: Option<String>,
+    gx: Option<String>,
+    gy: Option<String>,
+    qx: Option<String>,
+    qy: Option<String>,
+    order: Option<String>,
+    low: Option<String>,
+    high: Option<String>,
+    e: Option<String>,
+    bits: Option<u32>,
+    threads: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ReconstructProjectRequest {
+    /// SHA-256 of the imported binary or container in the store.
+    binary_id: String,
+    /// Build mode: delta (default), slice, or static-c.
+    mode: Option<String>,
+    /// Optional entry function name or hex address (used by `slice` and Stage 6 verification).
+    entry: Option<String>,
+    /// Maximum native/DEX functions to reconstruct (default 64, max 4096).
+    max_functions: Option<usize>,
+    /// Enable bounded emulator digest oracle checks on crypto candidates.
+    verify_crypto: Option<bool>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+    /// Emit contextual semantic variable/parameter names (default true).
+    semantic_names: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RenderDexJavaRequest {
+    /// SHA-256 of the imported DEX, APK, JAR, or JVM `.class` artifact.
+    binary_id: String,
+    /// Optional substring filter matching descriptors or class names.
+    class_filter: Option<String>,
+    /// Optional substring filter matching method names.
+    method_filter: Option<String>,
+    /// Maximum number of classes to decompile (default 16, max 256).
+    max_classes: Option<usize>,
+    /// Omit synthetic/bridge classes and methods when true.
+    hide_synthetic: Option<bool>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RenderKotlinAstRequest {
+    /// SHA-256 of the imported DEX, APK, JAR, or `.class` artifact.
+    binary_id: String,
+    /// Optional substring filter matching class names.
+    class_filter: Option<String>,
+    /// Maximum number of classes to emit (default 16, max 256).
+    max_classes: Option<usize>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+    /// Restrict output to classes carrying `@kotlin.Metadata` (default true).
+    only_kotlin: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RenderCppAstRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Optional substring filter matching C++ class names.
+    class_filter: Option<String>,
+    /// Maximum native functions to lift (default 64, max 512).
+    max_functions: Option<usize>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RenderCsharpAstRequest {
+    /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
+    binary_id: String,
+    /// Optional SHA-256 of an accompanying `global-metadata.dat` snapshot when `binary_id` is native IL2CPP.
+    metadata_binary_id: Option<String>,
+    /// Optional substring filter matching C# types.
+    class_filter: Option<String>,
+    /// Maximum C# types to emit (default 24, max 256).
+    max_types: Option<usize>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RenderDartAstRequest {
+    /// SHA-256 of the imported Flutter `libapp.so` / Dart AOT snapshot.
+    binary_id: String,
+    /// Optional substring filter matching `package:<name>/...` URIs.
+    package_filter: Option<String>,
+    /// Maximum AOT functions to lift (default 64, max 512).
+    max_functions: Option<usize>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ExtractProtocolSchemasRequest {
+    /// SHA-256 of the imported binary, APK, DEX, JAR, or archive snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectComponentGraphRequest {
+    /// SHA-256 of the imported Unity/Android/Web/Flutter/native binary or container.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectStateFlowsRequest {
+    /// SHA-256 of the imported Android/Kotlin/C#/Web/Flutter snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ReconstructSystemArchitectureRequest {
+    /// SHA-256 of the imported binary, APK, ASAR, Unity bundle, or archive snapshot.
+    binary_id: String,
+    /// Maximum functions to reconstruct per language (default 32, max 256).
+    max_functions: Option<usize>,
+    /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
+    oss_policy: Option<String>,
+    /// Also synthesize Dockerfile & docker-compose.yml in the scoped workspace.
+    emit_docker: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DiagnoseReconstructionRequest {
+    /// SHA-256 of the imported binary, APK, or container snapshot.
+    binary_id: String,
+    /// Maximum native/managed functions to analyze (default 32, max 128).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuditPostQuantumCryptoRequest {
+    /// SHA-256 of the imported binary, library, or container snapshot.
+    binary_id: String,
+    /// Whether to also probe candidate crypto functions via bounded emulation (default false).
+    verify_emulate: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ReconstructAppleAppRequest {
+    /// SHA-256 of the imported Apple `.ipa`, Mach-O, or Fat Mach-O snapshot.
+    binary_id: String,
+    /// Optional 3rd-party SDK IDs or frameworks to strip from generated Swift/Package output.
+    strip_sdks: Option<Vec<String>>,
+    /// Maximum Swift/ObjC methods to reconstruct per binary (default 32, max 256).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VerifyReconstructedBuildRequest {
+    /// SHA-256 of the imported binary, APK, or container snapshot to reconstruct and verify.
+    binary_id: String,
+    /// Optional 3rd-party SDK IDs to strip cleanly with no-op shims before stub-compile check.
+    strip_sdks: Option<Vec<String>>,
+    /// Maximum native/managed functions to reconstruct before verification (default 32, max 128).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct NativeBytesRequest {
     binary_id: String,
     /// Preferred file-backed virtual address in hexadecimal.
@@ -6084,6 +6319,18 @@ impl Cuts {
                 }
                 artifact::ArtifactKind::Spirv => {
                     info.spirv.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::Komprese => {
+                    info.komprese.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::AndroidAxml => {
+                    info.android_axml.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::AndroidArsc => {
+                    info.android_arsc.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::UnityFs => {
+                    info.unity_fs.as_ref().map_or("failed", |r| r.status)
                 }
                 _ => "complete",
             };
@@ -14115,6 +14362,710 @@ impl Cuts {
         })
         .await
     }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decode compiled Android binary XML (AXML, e.g. AndroidManifest.xml directly or inside an APK/ZIP) into readable XML and manifest summary."
+    )]
+    async fn dump_android_axml(
+        &self,
+        Parameters(request): Parameters<DumpAndroidAxmlRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes =
+                cuts::android_axml::read_axml_from_path(&path, request.member.as_deref())?;
+            let report = cuts::android_axml::decode(&bytes, !request.inspect_only)?;
+            Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect UnityFS asset bundle headers, storage blocks, and paged node entries (directly or inside an APK/ZIP member)."
+    )]
+    async fn inspect_unityfs(
+        &self,
+        Parameters(request): Parameters<InspectUnityFsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let report = cuts::unity_fs::inspect_path(
+                &path,
+                request.member.as_deref(),
+                request.offset.unwrap_or(0),
+                request.limit.unwrap_or(100),
+            )?;
+            Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Compute MD5 (128b), SHA-1 (160b), SHA-256/512, SHA3, Keccak-256, BLAKE2b, and SHAKE128/256 (128/512/1024/1028/arbitrary bit lengths) or HMAC digests."
+    )]
+    async fn compute_hashes(
+        &self,
+        Parameters(request): Parameters<ComputeHashesRequest>,
+    ) -> CallToolResult {
+        self.run(Lane::Read, None, None, move |_, _| {
+            let data = match (request.text.as_deref(), request.hex.as_deref()) {
+                (Some(t), None) => t.as_bytes().to_vec(),
+                (None, Some(h)) => cuts::crypto_hash::hex_decode(h)?,
+                _ => anyhow::bail!("provide exactly one of text or hex"),
+            };
+            let key = request
+                .hmac_key_hex
+                .as_deref()
+                .map(cuts::crypto_hash::hex_decode)
+                .transpose()?;
+            let rep = cuts::crypto_hash::compute_hashes(
+                &data,
+                request.algo.as_deref().unwrap_or("all"),
+                request.bits,
+                key.as_deref(),
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Scan an imported binary for cryptographic constants (secp256k1, P-256, AES, SHA-256/512, MD5, Keccak, BLAKE2b, XXTEA) and optionally run emulator digest oracle checks."
+    )]
+    async fn scan_crypto_signatures(
+        &self,
+        Parameters(request): Parameters<ScanCryptoSignaturesRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::secp256k1_audit::scan_crypto_path(
+                &path,
+                request.verify_with_emulator.unwrap_or(false),
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Verify/recover secp256k1 ECDSA signatures (DER or compact 64/65-byte, Low-S, ecrecover, Ethereum address, and reused-nonce private-key recovery)."
+    )]
+    async fn verify_secp256k1(
+        &self,
+        Parameters(request): Parameters<VerifySecp256k1Request>,
+    ) -> CallToolResult {
+        self.run(Lane::Read, None, None, move |_, _| {
+            let rep = cuts::secp256k1_audit::check_secp256k1_signature(
+                &request.msg_hash,
+                &request.sig,
+                request.pubkey.as_deref(),
+                request.recid,
+                request.msg_hash2.as_deref(),
+                request.sig2.as_deref(),
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Solve 128-bit factoring/DLP/ECDLP (Pollard Kangaroo, BSGS, Pohlig-Hellman+CRT, Wiener RSA) or simulate quantum Shor IQFT circuits and estimate Shor qubits."
+    )]
+    async fn solve_algebraic_problem(
+        &self,
+        Parameters(request): Parameters<SolveAlgebraicProblemRequest>,
+    ) -> CallToolResult {
+        self.run(Lane::Heavy, None, None, move |_, _| {
+            let rep = cuts::shor_algebra::run_algebra_solve(
+                &request.kind,
+                request.n.as_deref(),
+                request.a.as_deref(),
+                request.b.as_deref(),
+                request.p.as_deref(),
+                request.g.as_deref(),
+                request.h.as_deref(),
+                request.gx.as_deref(),
+                request.gy.as_deref(),
+                request.qx.as_deref(),
+                request.qy.as_deref(),
+                request.order.as_deref(),
+                request.low.as_deref(),
+                request.high.as_deref(),
+                request.e.as_deref(),
+                request.bits,
+                request.threads,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Reconstruct an imported binary/container inside the store (recursive peel, crypto audit + annotations, cross-artifact stitching, and delta/slice/static-c C99 output)."
+    )]
+    async fn reconstruct_project(
+        &self,
+        Parameters(request): Parameters<ReconstructProjectRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let id_out = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let out_dir = state.store.join("reconstructions").join(&id_out);
+            let mut opts =
+                cuts::reconstruct::ReconstructOptions::new(path, out_dir, state.store.clone());
+            if let Some(ref mode) = request.mode {
+                opts.mode = cuts::reconstruct::BuildMode::parse(mode)?;
+            }
+            opts.entry = request.entry.clone();
+            opts.max_functions = request.max_functions.unwrap_or(64).clamp(1, 4096);
+            opts.verify_crypto = request.verify_crypto.unwrap_or(false);
+            if let Some(ref pol) = request.oss_policy {
+                opts.oss_policy = cuts::oss_resolver::OssPolicy::parse(pol)?;
+            }
+            if let Some(sem) = request.semantic_names {
+                opts.semantic_names = sem;
+            }
+            let rep = cuts::reconstruct::reconstruct_project(&opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Execute all 6 closed-loop stages (peel -> crypto audit -> annotate -> stitch -> reconstruct -> emulator equivalence gate) into a store-confined workspace."
+    )]
+    async fn run_full_pipeline(
+        &self,
+        Parameters(request): Parameters<ReconstructProjectRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let id_out = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let out_dir = state.store.join("pipelines").join(&id_out);
+            let mut opts =
+                cuts::reconstruct::ReconstructOptions::new(path, out_dir, state.store.clone());
+            if let Some(ref mode) = request.mode {
+                opts.mode = cuts::reconstruct::BuildMode::parse(mode)?;
+            }
+            opts.entry = request.entry.clone();
+            opts.max_functions = request.max_functions.unwrap_or(64).clamp(1, 4096);
+            opts.verify_crypto = request.verify_crypto.unwrap_or(false);
+            if let Some(ref pol) = request.oss_policy {
+                opts.oss_policy = cuts::oss_resolver::OssPolicy::parse(pol)?;
+            }
+            if let Some(sem) = request.semantic_names {
+                opts.semantic_names = sem;
+            }
+            let rep = cuts::reconstruct::run_full_pipeline(&opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Lift an imported DEX, APK, JAR, or JVM .class snapshot into structured Java source with R.*, lineage, and JNI cross-links."
+    )]
+    async fn render_dex_java(
+        &self,
+        Parameters(request): Parameters<RenderDexJavaRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let policy = request
+                .oss_policy
+                .as_deref()
+                .map(cuts::oss_resolver::OssPolicy::parse)
+                .transpose()?
+                .unwrap_or_default();
+            let head = std::fs::read(&path)?;
+            let max_c = request.max_classes.unwrap_or(16).clamp(1, 256);
+            if head.starts_with(b"\xca\xfe\xba\xbe")
+                || (head.starts_with(b"PK\x03\x04")
+                    && !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("apk")))
+            {
+                if let Ok(rep) = cuts::jvm_java_ast::decompile_jvm_path(
+                    &path,
+                    &cuts::jvm_java_ast::JvmJavaDecompileOptions {
+                        max_classes: Some(max_c),
+                        class_filter: request.class_filter.clone(),
+                        oss_policy: policy,
+                        semantic_names: true,
+                    },
+                ) {
+                    return Ok(serde_json::to_value(rep)?);
+                }
+            }
+            let opts = cuts::dalvik_java::JavaDecompileOptions {
+                class_filter: request.class_filter.clone(),
+                method_filter: request.method_filter.clone(),
+                max_classes: max_c,
+                max_methods_per_class: 256,
+                hide_synthetic: request.hide_synthetic.unwrap_or(false),
+            };
+            let rep = cuts::dalvik_java::decompile_dex_or_apk_path(&path, &opts, None, &[])?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Lift @kotlin.Metadata classes from an imported DEX/JAR/class snapshot into idiomatic .kt source."
+    )]
+    async fn render_kotlin_ast(
+        &self,
+        Parameters(request): Parameters<RenderKotlinAstRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let policy = request
+                .oss_policy
+                .as_deref()
+                .map(cuts::oss_resolver::OssPolicy::parse)
+                .transpose()?
+                .unwrap_or_default();
+            let rep = cuts::kotlin_ast::decompile_kotlin_path(
+                &path,
+                &cuts::kotlin_ast::KotlinDecompileOptions {
+                    max_classes: Some(request.max_classes.unwrap_or(16).clamp(1, 256)),
+                    class_filter: request.class_filter.clone(),
+                    oss_policy: policy,
+                    only_kotlin: request.only_kotlin.unwrap_or(true),
+                    semantic_names: true,
+                },
+            )
+            .map_err(|e| anyhow::anyhow!(e))?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Recover C++ .hpp/.cpp classes, member offsets, and virtual overrides from a native binary."
+    )]
+    async fn render_cpp_ast(
+        &self,
+        Parameters(request): Parameters<RenderCppAstRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let policy = request
+                .oss_policy
+                .as_deref()
+                .map(cuts::oss_resolver::OssPolicy::parse)
+                .transpose()?
+                .unwrap_or_default();
+            let rep = cuts::cpp_ast::decompile_cpp_path(
+                &path,
+                Some(&state.store),
+                &cuts::cpp_ast::CppDecompileOptions {
+                    max_functions: request.max_functions.unwrap_or(64).clamp(1, 512),
+                    class_filter: request.class_filter.clone(),
+                    oss_policy: policy,
+                    oss_cache: None,
+                    normalize_stl: true,
+                },
+            )
+            .map_err(|e| anyhow::anyhow!(e))?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Lift a managed .NET CIL assembly or Unity IL2CPP global-metadata.dat into structured C# .cs source."
+    )]
+    async fn render_csharp_ast(
+        &self,
+        Parameters(request): Parameters<RenderCsharpAstRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let meta_id = request
+            .metadata_binary_id
+            .as_deref()
+            .map(normalize_id)
+            .transpose()
+            .map_err(failure);
+        let meta_id = match meta_id {
+            Ok(m) => m,
+            Err(resp) => return resp,
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let policy = request
+                .oss_policy
+                .as_deref()
+                .map(cuts::oss_resolver::OssPolicy::parse)
+                .transpose()?
+                .unwrap_or_default();
+            let meta_path = meta_id
+                .as_deref()
+                .and_then(|mid| cuts::store::open_snapshot(&state.store, mid).ok());
+            let rep = cuts::csharp_ast::decompile_csharp_path(
+                &path,
+                meta_path.as_deref(),
+                Some(&state.store),
+                &cuts::csharp_ast::CSharpDecompileOptions {
+                    max_types: Some(request.max_types.unwrap_or(24).clamp(1, 256)),
+                    max_native_methods: 64,
+                    class_filter: request.class_filter.clone(),
+                    oss_policy: policy,
+                    oss_cache: None,
+                    semantic_names: true,
+                },
+            )
+            .map_err(|e| anyhow::anyhow!(e))?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Lift a Flutter libapp.so or Dart AOT snapshot into .dart modules and MethodChannel metadata."
+    )]
+    async fn render_dart_ast(
+        &self,
+        Parameters(request): Parameters<RenderDartAstRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let policy = request
+                .oss_policy
+                .as_deref()
+                .map(cuts::oss_resolver::OssPolicy::parse)
+                .transpose()?
+                .unwrap_or_default();
+            let rep = cuts::dart_ast::decompile_dart_bytes_or_path(
+                &path,
+                Some(&state.store),
+                &cuts::dart_ast::DartDecompileOptions {
+                    max_functions: request.max_functions.unwrap_or(64).clamp(1, 512),
+                    package_filter: request.package_filter.clone(),
+                    oss_policy: policy,
+                    oss_cache: None,
+                },
+            )
+            .map_err(|e| anyhow::anyhow!(e))?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Extract Protobuf (.proto), SQL DDL, OpenAPI 3.1 endpoints, and request-signing pipelines from an imported snapshot."
+    )]
+    async fn extract_protocol_schemas(
+        &self,
+        Parameters(request): Parameters<ExtractProtocolSchemasRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::protocol_schema::extract_protocol_and_schemas(
+                &path,
+                &[],
+                &[],
+                &[],
+                None,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect reconstructed containers & components (Unity GameObjects/MonoBehaviours, Android Layouts/DI, Web/Electron, Flutter Widgets)."
+    )]
+    async fn inspect_component_graph(
+        &self,
+        Parameters(request): Parameters<InspectComponentGraphRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let unity = cuts::unity_scene::reconstruct_unity_project(&path, None, None, 16)
+                .ok()
+                .filter(|u| u.assets_parsed > 0);
+            let android = cuts::android_components::reconstruct_android_components(&path, None, &[], &[]).ok();
+            let web = cuts::web_components::unbundle_web_artifacts(&path, None)
+                .ok()
+                .filter(|w| w.modules_extracted > 0);
+            let dart = cuts::dart_ast::decompile_dart_bytes_or_path(
+                &path,
+                Some(&state.store),
+                &cuts::dart_ast::DartDecompileOptions::default(),
+            )
+            .ok();
+            let arch = cuts::system_arch::build_system_architecture(
+                &cuts::system_arch::ArchSynthesisInput {
+                    app_name: "MCPSnapshot",
+                    unity: unity.as_ref(),
+                    android: android.as_ref(),
+                    web: web.as_ref(),
+                    dart: dart.as_ref(),
+                    ..Default::default()
+                },
+                None,
+            )?;
+            Ok(serde_json::to_value(arch.component_graph)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Unfold Kotlin coroutines / C# async state machines and inspect cross-screen Navigation & FSM flows."
+    )]
+    async fn inspect_state_flows(
+        &self,
+        Parameters(request): Parameters<InspectStateFlowsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let mut srcs = Vec::new();
+            if let Ok(krep) = cuts::kotlin_ast::decompile_kotlin_path(
+                &path,
+                &cuts::kotlin_ast::KotlinDecompileOptions {
+                    max_classes: Some(16),
+                    ..Default::default()
+                },
+            ) {
+                for kf in krep.files {
+                    srcs.push((kf.fqn, kf.kotlin_source));
+                }
+            }
+            if let Ok(crep) = cuts::csharp_ast::decompile_csharp_path(
+                &path,
+                None,
+                None,
+                &cuts::csharp_ast::CSharpDecompileOptions {
+                    max_types: Some(16),
+                    ..Default::default()
+                },
+            ) {
+                for cf in crep.files {
+                    srcs.push((cf.fqn, cf.csharp_source));
+                }
+            }
+            let rep = cuts::state_flow::analyze_workspace_flows(&srcs, &[], None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run full 7-Tier System Architecture Reconstruction (SAR): containers, components, state flows, schemas, C4 model, and verification vectors."
+    )]
+    async fn reconstruct_system_architecture(
+        &self,
+        Parameters(request): Parameters<ReconstructSystemArchitectureRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_sar")?;
+            let mut opts = cuts::reconstruct::ReconstructOptions::new(
+                path,
+                ws.path().to_path_buf(),
+                state.store.clone(),
+            );
+            opts.max_functions = request.max_functions.unwrap_or(32).clamp(1, 256);
+            opts.oss_policy = request
+                .oss_policy
+                .as_deref()
+                .map(cuts::oss_resolver::OssPolicy::parse)
+                .transpose()?
+                .unwrap_or_default();
+            opts.emit_docker = request.emit_docker.unwrap_or(false);
+            let rep = cuts::reconstruct::run_full_pipeline(&opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Audit an imported binary or container for empty/truncated/missing/undecodable/partial files, obfuscated/broken/misbehaving functions, inter-function process connectivity self-tests, and 4 Mermaid architecture/lineage/flow diagrams."
+    )]
+    async fn diagnose_reconstruction(
+        &self,
+        Parameters(request): Parameters<DiagnoseReconstructionRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_sar_diag")?;
+            let max_fns = request.max_functions.unwrap_or(32).clamp(1, 128);
+            let rep = cuts::sar_diagnostics::diagnose_path_or_workspace(&path, Some(ws.path()), max_fns)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Audit a binary snapshot for classical cryptography (secp256k1, AES, SHA) and NIST Post-Quantum Cryptography (ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC, Hybrids) plus CNSA 2.0 quantum readiness."
+    )]
+    async fn audit_post_quantum_crypto(
+        &self,
+        Parameters(request): Parameters<AuditPostQuantumCryptoRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let pqc = cuts::pqc_crypto::scan_modern_and_pqc_binary(&path)?;
+            let sec = cuts::secp256k1_audit::scan_crypto_path(&path, request.verify_emulate.unwrap_or(false))?;
+            Ok(serde_json::json!({
+                "pqc_scan": pqc,
+                "classical_scan": sec,
+            }))
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Apple .ipa or Mach-O snapshot into bplist/XML plists, Entitlements, FairPlay DRM audit, Swift/ObjC AST, and CocoaPods/SwiftPM manifests."
+    )]
+    async fn reconstruct_apple_app(
+        &self,
+        Parameters(request): Parameters<ReconstructAppleAppRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_apple")?;
+            let strip = request.strip_sdks.unwrap_or_default();
+            let max_fns = request.max_functions.unwrap_or(32).clamp(1, 256);
+            let rep = cuts::apple_bundle::reconstruct_apple_app(
+                &path,
+                ws.path(),
+                Some(&state.store),
+                cuts::oss_resolver::OssPolicy::Auto,
+                &strip,
+                max_fns,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported binary/APK/container into an isolated temporary workspace, synthesize missing SDK stubs, and verify compilation and structural syntax balance."
+    )]
+    async fn verify_reconstructed_build(
+        &self,
+        Parameters(request): Parameters<VerifyReconstructedBuildRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_verify_build")?;
+            let mut opts = cuts::reconstruct::ReconstructOptions::new(
+                path,
+                ws.path().to_path_buf(),
+                state.store.clone(),
+            );
+            opts.max_functions = request.max_functions.unwrap_or(32).clamp(1, 128);
+            if let Some(strip) = request.strip_sdks {
+                opts.oss_strip = strip;
+            }
+            let _ = cuts::reconstruct::reconstruct_project(&opts)?;
+            let rep = cuts::verify_build::verify_workspace_build(ws.path())?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -15636,7 +16587,14 @@ async fn cancellable_wait(
 fn control_only_tool(name: &str) -> bool {
     matches!(
         name,
-        "discover_tools" | "start_sweep" | "cancel_sweep" | "sweep_job_status" | "assemble"
+        "discover_tools"
+            | "start_sweep"
+            | "cancel_sweep"
+            | "sweep_job_status"
+            | "assemble"
+            | "compute_hashes"
+            | "verify_secp256k1"
+            | "solve_algebraic_problem"
     ) || name.ends_with("sweep_progress")
 }
 
@@ -22020,11 +22978,19 @@ mod tests {
         assert_eq!(
             named(|hints| hints.read_only_hint),
             [
+                "audit_post_quantum_crypto",
                 "cil_sweep_progress",
+                "compute_hashes",
                 "dex_sweep_progress",
+                "diagnose_reconstruction",
                 "discover_tools",
+                "dump_android_axml",
+                "extract_protocol_schemas",
+                "inspect_component_graph",
                 "inspect_dyld_image",
                 "inspect_fileset_image",
+                "inspect_state_flows",
+                "inspect_unityfs",
                 "inspect_wasm_function",
                 "inspect_xa_audio",
                 "instructions_at",
@@ -22032,6 +22998,7 @@ mod tests {
                 "jvm_sweep_progress",
                 "list_store",
                 "preparation_status",
+                "pyc_sweep_progress",
                 "read_android_jni_binding",
                 "read_apfs_directory",
                 "read_apfs_file_extents",
@@ -22062,6 +23029,10 @@ mod tests {
                 "read_pe_imports",
                 "read_pe_resources",
                 "read_pinned_function",
+                "read_pyc_code",
+                "read_pyc_decompilation",
+                "read_pyc_sweep",
+                "read_pyc_sweep_modules",
                 "read_references_to",
                 "read_semantic_document",
                 "read_source_file",
@@ -22074,12 +23045,23 @@ mod tests {
                 "read_wasm_decompilation",
                 "read_wasm_function",
                 "read_wasm_sweep",
+                "reconstruct_apple_app",
+                "reconstruct_system_architecture",
                 "render_android_jni",
+                "render_cpp_ast",
+                "render_csharp_ast",
+                "render_dart_ast",
+                "render_dex_java",
+                "render_kotlin_ast",
+                "scan_crypto_signatures",
                 "scan_ps_tim",
                 "scan_ps_vag",
                 "search_source",
+                "solve_algebraic_problem",
                 "sweep_job_status",
                 "sweep_progress",
+                "verify_reconstructed_build",
+                "verify_secp256k1",
                 "wasm_sweep_progress",
             ]
         );

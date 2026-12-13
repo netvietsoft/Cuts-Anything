@@ -56,6 +56,7 @@ pub fn extra_result_registers(convention: CallConvention) -> &'static [&'static 
         // i386: a 64-bit result in EDX:EAX.
         CallConvention::I386(_) => &["edx"],
         CallConvention::Aapcs64 => &["x1", "x2", "x3", "v0", "v1", "v2", "v3"],
+        CallConvention::Aapcs32 => &["arm_r1"],
         // RISC-V psABI: a 2xXLEN scalar returns in a0 and a1, a
         // floating-point one in fa0 (and fa1 for a pair).
         CallConvention::RiscvLp64 => &["a1", "fa0", "fa1"],

@@ -936,7 +936,7 @@ pub fn infer_all(
     let sp = (0..function.vars.len())
         .filter_map(|index| VarId::try_from(index).ok())
         .find(|&var| {
-            ["rsp", "sp", "esp"]
+            ["rsp", "sp", "esp", "arm_r13"]
                 .iter()
                 .any(|name| function.var_is(var, name))
         });
@@ -965,7 +965,10 @@ pub fn infer_all(
         elf: format == "elf",
         jni_indirect: Default::default(),
     };
-    if pass.use_types && pass.model.pointer_bytes() == 8 && pass.elf {
+    if pass.use_types
+        && pass.elf
+        && (pass.model.pointer_bytes() == 8 || pass.convention == Some(CallConvention::Aapcs32))
+    {
         pass.jni_indirect = calls::jni_indirect_calls(function, callees);
     }
     if propagated && named && declarations && readable {
@@ -1042,7 +1045,10 @@ pub fn void_call_results_with(
         elf: format == "elf",
         jni_indirect: Default::default(),
     };
-    if pass.use_types && pass.model.pointer_bytes() == 8 && pass.elf {
+    if pass.use_types
+        && pass.elf
+        && (pass.model.pointer_bytes() == 8 || pass.convention == Some(CallConvention::Aapcs32))
+    {
         pass.jni_indirect = calls::jni_indirect_calls(function, callees);
     }
     pass.bodies = pass.collect_bodies(callee_types);
@@ -1494,10 +1500,12 @@ impl<'a> Pass<'a> {
                         let extra = (index - registers.len()) as u32;
                         let home = match convention {
                             CallConvention::MicrosoftX64 => 0x20,
-                            CallConvention::SysvAmd64 | CallConvention::Aapcs64 => 0,
+                            CallConvention::SysvAmd64
+                            | CallConvention::Aapcs64
+                            | CallConvention::Aapcs32 => 0,
                             _ => return None,
                         };
-                        Ok(home + 8 * extra)
+                        Ok(home + u32::from(self.model.pointer_bytes()) * extra)
                     }
                 };
                 call.args
@@ -1818,9 +1826,15 @@ impl<'a> Pass<'a> {
         if let Some(sig) = self.callees.jni_registered_method(self.function.entry) {
             return Some((sig, ProtoSource::BuiltInTable));
         }
-        let name = self.callees.defined_name(self.function.entry)?;
-        let sig = jni::signature_for_symbol(&name)?;
-        Some((Arc::new(sig), ProtoSource::Symbol))
+        if let Some(name) = self.callees.defined_name(self.function.entry)
+            && let Some(sig) = jni::signature_for_symbol(&name)
+        {
+            return Some((Arc::new(sig), ProtoSource::Symbol));
+        }
+        if calls::infer_structural_jni_env_param0(self.function) {
+            return Some((Arc::new(jni::inferred_env_sig()), ProtoSource::BuiltInTable));
+        }
+        None
     }
 
     fn own_jni_prototype(&self, facts: &mut BTreeMap<ValueId, Vec<Fact>>) {

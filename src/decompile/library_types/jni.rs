@@ -1001,18 +1001,18 @@ pub fn layout_by_tag(tag: &str) -> Option<&'static Layout> {
 }
 
 pub fn native_method_at(offset: u64) -> Option<&'static FnSig> {
-    method_at(&JNI_NATIVE_INTERFACE, offset)
+    method_at_stride(&JNI_NATIVE_INTERFACE, offset, 8)
 }
 
 pub fn invoke_method_at(offset: u64) -> Option<&'static FnSig> {
-    method_at(&JNI_INVOKE_INTERFACE, offset)
+    method_at_stride(&JNI_INVOKE_INTERFACE, offset, 8)
 }
 
-fn method_at(layout: &'static Layout, offset: u64) -> Option<&'static FnSig> {
-    if offset % 8 != 0 {
+fn method_at_stride(layout: &'static Layout, offset: u64, ptr_bytes: u64) -> Option<&'static FnSig> {
+    if !matches!(ptr_bytes, 4 | 8) || offset % ptr_bytes != 0 {
         return None;
     }
-    let idx = usize::try_from(offset / 8).ok()?;
+    let idx = usize::try_from(offset / ptr_bytes).ok()?;
     let field = layout.fields.get(idx)?;
     match field.ty {
         K::P(_, To::Fn(signature)) => Some(signature),
@@ -1030,10 +1030,15 @@ pub enum JniHandleKind {
 
 impl JniHandleKind {
     pub fn method_at(self, offset: u64) -> Option<&'static FnSig> {
-        match self {
-            Self::Env => native_method_at(offset),
-            Self::Vm => invoke_method_at(offset),
-        }
+        self.method_at_stride(offset, 8)
+    }
+
+    pub fn method_at_stride(self, offset: u64, ptr_bytes: u64) -> Option<&'static FnSig> {
+        let layout = match self {
+            Self::Env => &JNI_NATIVE_INTERFACE,
+            Self::Vm => &JNI_INVOKE_INTERFACE,
+        };
+        method_at_stride(layout, offset, ptr_bytes)
     }
 
     pub fn pointer_type(self) -> &'static K {
@@ -1148,6 +1153,15 @@ impl JniFunctionSig {
             }
         }
         out
+    }
+}
+
+pub fn inferred_env_sig() -> JniFunctionSig {
+    JniFunctionSig {
+        symbol: "inferred_jni_env".to_owned(),
+        params: vec![JniParamSlot::Typed(Some("env".to_owned()), p_jni_env!())],
+        returns: JniReturn::Unknown,
+        complete_params: false,
     }
 }
 

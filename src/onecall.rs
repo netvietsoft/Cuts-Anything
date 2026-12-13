@@ -4537,14 +4537,28 @@ fn find_string_impl(
                         row["data_references"] = json!(listed);
                     }
                     data_scan = Some(data_scan_json(&scan));
+                    attach_indexed_pointer_users(
+                        session,
+                        snapshot,
+                        image,
+                        &refs,
+                        &index,
+                        &scan,
+                        &unreferenced[..scanned],
+                        (!matching.exact).then_some(matching),
+                        max_references,
+                        &mut rows,
+                    );
                 }
             }
         }
     }
     // Rows inside long runs: the pieces around the match, and the functions
     // that reach the match through pointers in data.
-    for (row, found) in rows[first_inside..].iter_mut().zip(&inside.rows) {
-        inside.annotate(&mut row.0, found, refs.as_ref(), &index, max_references);
+    for (found_index, ((row, _, _), found)) in
+        rows[first_inside..].iter_mut().zip(&inside.rows).enumerate()
+    {
+        inside.annotate(found_index, row, found, refs.as_ref(), &index, max_references);
     }
     for (row, _, _) in &mut rows {
         if let Some(functions) = row["functions"].as_array_mut() {
@@ -4833,6 +4847,255 @@ fn anchored_string_matches(
     matches
 }
 
+/// Collect functions referencing a data pointer `slot` (and, for embedded slice
+/// structs, an enclosing struct word up to two words earlier when the exact
+/// slot has no direct references).
+#[allow(clippy::too_many_arguments)]
+fn collect_pointer_slot_users(
+    refs: &QuickRefs,
+    index: &FunctionIndex,
+    pointer_width: usize,
+    slot: u64,
+    chain: &[String],
+    allow_struct_base: bool,
+    max_references: usize,
+    users: &mut Vec<(u64, Value)>,
+) -> usize {
+    let chain_json = json!(chain);
+    let (mut total, mut found) =
+        refs.references_to(slot, slot + pointer_width as u64, 0, max_references);
+    if total == 0 && allow_struct_base {
+        let (base_total, base_found) = refs.references_to(
+            slot.saturating_sub(pointer_width as u64 * 2),
+            slot,
+            0,
+            max_references,
+        );
+        if base_total > 0 {
+            total = base_total;
+            found = base_found;
+        }
+    }
+    for reference in &found {
+        let Some(ordinal) = reference.function else {
+            continue;
+        };
+        let function = index.function(ordinal as usize);
+        match users
+            .iter_mut()
+            .find(|(address, _)| *address == function.address)
+        {
+            Some((_, listed)) => {
+                if listed["pointer_chain"] != chain_json {
+                    listed["pointer_chains_truncated"] = json!(true);
+                } else if let Some(sites) = listed["sites"].as_array_mut()
+                    && sites.len() < MAX_SITES_LISTED
+                {
+                    sites.push(json!(hex(reference.source)));
+                }
+            }
+            None => {
+                let mut listed = string_function_row(index, &function);
+                listed["via"] = json!("pointer");
+                listed["pointer_chain"] = chain_json.clone();
+                listed["sites"] = json!([hex(reference.source)]);
+                users.push((function.address, listed));
+            }
+        }
+    }
+    total
+}
+
+fn find_match_byte_span(text: &str, needle: &str, ignore_case: bool, wide: bool) -> Option<(u64, u64)> {
+    if needle.is_empty() {
+        return None;
+    }
+    let char_start = if !ignore_case {
+        text.find(needle)?
+    } else {
+        let needle_bytes = needle.as_bytes();
+        let hay_bytes = text.as_bytes();
+        if needle_bytes.len() > hay_bytes.len() {
+            return None;
+        }
+        (0..=hay_bytes.len() - needle_bytes.len())
+            .find(|&pos| {
+                text.is_char_boundary(pos)
+                    && hay_bytes[pos..pos + needle_bytes.len()].eq_ignore_ascii_case(needle_bytes)
+            })?
+    };
+    if wide {
+        let prefix = text[..char_start].encode_utf16().count() as u64 * 2;
+        let len = needle.encode_utf16().count() as u64 * 2;
+        Some((prefix, len))
+    } else {
+        Some((char_start as u64, needle.len() as u64))
+    }
+}
+
+fn merge_pointer_users(row: &mut Value, users: Vec<(u64, Value)>) {
+    if users.is_empty() {
+        return;
+    }
+    let Some(functions) = row["functions"].as_array_mut() else {
+        return;
+    };
+    let before = functions.len();
+    for (address, listed) in users {
+        if !functions
+            .iter()
+            .any(|function| function["address"] == json!(hex(address)))
+        {
+            functions.push(listed);
+        }
+    }
+    let via_pointer = functions.len() - before;
+    if via_pointer > 0 {
+        if !row["functions_by_basis"].is_object() {
+            row["functions_by_basis"] = json!({ "holding_references": before });
+        }
+        row["functions_by_basis"]["via_pointer"] = json!(via_pointer);
+    }
+}
+
+/// Resolve code callers reaching unreferenced indexed string rows through
+/// exact data slots (`scan.hits`) or Rust `&str` `(ptr, len)` slice headers.
+#[allow(clippy::too_many_arguments)]
+fn attach_indexed_pointer_users(
+    session: &Session<'_>,
+    snapshot: &Path,
+    image: &Image,
+    refs: &QuickRefs,
+    index: &FunctionIndex,
+    scan: &crate::data_refs::Scan,
+    unreferenced: &[(usize, u64)],
+    substring: Option<&StringSearch>,
+    max_references: usize,
+    rows: &mut [(Value, Option<u64>, u64)],
+) {
+    let mut pending_slices: Vec<(usize, u64, (u64, u64, u64, u64))> = Vec::new();
+    for &(at, address) in unreferenced {
+        let mut users: Vec<(u64, Value)> = Vec::new();
+        if let Some((_, hits, _)) = scan.hits.iter().find(|(wanted, _, _)| *wanted == address) {
+            for hit in hits {
+                collect_pointer_slot_users(
+                    refs,
+                    index,
+                    scan.width,
+                    hit.slot,
+                    &[hex(hit.slot)],
+                    true,
+                    max_references,
+                    &mut users,
+                );
+            }
+        }
+        if !users.is_empty() {
+            merge_pointer_users(&mut rows[at].0, users);
+            continue;
+        }
+        if let Some(search) = substring
+            && rows[at].0["functions"]
+                .as_array()
+                .is_none_or(Vec::is_empty)
+            && let Some(text) = rows[at].0["text"].as_str()
+        {
+            let wide = rows[at].0["encoding"] == json!(strings::Encoding::Utf16le);
+            let (off, len) =
+                find_match_byte_span(text, &search.text, search.ignore_case, wide)
+                    .unwrap_or((0, rows[at].2));
+            let match_addr = address.saturating_add(off);
+            let match_end = match_addr.saturating_add(len.max(1));
+            let run_end = address.saturating_add(rows[at].2.max(1));
+            pending_slices.push((at, match_addr, (address, match_addr, match_end, run_end)));
+        }
+    }
+    if pending_slices.is_empty() {
+        return;
+    }
+    let (width, _, big_endian) = crate::quick_refs::pointer_format(image);
+    let ranges = crate::function_index::pointer_data_ranges(session.root, snapshot, image);
+    let mut exact_wanted: Vec<u64> = pending_slices.iter().map(|(_, addr, _)| *addr).collect();
+    exact_wanted.sort_unstable();
+    exact_wanted.dedup();
+    let (exact_l1, _) =
+        crate::string_runs::pointer_slots(image, &ranges, width, big_endian, &exact_wanted);
+    let spans: Vec<(u64, u64, u64, u64)> = pending_slices.iter().map(|(_, _, span)| *span).collect();
+    let (slice_l1, _) =
+        crate::string_runs::covering_slice_slots(image, &ranges, width, big_endian, &spans);
+    let mut level1_addrs: Vec<u64> = exact_l1
+        .iter()
+        .map(|slot| slot.address)
+        .chain(slice_l1.iter().map(|(_, slot)| slot.address))
+        .collect();
+    level1_addrs.sort_unstable();
+    level1_addrs.dedup();
+    let outer_l2 = if level1_addrs.is_empty() {
+        Vec::new()
+    } else {
+        crate::string_runs::pointer_slots(image, &ranges, width, big_endian, &level1_addrs).0
+    };
+    for (slice_idx, &(at, match_addr, _)) in pending_slices.iter().enumerate() {
+        let mut users: Vec<(u64, Value)> = Vec::new();
+        let mut slots_json: Vec<Value> = Vec::new();
+        let mut seen = Vec::new();
+        for (slot, allow_base) in exact_l1
+            .iter()
+            .filter(|slot| slot.value == match_addr)
+            .map(|slot| (*slot, false))
+            .chain(
+                slice_l1
+                    .iter()
+                    .filter(|(idx, _)| *idx == slice_idx)
+                    .map(|(_, slot)| (*slot, true)),
+            )
+        {
+            if seen.contains(&slot.address) {
+                continue;
+            }
+            seen.push(slot.address);
+            let total = collect_pointer_slot_users(
+                refs,
+                index,
+                width,
+                slot.address,
+                &[hex(slot.address)],
+                allow_base,
+                max_references,
+                &mut users,
+            );
+            slots_json.push(json!({
+                "slot": hex(slot.address),
+                "level": 1,
+                "holds": hex(slot.value),
+                "references_total": total,
+            }));
+            for outer in outer_l2.iter().filter(|outer| outer.value == slot.address) {
+                let outer_total = collect_pointer_slot_users(
+                    refs,
+                    index,
+                    width,
+                    outer.address,
+                    &[hex(slot.address), hex(outer.address)],
+                    allow_base,
+                    max_references,
+                    &mut users,
+                );
+                slots_json.push(json!({
+                    "slot": hex(outer.address),
+                    "level": 2,
+                    "holds": hex(outer.value),
+                    "references_total": outer_total,
+                }));
+            }
+        }
+        if !slots_json.is_empty() {
+            rows[at].0["pointer_slots"] = json!(slots_json);
+        }
+        merge_pointer_users(&mut rows[at].0, users);
+    }
+}
+
 /// One match inside a long run, with its row as listed.
 struct InsideRow {
     json: Value,
@@ -4855,6 +5118,8 @@ struct InsideRuns {
     /// Data words equal to a listed match address (level 1) or to such a
     /// word (level 2), and whether the scan for them was complete.
     slots: Vec<(crate::string_runs::Slot, u8)>,
+    /// Adjacent `(ptr, len)` slice headers pointing at a prefix before each row's match.
+    slice_slots: Vec<(usize, crate::string_runs::Slot)>,
     slots_complete: bool,
     pointer_width: usize,
 }
@@ -4962,17 +5227,37 @@ impl InsideRuns {
         let (first, complete) =
             string_runs::pointer_slots(image, &ranges, width, big_endian, &wanted);
         out.slots_complete = complete;
-        if !first.is_empty() {
-            let mut wanted: Vec<u64> = first.iter().map(|slot| slot.address).collect();
-            wanted.sort_unstable();
-            wanted.dedup();
+        let spans: Vec<(u64, u64, u64, u64)> = out
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.run_start,
+                    row.address,
+                    row.address.saturating_add(row.match_bytes.max(1)),
+                    row.run_end,
+                )
+            })
+            .collect();
+        let (slice_slots, slice_complete) =
+            string_runs::covering_slice_slots(image, &ranges, width, big_endian, &spans);
+        out.slots_complete &= slice_complete;
+        let mut level1_addrs: Vec<u64> = first
+            .iter()
+            .map(|slot| slot.address)
+            .chain(slice_slots.iter().map(|(_, slot)| slot.address))
+            .collect();
+        level1_addrs.sort_unstable();
+        level1_addrs.dedup();
+        if !level1_addrs.is_empty() {
             let (second, complete) =
-                string_runs::pointer_slots(image, &ranges, width, big_endian, &wanted);
+                string_runs::pointer_slots(image, &ranges, width, big_endian, &level1_addrs);
             out.slots_complete &= complete;
             out.slots.extend(second.into_iter().map(|slot| (slot, 2)));
         }
         out.slots
             .splice(0..0, first.into_iter().map(|slot| (slot, 1)));
+        out.slice_slots = slice_slots;
         Ok(out)
     }
 
@@ -5005,6 +5290,7 @@ impl InsideRuns {
     /// Add the run's referenced pieces and the pointer users to one row.
     fn annotate(
         &self,
+        found_index: usize,
         row: &mut Value,
         found: &InsideRow,
         refs: &QuickRefs,
@@ -5067,49 +5353,32 @@ impl InsideRuns {
         // Pointer users.
         let mut slots: Vec<Value> = Vec::new();
         let mut users: Vec<(u64, Value)> = Vec::new();
-        let add_users = |slot: u64, chain: Vec<String>, users: &mut Vec<(u64, Value)>| {
-            let chain_json = json!(chain);
-            let (total, found) =
-                refs.references_to(slot, slot + self.pointer_width as u64, 0, max_references);
-            for reference in &found {
-                let Some(ordinal) = reference.function else {
-                    continue;
-                };
-                let function = index.function(ordinal as usize);
-                match users
-                    .iter_mut()
-                    .find(|(address, _)| *address == function.address)
-                {
-                    Some((_, listed)) => {
-                        if listed["pointer_chain"] != chain_json {
-                            listed["pointer_chains_truncated"] = json!(true);
-                        } else if let Some(sites) = listed["sites"].as_array_mut()
-                            && sites.len() < MAX_SITES_LISTED
-                        {
-                            sites.push(json!(hex(reference.source)));
-                        }
-                    }
-                    None => {
-                        let mut listed = string_function_row(index, &function);
-                        listed["via"] = json!("pointer");
-                        listed["pointer_chain"] = chain_json.clone();
-                        listed["sites"] = json!([hex(reference.source)]);
-                        users.push((function.address, listed));
-                    }
-                }
-            }
-            total
+        let add_users = |slot: u64,
+                         chain: Vec<String>,
+                         allow_struct_base: bool,
+                         users: &mut Vec<(u64, Value)>| {
+            collect_pointer_slot_users(
+                refs,
+                index,
+                self.pointer_width,
+                slot,
+                &chain,
+                allow_struct_base,
+                max_references,
+                users,
+            )
         };
-        for (slot, level) in self
-            .slots
-            .iter()
-            .filter(|(slot, level)| *level == 1 && slot.value == found.address)
-        {
+        let mut seen_level1 = Vec::new();
+        let mut record_slot = |slot: crate::string_runs::Slot, allow_struct_base: bool| {
+            if seen_level1.contains(&slot.address) {
+                return;
+            }
+            seen_level1.push(slot.address);
             let chain = vec![hex(slot.address)];
-            let total = add_users(slot.address, chain.clone(), &mut users);
+            let total = add_users(slot.address, chain, allow_struct_base, &mut users);
             slots.push(json!({
                 "slot": hex(slot.address),
-                "level": level,
+                "level": 1,
                 "holds": hex(slot.value),
                 "references_total": total,
             }));
@@ -5121,6 +5390,7 @@ impl InsideRuns {
                 let total = add_users(
                     outer.address,
                     vec![hex(slot.address), hex(outer.address)],
+                    allow_struct_base,
                     &mut users,
                 );
                 slots.push(json!({
@@ -5129,6 +5399,18 @@ impl InsideRuns {
                     "holds": hex(outer.value),
                     "references_total": total,
                 }));
+            }
+        };
+        for (slot, _level) in self
+            .slots
+            .iter()
+            .filter(|(slot, level)| *level == 1 && slot.value == found.address)
+        {
+            record_slot(*slot, false);
+        }
+        for (row_idx, slot) in &self.slice_slots {
+            if *row_idx == found_index {
+                record_slot(*slot, true);
             }
         }
         if !slots.is_empty() {

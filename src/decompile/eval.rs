@@ -1006,7 +1006,10 @@ impl Machine {
             Value::Aarch64Aes { .. } => 128,
             Value::Aarch64Intrinsic { op, .. } => op.result_bits(),
             Value::PackedBinary {
-                op: PackedBinaryOp::CompareEqual | PackedBinaryOp::AddPairs,
+                op:
+                    PackedBinaryOp::CompareEqual
+                    | PackedBinaryOp::CompareGreaterSigned
+                    | PackedBinaryOp::AddPairs,
                 bits,
                 ..
             } => *bits,
@@ -1211,7 +1214,10 @@ impl Machine {
                 }
             }
             Value::PackedBinary {
-                op: op @ (PackedBinaryOp::CompareEqual | PackedBinaryOp::AddPairs),
+                op:
+                    op @ (PackedBinaryOp::CompareEqual
+                    | PackedBinaryOp::CompareGreaterSigned
+                    | PackedBinaryOp::AddPairs),
                 left,
                 right,
                 bits,
@@ -2376,6 +2382,18 @@ fn packed_compare_add(
                 }
             }
         }
+        PackedBinaryOp::CompareGreaterSigned => {
+            let sign_bit = 1u128 << (lane_bits - 1);
+            let s = |v: u128| {
+                let masked = v & lane_mask;
+                ((masked ^ sign_bit) as i128) - (sign_bit as i128)
+            };
+            for index in 0..lanes {
+                if s(lane(left, index)) > s(lane(right, index)) {
+                    result |= lane_mask << (index * lane_bits);
+                }
+            }
+        }
         PackedBinaryOp::AddPairs => {
             let pairs = lanes / 2;
             for index in 0..pairs {
@@ -2460,7 +2478,10 @@ fn value_op(
         ValueOp::Aarch64Aes { op } => aarch64_aes(*op, operands, bits)?,
         ValueOp::Aarch64Intrinsic { op } => aarch64_intrinsic(*op, operands)?,
         ValueOp::PackedBinary {
-            op: op @ (PackedBinaryOp::CompareEqual | PackedBinaryOp::AddPairs),
+            op:
+                op @ (PackedBinaryOp::CompareEqual
+                | PackedBinaryOp::CompareGreaterSigned
+                | PackedBinaryOp::AddPairs),
             lane_bits,
         } => packed_compare_add(*op, operands, bits, *lane_bits)?,
         other => return unmodeled(format!("value intrinsic {other:?}")),

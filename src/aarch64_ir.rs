@@ -176,7 +176,20 @@ pub(super) fn lift_record(
             multilimb::lift(word)
         }
     });
-    let (status, effects) = if let Some(lifted) = extended {
+    let (status, effects) = if (word & 0xffff_fc1f) == 0xd65f_0000
+        && matches!(record.flow.as_str(), "branch" | "indirect_branch")
+    {
+        if record.flow == "branch" && record.successors.len() == 1 {
+            branch(ControlTarget::Direct {
+                address: record.successors[0],
+            })
+        } else {
+            let rn = (word >> 5) & 31;
+            branch(ControlTarget::Indirect {
+                value: read(rn, 64, false),
+            })
+        }
+    } else if let Some(lifted) = extended {
         lifted
     } else if literal_loads && word & 0x3f00_0000 == 0x1800_0000 {
         literal_load(word, record.address)

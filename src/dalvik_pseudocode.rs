@@ -14,8 +14,10 @@ use std::fmt::Write;
 
 const MAX_DIAGNOSTICS: usize = 32;
 const MAX_ROW_BYTES: usize = 256;
-const MAX_ARRAY_DATA_BYTES_BYTE: usize = 1536;
-const MAX_ARRAY_DATA_BYTES_WIDE: usize = 2048;
+const MAX_ARRAY_DATA_BYTES_BYTE: usize = 65_536;
+const MAX_ARRAY_DATA_BYTES_WIDE: usize = 65_536;
+const MAX_INLINE_VERBOSE_TEXT_BYTES: usize = 12 * 1024;
+const MAX_PAYLOAD_HEX_PREVIEW_BYTES: usize = 6 * 1024;
 const MAX_SWITCH_CASES: usize = 96;
 const ARRAY_DATA_BUDGET: &str = "array payload exceeds the bounded pseudocode representation";
 const ARRAY_TARGET_UNDECODED: &str = "array payload target is beyond the decoded prefix";
@@ -198,17 +200,28 @@ pub(crate) fn render(
             }
         };
         let raw = raw.unwrap_or_default();
-        let row_byte_budget = match (array_payloads, row.payload.as_ref()) {
-            (true, Some(DexPayload::ArrayData { element_width, .. })) => {
-                array_data_budget(usize::from(*element_width)) + 8
-            }
-            _ => MAX_ROW_BYTES,
+        let (row_byte_budget, is_array_payload) = match (array_payloads, row.payload.as_ref()) {
+            (true, Some(DexPayload::ArrayData { element_width, .. })) => (
+                (array_data_budget(usize::from(*element_width)) + 8)
+                    .min(MAX_PAYLOAD_HEX_PREVIEW_BYTES + 8),
+                true,
+            ),
+            _ => (MAX_ROW_BYTES, false),
         };
         let mut bytes_hex = String::with_capacity(raw.len().min(row_byte_budget) * 2);
         for byte in raw.iter().take(row_byte_budget) {
             let _ = write!(bytes_hex, "{byte:02x}");
         }
-        if raw.len() > row_byte_budget {
+        let budget_partial_limit = if is_array_payload {
+            let width = match row.payload.as_ref() {
+                Some(DexPayload::ArrayData { element_width, .. }) => usize::from(*element_width),
+                _ => 1,
+            };
+            array_data_budget(width) + 8
+        } else {
+            row_byte_budget
+        };
+        if raw.len() > budget_partial_limit {
             partial = true;
             note(format!(
                 "L{}: payload bytes are a bounded preview.",
@@ -511,20 +524,48 @@ fn fill_array_data_text(
                     .ok_or("fill-array-data payload length overflows")?,
         )
         .ok_or("fill-array-data payload bytes are truncated")?;
-    let mut text = format!(
-        "fill_array_data(v{array}, L{}, element_width={width}, raw_bits=[",
-        target.unit_offset
-    );
-    for (index, element) in data.chunks_exact(width).enumerate() {
-        if index != 0 {
-            text.push_str(", ");
+    let elem_count = data.chunks_exact(width).len();
+    let estimated_verbose = elem_count
+        .saturating_mul(2 + width * 2 + 2)
+        .saturating_add(80);
+    let text = if estimated_verbose <= MAX_INLINE_VERBOSE_TEXT_BYTES {
+        let mut s = format!(
+            "fill_array_data(v{array}, L{}, element_width={width}, raw_bits=[",
+            target.unit_offset
+        );
+        for (index, element) in data.chunks_exact(width).enumerate() {
+            if index != 0 {
+                s.push_str(", ");
+            }
+            s.push_str("0x");
+            for byte in element.iter().rev() {
+                let _ = write!(s, "{byte:02x}");
+            }
         }
-        text.push_str("0x");
-        for byte in element.iter().rev() {
-            let _ = write!(text, "{byte:02x}");
+        s.push_str("]);");
+        s
+    } else if data_bytes.saturating_mul(2).saturating_add(128) <= MAX_INLINE_VERBOSE_TEXT_BYTES {
+        let mut s = format!(
+            "fill_array_data(v{array}, L{}, element_width={width}, raw_hex=\"",
+            target.unit_offset
+        );
+        for byte in data {
+            let _ = write!(s, "{byte:02x}");
         }
-    }
-    text.push_str("]);");
+        s.push_str("\");");
+        s
+    } else {
+        let preview_bytes = data.len().min(4096);
+        let mut s = format!(
+            "fill_array_data(v{array}, L{}, element_width={width}, byte_len={data_bytes}, raw_hex_prefix=\"",
+            target.unit_offset
+        );
+        for byte in &data[..preview_bytes] {
+            let _ = write!(s, "{byte:02x}");
+        }
+        s.push_str("\");");
+        s
+    };
     Ok(Some(text))
 }
 
@@ -771,7 +812,7 @@ mod tests {
             prototype_index: None,
             payload: Some(DexPayload::ArrayData {
                 element_width: 1,
-                size: 1537,
+                size: 65_537,
             }),
         };
         assert_eq!(

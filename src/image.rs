@@ -275,6 +275,15 @@ pub(crate) struct ImportSlot {
     pub library: Option<(Arc<str>, u64)>,
 }
 
+struct Elf32BoundSlot {
+    slot: u64,
+    name: String,
+    name_file_offset: Option<u64>,
+    slot_file_offset: Option<u64>,
+    binding_file_offset: Option<u64>,
+    symbol_file_offset: Option<u64>,
+}
+
 /// Addresses whose well-known name says control does not come back.
 #[derive(Default)]
 pub(crate) struct NoreturnNames {
@@ -363,9 +372,11 @@ struct ElfMetadata {
     truncation: Vec<String>,
     unwind_headers: Vec<ElfMetadataRegion>,
     dynamic_regions: Vec<ElfMetadataRegion>,
+    dynamic_regions32: Vec<ElfMetadataRegion>,
     linked_sections: bool,
     lifecycle_file_type: Option<elf::FileType>,
     little_endian_elf64: bool,
+    elf_little_endian: bool,
     has_interpreter: bool,
     arm32: bool,
     arm32_entry_mode: Option<ArmMode>,
@@ -1595,17 +1606,29 @@ impl Image {
         if self.info.format != "elf" {
             return ranges;
         }
-        let Ok(Some((dynamic, endian))) = self.elf_dynamic_bytes() else {
+        let Ok(Some((dynamic, is_64, little_endian))) = self.elf_any_dynamic_bytes() else {
             return ranges;
         };
-        let mut tags = BTreeMap::new();
-        for row in dynamic.chunks_exact(16) {
-            if let (Ok(tag), Ok(value)) = (u64_at(row, 0, endian), u64_at(row, 8, endian)) {
-                tags.entry(tag).or_insert(value);
-            }
-        }
-        // DT_RELA/DT_RELASZ, DT_JMPREL/DT_PLTRELSZ, DT_REL/DT_RELSZ.
-        for (address, size) in [(7, 8), (23, 2), (17, 18)] {
+        let tags = crate::elf_relocs::parse_dynamic_tags(&dynamic, is_64, little_endian);
+        // DT_RELA/DT_RELASZ, DT_JMPREL/DT_PLTRELSZ, DT_REL/DT_RELSZ, DT_RELR/DT_RELRSZ, DT_ANDROID_*.
+        for (address, size) in [
+            (crate::elf_relocs::DT_RELA, crate::elf_relocs::DT_RELASZ),
+            (crate::elf_relocs::DT_JMPREL, crate::elf_relocs::DT_PLTRELSZ),
+            (crate::elf_relocs::DT_REL, crate::elf_relocs::DT_RELSZ),
+            (crate::elf_relocs::DT_RELR, crate::elf_relocs::DT_RELRSZ),
+            (
+                crate::elf_relocs::DT_ANDROID_REL,
+                crate::elf_relocs::DT_ANDROID_RELSZ,
+            ),
+            (
+                crate::elf_relocs::DT_ANDROID_RELA,
+                crate::elf_relocs::DT_ANDROID_RELASZ,
+            ),
+            (
+                crate::elf_relocs::DT_ANDROID_RELR,
+                crate::elf_relocs::DT_ANDROID_RELRSZ,
+            ),
+        ] {
             if let (Some(&address), Some(&size)) = (tags.get(&address), tags.get(&size))
                 && let Some(end) = address.checked_add(size)
             {
@@ -1623,55 +1646,215 @@ impl Image {
     }
 
     /// `(slot, addend)` of up to `limit` relative relocations of a
-    /// little-endian ELF64 image, and whether more were left unread. A
-    /// loader stores `load base + addend` in the slot, and the addresses of
+    /// little-endian ELF64/ELF32 image (`DT_RELA`, `DT_REL`, `DT_RELR`,
+    /// `DT_ANDROID_RELA`/`REL`/`RELR`), and whether more were left unread.
+    /// A loader stores `load base + addend` in the slot, and the addresses of
     /// this image assume a load base of zero.
     pub(crate) fn elf_relative_relocations(&self, limit: usize) -> Result<(Vec<(u64, u64)>, bool)> {
-        const RELA_BYTES: u64 = 24;
         let mut found = Vec::new();
-        if self.info.format != "elf" || !self.elf_metadata.little_endian_elf64 {
+        if self.info.format != "elf" || !self.elf_metadata.elf_little_endian {
             return Ok((found, false));
         }
-        let Some((dynamic, endian)) = self.elf_dynamic_bytes()? else {
+        let Some((dynamic, is_64, little_endian)) = self.elf_any_dynamic_bytes()? else {
             return Ok((found, false));
         };
-        // R_X86_64_RELATIVE and R_AARCH64_RELATIVE.
-        let relative = match self.info.architecture.as_str() {
-            "x86_64" => 8,
-            "aarch64" => 1027,
-            _ => return Ok((found, false)),
+        let tags = crate::elf_relocs::parse_dynamic_tags(&dynamic, is_64, little_endian);
+        let ptr_bytes = if is_64 { 8usize } else { 4usize };
+        let arch = self.info.architecture.as_str();
+        let mut cache_start = 0_u64;
+        let mut cache_bytes: Vec<u8> = Vec::new();
+        let mut read_implicit_ptr = |slot: u64| -> Option<u64> {
+            let end = slot.checked_add(ptr_bytes as u64)?;
+            let slice = if !cache_bytes.is_empty()
+                && slot >= cache_start
+                && end <= cache_start.saturating_add(cache_bytes.len() as u64)
+            {
+                let off = (slot - cache_start) as usize;
+                &cache_bytes[off..off + ptr_bytes]
+            } else {
+                let win_start = slot;
+                let mb = self.read_mapped_prefix(win_start, 65_536).ok()?;
+                if mb.bytes.len() < ptr_bytes {
+                    return None;
+                }
+                cache_start = win_start;
+                cache_bytes = mb.bytes;
+                &cache_bytes[..ptr_bytes]
+            };
+            Some(if ptr_bytes == 8 {
+                u64::from_le_bytes(slice.try_into().ok()?)
+            } else {
+                u64::from(u32::from_le_bytes(slice.try_into().ok()?))
+            })
         };
-        let (mut address, mut size) = (None, None);
-        for row in dynamic.chunks_exact(16) {
-            match u64_at(row, 0, endian)? {
-                7 => address = address.or(Some(u64_at(row, 8, endian)?)),
-                8 => size = size.or(Some(u64_at(row, 8, endian)?)),
-                _ => {}
+
+        let push_reloc = |found: &mut Vec<(u64, u64)>, slot: u64, value: u64| -> bool {
+            if found.len() >= limit {
+                return false;
+            }
+            found.push((slot, value));
+            true
+        };
+
+        let mut more = false;
+        let max_bytes = crate::elf_relocs::MAX_TABLE_BYTES as u64;
+
+        // 1. Standard DT_RELA (7/8)
+        if let (Some(&address), Some(&size)) = (
+            tags.get(&crate::elf_relocs::DT_RELA),
+            tags.get(&crate::elf_relocs::DT_RELASZ),
+        ) {
+            let row_bytes = if is_64 { 24u64 } else { 12u64 };
+            let ent_ok = tags
+                .get(&crate::elf_relocs::DT_RELAENT)
+                .is_none_or(|&e| e == row_bytes);
+            if ent_ok && size > 0 {
+                let rows = (size / row_bytes).min(crate::elf_relocs::MAX_RELOCATIONS as u64);
+                let mut row = 0u64;
+                'rela: while row < rows {
+                    let batch = (rows - row).min(2048);
+                    let start = address
+                        .checked_add(row * row_bytes)
+                        .context("ELF relocation table address overflow")?;
+                    let bytes = self.read_elf_metadata(start, batch * row_bytes)?;
+                    let (decoded, _) = crate::elf_relocs::decode_rela(
+                        &bytes,
+                        is_64,
+                        little_endian,
+                        arch,
+                        limit - found.len(),
+                    );
+                    for rel in decoded {
+                        if rel.kind == crate::elf_relocs::RelocKind::Relative
+                            && !push_reloc(&mut found, rel.offset, rel.addend as u64)
+                        {
+                            more = true;
+                            break 'rela;
+                        }
+                    }
+                    if found.len() >= limit {
+                        more = true;
+                        break;
+                    }
+                    row += batch;
+                }
             }
         }
-        let (Some(address), Some(size)) = (address, size) else {
-            return Ok((found, false));
-        };
-        let rows = size / RELA_BYTES;
-        let mut row = 0;
-        while row < rows {
-            let batch = (rows - row).min(2048);
-            let start = address
-                .checked_add(row * RELA_BYTES)
-                .context("ELF relocation table address overflow")?;
-            let bytes = self.read_elf_metadata(start, batch * RELA_BYTES)?;
-            for entry in bytes.chunks_exact(RELA_BYTES as usize) {
-                if u64_at(entry, 8, endian)? != relative {
-                    continue;
-                }
-                if found.len() == limit {
-                    return Ok((found, true));
-                }
-                found.push((u64_at(entry, 0, endian)?, u64_at(entry, 16, endian)?));
-            }
-            row += batch;
+        if more {
+            return Ok((found, true));
         }
-        Ok((found, false))
+
+        // 2. Android packed DT_ANDROID_RELA (0x60000011) & DT_ANDROID_REL (0x6000000f)
+        for (addr_tag, size_tag) in [
+            (
+                crate::elf_relocs::DT_ANDROID_RELA,
+                crate::elf_relocs::DT_ANDROID_RELASZ,
+            ),
+            (
+                crate::elf_relocs::DT_ANDROID_REL,
+                crate::elf_relocs::DT_ANDROID_RELSZ,
+            ),
+        ] {
+            if let (Some(&address), Some(&size)) = (tags.get(&addr_tag), tags.get(&size_tag))
+                && (6..=max_bytes).contains(&size)
+            {
+                let bytes = self.read_elf_metadata(address, size)?;
+                let (decoded, trunc) = crate::elf_relocs::decode_aps2(
+                    &bytes,
+                    arch,
+                    is_64,
+                    crate::elf_relocs::MAX_RELOCATIONS,
+                )?;
+                if trunc {
+                    more = true;
+                }
+                for rel in decoded {
+                    if rel.kind == crate::elf_relocs::RelocKind::Relative {
+                        let val = if rel.has_explicit_addend {
+                            Some(rel.addend as u64)
+                        } else {
+                            read_implicit_ptr(rel.offset)
+                        };
+                        if let Some(val) = val
+                            && !push_reloc(&mut found, rel.offset, val)
+                        {
+                            return Ok((found, true));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Standard DT_REL (17/18)
+        if let (Some(&address), Some(&size)) = (
+            tags.get(&crate::elf_relocs::DT_REL),
+            tags.get(&crate::elf_relocs::DT_RELSZ),
+        ) {
+            let row_bytes = if is_64 { 16u64 } else { 8u64 };
+            let ent_ok = tags
+                .get(&crate::elf_relocs::DT_RELENT)
+                .is_none_or(|&e| e == row_bytes);
+            if ent_ok && size > 0 {
+                let rows = (size / row_bytes).min(crate::elf_relocs::MAX_RELOCATIONS as u64);
+                let mut row = 0u64;
+                while row < rows {
+                    let batch = (rows - row).min(2048);
+                    let start = address
+                        .checked_add(row * row_bytes)
+                        .context("ELF REL table address overflow")?;
+                    let bytes = self.read_elf_metadata(start, batch * row_bytes)?;
+                    let (decoded, _) = crate::elf_relocs::decode_rel(
+                        &bytes,
+                        is_64,
+                        little_endian,
+                        arch,
+                        crate::elf_relocs::MAX_RELOCATIONS,
+                    );
+                    for rel in decoded {
+                        if rel.kind == crate::elf_relocs::RelocKind::Relative
+                            && let Some(val) = read_implicit_ptr(rel.offset)
+                            && !push_reloc(&mut found, rel.offset, val)
+                        {
+                            return Ok((found, true));
+                        }
+                    }
+                    row += batch;
+                }
+            }
+        }
+
+        // 4. Compact relative relocation bitmaps: DT_RELR (36/35) & DT_ANDROID_RELR (0x6fffe000/1)
+        for (addr_tag, size_tag) in [
+            (crate::elf_relocs::DT_RELR, crate::elf_relocs::DT_RELRSZ),
+            (
+                crate::elf_relocs::DT_ANDROID_RELR,
+                crate::elf_relocs::DT_ANDROID_RELRSZ,
+            ),
+        ] {
+            if let (Some(&address), Some(&size)) = (tags.get(&addr_tag), tags.get(&size_tag))
+                && (ptr_bytes as u64..=max_bytes).contains(&size)
+            {
+                let usable = size - (size % ptr_bytes as u64);
+                let bytes = self.read_elf_metadata(address, usable)?;
+                let (slots, trunc) = crate::elf_relocs::decode_relr(
+                    &bytes,
+                    is_64,
+                    little_endian,
+                    limit.saturating_sub(found.len()),
+                );
+                if trunc {
+                    more = true;
+                }
+                for slot in slots {
+                    if let Some(val) = read_implicit_ptr(slot)
+                        && !push_reloc(&mut found, slot, val)
+                    {
+                        return Ok((found, true));
+                    }
+                }
+            }
+        }
+        Ok((found, more))
     }
 
     /// GOT slots of an ELF64 image whose dynamic relocation binds a symbol
@@ -1684,6 +1867,9 @@ impl Image {
         const MAX_NAME_BYTES: u64 = 64;
         let mut slots = BTreeMap::new();
         if !self.elf_metadata.little_endian_elf64 {
+            for bound in self.elf32_relocated_slots(MAX_RELOCATIONS, MAX_NAME_BYTES, true)? {
+                slots.insert(bound.slot, bound.name);
+            }
             return Ok(slots);
         }
         let Some((dynamic, endian)) = self.elf_dynamic_bytes()? else {
@@ -1937,6 +2123,122 @@ impl Image {
         offsets.all(|offset| offset == first).then_some(first)
     }
 
+    fn elf32_relocated_slots(
+        &self,
+        max_relocations: u64,
+        max_name_bytes: u64,
+        noreturn_only: bool,
+    ) -> Result<Vec<Elf32BoundSlot>> {
+        const SYMBOL_BYTES: u64 = 16;
+        if self.info.format != "elf"
+            || self.elf_metadata.little_endian_elf64
+            || !self.elf_metadata.elf_little_endian
+        {
+            return Ok(Vec::new());
+        }
+        let Some((dynamic, false, true)) = self.elf_any_dynamic_bytes()? else {
+            return Ok(Vec::new());
+        };
+        let mut tags = BTreeMap::new();
+        for row in dynamic.chunks_exact(8) {
+            let tag = u64::from(u32_at(row, 0, 1)?);
+            if tag == 0 {
+                break;
+            }
+            tags.entry(tag).or_insert(u64::from(u32_at(row, 4, 1)?));
+        }
+        let (Some(&symbols), Some(&strings), Some(&strings_size)) =
+            (tags.get(&6), tags.get(&5), tags.get(&10))
+        else {
+            return Ok(Vec::new());
+        };
+        if tags.get(&11).is_some_and(|&size| size != SYMBOL_BYTES) {
+            return Ok(Vec::new());
+        }
+        // ARM32 R_ARM_GLOB_DAT / R_ARM_JUMP_SLOT; i386 R_386_GLOB_DAT / R_386_JMP_SLOT.
+        let wanted: &[u32] = match self.info.architecture.as_str() {
+            "arm" => &[21, 22],
+            "x86" => &[6, 7],
+            _ => return Ok(Vec::new()),
+        };
+        type Named = Option<(String, Option<u64>, Option<u64>)>;
+        let mut names: BTreeMap<u64, Named> = BTreeMap::new();
+        let mut out = Vec::new();
+        let mut remaining = max_relocations;
+        let tables = [
+            (
+                tags.get(&23),
+                tags.get(&2),
+                match tags.get(&20) {
+                    Some(&17) => Some(8u64),
+                    Some(&7) => Some(12u64),
+                    _ => None,
+                },
+            ),
+            (tags.get(&17), tags.get(&18), Some(8u64)),
+            (tags.get(&7), tags.get(&8), Some(12u64)),
+        ];
+        for (address, size, entry_bytes) in tables {
+            let (Some(&address), Some(&size), Some(entry_bytes)) = (address, size, entry_bytes)
+            else {
+                continue;
+            };
+            let rows = (size / entry_bytes).min(remaining);
+            remaining -= rows;
+            let mut row = 0;
+            while row < rows {
+                let batch = (rows - row).min(2048);
+                let Some(start) = address.checked_add(row * entry_bytes) else {
+                    break;
+                };
+                let bytes = self.read_elf_metadata(start, batch * entry_bytes)?;
+                for (index, entry) in bytes.chunks_exact(entry_bytes as usize).enumerate() {
+                    let slot = u64::from(u32_at(entry, 0, 1)?);
+                    let info = u32_at(entry, 4, 1)?;
+                    let symbol = u64::from(info >> 8);
+                    let rtype = info & 0xff;
+                    if symbol == 0 || !wanted.contains(&rtype) {
+                        continue;
+                    }
+                    let named = names.entry(symbol).or_insert_with(|| {
+                        let sym_addr = symbols.checked_add(symbol.checked_mul(SYMBOL_BYTES)?)?;
+                        let symbol_file_offset = self.elf_file_offset(sym_addr, SYMBOL_BYTES);
+                        let offset = u64::from(
+                            u32_at(&self.read_elf_metadata(sym_addr, 4).ok()?, 0, 1).ok()?,
+                        );
+                        let length = strings_size.checked_sub(offset)?.min(max_name_bytes);
+                        let name_address = strings.checked_add(offset)?;
+                        let str_bytes = self.read_elf_metadata(name_address, length).ok()?;
+                        let end = str_bytes.iter().position(|&byte| byte == 0)?;
+                        let name = std::str::from_utf8(&str_bytes[..end]).ok()?;
+                        if name.is_empty() || name.chars().any(char::is_control) {
+                            return None;
+                        }
+                        if noreturn_only && !crate::analysis::is_noreturn_name(name, false) {
+                            return None;
+                        }
+                        let name_file_offset = self.elf_file_offset(name_address, end as u64);
+                        Some((name.to_owned(), name_file_offset, symbol_file_offset))
+                    });
+                    let Some((name, name_file_offset, symbol_file_offset)) = named.clone() else {
+                        continue;
+                    };
+                    let relocation = start + index as u64 * entry_bytes;
+                    out.push(Elf32BoundSlot {
+                        slot,
+                        name,
+                        name_file_offset,
+                        slot_file_offset: self.elf_file_offset(slot, 4),
+                        binding_file_offset: self.elf_file_offset(relocation, entry_bytes),
+                        symbol_file_offset,
+                    });
+                }
+                row += batch;
+            }
+        }
+        Ok(out)
+    }
+
     fn checked_macho_preview_linkage(&self) -> Option<&MachoPreviewLinkage> {
         self.function_evidence
             .macho_preview_linkage
@@ -1971,6 +2273,22 @@ impl Image {
         const MAX_NAME_BYTES: u64 = 256;
         let mut slots = BTreeMap::new();
         if !self.elf_metadata.little_endian_elf64 {
+            for bound in self.elf32_relocated_slots(MAX_RELOCATIONS, MAX_NAME_BYTES, false)? {
+                let (Some(name_file_offset), Some(slot_file_offset), Some(binding_file_offset)) = (
+                    bound.name_file_offset,
+                    bound.slot_file_offset,
+                    bound.binding_file_offset,
+                ) else {
+                    continue;
+                };
+                slots.entry(bound.slot).or_insert(ImportSlot {
+                    name: Some((bound.name, name_file_offset)),
+                    slot_file_offset,
+                    binding_file_offset,
+                    symbol_file_offset: bound.symbol_file_offset,
+                    library: None,
+                });
+            }
             return Ok(slots);
         }
         let Some((dynamic, endian)) = self.elf_dynamic_bytes()? else {
@@ -2974,7 +3292,7 @@ impl Image {
         if self.info.format != "pe" {
             return Ok((Vec::new(), false));
         }
-        let file = self
+        let mut file = self
             .file
             .lock()
             .map_err(|_| anyhow!("image file lock poisoned"))?;
@@ -2993,9 +3311,16 @@ impl Image {
         else {
             return Ok((Vec::new(), false));
         };
-        let bytes = sections
-            .pe_data_at(&bounded, config.virtual_address.get(endian))
+        let (config_offset, config_avail) = sections
+            .pe_file_range_at(config.virtual_address.get(endian))
             .context("PE load configuration outside section data")?;
+        let bytes = read_pe_bytes(
+            &bounded,
+            &mut file,
+            u64::from(config_offset),
+            u64::from(config_avail).min(256),
+        )
+        .context("PE load configuration outside the file")?;
         let field = |offset: usize, width: usize| -> Option<u64> {
             let declared = u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?) as usize;
             if offset + width > declared.min(bytes.len()) {
@@ -3034,10 +3359,9 @@ impl Image {
             .checked_mul(stride)
             .filter(|length| *length <= 64 << 20)
             .context("PE guard table exceeds discovery limits")?;
-        let data = bounded
-            .read_bytes_at(u64::from(offset), length)
+        let data = read_pe_bytes(&bounded, &mut file, u64::from(offset), length)
             .map_err(|_| anyhow!("PE guard table outside the file"))?;
-        let mut entries = Vec::with_capacity(rows as usize);
+        let mut entries = Vec::with_capacity((data.len() / stride as usize).min(65_536));
         for (index, row) in data.chunks_exact(stride as usize).enumerate() {
             let target = u32::from_le_bytes(row[..4].try_into().expect("four bytes"));
             let Some(address) = image_base.checked_add(u64::from(target)) else {
@@ -3189,7 +3513,7 @@ impl Image {
         if self.info.format != "pe" {
             return Ok(None);
         }
-        let file = self
+        let mut file = self
             .file
             .lock()
             .map_err(|_| anyhow!("image file lock poisoned"))?;
@@ -3208,12 +3532,16 @@ impl Image {
             return Ok(None);
         };
         let rva = config.virtual_address.get(endian);
-        let Some((directory_offset, _)) = sections.pe_file_range_at(rva) else {
+        let Some((directory_offset, directory_avail)) = sections.pe_file_range_at(rva) else {
             return Ok(None);
         };
-        let bytes = sections
-            .pe_data_at(&bounded, rva)
-            .context("PE load configuration outside section data")?;
+        let bytes = read_pe_bytes(
+            &bounded,
+            &mut file,
+            u64::from(directory_offset),
+            u64::from(directory_avail).min(256),
+        )
+        .context("PE load configuration outside section data")?;
         const FIELD: usize = 120;
         let declared = u32::from_le_bytes(
             bytes
@@ -3234,7 +3562,32 @@ impl Image {
             slot_file_offset,
         )))
     }
+}
 
+/// Read an exact PE metadata range through `bounded`, falling back to direct
+/// bounded file I/O when `bounded`'s parse budget rejects a large image table.
+fn read_pe_bytes(
+    bounded: &BoundedObjectRead<'_>,
+    file: &mut ImageInput,
+    offset: u64,
+    len: u64,
+) -> Result<Vec<u8>> {
+    if let Ok(slice) = bounded.read_bytes_at(offset, len) {
+        return Ok(slice.to_vec());
+    }
+    let file_len = file.seek(SeekFrom::End(0))?;
+    ensure!(
+        len <= 64 << 20 && offset.checked_add(len).is_some_and(|end| end <= file_len),
+        "PE metadata range outside the file"
+    );
+    let size = usize::try_from(len).context("PE read size exceeds platform pointer width")?;
+    let mut buf = vec![0_u8; size];
+    file.seek(SeekFrom::Start(offset))?;
+    file.read_exact(&mut buf)?;
+    Ok(buf)
+}
+
+impl Image {
     /// Read platform metadata only during discovery. Individual graph queries
     /// can use the executable mapping without paying to read these tables.
     pub(crate) fn runtime_function_starts(&self, limit: usize) -> Result<Option<RuntimeStarts>> {
@@ -3691,6 +4044,52 @@ impl Image {
         crate::discovery::elf_plt::read_stub_sections(&mut *file)
     }
 
+    pub(crate) fn elf_any_dynamic_bytes(&self) -> Result<Option<(Vec<u8>, bool, bool)>> {
+        if !self.elf_metadata.dynamic_regions.is_empty() {
+            let region = match self.elf_metadata.dynamic_regions.as_slice() {
+                [region] => region,
+                _ => bail!("multiple ELF dynamic regions"),
+            };
+            const ROW_BYTES: usize = 16;
+            const MAX_DYNAMIC_BYTES: u64 = 64 * 1024;
+            if region.size > MAX_DYNAMIC_BYTES
+                || region.size == 0
+                || region.size > region.memory_size
+                || !region.size.is_multiple_of(ROW_BYTES as u64)
+                || !self.has_file_mapping(region.address, region.size, Some(region.offset))
+            {
+                bail!("invalid or excessive ELF dynamic region");
+            }
+            return Ok(Some((
+                self.read_elf_metadata(region.address, region.size)?,
+                true,
+                region.endian == 1,
+            )));
+        }
+        if !self.elf_metadata.dynamic_regions32.is_empty() {
+            let region = match self.elf_metadata.dynamic_regions32.as_slice() {
+                [region] => region,
+                _ => bail!("multiple ELF32 dynamic regions"),
+            };
+            const ROW_BYTES: usize = 8;
+            const MAX_DYNAMIC_BYTES: u64 = 64 * 1024;
+            if region.size > MAX_DYNAMIC_BYTES
+                || region.size == 0
+                || region.size > region.memory_size
+                || !region.size.is_multiple_of(ROW_BYTES as u64)
+                || !self.has_file_mapping(region.address, region.size, Some(region.offset))
+            {
+                bail!("invalid or excessive ELF32 dynamic region");
+            }
+            return Ok(Some((
+                self.read_elf_metadata(region.address, region.size)?,
+                false,
+                region.endian == 1,
+            )));
+        }
+        Ok(None)
+    }
+
     pub(crate) fn elf_dynamic_bytes(&self) -> Result<Option<(Vec<u8>, u8)>> {
         let region = match self.elf_metadata.dynamic_regions.as_slice() {
             [] => return Ok(None),
@@ -3721,29 +4120,46 @@ impl Image {
         let Some(file_type) = self.elf_metadata.lifecycle_file_type else {
             return Ok(result);
         };
-        let Some((bytes, endian)) = self.elf_dynamic_bytes()? else {
+        let Some((bytes, is_64, little_endian)) = self.elf_any_dynamic_bytes()? else {
             return Ok(result);
         };
+        let endian = if little_endian { 1u8 } else { 2u8 };
+        let row_bytes = if is_64 { 16usize } else { 8usize };
+        let ptr_bytes = if is_64 { 8u64 } else { 4u64 };
         let alignment = if self.info.architecture == "aarch64" {
             4
         } else {
             1
         };
-        let executable_entry = |address| {
-            address != 0
-                && u64::is_multiple_of(address, alignment)
+        let executable_entry = |address: u64| {
+            let check_addr = if matches!(
+                self.info.architecture.as_str(),
+                "arm" | "arm32" | "armv7" | "thumb"
+            ) {
+                address & !1
+            } else {
+                address
+            };
+            check_addr != 0
+                && u64::is_multiple_of(check_addr, alignment)
                 && self.info.segments.iter().any(|segment| {
-                    segment.executable && segment_file_offset(segment, address, alignment).is_some()
+                    segment.executable && segment_file_offset(segment, check_addr, alignment).is_some()
                 })
         };
         let mut tags = BTreeMap::new();
         let mut terminated = false;
-        for row in bytes.chunks_exact(16) {
-            let tag = DynamicTag(u64_at(row, 0, endian)? as i64);
+        for row in bytes.chunks_exact(row_bytes) {
+            let tag_raw = if is_64 {
+                u64_at(row, 0, endian)? as i64
+            } else {
+                i64::from(u32_at(row, 0, endian)? as i32)
+            };
+            let tag = DynamicTag(tag_raw);
             if tag == DT_NULL {
                 terminated = true;
                 break;
             }
+            let tag_u64 = tag_raw as u64;
             if !matches!(
                 tag,
                 DT_INIT
@@ -3766,19 +4182,25 @@ impl Image {
                     | DT_RELR
                     | DT_RELRSZ
                     | DT_RELRENT
-                    | DT_ANDROID_REL
-                    | DT_ANDROID_RELSZ
-                    | DT_ANDROID_RELA
-                    | DT_ANDROID_RELASZ
-                    | DT_ANDROID_RELR
-                    | DT_ANDROID_RELRSZ
-                    | DT_ANDROID_RELRENT
+            ) && !matches!(
+                tag_u64,
+                crate::elf_relocs::DT_ANDROID_REL
+                    | crate::elf_relocs::DT_ANDROID_RELSZ
+                    | crate::elf_relocs::DT_ANDROID_RELA
+                    | crate::elf_relocs::DT_ANDROID_RELASZ
+                    | crate::elf_relocs::DT_ANDROID_RELR
+                    | crate::elf_relocs::DT_ANDROID_RELRSZ
+                    | crate::elf_relocs::DT_ANDROID_RELRENT
             ) {
                 continue;
             }
-            let value = u64_at(row, 8, endian)?;
+            let value = if is_64 {
+                u64_at(row, 8, endian)?
+            } else {
+                u64::from(u32_at(row, 4, endian)?)
+            };
             if tags
-                .insert(tag.0, value)
+                .insert(tag_u64, value)
                 .is_some_and(|prior| prior != value)
             {
                 bail!("conflicting ELF lifecycle or relocation metadata");
@@ -3787,7 +4209,8 @@ impl Image {
         if !terminated {
             bail!("ELF dynamic region lacks a terminator");
         }
-        let tag = |tag: DynamicTag| tags.get(&tag.0).copied();
+        let tag = |tag: DynamicTag| tags.get(&(tag.0 as u64)).copied();
+        let tag_u = |tag: u64| tags.get(&tag).copied();
         for (field, kind) in [
             (DT_INIT, ElfLifecycleKind::Init),
             (DT_FINI, ElfLifecycleKind::Fini),
@@ -3823,8 +4246,8 @@ impl Image {
                 (None, None) | (Some(_), Some(0)) => continue,
                 (Some(address), Some(size))
                     if address != 0
-                        && address.is_multiple_of(8)
-                        && size.is_multiple_of(8)
+                        && address.is_multiple_of(ptr_bytes)
+                        && size.is_multiple_of(ptr_bytes)
                         && size <= MAX_ARRAY_BYTES - array_bytes =>
                 {
                     (address, size)
@@ -3846,8 +4269,13 @@ impl Image {
                 }
             };
             array_bytes += size;
-            for (i, row) in bytes.chunks_exact(8).enumerate() {
-                let slot = address + i as u64 * 8;
+            for (i, row) in bytes.chunks_exact(ptr_bytes as usize).enumerate() {
+                let slot = address + i as u64 * ptr_bytes;
+                let raw_value = if is_64 {
+                    u64_at(row, 0, endian)?
+                } else {
+                    u64::from(u32_at(row, 0, endian)?)
+                };
                 slots
                     .entry(slot)
                     .and_modify(|slot: &mut ElfLifecycleSlot| {
@@ -3855,7 +4283,7 @@ impl Image {
                     })
                     .or_insert(ElfLifecycleSlot {
                         kind,
-                        raw_value: u64_at(row, 0, endian)?,
+                        raw_value,
                         relocation: None,
                     });
             }
@@ -3863,7 +4291,9 @@ impl Image {
         if slots.is_empty() {
             return Ok(result);
         }
-        if let Err(error) = self.apply_elf_lifecycle_relocations(&tag, endian, &mut slots) {
+        if let Err(error) =
+            self.apply_elf_lifecycle_relocations(&tag_u, is_64, little_endian, &mut slots)
+        {
             result
                 .warnings
                 .push(format!("ELF lifecycle arrays skipped: {error:#}"));
@@ -3877,8 +4307,16 @@ impl Image {
                 None => None,
             };
             if let Some(address) = address.filter(|&address| executable_entry(address)) {
+                let normalized = if matches!(
+                    self.info.architecture.as_str(),
+                    "arm" | "arm32" | "armv7" | "thumb"
+                ) {
+                    address & !1
+                } else {
+                    address
+                };
                 result.entries.push(ElfLifecycleStart {
-                    address,
+                    address: normalized,
                     kind: entry.kind,
                     slot: Some(slot),
                     relative_relocation: entry.relocation.is_some(),
@@ -3897,52 +4335,102 @@ impl Image {
 
     fn apply_elf_lifecycle_relocations(
         &self,
-        tag: &impl Fn(elf::DynamicTag) -> Option<u64>,
-        endian: u8,
+        tag: &impl Fn(u64) -> Option<u64>,
+        is_64: bool,
+        little_endian: bool,
         slots: &mut BTreeMap<u64, ElfLifecycleSlot>,
     ) -> Result<()> {
-        use elf::*;
-        const ROW_BYTES: u64 = 24;
-        const MAX_RELOCATION_BYTES: u64 = ROW_BYTES * 65_536;
-        let unsupported = [
-            DT_REL,
-            DT_RELSZ,
-            DT_RELENT,
-            DT_RELR,
-            DT_RELRSZ,
-            DT_RELRENT,
-            DT_ANDROID_REL,
-            DT_ANDROID_RELSZ,
-            DT_ANDROID_RELA,
-            DT_ANDROID_RELASZ,
-            DT_ANDROID_RELR,
-            DT_ANDROID_RELRSZ,
-            DT_ANDROID_RELRENT,
-        ];
-        if unsupported.into_iter().any(|field| tag(field).is_some()) {
-            bail!("unsupported ELF lifecycle relocation encoding");
+        const MAX_RELOCATION_BYTES: u64 = crate::elf_relocs::MAX_TABLE_BYTES as u64;
+        if !matches!(
+            self.info.architecture.as_str(),
+            "x86_64"
+                | "aarch64"
+                | "arm"
+                | "arm32"
+                | "armv7"
+                | "thumb"
+                | "x86"
+                | "i386"
+                | "i686"
+                | "x86_32"
+                | crate::riscv::RV64_ARCHITECTURE
+        ) {
+            bail!("unsupported ELF lifecycle relocation architecture");
         }
-        let (relative, copy) = match self.info.architecture.as_str() {
-            "x86_64" => (R_X86_64_RELATIVE.0, R_X86_64_COPY.0),
-            "aarch64" => (R_AARCH64_RELATIVE.0, R_AARCH64_COPY.0),
-            _ => bail!("unsupported ELF lifecycle relocation architecture"),
-        };
-        let mut bytes_read = 0;
+        let ptr_bytes = if is_64 { 8u64 } else { 4u64 };
+        let span = ptr_bytes - 1;
+        let mut bytes_read = 0u64;
         let mut first_copy = None;
-        for (pointer, size, valid_format) in [
-            (DT_RELA, DT_RELASZ, tag(DT_RELAENT) == Some(ROW_BYTES)),
+        let arch = self.info.architecture.as_str();
+
+        let mut apply_decoded = |relocs: &[crate::elf_relocs::DynamicReloc]| {
+            for &rel in relocs {
+                match rel.kind {
+                    crate::elf_relocs::RelocKind::None => {}
+                    crate::elf_relocs::RelocKind::Copy => {
+                        first_copy = Some(first_copy.map_or(rel.offset, |first: u64| first.min(rel.offset)));
+                    }
+                    crate::elf_relocs::RelocKind::Relative | crate::elf_relocs::RelocKind::Symbol => {
+                        let last_address = if rel.kind == crate::elf_relocs::RelocKind::Relative {
+                            rel.offset.saturating_add(span)
+                        } else {
+                            rel.offset.saturating_add(ptr_bytes * 2 - 1)
+                        };
+                        for (&slot_address, slot) in
+                            slots.range_mut(rel.offset.saturating_sub(span)..=last_address)
+                        {
+                            let resolved = if slot_address == rel.offset
+                                && rel.kind == crate::elf_relocs::RelocKind::Relative
+                                && slot.relocation.is_none()
+                            {
+                                Some(if rel.has_explicit_addend {
+                                    rel.addend as u64
+                                } else {
+                                    slot.raw_value
+                                })
+                            } else {
+                                None
+                            };
+                            slot.relocation = Some(resolved);
+                        }
+                    }
+                }
+            }
+        };
+
+        // 1. Standard DT_RELA & DT_JMPREL (when RELA)
+        let rela_bytes = if is_64 { 24u64 } else { 12u64 };
+        let rel_bytes = if is_64 { 16u64 } else { 8u64 };
+        for (pointer, size, is_rela, valid_format) in [
             (
-                DT_JMPREL,
-                DT_PLTRELSZ,
-                tag(DT_PLTREL) == Some(DT_RELA.0 as u64),
+                crate::elf_relocs::DT_RELA,
+                crate::elf_relocs::DT_RELASZ,
+                true,
+                tag(crate::elf_relocs::DT_RELAENT).is_none_or(|e| e == rela_bytes),
+            ),
+            (
+                crate::elf_relocs::DT_REL,
+                crate::elf_relocs::DT_RELSZ,
+                false,
+                tag(crate::elf_relocs::DT_RELENT).is_none_or(|e| e == rel_bytes),
+            ),
+            (
+                crate::elf_relocs::DT_JMPREL,
+                crate::elf_relocs::DT_PLTRELSZ,
+                tag(crate::elf_relocs::DT_PLTREL) == Some(crate::elf_relocs::DT_RELA),
+                matches!(
+                    tag(crate::elf_relocs::DT_PLTREL),
+                    Some(x) if x == crate::elf_relocs::DT_RELA || x == crate::elf_relocs::DT_REL
+                ),
             ),
         ] {
+            let row_bytes = if is_rela { rela_bytes } else { rel_bytes };
             let bytes = match (tag(pointer), tag(size)) {
                 (None, None) | (Some(_), Some(0)) => continue,
                 (Some(address), Some(size))
                     if valid_format
-                        && address.is_multiple_of(8)
-                        && size.is_multiple_of(ROW_BYTES)
+                        && address.is_multiple_of(ptr_bytes)
+                        && size.is_multiple_of(row_bytes)
                         && size <= MAX_RELOCATION_BYTES - bytes_read =>
                 {
                     bytes_read += size;
@@ -3950,37 +4438,96 @@ impl Image {
                 }
                 _ => bail!("invalid, unsupported or excessive ELF lifecycle relocation table"),
             };
-            for row in bytes.chunks_exact(ROW_BYTES as usize) {
-                let offset = u64_at(row, 0, endian)?;
-                let info = u64_at(row, 8, endian)?;
-                if info as u32 == 0 {
-                    continue; // R_*_NONE
-                }
-                if info as u32 == copy {
-                    first_copy = Some(first_copy.map_or(offset, |first: u64| first.min(offset)));
-                    continue;
-                }
-                // Some relocations (such as TLSDESC) write a pair of words.
-                let last_address = match info as u32 {
-                    kind if kind == relative => offset.saturating_add(7),
-                    _ => offset.saturating_add(15),
-                };
-                for (&slot_address, slot) in
-                    slots.range_mut(offset.saturating_sub(7)..=last_address)
+            let (decoded, _) = if is_rela {
+                crate::elf_relocs::decode_rela(
+                    &bytes,
+                    is_64,
+                    little_endian,
+                    arch,
+                    crate::elf_relocs::MAX_RELOCATIONS,
+                )
+            } else {
+                crate::elf_relocs::decode_rel(
+                    &bytes,
+                    is_64,
+                    little_endian,
+                    arch,
+                    crate::elf_relocs::MAX_RELOCATIONS,
+                )
+            };
+            apply_decoded(&decoded);
+        }
+
+        // 2. Android packed DT_ANDROID_RELA & DT_ANDROID_REL (APS2)
+        for (pointer, size) in [
+            (
+                crate::elf_relocs::DT_ANDROID_RELA,
+                crate::elf_relocs::DT_ANDROID_RELASZ,
+            ),
+            (
+                crate::elf_relocs::DT_ANDROID_REL,
+                crate::elf_relocs::DT_ANDROID_RELSZ,
+            ),
+        ] {
+            let bytes = match (tag(pointer), tag(size)) {
+                (None, None) | (Some(_), Some(0)) => continue,
+                (Some(address), Some(size))
+                    if size >= 6 && size <= MAX_RELOCATION_BYTES - bytes_read =>
                 {
-                    let resolved = (slot_address == offset
-                        && info == u64::from(relative)
-                        && slot.relocation.is_none())
-                    .then(|| u64_at(row, 16, endian))
-                    .transpose()?;
+                    bytes_read += size;
+                    self.read_elf_metadata(address, size)?
+                }
+                _ => bail!("invalid or excessive Android packed relocation table"),
+            };
+            let (decoded, _) = crate::elf_relocs::decode_aps2(
+                &bytes,
+                arch,
+                is_64,
+                crate::elf_relocs::MAX_RELOCATIONS,
+            )?;
+            apply_decoded(&decoded);
+        }
+
+        // 3. DT_RELR & DT_ANDROID_RELR
+        for (pointer, size) in [
+            (crate::elf_relocs::DT_RELR, crate::elf_relocs::DT_RELRSZ),
+            (
+                crate::elf_relocs::DT_ANDROID_RELR,
+                crate::elf_relocs::DT_ANDROID_RELRSZ,
+            ),
+        ] {
+            let bytes = match (tag(pointer), tag(size)) {
+                (None, None) | (Some(_), Some(0)) => continue,
+                (Some(address), Some(size))
+                    if size.is_multiple_of(ptr_bytes)
+                        && size <= MAX_RELOCATION_BYTES - bytes_read =>
+                {
+                    bytes_read += size;
+                    self.read_elf_metadata(address, size)?
+                }
+                _ => bail!("invalid or excessive RELR relocation table"),
+            };
+            let (relr_slots, _) = crate::elf_relocs::decode_relr(
+                &bytes,
+                is_64,
+                little_endian,
+                crate::elf_relocs::MAX_RELOCATIONS,
+            );
+            for offset in relr_slots {
+                for (&slot_address, slot) in
+                    slots.range_mut(offset.saturating_sub(span)..=offset.saturating_add(span))
+                {
+                    let resolved = (slot_address == offset && slot.relocation.is_none())
+                        .then_some(slot.raw_value);
                     slot.relocation = Some(resolved);
                 }
             }
         }
+
         // COPY can write any symbol size. With no proven symbol extent it may
         // overlap any subsequent slot.
         if let Some(offset) = first_copy {
-            for (_, slot) in slots.range_mut(offset.saturating_sub(7)..) {
+            for (_, slot) in slots.range_mut(offset.saturating_sub(span)..) {
                 slot.relocation = Some(None);
             }
         }
@@ -9087,9 +9634,10 @@ fn parse_elf(file: &mut ImageInput) -> Result<(ImageInfo, ElfMetadata)> {
         linked_sections: matches!(file_type, elf::ET_EXEC | elf::ET_DYN)
             && section_offset != 0
             && section_offset < length,
-        lifecycle_file_type: (class == 2 && matches!(file_type, elf::ET_EXEC | elf::ET_DYN))
+        lifecycle_file_type: (matches!(class, 1 | 2) && matches!(file_type, elf::ET_EXEC | elf::ET_DYN))
             .then_some(file_type),
         little_endian_elf64: class == 2 && endian == 1,
+        elf_little_endian: endian == 1,
         sectionless_prospero: class == 2
             && endian == 1
             && header[7..9] == [9, 2]
@@ -9127,6 +9675,7 @@ fn parse_elf(file: &mut ImageInput) -> Result<(ImageInfo, ElfMetadata)> {
         let regions = match type_ {
             0x6474_e550 => Some(&mut elf_metadata.unwind_headers),
             2 if class == 2 => Some(&mut elf_metadata.dynamic_regions),
+            2 if class == 1 => Some(&mut elf_metadata.dynamic_regions32),
             _ => None,
         };
         elf_metadata.has_interpreter |= type_ == elf::PT_INTERP.0;
@@ -9149,10 +9698,10 @@ fn parse_elf(file: &mut ImageInput) -> Result<(ImageInfo, ElfMetadata)> {
         // the bytes that are in the file, map nothing beyond them, and say so.
         // The addresses the missing part would have held stay unmapped, so
         // nothing reads them as zeros.
-        let (file_size, memory_size) = if offset
+        let end_in_file = offset
             .checked_add(file_size)
-            .is_none_or(|end| end > length)
-        {
+            .with_context(|| format!("ELF LOAD segment {index} file offset overflows"))?;
+        let (file_size, memory_size) = if end_in_file > length {
             let present = length.saturating_sub(offset).min(file_size);
             elf_metadata.truncation.push(format!(
                 "ELF LOAD segment {index} extends beyond the file: {present} of {file_size} \
@@ -9210,6 +9759,9 @@ fn parse_elf(file: &mut ImageInput) -> Result<(ImageInfo, ElfMetadata)> {
             writable: flags & 2 != 0,
             executable: flags & 1 != 0,
         });
+    }
+    if !elf_metadata.truncation.is_empty() && segments.is_empty() {
+        bail!("every ELF LOAD segment lies past the end of the file");
     }
     segments.sort_by_key(|s| s.address);
     validate_elf_overlaps(&segments)?;

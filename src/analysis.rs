@@ -381,6 +381,132 @@ fn power_return_site(instruction: &DecodedInstruction, rest: &[u8], address: u64
         .map(|index| address.wrapping_add(4 * (index as u64 + 1)))
 }
 
+/// Decodes the GOT/GOT.PLT slot address referenced by a standard A32 ELF PLT
+/// entry (`add ip, pc, #hi; [add ip, ip, #mid;] ldr pc, [ip, #lo][!]`).
+pub(crate) fn arm32_plt_slot(address: u64, bytes: &[u8]) -> Option<u64> {
+    let base = address & !1;
+    let word = |index: usize| {
+        bytes
+            .get(index * 4..index * 4 + 4)
+            .map(|raw| u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]))
+    };
+    let rot_imm = |w: u32| u64::from((w & 0xff).rotate_right(((w >> 8) & 0xf) * 2));
+    let (w0, w1) = (word(0)?, word(1)?);
+    if w0 & 0xffff_f000 == 0xe28f_c000
+        && w1 & 0xffff_f000 == 0xe28c_c000
+        && let Some(w2) = word(2)
+        && w2 & 0xffdf_f000 == 0xe59c_f000
+    {
+        return base
+            .checked_add(8)?
+            .checked_add(rot_imm(w0))?
+            .checked_add(rot_imm(w1))?
+            .checked_add(u64::from(w2 & 0xfff));
+    }
+    if w0 & 0xffff_f000 == 0xe28f_c000 && w1 & 0xffdf_f000 == 0xe59c_f000 {
+        return base
+            .checked_add(8)?
+            .checked_add(rot_imm(w0))?
+            .checked_add(u64::from(w1 & 0xfff));
+    }
+    None
+}
+
+/// Thumb `IT` conditional return (`popeq {.., pc}`, `bxeq lr`,
+/// `popeq.w {.., pc}`, `ldreq.w pc, [sp], #imm`) in the last `IT` slot: its
+/// taken branch returns through LR after the lifted instruction writes LR and
+/// updates SP. Pair that taken branch with an unpredicated `bx lr` (`0x4770`)
+/// within 16 KiB of mapped Thumb code so the CFG stays a normal returning path
+/// rather than falling through with an unrepresentable target.
+fn thumb_return_site(
+    source: &impl CodeSource,
+    current: u64,
+    length: usize,
+    source_bytes: &[u8],
+    slot: Option<ThumbItSlot>,
+    original_flow: Option<FlowControl>,
+    profile: AnalysisProfile,
+) -> Option<u64> {
+    const MAX_SCAN: usize = 16 * 1024;
+    if !matches!(profile, AnalysisProfile::Current)
+        || original_flow != Some(FlowControl::Return)
+        || !slot.is_some_and(|s| s.last && s.condition < 14)
+    {
+        return None;
+    }
+    let supported_return = matches!(source_bytes, [_, 0xbd])
+        || source_bytes == [0x70, 0x47]
+        || matches!(source_bytes, [0xbd, 0xe8, _, hi] if hi & 0x80 != 0)
+        || matches!(source_bytes, [0x5d, 0xf8, imm, 0xfb] if *imm != 0 && *imm % 4 == 0);
+    if !supported_return {
+        return None;
+    }
+
+    let scan_window = |start: u64, max_len: usize| -> Option<u64> {
+        if max_len < 2 || !source.is_executable_address(start) {
+            return None;
+        }
+        let buf = source.read_code(start, max_len).ok()?;
+        let mut pos = 0usize;
+        while pos + 2 <= buf.len() {
+            let Some(cand) = start.checked_add(pos as u64) else {
+                break;
+            };
+            match source.arm32_location(cand) {
+                Some(ArmLocation::Data) => {
+                    pos += 2;
+                    continue;
+                }
+                Some(ArmLocation::Code(ArmMode::Arm)) => {
+                    pos += 4;
+                    continue;
+                }
+                _ => {}
+            }
+            let hw = u16::from_le_bytes([buf[pos], buf[pos + 1]]);
+            if hw & 0xff00 == 0xbf00 && hw & 0x000f != 0 {
+                pos += 2;
+                let slots = (4 - (hw & 0xf).trailing_zeros()) as usize;
+                for _ in 0..slots {
+                    if pos + 2 <= buf.len() {
+                        let next_hw = u16::from_le_bytes([buf[pos], buf[pos + 1]]);
+                        pos += if next_hw >= 0xe800 { 4 } else { 2 };
+                    } else {
+                        break;
+                    }
+                }
+                continue;
+            }
+            if hw == 0x4770
+                && cand != current
+                && source.is_executable_address(cand)
+                && !source.already_decoded(cand)
+                && source
+                    .reachability_window()
+                    .is_none_or(|(ws, we)| (ws..we).contains(&cand))
+            {
+                return Some(cand);
+            }
+            pos += if hw >= 0xe800 { 4 } else { 2 };
+        }
+        None
+    };
+
+    if let Some(after) = current.checked_add(length as u64)
+        && let Some(found) = scan_window(after, MAX_SCAN)
+    {
+        return Some(found);
+    }
+    let back = current.saturating_sub(MAX_SCAN as u64) & !1;
+    if back < current {
+        let len = usize::try_from(current - back).unwrap_or(MAX_SCAN);
+        if let Some(found) = scan_window(back, len) {
+            return Some(found);
+        }
+    }
+    None
+}
+
 pub(crate) fn observed_arm_mode(image: &Image, address: u64) -> Option<ArmMode> {
     if image.info.format == "macho" && image.info.architecture == "arm" {
         return image
@@ -1159,6 +1285,11 @@ trait CodeSource {
         None
     }
 
+    /// Declared ELF function symbol size at `entry`, when available.
+    fn elf_symbol_size(&self, _entry: u64) -> Option<u64> {
+        None
+    }
+
     fn arm32_location(&self, _address: u64) -> Option<ArmLocation> {
         None
     }
@@ -1194,6 +1325,17 @@ impl CodeSource for Image {
     fn ppu_symbol_end(&self, entry: u64) -> Option<u64> {
         // The PPU ELF profile has no other source of sized function ranges.
         self.function_extents().get(&entry).copied().flatten()
+    }
+
+    fn elf_symbol_size(&self, entry: u64) -> Option<u64> {
+        if self.info.format != "elf" {
+            return None;
+        }
+        self.function_extents()
+            .get(&entry)
+            .copied()
+            .flatten()
+            .and_then(|end| end.checked_sub(entry))
     }
 
     fn arm32_location(&self, address: u64) -> Option<ArmLocation> {
@@ -3791,10 +3933,15 @@ fn exiting_error_call(
 
 /// The import slot a stub at `target` jumps through.
 fn stub_slot(image: &Image, target: u64, isa: InstructionSet) -> Option<u64> {
-    if !image.is_executable_address(target) {
+    let read_target = if matches!(isa, InstructionSet::Arm32(_)) {
+        target & !1
+    } else {
+        target
+    };
+    if !image.is_executable_address(read_target) {
         return None;
     }
-    let bytes = image.read_code(target, 20).ok()?;
+    let bytes = image.read_code(read_target, 20).ok()?;
     let slot = match isa {
         InstructionSet::X86 => {
             let mut decoder = Decoder::with_ip(64, &bytes, target, DecoderOptions::NONE);
@@ -3839,6 +3986,7 @@ fn stub_slot(image: &Image, target: u64, isa: InstructionSet) -> Option<u64> {
                 return None;
             }
         }
+        InstructionSet::Arm32(_) => arm32_plt_slot(read_target, &bytes)?,
         _ => return None,
     };
     Some(slot)
@@ -4501,7 +4649,11 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
 
         let mut cursor = start;
         let mut thumb_it = ThumbItState::default();
+        let mut a64_tracker = Aarch64TargetTracker::default();
         loop {
+            if cursor != start && leaders.contains(&cursor) {
+                a64_tracker.clear();
+            }
             if source.already_decoded(cursor) {
                 break;
             }
@@ -4704,6 +4856,15 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                 } else {
                     (None, original_flow, false, false)
                 };
+                if isa == InstructionSet::Aarch64 {
+                    match flow {
+                        Some(FlowControl::Next) => a64_tracker.step(source_bytes, current),
+                        Some(FlowControl::Call | FlowControl::IndirectCall) => {
+                            a64_tracker.clear_caller_saved();
+                        }
+                        _ => {}
+                    }
+                }
                 let mut successors = Vec::new();
                 let mut jump_table = None;
                 let mut stop = false;
@@ -4791,9 +4952,21 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                             "indirect_call"
                         }
                         FlowControl::ConditionalBranch => {
-                            if let Some(target) = instruction.direct_target(current).or_else(|| {
-                                power_return_site(&instruction, &bytes[position..], current)
-                            }) {
+                            if let Some(target) = instruction
+                                .direct_target(current)
+                                .or_else(|| power_return_site(&instruction, &bytes[position..], current))
+                                .or_else(|| {
+                                    thumb_return_site(
+                                        source,
+                                        current,
+                                        length,
+                                        source_bytes,
+                                        slot,
+                                        original_flow,
+                                        profile,
+                                    )
+                                })
+                            {
                                 successors.push(target);
                             } else {
                                 partial = true;
@@ -4841,6 +5014,11 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                                 successors.sort_unstable();
                                 successors.dedup();
                                 jump_table = Some(dispatch.evidence.clone());
+                            } else if isa == InstructionSet::Aarch64
+                                && let Some(targets) =
+                                    a64_tracker.resolve_br(source_bytes, current, source)
+                            {
+                                successors = targets;
                             } else {
                                 partial = true;
                                 push_warning(
@@ -4852,8 +5030,18 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                             "indirect_branch"
                         }
                         FlowControl::Return => {
-                            stop = true;
-                            "return"
+                            if isa == InstructionSet::Aarch64
+                                && let Some(targets) =
+                                    a64_tracker.resolve_ret(source_bytes, current, source)
+                            {
+                                let single = targets.len() == 1;
+                                successors = targets;
+                                stop = true;
+                                if single { "branch" } else { "indirect_branch" }
+                            } else {
+                                stop = true;
+                                "return"
+                            }
                         }
                         // `INT 2Eh` in an x86-64 PE image (sweep profile
                         // v46 and later): the Windows system service
@@ -5014,6 +5202,37 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
 
     if saw_thumb_it {
         partial |= remove_illegal_it_entries(entry, &mut decoded, &mut calls, &mut warnings);
+    }
+    if !partial
+        && calls.is_empty()
+        && let Some(sym_size) = source.elf_symbol_size(entry)
+        && sym_size >= 64
+    {
+        let decoded_bytes: u64 = decoded
+            .slots
+            .values()
+            .filter_map(|&slot| decoded.records[slot].as_ref())
+            .map(|record| u64::from(record.size))
+            .sum();
+        let sym_end = entry.saturating_add(sym_size);
+        let has_external_tail = decoded.slots.values().any(|&slot| {
+            decoded.records[slot].as_ref().is_some_and(|record| {
+                matches!(record.flow.as_str(), "branch" | "indirect_branch")
+                    && record
+                        .successors
+                        .iter()
+                        .any(|&target| target < entry || target >= sym_end)
+            })
+        });
+        if !has_external_tail && decoded_bytes.saturating_mul(4) < sym_size {
+            partial = true;
+            push_warning(
+                &mut warnings,
+                format!(
+                    "decoded bytes ({decoded_bytes}) cover less than 25% of ELF symbol size ({sym_size}) at 0x{entry:x}"
+                ),
+            );
+        }
     }
     Ok(finalize(
         entry,
@@ -5256,6 +5475,250 @@ fn push_warning(warnings: &mut Vec<String>, message: String) {
         warnings.push(message);
     } else if warnings.len() == MAX_WARNINGS {
         warnings.push("additional warnings omitted after limit".to_owned());
+    }
+}
+
+/// Intra-block concrete target tracker for AArch64 GPRs `x0..x30`.
+/// Resolves obfuscated trampolines (`adr x1, ...; mov x30, x1; ret`) and
+/// small intra-block branch tables (`csel x8, x11, x8, gt; br x8`) when all
+/// resulting addresses lie in executable memory.
+#[derive(Default)]
+struct Aarch64TargetTracker {
+    regs: [Vec<u64>; 31],
+}
+
+impl Aarch64TargetTracker {
+    const MAX_TARGETS: usize = 4;
+
+    fn clear(&mut self) {
+        for slot in &mut self.regs {
+            slot.clear();
+        }
+    }
+
+    fn clear_caller_saved(&mut self) {
+        for slot in &mut self.regs[..=18] {
+            slot.clear();
+        }
+        self.regs[30].clear();
+    }
+
+    fn clear_reg(&mut self, reg: usize) {
+        if reg < 31 {
+            self.regs[reg].clear();
+        }
+    }
+
+    fn set_single(&mut self, reg: usize, value: u64) {
+        if reg < 31 {
+            self.regs[reg].clear();
+            self.regs[reg].push(value);
+        }
+    }
+
+    fn set_dedup(&mut self, reg: usize, mut values: Vec<u64>) {
+        if reg >= 31 {
+            return;
+        }
+        values.sort_unstable();
+        values.dedup();
+        if values.len() <= Self::MAX_TARGETS {
+            self.regs[reg] = values;
+        } else {
+            self.regs[reg].clear();
+        }
+    }
+
+    fn sign_extend_21(imm21: u32) -> i64 {
+        ((imm21 as i64) << 43) >> 43
+    }
+
+    fn step(&mut self, bytes: &[u8], current: u64) {
+        let Ok(raw) = <[u8; 4]>::try_from(bytes) else {
+            return;
+        };
+        let word = u32::from_le_bytes(raw);
+        let rd = (word & 0x1f) as usize;
+        let rn = ((word >> 5) & 0x1f) as usize;
+        let rm = ((word >> 16) & 0x1f) as usize;
+
+        // ADR / ADRP Xd, imm21
+        if (word & 0x1f00_0000) == 0x1000_0000 {
+            let imm21 = (((word >> 5) & 0x7_ffff) << 2) | ((word >> 29) & 3);
+            let delta = Self::sign_extend_21(imm21);
+            let val = if (word & 0x8000_0000) != 0 {
+                (current & !0xfff).wrapping_add_signed(delta << 12)
+            } else {
+                current.wrapping_add_signed(delta)
+            };
+            self.set_single(rd, val);
+            return;
+        }
+
+        // ADD / SUB (immediate, 64-bit, non-flag-setting): Xd, Xn, #imm12{, lsl #12}
+        if (word & 0xff80_0000) == 0x9100_0000 || (word & 0xff80_0000) == 0xd100_0000 {
+            let shift = if ((word >> 22) & 1) != 0 { 12 } else { 0 };
+            let imm = u64::from((word >> 10) & 0xfff) << shift;
+            if rn < 31 && !self.regs[rn].is_empty() {
+                let sub = (word & 0xff80_0000) == 0xd100_0000;
+                let next: Vec<u64> = self.regs[rn]
+                    .iter()
+                    .map(|&a| {
+                        if sub {
+                            a.wrapping_sub(imm)
+                        } else {
+                            a.wrapping_add(imm)
+                        }
+                    })
+                    .collect();
+                self.set_dedup(rd, next);
+            } else {
+                self.clear_reg(rd);
+            }
+            return;
+        }
+
+        // MOVZ / MOVK / MOVN Xd, #imm16, LSL #hw (64-bit)
+        if (word & 0xff80_0000) == 0xd280_0000 {
+            let shift = ((word >> 21) & 3) * 16;
+            let imm = u64::from((word >> 5) & 0xffff) << shift;
+            self.set_single(rd, imm);
+            return;
+        }
+        if (word & 0xff80_0000) == 0xf280_0000 {
+            let shift = ((word >> 21) & 3) * 16;
+            let imm = u64::from((word >> 5) & 0xffff) << shift;
+            let mask = !(0xffffu64 << shift);
+            if rd < 31 && !self.regs[rd].is_empty() {
+                for v in &mut self.regs[rd] {
+                    *v = (*v & mask) | imm;
+                }
+            }
+            return;
+        }
+        if (word & 0xff80_0000) == 0x9280_0000 {
+            let shift = ((word >> 21) & 3) * 16;
+            let imm = !(u64::from((word >> 5) & 0xffff) << shift);
+            self.set_single(rd, imm);
+            return;
+        }
+
+        // MOV Xd, Xm (ORR Xd, XZR, Xm, unshifted)
+        if (word & 0xffe0_ffe0) == 0xaa00_03e0 {
+            if rm < 31 && !self.regs[rm].is_empty() {
+                let copied = self.regs[rm].clone();
+                if rd < 31 {
+                    self.regs[rd] = copied;
+                }
+            } else {
+                self.clear_reg(rd);
+            }
+            return;
+        }
+
+        // ADD Xd, Xn, Xm{, LSL #imm6} (64-bit shifted register, shift == LSL)
+        if (word & 0xffe0_0000) == 0x8b00_0000 {
+            let imm6 = (word >> 10) & 0x3f;
+            if imm6 < 64
+                && rn < 31
+                && rm < 31
+                && !self.regs[rn].is_empty()
+                && !self.regs[rm].is_empty()
+            {
+                let mut sums = Vec::new();
+                for &a in &self.regs[rn] {
+                    for &b in &self.regs[rm] {
+                        sums.push(a.wrapping_add(b << imm6));
+                    }
+                }
+                self.set_dedup(rd, sums);
+            } else {
+                self.clear_reg(rd);
+            }
+            return;
+        }
+
+        // CSEL Xd, Xn, Xm, cond (64-bit)
+        if (word & 0xffe0_0c00) == 0x9a80_0000 {
+            if rn < 31 && rm < 31 && !self.regs[rn].is_empty() && !self.regs[rm].is_empty() {
+                let mut combined = self.regs[rn].clone();
+                combined.extend_from_slice(&self.regs[rm]);
+                self.set_dedup(rd, combined);
+            } else {
+                self.clear_reg(rd);
+            }
+            return;
+        }
+
+        // Ignore hints/barriers/PSTATE/system instructions that do not clobber GPRs.
+        if (word & 0xffc0_0000) == 0xd500_0000 {
+            return;
+        }
+        // STP (store pair) does not overwrite rt/rt2; LDP overwrites both rt and rt2.
+        if (word & 0x3a00_0000) == 0x2800_0000 {
+            if (word & 0x0040_0000) != 0 {
+                let rt2 = ((word >> 10) & 0x1f) as usize;
+                self.clear_reg(rd);
+                self.clear_reg(rt2);
+            }
+            return;
+        }
+        // Scalar single-register stores (STR/STUR/etc. with L=0 in bit 22 & not float/atomic)
+        if (word & 0x3a40_0000) == 0x3800_0000 {
+            return;
+        }
+        // Any other Fallthrough instruction may overwrite Rd (`word & 0x1f`).
+        self.clear_reg(rd);
+    }
+
+    fn resolve_reg(
+        &self,
+        reg: usize,
+        current: u64,
+        source: &impl CodeSource,
+    ) -> Option<Vec<u64>> {
+        if reg >= 31 {
+            return None;
+        }
+        let targets = &self.regs[reg];
+        if targets.is_empty()
+            || !targets
+                .iter()
+                .all(|&a| a != current && a % 4 == 0 && source.is_executable_address(a))
+        {
+            return None;
+        }
+        Some(targets.clone())
+    }
+
+    fn resolve_br(
+        &self,
+        bytes: &[u8],
+        current: u64,
+        source: &impl CodeSource,
+    ) -> Option<Vec<u64>> {
+        let raw = <[u8; 4]>::try_from(bytes).ok()?;
+        let word = u32::from_le_bytes(raw);
+        if (word & 0xffff_fc1f) != 0xd61f_0000 {
+            return None;
+        }
+        let rn = ((word >> 5) & 0x1f) as usize;
+        self.resolve_reg(rn, current, source)
+    }
+
+    fn resolve_ret(
+        &self,
+        bytes: &[u8],
+        current: u64,
+        source: &impl CodeSource,
+    ) -> Option<Vec<u64>> {
+        let raw = <[u8; 4]>::try_from(bytes).ok()?;
+        let word = u32::from_le_bytes(raw);
+        if (word & 0xffff_fc1f) != 0xd65f_0000 {
+            return None;
+        }
+        let rn = ((word >> 5) & 0x1f) as usize;
+        self.resolve_reg(rn, current, source)
     }
 }
 
@@ -6111,6 +6574,48 @@ mod tests {
     }
 
     #[test]
+    fn thumb_it_predicated_return_pairs_with_bx_lr_and_decodes_arm32_plt() -> Result<()> {
+        let code = TestCode(vec![
+            0x10, 0xb5, // 0x1000: push {r4, lr}
+            0x04, 0xbf, // 0x1002: itt eq
+            0x20, 0x46, // 0x1004: moveq r0, r4
+            0x10, 0xbd, // 0x1006: popeq {r4, pc}
+            0xfe, 0xe7, // 0x1008: b 0x1008
+            0x70, 0x47, // 0x100a: bx lr (paired return site)
+        ]);
+        let graph = analyze_refined(
+            &code,
+            0x1000,
+            NORETURN_PROOF_LIMITS,
+            InstructionSet::Arm32(ArmMode::Thumb),
+            &[],
+            &BTreeMap::new(),
+            None,
+            AnalysisProfile::Current,
+        )?;
+        assert_eq!(graph.status, AnalysisStatus::Complete);
+        assert!(graph.warnings.is_empty(), "{:?}", graph.warnings);
+        let pop = graph
+            .blocks
+            .iter()
+            .flat_map(|b| &b.instructions)
+            .find(|i| i.address == 0x1006)
+            .unwrap();
+        assert_eq!(pop.flow, "conditional_branch");
+        assert_eq!(pop.successors, vec![0x100a, 0x1008]);
+
+        // ARM32 3-word PLT entry at 0x9570 -> 0xabd4
+        let plt = [
+            0x00, 0xc6, 0x8f, 0xe2, // add ip, pc, #0, #12
+            0x01, 0xca, 0x8c, 0xe2, // add ip, ip, #0x1000
+            0x5c, 0xf6, 0xbc, 0xe5, // ldr pc, [ip, #0x65c]!
+        ];
+        assert_eq!(arm32_plt_slot(0x9570, &plt), Some(0xabd4));
+
+        Ok(())
+    }
+
+    #[test]
     fn i386_go_stack_evidence_requires_an_ordinary_exact_call_target() {
         use crate::go_pclntab::{GoFunction, GoTable};
 
@@ -6914,5 +7419,114 @@ mod table_proposal_tests {
         }
         assert!(quiet.may_try());
         assert_eq!(quiet.warning(), None);
+    }
+
+    #[test]
+    fn aarch64_ret_trampoline_csel_branch_and_elf_truncation_checks() -> Result<()> {
+        struct A64ElfTestCode {
+            bytes: Vec<u8>,
+            sym_size: Option<u64>,
+        }
+        impl CodeSource for A64ElfTestCode {
+            fn is_executable_address(&self, address: u64) -> bool {
+                address >= 0x1000 && (address - 0x1000) < self.bytes.len() as u64
+            }
+            fn read_code(&self, address: u64, max_len: usize) -> Result<Vec<u8>> {
+                let offset = (address - 0x1000) as usize;
+                Ok(self.bytes[offset..(offset + max_len).min(self.bytes.len())].to_vec())
+            }
+            fn elf_symbol_size(&self, entry: u64) -> Option<u64> {
+                (entry == 0x1000).then_some(self.sym_size).flatten()
+            }
+        }
+
+        // 0x1000: adr x1, +0x10 (0x1010) = 0x10000081
+        // 0x1004: mov x30, x1              = 0xaa0103fe
+        // 0x1008: ret                      = 0xd65f03c0
+        // 0x100c: .word 0x00613b4d (junk)
+        // 0x1010: movz x0, #42             = 0xd2800540
+        // 0x1014: ret                      = 0xd65f03c0
+        let mut tram = Vec::new();
+        for w in [0x1000_0081u32, 0xaa01_03fe, 0xd65f_03c0, 0x0061_3b4d, 0xd280_0540, 0xd65f_03c0] {
+            tram.extend_from_slice(&w.to_le_bytes());
+        }
+        let code = A64ElfTestCode { bytes: tram, sym_size: Some(24) };
+        let mut graph = analyze_refined(
+            &code,
+            0x1000,
+            NORETURN_PROOF_LIMITS,
+            InstructionSet::Aarch64,
+            &[],
+            &BTreeMap::new(),
+            None,
+            AnalysisProfile::Current,
+        )?;
+        graph.architecture = "aarch64".to_owned();
+        assert_eq!(graph.status, AnalysisStatus::Complete);
+        assert!(graph.blocks.iter().flat_map(|b| &b.instructions).any(|i| i.address == 0x1010));
+        let ir = crate::ir::lift_function_for_schema(&graph, crate::ir::NATIVE_IR_SCHEMA_VERSION);
+        let insn_ret_tram = ir.blocks.iter().flat_map(|b| &b.instructions).find(|i| i.address == 0x1008).unwrap();
+        assert!(matches!(
+            insn_ret_tram.effects.as_slice(),
+            [crate::ir::Effect::Branch {
+                target: crate::ir::ControlTarget::Direct { address: 0x1010 },
+                condition: None
+            }]
+        ));
+
+        // 0x1000: adr x11, +0x14 (0x1014) = 0x100000ab
+        // 0x1004: adr x8,  +0x18 (0x101c) = 0x100000c8
+        // 0x1008: csel x8, x11, x8, gt    = 0x9a88c168
+        // 0x100c: br x8                   = 0xd61f0100
+        // 0x1010: .word 0 (gap)
+        // 0x1014: movz x0, #1             = 0xd2800020
+        // 0x1018: ret                     = 0xd65f03c0
+        // 0x101c: movz x0, #2             = 0xd2800040
+        // 0x1020: ret                     = 0xd65f03c0
+        let mut csel = Vec::new();
+        for w in [
+            0x1000_00abu32, 0x1000_00c8, 0x9a88_c168, 0xd61f_0100,
+            0x0000_0000,
+            0xd280_0020, 0xd65f_03c0,
+            0xd280_0040, 0xd65f_03c0,
+        ] {
+            csel.extend_from_slice(&w.to_le_bytes());
+        }
+        let code_csel = A64ElfTestCode { bytes: csel, sym_size: Some(36) };
+        let graph_csel = analyze_refined(
+            &code_csel,
+            0x1000,
+            NORETURN_PROOF_LIMITS,
+            InstructionSet::Aarch64,
+            &[],
+            &BTreeMap::new(),
+            None,
+            AnalysisProfile::Current,
+        )?;
+        assert_eq!(graph_csel.status, AnalysisStatus::Complete);
+        assert!(graph_csel.warnings.is_empty(), "{:?}", graph_csel.warnings);
+        let br_insn = graph_csel.blocks.iter().flat_map(|b| &b.instructions).find(|i| i.address == 0x100c).unwrap();
+        assert_eq!(br_insn.successors, vec![0x1014, 0x101c]);
+
+        // ELF symbol size mismatch: 8 bytes decoded vs 256 byte symbol -> Partial with warning
+        let mut trunc = Vec::new();
+        for w in [0xd280_0020u32, 0xd65f_03c0] {
+            trunc.extend_from_slice(&w.to_le_bytes());
+        }
+        let code_trunc = A64ElfTestCode { bytes: trunc, sym_size: Some(256) };
+        let graph_trunc = analyze_refined(
+            &code_trunc,
+            0x1000,
+            NORETURN_PROOF_LIMITS,
+            InstructionSet::Aarch64,
+            &[],
+            &BTreeMap::new(),
+            None,
+            AnalysisProfile::Current,
+        )?;
+        assert_eq!(graph_trunc.status, AnalysisStatus::Partial);
+        assert!(graph_trunc.warnings.iter().any(|w| w.contains("less than 25% of ELF symbol size")));
+
+        Ok(())
     }
 }

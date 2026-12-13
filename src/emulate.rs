@@ -63,6 +63,8 @@ pub const DEFAULT_HEAP: u64 = 16 << 20;
 pub const MAX_HEAP: u64 = 256 << 20;
 pub const DEFAULT_STACK: u64 = 1 << 20;
 pub const MAX_STACK: u64 = 16 << 20;
+pub const SMART_VTABLE_BASE: u64 = 0x7ffe_9000_0000;
+pub const SMART_VTABLE_END: u64 = 0x7ffe_9001_0000;
 pub const MAX_TRACE: usize = 256;
 pub const MAX_ARGS: usize = 16;
 pub const MAX_BUFFER: usize = 1 << 20;
@@ -1562,6 +1564,59 @@ impl<'e, 'a> Run<'e, 'a> {
             }
         };
         let import = self.is_import(target) || stub_import;
+        if target >= SMART_VTABLE_BASE && target < SMART_VTABLE_END && target.is_multiple_of(8) {
+            let slot = ((target - SMART_VTABLE_BASE) / 8) as usize;
+            let arguments = self.call_arguments(CALL_ARGUMENTS);
+            let mut kind = "smart_vtable";
+            let mut note_str = format!("smart vtable/JNI slot {slot}");
+            let ret_val = if slot == 6
+                && arguments
+                    .get(2)
+                    .copied()
+                    .is_some_and(|v| (v & 0xffff_fff0) == 0x0001_0000)
+                && self
+                    .memory
+                    .write(arguments[1], &BUFFER_BASE.to_le_bytes())
+                    .is_ok()
+            {
+                kind = "smart_jni_get_env";
+                note_str = "JavaVM::GetEnv -> populated JNIEnv* arena".to_owned();
+                0u64
+            } else if slot == 215 {
+                kind = "smart_jni_register_natives";
+                note_str = format!(
+                    "RegisterNatives(methods=0x{:x}, count={})",
+                    arguments[2], arguments[3]
+                );
+                0u64
+            } else if slot == 4 {
+                0x0001_0006u64
+            } else if matches!(slot, 169 | 183..=190 | 222) {
+                BUFFER_BASE + 0x2000
+            } else if matches!(slot, 163 | 168 | 171) {
+                16u64
+            } else if matches!(
+                slot,
+                6 | 21 | 22 | 24 | 31 | 33 | 94 | 113 | 144 | 167 | 172..=182
+            ) {
+                BUFFER_BASE + BUFFER_SPACING
+            } else {
+                0u64
+            };
+            self.record(CallRow {
+                site,
+                target,
+                name: Some(note_str.clone()),
+                depth,
+                kind,
+                tail,
+                arguments,
+                result: Some(ret_val),
+                note: Some(note_str),
+            });
+            let back = self.stub_return(ret_val)?;
+            return Ok((back, tail.then_some(Arrival::Return)));
+        }
         let code = !import && self.env.image.is_executable_address(target);
         let beyond = if tail {
             self.request.limits.max_depth == 0
@@ -2292,4 +2347,85 @@ fn text_of(bytes: &[u8]) -> Option<String> {
         return Some(String::from_utf16_lossy(&units));
     }
     None
+}
+
+/// Build an emulation `Request` backed by synthetic `JNIEnv*` / `JavaVM*` / C++ vtable /
+/// ObjC `isa` / writable struct pointer arenas so probing native functions does not trigger
+/// false null-pointer or bad-vtable faults.
+pub fn build_smart_probe_request(
+    image: &Image,
+    entry_va: u64,
+    fn_name: &str,
+    max_instructions: u64,
+    max_depth: u32,
+) -> Request {
+    let mut arena0 = vec![0u8; 16 * 1024];
+    // +0x0000: vtable / JNINativeInterface / JNIInvokeInterface base at BUFFER_BASE + 0x100
+    let vtable_ptr = BUFFER_BASE + 0x100;
+    arena0[0..8].copy_from_slice(&vtable_ptr.to_le_bytes());
+    let data_ptr = BUFFER_BASE + 0x2000;
+    for off in (8..0x100).step_by(8) {
+        arena0[off..off + 8].copy_from_slice(&data_ptr.to_le_bytes());
+    }
+    for slot in 0..768usize {
+        let target = SMART_VTABLE_BASE + (slot as u64) * 8;
+        let p = 0x100 + slot * 8;
+        arena0[p..p + 8].copy_from_slice(&target.to_le_bytes());
+    }
+    let sample = b"cuts_smart_probe\0";
+    arena0[0x2000..0x2000 + sample.len()].copy_from_slice(sample);
+    let scratch_ptr = BUFFER_BASE + 0x2400;
+    for off in (0x2020..0x2400).step_by(8) {
+        arena0[off..off + 8].copy_from_slice(&scratch_ptr.to_le_bytes());
+    }
+
+    let mut arena1 = vec![0u8; 4096];
+    arena1[0..8].copy_from_slice(&vtable_ptr.to_le_bytes());
+    for off in (8..0x100).step_by(8) {
+        arena1[off..off + 8].copy_from_slice(&data_ptr.to_le_bytes());
+    }
+    let arg1_txt = b"cuts_arg1_str\0";
+    arena1[0x100..0x100 + arg1_txt.len()].copy_from_slice(arg1_txt);
+
+    let mut arena2 = vec![0u8; 1024];
+    let arg2_txt = b"cuts_arg2_buf\0";
+    arena2[0..arg2_txt.len()].copy_from_slice(arg2_txt);
+    for off in (0x20..0x100).step_by(8) {
+        arena2[off..off + 8].copy_from_slice(&data_ptr.to_le_bytes());
+    }
+
+    let mut registers = Vec::new();
+    if image.info.format == "macho" && image.info.architecture == "aarch64" {
+        registers.push(("x20".to_owned(), BUFFER_BASE + BUFFER_SPACING));
+    }
+    let _ = fn_name;
+
+    Request {
+        entry: entry_va,
+        args: vec![
+            ArgSpec::Buffer {
+                bytes: arena0,
+                kind: "bytes",
+            },
+            ArgSpec::Buffer {
+                bytes: arena1,
+                kind: "bytes",
+            },
+            ArgSpec::Buffer {
+                bytes: arena2,
+                kind: "bytes",
+            },
+            ArgSpec::Int(16),
+        ],
+        registers,
+        builtin_stubs: true,
+        unknown_calls: Some(UnknownCalls::Return(0)),
+        limits: Limits {
+            max_instructions,
+            max_depth,
+            max_written: 2 * 1024 * 1024,
+            ..Limits::default()
+        },
+        ..Request::default()
+    }
 }

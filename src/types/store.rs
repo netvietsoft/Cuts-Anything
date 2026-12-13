@@ -860,6 +860,7 @@ pub fn stack_pointer(abi: &Abi) -> &'static str {
     match abi.name {
         "sysv-x86_64" | "win64" => "rsp",
         "win32-x86" | "sysv-i386" => "esp",
+        "aapcs32" => "arm_r13",
         _ => "sp",
     }
 }
@@ -872,7 +873,7 @@ pub fn argument_registers(abi: &Abi) -> &'static [&'static str] {
         "aapcs64" | "apple-arm64" | "win64-arm64" => {
             &["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7"]
         }
-        "aapcs32" => &["r0", "r1", "r2", "r3"],
+        "aapcs32" => &["arm_r0", "arm_r1", "arm_r2", "arm_r3"],
         _ => &[],
     }
 }
