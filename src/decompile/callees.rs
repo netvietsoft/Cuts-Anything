@@ -1543,6 +1543,18 @@ impl CalleeSource for CalleeNames {
             })
     }
 
+    fn raw_name(&self, address: u64) -> Option<String> {
+        self.functions
+            .get(&address)
+            .filter(|entry| !entry.source.inferred())
+            .map(|entry| entry.raw.to_string())
+            .or_else(|| {
+                (!self.functions.contains_key(&address))
+                    .then(|| self.dyld_target(address))
+                    .flatten()
+            })
+    }
+
     fn inferred_name(&self, address: u64) -> Option<String> {
         self.functions
             .get(&address)
@@ -1552,6 +1564,10 @@ impl CalleeSource for CalleeNames {
 
     fn slot_name(&self, slot: u64) -> Option<String> {
         self.slots.get(&slot).map(|entry| entry.name.to_string())
+    }
+
+    fn raw_slot_name(&self, slot: u64) -> Option<String> {
+        self.slots.get(&slot).map(|entry| entry.raw.to_string())
     }
 
     fn darwin_stack_check_slot(&self, slot: u64) -> bool {

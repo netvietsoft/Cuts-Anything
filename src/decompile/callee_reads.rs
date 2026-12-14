@@ -32,7 +32,7 @@ use crate::analysis::{AnalysisStatus, Limits};
 use crate::image::{Image, OwnedSnapshot};
 use crate::ir::{
     AARCH64_PE_GAPS_IR_SCHEMA_VERSION, BinaryOp, CallConvention, ControlTarget, Effect, FunctionIr,
-    LiftStatus, lift_function_for_schema,
+    IR_SCHEMA_VERSION, LiftStatus, lift_function_for_schema,
 };
 use crate::ssa::Variable;
 
@@ -577,6 +577,9 @@ impl StoredReads {
     }
 
     fn known_callee_float_info(&self, entry: u64) -> Option<(Option<u8>, bool)> {
+        if self.is_void_elf_lifecycle(entry) {
+            return Some((Some(0), true));
+        }
         if let Some(sig) = self.jni_registered_method(entry) {
             return Some((sig.float_param_count(), sig.returns_non_float()));
         }
@@ -1013,12 +1016,21 @@ impl StoredReads {
                 return false;
             }
             if !summary.integer_return_on_every_return {
+                if summary.is_nop_ret_stub
+                    && !summary.touches_float
+                    && !summary.writes_float_return
+                    && summary.forwarded_return_callees.is_empty()
+                    && !summary.returns_may_be_float
+                {
+                    return true;
+                }
                 let Some(index) = callers else {
                     return false;
                 };
                 let unread_ok = index
                     .unread_result(entry)
-                    .is_some_and(|u| !u.float_handed_on);
+                    .is_some_and(|u| !u.float_handed_on)
+                    || index.aarch64_callers_ignore_float(entry);
                 if summary.touches_float || !unread_ok {
                     return false;
                 }
@@ -1465,6 +1477,7 @@ struct CalleeFloatSummary {
     integer_return_on_every_return: bool,
     returns_may_be_float: bool,
     forwarded_return_callees: Vec<u64>,
+    is_nop_ret_stub: bool,
 }
 
 fn summarize_callee_float(
@@ -1480,11 +1493,317 @@ fn summarize_callee_float(
         None,
     )
     .ok()?;
-    if graph.status != AnalysisStatus::Complete || graph.blocks.is_empty() {
+    if !matches!(graph.status, AnalysisStatus::Complete | AnalysisStatus::Partial)
+        || graph.blocks.is_empty()
+    {
         return None;
     }
-    let ir: FunctionIr = lift_function_for_schema(&graph, AARCH64_PE_GAPS_IR_SCHEMA_VERSION);
+    let ir: FunctionIr = lift_function_for_schema(&graph, IR_SCHEMA_VERSION);
     summarize_callee_float_from_ir(&ir, convention)
+}
+
+fn float_reg_bit(root: &str, float_roots: &[&str]) -> u8 {
+    float_roots
+        .iter()
+        .position(|&name| name == root)
+        .map_or(0, |idx| 1u8 << idx)
+}
+
+fn is_128bit_copy_or_zero_write(effect: &Effect, float_roots: &[&str]) -> Option<u8> {
+    let Effect::Write {
+        destination: crate::ir::Location::Register { slice },
+        value,
+        ..
+    } = effect
+    else {
+        return None;
+    };
+    if slice.low_bit != 0 || slice.bits != 128 {
+        return None;
+    }
+    let bit = float_reg_bit(&slice.root, float_roots);
+    if bit == 0 {
+        return None;
+    }
+    let is_copy_or_zero = match value {
+        crate::ir::Value::Constant {
+            value: 0,
+            bits: 128,
+        } => true,
+        crate::ir::Value::Read { location } => matches!(
+            location.as_ref(),
+            crate::ir::Location::Memory { bits: 128, .. }
+        ),
+        _ => false,
+    };
+    is_copy_or_zero.then_some(bit)
+}
+
+fn is_128bit_mem_store_mask(effect: &Effect, float_roots: &[&str]) -> Option<u8> {
+    let full_fp_read_bit = |v: &crate::ir::Value| -> Option<u8> {
+        match v {
+            crate::ir::Value::Constant {
+                value: 0,
+                bits: 128,
+            } => Some(0),
+            crate::ir::Value::Read { location } => {
+                let crate::ir::Location::Register { slice } = location.as_ref() else {
+                    return None;
+                };
+                if slice.low_bit != 0 || slice.bits != 128 {
+                    return None;
+                }
+                Some(float_reg_bit(&slice.root, float_roots))
+            }
+            _ => None,
+        }
+    };
+    let (reads, _) = super::ssa_build::effect_access_vars(effect, true)?;
+    let total_fp_reads = reads.iter().fold(0u8, |acc, var| {
+        if let Variable::Register { root } = var {
+            acc | float_reg_bit(root, float_roots)
+        } else {
+            acc
+        }
+    });
+    let value_mask = match effect {
+        Effect::Write {
+            destination: crate::ir::Location::Memory { bits: 128, .. },
+            value,
+            ..
+        } => full_fp_read_bit(value)?,
+        Effect::StorePair {
+            element_bits: 128,
+            first,
+            second,
+            ..
+        } => full_fp_read_bit(first)? | full_fp_read_bit(second)?,
+        _ => return None,
+    };
+    (value_mask == total_fp_reads).then_some(value_mask)
+}
+
+struct FloatBlockState<'a> {
+    live: u8,
+    int_ret: bool,
+    ret_unknown: bool,
+    ret_calls: &'a mut Vec<u64>,
+    copy_held: u8,
+    unconsumed_v0: bool,
+    last_saw_call: bool,
+}
+
+#[derive(Default)]
+struct FloatSummaryAcc {
+    direct_float_reads: u8,
+    forwarded_float: Vec<(u64, u8)>,
+    may_forward_to_unknown: u8,
+    writes_float_return: bool,
+    touches_float: bool,
+    integer_return_on_every_return: bool,
+    returns_may_be_float: bool,
+    forwarded_return_callees: Vec<u64>,
+}
+
+struct FloatBlockCtx<'a> {
+    convention: CallConvention,
+    float_roots: &'a [&'a str],
+    float_ret_root: &'a str,
+    int_ret_root: &'a str,
+    index_by_start: &'a HashMap<u64, usize>,
+}
+
+fn step_callee_float_block(
+    block: &crate::ir::IrBlock,
+    ctx: &FloatBlockCtx<'_>,
+    state: &mut FloatBlockState<'_>,
+    mut acc: Option<&mut FloatSummaryAcc>,
+) -> Option<()> {
+    let is_ret_insn = |effects: &[Effect]| {
+        effects
+            .iter()
+            .any(|e| matches!(e, Effect::Return { .. } | Effect::RegisterReturn { .. }))
+    };
+    let is_trap_insn = |effects: &[Effect]| {
+        effects
+            .iter()
+            .any(|e| matches!(e, Effect::Aarch64Trap { .. }))
+    };
+    let last_idx = block.instructions.len().checked_sub(1)?;
+    state.last_saw_call = false;
+    for (ii, insn) in block.instructions.iter().enumerate() {
+        if insn.effects.iter().any(|e| matches!(e, Effect::Opaque { .. })) {
+            return None;
+        }
+        let ext_tail_jump = ii == last_idx
+            && block.successors.is_empty()
+            && !is_ret_insn(&insn.effects)
+            && !is_trap_insn(&insn.effects);
+        let mut saw_call: Option<(Option<CallConvention>, &ControlTarget)> = None;
+        for effect in &insn.effects {
+            match effect {
+                Effect::Call { target } => {
+                    saw_call = Some((None, target));
+                }
+                Effect::AbiCall {
+                    convention, target, ..
+                } => {
+                    saw_call = Some((Some(*convention), target));
+                }
+                Effect::Branch {
+                    target: target @ ControlTarget::Direct { address },
+                    condition: None,
+                } if ext_tail_jump && !ctx.index_by_start.contains_key(address) => {
+                    saw_call = Some((Some(ctx.convention), target));
+                }
+                Effect::BoundedOpaque { registers, .. } => {
+                    for r in registers {
+                        let b = float_reg_bit(r, ctx.float_roots);
+                        if b != 0 {
+                            if let Some(a) = acc.as_deref_mut() {
+                                a.touches_float = true;
+                                a.direct_float_reads |= b & state.live;
+                            }
+                            state.live &= !b;
+                            state.copy_held &= !b;
+                        }
+                        if r == ctx.float_ret_root {
+                            if let Some(a) = acc.as_deref_mut() {
+                                a.writes_float_return = true;
+                            }
+                            state.ret_unknown = true;
+                            state.ret_calls.clear();
+                            state.unconsumed_v0 = false;
+                        }
+                        if r == ctx.int_ret_root {
+                            state.int_ret = true;
+                        }
+                    }
+                }
+                _ => {
+                    let (reads, writes) = super::ssa_build::effect_access_vars(effect, true)?;
+                    let mut effect_reads = 0u8;
+                    for v in &reads {
+                        if let Variable::Register { root } = v {
+                            effect_reads |= float_reg_bit(root, ctx.float_roots);
+                        }
+                    }
+                    if let Some(copy_bit) = is_128bit_copy_or_zero_write(effect, ctx.float_roots)
+                        && effect_reads == 0
+                    {
+                        state.live &= !copy_bit;
+                        state.copy_held |= copy_bit;
+                        if copy_bit & 1 != 0 {
+                            state.unconsumed_v0 = true;
+                            state.ret_unknown = false;
+                            state.ret_calls.clear();
+                        }
+                        continue;
+                    }
+                    if let Some(store_mask) = is_128bit_mem_store_mask(effect, ctx.float_roots)
+                        && (state.live & store_mask) == 0
+                        && (state.copy_held & store_mask) == store_mask
+                    {
+                        if store_mask & 1 != 0 {
+                            state.unconsumed_v0 = false;
+                        }
+                        continue;
+                    }
+                    if let Some(a) = acc.as_deref_mut() {
+                        if effect_reads != 0 {
+                            a.touches_float = true;
+                        }
+                        a.direct_float_reads |= effect_reads & state.live;
+                    }
+                    let full_fp_write = match effect {
+                        Effect::Write {
+                            destination: crate::ir::Location::Register { slice },
+                            ..
+                        } => {
+                            slice.low_bit == 0
+                                && slice.bits == 128
+                                && float_reg_bit(&slice.root, ctx.float_roots) != 0
+                        }
+                        Effect::Aarch64Float {
+                            op,
+                            destination: Some(slice),
+                            ..
+                        } => !op.is_comparison() && slice.low_bit == 0 && slice.bits == 128,
+                        Effect::Aarch64FloatFixed {
+                            destination: Some(slice),
+                            ..
+                        } => slice.low_bit == 0 && slice.bits == 128,
+                        Effect::Aarch64VectorFloat { destination, .. } => {
+                            destination.low_bit == 0 && destination.bits == 128
+                        }
+                        Effect::X86Float { op, register, .. } => {
+                            !op.to_integer()
+                                && !op.is_comparison()
+                                && float_reg_bit(&register.root, ctx.float_roots) != 0
+                        }
+                        _ => false,
+                    };
+                    for v in &writes {
+                        if let Variable::Register { root } = v {
+                            let b = float_reg_bit(root, ctx.float_roots);
+                            if b != 0 {
+                                state.copy_held &= !b;
+                                if full_fp_write {
+                                    state.live &= !b;
+                                }
+                                if let Some(a) = acc.as_deref_mut() {
+                                    a.touches_float = true;
+                                }
+                                if root == ctx.float_ret_root {
+                                    if let Some(a) = acc.as_deref_mut() {
+                                        a.writes_float_return = true;
+                                    }
+                                    state.ret_unknown = true;
+                                    state.ret_calls.clear();
+                                    state.unconsumed_v0 = false;
+                                }
+                            } else if root == ctx.int_ret_root {
+                                state.int_ret = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some((call_conv, target)) = saw_call {
+            if insn.status == LiftStatus::Opaque {
+                return None;
+            }
+            if ii == last_idx {
+                state.last_saw_call = true;
+            }
+            state.ret_calls.clear();
+            state.ret_unknown = false;
+            state.copy_held = 0;
+            state.unconsumed_v0 = false;
+            if let (Some(c), ControlTarget::Direct { address }) = (call_conv, target)
+                && c == ctx.convention
+            {
+                if let Some(a) = acc.as_deref_mut()
+                    && state.live != 0
+                {
+                    match a.forwarded_float.iter_mut().find(|(addr, _)| *addr == *address) {
+                        Some((_, m)) => *m |= state.live,
+                        None => a.forwarded_float.push((*address, state.live)),
+                    }
+                }
+                state.ret_calls.push(*address);
+            } else {
+                if let Some(a) = acc.as_deref_mut() {
+                    a.may_forward_to_unknown |= state.live;
+                }
+                state.ret_unknown = true;
+            }
+            state.live = 0;
+            state.int_ret = false;
+        }
+    }
+    Some(())
 }
 
 fn summarize_callee_float_from_ir(
@@ -1495,12 +1814,6 @@ fn summarize_callee_float_from_ir(
     let float_roots = super::ssa_build::float_argument_roots(convention, true);
     let float_ret_root = float_roots[0];
     let int_ret_root = if aarch64 { "x0" } else { "rax" };
-    let float_bit = |root: &str| -> u8 {
-        float_roots
-            .iter()
-            .position(|&name| name == root)
-            .map_or(0, |idx| 1u8 << idx)
-    };
     let is_ret_insn = |effects: &[Effect]| {
         effects
             .iter()
@@ -1518,24 +1831,25 @@ fn summarize_callee_float_from_ir(
         .map(|(i, b)| (b.start, i))
         .collect();
 
-    // Pre-pass: check IR completeness and classify calls/exits.
-    let mut direct_float_reads = 0u8;
-    let mut writes_float_return = false;
-    let mut touches_float = false;
-
-    // Track per-block live entry float bits (0xff at block 0).
     let n = ir.blocks.len();
     let mut live_in = vec![0u8; n];
     live_in[0] = 0xff;
     let mut reached = vec![false; n];
     reached[0] = true;
-    // Track per-block whether int_ret_root was written on ALL reaching paths,
-    // and whether a call's float result (`Some(target)` / `None` = unknown) reaches exit.
     let mut int_ret_in = vec![true; n];
     int_ret_in[0] = false;
-    // Float return origin at block entry: `ret_unknown` or specific `ret_calls`.
     let mut ret_unknown_in = vec![false; n];
     let mut ret_calls_in: Vec<Vec<u64>> = vec![Vec::new(); n];
+    let mut copy_held_in = vec![0u8; n];
+    let mut unconsumed_v0_in = vec![false; n];
+
+    let ctx = FloatBlockCtx {
+        convention,
+        float_roots,
+        float_ret_root,
+        int_ret_root,
+        index_by_start: &index_by_start,
+    };
 
     for pass in 0..64 {
         let mut changed = false;
@@ -1543,162 +1857,56 @@ fn summarize_callee_float_from_ir(
             if !reached[bi] {
                 continue;
             }
-            let mut live = live_in[bi];
-            let mut int_ret = int_ret_in[bi];
-            let mut ret_unknown = ret_unknown_in[bi];
             let mut ret_calls = ret_calls_in[bi].clone();
-            for insn in &block.instructions {
-                if insn.effects.iter().any(|e| matches!(e, Effect::Opaque { .. })) {
-                    return None;
-                }
-                let mut saw_call: Option<(Option<CallConvention>, &ControlTarget)> = None;
-                for effect in &insn.effects {
-                    match effect {
-                        Effect::Call { target } => {
-                            saw_call = Some((None, target));
-                        }
-                        Effect::AbiCall {
-                            convention, target, ..
-                        } => {
-                            saw_call = Some((Some(*convention), target));
-                        }
-                        Effect::BoundedOpaque { registers, .. } => {
-                            for r in registers {
-                                let b = float_bit(r);
-                                if b != 0 {
-                                    touches_float = true;
-                                    live &= !b;
-                                }
-                                if r == float_ret_root {
-                                    writes_float_return = true;
-                                    ret_unknown = true;
-                                    ret_calls.clear();
-                                }
-                                if r == int_ret_root {
-                                    int_ret = true;
-                                }
-                            }
-                        }
-                        _ => {
-                            let (reads, writes) =
-                                super::ssa_build::effect_access_vars(effect, true)?;
-                            for v in &reads {
-                                if let Variable::Register { root } = v
-                                    && float_bit(root) != 0
-                                {
-                                    touches_float = true;
-                                }
-                            }
-                            // Only clear bits if written as a full scalar/vector overwrite.
-                            let full_fp_write = match effect {
-                                Effect::Write {
-                                    destination: crate::ir::Location::Register { slice },
-                                    ..
-                                } => slice.low_bit == 0 && slice.bits == 128 && float_bit(&slice.root) != 0,
-                                Effect::Aarch64Float {
-                                    op,
-                                    destination: Some(slice),
-                                    ..
-                                } => !op.is_comparison() && slice.low_bit == 0 && slice.bits == 128,
-                                Effect::Aarch64FloatFixed {
-                                    destination: Some(slice),
-                                    ..
-                                } => slice.low_bit == 0 && slice.bits == 128,
-                                Effect::Aarch64VectorFloat { destination, .. } => {
-                                    destination.low_bit == 0 && destination.bits == 128
-                                }
-                                Effect::X86Float { op, register, .. } => {
-                                    !op.to_integer() && !op.is_comparison() && float_bit(&register.root) != 0
-                                }
-                                _ => false,
-                            };
-                            for v in &writes {
-                                if let Variable::Register { root } = v {
-                                    let b = float_bit(root);
-                                    if b != 0 {
-                                        touches_float = true;
-                                        if full_fp_write {
-                                            live &= !b;
-                                        }
-                                        if root == float_ret_root {
-                                            writes_float_return = true;
-                                            ret_unknown = true;
-                                            ret_calls.clear();
-                                        }
-                                    } else if root == int_ret_root {
-                                        int_ret = true;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if let Some((call_conv, target)) = saw_call {
-                    if insn.status == LiftStatus::Opaque {
-                        return None;
-                    }
-                    ret_calls.clear();
-                    ret_unknown = false;
-                    if let (Some(c), ControlTarget::Direct { address }) = (call_conv, target)
-                        && c == convention
-                    {
-                        ret_calls.push(*address);
-                    } else {
-                        ret_unknown = true;
-                    }
-                    // C convention calls clobber volatile float registers and do not establish int_ret.
-                    live = 0;
-                    int_ret = false;
-                } else if insn.status != LiftStatus::Exact {
-                    return None;
-                }
-            }
+            let mut state = FloatBlockState {
+                live: live_in[bi],
+                int_ret: int_ret_in[bi],
+                ret_unknown: ret_unknown_in[bi],
+                ret_calls: &mut ret_calls,
+                copy_held: copy_held_in[bi],
+                unconsumed_v0: unconsumed_v0_in[bi],
+                last_saw_call: false,
+            };
+            step_callee_float_block(block, &ctx, &mut state, None)?;
             let last = block.instructions.last()?;
-            if !is_ret_insn(&last.effects) && !is_trap_insn(&last.effects) {
-                if block.successors.is_empty() {
-                    let is_tail_direct = last.effects.iter().any(|e| {
-                        matches!(
-                            e,
-                            Effect::Call {
-                                target: ControlTarget::Direct { .. },
-                                ..
-                            } | Effect::AbiCall {
-                                target: ControlTarget::Direct { .. },
-                                ..
-                            }
-                        )
-                    });
-                    if !is_tail_direct {
-                        return None;
-                    }
-                } else {
-                    for &succ in &block.successors {
-                        let &next = index_by_start.get(&succ)?;
-                        if !reached[next] {
-                            reached[next] = true;
-                            live_in[next] = live;
-                            int_ret_in[next] = int_ret;
-                            ret_unknown_in[next] = ret_unknown;
-                            ret_calls_in[next] = ret_calls.clone();
+            if !is_ret_insn(&last.effects)
+                && !is_trap_insn(&last.effects)
+                && !block.successors.is_empty()
+            {
+                for &succ in &block.successors {
+                    let &next = index_by_start.get(&succ)?;
+                    if !reached[next] {
+                        reached[next] = true;
+                        live_in[next] = state.live;
+                        int_ret_in[next] = state.int_ret;
+                        ret_unknown_in[next] = state.ret_unknown;
+                        ret_calls_in[next] = state.ret_calls.clone();
+                        copy_held_in[next] = state.copy_held;
+                        unconsumed_v0_in[next] = state.unconsumed_v0;
+                        changed = true;
+                    } else {
+                        let new_live = live_in[next] | state.live;
+                        let new_int = int_ret_in[next] && state.int_ret;
+                        let new_unk = ret_unknown_in[next] || state.ret_unknown;
+                        let new_copy = copy_held_in[next] & state.copy_held;
+                        let new_uncons = unconsumed_v0_in[next] || state.unconsumed_v0;
+                        if new_live != live_in[next]
+                            || new_int != int_ret_in[next]
+                            || new_unk != ret_unknown_in[next]
+                            || new_copy != copy_held_in[next]
+                            || new_uncons != unconsumed_v0_in[next]
+                        {
+                            live_in[next] = new_live;
+                            int_ret_in[next] = new_int;
+                            ret_unknown_in[next] = new_unk;
+                            copy_held_in[next] = new_copy;
+                            unconsumed_v0_in[next] = new_uncons;
                             changed = true;
-                        } else {
-                            let new_live = live_in[next] | live;
-                            let new_int = int_ret_in[next] && int_ret;
-                            let new_unk = ret_unknown_in[next] || ret_unknown;
-                            if new_live != live_in[next]
-                                || new_int != int_ret_in[next]
-                                || new_unk != ret_unknown_in[next]
-                            {
-                                live_in[next] = new_live;
-                                int_ret_in[next] = new_int;
-                                ret_unknown_in[next] = new_unk;
+                        }
+                        for c in state.ret_calls.iter() {
+                            if !ret_calls_in[next].contains(c) {
+                                ret_calls_in[next].push(*c);
                                 changed = true;
-                            }
-                            for c in &ret_calls {
-                                if !ret_calls_in[next].contains(c) {
-                                    ret_calls_in[next].push(*c);
-                                    changed = true;
-                                }
                             }
                         }
                     }
@@ -1713,148 +1921,84 @@ fn summarize_callee_float_from_ir(
         }
     }
 
-    // Extract converged summary cleanly from final converged state (`live_in`, `int_ret_in`, `ret_unknown_in`, `ret_calls_in`).
-    let mut may_forward_to_unknown = 0u8;
-    let mut forwarded_float: Vec<(u64, u8)> = Vec::new();
-    let mut integer_return_on_every_return = true;
-    let mut returns_may_be_float = false;
-    let mut forwarded_return_callees: Vec<u64> = Vec::new();
+    let mut acc = FloatSummaryAcc {
+        integer_return_on_every_return: true,
+        ..FloatSummaryAcc::default()
+    };
     for (bi, block) in ir.blocks.iter().enumerate() {
         if !reached[bi] {
             continue;
         }
-        let mut live = live_in[bi];
-        let mut int_ret = int_ret_in[bi];
-        let mut ret_unknown = ret_unknown_in[bi];
         let mut ret_calls = ret_calls_in[bi].clone();
-        for insn in &block.instructions {
-            let mut saw_call: Option<(Option<CallConvention>, &ControlTarget)> = None;
-            for effect in &insn.effects {
-                match effect {
-                    Effect::Call { target } => {
-                        saw_call = Some((None, target));
-                    }
-                    Effect::AbiCall {
-                        convention, target, ..
-                    } => {
-                        saw_call = Some((Some(*convention), target));
-                    }
-                    Effect::BoundedOpaque { registers, .. } => {
-                        for r in registers {
-                            let b = float_bit(r);
-                            if b != 0 {
-                                direct_float_reads |= b & live;
-                                live &= !b;
-                            }
-                            if r == float_ret_root {
-                                ret_unknown = true;
-                            }
-                            if r == int_ret_root {
-                                int_ret = true;
-                            }
-                        }
-                    }
-                    _ => {
-                        let (reads, writes) =
-                            super::ssa_build::effect_access_vars(effect, true)?;
-                        let mut effect_reads = 0u8;
-                        for v in &reads {
-                            if let Variable::Register { root } = v {
-                                effect_reads |= float_bit(root);
-                            }
-                        }
-                        direct_float_reads |= effect_reads & live;
-                        let full_fp_write = match effect {
-                            Effect::Write {
-                                destination: crate::ir::Location::Register { slice },
-                                ..
-                            } => slice.low_bit == 0 && slice.bits == 128 && float_bit(&slice.root) != 0,
-                            Effect::Aarch64Float {
-                                op,
-                                destination: Some(slice),
-                                ..
-                            } => !op.is_comparison() && slice.low_bit == 0 && slice.bits == 128,
-                            Effect::Aarch64FloatFixed {
-                                destination: Some(slice),
-                                ..
-                            } => slice.low_bit == 0 && slice.bits == 128,
-                            Effect::Aarch64VectorFloat { destination, .. } => {
-                                destination.low_bit == 0 && destination.bits == 128
-                            }
-                            Effect::X86Float { op, register, .. } => {
-                                !op.to_integer() && !op.is_comparison() && float_bit(&register.root) != 0
-                            }
-                            _ => false,
-                        };
-                        for v in &writes {
-                            if let Variable::Register { root } = v {
-                                let b = float_bit(root);
-                                if b != 0 {
-                                    if full_fp_write {
-                                        live &= !b;
-                                    }
-                                    if root == float_ret_root {
-                                        ret_unknown = true;
-                                        ret_calls.clear();
-                                    }
-                                } else if root == int_ret_root {
-                                    int_ret = true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if let Some((call_conv, target)) = saw_call {
-                ret_calls.clear();
-                ret_unknown = false;
-                if let (Some(c), ControlTarget::Direct { address }) = (call_conv, target)
-                    && c == convention
-                {
-                    if live != 0 {
-                        match forwarded_float.iter_mut().find(|(a, _)| *a == *address) {
-                            Some((_, m)) => *m |= live,
-                            None => forwarded_float.push((*address, live)),
-                        }
-                    }
-                    ret_calls.push(*address);
-                } else {
-                    may_forward_to_unknown |= live;
-                    ret_unknown = true;
-                }
-                live = 0;
-                int_ret = false;
-            }
-        }
+        let mut state = FloatBlockState {
+            live: live_in[bi],
+            int_ret: int_ret_in[bi],
+            ret_unknown: ret_unknown_in[bi],
+            ret_calls: &mut ret_calls,
+            copy_held: copy_held_in[bi],
+            unconsumed_v0: unconsumed_v0_in[bi],
+            last_saw_call: false,
+        };
+        step_callee_float_block(block, &ctx, &mut state, Some(&mut acc))?;
         let last = block.instructions.last()?;
         let is_ret = is_ret_insn(&last.effects);
-        let is_tail_direct = block.successors.is_empty()
-            && !is_trap_insn(&last.effects)
-            && !is_ret;
+        let is_trap = is_trap_insn(&last.effects);
+        let is_tail_direct = block.successors.is_empty() && state.last_saw_call;
+        let is_unresolved_exit =
+            block.successors.is_empty() && !is_ret && !is_trap && !is_tail_direct;
         if is_ret || is_tail_direct {
-            if !int_ret {
-                integer_return_on_every_return = false;
-                if ret_unknown {
-                    returns_may_be_float = true;
+            if state.unconsumed_v0 {
+                acc.writes_float_return = true;
+                acc.touches_float = true;
+            }
+            if !state.int_ret {
+                acc.integer_return_on_every_return = false;
+                if state.ret_unknown {
+                    acc.returns_may_be_float = true;
                 }
-                for c in &ret_calls {
-                    if !forwarded_return_callees.contains(c) {
-                        forwarded_return_callees.push(*c);
+                for c in state.ret_calls.iter() {
+                    if !acc.forwarded_return_callees.contains(c) {
+                        acc.forwarded_return_callees.push(*c);
                     }
                 }
+            }
+        } else if is_unresolved_exit {
+            acc.may_forward_to_unknown |= state.live;
+            acc.integer_return_on_every_return = false;
+            acc.returns_may_be_float = true;
+            if state.unconsumed_v0 {
+                acc.writes_float_return = true;
+                acc.touches_float = true;
             }
         }
     }
 
+    let is_nop_ret_stub = ir.blocks.len() == 1
+        && ir.blocks[0].successors.is_empty()
+        && (1..=4).contains(&ir.blocks[0].instructions.len())
+        && ir.blocks[0].instructions[..ir.blocks[0].instructions.len() - 1]
+            .iter()
+            .all(|insn| {
+                matches!(
+                    insn.effects.as_slice(),
+                    [Effect::Nop | Effect::Aarch64Bti { .. }]
+                )
+            })
+        && ir.blocks[0]
+            .instructions
+            .last()
+            .is_some_and(|insn| is_ret_insn(&insn.effects));
+
     Some(CalleeFloatSummary {
-        direct_float_reads,
-        forwarded_float,
-        may_forward_to_unknown,
-        writes_float_return,
-        touches_float,
-        integer_return_on_every_return,
-        returns_may_be_float,
-        forwarded_return_callees,
+        direct_float_reads: acc.direct_float_reads,
+        forwarded_float: acc.forwarded_float,
+        may_forward_to_unknown: acc.may_forward_to_unknown,
+        writes_float_return: acc.writes_float_return,
+        touches_float: acc.touches_float,
+        integer_return_on_every_return: acc.integer_return_on_every_return,
+        returns_may_be_float: acc.returns_may_be_float,
+        forwarded_return_callees: acc.forwarded_return_callees,
+        is_nop_ret_stub,
     })
 }
 

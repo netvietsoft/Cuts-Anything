@@ -1093,6 +1093,7 @@ pub struct JniFunctionSig {
     pub params: Vec<JniParamSlot>,
     pub returns: JniReturn,
     pub complete_params: bool,
+    pub descriptor: Option<String>,
 }
 
 impl JniFunctionSig {
@@ -1162,6 +1163,7 @@ pub fn inferred_env_sig() -> JniFunctionSig {
         params: vec![JniParamSlot::Typed(Some("env".to_owned()), p_jni_env!())],
         returns: JniReturn::Unknown,
         complete_params: false,
+        descriptor: None,
     }
 }
 
@@ -1176,6 +1178,7 @@ pub fn signature_for_symbol(name: &str) -> Option<JniFunctionSig> {
             ],
             returns: JniReturn::Typed(JINT),
             complete_params: true,
+            descriptor: None,
         });
     }
     if base == "JNI_OnUnload" {
@@ -1187,6 +1190,7 @@ pub fn signature_for_symbol(name: &str) -> Option<JniFunctionSig> {
             ],
             returns: JniReturn::Void,
             complete_params: true,
+            descriptor: None,
         });
     }
     if let Some(rest) = base.strip_prefix("Java_") {
@@ -1194,6 +1198,46 @@ pub fn signature_for_symbol(name: &str) -> Option<JniFunctionSig> {
     }
     if base.starts_with("_Z") && (base.contains("7_JNIEnv") || base.contains("7_JavaVM")) {
         return parse_itanium_jni(base);
+    }
+    None
+}
+
+/// Whether `symbol` is an un-overloaded SWIG JNI setter wrapper
+/// (`Java_<pkg>_<Mod>JNI_<Cls>_1<field>_1set`), which returns `void` and
+/// passes its scalar/object field value as its final argument.
+pub(crate) fn is_swig_jni_void_setter(symbol: &str) -> bool {
+    let base = symbol.split('@').next().unwrap_or(symbol);
+    base.starts_with("Java_")
+        && !base.contains("__")
+        && base.contains("JNI_")
+        && base.ends_with("_1set")
+}
+
+/// Conservative ordered parameter classes for an un-overloaded `Java_*`
+/// JNI export whose body reads both GPR and FPR parameters:
+/// - `observed_gprs == 2 && observed_fprs >= 1`: only `(JNIEnv *, jobject/jclass)`
+///   precede the float parameters -> `[Integer, Integer, Float...]`.
+/// - SWIG `*_1set` setter (`observed_gprs >= 3 && observed_fprs == 1`):
+///   `(JNIEnv *, jclass, jarg1..., float val)` -> `[Integer; gprs] + [Float]`.
+pub(crate) fn unoverloaded_jni_param_classes(
+    symbol: &str,
+    observed_gprs: usize,
+    observed_fprs: usize,
+) -> Option<Vec<ParamClass>> {
+    let base = symbol.split('@').next().unwrap_or(symbol);
+    let rest = base.strip_prefix("Java_")?;
+    if rest.is_empty() || rest.contains("__") || !rest.contains('_') {
+        return None;
+    }
+    if observed_gprs == 2 && observed_fprs >= 1 {
+        let mut out = vec![ParamClass::Integer, ParamClass::Integer];
+        out.extend(std::iter::repeat_n(ParamClass::Float, observed_fprs));
+        return Some(out);
+    }
+    if is_swig_jni_void_setter(base) && observed_gprs >= 3 && observed_fprs == 1 {
+        let mut out = vec![ParamClass::Integer; observed_gprs];
+        out.push(ParamClass::Float);
+        return Some(out);
     }
     None
 }
@@ -1254,6 +1298,7 @@ fn parse_java_export(symbol: &str, rest: &str) -> Option<JniFunctionSig> {
             params,
             returns: JniReturn::Unknown,
             complete_params: false,
+            descriptor: None,
         });
     };
     let prefix = &rest[..split];
@@ -1271,6 +1316,7 @@ fn parse_java_export(symbol: &str, rest: &str) -> Option<JniFunctionSig> {
         params,
         returns: JniReturn::Unknown,
         complete_params: true,
+        descriptor: None,
     })
 }
 
@@ -1307,6 +1353,7 @@ pub fn parse_registered_method(name: &str, descriptor: &str) -> Option<JniFuncti
         params,
         returns,
         complete_params: true,
+        descriptor: Some(descriptor.to_owned()),
     })
 }
 
@@ -1395,6 +1442,24 @@ enum ItaniumSlotKind {
     Void,
 }
 
+struct ItaniumJniEncoding {
+    is_member: bool,
+    receiver_handle: Option<JniHandleKind>,
+    returns: JniReturn,
+}
+
+fn jni_table_method_sig(layout: &'static Layout, method_name: &str) -> Option<&'static FnSig> {
+    layout.fields.iter().find_map(|f| {
+        if f.name != method_name {
+            return None;
+        }
+        match f.ty {
+            K::P(_, To::Fn(sig)) => Some(sig),
+            _ => None,
+        }
+    })
+}
+
 struct ItaniumParser<'a> {
     input: &'a [u8],
     pos: usize,
@@ -1475,10 +1540,11 @@ impl<'a> ItaniumParser<'a> {
         Some(())
     }
 
-    /// Returns `Some(true)` if unambiguously a non-static member function
-    /// (CV/ref qualifiers or ctor/dtor), `Some(false)` if unambiguously a free
-    /// function (`_Z<len>...`), or `None` when ambiguous or unsupported.
-    fn parse_encoding_is_member(&mut self) -> Option<bool> {
+    /// Returns `Some` if unambiguously a non-static member function
+    /// (CV/ref qualifiers, ctor/dtor, or known `_JNIEnv` / `_JavaVM` interface
+    /// method) or a free function (`_Z<len>...`), or `None` when ambiguous or
+    /// unsupported.
+    fn parse_encoding(&mut self) -> Option<ItaniumJniEncoding> {
         if self.input.get(self.pos..self.pos + 2) != Some(b"_Z") {
             return None;
         }
@@ -1494,6 +1560,10 @@ impl<'a> ItaniumParser<'a> {
                 self.pos += 1;
             }
             let mut has_ctor_or_dtor = false;
+            let mut first_comp: Option<&'a [u8]> = None;
+            let mut second_comp: Option<&'a [u8]> = None;
+            let mut comp_count = 0usize;
+            let mut last_templated = false;
             loop {
                 match self.peek()? {
                     b'E' => {
@@ -1502,24 +1572,79 @@ impl<'a> ItaniumParser<'a> {
                     }
                     b'S' => {
                         self.parse_substitution()?;
+                        comp_count += 1;
+                        last_templated = false;
                     }
                     b'C' | b'D' => {
                         has_ctor_or_dtor = true;
+                        comp_count += 1;
+                        last_templated = false;
                         self.pos += 2;
                     }
                     b'I' => {
                         self.skip_template_args()?;
+                        last_templated = true;
                     }
                     b'0'..=b'9' => {
-                        self.skip_source_name()?;
+                        let name = self.skip_source_name()?;
                         self.skip_abi_tags();
                         self.subs.push(ItaniumSlotKind::Int);
+                        if comp_count == 0 {
+                            first_comp = Some(name);
+                        } else if comp_count == 1 {
+                            second_comp = Some(name);
+                        }
+                        comp_count += 1;
+                        last_templated = false;
                     }
                     _ => return None,
                 }
             }
+            let known_table_method = if comp_count == 2 && !last_templated {
+                match (
+                    first_comp,
+                    second_comp.and_then(|s| std::str::from_utf8(s).ok()),
+                ) {
+                    (Some(b"_JNIEnv"), Some(name)) => jni_table_method_sig(&JNI_NATIVE_INTERFACE, name)
+                        .map(|sig| (JniHandleKind::Env, sig)),
+                    (Some(b"_JavaVM"), Some(name)) => jni_table_method_sig(&JNI_INVOKE_INTERFACE, name)
+                        .map(|sig| (JniHandleKind::Vm, sig)),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if let Some((handle, sig)) = known_table_method {
+                let returns = match sig.ret {
+                    None => JniReturn::Void,
+                    Some(k) => JniReturn::Typed(k),
+                };
+                return Some(ItaniumJniEncoding {
+                    is_member: true,
+                    receiver_handle: Some(handle),
+                    returns,
+                });
+            }
             if has_cv_or_ref || has_ctor_or_dtor {
-                Some(true)
+                let receiver_handle = if comp_count == 2 && has_ctor_or_dtor {
+                    match first_comp {
+                        Some(b"_JNIEnv") => Some(JniHandleKind::Env),
+                        Some(b"_JavaVM") => Some(JniHandleKind::Vm),
+                        _ => None,
+                    }
+                } else {
+                    None
+                };
+                let returns = if has_ctor_or_dtor {
+                    JniReturn::Void
+                } else {
+                    JniReturn::Unknown
+                };
+                Some(ItaniumJniEncoding {
+                    is_member: true,
+                    receiver_handle,
+                    returns,
+                })
             } else {
                 // `_ZN...E` without CV/ref/ctor/dtor can be either a namespace/static
                 // function or a non-const member function: do not guess `this`.
@@ -1531,7 +1656,11 @@ impl<'a> ItaniumParser<'a> {
             if self.peek() == Some(b'I') {
                 self.skip_template_args()?;
             }
-            Some(false)
+            Some(ItaniumJniEncoding {
+                is_member: false,
+                receiver_handle: None,
+                returns: JniReturn::Unknown,
+            })
         }
     }
 
@@ -1690,13 +1819,25 @@ fn parse_itanium_jni(symbol: &str) -> Option<JniFunctionSig> {
         pos: 0,
         subs: Vec::new(),
     };
-    let is_member = parser.parse_encoding_is_member()?;
+    let enc = parser.parse_encoding()?;
     let mut params = Vec::new();
-    if is_member {
-        params.push(JniParamSlot::SkipInt);
-    }
     let mut saw_handle = false;
+    match enc.receiver_handle {
+        Some(JniHandleKind::Env) => {
+            saw_handle = true;
+            params.push(JniParamSlot::Typed(Some("env".to_owned()), p_jni_env!()));
+        }
+        Some(JniHandleKind::Vm) => {
+            saw_handle = true;
+            params.push(JniParamSlot::Typed(Some("vm".to_owned()), p_java_vm!()));
+        }
+        None if enc.is_member => params.push(JniParamSlot::SkipInt),
+        None => {}
+    }
     while parser.pos < parser.input.len() {
+        if parser.peek() == Some(b'z') && parser.pos + 1 == parser.input.len() {
+            break;
+        }
         let kind = parser.parse_type()?;
         match kind {
             ItaniumSlotKind::Void => break,
@@ -1717,8 +1858,9 @@ fn parse_itanium_jni(symbol: &str) -> Option<JniFunctionSig> {
     saw_handle.then_some(JniFunctionSig {
         symbol: symbol.to_owned(),
         params,
-        returns: JniReturn::Unknown,
+        returns: enc.returns,
         complete_params: false,
+        descriptor: None,
     })
 }
 
@@ -1832,5 +1974,46 @@ mod tests {
 
         assert!(parse_registered_method("bad\0", "()V").is_none());
         assert!(parse_registered_method("badSig", "not_a_desc").is_none());
+    }
+
+    #[test]
+    fn resolves_jni_env_cpp_wrappers_and_swig_or_unoverloaded_exports() {
+        let call_obj =
+            signature_for_symbol("_ZN7_JNIEnv16CallObjectMethodEP8_jobjectP10_jmethodIDz").unwrap();
+        assert!(call_obj.returns_non_float());
+        assert_eq!(call_obj.entry_handles(), vec![(0, JniHandleKind::Env)]);
+        assert_eq!(call_obj.float_param_count(), None);
+
+        let call_flt =
+            signature_for_symbol("_ZN7_JNIEnv15CallFloatMethodEP8_jobjectP10_jmethodIDz").unwrap();
+        assert!(!call_flt.returns_non_float());
+
+        assert!(is_swig_jni_void_setter(
+            "Java_com_example_ModJNI_Float2_1x_1set"
+        ));
+        assert!(!is_swig_jni_void_setter("Java_com_example_Foo_bar"));
+
+        assert_eq!(
+            unoverloaded_jni_param_classes("Java_com_example_Foo_setScale", 2, 2),
+            Some(vec![
+                ParamClass::Integer,
+                ParamClass::Integer,
+                ParamClass::Float,
+                ParamClass::Float,
+            ])
+        );
+        assert_eq!(
+            unoverloaded_jni_param_classes("Java_com_example_ModJNI_Float2_1x_1set", 3, 1),
+            Some(vec![
+                ParamClass::Integer,
+                ParamClass::Integer,
+                ParamClass::Integer,
+                ParamClass::Float,
+            ])
+        );
+        assert_eq!(
+            unoverloaded_jni_param_classes("Java_com_example_Foo_ambiguous", 3, 1),
+            None
+        );
     }
 }

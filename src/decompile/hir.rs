@@ -1003,6 +1003,10 @@ pub struct Function {
     /// Each ends a block as an `Unrecovered` exit to its known target.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fragment_exits: Vec<u64>,
+    /// Pipeline-scoped opt-in (use-types layer on non-void AAPCS64/SysV):
+    /// allows genuine computed 128-bit SIMD vector returns in `v0`/`xmm0`.
+    #[serde(skip, default)]
+    pub vector_float_returns: bool,
 }
 
 fn is_zero(value: &usize) -> bool {

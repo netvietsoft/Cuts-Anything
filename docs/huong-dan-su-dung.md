@@ -311,3 +311,5 @@ cuts interop-export ./app.exe --format ghidra_script --out ./export_names.java
    Trên các ổ không phải `C:\`, Windows thường cấp quyền `Authenticated Users` trên thư mục gốc ổ đĩa. `cuts` tự gán ACL riêng tư cho `.cuts` và in thông báo tiếp tục bình thường. Nếu dùng trên máy nhiều người đăng nhập chung và muốn chặn cứng mọi thư mục cha không riêng tư, truyền thêm `--strict-path-trust` (hoặc `CUTS_STRICT_PATH_TRUST=1`) và đặt store trong `%LOCALAPPDATA%\cuts\store`.
 4. **Cài lại hoặc cập nhật bản build mới:**
    Sau khi sửa code hoặc `git pull`, chỉ cần chạy lại `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -BuildFromSource` (Windows) hoặc `./scripts/install.sh --build-from-source` (Linux/macOS) để biên dịch và cập nhật đồng bộ `cuts` cùng `cuts-mcp` lên `PATH`.
+5. **Tài liệu dành cho dev giảm hàm `partial` trên ARM64:**
+   Xem [dev-partial-handling-guide.md](dev-partial-handling-guide.md) để nắm cơ chế `DecompilationStatus::Partial`, lệnh truy vấn `read-decompilation-diagnostics`, các bất biến đã hoàn thành ở Batch 24–25 và đặc tả backlog Batch 26+.

@@ -2,13 +2,20 @@
 //!
 //! Only extracts parameter-class lists when the encoding unambiguously determines
 //! ABI classes (`Integer` pointers/scalars/references vs IEEE `float`/`double`).
-//! Structs, substitutions, templates on the function itself, variadics, and clones
-//! return conservative answers (`false` / `None`).
+//! Structs, ambiguous templates, variadics, and clones return conservative answers
+//! (`false` / `None`).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ParamClass {
     Integer,
     Float,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SlotKind {
+    SingleGprInt,
+    ZeroFloatOther,
+    FloatScalar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,37 +33,107 @@ enum SpecialKind {
     Dtor,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SubstEntry {
+    kind: Option<SlotKind>,
+    is_std_ns: bool,
+}
+
 const MAX_DEPTH: usize = 16;
 const MAX_PARAMS: usize = 32;
+const MAX_SUBS: usize = 128;
 
 fn strip_version(symbol: &str) -> &str {
     symbol.split('@').next().unwrap_or(symbol)
 }
 
-/// Whether `symbol` is an Itanium constructor (`C1`/`C2`/`C3`) or destructor
-/// (`D0`/`D1`/`D2`). Constructors and destructors return `void` (AAPCS64/SysV
-/// `this`-return aside, they never return a floating-point value).
+/// Whether `symbol` is an Itanium constructor (`C1`/`C2`/`C3`/`CI1`/`CI2`)
+/// or destructor (`D0`/`D1`/`D2`). Constructors and destructors return `void`
+/// (AAPCS64/SysV `this`-return aside, they never return a floating-point value),
+/// regardless of whether their parameter list contains complex C++ types or `...`.
 pub(crate) fn is_ctor_or_dtor(symbol: &str) -> bool {
-    parse_signature(symbol).is_some_and(|sig| sig.special != SpecialKind::None)
+    let base = strip_version(symbol);
+    if base.contains('.') {
+        return false;
+    }
+    let Some(rest) = base.strip_prefix("_Z") else {
+        return false;
+    };
+    let rest = rest.strip_prefix('L').unwrap_or(rest);
+    let Some(after_n) = rest.strip_prefix('N') else {
+        return false;
+    };
+    let mut parser = ItaniumParser::default();
+    parser
+        .parse_nested_name(after_n)
+        .is_some_and(|(_, special, _, after_e)| special != SpecialKind::None && !after_e.is_empty())
+}
+
+/// Whether `symbol` encodes a guaranteed non-float return value: either a
+/// constructor/destructor (`is_ctor_or_dtor`), or a function template whose
+/// explicit mangled return type before the parameter list is `void`, a pointer
+/// or reference, a built-in integer/bool, or a known non-HFA `std::` container.
+pub(crate) fn has_non_float_return(symbol: &str) -> bool {
+    if is_ctor_or_dtor(symbol) {
+        return true;
+    }
+    let base = strip_version(symbol);
+    if base.contains('.') {
+        return false;
+    }
+    let Some(rest) = base.strip_prefix("_Z") else {
+        return false;
+    };
+    if rest.starts_with(['T', 'G']) {
+        return false;
+    }
+    let mut parser = ItaniumParser::default();
+    let Some((_, special, function_templated, after_name)) = parser.parse_function_name(rest) else {
+        return false;
+    };
+    if !function_templated || special != SpecialKind::None {
+        return false;
+    }
+    // Strip top-level CV qualifiers before checking the encoded return type so
+    // `const float` (`Kf`) stays `FloatScalar` and does not match non-float.
+    let ret_slice = after_name.trim_start_matches(['r', 'V', 'K']);
+    let Some(after_ret) = parser.parse_non_float_return_type(ret_slice) else {
+        return false;
+    };
+    !after_ret.is_empty()
 }
 
 /// Upper bound on floating-point argument registers (`v0..v<N-1>` /
 /// `xmm0..xmm<N-1>`) passed in registers for an Itanium C++ symbol (`None` if
-/// the parameter list cannot be decoded unambiguously).
+/// the parameter list cannot be decoded unambiguously or is variadic).
 ///
 /// The implicit `this` pointer (`MaybeMember` / `Definite(true)`) is always an
 /// integer register, so it never affects the floating-point register count.
 pub(crate) fn float_param_upper_bound(symbol: &str) -> Option<u8> {
     let sig = parse_signature(symbol)?;
-    if sig.function_templated {
+    if sig.function_templated || sig.is_variadic {
         return None;
     }
     let count = sig
         .params
         .iter()
-        .filter(|&&class| class == ParamClass::Float)
+        .filter(|&&slot| slot == SlotKind::FloatScalar)
         .count();
     u8::try_from(count).ok()
+}
+
+/// Whether `symbol` is a variadic (`...z`) non-templated C++ symbol whose fixed
+/// parameters before `...` pass zero floating-point argument registers.
+pub(crate) fn variadic_fixed_zero_floats(symbol: &str) -> bool {
+    let Some(sig) = parse_signature_raw(symbol) else {
+        return false;
+    };
+    !sig.function_templated
+        && sig.is_variadic
+        && sig
+            .params
+            .iter()
+            .all(|&slot| matches!(slot, SlotKind::SingleGprInt | SlotKind::ZeroFloatOther))
 }
 
 /// Whether `symbol` has a declared Itanium C++ parameter list whose arguments
@@ -75,9 +152,10 @@ pub(crate) fn ordered_parameters(
     x0_unknown: bool,
 ) -> Option<Vec<ParamClass>> {
     let sig = parse_signature(symbol)?;
-    if sig.function_templated {
+    if sig.function_templated || sig.is_variadic {
         return None;
     }
+    let classes = single_slot_classes(&sig.params)?;
     let has_this = match sig.receiver {
         Receiver::Definite(b) => b,
         Receiver::MaybeMember => {
@@ -91,11 +169,11 @@ pub(crate) fn ordered_parameters(
         }
         Receiver::Uncertain => return None,
     };
-    let mut out = Vec::with_capacity(usize::from(has_this) + sig.params.len());
+    let mut out = Vec::with_capacity(usize::from(has_this) + classes.len());
     if has_this {
         out.push(ParamClass::Integer);
     }
-    out.extend_from_slice(&sig.params);
+    out.extend_from_slice(&classes);
     Some(out)
 }
 
@@ -108,16 +186,15 @@ pub(crate) fn ordered_entry_parameters(
     observed_fprs: usize,
 ) -> Option<Vec<ParamClass>> {
     let sig = parse_signature(symbol)?;
-    if sig.function_templated {
+    if sig.function_templated || sig.is_variadic {
         return None;
     }
-    let s_int = sig
-        .params
+    let classes = single_slot_classes(&sig.params)?;
+    let s_int = classes
         .iter()
         .filter(|&&c| c == ParamClass::Integer)
         .count();
-    let s_flt = sig
-        .params
+    let s_flt = classes
         .iter()
         .filter(|&&c| c == ParamClass::Float)
         .count();
@@ -137,22 +214,39 @@ pub(crate) fn ordered_entry_parameters(
     if observed_gprs != usize::from(has_this) + s_int || observed_fprs != s_flt {
         return None;
     }
-    let mut out = Vec::with_capacity(usize::from(has_this) + sig.params.len());
+    let mut out = Vec::with_capacity(usize::from(has_this) + classes.len());
     if has_this {
         out.push(ParamClass::Integer);
     }
-    out.extend_from_slice(&sig.params);
+    out.extend_from_slice(&classes);
+    Some(out)
+}
+
+fn single_slot_classes(slots: &[SlotKind]) -> Option<Vec<ParamClass>> {
+    let mut out = Vec::with_capacity(slots.len());
+    for &slot in slots {
+        match slot {
+            SlotKind::SingleGprInt => out.push(ParamClass::Integer),
+            SlotKind::FloatScalar => out.push(ParamClass::Float),
+            SlotKind::ZeroFloatOther => return None,
+        }
+    }
     Some(out)
 }
 
 struct ParsedSig {
     receiver: Receiver,
-    special: SpecialKind,
     function_templated: bool,
-    params: Vec<ParamClass>,
+    is_variadic: bool,
+    params: Vec<SlotKind>,
 }
 
 fn parse_signature(symbol: &str) -> Option<ParsedSig> {
+    let sig = parse_signature_raw(symbol)?;
+    (!sig.is_variadic).then_some(sig)
+}
+
+fn parse_signature_raw(symbol: &str) -> Option<ParsedSig> {
     let base = strip_version(symbol);
     // Cloned symbols (`.part.0`, `.isra.0`, `.cold`) can alter the ABI.
     if base.contains('.') {
@@ -162,18 +256,9 @@ fn parse_signature(symbol: &str) -> Option<ParsedSig> {
     if rest.starts_with(['T', 'G']) {
         return None;
     }
+    let mut parser = ItaniumParser::default();
     let (mut receiver, special, function_templated, mut after_name) =
-        if let Some(after_n) = rest.strip_prefix('N') {
-            parse_nested_name(after_n)?
-        } else {
-            let (name_after, templated, is_member_op) = parse_unscoped_name(rest)?;
-            let receiver = if is_member_op {
-                Receiver::Definite(true)
-            } else {
-                Receiver::Definite(false)
-            };
-            (receiver, SpecialKind::None, templated, name_after)
-        };
+        parser.parse_function_name(rest)?;
 
     if matches!(special, SpecialKind::UncertainCtor) {
         receiver = Receiver::Uncertain;
@@ -181,16 +266,623 @@ fn parse_signature(symbol: &str) -> Option<ParsedSig> {
 
     if function_templated && special == SpecialKind::None {
         // Templated functions encode return type before parameter list.
-        after_name = skip_type(after_name, 0)?;
+        let (_, next) = parser.parse_type_with_subs(after_name, 0)?;
+        after_name = next;
     }
 
-    let params = parse_param_list(after_name)?;
+    let (params, is_variadic) = parser.parse_param_list(after_name)?;
     Some(ParsedSig {
         receiver,
-        special,
         function_templated,
+        is_variadic,
         params,
     })
+}
+
+#[derive(Default)]
+struct ItaniumParser {
+    subs: Vec<SubstEntry>,
+    subs_desynced: bool,
+}
+
+impl ItaniumParser {
+    fn push_sub(&mut self, kind: Option<SlotKind>, is_std_ns: bool) {
+        if self.subs_desynced {
+            return;
+        }
+        if self.subs.len() >= MAX_SUBS {
+            self.subs_desynced = true;
+            return;
+        }
+        self.subs.push(SubstEntry { kind, is_std_ns });
+    }
+
+    fn lookup_sub(&self, index: usize) -> Option<SubstEntry> {
+        if self.subs_desynced {
+            return None;
+        }
+        self.subs.get(index).copied()
+    }
+
+    fn parse_function_name<'a>(
+        &mut self,
+        rest: &'a str,
+    ) -> Option<(Receiver, SpecialKind, bool, &'a str)> {
+        if let Some(after_n) = rest.strip_prefix('N') {
+            self.parse_nested_name(after_n)
+        } else {
+            let (name_after, templated, is_member_op) = self.parse_unscoped_name(rest)?;
+            let receiver = if is_member_op {
+                Receiver::Definite(true)
+            } else {
+                Receiver::Definite(false)
+            };
+            Some((receiver, SpecialKind::None, templated, name_after))
+        }
+    }
+
+    fn parse_unscoped_name<'a>(&mut self, input: &'a str) -> Option<(&'a str, bool, bool)> {
+        let rest_input = input.strip_prefix('L').unwrap_or(input);
+        let after = if let Some(after_st) = rest_input.strip_prefix("St") {
+            let (_, after) = parse_source_name(after_st)?;
+            after
+        } else if rest_input.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+            let (_, after) = parse_source_name(rest_input)?;
+            after
+        } else {
+            return None;
+        };
+        let mut rest = skip_abi_tags(after)?;
+        let mut templated = false;
+        if rest.starts_with('I') {
+            self.push_sub(None, false);
+            rest = self.skip_template_args(rest, 0)?;
+            templated = true;
+        }
+        Some((rest, templated, false))
+    }
+
+    fn parse_nested_name<'a>(
+        &mut self,
+        mut input: &'a str,
+    ) -> Option<(Receiver, SpecialKind, bool, &'a str)> {
+        let before_qual = input;
+        input = input.trim_start_matches(['r', 'V', 'K', 'R', 'O']);
+        let qualified = input.len() != before_qual.len();
+
+        let mut components = 0usize;
+        let mut special = SpecialKind::None;
+        let mut last_templated = false;
+        let mut member_op = false;
+
+        for _ in 0..64 {
+            if let Some(after_e) = input.strip_prefix('E') {
+                if components == 0 {
+                    return None;
+                }
+                let receiver = if matches!(special, SpecialKind::UncertainCtor) {
+                    Receiver::Uncertain
+                } else if qualified
+                    || matches!(special, SpecialKind::CompleteCtor | SpecialKind::Dtor)
+                    || member_op
+                {
+                    Receiver::Definite(true)
+                } else if components >= 2 {
+                    // `N3Foo3barE` can be either a non-static member function or a
+                    // function in a namespace `Foo::bar`.
+                    Receiver::MaybeMember
+                } else {
+                    Receiver::Definite(false)
+                };
+                return Some((receiver, special, last_templated, after_e));
+            }
+            if special != SpecialKind::None {
+                return None;
+            }
+            last_templated = false;
+            member_op = false;
+
+            if let Some(after_st) = input.strip_prefix("St") {
+                let (name, after) = parse_source_name(after_st)?;
+                input = skip_abi_tags(after)?;
+                components += 1;
+                let is_ns = is_std_inline_ns(name);
+                if input.starts_with('I') {
+                    self.push_sub(None, is_ns);
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                    if !input.starts_with('E') {
+                        self.push_sub(None, false);
+                    }
+                } else if !input.starts_with('E') {
+                    self.push_sub(None, is_ns);
+                }
+            } else if let Some((entry, after)) = self.parse_substitution_prefix(input) {
+                let _ = entry;
+                input = after;
+                components += 1;
+                if input.starts_with('I') {
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                    if !input.starts_with('E') {
+                        self.push_sub(None, false);
+                    }
+                }
+            } else if input.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                let (_, after) = parse_source_name(input)?;
+                input = skip_abi_tags(after)?;
+                components += 1;
+                if input.starts_with('I') {
+                    self.push_sub(None, false);
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                    if !input.starts_with('E') {
+                        self.push_sub(None, false);
+                    }
+                } else if !input.starts_with('E') {
+                    self.push_sub(None, false);
+                }
+            } else if input.starts_with("Dt") || input.starts_with("DT") {
+                return None;
+            } else if let Some(after_ci) = input.strip_prefix("CI")
+                && after_ci
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|b| matches!(b, b'1' | b'2' | b'3'))
+            {
+                special = SpecialKind::UncertainCtor;
+                let after_tags = skip_abi_tags(&after_ci[1..])?;
+                let (_, next) = self.parse_type_with_subs(after_tags, 0)?;
+                input = next;
+                components += 1;
+                if input.starts_with('I') {
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                }
+            } else if input.starts_with('C') && input.len() >= 2 {
+                special = match &input[..2] {
+                    "C1" => SpecialKind::CompleteCtor,
+                    "C2" | "C3" => SpecialKind::UncertainCtor,
+                    _ => return None,
+                };
+                input = skip_abi_tags(&input[2..])?;
+                components += 1;
+                if input.starts_with('I') {
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                }
+            } else if input.starts_with('D') && input.len() >= 2 {
+                special = match &input[..2] {
+                    "D0" | "D1" | "D2" => SpecialKind::Dtor,
+                    _ => return None,
+                };
+                input = skip_abi_tags(&input[2..])?;
+                components += 1;
+                if input.starts_with('I') {
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                }
+            } else if input.len() >= 2 && is_operator_name(&input[..2]) {
+                member_op = matches!(&input[..2], "aS" | "ix" | "pt" | "cl");
+                input = skip_abi_tags(&input[2..])?;
+                components += 1;
+                if input.starts_with('I') {
+                    self.push_sub(None, false);
+                    input = self.skip_template_args(input, 0)?;
+                    last_templated = true;
+                    if !input.starts_with('E') {
+                        self.push_sub(None, false);
+                    }
+                }
+            } else {
+                return None;
+            }
+        }
+        None
+    }
+
+    fn parse_substitution_prefix<'a>(
+        &self,
+        input: &'a str,
+    ) -> Option<(Option<SubstEntry>, &'a str)> {
+        if !input.starts_with('S') || input.len() < 2 {
+            return None;
+        }
+        let second = input.as_bytes()[1];
+        if second == b'_' {
+            return Some((self.lookup_sub(0), &input[2..]));
+        }
+        if matches!(second, b'a' | b'b' | b's' | b'i' | b'o' | b'd') {
+            let kind = match second {
+                b'a' => Some(SlotKind::ZeroFloatOther),
+                _ => Some(SlotKind::SingleGprInt),
+            };
+            return Some((
+                Some(SubstEntry {
+                    kind,
+                    is_std_ns: false,
+                }),
+                &input[2..],
+            ));
+        }
+        // `St` inside `parse_substitution_prefix` is handled explicitly by `St` callers.
+        if second == b't' {
+            return None;
+        }
+        let rest = &input[1..];
+        let end = rest.find('_')?;
+        if end == 0 {
+            return None;
+        }
+        let mut val = 0usize;
+        for &b in &rest.as_bytes()[..end] {
+            let d = match b {
+                b'0'..=b'9' => usize::from(b - b'0'),
+                b'A'..=b'Z' => usize::from(b - b'A') + 10,
+                _ => return None,
+            };
+            val = val.checked_mul(36)?.checked_add(d)?;
+        }
+        let entry = self.lookup_sub(val + 1);
+        Some((entry, &rest[end + 1..]))
+    }
+
+    fn skip_template_args<'a>(&mut self, input: &'a str, depth: usize) -> Option<&'a str> {
+        if depth >= MAX_DEPTH {
+            return None;
+        }
+        let mut rest = input.strip_prefix('I')?;
+        for _ in 0..128 {
+            if let Some(after) = rest.strip_prefix('E') {
+                return Some(after);
+            }
+            rest = self.skip_template_arg(rest, depth + 1)?;
+        }
+        None
+    }
+
+    fn skip_template_arg<'a>(&mut self, input: &'a str, depth: usize) -> Option<&'a str> {
+        if depth >= MAX_DEPTH || input.is_empty() {
+            return None;
+        }
+        if input.starts_with('X') {
+            self.subs_desynced = true;
+            return None;
+        }
+        if let Some(mut rest) = input.strip_prefix('J') {
+            for _ in 0..64 {
+                if let Some(after) = rest.strip_prefix('E') {
+                    return Some(after);
+                }
+                rest = self.skip_template_arg(rest, depth + 1)?;
+            }
+            return None;
+        }
+        if let Some(rest) = input.strip_prefix('L') {
+            let (_, mut after_type) = self.parse_type_with_subs(rest, depth + 1)?;
+            let end = after_type.find('E')?;
+            after_type = &after_type[end + 1..];
+            return Some(after_type);
+        }
+        let (_, rest) = self.parse_type_with_subs(input, depth + 1)?;
+        Some(rest)
+    }
+
+    fn parse_param_list(&mut self, mut input: &str) -> Option<(Vec<SlotKind>, bool)> {
+        if input == "v" {
+            return Some((Vec::new(), false));
+        }
+        if input.is_empty() {
+            return None;
+        }
+        let mut params = Vec::new();
+        let mut is_variadic = false;
+        while !input.is_empty() {
+            if params.len() >= MAX_PARAMS {
+                return None;
+            }
+            if input == "z" {
+                is_variadic = true;
+                break;
+            }
+            if input.starts_with('z') {
+                return None;
+            }
+            let (slot, rest) = self.parse_param_type(input)?;
+            params.push(slot?);
+            input = rest;
+        }
+        Some((params, is_variadic))
+    }
+
+    fn parse_param_type<'a>(&mut self, input: &'a str) -> Option<(Option<SlotKind>, &'a str)> {
+        let (kind, rest) = self.parse_type_with_subs(input, 0)?;
+        Some((kind, rest))
+    }
+
+    fn parse_non_float_return_type<'a>(&mut self, input: &'a str) -> Option<&'a str> {
+        if input.is_empty() {
+            return None;
+        }
+        if let Some(rest) = input.strip_prefix('v') {
+            return Some(rest);
+        }
+        if matches!(input.as_bytes()[0], b'P' | b'R' | b'O') {
+            let (_, rest) = self.parse_type_with_subs(&input[1..], 1)?;
+            return Some(rest);
+        }
+        let (kind, rest) = self.parse_type_with_subs(input, 0)?;
+        matches!(
+            kind,
+            Some(SlotKind::SingleGprInt | SlotKind::ZeroFloatOther)
+        )
+        .then_some(rest)
+    }
+
+    fn parse_type_with_subs<'a>(
+        &mut self,
+        input: &'a str,
+        depth: usize,
+    ) -> Option<(Option<SlotKind>, &'a str)> {
+        if depth >= MAX_DEPTH || input.is_empty() {
+            return None;
+        }
+        let b = input.as_bytes()[0];
+        // Pointers and references always pass as one GPR (`SingleGprInt`) and push to `subs`.
+        if matches!(b, b'P' | b'R' | b'O') {
+            let (_, rest) = self.parse_type_with_subs(&input[1..], depth + 1)?;
+            self.push_sub(Some(SlotKind::SingleGprInt), false);
+            return Some((Some(SlotKind::SingleGprInt), rest));
+        }
+        // Group consecutive CV-qualifiers `[r|V|K]+` as one substitution node.
+        let trimmed = input.trim_start_matches(['r', 'V', 'K']);
+        if trimmed.len() != input.len() {
+            let (inner_kind, rest) = self.parse_type_with_subs(trimmed, depth + 1)?;
+            self.push_sub(inner_kind, false);
+            return Some((inner_kind, rest));
+        }
+        if let Some(rest) = input.strip_prefix("Dh") {
+            return Some((Some(SlotKind::FloatScalar), rest));
+        }
+        if matches!(b, b'f' | b'd') {
+            return Some((Some(SlotKind::FloatScalar), &input[1..]));
+        }
+        if input.starts_with("Df") || input.starts_with("Dd") || input.starts_with("De") {
+            return Some((None, &input[2..]));
+        }
+        if matches!(b, b'e' | b'g' | b'v' | b'z') {
+            return Some((None, &input[1..]));
+        }
+        if let Some(rest) = skip_builtin_int(input) {
+            return Some((Some(SlotKind::SingleGprInt), rest));
+        }
+        if let Some(after_st) = input.strip_prefix("St") {
+            let (name, after) = parse_source_name(after_st)?;
+            let after_tags = skip_abi_tags(after)?;
+            let kind = classify_std_type_name(name);
+            return if after_tags.starts_with('I') {
+                self.push_sub(None, false);
+                let after_tpl = self.skip_template_args(after_tags, depth + 1)?;
+                self.push_sub(kind, false);
+                Some((kind, after_tpl))
+            } else {
+                self.push_sub(kind, false);
+                Some((kind, after_tags))
+            };
+        }
+        if let Some((entry, after)) = self.parse_substitution_prefix(input) {
+            return if after.starts_with('I') {
+                let after_tpl = self.skip_template_args(after, depth + 1)?;
+                self.push_sub(None, false);
+                Some((None, after_tpl))
+            } else {
+                Some((entry.and_then(|e| e.kind), after))
+            };
+        }
+        if let Some(after_n) = input.strip_prefix('N') {
+            return self.parse_nested_type_with_subs(after_n, depth + 1);
+        }
+        if b.is_ascii_digit() {
+            let (_, after) = parse_source_name(input)?;
+            let after_tags = skip_abi_tags(after)?;
+            return if after_tags.starts_with('I') {
+                self.push_sub(None, false);
+                let after_tpl = self.skip_template_args(after_tags, depth + 1)?;
+                self.push_sub(None, false);
+                Some((None, after_tpl))
+            } else {
+                self.push_sub(None, false);
+                Some((None, after_tags))
+            };
+        }
+        if let Some(mut rest) = input.strip_prefix('F') {
+            for _ in 0..64 {
+                if let Some(after_e) = rest.strip_prefix('E') {
+                    let after_q = after_e.trim_start_matches(['r', 'V', 'K', 'R', 'O']);
+                    self.push_sub(None, false);
+                    return Some((None, after_q));
+                }
+                let (_, next) = self.parse_type_with_subs(rest, depth + 1)?;
+                rest = next;
+            }
+            return None;
+        }
+        if let Some(after_a) = input.strip_prefix('A') {
+            let under = after_a.find('_')?;
+            if !after_a[..under].bytes().all(|b| b.is_ascii_digit()) {
+                self.subs_desynced = true;
+            }
+            let (_, rest) = self.parse_type_with_subs(&after_a[under + 1..], depth + 1)?;
+            self.push_sub(None, false);
+            return Some((None, rest));
+        }
+        if let Some(after_t) = input.strip_prefix('T') {
+            let after_param = if let Some(rest) = after_t.strip_prefix('_') {
+                Some(rest)
+            } else if let Some(end) = after_t.find('_')
+                && end > 0
+                && after_t[..end].bytes().all(|c| c.is_ascii_digit())
+            {
+                Some(&after_t[end + 1..])
+            } else {
+                None
+            };
+            if let Some(rest) = after_param {
+                self.push_sub(None, false);
+                return if rest.starts_with('I') {
+                    let after_tpl = self.skip_template_args(rest, depth + 1)?;
+                    self.push_sub(None, false);
+                    Some((None, after_tpl))
+                } else {
+                    Some((None, rest))
+                };
+            }
+            self.subs_desynced = true;
+            return None;
+        }
+        if input.starts_with("Dp") || input.starts_with("Dt") || input.starts_with("DT") {
+            self.subs_desynced = true;
+            return None;
+        }
+        self.subs_desynced = true;
+        None
+    }
+
+    fn parse_nested_type_with_subs<'a>(
+        &mut self,
+        mut input: &'a str,
+        depth: usize,
+    ) -> Option<(Option<SlotKind>, &'a str)> {
+        if depth >= MAX_DEPTH {
+            return None;
+        }
+        // Only classify `std[::(__ndk1|__1|__cxx11)]::<type>[I...E]` when the final
+        // component is directly inside the std namespace (not a deeper `::iterator`).
+        let mut std_prefix_depth: Option<usize> = None;
+        let mut components = 0usize;
+        let mut resolved_kind: Option<SlotKind> = None;
+
+        for _ in 0..64 {
+            if let Some(after_e) = input.strip_prefix('E') {
+                if components == 0 {
+                    return None;
+                }
+                self.push_sub(resolved_kind, false);
+                return Some((resolved_kind, after_e));
+            }
+            resolved_kind = None;
+            if let Some(after_st) = input.strip_prefix("St") {
+                let (name, after) = parse_source_name(after_st)?;
+                input = skip_abi_tags(after)?;
+                components += 1;
+                let is_ns = is_std_inline_ns(name);
+                if components == 1 {
+                    if is_ns && !input.starts_with('I') && !input.starts_with('E') {
+                        std_prefix_depth = Some(1);
+                    } else if input.starts_with('E') || input.starts_with('I') {
+                        resolved_kind = classify_std_type_name(name);
+                    }
+                }
+                if input.starts_with('I') {
+                    self.push_sub(None, is_ns);
+                    input = self.skip_template_args(input, depth + 1)?;
+                    if !input.starts_with('E') {
+                        self.push_sub(None, false);
+                        resolved_kind = None;
+                    }
+                } else if !input.starts_with('E') {
+                    self.push_sub(None, is_ns);
+                    resolved_kind = None;
+                }
+            } else if let Some((entry, after)) = self.parse_substitution_prefix(input) {
+                input = after;
+                components += 1;
+                if components == 1
+                    && entry.is_some_and(|e| e.is_std_ns)
+                    && !input.starts_with('I')
+                    && !input.starts_with('E')
+                {
+                    std_prefix_depth = Some(1);
+                }
+                if input.starts_with('I') {
+                    input = self.skip_template_args(input, depth + 1)?;
+                    if !input.starts_with('E') {
+                        self.push_sub(None, false);
+                    }
+                }
+            } else if input.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                let (name, after) = parse_source_name(input)?;
+                input = skip_abi_tags(after)?;
+                components += 1;
+                let direct_in_std = std_prefix_depth == Some(1) && components == 2;
+                let candidate_kind = if direct_in_std {
+                    classify_std_type_name(name)
+                } else {
+                    None
+                };
+                if input.starts_with('I') {
+                    self.push_sub(None, false);
+                    input = self.skip_template_args(input, depth + 1)?;
+                    if input.starts_with('E') {
+                        resolved_kind = candidate_kind;
+                    } else {
+                        self.push_sub(None, false);
+                        resolved_kind = None;
+                    }
+                } else if input.starts_with('E') {
+                    resolved_kind = candidate_kind;
+                } else {
+                    self.push_sub(None, false);
+                    resolved_kind = None;
+                }
+            } else {
+                self.subs_desynced = true;
+                return None;
+            }
+        }
+        None
+    }
+}
+
+fn is_std_inline_ns(name: &str) -> bool {
+    matches!(name, "__ndk1" | "__1" | "__cxx11")
+}
+
+fn classify_std_type_name(name: &str) -> Option<SlotKind> {
+    if matches!(
+        name,
+        "basic_string"
+            | "vector"
+            | "deque"
+            | "list"
+            | "forward_list"
+            | "set"
+            | "multiset"
+            | "map"
+            | "multimap"
+            | "unordered_set"
+            | "unordered_map"
+            | "function"
+            | "shared_ptr"
+            | "weak_ptr"
+            | "unique_ptr"
+            | "mutex"
+            | "recursive_mutex"
+            | "condition_variable"
+            | "basic_istream"
+            | "basic_ostream"
+            | "basic_iostream"
+            | "basic_ostringstream"
+            | "basic_istringstream"
+            | "basic_stringstream"
+            | "align_val_t"
+    ) {
+        Some(SlotKind::SingleGprInt)
+    } else if matches!(name, "basic_string_view" | "nothrow_t" | "nullptr_t") {
+        Some(SlotKind::ZeroFloatOther)
+    } else {
+        None
+    }
 }
 
 fn parse_source_name(input: &str) -> Option<(&str, &str)> {
@@ -219,102 +911,6 @@ fn skip_abi_tags(mut input: &str) -> Option<&str> {
         input = after;
     }
     Some(input)
-}
-
-fn parse_unscoped_name(input: &str) -> Option<(&str, bool, bool)> {
-    let after = if let Some(after_st) = input.strip_prefix("St") {
-        let (_, after) = parse_source_name(after_st)?;
-        after
-    } else if input.as_bytes().first().is_some_and(u8::is_ascii_digit) {
-        let (_, after) = parse_source_name(input)?;
-        after
-    } else {
-        return None;
-    };
-    let mut rest = skip_abi_tags(after)?;
-    let mut templated = false;
-    if rest.starts_with('I') {
-        rest = skip_template_args(rest, 0)?;
-        templated = true;
-    }
-    Some((rest, templated, false))
-}
-
-fn parse_nested_name(mut input: &str) -> Option<(Receiver, SpecialKind, bool, &str)> {
-    let before_qual = input;
-    input = input.trim_start_matches(['r', 'V', 'K', 'R', 'O']);
-    let qualified = input.len() != before_qual.len();
-
-    let mut components = 0usize;
-    let mut special = SpecialKind::None;
-    let mut last_templated = false;
-    let mut member_op = false;
-
-    for _ in 0..64 {
-        if let Some(after_e) = input.strip_prefix('E') {
-            if components == 0 {
-                return None;
-            }
-            let receiver = if matches!(special, SpecialKind::UncertainCtor) {
-                Receiver::Uncertain
-            } else if qualified || matches!(special, SpecialKind::CompleteCtor | SpecialKind::Dtor) || member_op {
-                Receiver::Definite(true)
-            } else if components >= 2 {
-                // `N3Foo3barE` can be either a non-static member function or a
-                // function in a namespace `Foo::bar`.
-                Receiver::MaybeMember
-            } else {
-                Receiver::Definite(false)
-            };
-            return Some((receiver, special, last_templated, after_e));
-        }
-        if special != SpecialKind::None {
-            return None;
-        }
-        last_templated = false;
-        member_op = false;
-
-        if let Some(after) = skip_substitution(input) {
-            input = after;
-            components += 1;
-        } else if input.as_bytes().first().is_some_and(u8::is_ascii_digit) {
-            let (_, after) = parse_source_name(input)?;
-            input = skip_abi_tags(after)?;
-            components += 1;
-        } else if let Some(after_dt) = input.strip_prefix("Dt").or_else(|| input.strip_prefix("DT")) {
-            let _ = after_dt;
-            return None;
-        } else if input.starts_with('C') && input.len() >= 2 {
-            special = match &input[..2] {
-                "C1" => SpecialKind::CompleteCtor,
-                "C2" | "C3" => SpecialKind::UncertainCtor,
-                _ => return None,
-            };
-            input = skip_abi_tags(&input[2..])?;
-            components += 1;
-        } else if input.starts_with('D') && input.len() >= 2 {
-            special = match &input[..2] {
-                "D0" | "D1" | "D2" => SpecialKind::Dtor,
-                _ => return None,
-            };
-            input = skip_abi_tags(&input[2..])?;
-            components += 1;
-        } else if input.len() >= 2 && is_operator_name(&input[..2]) {
-            member_op = matches!(&input[..2], "aS" | "ix" | "pt" | "cl");
-            input = skip_abi_tags(&input[2..])?;
-            components += 1;
-        } else if input.starts_with("cv") {
-            return None;
-        } else {
-            return None;
-        }
-
-        if input.starts_with('I') {
-            input = skip_template_args(input, 0)?;
-            last_templated = true;
-        }
-    }
-    None
 }
 
 fn is_operator_name(code: &str) -> bool {
@@ -370,111 +966,14 @@ fn is_operator_name(code: &str) -> bool {
     )
 }
 
-fn skip_substitution(input: &str) -> Option<&str> {
-    if !input.starts_with('S') || input.len() < 2 {
-        return None;
-    }
-    let second = input.as_bytes()[1];
-    if matches!(second, b'_' | b't' | b'a' | b'b' | b's' | b'i' | b'o' | b'd') {
-        return Some(&input[2..]);
-    }
-    let rest = &input[1..];
-    let end = rest.find('_')?;
-    if end == 0 || !rest[..end].bytes().all(|b| b.is_ascii_digit() || b.is_ascii_uppercase()) {
-        return None;
-    }
-    Some(&rest[end + 1..])
-}
-
-fn skip_template_args(input: &str, depth: usize) -> Option<&str> {
-    if depth >= MAX_DEPTH {
-        return None;
-    }
-    let mut rest = input.strip_prefix('I')?;
-    for _ in 0..128 {
-        if let Some(after) = rest.strip_prefix('E') {
-            return Some(after);
-        }
-        rest = skip_template_arg(rest, depth + 1)?;
-    }
-    None
-}
-
-fn skip_template_arg(input: &str, depth: usize) -> Option<&str> {
-    if depth >= MAX_DEPTH || input.is_empty() {
-        return None;
-    }
-    if let Some(after_x) = input.strip_prefix('X') {
-        let mut rest = after_x;
-        // Bounded scan only for nested literals/names is complex; bail on arbitrary X exprs.
-        let _ = &mut rest;
-        return None;
-    }
-    if input.starts_with('J') {
-        let mut rest = &input[1..];
-        for _ in 0..64 {
-            if let Some(after) = rest.strip_prefix('E') {
-                return Some(after);
-            }
-            rest = skip_template_arg(rest, depth + 1)?;
-        }
-        return None;
-    }
-    if let Some(mut rest) = input.strip_prefix('L') {
-        rest = skip_type(rest, depth + 1)?;
-        let end = rest.find('E')?;
-        return Some(&rest[end + 1..]);
-    }
-    skip_type(input, depth + 1)
-}
-
-fn parse_param_list(mut input: &str) -> Option<Vec<ParamClass>> {
-    if input == "v" {
-        return Some(Vec::new());
-    }
-    if input.is_empty() {
-        return None;
-    }
-    let mut params = Vec::new();
-    while !input.is_empty() {
-        if params.len() >= MAX_PARAMS {
-            return None;
-        }
-        let (class, rest) = classify_param(input, 0)?;
-        params.push(class);
-        input = rest;
-    }
-    Some(params)
-}
-
-fn classify_param(input: &str, depth: usize) -> Option<(ParamClass, &str)> {
-    if depth >= MAX_DEPTH || input.is_empty() {
-        return None;
-    }
-    // Pointers and references always pass in an integer GPR.
-    if matches!(input.as_bytes()[0], b'P' | b'R' | b'O') {
-        let rest = skip_type(&input[1..], depth + 1)?;
-        return Some((ParamClass::Integer, rest));
-    }
-    if let Some(rest) = input.strip_prefix("Dh") {
-        return Some((ParamClass::Float, rest));
-    }
-    if matches!(input.as_bytes()[0], b'f' | b'd') {
-        return Some((ParamClass::Float, &input[1..]));
-    }
-    if let Some(rest) = skip_builtin_int(input) {
-        return Some((ParamClass::Integer, rest));
-    }
-    None
-}
-
 fn skip_builtin_int(input: &str) -> Option<&str> {
     if input.is_empty() {
         return None;
     }
     if matches!(
         input.as_bytes()[0],
-        b'b' | b'c' | b'a' | b'h' | b's' | b't' | b'i' | b'j' | b'l' | b'm' | b'x' | b'y' | b'n' | b'o' | b'w'
+        b'b' | b'c' | b'a' | b'h' | b's' | b't' | b'i' | b'j' | b'l' | b'm' | b'x' | b'y' | b'n'
+            | b'o' | b'w'
     ) {
         return Some(&input[1..]);
     }
@@ -484,82 +983,6 @@ fn skip_builtin_int(input: &str) -> Option<&str> {
         || input.starts_with("Dn")
     {
         return Some(&input[2..]);
-    }
-    None
-}
-
-fn skip_type(mut input: &str, depth: usize) -> Option<&str> {
-    if depth >= MAX_DEPTH {
-        return None;
-    }
-    // Strip CV/pointer/reference prefixes iteratively.
-    loop {
-        if input.is_empty() {
-            return None;
-        }
-        let b = input.as_bytes()[0];
-        if matches!(b, b'r' | b'V' | b'K' | b'P' | b'R' | b'O') {
-            input = &input[1..];
-            continue;
-        }
-        break;
-    }
-    if let Some(rest) = skip_builtin_int(input) {
-        return Some(rest);
-    }
-    if matches!(input.as_bytes()[0], b'v' | b'f' | b'd' | b'e' | b'g' | b'z') {
-        return Some(&input[1..]);
-    }
-    if input.starts_with("Dh") || input.starts_with("Df") || input.starts_with("Dd") || input.starts_with("De") {
-        return Some(&input[2..]);
-    }
-    if let Some(rest) = skip_substitution(input) {
-        return Some(if rest.starts_with('I') {
-            skip_template_args(rest, depth + 1)?
-        } else {
-            rest
-        });
-    }
-    if let Some(mut rest) = input.strip_prefix('N') {
-        for _ in 0..64 {
-            if let Some(after_e) = rest.strip_prefix('E') {
-                return Some(after_e);
-            }
-            if let Some(after) = skip_substitution(rest) {
-                rest = after;
-            } else if rest.as_bytes().first().is_some_and(u8::is_ascii_digit) {
-                let (_, after) = parse_source_name(rest)?;
-                rest = skip_abi_tags(after)?;
-            } else {
-                return None;
-            }
-            if rest.starts_with('I') {
-                rest = skip_template_args(rest, depth + 1)?;
-            }
-        }
-        return None;
-    }
-    if input.as_bytes()[0].is_ascii_digit() {
-        let (_, after) = parse_source_name(input)?;
-        let after = skip_abi_tags(after)?;
-        return Some(if after.starts_with('I') {
-            skip_template_args(after, depth + 1)?
-        } else {
-            after
-        });
-    }
-    if let Some(mut rest) = input.strip_prefix('F') {
-        for _ in 0..64 {
-            if let Some(after_e) = rest.strip_prefix('E') {
-                return Some(after_e.trim_start_matches(['r', 'V', 'K', 'R', 'O']));
-            }
-            rest = skip_type(rest, depth + 1)?;
-        }
-        return None;
-    }
-    if let Some(after_a) = input.strip_prefix('A') {
-        let under = after_a.find('_')?;
-        return skip_type(&after_a[under + 1..], depth + 1);
     }
     None
 }
@@ -658,5 +1081,54 @@ mod tests {
         // `_ZN3Foo3barEfi` with (1, 1) is ambiguous (`Foo::bar(float, int)`
         // vs member `Foo::bar(float, int unused)`), so keep it None.
         assert_eq!(ordered_entry_parameters("_ZN3Foo3barEfi", 1, 1), None);
+    }
+
+    #[test]
+    fn recognizes_complex_ctors_and_dtors_without_full_param_typing() {
+        assert!(is_ctor_or_dtor("_ZN3FooC1ERKSt6vectorIiSaIiEE"));
+        assert!(is_ctor_or_dtor("_ZN3FooC2IzEEiDpT_"));
+        assert!(is_ctor_or_dtor("_ZN3BarCI13BazEi"));
+        assert!(is_ctor_or_dtor("_ZN7MMCodec11AudioStreamD0Ev"));
+        assert!(!is_ctor_or_dtor("_ZN7MMCodec11AudioStream8setSpeedEf"));
+    }
+
+    #[test]
+    fn resolves_substitutions_std_types_templated_returns_and_variadics() {
+        assert_eq!(
+            float_param_upper_bound("_ZN2ns4Algo16GetInterpolationEfPfS1_"),
+            Some(1)
+        );
+        assert_eq!(
+            ordered_parameters("_ZNK2ns4Algo16GetInterpolationEfPfS1_", false, false),
+            Some(vec![Integer, Float, Integer, Integer])
+        );
+
+        assert!(takes_no_float_arguments(
+            "_ZN3Foo10setHandlerENSt6__ndk18functionIFvvEEE"
+        ));
+        assert_eq!(
+            ordered_parameters(
+                "_ZNK3Foo10setHandlerENSt6__ndk18functionIFvvEEE",
+                false,
+                false
+            ),
+            Some(vec![Integer, Integer])
+        );
+
+        // Potential HFA std types stay conservatively unknown.
+        assert_eq!(float_param_upper_bound("_Z4takeNSt6__ndk17complexIfEE"), None);
+        assert_eq!(float_param_upper_bound("_Z4takeNSt6__ndk14pairIffEE"), None);
+
+        assert!(has_non_float_return(
+            "_ZN7MMCodec10ObjectPoolIiE14allocate_chunkIJiEEEvDpT_"
+        ));
+        assert!(has_non_float_return("_Z6createIiEPT_v"));
+        assert!(!has_non_float_return("_Z3getIfET_v"));
+        assert!(!has_non_float_return("_Z5constIfEKfv"));
+
+        assert!(variadic_fixed_zero_floats(
+            "_ZN7_JNIEnv16CallObjectMethodEP8_jobjectP10_jmethodIDz"
+        ));
+        assert!(!variadic_fixed_zero_floats("_Z4logffPKcz"));
     }
 }

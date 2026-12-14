@@ -1465,3 +1465,164 @@ fn use_types_excuses_aapcs64_setter_ctor_int_return_and_cpp_call_args() {
     );
     assert_eq!(intra_complete.float_issues(), [], "{}", intra_complete.text());
 }
+
+#[test]
+fn batch24_use_types_reduces_partial_causes_preserving_row83() {
+    let empty_evidence = UseTypesEvidence {
+        own_name: None,
+        callee: None,
+        unread: None,
+        float_bound: None,
+        float_void: false,
+    };
+
+    // 1. 1-instruction `ret`: complete under use_types, stays partial under row 83.
+    let lone_ret = aapcs(&[0xd65f_03c0]);
+    let ret_row83 = run(&lone_ret);
+    assert_eq!(ret_row83.status(), DecompilationStatus::Partial, "{}", ret_row83.text());
+    let ret_use_types = run_use_types(&lone_ret, &empty_evidence);
+    assert_eq!(ret_use_types.float_issues(), [], "{}", ret_use_types.text());
+    assert_eq!(ret_use_types.status(), DecompilationStatus::Complete, "{}", ret_use_types.text());
+
+    // 2. Constructor writing scratch v0 (`movi v0.2d, #0; ret`) is complete under use_types.
+    let ctor_scratch = aapcs(&[0x6f00_e400, 0xd65f_03c0]);
+    let ctor_run = run_use_types(
+        &ctor_scratch,
+        &UseTypesEvidence {
+            own_name: Some("_ZN3FooC2Ev"),
+            callee: None,
+            unread: None,
+            float_bound: None,
+            float_void: false,
+        },
+    );
+    assert_eq!(ctor_run.float_issues(), [], "{}", ctor_run.text());
+    assert_eq!(ctor_run.status(), DecompilationStatus::Complete, "{}", ctor_run.text());
+
+    // 3. Mixed GPR+FPR heuristic call (`mov w0, #5; fmov s0, #1.0; bl +0x1000; ...`):
+    // places both `5` and `s0`, discharging FloatCallArgumentNotRendered.
+    let target = ENTRY + 16 + 0x1000;
+    let mixed_call = aapcs(&[
+        0xa9bf_7bfd, // stp x29, x30, [sp, #-16]!
+        0x9100_03fd, // mov x29, sp
+        0x5280_00a0, // mov w0, #5
+        0x1e2e_1000, // fmov s0, #1.0
+        0x9400_0400, // bl target
+        0xa8c1_7bfd, // ldp x29, x30, [sp], #16
+        0xd65f_03c0, // ret
+    ]);
+    let mixed_run = run_use_types(
+        &mixed_call,
+        &UseTypesEvidence {
+            own_name: None,
+            callee: Some((target, "sub_mixed")),
+            unread: Some(unread(false)),
+            float_bound: None,
+            float_void: true,
+        },
+    );
+    assert_eq!(mixed_run.float_issues(), [], "{}", mixed_run.text());
+    assert_eq!(mixed_run.status(), DecompilationStatus::Complete, "{}", mixed_run.text());
+    assert!(
+        mixed_run.text().contains("sub_mixed(5, /*v0*/ 0x3f800000)"),
+        "{}",
+        mixed_run.text()
+    );
+
+    // 4. Computed 128-bit SIMD vector return (`orr v0.16b, v1.16b, v2.16b; ret`):
+    // renders `/*v0*/ uint128_t` return under use_types and finishes complete.
+    let vec_ret = aapcs(&[0x4ea2_1c20, 0xd65f_03c0]);
+    let vec_run = run_use_types(&vec_ret, &empty_evidence);
+    assert_eq!(vec_run.float_issues(), [], "{}", vec_run.text());
+    assert_eq!(vec_run.status(), DecompilationStatus::Complete, "{}", vec_run.text());
+    assert!(vec_run.signature().contains("/*v0*/ uint128_t"), "{}", vec_run.text());
+}
+
+#[test]
+fn batch25_strict_soundness_partial_reductions() {
+    let empty_evidence = UseTypesEvidence {
+        own_name: None,
+        callee: None,
+        unread: None,
+        float_bound: None,
+        float_void: false,
+    };
+    let aapcs_blocks = |blocks: &[(&[u32], &[usize])]| -> FunctionGraph {
+        let storage: Vec<(Vec<[u8; 4]>, &[usize])> = blocks
+            .iter()
+            .map(|(words, succs)| {
+                (
+                    words.iter().map(|w| w.to_le_bytes()).collect::<Vec<_>>(),
+                    *succs,
+                )
+            })
+            .collect();
+        let slice_blocks: Vec<(Vec<&[u8]>, &[usize])> = storage
+            .iter()
+            .map(|(bytes, succs)| (bytes.iter().map(|b| b.as_slice()).collect::<Vec<_>>(), *succs))
+            .collect();
+        let units: Vec<(&[&[u8]], &[usize])> = slice_blocks
+            .iter()
+            .map(|(insns, succs)| (insns.as_slice(), *succs))
+            .collect();
+        graph("elf", "aarch64", ENTRY, &units)
+    };
+
+    // 1. AArch64 `x8` indirect result (`sret`) buffer write excuses non-float return.
+    let sret = aapcs_blocks(&[
+        (&[0xb400_0080], &[1, 2]),
+        (&[0x6f00_e400, 0xa900_0500, 0x3d80_0500], &[2]),
+        (&[0xd65f_03c0], &[]),
+    ]);
+    let sret_run = run_use_types(&sret, &empty_evidence);
+    assert_eq!(sret_run.float_issues(), [], "{}", sret_run.text());
+    assert_eq!(
+        sret_run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        sret_run.text()
+    );
+
+    // 2. Early-exit `cbz` + 128-bit memory copy (`ldr q0` + `str q0`): keeps Row 83
+    // partial, and becomes Complete under use_types without scalar FP ops.
+    let early_copy = aapcs_blocks(&[
+        (&[0xb400_0060], &[1, 2]),
+        (&[0x3dc0_0020, 0x3d80_0000], &[2]),
+        (&[0xd65f_03c0], &[]),
+    ]);
+    let early_copy_row83 = run(&early_copy);
+    assert_eq!(
+        early_copy_row83.status(),
+        DecompilationStatus::Partial,
+        "{}",
+        early_copy_row83.text()
+    );
+    let early_copy_run = run_use_types(&early_copy, &empty_evidence);
+    assert_eq!(early_copy_run.float_issues(), [], "{}", early_copy_run.text());
+    assert_eq!(
+        early_copy_run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        early_copy_run.text()
+    );
+
+    // 3. AAPCS64 `d8` (`Extract(lo: 0, 64, LiveIn(v8))`) prologue save is hidden
+    // under `home_spills` (`use_types`) without leaking `__extract`.
+    let d8_save = aapcs(&[
+        0xa9be_7bfd,
+        0xfd00_0be8,
+        0x5280_00e0,
+        0xfd40_0be8,
+        0xa8c2_7bfd,
+        0xd65f_03c0,
+    ]);
+    let d8_run = run_use_types(&d8_save, &empty_evidence);
+    assert_eq!(d8_run.float_issues(), [], "{}", d8_run.text());
+    assert_eq!(
+        d8_run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        d8_run.text()
+    );
+    assert!(!d8_run.text().contains("__extract"), "{}", d8_run.text());
+}

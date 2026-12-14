@@ -22,6 +22,7 @@ GUIDES = (
     "docs/apple-platform.md",
     "docs/benchmark-results.md",
     "docs/cli-reference.md",
+    "docs/dev-partial-handling-guide.md",
     "docs/dyld-shared-cache.md",
     "docs/huong-dan-su-dung.md",
     "docs/install.md",

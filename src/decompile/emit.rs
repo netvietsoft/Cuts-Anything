@@ -524,8 +524,9 @@ pub fn returned_at(function: &Function, values: &[(RetLoc, ValueId)]) -> Option<
                 && returned_value(function, var, value) =>
         {
             // The lane itself where the register holds it zero-extended;
-            // nothing where it holds a vector.
-            super::calls::float_lane(function, value).map(|(shown, _)| (loc, shown))
+            // the whole register where a use-types run allows computed
+            // SIMD vector returns.
+            super::calls::float_return_lane(function, value).map(|(shown, _)| (loc, shown))
         }
         _ => None,
     });
@@ -557,7 +558,7 @@ pub fn float_returned_lane(
 ) -> Option<super::calls::FloatLane> {
     float_returned(function, values)?;
     values.iter().find_map(|&(loc, value)| match loc {
-        RetLoc::Vector(_) => super::calls::float_lane(function, value).map(|(_, lane)| lane),
+        RetLoc::Vector(_) => super::calls::float_return_lane(function, value).map(|(_, lane)| lane),
         _ => None,
     })
 }
@@ -1081,6 +1082,18 @@ fn hide_saves(
                 Some(inner) => (inner, Some(stored)),
                 None => (v, None),
             };
+            let stored_bits = function.value(v).bits;
+            let (v, extract_val) = match function.value(v).op {
+                Op::LiveIn(_) => (v, None),
+                Op::Extract { lo: 0, v: inner }
+                    if home_spills
+                        && convention == CallConvention::Aapcs64
+                        && stored_bits == 64 =>
+                {
+                    (inner, Some(v))
+                }
+                _ => continue,
+            };
             let Op::LiveIn(var) = function.value(v).op else {
                 continue;
             };
@@ -1089,6 +1102,14 @@ fn hide_saves(
             else {
                 continue;
             };
+            let aapcs64_d_save = extract_val.is_some()
+                && matches!(
+                    root.as_str(),
+                    "v8" | "v9" | "v10" | "v11" | "v12" | "v13" | "v14" | "v15"
+                );
+            if extract_val.is_some() && !aapcs64_d_save {
+                continue;
+            }
             let Some(offset) = entry_stack_offset(function, addr, sp) else {
                 continue;
             };
@@ -1131,7 +1152,11 @@ fn hide_saves(
             // the jump). The convention passes no 128-bit value in a stack
             // argument slot (it passes it by reference), so the slot is no
             // callee's argument.
-            let bits = function.value(v).bits;
+            let bits = if extract_val.is_some() {
+                stored_bits
+            } else {
+                function.value(v).bits
+            };
             let spill_end = offset.saturating_add(i64::from(bits.div_ceil(8)));
             let frame_spill = home_spills
                 && convention == CallConvention::MicrosoftX64
@@ -1141,7 +1166,11 @@ fn hide_saves(
             let end = if frame_spill { spill_end } else { end };
             if (var == sp && !back_chain)
                 || (bits != width && !frame_spill)
-                || !(convention.preserves_register(root) || link || home_spill || frame_spill)
+                || !(convention.preserves_register(root)
+                    || link
+                    || home_spill
+                    || frame_spill
+                    || aapcs64_d_save)
                 || frame.escapes(offset)
                 || read
                     .iter()
@@ -1150,19 +1179,19 @@ fn hide_saves(
                 continue;
             }
             kind[id as usize] = Kind::HiddenSave;
-            // The swap a big-endian save stores is printed nowhere else
+            // The swap or low-64 extract a save stores is printed nowhere else
             // when the save is its only reader.
-            if let Some(swap) = swap {
+            for auxiliary in [swap, extract_val].into_iter().flatten() {
                 let mut readers = 0_usize;
                 for value in &function.values {
                     value.op.for_each_operand(|operand| {
-                        if operand == swap {
+                        if operand == auxiliary {
                             readers += 1;
                         }
                     });
                 }
                 if readers == 1 {
-                    kind[swap as usize] = Kind::Skip;
+                    kind[auxiliary as usize] = Kind::Skip;
                 }
             }
             if !hidden.contains(root) {

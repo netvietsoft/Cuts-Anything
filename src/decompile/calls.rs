@@ -267,6 +267,12 @@ pub trait CalleeSource {
         None
     }
 
+    /// The raw (possibly mangled) symbol name of the function at `address`,
+    /// when a symbol table preserves the un-demangled identifier (`_Z...`).
+    fn raw_name(&self, address: u64) -> Option<String> {
+        self.name(address)
+    }
+
     /// A name inferred for the function at `address` rather than read from
     /// a name table (a PE vtable slot, `callees::vtable_slots`). It labels
     /// the call only: the callee stays an address, and nothing else that
@@ -278,6 +284,11 @@ pub trait CalleeSource {
     /// The name of the import bound to the pointer slot at `slot`.
     fn slot_name(&self, _slot: u64) -> Option<String> {
         None
+    }
+
+    /// The raw (possibly mangled) symbol name bound to the pointer slot at `slot`.
+    fn raw_slot_name(&self, slot: u64) -> Option<String> {
+        self.slot_name(slot)
     }
 
     /// A Control Flow Guard dispatch the load configuration does not name
@@ -1361,6 +1372,65 @@ pub(super) fn float_lane(function: &Function, value: ValueId) -> Option<(ValueId
     Some((value, written_lane(function, value, 0)?))
 }
 
+pub(super) fn float_return_lane(
+    function: &Function,
+    value: ValueId,
+) -> Option<(ValueId, FloatLane)> {
+    if let Some(found) = float_lane(function, value) {
+        return Some(found);
+    }
+    if function.vector_float_returns
+        && function.value(value).bits == 128
+        && function.value(value).class == Class::Int
+        && !read_by_an_instruction(function, value)
+        && is_computed_vector_value(function, value, 0)
+    {
+        return Some((value, FloatLane::Register));
+    }
+    None
+}
+
+fn is_computed_vector_value(function: &Function, value: ValueId, depth: u8) -> bool {
+    if depth > 4 {
+        return false;
+    }
+    match &function.value(value).op {
+        Op::Bin(..) | Op::Not(_) | Op::Neg(_) | Op::Insert { .. } => true,
+        Op::Intrinsic { name, .. } => !matches!(
+            function.intrinsics.get(*name as usize),
+            Some(super::hir::IntrinsicDef::Effect { effect, .. })
+                if matches!(effect.as_ref(), Effect::Call { .. } | Effect::AbiCall { .. })
+        ),
+        Op::Result { of, .. } => matches!(
+            function.value(*of).op,
+            Op::Intrinsic { name, .. }
+                if !matches!(
+                    function.intrinsics.get(name as usize),
+                    Some(super::hir::IntrinsicDef::Effect { effect, .. })
+                        if matches!(effect.as_ref(), Effect::Call { .. } | Effect::AbiCall { .. })
+                )
+        ),
+        Op::Select { t, f, .. } => {
+            is_computed_vector_value(function, *t, depth + 1)
+                || is_computed_vector_value(function, *f, depth + 1)
+        }
+        Op::Phi { inputs, .. } if inputs.len() <= 16 => {
+            let mut any = false;
+            for &(_, input) in inputs {
+                if input == value {
+                    continue;
+                }
+                if !is_computed_vector_value(function, input, depth + 1) {
+                    return false;
+                }
+                any = true;
+            }
+            any
+        }
+        _ => false,
+    }
+}
+
 /// [`held`] for an XMM argument register: a value the function moved
 /// there is set, also when it is what an earlier call returned.
 fn float_held(function: &Function, arg: &Arg) -> Held {
@@ -1389,6 +1459,81 @@ fn float_held(function: &Function, arg: &Arg) -> Held {
         }
     }
     result
+}
+
+fn call_can_return_float(function: &Function, call: ValueId, callees: &dyn CalleeSource) -> bool {
+    let Some(Op::Call(prev_site)) = function.values.get(call as usize).map(|v| &v.op) else {
+        return true;
+    };
+    if let Target::Direct { address } = prev_site.target
+        && let Some(convention) = prev_site.convention
+        && callees.float_returns_nothing(address, convention)
+    {
+        return false;
+    }
+    true
+}
+
+/// [`float_held`] for unprototyped / variadic AAPCS64 and System V AMD64
+/// calls (`collect_set_float_args`): if any `Phi` path reaches untouched
+/// entry `LiveIn(var)` (`Phi(LiveIn(v0), CallResult)`), or if an earlier call
+/// left a `CallResult` from a callee known to return no floats, the register
+/// is not held as set.
+fn ordered_float_held(
+    function: &Function,
+    arg: &Arg,
+    callees: &dyn CalleeSource,
+) -> Held {
+    let ArgLoc::Register(var) = arg.loc;
+    let mut seen: Vec<ValueId> = Vec::new();
+    let mut work = vec![(arg.value, 0u8)];
+    let mut saw_entry = false;
+    let mut saw_set = false;
+    while let Some((id, depth)) = work.pop() {
+        if seen.contains(&id) {
+            continue;
+        }
+        seen.push(id);
+        match &function.value(id).op {
+            Op::Unknown { .. } => return Held::Unknown,
+            Op::LiveIn(same) if *same == var => {
+                if depth == 0 && arg.written {
+                    saw_set = true;
+                } else {
+                    saw_entry = true;
+                }
+            }
+            Op::Phi { inputs, .. } if depth < 6 && seen.len() < 64 => {
+                work.extend(inputs.iter().map(|&(_, input)| (input, depth + 1)));
+            }
+            // A join too deep to follow is not known to be set.
+            Op::Phi { .. } => return Held::Unknown,
+            Op::CallResult { call, .. } => {
+                if !call_can_return_float(function, *call, callees) {
+                    return Held::Unknown;
+                }
+                saw_set = true;
+            }
+            Op::Result { of, .. } => {
+                if let Op::CallResult { call, .. } = function.value(*of).op {
+                    if !call_can_return_float(function, call, callees) {
+                        return Held::Unknown;
+                    }
+                    saw_set = true;
+                } else {
+                    saw_set = true;
+                }
+            }
+            _ => saw_set = true,
+        }
+    }
+    if saw_entry {
+        if saw_set { Held::Unknown } else { Held::Entry }
+    } else if saw_set {
+        Held::Set
+    } else {
+        Held::Entry
+    }
 }
 
 /// The XMM argument registers of a Microsoft x64 call (bit N for XMM N)
@@ -3440,45 +3585,90 @@ fn arguments_with_format(
             (set.max(float).max(declared), Source::Heuristic)
         }
     };
-    // Nothing the caller wrote and no declaration shows an argument: the
-    // callee's own reads may (a wrapper forwarding its arguments, a tail
-    // jump).
-    if count == 0
-        && source == Source::Heuristic
-        && let Some(args) = read_arguments(function, &state, site, convention, callees, calls_at)
-    {
-        return (args, Source::Summary);
-    }
-    if use_ordered_floats
-        && count == 0
-        && source == Source::Heuristic
-        && prototype.is_none()
-        && (state.first().is_none_or(|e| e.is_none()) || no_gpr)
-    {
+    let collect_set_float_args = || -> Vec<RecoveredArg> {
+        if !use_ordered_floats {
+            return Vec::new();
+        }
         let max_floats = match site.target {
             Target::Direct { address } => callees.float_argument_upper_bound(address, convention),
             _ => None,
-        };
-        let mut float_only = Vec::new();
+        }
+        .or_else(|| callee_symbol.and_then(|s| super::xmm_results::symbol_float_info(s).0));
+        let mut out = Vec::new();
         for nsrn in 0..float_roots.len() {
             if max_floats.is_some_and(|bound| nsrn >= usize::from(bound)) {
                 break;
             }
-            let Some((var, arg, held, value, lane)) = float_slot(nsrn) else {
+            let Some((var, arg, _, value, lane)) = float_slot(nsrn) else {
                 break;
             };
-            if held != Held::Set || arg.spare {
+            if ordered_float_held(function, arg, callees) != Held::Set || arg.spare {
                 break;
             }
-            float_only.push(RecoveredArg {
+            out.push(RecoveredArg {
                 place: ArgPlace::Register(var),
                 float: Some(lane),
                 value,
                 confidence: Confidence::Medium,
             });
         }
+        out
+    };
+    let finish_heuristic = |mut args: Vec<RecoveredArg>, source: Source| -> (Vec<RecoveredArg>, Source) {
+        if use_ordered_floats
+            && source == Source::Heuristic
+            && prototype.is_none_or(|p| p.variadic)
+        {
+            args.extend(collect_set_float_args());
+        }
+        (args, source)
+    };
+    // Nothing the caller wrote and no declaration shows an argument: the
+    // callee's own reads may (a wrapper forwarding its arguments, a tail
+    // jump).
+    if count == 0
+        && source == Source::Heuristic
+        && let Some(mut args) = read_arguments(function, &state, site, convention, callees, calls_at)
+    {
+        if use_ordered_floats && prototype.is_none_or(|p| p.variadic) {
+            let extra = collect_set_float_args();
+            if !extra.is_empty() {
+                args.extend(extra);
+                return (args, Source::Heuristic);
+            }
+        }
+        return (args, Source::Summary);
+    }
+    if use_ordered_floats
+        && count == 0
+        && source == Source::Heuristic
+        && prototype.is_none_or(|p| p.variadic)
+    {
+        let float_only = collect_set_float_args();
         if !float_only.is_empty() {
-            return (float_only, Source::Heuristic);
+            let mut combined = Vec::new();
+            if !no_gpr && !state.is_empty() {
+                for entry in &state {
+                    let Some((arg, _)) = entry else {
+                        break;
+                    };
+                    if matches!(site.target, Target::Indirect { .. })
+                        && read_by_an_instruction(function, arg.value)
+                    {
+                        let ArgLoc::Register(var) = arg.loc;
+                        combined.push(RecoveredArg {
+                            place: ArgPlace::Register(var),
+                            float: None,
+                            value: narrow_argument(function, arg.value, calls_at),
+                            confidence: Confidence::Medium,
+                        });
+                    } else {
+                        break;
+                    }
+                }
+            }
+            combined.extend(float_only);
+            return (combined, Source::Heuristic);
         }
     }
     // A tail call to an unknown callee hands the function's own parameters
@@ -3492,8 +3682,11 @@ fn arguments_with_format(
         && source == Source::Heuristic
         && tail
         && !is_go_register_convention(convention)
-        && let Some(args) = forwarded_arguments(function, &state, callees)
+        && let Some(mut args) = forwarded_arguments(function, &state, callees)
     {
+        if use_ordered_floats && prototype.is_none_or(|p| p.variadic) {
+            args.extend(collect_set_float_args());
+        }
         return (args, Source::Heuristic);
     }
     let mut args = Vec::new();
@@ -3516,7 +3709,7 @@ fn arguments_with_format(
         // An argument register left unknown ends the list: what follows it
         // cannot be placed.
         let Some((arg, _)) = arg else {
-            return (args, source);
+            return finish_heuristic(args, source);
         };
         let ArgLoc::Register(var) = arg.loc;
         args.push(RecoveredArg {
@@ -3556,14 +3749,14 @@ fn arguments_with_format(
     }
     // Stack arguments exist only past a full set of register arguments.
     if args.len() < registers.len() || count < registers.len() {
-        return (args, source);
+        return finish_heuristic(args, source);
     }
     let wanted = match source {
         Source::Prototype => count - registers.len(),
         _ => MAX_STACK_ARGUMENTS,
     };
     let (Some(frame), Some(base)) = (frame, outgoing_stack_base(convention)) else {
-        return (args, source);
+        return finish_heuristic(args, source);
     };
     let Some(sp_at_call) = site
         .args
@@ -3571,7 +3764,7 @@ fn arguments_with_format(
         .find(|arg| arg.loc == ArgLoc::Register(frame.sp))
         .and_then(|arg| entry_stack_offset(function, arg.value, frame.sp))
     else {
-        return (args, source);
+        return finish_heuristic(args, source);
     };
     // Walk the stores that lead to the call's memory state. The walk ends
     // at the previous call, at a join, or at anything else that is not a
@@ -3627,7 +3820,7 @@ fn arguments_with_format(
             },
         });
     }
-    (args, source)
+    finish_heuristic(args, source)
 }
 
 fn describe(
@@ -3942,8 +4135,8 @@ fn describe(
     } else {
         let callee_symbol = match callee {
             Some(Callee::Import { name, .. }) => name.map(str::to_owned),
-            Some(Callee::Slot(slot_addr)) => callees.slot_name(slot_addr),
-            Some(Callee::Address(addr)) => callees.name(addr),
+            Some(Callee::Slot(slot_addr)) => callees.raw_slot_name(slot_addr),
+            Some(Callee::Address(addr)) => callees.raw_name(addr),
             None => None,
         };
         arguments_with_format(
@@ -5053,7 +5246,8 @@ pub(super) fn jni_indirect_calls(
     let mut handle_kind: IdMap<ValueId, JniHandleKind> = IdMap::default();
     let entry_sig = callees.jni_registered_method(function.entry).or_else(|| {
         callees
-            .defined_name(function.entry)
+            .raw_name(function.entry)
+            .or_else(|| callees.defined_name(function.entry))
             .or_else(|| callees.name(function.entry))
             .and_then(|name| jni::signature_for_symbol(&name))
             .map(std::sync::Arc::new)

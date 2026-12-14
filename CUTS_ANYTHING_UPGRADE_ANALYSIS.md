@@ -363,3 +363,25 @@ Hoàn thiện Tầng 8 của **Cuts Anything SAR Engine** giúp tự động ph�
 - E2E (`--release --locked`): `batch21_master_pipeline_e2e` (**4/4 pass**, `0.90s`), cùng hồi quy `batch18_polyglot_pipeline_e2e` (**4/4**), `batch19_sar_architecture_e2e` (**3/3**), `batch20_sar_diagnostics_diagrams_e2e` (**2/2**).
 - MCP (`--release --locked --bin cuts-mcp`): `destructive_open_world_and_read_only_tools_are_pinned_by_name` (**1/1**) và `capsule_tool_selection_keeps_only_persisted_reads` (**1/1**).
 - Kiểm thử CLI trực tiếp trên một APK Android Unity thực tế (`--max-functions 24 --oss-strip admob,firebase,applovin --clean-unpacked`): sinh 24 tệp C#, 1 scene Unity, 439 layout Android, 39 schema `.proto`, 110 bảng SQL, 273 endpoint API, phát hiện 23 thư viện bên thứ 3 (strip 4 SDK), 11/11 self-test tiến trình pass, xóa sạch thư mục đệm `unpacked/`, đồng thời `diagnose` offline, `verify-build` (23 stub Java/C#) và `pqc-crypto` (`hybrid-test`, `ml-kem-test --variant 1024`, `ml-dsa-test --variant 87`) đều đạt mã thoát `0`.
+
+---
+
+## 15. Batch 22–23 — Multi-DEX Split-APK, Java AST + `javac` SDK Stub Verifier, APS2/Static C++ RTTI, UnityFS 384 MiB & Komprese (`7252754`)
+
+- **Multi-DEX & Split-APK (`src/reconstruct.rs`, `src/sar_diagnostics.rs`):** hợp nhất manifest/DEX/ABI giữa các gói split APK, ưu tiên lớp launcher/Pairip VM, và tách cảnh báo `[CUTS-SPLIT-MISSING-ABI]` khỏi thư viện native hỏng.
+- **Dalvik -> Java AST & cổng `javac` (`src/dalvik_java.rs`, `src/verify_build.rs`):** khôi phục `enum` Java, folding biểu thức trước `this`/`super` trong constructor Kotlin mặc định, dựng `<init>` xuyên block, khử trùng lặp biến/catch cục bộ, lan truyền kiểu `move` hai chiều, biểu thức bậc ba liên kết phải, và sinh SDK stub generic/lồng nhau scoped theo FQN với `-Xmaxerrs 500`.
+- **Native C++ AST & Itanium RTTI (`src/cpp_ast.rs`, `src/elf_relocs.rs`, `src/classes.rs`, `src/classes/itanium.rs`):** giới hạn tên tệp template C++ cho NTFS (`<= 96` ký tự + FNV-1a 64-bit), cân bằng struct/union tiền tố, giải mã relocation `DT_ANDROID_RELA`/`DT_ANDROID_REL` (`APS2`) cho ELF64/ELF32, và bổ sung fallback RTTI tĩnh cho `libc++`.
+- **Container & chẩn đoán (`src/unity_scene.rs`, `src/sar_diagnostics.rs`):** nâng ngưỡng giải nén `UnityFS` `.unity3d`/`.bundle` lên `384 MiB` kèm ưu tiên scene, và nhận diện container Komprese.
+- **Đo kiểm trên 45 `.so` (`Batch 23`):** `45/45` thư viện OK (`0` failed), `185,673 / 215,878` hàm `complete` (`86.01%`), `30,205` `partial` (`13.99%`), nhận diện **`11,022`** lời gọi JNI tường minh (`env->` / `vm->`).
+
+---
+
+## 16. Batch 24–25 — Giảm `partial` theo Chuẩn Strict Soundness (`86.01% -> 92.11% complete`, `0 failed`) & Tài liệu Dev
+
+- **Lưu bền & mở rộng suy luận liên hàm (`src/decomp_store.rs`, `src/decompile/callee_reads.rs`, `src/decompile/return_uses.rs`):** ghi bền 7 bản đồ `use_types` vào `callee_log` trong store; bỏ trạng thái `Opaque` giả bằng cache gắn `IR_SCHEMA_VERSION` cho `AnalysisStatus::Complete | AnalysisStatus::Partial`; mở rộng `CallerIndex::aarch64_callers_ignore_float` lên `1..=4096` điểm gọi trực tiếp và theo dõi ghi đệm SIMD 128-bit đã tiêu thụ.
+- **Prologue `va_start`, trả về số nguyên/`sret`, và lời gọi float (`src/decompile/xmm_results.rs`, `src/decompile/calls.rs`, `src/decompile/emit.rs`):** hỗ trợ `movk` 32-bit cho `__vr_offs`, alias frame lớn `add xN, sp, #imm`, giao điểm MUST-hold qua các nhánh kiểm tra sớm; miễn trừ hàm trả về biểu thức số nguyên AAPCS64 cụ thể, bộ đệm `x8` (`sret`), và copy/zero-init SIMD 128-bit thuần; bổ sung `call_can_return_float` + `ordered_float_held` chặn rò rỉ `Op::Phi(LiveIn, CallResult)` sang `v0..v7`; ẩn save `d8..d15` dưới `home_spills`.
+- **Itanium C++ & JNI nâng cao (`src/decompile/itanium_sig.rs`, `src/decompile/library_types/jni.rs`, `src/decompile/pipeline.rs`):** `ItaniumParser` hỗ trợ bảng substitution (`S_`, `S<base36>_`, `St`, inline namespace), danh sách trắng container `std::` không phải HFA, `has_non_float_return`, `variadic_fixed_zero_floats`; tra cứu phương thức `_JNIEnv`/`_JavaVM`, setter `void` SWIG JNI (`is_swig_jni_void_setter`) và fallback `unoverloaded_jni_param_classes`.
+- **Kết quả đo kiểm thực tế trên 45 `.so` (`215,878` hàm):**
+  - `Batch 24`: **`197,646` `complete` (`91.55%`)**, `18,232` `partial` (`8.45%`), `0` `failed`, `11,017` lời gọi JNI.
+  - **`Batch 25`:** **`198,853` `complete` (`92.11%`)**, **`17,025` `partial` (`7.89%`)**, **`0` `failed`**, **`11,024` lời gọi JNI** (`+1,207 complete` so với Batch 24, `+13,180` so với Batch 23).
+- **Tài liệu kỹ thuật cho dev (Batch 26+):** Bổ sung [docs/dev-partial-handling-guide.md](docs/dev-partial-handling-guide.md) phân rã 100% nguyên nhân gốc từ `read-decompilation-diagnostics` và đặc tả kỹ thuật cho các hạng mục còn giải quyết hợp lệ được ở Batch 26+ (render trực tiếp `return v0;` / đối số `v0..v7`, hằng `va_start` 64-bit `0xffffff80ffffffd8`, non-trivial struct trong `ItaniumParser`, và lệnh NEON còn thiếu).

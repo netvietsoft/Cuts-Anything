@@ -4114,6 +4114,7 @@ impl<'a> Builder<'a> {
                 issues: Vec::new(),
                 omitted_issues: 0,
                 fragment_exits: Vec::new(),
+                vector_float_returns: false,
             },
             block_phis: vec![Vec::new(); blocks],
             phi_inputs: Default::default(),

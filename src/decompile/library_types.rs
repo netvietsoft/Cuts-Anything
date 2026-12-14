@@ -1826,7 +1826,10 @@ impl<'a> Pass<'a> {
         if let Some(sig) = self.callees.jni_registered_method(self.function.entry) {
             return Some((sig, ProtoSource::BuiltInTable));
         }
-        if let Some(name) = self.callees.defined_name(self.function.entry)
+        if let Some(name) = self
+            .callees
+            .raw_name(self.function.entry)
+            .or_else(|| self.callees.defined_name(self.function.entry))
             && let Some(sig) = jni::signature_for_symbol(&name)
         {
             return Some((Arc::new(sig), ProtoSource::Symbol));

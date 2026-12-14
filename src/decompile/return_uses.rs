@@ -615,6 +615,28 @@ impl CallerIndex {
         })
     }
 
+    /// Whether this AArch64 image has 1..=4096 direct `bl` calls to `entry`
+    /// (with no direct jumps to `entry` and `entry`'s address not taken in code
+    /// or data), and every caller ignores or overwrites `v0..v3` without reading
+    /// or handing them on.
+    pub fn aarch64_callers_ignore_float(&self, entry: u64) -> bool {
+        if !self.aarch64 || self.taken.binary_search(&entry).is_ok() {
+            return false;
+        }
+        if !targeted(&self.jumps, entry).is_empty() {
+            return false;
+        }
+        let sites = targeted(&self.calls, entry);
+        if !(1..=4096).contains(&sites.len()) {
+            return false;
+        }
+        let mut callees: HashMap<(u64, u8), Option<CalleeKept>> = HashMap::new();
+        sites.iter().all(|&(_, next)| {
+            self.walk_aarch64(next, A64_LIVE_FLOAT, Mode::Caller, 0, &mut callees)
+                .is_some_and(|o| !o.float_handed_on)
+        })
+    }
+
     /// The bytes from `address` to the end of its executable segment.
     fn code_at(&self, address: u64) -> Option<&[u8]> {
         let at = self.code.partition_point(|(start, _)| *start <= address);

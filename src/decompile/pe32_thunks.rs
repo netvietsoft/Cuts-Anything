@@ -68,12 +68,22 @@ impl CalleeSource for Pe32ImportThunks<'_> {
             .or_else(|| self.thunk(address).as_ref().and_then(display_name))
     }
 
+    fn raw_name(&self, address: u64) -> Option<String> {
+        self.inner
+            .raw_name(address)
+            .or_else(|| self.thunk(address).as_ref().and_then(display_name))
+    }
+
     fn inferred_name(&self, address: u64) -> Option<String> {
         self.inner.inferred_name(address)
     }
 
     fn slot_name(&self, slot: u64) -> Option<String> {
         self.inner.slot_name(slot)
+    }
+
+    fn raw_slot_name(&self, slot: u64) -> Option<String> {
+        self.inner.raw_slot_name(slot)
     }
 
     fn guard_dispatch_start(&self, address: u64) -> bool {
@@ -171,6 +181,29 @@ impl CalleeSource for Pe32ImportThunks<'_> {
         address: u64,
     ) -> Option<std::sync::Arc<super::return_uses::UnreadResult>> {
         self.inner.unread_result(address)
+    }
+
+    fn float_argument_upper_bound(&self, address: u64, convention: CallConvention) -> Option<u8> {
+        self.inner.float_argument_upper_bound(address, convention)
+    }
+
+    fn float_returns_nothing(&self, address: u64, convention: CallConvention) -> bool {
+        self.inner.float_returns_nothing(address, convention)
+    }
+
+    fn jni_registered_method(
+        &self,
+        address: u64,
+    ) -> Option<std::sync::Arc<super::library_types::jni::JniFunctionSig>> {
+        self.inner.jni_registered_method(address)
+    }
+
+    fn is_void_elf_lifecycle(&self, address: u64) -> bool {
+        self.inner.is_void_elf_lifecycle(address)
+    }
+
+    fn exact_pure_float_arity(&self, address: u64, convention: CallConvention) -> Option<u8> {
+        self.inner.exact_pure_float_arity(address, convention)
     }
 
     fn string_at(&self, address: u64) -> Option<(String, bool)> {

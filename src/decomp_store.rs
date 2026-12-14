@@ -3240,9 +3240,31 @@ mod callee_log {
         /// after the PE32 thunks, which are then written even when empty,
         /// only when there is one.
         msvc_x64_helpers: BTreeMap<u64, MsvcX64Helper>,
+        /// Batch 24 use-types answers (`raw_name`, `raw_slot_name`,
+        /// `float_argument_upper_bound`, `float_returns_nothing`,
+        /// `is_void_elf_lifecycle`, `exact_pure_float_arity`,
+        /// `jni_registered_method`), stored as one presence-masked bundle
+        /// after `msvc_x64_helpers` only when at least one map is non-empty.
+        raw_names: BTreeMap<u64, String>,
+        raw_slot_names: BTreeMap<u64, String>,
+        float_bounds: BTreeMap<u64, u8>,
+        float_voids: BTreeMap<u64, ()>,
+        void_lifecycles: BTreeMap<u64, ()>,
+        pure_float_arities: BTreeMap<u64, u8>,
+        jni_methods: BTreeMap<u64, (String, String)>,
     }
 
     impl Extension {
+        fn has_float_use_types(&self) -> bool {
+            !self.raw_names.is_empty()
+                || !self.raw_slot_names.is_empty()
+                || !self.float_bounds.is_empty()
+                || !self.float_voids.is_empty()
+                || !self.void_lifecycles.is_empty()
+                || !self.pure_float_arities.is_empty()
+                || !self.jni_methods.is_empty()
+        }
+
         fn is_empty(&self) -> bool {
             self.defined_names.is_empty()
                 && self.name_evidence.is_empty()
@@ -3256,6 +3278,7 @@ mod callee_log {
                 && self.unread_results.is_empty()
                 && self.pe32_thunks.is_empty()
                 && self.msvc_x64_helpers.is_empty()
+                && !self.has_float_use_types()
         }
 
         fn encode(&self, out: &mut Vec<u8>, entry: u64) {
@@ -3278,7 +3301,8 @@ mod callee_log {
                 push_str(out, name);
                 previous = row;
             }
-            let helpers = !self.msvc_x64_helpers.is_empty();
+            let float_use_types = self.has_float_use_types();
+            let helpers = !self.msvc_x64_helpers.is_empty() || float_use_types;
             let thunks = !self.pe32_thunks.is_empty() || helpers;
             let later = !self.unread_results.is_empty() || thunks;
             if !self.objc_arc_registers.is_empty()
@@ -3348,6 +3372,66 @@ mod callee_log {
                     push_varint(out, zigzag(address.wrapping_sub(previous) as i64));
                     out.push(helper.code());
                     previous = address;
+                }
+            }
+            if float_use_types {
+                let flags = u8::from(!self.raw_names.is_empty())
+                    | (u8::from(!self.raw_slot_names.is_empty()) << 1)
+                    | (u8::from(!self.float_bounds.is_empty()) << 2)
+                    | (u8::from(!self.float_voids.is_empty()) << 3)
+                    | (u8::from(!self.void_lifecycles.is_empty()) << 4)
+                    | (u8::from(!self.pure_float_arities.is_empty()) << 5)
+                    | (u8::from(!self.jni_methods.is_empty()) << 6);
+                out.push(flags);
+                if !self.raw_names.is_empty() {
+                    push_names(out, &self.raw_names, entry);
+                }
+                if !self.raw_slot_names.is_empty() {
+                    push_names(out, &self.raw_slot_names, entry);
+                }
+                if !self.float_bounds.is_empty() {
+                    push_varint(out, self.float_bounds.len() as u64);
+                    let mut previous = entry;
+                    for (&address, &bound) in &self.float_bounds {
+                        push_varint(out, zigzag(address.wrapping_sub(previous) as i64));
+                        out.push(bound);
+                        previous = address;
+                    }
+                }
+                if !self.float_voids.is_empty() {
+                    push_varint(out, self.float_voids.len() as u64);
+                    let mut previous = entry;
+                    for &address in self.float_voids.keys() {
+                        push_varint(out, zigzag(address.wrapping_sub(previous) as i64));
+                        previous = address;
+                    }
+                }
+                if !self.void_lifecycles.is_empty() {
+                    push_varint(out, self.void_lifecycles.len() as u64);
+                    let mut previous = entry;
+                    for &address in self.void_lifecycles.keys() {
+                        push_varint(out, zigzag(address.wrapping_sub(previous) as i64));
+                        previous = address;
+                    }
+                }
+                if !self.pure_float_arities.is_empty() {
+                    push_varint(out, self.pure_float_arities.len() as u64);
+                    let mut previous = entry;
+                    for (&address, &arity) in &self.pure_float_arities {
+                        push_varint(out, zigzag(address.wrapping_sub(previous) as i64));
+                        out.push(arity);
+                        previous = address;
+                    }
+                }
+                if !self.jni_methods.is_empty() {
+                    push_varint(out, self.jni_methods.len() as u64);
+                    let mut previous = entry;
+                    for (&address, (symbol, descriptor)) in &self.jni_methods {
+                        push_varint(out, zigzag(address.wrapping_sub(previous) as i64));
+                        push_str(out, symbol);
+                        push_str(out, descriptor);
+                        previous = address;
+                    }
                 }
             }
         }
@@ -3481,10 +3565,134 @@ mod callee_log {
                         .context("callee answer has an unknown run-time routine")
                 })?;
                 ensure!(
-                    !answers.is_empty(),
+                    !answers.is_empty() || !input.0.is_empty(),
                     "callee answers have an empty run-time routine section"
                 );
                 answers
+            };
+            let (
+                raw_names,
+                raw_slot_names,
+                float_bounds,
+                float_voids,
+                void_lifecycles,
+                pure_float_arities,
+                jni_methods,
+            ) = if input.0.is_empty() {
+                (
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                )
+            } else {
+                let flags = input.byte()?;
+                ensure!(
+                    flags != 0 && flags < 0x80,
+                    "callee answers have invalid float extension flags"
+                );
+                let raw_names = if flags & 1 != 0 {
+                    let map = read_keyed(input, entry, Reader::string)?;
+                    ensure!(!map.is_empty(), "callee answers have an empty raw names section");
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                let raw_slot_names = if flags & 2 != 0 {
+                    let map = read_keyed(input, entry, Reader::string)?;
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty raw slot names section"
+                    );
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                let float_bounds = if flags & 4 != 0 {
+                    let map = read_keyed(input, entry, |input| {
+                        let bound = input.byte()?;
+                        ensure!(bound <= 8, "callee answer has an invalid float bound");
+                        Ok(bound)
+                    })?;
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty float bounds section"
+                    );
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                let float_voids = if flags & 8 != 0 {
+                    let map = read_keyed(input, entry, |_| Ok(()))?;
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty float voids section"
+                    );
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                let void_lifecycles = if flags & 16 != 0 {
+                    let map = read_keyed(input, entry, |_| Ok(()))?;
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty void lifecycles section"
+                    );
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                let pure_float_arities = if flags & 32 != 0 {
+                    let map = read_keyed(input, entry, |input| {
+                        let arity = input.byte()?;
+                        ensure!(
+                            (1..=8).contains(&arity),
+                            "callee answer has an invalid pure float arity"
+                        );
+                        Ok(arity)
+                    })?;
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty pure float arities section"
+                    );
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                let jni_methods = if flags & 64 != 0 {
+                    let map = read_keyed(input, entry, |input| {
+                        let symbol = input.string()?;
+                        let descriptor = input.string()?;
+                        ensure!(
+                            crate::decompile::library_types::jni::parse_registered_method(
+                                &symbol,
+                                &descriptor
+                            )
+                            .is_some(),
+                            "callee answer has an invalid JNI registered method"
+                        );
+                        Ok((symbol, descriptor))
+                    })?;
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty JNI methods section"
+                    );
+                    map
+                } else {
+                    BTreeMap::new()
+                };
+                (
+                    raw_names,
+                    raw_slot_names,
+                    float_bounds,
+                    float_voids,
+                    void_lifecycles,
+                    pure_float_arities,
+                    jni_methods,
+                )
             };
             let extension = Self {
                 defined_names,
@@ -3499,6 +3707,13 @@ mod callee_log {
                 unread_results,
                 pe32_thunks,
                 msvc_x64_helpers,
+                raw_names,
+                raw_slot_names,
+                float_bounds,
+                float_voids,
+                void_lifecycles,
+                pure_float_arities,
+                jni_methods,
             };
             ensure!(
                 !extension.is_empty(),
@@ -3824,8 +4039,24 @@ mod callee_log {
             self.names.get(&address).cloned()
         }
 
+        fn raw_name(&self, address: u64) -> Option<String> {
+            self.extension
+                .raw_names
+                .get(&address)
+                .cloned()
+                .or_else(|| self.names.get(&address).cloned())
+        }
+
         fn slot_name(&self, slot: u64) -> Option<String> {
             self.slot_names.get(&slot).cloned()
+        }
+
+        fn raw_slot_name(&self, slot: u64) -> Option<String> {
+            self.extension
+                .raw_slot_names
+                .get(&slot)
+                .cloned()
+                .or_else(|| self.slot_names.get(&slot).cloned())
         }
 
         fn inferred_name(&self, address: u64) -> Option<String> {
@@ -3926,6 +4157,35 @@ mod callee_log {
         fn unread_result(&self, address: u64) -> Option<Arc<UnreadResult>> {
             let json = self.extension.unread_results.get(&address)?;
             serde_json::from_str(json).ok().map(Arc::new)
+        }
+
+        fn float_argument_upper_bound(
+            &self,
+            address: u64,
+            _convention: CallConvention,
+        ) -> Option<u8> {
+            self.extension.float_bounds.get(&address).copied()
+        }
+
+        fn float_returns_nothing(&self, address: u64, _convention: CallConvention) -> bool {
+            self.extension.float_voids.contains_key(&address)
+        }
+
+        fn jni_registered_method(
+            &self,
+            address: u64,
+        ) -> Option<Arc<crate::decompile::library_types::jni::JniFunctionSig>> {
+            let (symbol, descriptor) = self.extension.jni_methods.get(&address)?;
+            crate::decompile::library_types::jni::parse_registered_method(symbol, descriptor)
+                .map(Arc::new)
+        }
+
+        fn is_void_elf_lifecycle(&self, address: u64) -> bool {
+            self.extension.void_lifecycles.contains_key(&address)
+        }
+
+        fn exact_pure_float_arity(&self, address: u64, _convention: CallConvention) -> Option<u8> {
+            self.extension.pure_float_arities.get(&address).copied()
         }
     }
 
@@ -4031,10 +4291,40 @@ mod callee_log {
             answer
         }
 
+        fn raw_name(&self, address: u64) -> Option<String> {
+            let answer = self.inner.raw_name(address);
+            if let Some(raw) = &answer {
+                let is_same_as_name = self.log.borrow().names.get(&address) == Some(raw)
+                    || self.inner.name(address).as_ref() == Some(raw);
+                let mut log = self.log.borrow_mut();
+                if is_same_as_name {
+                    log.names.entry(address).or_insert_with(|| raw.clone());
+                } else {
+                    log.extension.raw_names.insert(address, raw.clone());
+                }
+            }
+            answer
+        }
+
         fn slot_name(&self, slot: u64) -> Option<String> {
             let answer = self.inner.slot_name(slot);
             if let Some(name) = &answer {
                 self.log.borrow_mut().slot_names.insert(slot, name.clone());
+            }
+            answer
+        }
+
+        fn raw_slot_name(&self, slot: u64) -> Option<String> {
+            let answer = self.inner.raw_slot_name(slot);
+            if let Some(raw) = &answer {
+                let is_same_as_slot_name = self.log.borrow().slot_names.get(&slot) == Some(raw)
+                    || self.inner.slot_name(slot).as_ref() == Some(raw);
+                let mut log = self.log.borrow_mut();
+                if is_same_as_slot_name {
+                    log.slot_names.entry(slot).or_insert_with(|| raw.clone());
+                } else {
+                    log.extension.raw_slot_names.insert(slot, raw.clone());
+                }
             }
             answer
         }
@@ -4228,6 +4518,79 @@ mod callee_log {
                     .extension
                     .unread_results
                     .insert(address, json);
+            }
+            answer
+        }
+
+        fn float_argument_upper_bound(
+            &self,
+            address: u64,
+            convention: CallConvention,
+        ) -> Option<u8> {
+            let answer = self.inner.float_argument_upper_bound(address, convention);
+            if let Some(bound) = answer
+                && bound <= 8
+            {
+                self.log
+                    .borrow_mut()
+                    .extension
+                    .float_bounds
+                    .insert(address, bound);
+            }
+            answer
+        }
+
+        fn float_returns_nothing(&self, address: u64, convention: CallConvention) -> bool {
+            let answer = self.inner.float_returns_nothing(address, convention);
+            if answer {
+                self.log
+                    .borrow_mut()
+                    .extension
+                    .float_voids
+                    .insert(address, ());
+            }
+            answer
+        }
+
+        fn jni_registered_method(
+            &self,
+            address: u64,
+        ) -> Option<Arc<crate::decompile::library_types::jni::JniFunctionSig>> {
+            let answer = self.inner.jni_registered_method(address);
+            if let Some(sig) = &answer
+                && let Some(descriptor) = &sig.descriptor
+            {
+                self.log
+                    .borrow_mut()
+                    .extension
+                    .jni_methods
+                    .insert(address, (sig.symbol.clone(), descriptor.clone()));
+            }
+            answer
+        }
+
+        fn is_void_elf_lifecycle(&self, address: u64) -> bool {
+            let answer = self.inner.is_void_elf_lifecycle(address);
+            if answer {
+                self.log
+                    .borrow_mut()
+                    .extension
+                    .void_lifecycles
+                    .insert(address, ());
+            }
+            answer
+        }
+
+        fn exact_pure_float_arity(&self, address: u64, convention: CallConvention) -> Option<u8> {
+            let answer = self.inner.exact_pure_float_arity(address, convention);
+            if let Some(arity) = answer
+                && (1..=8).contains(&arity)
+            {
+                self.log
+                    .borrow_mut()
+                    .extension
+                    .pure_float_arities
+                    .insert(address, arity);
             }
             answer
         }
@@ -4869,6 +5232,129 @@ mod callee_log_tests {
                 .downcast_ref::<super::StaleArtifact>()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn batch24_use_types_float_and_jni_answers_round_trip() -> Result<()> {
+        use crate::decompile::library_types::jni::{JniFunctionSig, parse_registered_method};
+        use crate::ir::CallConvention;
+        use std::sync::Arc;
+
+        struct Batch24Source(Arc<JniFunctionSig>);
+        impl CalleeSource for Batch24Source {
+            fn name(&self, address: u64) -> Option<String> {
+                match address {
+                    0x2000 => Some("MMCodec::AudioStream::setSpeed".to_owned()),
+                    0x2010 => Some("plain_c_fn".to_owned()),
+                    _ => None,
+                }
+            }
+            fn raw_name(&self, address: u64) -> Option<String> {
+                match address {
+                    0x2000 => Some("_ZN7MMCodec11AudioStream8setSpeedEf".to_owned()),
+                    0x2010 => Some("plain_c_fn".to_owned()),
+                    _ => None,
+                }
+            }
+            fn slot_name(&self, slot: u64) -> Option<String> {
+                (slot == 0x8000).then(|| "Foo::bar".to_owned())
+            }
+            fn raw_slot_name(&self, slot: u64) -> Option<String> {
+                (slot == 0x8000).then(|| "_ZN3Foo3barEf".to_owned())
+            }
+            fn float_argument_upper_bound(
+                &self,
+                address: u64,
+                _convention: CallConvention,
+            ) -> Option<u8> {
+                (address == 0x2020).then_some(2)
+            }
+            fn float_returns_nothing(&self, address: u64, _convention: CallConvention) -> bool {
+                address == 0x2030
+            }
+            fn is_void_elf_lifecycle(&self, address: u64) -> bool {
+                address == 0x2040
+            }
+            fn exact_pure_float_arity(
+                &self,
+                address: u64,
+                _convention: CallConvention,
+            ) -> Option<u8> {
+                (address == 0x2050).then_some(3)
+            }
+            fn jni_registered_method(&self, address: u64) -> Option<Arc<JniFunctionSig>> {
+                (address == 0x2060).then(|| Arc::clone(&self.0))
+            }
+        }
+
+        let sig = Arc::new(parse_registered_method("nativeScale", "(IF)I").unwrap());
+        let src = Batch24Source(Arc::clone(&sig));
+        let recording = Recording::new(&src);
+        assert_eq!(
+            recording.name(0x2000).as_deref(),
+            Some("MMCodec::AudioStream::setSpeed")
+        );
+        assert_eq!(
+            recording.raw_name(0x2000).as_deref(),
+            Some("_ZN7MMCodec11AudioStream8setSpeedEf")
+        );
+        assert_eq!(recording.name(0x2010).as_deref(), Some("plain_c_fn"));
+        assert_eq!(recording.raw_name(0x2010).as_deref(), Some("plain_c_fn"));
+        assert_eq!(recording.slot_name(0x8000).as_deref(), Some("Foo::bar"));
+        assert_eq!(
+            recording.raw_slot_name(0x8000).as_deref(),
+            Some("_ZN3Foo3barEf")
+        );
+        assert_eq!(
+            recording.float_argument_upper_bound(0x2020, CallConvention::Aapcs64),
+            Some(2)
+        );
+        assert!(recording.float_returns_nothing(0x2030, CallConvention::Aapcs64));
+        assert!(recording.is_void_elf_lifecycle(0x2040));
+        assert_eq!(
+            recording.exact_pure_float_arity(0x2050, CallConvention::Aapcs64),
+            Some(3)
+        );
+        assert_eq!(recording.jni_registered_method(0x2060).as_deref(), Some(&*sig));
+
+        let log = recording.into_log();
+        let bytes = log.encode(0x1000)?;
+        let replay = CalleeLog::decode(&bytes, 0x1000)?;
+        assert_eq!(replay, log);
+        assert_eq!(
+            replay.raw_name(0x2000).as_deref(),
+            Some("_ZN7MMCodec11AudioStream8setSpeedEf")
+        );
+        assert_eq!(replay.raw_name(0x2010).as_deref(), Some("plain_c_fn"));
+        assert_eq!(replay.raw_slot_name(0x8000).as_deref(), Some("_ZN3Foo3barEf"));
+        assert_eq!(
+            replay.float_argument_upper_bound(0x2020, CallConvention::Aapcs64),
+            Some(2)
+        );
+        assert!(replay.float_returns_nothing(0x2030, CallConvention::Aapcs64));
+        assert!(replay.is_void_elf_lifecycle(0x2040));
+        assert_eq!(
+            replay.exact_pure_float_arity(0x2050, CallConvention::Aapcs64),
+            Some(3)
+        );
+        assert_eq!(replay.jni_registered_method(0x2060).as_deref(), Some(&*sig));
+        assert!(CalleeLog::decode(&bytes[..bytes.len() - 1], 0x1000).is_err());
+
+        // When none of the 7 Batch 24 fields are non-empty, encoding stays byte-identical.
+        let empty = Recording::new(&Table);
+        let _ = empty.raw_name(0x1000);
+        let baseline_only = Recording::new(&Table);
+        let _ = baseline_only.name(0x1000);
+        let baseline_bytes = baseline_only.into_log().encode(0)?;
+        assert_eq!(
+            empty.into_log().encode(0)?,
+            vec![4, 1, 0x80, 64, 4, b'm', b'a', b'i', b'n', 0, 0, 0, 0, 0, 0, 0, 0]
+        );
+        assert_eq!(
+            baseline_bytes,
+            vec![4, 1, 0x80, 64, 4, b'm', b'a', b'i', b'n', 0, 0, 0, 0, 0, 0, 0, 0]
+        );
+        Ok(())
     }
 }
 

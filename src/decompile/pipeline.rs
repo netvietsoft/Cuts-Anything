@@ -1023,6 +1023,81 @@ mod tests;
 /// The starts of other functions Go's function table lists among those a
 /// tail call may enter: the starts left out of `ir` and the destinations of
 /// the graph's tail jumps.
+fn value_reaches_unknown(function: &hir::Function, root: hir::ValueId) -> bool {
+    let mut seen: Vec<hir::ValueId> = Vec::new();
+    let mut stack = vec![root];
+    while let Some(id) = stack.pop() {
+        if seen.contains(&id) {
+            continue;
+        }
+        seen.push(id);
+        let Some(val) = function.values.get(id as usize) else {
+            continue;
+        };
+        match &val.op {
+            hir::Op::Unknown { .. } => return true,
+            hir::Op::Phi { inputs, .. } if seen.len() < 64 => {
+                stack.extend(inputs.iter().map(|&(_, input)| input));
+            }
+            op if seen.len() < 64 && val.tainted => {
+                op.for_each_operand(|operand| stack.push(operand));
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+fn zero_aarch64_va_save_unknowns(
+    function: &mut hir::Function,
+    va_stores: &std::collections::BTreeSet<u64>,
+) {
+    let mut store_indices = Vec::new();
+    for (id, value) in function.values.iter().enumerate() {
+        if let hir::Op::Store { v, .. } = value.op
+            && function
+                .origins
+                .members(value.origin)
+                .iter()
+                .any(|&ix| {
+                    function
+                        .insns
+                        .get(ix as usize)
+                        .is_some_and(|insn| va_stores.contains(&insn.address))
+                })
+            && value_reaches_unknown(function, v)
+        {
+            store_indices.push((id, v, value.origin));
+        }
+    }
+    if store_indices.is_empty() {
+        return;
+    }
+    for (store_id, old_v, store_origin) in store_indices {
+        let Some(old) = function.values.get(old_v as usize) else {
+            continue;
+        };
+        let zero_val = hir::Value {
+            op: hir::Op::constant(0),
+            bits: old.bits,
+            class: old.class,
+            origin: store_origin,
+            basis: super::origin::Basis::Derived,
+            uses: 0,
+            tainted: false,
+            rule: None,
+        };
+        let Ok(zero_id) = hir::ValueId::try_from(function.values.len()) else {
+            break;
+        };
+        function.values.push(zero_val);
+        if let hir::Op::Store { v, .. } = &mut function.values[store_id].op {
+            *v = zero_id;
+        }
+    }
+    function.recount();
+}
+
 fn go_tail_targets(ir: &FunctionIr, side: &GraphSideInfo, callees: &dyn CalleeSource) -> Vec<u64> {
     let jumped = ir
         .blocks
@@ -1192,7 +1267,13 @@ pub(crate) fn native(
     // function; only the discharge's shown-place merge needs a second one.
     let mut float_hidden = float_convention
         .map(|convention| {
-            super::xmm_results::hidden(&ir, &super::xmm_results::Sites::NONE, convention, observed)
+            super::xmm_results::hidden_with_use_types(
+                &ir,
+                &super::xmm_results::Sites::NONE,
+                convention,
+                observed,
+                profile.has_use_types(),
+            )
         })
         .unwrap_or_default();
     let sites = float_sites_from(&ir, &float_hidden);
@@ -1285,11 +1366,12 @@ pub(crate) fn native(
                 };
                 let retry_hidden = float_convention
                     .map(|convention| {
-                        super::xmm_results::hidden(
+                        super::xmm_results::hidden_with_use_types(
                             &again,
                             &super::xmm_results::Sites::NONE,
                             convention,
                             observed,
+                            profile.has_use_types(),
                         )
                     })
                     .unwrap_or_default();
@@ -1339,6 +1421,14 @@ pub(crate) fn native(
             // function partial, with the instruction that left it.
             if float_convention.is_some() {
                 super::xmm_results::report_from(&float_hidden, &mut function);
+            }
+            if profile.has_use_types()
+                && float_convention == Some(super::xmm_results::FloatConvention::Aapcs64)
+            {
+                let va_stores = super::xmm_results::aarch64_all_variadic_save_stores(&ir);
+                if !va_stores.is_empty() {
+                    zero_aarch64_va_save_unknowns(&mut function, &va_stores);
+                }
             }
             // Simplification spends what construction left of the
             // function's budget. At a cap it stops with a valid, partially
@@ -1399,6 +1489,18 @@ pub(crate) fn native(
                 // needed; most of those values are gone, and nothing from
                 // here on adds one.
                 function.values.shrink_to_fit();
+                if profile.has_use_types()
+                    && matches!(
+                        float_convention,
+                        Some(
+                            super::xmm_results::FloatConvention::Aapcs64
+                                | super::xmm_results::FloatConvention::SysVAmd64
+                        )
+                    )
+                    && !super::xmm_results::is_known_non_float_return_entry(&ir, callees)
+                {
+                    function.vector_float_returns = true;
+                }
                 let mut table = calls::recover_with_objc_arc(
                     &function,
                     callees,
@@ -1423,6 +1525,7 @@ pub(crate) fn native(
                         convention,
                         observed,
                         &float_hidden,
+                        profile.has_use_types(),
                     )
                 } else {
                     None
@@ -1515,6 +1618,29 @@ pub(crate) fn native(
                             .is_none_or(|register| spilled & (1 << register) == 0)
                     });
                 }
+                if observed == super::xmm_results::Observed::EntryAndResults
+                    && profile.has_use_types()
+                    && float_convention == Some(super::xmm_results::FloatConvention::Aapcs64)
+                    && let Some(spill) = super::xmm_results::aarch64_entry_variadic_spill(&ir)
+                {
+                    summary.params.retain(|param| {
+                        let summary::ParamPlace::Register(_) = param.place else {
+                            return true;
+                        };
+                        if let Some(register) = super::xmm_results::argument_register(
+                            super::xmm_results::FloatConvention::Aapcs64,
+                            &param.name,
+                        ) {
+                            return spill.spilled_only_fpr & (1 << register) == 0;
+                        }
+                        if let Some(register) =
+                            super::xmm_results::aarch64_gpr_argument_register(&param.name)
+                        {
+                            return spill.spilled_only_gpr & (1 << register) == 0;
+                        }
+                        true
+                    });
+                }
                 // The two register classes the body reads, with no order
                 // between them: the signature lists a parameter order the
                 // body does not establish unless an explicit prototype or
@@ -1565,7 +1691,7 @@ pub(crate) fn native(
                             Some(classes)
                         })
                         .or_else(|| {
-                            callees.name(function.entry).as_deref().and_then(|sym| {
+                            callees.raw_name(function.entry).as_deref().and_then(|sym| {
                                 super::itanium_sig::ordered_entry_parameters(
                                     sym,
                                     gprs.len(),
@@ -1582,12 +1708,21 @@ pub(crate) fn native(
                                         .and_then(|sig| sig.param_classes())
                                         .or_else(|| {
                                             callees
-                                                .name(function.entry)
+                                                .raw_name(function.entry)
                                                 .as_deref()
-                                                .and_then(
-                                                    super::library_types::jni::signature_for_symbol,
-                                                )
-                                                .and_then(|sig| sig.param_classes())
+                                                .and_then(|sym| {
+                                                    super::library_types::jni::signature_for_symbol(
+                                                        sym,
+                                                    )
+                                                    .and_then(|sig| sig.param_classes())
+                                                    .or_else(|| {
+                                                        super::library_types::jni::unoverloaded_jni_param_classes(
+                                                            sym,
+                                                            gprs.len(),
+                                                            fprs.len(),
+                                                        )
+                                                    })
+                                                })
                                         })
                                 })
                                 .flatten()
