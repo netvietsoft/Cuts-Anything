@@ -388,7 +388,7 @@ Build a pinned reference index from the published graphs of any sweep. A target 
   Recovers C++ `.hpp`/`.cpp` classes, `this->field_0xNN` members, STL normalization, Doxygen comments, and virtual slot overrides from ELF/PE/Mach-O binaries (including `-fno-rtti` unowned vtable recovery). MCP equivalent: `render_cpp_ast`.
 - `cuts csharp-ast <PATH> [--metadata PATH] [--class FILTER] [--max-types N] [--oss-policy POLICY] [--no-semantic-names] [--output-dir DIR] [--json]`
   Reconstructs `.cs` source files with XML `/// <summary>` docs, auto-properties, `[DllImport]` P/Invoke signatures, `override` lineage, and `csc.exe`-compilable bodies from ECMA-335 `.NET CIL` assemblies or Unity IL2CPP `global-metadata.dat` pairs. MCP equivalent: `render_csharp_ast`.
-- `cuts dart-ast <PATH> [--class FILTER] [--max-classes N] [--oss-policy POLICY] [--no-semantic-names] [--output-dir DIR] [--json]`
+- `cuts dart-ast <PATH> [--package FILTER] [--max-functions N] [--oss-policy POLICY] [--output-dir DIR] [--json]`
   Reconstructs Dart `.dart` classes with `///` DartDoc, Flutter `MethodChannel` bridge extraction, and `pubspec.yaml` from Dart AOT snapshots (`libapp.so` / APK / Mach-O / snapshot blob). MCP equivalent: `render_dart_ast`.
 
 ## System Architecture Reconstructor (SAR Engine, Tiers 3-7 — Batch 19)
@@ -435,3 +435,11 @@ Build a pinned reference index from the published graphs of any sweep. A target 
   Synthesizes missing Type-Safe SDK Stubs (Java/C#/Swift) and invokes available compilers (`javac`, `.NET`) to verify workspace buildability (`verification/build-verification.json`). MCP equivalent: `verify_reconstructed_build`.
 - `cuts studio <WORKSPACE> [--host 127.0.0.1] [--port 8090]`
   Starts an embedded interactive local web inspector (`axum`) serving offline SVG Mermaid diagrams, `[CUTS-NOTIFY]` & PQC reports, path-jailed `/api/source` browsing, and live Behavioral Twin routes under `/twin/*`.
+
+## Batch 22–23: Split APKs, Pairip VM, Komprese, ELF RELR RTTI & Multi-Language Build Verification
+
+- **Split APK bundles (`.xapk`, `.apks`, `.apkm`)**: `reconstruct`, `arch-reconstruct`, `unity-project`, `dex-java`, `kotlin-ast`, `android-res`, and `verify-build` transparently merge member APKs inside a split container, including nested Unity `base.apk!assets/bin/Data/...` and `.split0..N` assets into `.unity` scenes and `.prefab` hierarchies.
+- **Multi-DEX & Pairip VM detection**: Merged Multi-DEX class, enum, and switch reconstruction with static Pairip (`libpairipcore.so`) VM hook detection and reporting in `arch-diagnose` / `reconstruct`.
+- **ByteDance Komprese (`\x7fKOM`) containers**: Recognized by `cuts inspect`, extractable via `cuts materialize`, and recursively peeled during SAR reconstruction.
+- **ELF `DT_RELR` / `SHT_RELR` & static relocation C++ RTTI**: `cuts classes`, `cuts class`, and `cuts cpp-ast` decode `DT_RELR`/`SHT_RELR` relative relocations alongside `R_AARCH64_ABS64` and `R_X86_64_64` to recover Itanium ABI C++ class hierarchies, vtables, and constructor/destructor slots from stripped and JNI `.so` libraries without dynamic relocation expansion.
+- **Multi-language `verify-build` & type-safe SDK stubs**: `cuts verify-build <WORKSPACE>` generates FQN-scoped SDK stubs (`third_party/sdk_stubs/`), resolves generic/varargs constructor overloads and Kotlin `$default` super-call ordering, runs syntax/compiler verification across Java, Kotlin, C#, C++ (with standalone `-fsyntax-only` fallback), and Swift, and records status in `verification/build-verification.json`.

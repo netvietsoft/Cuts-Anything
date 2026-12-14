@@ -23,6 +23,7 @@ GUIDES = (
     "docs/benchmark-results.md",
     "docs/cli-reference.md",
     "docs/dyld-shared-cache.md",
+    "docs/huong-dan-su-dung.md",
     "docs/install.md",
     "docs/kernelcache.md",
     "docs/library-signatures.md",

@@ -20,7 +20,8 @@
   <a href="#use-it-from-the-terminal">Terminal</a> ·
   <a href="#what-it-reads">Formats</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
-  <a href="#documentation">Docs</a>
+  <a href="#documentation">Docs</a> ·
+  <a href="docs/huong-dan-su-dung.md">Tiếng Việt</a>
 </p>
 
 ---
@@ -104,7 +105,19 @@ These numbers come from the release-candidate build, measured on Linux with 32 C
 cuts-mcp setup          # adds Cuts Anything to Claude Code, Claude Desktop and Cursor
 ```
 
-**Or build from source.** This needs Rust 1.98 or newer. On Windows, use the Visual Studio C++ Build Tools or MinGW-w64. Every platform is covered in [docs/install.md](docs/install.md).
+**Or install from a local clone with one command** (uses an existing release/target build or compiles with Cargo, installs `cuts` and `cuts-mcp` onto your `PATH`, and runs `cuts-mcp setup`):
+
+```powershell
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+```sh
+# Linux / macOS
+./scripts/install.sh
+```
+
+**Or build and install directly with Cargo.** This needs Rust 1.98 or newer. On Windows, use the Visual Studio C++ Build Tools or MinGW-w64. Every platform and option is covered in [docs/install.md](docs/install.md) ([Hướng dẫn Tiếng Việt](docs/huong-dan-su-dung.md)).
 
 ```sh
 cargo install --locked --path . --bin cuts --bin cuts-mcp
@@ -181,6 +194,17 @@ cuts ebpf-dump ./xdp_filter.o                # Linux eBPF / Solana sBPF -> typed
 cuts legacy-dump ./win16.dll                 # Win16 16-bit NE & 16/32-bit LE/LX -> C
 cuts find-string ./app 'usage:'              # who uses this string?
 cuts sweep-export ./app --output app.tsv     # decompile everything
+cuts arch-reconstruct ./app.apk --output ./ws --clean-unpacked   # 7-tier SAR workspace (Android/XAPK/Unity/Apple/Web)
+cuts dex-java ./app.apk --output-dir ./src_java                  # DEX/APK -> javac-compilable Java + R.java + JNI links
+cuts kotlin-ast ./app.apk --all-classes --output-dir ./src_kt    # Kotlin @kotlin.Metadata -> .kt sources
+cuts cpp-ast ./libnative.so --output-dir ./src_cpp               # ELF (DT_RELR/Itanium)/PE/Mach-O -> .hpp/.cpp
+cuts csharp-ast ./libil2cpp.so --metadata ./global-metadata.dat --output-dir ./src_cs
+cuts unity-project ./app.apk --output ./ws_unity                 # UnityFS & SerializedFile -> .unity Scenes/.prefab
+cuts apple-app ./App.ipa --output ./ws_ios                       # IPA/Mach-O -> Swift/ObjC/plists + FairPlay audit
+cuts arch-diagnose ./ws                                          # integrity, Pairip VM & process health + 4 Mermaid diagrams
+cuts verify-build ./ws                                           # synthesize SDK stubs & compile Java/Kotlin/C#/C++/Swift
+cuts pqc-crypto scan ./app.exe                                   # NIST PQC (FIPS 203/204/205) & classical crypto audit
+cuts studio ./ws --port 8090                                     # interactive web UI + Behavioral Twin mock routes
 ```
 
 **Bring your Ghidra and IDA work with you.** `cuts interop-import` reads names, comments and prototypes from a Ghidra XML export, an IDA `.idc` or `.map` file, `nm` output or CSV. `cuts interop-export` writes them back out as an IDAPython or Ghidra script. [Coming from Ghidra or IDA](docs/coming-from-ghidra.md)
@@ -196,18 +220,18 @@ cuts sweep-export ./app --output app.tsv     # decompile everything
 | **Executables and libraries** | ELF and `.so`; PE/PE32+ `.exe`, `.dll`, `.sys`, `.efi` and friends; Mach-O thin, universal and fileset |
 | **Instruction sets** | x86-64, i386, AArch64 (including arm64e), ARM32 and Thumb, RISC-V, PowerPC, MIPS32/64, R5900, Cell PPU and SPU |
 | **Apple** | IPSW, kernelcaches, dyld shared caches with subcaches, chained fixups, Objective-C and Swift metadata, IMG4/IM4P, iBoot, SEP, RTKit, DeviceTree, APFS, OTA and cryptex archives |
-| **Managed and bytecode** | .NET CIL, Android DEX, Python bytecode (`.pyc`, `PYZ`), Java class, JAR and JMOD, WebAssembly, Lua 5.1–5.4 / LuaJIT / Cocos `.jsc`, React Native Hermes `.hbc`, Unreal Kismet `.uasset`, Ethereum EVM, Linux eBPF / Solana sBPF, SPIR-V & Direct3D DXBC |
-| **Game & mobile engines** | Unity IL2CPP (`global-metadata.dat` + `libil2cpp.so`/`GameAssembly.dll`), Flutter/Dart AOT (`libapp.so` snapshots & `x27` Object Pool), Cocos2d-x XXTEA+zlib Lua, Electron `app.asar`, Unreal Engine `.pak` + Blueprint VM |
-| **Unpacking & de-obfuscation** | Static UPX unpacker (`NRV2B`/`2D`/`2E`/`LZMA` + `CT` x86 unfilter), PyInstaller `CArchive` + `PYZ`, OLLVM/Hikari CFF dispatcher unflattener, Z_{2^64} MBA & opaque-predicate reducer, `.init_array` sandboxed string decryptor |
-| **Containers & legacy binaries** | ZIP, IPA, APK, ASAR, `.pak`, UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`), objects, Win16 16-bit `NE` & 16/32-bit `LE`/`LX` executables with import ordinal resolution |
+| **Managed and bytecode** | .NET CIL, Android DEX/Multi-DEX, Python bytecode (`.pyc`, `PYZ`), Java class, JAR and JMOD, WebAssembly, Lua 5.1–5.4 / LuaJIT / Cocos `.jsc`, React Native Hermes `.hbc`, Unreal Kismet `.uasset`, Ethereum EVM, Linux eBPF / Solana sBPF, SPIR-V & Direct3D DXBC |
+| **Game & mobile engines** | Unity IL2CPP (`global-metadata.dat` + `libil2cpp.so`/`GameAssembly.dll`) & `UnityFS` Scenes/Prefabs, Split APKs (`.xapk`/`.apks`/`.apkm`), Android `res/layout` & Dagger/Hilt, Flutter/Dart AOT (`libapp.so` + `MethodChannel`), Cocos2d-x XXTEA+zlib Lua, Electron `app.asar`, Unreal Engine `.pak` + Blueprint VM |
+| **Unpacking & de-obfuscation** | Static UPX unpacker (`NRV2B`/`2D`/`2E`/`LZMA` + `CT` x86 unfilter), PyInstaller `CArchive` + `PYZ`, ByteDance Komprese (`\x7fKOM`), Pairip VM hook auditing, OLLVM/Hikari CFF dispatcher unflattener, Z_{2^64} MBA & opaque-predicate reducer, `.init_array` sandboxed string decryptor |
+| **Containers & legacy binaries** | ZIP, IPA, APK/XAPK/APKS, ASAR, `.pak`, UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`), objects, Win16 16-bit `NE` & 16/32-bit `LE`/`LX` executables with import ordinal resolution |
 | **Consoles** | PS1, PS2 and PS3 executables, original Xbox XBE, and PlayStation 1–5 disc and package formats |
-| **Analysis** | Whole-binary function discovery; typed C pseudocode with recovered structs, arrays, switches and loops; cross-references; callers and callees; strings and their users; imports and exports; C++ classes and vtables; Go runtime tables; MSVC, Itanium, Rust and Swift demangling |
+| **Analysis & verification** | Whole-binary function discovery; typed C pseudocode with recovered structs, arrays, switches and loops; cross-references; callers and callees; strings and their users; imports and exports; C++ classes and vtables (including ELF `DT_RELR` + Itanium RTTI); Go runtime tables; MSVC, Itanium, Rust and Swift demangling; polyglot AST reconstruction + type-safe SDK stub build verification; NIST PQC (ML-KEM/ML-DSA/SLH-DSA) suite |
 
 [Apple platform](docs/apple-platform.md) · [Kernelcache](docs/kernelcache.md) · [dyld shared cache](docs/dyld-shared-cache.md) · [Objective-C and Swift](docs/objc-swift-metadata.md)
 
 ## Documentation
 
-[Install](docs/install.md) · [Quickstart](docs/quickstart.md) · [Agent quickstart](docs/quickstart-agents.md) · [Agent workflow](docs/agent-workflow.md) · [Command reference](docs/cli-reference.md) · [Pseudocode semantics](docs/pseudocode-semantics.md) · [Coming from Ghidra or IDA](docs/coming-from-ghidra.md) · [Apple firmware](docs/apple-firmware.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+[Install](docs/install.md) · [Hướng dẫn Tiếng Việt](docs/huong-dan-su-dung.md) · [Quickstart](docs/quickstart.md) · [Agent quickstart](docs/quickstart-agents.md) · [Agent workflow](docs/agent-workflow.md) · [Command reference](docs/cli-reference.md) · [Pseudocode semantics](docs/pseudocode-semantics.md) · [Coming from Ghidra or IDA](docs/coming-from-ghidra.md) · [Apple firmware](docs/apple-firmware.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 ## License
 

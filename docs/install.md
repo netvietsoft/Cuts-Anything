@@ -10,7 +10,21 @@ cargo install --locked --path . --bin cuts --bin cuts-mcp
 cuts --version
 ```
 
-Then connect your agent: see [the agent quickstart](quickstart-agents.md). The rest of this page covers prebuilt archives, each platform's linker, smaller builds and tests.
+Then connect your agent: see [the agent quickstart](quickstart-agents.md) (hoặc xem [hướng dẫn cài đặt & sử dụng bằng Tiếng Việt](huong-dan-su-dung.md)). The rest of this page covers the one-command local installer, prebuilt archives, each platform's linker, smaller builds and tests.
+
+### One-command local install script
+
+From a repository checkout, run the helper script for your OS. It reuses an existing release/target binary pair (or builds from source with Cargo if absent), copies `cuts` and `cuts-mcp` onto a directory in your `PATH` (default: `%USERPROFILE%\.cargo\bin` on Windows, `~/.cargo/bin` or `~/.local/bin` on Linux/macOS), and runs `cuts-mcp setup`:
+
+```powershell
+# Windows PowerShell (use -BuildFromSource to force recompilation)
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+```sh
+# Linux / macOS (use --build-from-source to force recompilation)
+./scripts/install.sh
+```
 
 cuts is two executables:
 
