@@ -2547,17 +2547,36 @@ fn update_frame_aliases(
                 continue;
             }
         }
-        if let Some((_, writes)) = effect_variables(effect, schema_version) {
-            for v in writes {
-                if let Variable::Register { root } = v
-                    && root != "sp"
-                    && root != "x29"
-                {
-                    aliases.remove(&root);
+        match aarch64_effect_registers(effect, schema_version) {
+            Some((_, writes)) => {
+                for v in writes {
+                    if let Variable::Register { root } = v
+                        && root != "sp"
+                        && root != "x29"
+                    {
+                        aliases.remove(&root);
+                    }
                 }
             }
+            // An effect with no answer can write any register.
+            None => aliases.retain(|root, _| root == "sp" || root == "x29"),
         }
     }
+}
+
+/// The registers one effect of an AArch64 function reads and writes:
+/// [`effect_variables`], and for the effects only the native pipeline lowers
+/// (`mrs`, `ccmp`, `udiv`, `rbit`, the atomics and pointer authentication)
+/// the access that pipeline gives them. A stack-protector prologue reads
+/// `tpidr_el0` with `mrs` between the saves of a `va_start` and the first
+/// call, so without the second answer every saved argument register counts
+/// as used. `None` only for an effect neither can describe.
+fn aarch64_effect_registers(
+    effect: &Effect,
+    schema_version: u32,
+) -> Option<(BTreeSet<Variable>, Vec<Variable>)> {
+    effect_variables(effect, schema_version)
+        .or_else(|| super::ssa_build::effect_access_vars(effect, false))
 }
 
 fn aarch64_reg_read_index(value: &crate::ir::Value, is_float: bool, bits: u16) -> Option<u8> {
@@ -2909,7 +2928,7 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
 
 fn effect_variables_writes_frame(effects: &[Effect], schema_version: u32) -> bool {
     effects.iter().any(|effect| {
-        effect_variables(effect, schema_version).is_some_and(|(_, writes)| {
+        aarch64_effect_registers(effect, schema_version).is_some_and(|(_, writes)| {
             writes.iter().any(|v| {
                 matches!(v, Variable::Register { root } if root == "sp" || root == "x29")
             })
@@ -2962,7 +2981,7 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
                     }
                 }
                 _ => {
-                    let Some((_, writes)) = effect_variables(effect, ir.schema_version) else {
+                    let Some((_, writes)) = aarch64_effect_registers(effect, ir.schema_version) else {
                         *cur_f = 0;
                         *cur_g = 0;
                         continue;
@@ -3110,7 +3129,7 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
                         }
                         _ => {
                             let Some((reads, writes)) =
-                                effect_variables(effect, ir.schema_version)
+                                aarch64_effect_registers(effect, ir.schema_version)
                             else {
                                 is_unknown = true;
                                 continue;

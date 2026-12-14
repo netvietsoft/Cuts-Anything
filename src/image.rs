@@ -3964,21 +3964,47 @@ impl Image {
     /// What the ELF unwind index's frame descriptions say about the code at
     /// each row's start: the rows that run in a frame entered elsewhere (a
     /// compiler-split cold part), with the end of the range each covers, and
-    /// the rows no exception handler covers. x86-64 ELF only; read once. See
+    /// the rows no exception handler covers. x86-64 ELF, and for the rows
+    /// without a handler and the row ranges AArch64 ELF; read once. See
     /// [`crate::unwind_fragments`].
     pub(crate) fn unwind_facts(&self) -> &crate::unwind_fragments::UnwindFacts {
         self.function_evidence.unwind_fragments.get_or_init(|| {
-            if self.info.format != "elf" || self.info.architecture != "x86_64" {
+            if self.info.format != "elf" {
                 return Default::default();
             }
-            match self.unwind_index_rows() {
-                Ok(rows) => crate::unwind_fragments::facts(&rows, |address, limit| {
-                    self.read_mapped_prefix(address, limit)
-                        .ok()
-                        .map(|mapped| mapped.bytes)
-                }),
-                Err(_) => Default::default(),
+            let read = |address: u64, limit: usize| {
+                self.read_mapped_prefix(address, limit)
+                    .ok()
+                    .map(|mapped| mapped.bytes)
+            };
+            match (self.info.architecture.as_str(), self.unwind_index_rows()) {
+                ("x86_64", Ok(rows)) => crate::unwind_fragments::facts(&rows, read),
+                ("aarch64", Ok(rows)) => crate::unwind_fragments::aarch64_facts(&rows, read),
+                _ => Default::default(),
             }
+        })
+    }
+
+    /// Whether the unwind index shows that no exception handler covers a
+    /// function that starts at `target`: its frame description entry names
+    /// no language-specific data area, or (AArch64 ELF) every row of the
+    /// index was read and none covers `target`, so the unwinder has no
+    /// entry to find a landing pad through. What such a function calls and
+    /// what throws there is not caught in it.
+    pub(crate) fn no_handler_covers(&self, target: u64) -> bool {
+        let facts = self.unwind_facts();
+        if facts.without_handlers.contains(&target) {
+            return true;
+        }
+        facts.ranges.as_ref().is_some_and(|ranges| {
+            self.info.format == "elf"
+                && self.info.architecture == "aarch64"
+                && {
+                    // The rows are in address order (`facts_for` gives no
+                    // ranges otherwise).
+                    let after = ranges.partition_point(|&(start, _)| start <= target);
+                    after == 0 || ranges[after - 1].1 <= target
+                }
         })
     }
 

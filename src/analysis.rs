@@ -33,8 +33,14 @@ const NORETURN_PROOF_LIMITS: Limits = Limits {
     max_instructions: 256,
     max_blocks: 64,
 };
-/// Callees examined below the analyzed function for a return path.
-const MAX_NORETURN_DEPTH: u32 = 2;
+/// Callees examined below the analyzed function for a return path. A Rust
+/// panic passes through a chain of standard-library functions
+/// (`unwrap_failed`, `panic_fmt`, `rust_begin_unwind` and what it calls)
+/// before the one that ends the process, and a caller of the first needs a
+/// level for each: on a stripped Rust library proofs were still found at
+/// depth 8 that depth 4 missed, and none at 12 that 8 missed. Every level
+/// applies the same proof; the depth only bounds the recursion.
+const MAX_NORETURN_DEPTH: u32 = 8;
 /// Rounds of refinement by noreturn calls and recovered tables.
 const MAX_REFINEMENTS: usize = 8;
 /// Dispatch tables recovered in one function.
@@ -4113,7 +4119,7 @@ fn proves_no_return(
         let grounded = all_strong
             && !noreturn.is_empty()
             && image.go_call_index().is_none()
-            && image.unwind_facts().without_handlers.contains(&target)
+            && image.no_handler_covers(target)
             && graph
                 .blocks
                 .iter()
@@ -4234,10 +4240,7 @@ fn verified_dispatch(
     let acceptable = graph.status == AnalysisStatus::Complete
         || (relaxed
             && graph.warnings.iter().all(|warning| {
-                warning.starts_with(NORETURN_WARNING_PREFIX)
-                    || warning.starts_with("unresolved indirect call at")
-                    || warning.starts_with("unresolved indirect branch at")
-                    || warning.starts_with("interrupt or exception at")
+                is_transfer_warning(warning) || warning == OMITTED_TRANSFER_WARNINGS
             }));
     if !acceptable {
         return None;
@@ -5470,11 +5473,40 @@ fn covering_instruction(decoded: &DecodedInstructions, address: u64) -> Option<u
     None
 }
 
+/// The warning left in place of those past [`MAX_WARNINGS`].
+const OMITTED_WARNINGS: &str = "additional warnings omitted after limit";
+/// [`OMITTED_WARNINGS`] while every omitted warning is of a kind that
+/// [`verified_dispatch`] accepts in a graph: a function that makes many
+/// calls through pointers must not lose its jump tables to the limit.
+const OMITTED_TRANSFER_WARNINGS: &str = "additional warnings omitted after limit: each is a noreturn call, an unresolved indirect call or branch, or an interrupt or exception";
+
+/// Whether a table recovery accepts a graph that carries `warning`: it
+/// names a transfer whose destination is not followed, and no instruction
+/// that was not read.
+fn is_transfer_warning(warning: &str) -> bool {
+    warning.starts_with(NORETURN_WARNING_PREFIX)
+        || warning.starts_with("unresolved indirect call at")
+        || warning.starts_with("unresolved indirect branch at")
+        || warning.starts_with("interrupt or exception at")
+}
+
 fn push_warning(warnings: &mut Vec<String>, message: String) {
     if warnings.len() < MAX_WARNINGS {
         warnings.push(message);
-    } else if warnings.len() == MAX_WARNINGS {
-        warnings.push("additional warnings omitted after limit".to_owned());
+        return;
+    }
+    if warnings.iter().any(|warning| warning == OMITTED_WARNINGS) {
+        return;
+    }
+    let transfer = is_transfer_warning(&message);
+    match warnings
+        .iter_mut()
+        .find(|warning| *warning == OMITTED_TRANSFER_WARNINGS)
+    {
+        Some(marker) if !transfer => OMITTED_WARNINGS.clone_into(marker),
+        Some(_) => {}
+        None if transfer => warnings.push(OMITTED_TRANSFER_WARNINGS.to_owned()),
+        None => warnings.push(OMITTED_WARNINGS.to_owned()),
     }
 }
 
@@ -7086,6 +7118,32 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn omitted_warnings_say_whether_all_of_them_name_transfers() {
+        let call = |index: usize| format!("unresolved indirect call at 0x{index:x}");
+        let mut warnings = Vec::new();
+        for index in 0..MAX_WARNINGS + 20 {
+            push_warning(&mut warnings, call(index));
+        }
+        assert_eq!(warnings.len(), MAX_WARNINGS + 1);
+        assert_eq!(warnings[MAX_WARNINGS], OMITTED_TRANSFER_WARNINGS);
+        assert!(warnings[MAX_WARNINGS].starts_with(OMITTED_WARNINGS));
+        // One omitted warning of another kind, and the marker no longer
+        // vouches for the rest, wherever a later sort left it.
+        warnings.sort();
+        push_warning(&mut warnings, "undecoded bytes at 0x10".to_owned());
+        push_warning(&mut warnings, call(0x1000));
+        assert_eq!(warnings.len(), MAX_WARNINGS + 1);
+        assert!(warnings.iter().any(|warning| warning == OMITTED_WARNINGS));
+        assert!(!warnings.iter().any(|warning| warning == OMITTED_TRANSFER_WARNINGS));
+
+        let mut other = vec!["undecoded bytes at 0x10".to_owned(); MAX_WARNINGS];
+        push_warning(&mut other, "undecoded bytes at 0x20".to_owned());
+        push_warning(&mut other, call(1));
+        assert_eq!(other.last().map(String::as_str), Some(OMITTED_WARNINGS));
+        assert_eq!(other.len(), MAX_WARNINGS + 1);
     }
 
     #[test]

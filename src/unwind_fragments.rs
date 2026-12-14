@@ -34,6 +34,27 @@ pub(crate) struct UnwindFacts {
     /// Rows whose FDE was read completely and names no language-specific
     /// data area: no exception handler or landing pad covers the range.
     pub without_handlers: BTreeSet<u64>,
+    /// The range `[start, end)` of every row, in the order of the index,
+    /// when the ranges were asked for and every row was read; none
+    /// otherwise. An address in no range has no frame description entry,
+    /// so the unwinder finds no handler for it. Filled for AArch64 only
+    /// ([`aarch64_facts`]).
+    pub ranges: Option<Vec<(u64, u64)>>,
+}
+
+/// DWARF register number of the return address column on AArch64 (x30).
+const AARCH64_RETURN_ADDRESS: u64 = 30;
+
+/// [`facts`] for an AArch64 image: the rows without a handler and the range
+/// of every row. Compiler-split parts are an x86-64 reading and are not
+/// reported.
+pub(crate) fn aarch64_facts(
+    rows: &[(u64, u64)],
+    read: impl Fn(u64, usize) -> Option<Vec<u8>>,
+) -> UnwindFacts {
+    let mut found = facts_for(rows, read, AARCH64_RETURN_ADDRESS, true);
+    found.fragments.clear();
+    found
 }
 
 /// The facts of `rows` (function start, FDE address). `read(address,
@@ -42,37 +63,58 @@ pub(crate) fn facts(
     rows: &[(u64, u64)],
     read: impl Fn(u64, usize) -> Option<Vec<u8>>,
 ) -> UnwindFacts {
+    facts_for(rows, read, RETURN_ADDRESS, false)
+}
+
+fn facts_for(
+    rows: &[(u64, u64)],
+    read: impl Fn(u64, usize) -> Option<Vec<u8>>,
+    return_column: u64,
+    with_ranges: bool,
+) -> UnwindFacts {
     let mut cies: BTreeMap<u64, Option<Cie>> = BTreeMap::new();
     let mut found = UnwindFacts::default();
+    let mut ranges = with_ranges.then(Vec::new);
     for &(start, fde) in rows {
-        let Some(bytes) = read(fde, ENTRY_BYTES) else {
+        let entry = read(fde, ENTRY_BYTES).and_then(|bytes| {
+            let cie_address = cie_of(&bytes, fde)?;
+            let cie = cies
+                .entry(cie_address)
+                .or_insert_with(|| {
+                    read(cie_address, ENTRY_BYTES)
+                        .and_then(|bytes| parse_cie(&bytes, return_column))
+                })
+                .clone()?;
+            parse_fde(&bytes, fde, &cie)
+                .filter(|entry| entry.begin == start)
+                .map(|entry| (entry, cie.standard_entry))
+        });
+        let Some((entry, standard_entry)) = entry else {
+            // A row that is not read leaves its range unknown.
+            ranges = None;
             continue;
         };
-        let Some(cie_address) = cie_of(&bytes, fde) else {
-            continue;
-        };
-        let cie = cies
-            .entry(cie_address)
-            .or_insert_with(|| read(cie_address, ENTRY_BYTES).and_then(|bytes| parse_cie(&bytes)))
-            .clone();
-        let Some(cie) = cie else {
-            continue;
-        };
-        let Some(entry) = parse_fde(&bytes, fde, &cie) else {
-            continue;
-        };
-        if entry.begin != start {
-            continue;
+        // Rows out of address order give no ranges: a lookup would miss one.
+        if ranges
+            .as_ref()
+            .and_then(|ranges| ranges.last())
+            .is_some_and(|&(previous, _)| previous > start)
+        {
+            ranges = None;
+        }
+        if let Some(ranges) = ranges.as_mut() {
+            ranges.push((start, start.saturating_add(entry.range)));
         }
         if !entry.lsda {
             found.without_handlers.insert(start);
         }
-        if entry.mid_frame && cie.standard_entry && entry.range > 0 {
+        if entry.mid_frame && standard_entry && entry.range > 0 {
             found
                 .fragments
                 .insert(start, start.saturating_add(entry.range));
         }
     }
+    found.ranges = ranges;
     found
 }
 
@@ -162,7 +204,7 @@ fn cie_of(bytes: &[u8], address: u64) -> Option<u64> {
     address.checked_add(4)?.checked_sub(u64::from(pointer))
 }
 
-fn parse_cie(bytes: &[u8]) -> Option<Cie> {
+fn parse_cie(bytes: &[u8], return_column_expected: u64) -> Option<Cie> {
     let mut cursor = Cursor { bytes, at: 0 };
     let length = cursor.u32()?;
     if length == 0 || length == u32::MAX || cursor.u32()? != 0 {
@@ -187,7 +229,14 @@ fn parse_cie(bytes: &[u8]) -> Option<Cie> {
     } else {
         cursor.uleb()?
     };
-    if code_align != 1 || data_align != -8 || return_column != RETURN_ADDRESS {
+    // The alignment factors scale the frame instructions, which only the
+    // x86-64 reading interprets. AArch64 compilers write 1 or 4 for code
+    // and -4 (clang) or -8 (GCC) for data.
+    let factors_known = match return_column_expected {
+        RETURN_ADDRESS => code_align == 1 && data_align == -8,
+        _ => matches!(code_align, 1 | 4) && matches!(data_align, -4 | -8),
+    };
+    if !factors_known || return_column != return_column_expected {
         return None;
     }
     let mut pointer_encoding = 0;
@@ -203,7 +252,8 @@ fn parse_cie(bytes: &[u8]) -> Option<Cie> {
                     let encoding = cursor.u8()?;
                     cursor.skip(pointer_size(encoding)?)?;
                 }
-                b'S' => {}
+                // Signal frame; AArch64 B-key return addresses and tagged frames.
+                b'S' | b'B' | b'G' => {}
                 _ => return None,
             }
         }
@@ -457,5 +507,85 @@ mod tests {
             found.without_handlers.into_iter().collect::<Vec<_>>(),
             vec![0x4000, 0x5000, 0x6000]
         );
+        // The x86-64 reading asks for no ranges.
+        assert_eq!(found.ranges, None);
+    }
+
+    /// A CIE as clang writes it for AArch64: version 1, `augmentation`,
+    /// code alignment 1, data alignment -4, return column 30, then the
+    /// augmentation data and `def_cfa sp+0`.
+    fn aarch64_cie(augmentation: &[u8], data: &[u8]) -> Vec<u8> {
+        let mut body = vec![0, 0, 0, 0, 1];
+        body.extend(augmentation);
+        body.extend([0, 1, 0x7c, 30, data.len() as u8]);
+        body.extend(data);
+        body.extend([0x0c, 31, 0]);
+        let mut bytes = (body.len() as u32).to_le_bytes().to_vec();
+        bytes.extend(body);
+        bytes
+    }
+
+    #[test]
+    fn aarch64_rows_give_their_ranges_and_the_rows_without_a_handler() {
+        // "zR" at 0x1000: no row of it can name a handler. "zPLR" at
+        // 0x1040: personality (pcrel|sdata4), LSDA and pointer encodings.
+        let plain = aarch64_cie(b"zR", &[0x1b]);
+        let cxx = aarch64_cie(b"zPLR", &[0x9b, 0, 0, 0, 0, 0x1b, 0x1b]);
+        let quiet = fde(0x1100, 0x1000, 0x4000, 0x20, &[0x44, 0x0e, 16]);
+        // An FDE of the C++ CIE: four bytes of augmentation data, the LSDA.
+        let with_lsda = |address: u64, begin: u64, lsda: i32| {
+            let mut body = ((address + 4 - 0x1040) as u32).to_le_bytes().to_vec();
+            body.extend(((begin as i64 - (address + 8) as i64) as i32).to_le_bytes());
+            body.extend(0x30_u32.to_le_bytes());
+            body.push(4);
+            body.extend(lsda.to_le_bytes());
+            let mut bytes = (body.len() as u32).to_le_bytes().to_vec();
+            bytes.extend(body);
+            bytes
+        };
+        let catching = with_lsda(0x1200, 0x5000, 0x123);
+        let not_catching = with_lsda(0x1300, 0x6000, 0);
+        let read = |address: u64, _limit: usize| -> Option<Vec<u8>> {
+            match address {
+                0x1000 => Some(plain.clone()),
+                0x1040 => Some(cxx.clone()),
+                0x1100 => Some(quiet.clone()),
+                0x1200 => Some(catching.clone()),
+                0x1300 => Some(not_catching.clone()),
+                _ => None,
+            }
+        };
+        let rows = [(0x4000, 0x1100), (0x5000, 0x1200), (0x6000, 0x1300)];
+        let found = aarch64_facts(&rows, read);
+        assert!(found.fragments.is_empty());
+        assert_eq!(
+            found.without_handlers.iter().copied().collect::<Vec<_>>(),
+            vec![0x4000, 0x6000]
+        );
+        assert_eq!(
+            found.ranges,
+            Some(vec![(0x4000, 0x4020), (0x5000, 0x5030), (0x6000, 0x6030)])
+        );
+        // A row whose entry is not read leaves every range unknown, and so
+        // do rows out of address order.
+        let unread = aarch64_facts(&[(0x4000, 0x1100), (0x7000, 0x1900)], read);
+        assert_eq!(unread.ranges, None);
+        assert_eq!(
+            unread.without_handlers.into_iter().collect::<Vec<_>>(),
+            vec![0x4000]
+        );
+        let unordered = aarch64_facts(&[(0x6000, 0x1300), (0x4000, 0x1100)], read);
+        assert_eq!(unordered.ranges, None);
+        // An x86-64 CIE (return column 16) is not an AArch64 one.
+        let foreign = |address: u64, _limit: usize| -> Option<Vec<u8>> {
+            match address {
+                0x1000 => Some(cie()),
+                0x1100 => Some(quiet.clone()),
+                _ => None,
+            }
+        };
+        let refused = aarch64_facts(&[(0x4000, 0x1100)], foreign);
+        assert!(refused.without_handlers.is_empty());
+        assert_eq!(refused.ranges, None);
     }
 }

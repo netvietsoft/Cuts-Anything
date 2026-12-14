@@ -222,6 +222,66 @@ pub(crate) fn ordered_entry_parameters(
     Some(out)
 }
 
+/// The order of the argument registers a function's body reads, from its
+/// own symbol, when the body reads fewer registers than the signature
+/// declares: `gprs` and `fprs` are the positions (0 to 7) of the integer and
+/// floating-point argument registers the body reads, and each item of the
+/// answer is a class with the position of one of them.
+///
+/// The declared classes give every parameter its register: the Nth integer
+/// class is integer register N and the Nth floating-point class is
+/// floating-point register N, so the registers the body reads are in the
+/// order of the parameters that own them. A name that can be a member
+/// function or a function of a namespace is laid out both ways, with and
+/// without `this`; a layout that lacks a register the body reads is not the
+/// function's, and the answer is given only when every layout left gives
+/// the same order.
+pub(crate) fn entry_register_order(
+    symbol: &str,
+    gprs: &[u8],
+    fprs: &[u8],
+) -> Option<Vec<(ParamClass, u8)>> {
+    let sig = parse_signature(symbol)?;
+    if sig.function_templated || sig.is_variadic {
+        return None;
+    }
+    let classes = single_slot_classes(&sig.params)?;
+    let receivers: &[bool] = match sig.receiver {
+        Receiver::Definite(true) => &[true],
+        Receiver::Definite(false) => &[false],
+        Receiver::MaybeMember => &[true, false],
+        Receiver::Uncertain => return None,
+    };
+    let mut answer: Option<Vec<(ParamClass, u8)>> = None;
+    for &has_this in receivers {
+        let mut order = Vec::with_capacity(gprs.len() + fprs.len());
+        let (mut next_gpr, mut next_fpr) = (0u8, 0u8);
+        let this = has_this.then_some(ParamClass::Integer);
+        for class in this.into_iter().chain(classes.iter().copied()) {
+            let (next, read) = match class {
+                ParamClass::Integer => (&mut next_gpr, gprs),
+                ParamClass::Float => (&mut next_fpr, fprs),
+            };
+            // The ninth argument of a class is passed on the stack.
+            if *next < 8 {
+                if read.contains(next) {
+                    order.push((class, *next));
+                }
+                *next += 1;
+            }
+        }
+        if gprs.iter().any(|&r| r >= next_gpr) || fprs.iter().any(|&r| r >= next_fpr) {
+            continue;
+        }
+        match &answer {
+            Some(first) if *first != order => return None,
+            Some(_) => {}
+            None => answer = Some(order),
+        }
+    }
+    answer
+}
+
 fn single_slot_classes(slots: &[SlotKind]) -> Option<Vec<ParamClass>> {
     let mut out = Vec::with_capacity(slots.len());
     for &slot in slots {
@@ -1081,6 +1141,46 @@ mod tests {
         // `_ZN3Foo3barEfi` with (1, 1) is ambiguous (`Foo::bar(float, int)`
         // vs member `Foo::bar(float, int unused)`), so keep it None.
         assert_eq!(ordered_entry_parameters("_ZN3Foo3barEfi", 1, 1), None);
+    }
+
+    #[test]
+    fn orders_the_registers_a_body_reads_when_it_reads_fewer_than_declared() {
+        // `Quaternion::Quaternion(const Vec3&, float)` whose body reads `this`
+        // and the float: a constructor always has `this`.
+        assert_eq!(
+            entry_register_order("_ZN10verenderer10QuaternionC1ERKNS_4Vec3Ef", &[0], &[0]),
+            Some(vec![(Integer, 0), (Float, 0)])
+        );
+        // `std::__ndk1::to_chars(char*, char*, double)`: with or without
+        // `this` the float follows the two integer registers read.
+        assert_eq!(
+            entry_register_order("_ZNSt6__ndk18to_charsEPcS0_d", &[0, 1], &[0]),
+            Some(vec![(Integer, 0), (Integer, 1), (Float, 0)])
+        );
+        // `Foo::bar(float, int)` reading x0 and v0: `(v0, x0)` as a function
+        // of a namespace, `(x0, v0)` as a member that ignores its int.
+        assert_eq!(entry_register_order("_ZN3Foo3barEfi", &[0], &[0]), None);
+        // Reading x1 too leaves the member layout alone.
+        assert_eq!(
+            entry_register_order("_ZN3Foo3barEfi", &[0, 1], &[0]),
+            Some(vec![(Integer, 0), (Float, 0), (Integer, 1)])
+        );
+        // A free function: floats first, then the pointer; v1 is not read.
+        assert_eq!(
+            entry_register_order("_Z4lerpffPi", &[0], &[0]),
+            Some(vec![(Float, 0), (Integer, 0)])
+        );
+        // A register no layout has, a structure by value, a variadic list
+        // and a base-object constructor (a possible VTT argument) give none.
+        assert_eq!(entry_register_order("_Z4lerpfPi", &[0, 1], &[0]), None);
+        assert_eq!(entry_register_order("_Z3take4Vec2fPi", &[0], &[0]), None);
+        assert_eq!(entry_register_order("_Z3logPKcfz", &[0], &[0]), None);
+        assert_eq!(entry_register_order("_ZN3FooC2EPif", &[0], &[0]), None);
+        // The ninth float is on the stack and takes no register.
+        assert_eq!(
+            entry_register_order("_Z1gfffffffffPi", &[0], &[7]),
+            Some(vec![(Float, 7), (Integer, 0)])
+        );
     }
 
     #[test]

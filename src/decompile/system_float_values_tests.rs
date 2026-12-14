@@ -1626,3 +1626,85 @@ fn batch25_strict_soundness_partial_reductions() {
     );
     assert!(!d8_run.text().contains("__extract"), "{}", d8_run.text());
 }
+
+#[test]
+fn batch26_packed_va_start_offsets_make_a_jni_vararg_wrapper_complete() {
+    // `_JNIEnv::CallObjectMethod(jobject, jmethodID, ...)` of an NDK clang
+    // build: x3..x7 and q0..q7 go to the register save areas, `__gr_offs`
+    // and `__vr_offs` are one 64-bit constant (`mov x8, #-40; movk x8,
+    // #0xff80, lsl #32`), and the `va_list` is copied as two 128-bit halves
+    // before `blr` to `CallObjectMethodV`. x3 is rewritten with the
+    // `va_list` address after its save.
+    let block0: &[u32] = &[
+        0xd104_83ff, // sub sp, sp, #0x120
+        0xa910_7bfd, // stp x29, x30, [sp, #0x100]
+        0xa911_4ffc, // stp x28, x19, [sp, #0x110]
+        0x9104_03fd, // add x29, sp, #0x100
+        0xa938_93a3, // stp x3, x4, [x29, #-0x78]
+        0xd101_e3a9, // sub x9, x29, #0x78
+        0x9100_03ea, // mov x10, sp
+        0xa939_9ba5, // stp x5, x6, [x29, #-0x68]
+        0x9102_014a, // add x10, x10, #0x80
+        0xd101_43a3, // sub x3, x29, #0x50
+        0xf81a_83a7, // stur x7, [x29, #-0x58]
+        0xad00_07e0, // stp q0, q1, [sp]
+        0xad01_0fe2, // stp q2, q3, [sp, #0x20]
+        0xad02_17e4, // stp q4, q5, [sp, #0x40]
+        0xad03_1fe6, // stp q6, q7, [sp, #0x60]
+        0xd53b_d053, // mrs x19, tpidr_el0
+        0xf940_1668, // ldr x8, [x19, #0x28]
+        0xf81f_83a8, // stur x8, [x29, #-8]
+        0x9100_a128, // add x8, x9, #0x28
+        0x9100_83a9, // add x9, x29, #0x20
+        0xa93d_a3a9, // stp x9, x8, [x29, #-0x28]
+        0x9280_04e8, // mov x8, #-40
+        0xd100_a3a9, // sub x9, x29, #0x28
+        0xf2df_f008, // movk x8, #0xff80, lsl #32
+        0xa93e_a3aa, // stp x10, x8, [x29, #-0x18]
+        0xf940_0008, // ldr x8, [x0]
+        0xad40_0520, // ldp q0, q1, [x9]
+        0xf940_8d08, // ldr x8, [x8, #0x118]
+        0xad3d_87a0, // stp q0, q1, [x29, #-0x50]
+        0xd63f_0100, // blr x8
+        0xf940_1668, // ldr x8, [x19, #0x28]
+        0xf85f_83a9, // ldur x9, [x29, #-8]
+        0xeb09_011f, // cmp x8, x9
+        0x5400_00a1, // b.ne +0x14
+    ];
+    let block1: &[u32] = &[
+        0xa951_4ffc, // ldp x28, x19, [sp, #0x110]
+        0xa950_7bfd, // ldp x29, x30, [sp, #0x100]
+        0x9104_83ff, // add sp, sp, #0x120
+        0xd65f_03c0, // ret
+    ];
+    let block2: &[u32] = &[0x9400_0a86]; // bl __stack_chk_fail
+    let blocks: [(&[u32], &[usize]); 3] = [(block0, &[1, 2]), (block1, &[]), (block2, &[])];
+    let storage: Vec<Vec<[u8; 4]>> = blocks
+        .iter()
+        .map(|(words, _)| words.iter().map(|word| word.to_le_bytes()).collect())
+        .collect();
+    let slices: Vec<Vec<&[u8]>> = storage
+        .iter()
+        .map(|block| block.iter().map(|bytes| bytes.as_slice()).collect())
+        .collect();
+    let units: Vec<(&[&[u8]], &[usize])> = slices
+        .iter()
+        .zip(blocks.iter())
+        .map(|(insns, (_, succs))| (insns.as_slice(), *succs))
+        .collect();
+    let wrapper = graph("elf", "aarch64", ENTRY, &units);
+    let run = run_use_types(
+        &wrapper,
+        &UseTypesEvidence {
+            own_name: Some("_ZN7_JNIEnv16CallObjectMethodEP8_jobjectP10_jmethodIDz"),
+            callee: None,
+            unread: None,
+            float_bound: None,
+            float_void: false,
+        },
+    );
+    assert_eq!(run.float_issues(), [], "{}", run.text());
+    assert!(!mixed_order_unknown(&run), "{}", run.text());
+    assert_eq!(parameter_names(&run), ["x0", "x1", "x2"], "{}", run.text());
+    assert_eq!(run.status(), DecompilationStatus::Complete, "{}", run.text());
+}

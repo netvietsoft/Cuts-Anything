@@ -217,3 +217,75 @@ cargo test -j 4 --locked --release --test batch24_partial_reduction_e2e --test b
 # 4. Kiểm tra tài liệu và vệ sinh trước khi commit/push (chạy SAU khi git add các tệp mới)
 python scripts/publication_check.py
 ```
+
+---
+
+## 8. Batch 26 — Ba nguyên nhân gốc đã vá (đo lại trên đủ 45 thư viện)
+
+Batch 26 đi từ số đo, không từ backlog ở mục 5: lấy mẫu lý do `partial` trên 38 thư viện ≤ 3 MB, đọc mã máy của từng nhóm, rồi vá nguyên nhân gốc. Hai chẩn đoán ở mục 4–5 hóa ra chưa đúng và được đính chính bên dưới.
+
+| Mốc | Tổng số hàm | `complete` | `partial` | `failed` |
+| --- | ---: | ---: | ---: | ---: |
+| Batch 25 | 215,878 | 198,853 (92.11%) | 17,025 (7.89%) | 0 |
+| **Batch 26** | **215,878** | **199,784 (92.54%)** | **16,094 (7.46%)** | **0** |
+
+`-931` hàm `partial`, không thư viện nào tăng `partial`, không hàm nào chuyển từ `complete` sang `partial` (so từng hàm trên 38 thư viện ≤ 3 MB: 570 hàm cải thiện, 0 hàm thụt lùi). Riêng `libhiai` `166 -> 14` và `libhiai_ir` `220 -> 27`.
+
+### 8.1. Hàm vararg có stack protector (`src/decompile/xmm_results.rs`)
+- **Đính chính mục A3:** `_JNIEnv::CallObjectMethod` (`libMtlabSign` `0x1e30`) không `partial` vì hằng 64-bit gộp `__gr_offs`/`__vr_offs` (bộ nhận diện marker đã chấp nhận dạng này). Nguyên nhân là `mrs x19, tpidr_el0` của stack protector nằm giữa các lệnh lưu `va_start` và lời gọi đầu tiên: `ssa::effect_variables` không có câu trả lời cho `Effect::Aarch64System` (và `ccmp`, `udiv`, `rbit`, atomics, PAC), nên `aarch64_entry_variadic_spill` coi mọi thanh ghi đang giữ là đã bị đọc.
+- **Vá:** các phép phân tích `va_start` của AArch64 dùng `aarch64_effect_registers`, tức `effect_variables` rồi đến `ssa_build::effect_access_vars` (truy cập thanh ghi mà pipeline native đã dùng cho các hiệu ứng này). Hiệu ứng không có câu trả lời nào vẫn được coi là đọc/ghi mọi thứ, và nay còn xóa alias khung.
+- **Test:** `batch26_packed_va_start_offsets_make_a_jni_vararg_wrapper_complete` (bytes thật của `0x1e30`).
+
+### 8.2. Thứ tự tham số khi thân hàm đọc ít thanh ghi hơn chữ ký (`src/decompile/itanium_sig.rs`, `src/decompile/pipeline.rs`)
+- `ordered_entry_parameters` đòi số GPR/FPR thân hàm đọc khớp đúng số tham số khai báo, nên từ chối cả những hàm như `Quaternion::Quaternion(const Vec3&, float)` chỉ đọc `this` và `v0`.
+- **Vá:** `itanium_sig::entry_register_order` gán thanh ghi cho từng lớp tham số khai báo (lớp nguyên thứ N là `xN`, lớp float thứ N là `vN`) rồi xếp các thanh ghi thân hàm đọc theo vị trí tham số sở hữu chúng. Tên có thể là hàm thành viên hoặc hàm trong namespace được bố trí theo cả hai cách (có và không có `this`); cách nào thiếu một thanh ghi thân hàm đọc thì bị loại, và chỉ trả lời khi mọi cách còn lại cho cùng một thứ tự. Template, variadic, struct truyền theo giá trị, `C2`/`C3` (có thể có VTT) vẫn trả `None`.
+- Vẫn `partial` có chủ đích: `Mat4::createTranslation(float, float, float, Mat4*)` đọc `x0, v0..v2` — là `(v0, v1, v2, x0)` nếu là hàm static, `(x0, v0, v1, v2)` nếu là hàm thành viên; ký hiệu không phân biệt được.
+
+### 8.3. Hàm bọc `abort` không trả về trên AArch64 (`src/unwind_fragments.rs`, `src/image.rs`, `src/analysis.rs`)
+- **Đính chính mục 4:** `N unknown values are read` không chỉ đến từ ELF cụt. Ở `libhiai`/`libhiai_ir` (build `-fno-exceptions`) mỗi lỗi `length_error`/`bad_array_new_length` gọi một hàm bọc nhỏ (`bl __libcpp_verbose_abort`). Chứng minh "không trả về" của hàm bọc cần biết không handler nào phủ nó (`NoReturnProof::grounded`), mà `Image::unwind_facts` chỉ đọc `.eh_frame` của x86-64. Lời gọi vì thế vẫn có fallthrough, đồ thị chạy lấn sang hàm kế tiếp và đọc `unknown_x30_*`.
+- **Vá:** `unwind_fragments::aarch64_facts` đọc CIE/FDE của AArch64 (cột địa chỉ trả về 30; hệ số dữ liệu `-4` của clang hoặc `-8` của GCC; augmentation `B`, `G`) và trả về các dòng không có LSDA cùng khoảng địa chỉ của mọi dòng. `Image::no_handler_covers` trả lời "không có handler" khi FDE của hàm không có LSDA, hoặc khi mọi dòng của chỉ mục đọc được và không dòng nào phủ địa chỉ đó (không có FDE thì unwinder không tìm được landing pad). Một dòng không đọc được, hoặc chỉ mục không theo thứ tự địa chỉ, thì không có khoảng nào và chỉ còn câu trả lời theo LSDA. Đường x86-64 giữ nguyên.
+- **Test:** `aarch64_rows_give_their_ranges_and_the_rows_without_a_handler`.
+
+### 8.4. Việc còn lại, theo số đo sau Batch 26 (mẫu 38 thư viện)
+- **Hàm bị nuốt chưa vào chỉ mục:** hàm đứng ngay sau một lời gọi không trả về (ví dụ `libhiai` `0x26768`) trước đây bị gộp vào hàm đứng trước; nay hàm đứng trước dừng đúng chỗ nhưng hàm bị nuốt chưa được sweep phát hiện (tổng số hàm không đổi). Cần thêm ứng viên "địa chỉ sau lời gọi không trả về" vào discovery.
+- **Lệnh chưa mô hình (51 vị trí trong mẫu):** `stg` (MTE, một hàm ở khoảng 19 thư viện), `mrs fpcr`/`fpsr`, `fmov` với `Vn.D[1]`, `cmhi`/`ushr` vô hướng, `fcvtzs` vector fixed-point, `st1` một lane.
+- **Setter `void f(this, float)` không có caller trong ảnh** và **hàm C không mangled đọc cả `x0` lẫn `v0`**: không có bằng chứng trong nhị phân, giữ `partial`.
+
+---
+
+## 9. Batch 26 (tiếp) — Kiểm thử trên bộ CupCut (155 thư viện `arm64-v8a`)
+
+Bộ thứ hai: 155 thư viện ≤ 3 MB lấy từ `lib.zip` của CupCut (`libcapcut.so` là container Komprese, không sweep trực tiếp). Bộ này có thư viện Rust (`libtt_c2pa_sdk`, `libbdhm_native`), mã GCC và mã dùng machine outliner — các dạng mà bộ 45 thư viện dùng ở các mục trước ít gặp.
+
+| Mốc | Tổng số hàm | `complete` | `partial` | `failed` |
+| --- | ---: | ---: | ---: | ---: |
+| Batch 25 | 165,710 | 149,495 (90.21%) | 16,215 (9.79%) | 0 |
+| Ba bản vá ở mục 8 | 165,710 | 150,211 (90.65%) | 15,499 (9.35%) | 0 |
+| **Thêm bốn bản vá dưới đây** | **165,710** | **151,464 (91.40%)** | **14,246 (8.60%)** | **0** |
+
+So từng hàm với Batch 25: 1,969 hàm cải thiện, 0 hàm thụt lùi, số hàm không đổi. Trên 38 thư viện ≤ 3 MB của bộ cũ, bốn bản vá này đưa `partial` từ `2,926` xuống `2,906` (0 hàm thụt lùi); 7 thư viện lớn của bộ cũ chưa được đo lại với chúng, nên bảng ở mục 8 vẫn là số của ba bản vá đầu.
+
+### 9.1. Chuỗi panic của Rust sâu hơn giới hạn chứng minh (`src/analysis.rs`)
+- `libtt_c2pa_sdk` có 3,510 hàm `partial`, trong đó 1,332 hàm đọc `unknown_x30_*`: lời gọi `unwrap_failed`/`panic_fmt` không bị cắt fallthrough nên đồ thị chạy sang hàm kế tiếp. Chứng minh "không trả về" đi từng tầng callee và dừng ở `MAX_NORETURN_DEPTH = 2`, trong khi chuỗi panic của thư viện chuẩn Rust dài hơn.
+- **Vá:** `MAX_NORETURN_DEPTH = 8`. Mỗi tầng vẫn áp dụng đúng phép chứng minh cũ; độ sâu chỉ chặn đệ quy. Đo trên `libtt_c2pa_sdk`: độ sâu 2/4/8/12 cho `3,510 / 2,735 / 2,499 / 2,499` hàm `partial`, thời gian sweep không đổi (51–55 giây).
+
+### 9.2. Lệnh chen giữa phép so sánh biên và nhánh của nó (`src/aarch64_jump_table.rs`)
+- clang xếp `cmp w9, #0x26; mov w0, #-1; b.hi default`; bộ nhận diện đòi `cmp` đứng ngay trước `b.hi`.
+- **Vá:** `separated_compare` chấp nhận tối đa 3 lệnh ở giữa, mỗi lệnh thuộc lớp không bao giờ ghi NZCV (`keeps_flags`) và giữ nguyên thanh ghi được so sánh. Test: `resolves_a_guard_whose_branch_is_separated_from_its_comparison`.
+
+### 9.3. `adrp` và `add` của bảng bị tách rời (`src/aarch64_jump_table.rs`)
+- `adrp x9, page; mov w8, w1; add x9, x9, #0xa00`, hoặc một cặp `adrp`/`add` không liên quan nằm sau địa chỉ bảng, làm cả dispatch bị từ chối.
+- **Vá:** `Value::Page` theo dõi trang của `adrp` cho tới khi có lệnh ghi thanh ghi đó; `add Xd, Xn, #imm` trên một trang cho địa chỉ bảng. Test: `resolves_a_table_whose_page_and_low_bits_are_separated`.
+
+### 9.4. Dòng "bỏ bớt cảnh báo" làm mất bảng nhảy (`src/analysis.rs`)
+- Đồ thị giữ tối đa 128 cảnh báo rồi ghi `additional warnings omitted after limit`. `verified_dispatch` không nhận ra dòng này nên loại mọi bảng nhảy của hàm có nhiều lời gọi gián tiếp (ví dụ hàm JNI lớn gọi qua `JNIEnv`).
+- **Vá:** khi mọi cảnh báo bị bỏ đều thuộc loại `verified_dispatch` vốn chấp nhận (lời gọi không trả về, lời gọi/nhánh gián tiếp chưa giải, ngắt), dòng đánh dấu ghi rõ điều đó (`OMITTED_TRANSFER_WARNINGS`) và được chấp nhận; chỉ cần một cảnh báo loại khác bị bỏ là quay về dòng cũ. Test: `omitted_warnings_say_whether_all_of_them_name_transfers`. Trên bộ CupCut bản vá này chỉ đổi một hàm (`libbach-sdk-jni` `0x702c`, nay có `switch`).
+
+### 9.5. Việc còn lại trên bộ CupCut
+Trong 14,246 hàm `partial` còn lại, 3,214 hàm có nhánh gián tiếp chưa giải (2,544 hàm là bảng nhảy nén) và 1,609 hàm còn đọc `unknown_x30_*`. Phân loại một mẫu 283 vị trí bảng nhảy (trước bản vá 9.3) cho các dạng chưa hỗ trợ:
+- **Hàng có dấu của GCC:** `ldrb w0, [x0, w20, uxtw]; adr x2; add x0, x2, w0, sxtb #2` (`libkrypton`, `libwcdb`). Cần một encoding mới cho evidence (`i8`/`i16` nhân 4) ở mọi nơi kiểm chứng bảng.
+- **Phép so sánh biên bị machine outliner tách ra hàm khác:** `bl OUTLINED_FUNCTION; b.hi default` (`libAGFX`, `libtt_c2pa_sdk`). Cờ đến từ callee; cần tóm tắt callee trả về NZCV.
+- **Guard không nằm ngay trước khối dispatch:** lệnh điều khiển gần nhất phía trước là `b` hoặc `b.ls` chứ không phải `b.hi` (chưa đọc kỹ từng trường hợp).
+- **Địa chỉ bảng được tính ngoài khối dispatch** ở chỗ `seed_dominating_bases` chưa lần tới.
+- **`match` của Rust không có guard:** chỉ số là discriminant của enum, không có `cmp`; không có biên nào trong mã máy để chứng minh kích thước bảng.
+- **Bảng đã suy ra nhưng pseudocode vẫn in `__jump_indirect`** (18/283 vị trí): cần xem tầng IR/SSA.

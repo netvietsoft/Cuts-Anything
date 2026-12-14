@@ -1048,6 +1048,53 @@ fn value_reaches_unknown(function: &hir::Function, root: hir::ValueId) -> bool {
     false
 }
 
+/// The register parameters of an AAPCS64 function in the order its own
+/// Itanium symbol gives the registers its body reads
+/// (`itanium_sig::entry_register_order`). `None` when a parameter is not an
+/// argument register, or the symbol does not fix the order.
+fn aapcs64_symbol_parameter_order(
+    symbol: &str,
+    params: &[summary::Param],
+) -> Option<Vec<summary::Param>> {
+    use super::itanium_sig::ParamClass;
+    let convention = super::xmm_results::FloatConvention::Aapcs64;
+    let mut gprs = Vec::new();
+    let mut fprs = Vec::new();
+    for param in params {
+        if !matches!(param.place, summary::ParamPlace::Register(_)) {
+            return None;
+        }
+        if let Some(register) = super::xmm_results::argument_register(convention, &param.name) {
+            fprs.push(register);
+        } else {
+            gprs.push(super::xmm_results::aarch64_gpr_argument_register(&param.name)?);
+        }
+    }
+    let order = super::itanium_sig::entry_register_order(symbol, &gprs, &fprs)?;
+    if order.len() != params.len() {
+        return None;
+    }
+    order
+        .into_iter()
+        .map(|(class, register)| {
+            params
+                .iter()
+                .find(|param| match class {
+                    ParamClass::Float => {
+                        super::xmm_results::argument_register(convention, &param.name)
+                            == Some(register)
+                    }
+                    ParamClass::Integer => {
+                        super::xmm_results::argument_register(convention, &param.name).is_none()
+                            && super::xmm_results::aarch64_gpr_argument_register(&param.name)
+                                == Some(register)
+                    }
+                })
+                .cloned()
+        })
+        .collect()
+}
+
 fn zero_aarch64_va_save_unknowns(
     function: &mut hir::Function,
     va_stores: &std::collections::BTreeSet<u64>,
@@ -1760,6 +1807,16 @@ pub(crate) fn native(
                             summary.params = reordered;
                             mixed_parameters = false;
                         }
+                    } else if fconv == super::xmm_results::FloatConvention::Aapcs64
+                        && let Some(symbol) = callees.raw_name(function.entry)
+                        && let Some(reordered) =
+                            aapcs64_symbol_parameter_order(&symbol, &summary.params)
+                    {
+                        // The body reads fewer registers than the symbol
+                        // declares, and the symbol still fixes the order of
+                        // the ones it reads.
+                        summary.params = reordered;
+                        mixed_parameters = false;
                     }
                 }
                 // Row 83: an entry value or a call's result the function

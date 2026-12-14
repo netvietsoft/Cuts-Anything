@@ -115,8 +115,77 @@ pub(crate) fn infer_all(
                     allow_frozen_absolute,
                 )
             })
+            .or_else(|| {
+                let (before, compare) = separated_compare(&block.instructions)?;
+                infer_general(
+                    image,
+                    graph,
+                    &blocks,
+                    block.start,
+                    before,
+                    compare,
+                    branch,
+                    allow_frozen_absolute,
+                )
+            })
         })
         .collect()
+}
+
+/// Instructions a compiler may schedule between the bounds comparison and
+/// its branch.
+const MAX_SEPARATING: usize = 3;
+
+/// The bounds comparison of a block whose branch does not directly follow
+/// it (`cmp w9, #0x26; mov w0, #-1; b.hi`), with everything before the
+/// branch. Each instruction in between leaves the flags and the compared
+/// register as the comparison left them; the comparison itself writes no
+/// register, so the caller may treat all of it as code before the guard.
+fn separated_compare(
+    instructions: &[InstructionRecord],
+) -> Option<(&[InstructionRecord], &InstructionRecord)> {
+    let (_, before) = instructions.split_last()?;
+    let last = before.len().checked_sub(1)?;
+    for (distance, record) in before.iter().rev().enumerate().take(MAX_SEPARATING + 1) {
+        let instruction = word(record, record.address)?;
+        // CMP Wn|Xn, #imm12, as `infer_general` reads it.
+        if instruction & 0x7fc0_001f == 0x7100_001f {
+            let selector = register(instruction >> 5)?;
+            let between = &before[last + 1 - distance..];
+            return (distance != 0
+                && between.iter().all(|record| {
+                    word(record, record.address)
+                        .is_some_and(|word| preserves_gpr(record, word, selector))
+                }))
+            .then_some((before, record));
+        }
+        if !keeps_flags(record, instruction) {
+            return None;
+        }
+    }
+    None
+}
+
+/// Whether `word` is of a class that never writes NZCV: a store, a NOP, an
+/// address computation, a move-wide, or an arithmetic, logical or load
+/// instruction of the forms [`single_destination`] lists without the
+/// flag-setting bit.
+fn keeps_flags(record: &InstructionRecord, word: u32) -> bool {
+    if record.flow != "next" {
+        return false;
+    }
+    is_plain_store(word)
+        || word == NOP
+        || word & 0x1f00_0000 == 0x1000_0000 // ADR / ADRP
+        || word & 0x1f80_0000 == 0x1280_0000 // move wide
+        || (word & 0x1f00_0000 == 0x1100_0000 && word & (1 << 29) == 0) // ADD/SUB immediate
+        || (word & 0x1f20_0000 == 0x0b00_0000 && word & (1 << 29) == 0) // ADD/SUB shifted register
+        || (word & 0x1f80_0000 == 0x1200_0000 && (word >> 29) & 3 != 3) // AND/ORR/EOR immediate
+        || (word & 0x1f00_0000 == 0x0a00_0000 && (word >> 29) & 3 != 3) // logical shifted register
+        || matches!(
+            word & 0xffc0_0000,
+            0x3940_0000 | 0x7940_0000 | 0xb940_0000 | 0xf940_0000 // LDRB, LDRH, LDR
+        )
 }
 
 /// Go's type-switch dispatcher bounds the index with UBFX or a low-bit AND.
@@ -649,7 +718,7 @@ fn infer_general(
     if count > MAX_GENERAL_ENTRIES {
         return None;
     }
-    let guard_address = compare_address.checked_add(4)?;
+    let guard_address = branch_record.address;
     let branch = word(branch_record, guard_address)?;
     if branch & 0xff00_001f != 0x5400_0008 {
         return None;
@@ -815,6 +884,40 @@ fn infer_general(
                 continue;
             }
             return None;
+        }
+        // ADRP whose ADD does not directly follow it (`adrp x9, page;
+        // mov w8, w1; add x9, x9, #0xa00`), or the address of something
+        // else computed after the table's: the register holds the page
+        // until an instruction below writes it.
+        if instruction & 0x9f00_0000 == 0x9000_0000
+            && (table_setup
+                || instructions.peek().and_then(|next| word(next, address)).is_none_or(|second| {
+                    second & 0xffc0_0000 != 0x9100_0000
+                        || register(second >> 5) != register(instruction)
+                        || register(second) != register(instruction)
+                }))
+        {
+            let destination = register(instruction)?;
+            if destination == selector {
+                return None;
+            }
+            let page = (pc & !0xfff).checked_add_signed(adr_immediate(instruction) * 4096)?;
+            registers[destination] = Value::Page(page);
+            continue;
+        }
+        // ADD Xd, Xn, #imm12 on a page completes an address.
+        if instruction & 0xffc0_0000 == 0x9100_0000
+            && let Some(source) = register(instruction >> 5)
+            && let Value::Page(page) = registers[source]
+        {
+            let destination = register(instruction)?;
+            if destination == selector {
+                return None;
+            }
+            registers[destination] =
+                Value::Table(page.checked_add(u64::from((instruction >> 10) & 0xfff))?);
+            table_setup = true;
+            continue;
         }
         if instruction & 0x9f00_0000 == 0x9000_0000 || instruction == NOP || relaxed_macho {
             if table_setup || loaded.is_some() {
@@ -1291,6 +1394,8 @@ enum Value {
     Selector64,
     ZeroExtendedSelector,
     Table(u64),
+    /// The page an ADRP computed, before the ADD of the low bits.
+    Page(u64),
     TargetBase(u64),
     Row {
         table_address: u64,
@@ -1809,6 +1914,191 @@ mod hoisted_and_scheduled_tests {
             dispatches[0].evidence.encoding,
             "aarch64_pc_relative_u16_scaled4"
         );
+    }
+
+    #[test]
+    fn resolves_a_guard_whose_branch_is_separated_from_its_comparison() {
+        // As the scheduled dispatch above, with the guard one word earlier
+        // and an instruction between the comparison and its branch:
+        //   0x0ffc: sub w8, w9, #1
+        //   0x1000: cmp w8, #1
+        //   0x1004: mov w0, #-1      (0x1280_0000)
+        //   0x1008: b.hi 0x1060
+        let mut table = Vec::new();
+        table.extend_from_slice(&0x30_u16.to_le_bytes());
+        table.extend_from_slice(&0x38_u16.to_le_bytes());
+        let graph_with = |between: u32| {
+            let code_words: Vec<(u64, u32)> = vec![
+                (0x0ffc, 0x5100_0528),
+                (0x1000, 0x7100_051f),
+                (0x1004, between),
+                (0x1008, 0x5400_02c8),
+                (0x100c, 0xb000_0009),
+                (0x1010, 0x9100_0129),
+                (0x1014, 0xaa01_03f4),
+                (0x1018, 0x1000_014a),
+                (0x101c, 0x7868_792b),
+                (0x1020, 0x8b0b_094a),
+                (0x1024, 0xaa00_03f3),
+                (0x1028, 0xd61f_0140),
+                (0x1060, 0xd65f_03c0),
+                (0x1100, 0xd65f_03c0),
+                (0x1120, 0xd65f_03c0),
+            ];
+            let image = arm64_elf(&code_words, &[(0x2000, &table)], "separated");
+            let graph = FunctionGraph {
+                schema_version: 2,
+                stage: String::new(),
+                format: "elf".to_owned(),
+                architecture: "aarch64".to_owned(),
+                arm_mode: None,
+                entry: 0x0ffc,
+                limits: Limits {
+                    max_instructions: 64,
+                    max_blocks: 16,
+                },
+                status: AnalysisStatus::Partial,
+                boundary_confidence: BoundaryConfidence::Verified,
+                instruction_count: 12,
+                blocks: vec![
+                    Block {
+                        start: 0x0ffc,
+                        instructions: vec![
+                            rec(0x0ffc, 0x5100_0528, "next", vec![0x1000]),
+                            rec(0x1000, 0x7100_051f, "next", vec![0x1004]),
+                            rec(0x1004, between, "next", vec![0x1008]),
+                            rec(0x1008, 0x5400_02c8, "cond_jump", vec![0x100c, 0x1060]),
+                        ],
+                        successors: vec![0x100c, 0x1060],
+                    },
+                    Block {
+                        start: 0x100c,
+                        instructions: vec![
+                            rec(0x100c, 0xb000_0009, "next", vec![0x1010]),
+                            rec(0x1010, 0x9100_0129, "next", vec![0x1014]),
+                            rec(0x1014, 0xaa01_03f4, "next", vec![0x1018]),
+                            rec(0x1018, 0x1000_014a, "next", vec![0x101c]),
+                            rec(0x101c, 0x7868_792b, "next", vec![0x1020]),
+                            rec(0x1020, 0x8b0b_094a, "next", vec![0x1024]),
+                            rec(0x1024, 0xaa00_03f3, "next", vec![0x1028]),
+                            rec(0x1028, 0xd61f_0140, "indirect_branch", Vec::new()),
+                        ],
+                        successors: Vec::new(),
+                    },
+                ],
+                exception_cleanup: None,
+                call_targets: Vec::new(),
+                warnings: Vec::new(),
+            };
+            (image, graph)
+        };
+        let (image, graph) = graph_with(0x1280_0000);
+        let dispatches = infer_all(&image, &graph, false);
+        assert_eq!(dispatches.len(), 1);
+        assert_eq!(dispatches[0].compare_address, 0x1000);
+        assert_eq!(dispatches[0].evidence.guard_address, 0x1008);
+        assert_eq!(dispatches[0].evidence.default_address, Some(0x1060));
+        assert_eq!(
+            dispatches[0]
+                .evidence
+                .entries
+                .iter()
+                .map(|entry| entry.target_address)
+                .collect::<Vec<_>>(),
+            vec![0x1100, 0x1120]
+        );
+        // `adds w0, w0, #1` replaces the flags the branch reads, and
+        // `mov w8, #0` the register the comparison bounded.
+        for between in [0x3100_0400, 0x5280_0008] {
+            let (image, graph) = graph_with(between);
+            assert!(infer_all(&image, &graph, false).is_empty());
+        }
+    }
+
+    #[test]
+    fn resolves_a_table_whose_page_and_low_bits_are_separated() {
+        // The scheduled dispatch above with an instruction between the ADRP
+        // and its ADD:
+        //   0x100c: adrp x9, +0x1000
+        //   0x1010: mov x20, x1      (or `mov x9, x1`, which loses the page)
+        //   0x1014: add x9, x9, #0
+        let mut table = Vec::new();
+        table.extend_from_slice(&0x30_u16.to_le_bytes());
+        table.extend_from_slice(&0x38_u16.to_le_bytes());
+        let inferred = |between: u32| {
+            let words = [
+                0x5100_0528_u32,
+                0x7100_051f,
+                0x5400_02c8,
+                0xb000_0009,
+                between,
+                0x9100_0129,
+                0x1000_014a,
+                0x7868_792b,
+                0x8b0b_094a,
+                0xaa00_03f3,
+                0xd61f_0140,
+            ];
+            let mut code_words: Vec<(u64, u32)> = words
+                .iter()
+                .enumerate()
+                .map(|(index, word)| (0x1000 + 4 * index as u64, *word))
+                .collect();
+            code_words.extend([(0x1060, 0xd65f_03c0), (0x1100, 0xd65f_03c0), (0x1120, 0xd65f_03c0)]);
+            let image = arm64_elf(&code_words, &[(0x2000, &table)], "separated-page");
+            let record = |index: usize| {
+                let address = 0x1000 + 4 * index as u64;
+                match index {
+                    2 => rec(address, words[index], "cond_jump", vec![0x100c, 0x1060]),
+                    10 => rec(address, words[index], "indirect_branch", Vec::new()),
+                    _ => rec(address, words[index], "next", vec![address + 4]),
+                }
+            };
+            let graph = FunctionGraph {
+                schema_version: 2,
+                stage: String::new(),
+                format: "elf".to_owned(),
+                architecture: "aarch64".to_owned(),
+                arm_mode: None,
+                entry: 0x1000,
+                limits: Limits {
+                    max_instructions: 64,
+                    max_blocks: 16,
+                },
+                status: AnalysisStatus::Partial,
+                boundary_confidence: BoundaryConfidence::Verified,
+                instruction_count: 11,
+                blocks: vec![
+                    Block {
+                        start: 0x1000,
+                        instructions: (0..3).map(record).collect(),
+                        successors: vec![0x100c, 0x1060],
+                    },
+                    Block {
+                        start: 0x100c,
+                        instructions: (3..11).map(record).collect(),
+                        successors: Vec::new(),
+                    },
+                ],
+                exception_cleanup: None,
+                call_targets: Vec::new(),
+                warnings: Vec::new(),
+            };
+            infer_all(&image, &graph, false)
+        };
+        let dispatches = inferred(0xaa01_03f4);
+        assert_eq!(dispatches.len(), 1);
+        assert_eq!(dispatches[0].evidence.table_address, 0x2000);
+        assert_eq!(
+            dispatches[0]
+                .evidence
+                .entries
+                .iter()
+                .map(|entry| entry.target_address)
+                .collect::<Vec<_>>(),
+            vec![0x1100, 0x1120]
+        );
+        assert!(inferred(0xaa01_03e9).is_empty());
     }
 
     #[test]
