@@ -147,8 +147,18 @@ fn sanitize_cpp_ident(raw: &str) -> String {
     }
 }
 
+fn is_windows_reserved_stem(s: &str) -> bool {
+    let upper = s.to_ascii_uppercase();
+    matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (upper.len() == 4
+            && (upper.starts_with("COM") || upper.starts_with("LPT"))
+            && upper.as_bytes()[3].is_ascii_digit()
+            && upper.as_bytes()[3] != b'0')
+}
+
 fn file_stem_for_class(fqn: &str) -> String {
-    let clean: String = fqn
+    const MAX_STEM_LEN: usize = 96;
+    let mut clean: String = fqn
         .replace("::", "_")
         .chars()
         .map(|c| {
@@ -160,10 +170,153 @@ fn file_stem_for_class(fqn: &str) -> String {
         })
         .collect();
     if clean.is_empty() {
-        "GlobalClass".into()
+        return "GlobalClass".into();
+    }
+    if is_windows_reserved_stem(&clean) {
+        clean.push_str("_cls");
+    }
+    if clean.len() > MAX_STEM_LEN {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for &b in fqn.as_bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        let prefix = &clean[..79];
+        format!("{prefix}_{h:016x}")
     } else {
         clean
     }
+}
+
+fn strip_leading_c_comments(mut s: &str) -> &str {
+    loop {
+        s = s.trim_start();
+        if let Some(rest) = s.strip_prefix("//") {
+            if let Some(nl) = rest.find('\n') {
+                s = &rest[nl + 1..];
+                continue;
+            }
+            return "";
+        }
+        if let Some(rest) = s.strip_prefix("/*") {
+            if let Some(end) = rest.find("*/") {
+                s = &rest[end + 2..];
+                continue;
+            }
+            return "";
+        }
+        return s;
+    }
+}
+
+/// Split lifted C output into leading `struct`/`union` helper definitions and
+/// the inner body of the target C function, preserving all internal braces.
+fn extract_c_preamble_and_function_body(raw_c: &str) -> (Vec<(String, String)>, String) {
+    let bytes = raw_c.as_bytes();
+    let len = bytes.len();
+    let mut i = 0usize;
+    let mut depth = 0i32;
+    let mut in_line_comment = false;
+    let mut in_block_comment = false;
+    let mut in_string: Option<u8> = None;
+    let mut escaped = false;
+
+    let mut header_start = 0usize;
+    let mut top_open = 0usize;
+    let mut preamble_types: Vec<(String, String)> = Vec::new();
+    let mut last_fn_inner: Option<(usize, usize)> = None;
+
+    while i < len {
+        let b = bytes[i];
+        if in_line_comment {
+            if b == b'\n' {
+                in_line_comment = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_block_comment {
+            if b == b'*' && i + 1 < len && bytes[i + 1] == b'/' {
+                in_block_comment = false;
+                i += 2;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+        if let Some(q) = in_string {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == q {
+                in_string = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'/' && i + 1 < len {
+            if bytes[i + 1] == b'/' {
+                in_line_comment = true;
+                i += 2;
+                continue;
+            }
+            if bytes[i + 1] == b'*' {
+                in_block_comment = true;
+                i += 2;
+                continue;
+            }
+        }
+        if b == b'"' || b == b'\'' {
+            in_string = Some(b);
+            i += 1;
+            continue;
+        }
+        if b == b'{' {
+            if depth == 0 {
+                top_open = i;
+            }
+            depth += 1;
+        } else if b == b'}' && depth > 0 {
+            depth -= 1;
+            if depth == 0 {
+                let hdr = strip_leading_c_comments(&raw_c[header_start..top_open]);
+                let is_type_decl = hdr.starts_with("struct ") || hdr.starts_with("union ");
+                let mut after = i + 1;
+                while after < len && bytes[after].is_ascii_whitespace() {
+                    after += 1;
+                }
+                if is_type_decl && after < len && bytes[after] == b';' {
+                    let decl_end = after + 1;
+                    if let Some(tname) = hdr.split_whitespace().nth(1) {
+                        let clean_name = sanitize_cpp_ident(tname);
+                        let decl_text = raw_c[header_start..decl_end].trim().to_owned();
+                        preamble_types.push((clean_name, decl_text));
+                    }
+                    header_start = decl_end;
+                    i = decl_end;
+                    continue;
+                } else {
+                    last_fn_inner = Some((top_open + 1, i));
+                    header_start = i + 1;
+                }
+            }
+        }
+        i += 1;
+    }
+
+    let body = match last_fn_inner {
+        Some((s, e)) => {
+            let trimmed = raw_c[s..e].trim_matches(&['\r', '\n'][..]);
+            if trimmed.trim().is_empty() {
+                "    // (empty lifted body)".to_owned()
+            } else {
+                trimmed.to_owned()
+            }
+        }
+        None => "    // (empty or unlifted body)".to_owned(),
+    };
+    (preamble_types, body)
 }
 
 /// Demangle both Itanium `_Z...` and MSVC `?method@Class@@...` member symbols cleanly.
@@ -769,9 +922,17 @@ pub fn decompile_cpp_path(
 
         // Emit .cpp implementation
         let mut cpp = format!("#include \"../include/{stem}.hpp\"\n\n");
+        let mut emitted_helper_types: BTreeSet<String> = BTreeSet::new();
         for m in &cls.methods {
             if m.body.is_empty() {
                 continue;
+            }
+            let (preamble_types, inner_body) = extract_c_preamble_and_function_body(&m.body);
+            for (tname, tdecl) in preamble_types {
+                if emitted_helper_types.insert(tname) {
+                    cpp.push_str(&tdecl);
+                    cpp.push_str("\n\n");
+                }
             }
             let ovr = lineage.resolve_override(&cls.fqn, &m.name, m.params.len(), m.vtable_slot);
             let callers = lineage.callers_of(&format!("{}.{}", cls.fqn, m.name));
@@ -813,14 +974,8 @@ pub fn decompile_cpp_path(
                 m.name,
                 plist.join(", ")
             );
-            for line in m.body.lines().skip(1) {
-                if line.trim() == "}" {
-                    continue;
-                }
-                cpp.push_str(line);
-                cpp.push('\n');
-            }
-            cpp.push_str("}\n\n");
+            cpp.push_str(&inner_body);
+            cpp.push_str("\n}\n\n");
         }
 
         let mcnt = cls.methods.len();
@@ -930,5 +1085,32 @@ mod tests {
         let rewritten = recover_and_rewrite_this_fields(body, &mut fields);
         assert!(fields.contains_key(&0x10));
         assert!(rewritten.contains("this->field_0x10"));
+    }
+
+    #[test]
+    fn bounds_long_template_file_stems_and_balances_struct_preambles() {
+        let long_tpl = format!(
+            "std::__compressed_pair<float, std::__unordered_map_equal<std::string, {}>>",
+            "VeryLongNestedTemplateComponent::".repeat(12)
+        );
+        let stem_a = file_stem_for_class(&long_tpl);
+        let stem_b = file_stem_for_class(&(long_tpl.clone() + "_variant"));
+        assert!(stem_a.len() <= 96);
+        assert!(stem_b.len() <= 96);
+        assert_ne!(stem_a, stem_b);
+        assert_eq!(stem_a, file_stem_for_class(&long_tpl));
+        assert_eq!(file_stem_for_class("CON"), "CON_cls");
+
+        let raw_c = "\
+struct s_175fc_1 {\n    uint8_t field_0;\n    uint64_t field_10;\n};\n\
+// comment header\n\
+struct s_175fc_2 {\n    uint32_t x;\n};\n\
+uint64_t sub_175fc(uint64_t arg0) {\n    if (arg0 != 0) {\n        return 1;\n    }\n    return 0;\n}\n";
+        let (types, inner) = extract_c_preamble_and_function_body(raw_c);
+        assert_eq!(types.len(), 2);
+        assert_eq!(types[0].0, "s_175fc_1");
+        assert_eq!(types[1].0, "s_175fc_2");
+        assert!(inner.contains("if (arg0 != 0) {\n        return 1;\n    }"));
+        assert_eq!(inner.matches('{').count(), inner.matches('}').count());
     }
 }

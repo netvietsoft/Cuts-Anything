@@ -474,8 +474,131 @@ pub fn decompile_dex_bytes(
     })
 }
 
-/// Decompile `.dex`, `.apk`/`.zip`, or extracted Android project directories with automatic
-/// discovery of `AndroidManifest.xml`, `resources.arsc`, and native `lib/**/*.so` JNI bridges.
+fn is_split_manifest_xml(xml: &str) -> bool {
+    xml.contains("split=\"config.") || xml.contains("android:split=\"")
+}
+
+fn maybe_update_manifest(
+    manifest_xml: &mut Option<String>,
+    manifest_is_base: &mut bool,
+    raw: &[u8],
+) {
+    let xml_opt = android_axml::decode(raw, true)
+        .ok()
+        .and_then(|rep| rep.xml)
+        .or_else(|| {
+            String::from_utf8(raw.to_vec())
+                .ok()
+                .filter(|txt| txt.contains("<manifest"))
+        });
+    if let Some(xml) = xml_opt {
+        let is_base = !is_split_manifest_xml(&xml);
+        if manifest_xml.is_none() || (!*manifest_is_base && is_base) {
+            *manifest_xml = Some(xml);
+            *manifest_is_base = is_base;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ingest_apk_zip_bytes(
+    zip_bytes: &[u8],
+    label_prefix: &str,
+    manifest_xml: &mut Option<String>,
+    manifest_is_base: &mut bool,
+    arsc_blobs: &mut Vec<Vec<u8>>,
+    dex_blobs: &mut Vec<(String, Vec<u8>)>,
+    native_blobs: &mut Vec<(String, Vec<u8>)>,
+    allow_nested_apks: bool,
+) -> Result<()> {
+    let cursor = std::io::Cursor::new(zip_bytes);
+    let mut zf = zip::ZipArchive::new(cursor)?;
+    for i in 0..zf.len().min(16_384) {
+        let Ok(mut entry) = zf.by_index(i) else {
+            continue;
+        };
+        if entry.is_dir() || entry.size() > 256 * 1024 * 1024 {
+            continue;
+        }
+        let Ok(name_cow) = entry.name() else {
+            continue;
+        };
+        let name = name_cow.into_owned();
+        let lower = name.to_ascii_lowercase();
+        let label = if label_prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{label_prefix}!{name}")
+        };
+        if lower == "androidmanifest.xml" {
+            let mut raw = Vec::new();
+            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                maybe_update_manifest(manifest_xml, manifest_is_base, &raw);
+            }
+        } else if lower == "resources.arsc" {
+            let mut raw = Vec::new();
+            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                arsc_blobs.push(raw);
+            }
+        } else if lower.ends_with(".dex")
+            && entry.size() <= MAX_SO_SCAN_BYTES as u64
+            && dex_blobs.len() < MAX_DEX_MEMBERS
+        {
+            let mut raw = Vec::new();
+            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() && dex::recognizes(&raw) {
+                dex_blobs.push((label, raw));
+            }
+        } else if lower.ends_with(".so")
+            && entry.size() <= MAX_SO_SCAN_BYTES as u64
+            && native_blobs.len() < 64
+        {
+            let mut raw = Vec::new();
+            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                native_blobs.push((label, raw));
+            }
+        } else if allow_nested_apks && lower.ends_with(".apk") {
+            let mut raw = Vec::new();
+            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() && raw.starts_with(b"PK\x03\x04") {
+                let _ = ingest_apk_zip_bytes(
+                    &raw,
+                    &label,
+                    manifest_xml,
+                    manifest_is_base,
+                    arsc_blobs,
+                    dex_blobs,
+                    native_blobs,
+                    false,
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn dex_member_sort_key(label: &str) -> (u8, usize, String) {
+    let tail = label
+        .rsplit(['/', '!', '\\'])
+        .next()
+        .unwrap_or(label)
+        .to_ascii_lowercase();
+    let is_nested = if label.contains("assets/") || label.contains("assets\\") {
+        1u8
+    } else {
+        0u8
+    };
+    let num = if tail == "classes.dex" {
+        1usize
+    } else {
+        tail.strip_prefix("classes")
+            .and_then(|s| s.strip_suffix(".dex"))
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(9999)
+    };
+    (is_nested, num, label.to_owned())
+}
+
+/// Decompile `.dex`, `.apk`/`.apks`/`.xapk`/`.zip`, or extracted Android project directories with
+/// automatic discovery of `AndroidManifest.xml`, `resources.arsc`, and native `lib/**/*.so` JNI bridges.
 pub fn decompile_dex_or_apk_path(
     path: &Path,
     opts: &JavaDecompileOptions,
@@ -485,6 +608,7 @@ pub fn decompile_dex_or_apk_path(
     let mut dex_blobs: Vec<(String, Vec<u8>)> = Vec::new();
     let mut arsc_blobs: Vec<Vec<u8>> = Vec::new();
     let mut manifest_xml: Option<String> = None;
+    let mut manifest_is_base = false;
     let mut native_blobs: Vec<(String, Vec<u8>)> = Vec::new();
 
     if path.is_dir() {
@@ -492,7 +616,7 @@ pub fn decompile_dex_or_apk_path(
         queue.push_back(path.to_path_buf());
         let mut seen = 0usize;
         while let Some(dir) = queue.pop_front() {
-            if seen > 512 {
+            if seen > 4096 {
                 break;
             }
             let Ok(rd) = fs::read_dir(&dir) else {
@@ -511,15 +635,9 @@ pub fn decompile_dex_or_apk_path(
                     .and_then(|s| s.to_str())
                     .unwrap_or_default()
                     .to_ascii_lowercase();
-                if fname == "androidmanifest.xml" && manifest_xml.is_none() {
+                if fname == "androidmanifest.xml" {
                     if let Ok(raw) = fs::read(&p) {
-                        if let Ok(rep) = android_axml::decode(&raw, true) {
-                            manifest_xml = rep.xml;
-                        } else if let Ok(txt) = String::from_utf8(raw)
-                            && txt.contains("<manifest")
-                        {
-                            manifest_xml = Some(txt);
-                        }
+                        maybe_update_manifest(&mut manifest_xml, &mut manifest_is_base, &raw);
                     }
                 } else if fname == "resources.arsc" {
                     if let Ok(raw) = fs::read(&p) {
@@ -541,55 +659,42 @@ pub fn decompile_dex_or_apk_path(
                         .map(|s| s.to_string_lossy().into_owned())
                         .unwrap_or(fname);
                     native_blobs.push((label, raw));
+                } else if (fname.ends_with(".apk") || fname.ends_with(".apks") || fname.ends_with(".xapk"))
+                    && let Ok(meta) = fs::metadata(&p)
+                    && meta.len() <= 256 * 1024 * 1024
+                    && let Ok(raw) = fs::read(&p)
+                    && raw.starts_with(b"PK\x03\x04")
+                {
+                    let label = p
+                        .file_name()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or(fname);
+                    let _ = ingest_apk_zip_bytes(
+                        &raw,
+                        &label,
+                        &mut manifest_xml,
+                        &mut manifest_is_base,
+                        &mut arsc_blobs,
+                        &mut dex_blobs,
+                        &mut native_blobs,
+                        true,
+                    );
                 }
             }
         }
     } else {
         let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
         if bytes.starts_with(b"PK\x03\x04") {
-            let file = fs::File::open(path)?;
-            let mut zf = zip::ZipArchive::new(file)?;
-            for i in 0..zf.len().min(4096) {
-                let Ok(mut entry) = zf.by_index(i) else {
-                    continue;
-                };
-                if entry.is_dir() || entry.size() > MAX_SO_SCAN_BYTES as u64 {
-                    continue;
-                }
-                let Ok(name_cow) = entry.name() else {
-                    continue;
-                };
-                let name = name_cow.into_owned();
-                let lower = name.to_ascii_lowercase();
-                if lower == "androidmanifest.xml" && manifest_xml.is_none() {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
-                        && let Ok(rep) = android_axml::decode(&raw, true)
-                    {
-                        manifest_xml = rep.xml;
-                    }
-                } else if lower == "resources.arsc" {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
-                        arsc_blobs.push(raw);
-                    }
-                } else if lower.ends_with(".dex")
-                    && !lower.contains('/')
-                    && dex_blobs.len() < MAX_DEX_MEMBERS
-                {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
-                        && dex::recognizes(&raw)
-                    {
-                        dex_blobs.push((name, raw));
-                    }
-                } else if lower.ends_with(".so") && native_blobs.len() < 32 {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
-                        native_blobs.push((name, raw));
-                    }
-                }
-            }
+            ingest_apk_zip_bytes(
+                &bytes,
+                "",
+                &mut manifest_xml,
+                &mut manifest_is_base,
+                &mut arsc_blobs,
+                &mut dex_blobs,
+                &mut native_blobs,
+                true,
+            )?;
         } else if dex::recognizes(&bytes) {
             let label = path
                 .file_name()
@@ -633,7 +738,7 @@ pub fn decompile_dex_or_apk_path(
         index_native_jni_bytes(lib_name, so_bytes, None, &mut ctx.jni_targets);
     }
 
-    dex_blobs.sort_by(|a, b| a.0.cmp(&b.0));
+    dex_blobs.sort_by_key(|a| dex_member_sort_key(&a.0));
 
     let mut remaining_classes = opts.max_classes.clamp(1, 16_384);
     let mut combined_classes = Vec::new();
@@ -944,6 +1049,7 @@ fn descriptor_to_java_fqn(desc: &str) -> String {
     };
     let cls_clean = cls
         .split('$')
+        .filter(|s| !s.is_empty())
         .map(sanitize_java_ident)
         .collect::<Vec<_>>()
         .join(".");
@@ -954,13 +1060,32 @@ fn descriptor_to_java_fqn(desc: &str) -> String {
     }
 }
 
-fn class_relative_java_path(desc: &str) -> String {
+pub(crate) fn class_relative_java_path(desc: &str) -> String {
     let inner = desc.trim_start_matches('L').trim_end_matches(';');
-    let parts: Vec<String> = inner.split('/').map(sanitize_java_ident).collect();
-    if parts.is_empty() {
-        "UnknownClass.java".to_owned()
+    let (raw_pkg, raw_cls) = match inner.rsplit_once('/') {
+        Some((p, c)) => (p, c),
+        None => ("", inner),
+    };
+    let cls_segments: Vec<String> = raw_cls
+        .split('$')
+        .filter(|s| !s.is_empty())
+        .map(sanitize_java_ident)
+        .collect();
+    let cls_leaf = if cls_segments.is_empty() {
+        "UnknownClass".to_owned()
     } else {
-        format!("{}.java", parts.join("/"))
+        cls_segments.join("_")
+    };
+    let pkg_dirs = raw_pkg
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(sanitize_java_ident)
+        .collect::<Vec<_>>()
+        .join("/");
+    if pkg_dirs.is_empty() {
+        format!("{cls_leaf}.java")
+    } else {
+        format!("{pkg_dirs}/{cls_leaf}.java")
     }
 }
 
@@ -1069,6 +1194,7 @@ impl JavaType {
 }
 
 struct ImportTable {
+    current_internal: String,
     current_pkg_java: String,
     current_simple: String,
     short_to_fqn: BTreeMap<String, String>,
@@ -1087,12 +1213,13 @@ impl ImportTable {
         let current_pkg_java = sanitize_package_name(pkg_raw);
         let current_simple = cls_raw
             .split('$')
+            .filter(|s| !s.is_empty())
             .map(sanitize_java_ident)
             .collect::<Vec<_>>()
             .join("_");
         let top_simple = cls_raw
             .split('$')
-            .next()
+            .find(|s| !s.is_empty())
             .map(sanitize_java_ident)
             .unwrap_or_else(|| current_simple.clone());
         let r_pkg_java = app_package
@@ -1112,6 +1239,7 @@ impl ImportTable {
         };
         short_to_fqn.insert(top_simple, own_fqn);
         Self {
+            current_internal: current_internal.to_owned(),
             current_pkg_java,
             current_simple,
             short_to_fqn,
@@ -1126,6 +1254,7 @@ impl ImportTable {
         if let Some(ref rpkg) = self.r_pkg_java
             && rpkg != &self.current_pkg_java
             && !self.short_to_fqn.contains_key("R")
+            && !self.shadowed_names.contains("R")
         {
             self.needs_r_import = true;
             return format!("R.{rtype}.{rname}");
@@ -1139,12 +1268,19 @@ impl ImportTable {
     }
 
     fn render_internal_class(&mut self, internal: &str) -> String {
+        if internal == self.current_internal {
+            return self.current_simple.clone();
+        }
         let (pkg_raw, cls_raw) = match internal.rsplit_once('/') {
             Some((p, c)) => (p, c),
             None => ("", internal),
         };
         let pkg_java = sanitize_package_name(pkg_raw);
-        let parts: Vec<String> = cls_raw.split('$').map(sanitize_java_ident).collect();
+        let parts: Vec<String> = cls_raw
+            .split('$')
+            .filter(|s| !s.is_empty())
+            .map(sanitize_java_ident)
+            .collect();
         let top_simple = parts.first().cloned().unwrap_or_else(|| "Object".to_owned());
         let joined = parts.join(".");
 
@@ -1335,6 +1471,7 @@ impl<'a> SigParser<'a> {
             };
             let inner_clean = inner
                 .split('$')
+                .filter(|s| !s.is_empty())
                 .map(sanitize_java_ident)
                 .collect::<Vec<_>>()
                 .join(".");
@@ -4883,26 +5020,49 @@ fn analyze_method_variables(
             .and_modify(|cur| *cur = JavaType::join(cur, &uty))
             .or_insert(uty);
     }
-    for _ in 0..4 {
+    for _ in 0..6 {
         let mut changed = false;
         for &(src_idx, dst_idx) in &move_edges {
             let sr = find(&mut parent, src_idx);
             let dr = find(&mut parent, dst_idx);
-            if sr != dr
-                && let Some(d_ty) = root_use_types
+            if sr != dr {
+                if let Some(d_ty) = root_use_types
                     .get(&dr)
                     .or_else(|| root_types.get(&dr))
                     .cloned()
-                && d_ty != JavaType::Unknown
-            {
-                let prev = root_use_types.get(&sr).cloned();
-                let next = match prev {
-                    Some(ref p) => JavaType::join(p, &d_ty),
-                    None => d_ty,
-                };
-                if root_use_types.get(&sr) != Some(&next) {
-                    root_use_types.insert(sr, next);
+                    && d_ty != JavaType::Unknown
+                {
+                    let prev = root_use_types.get(&sr).cloned();
+                    let next = match prev {
+                        Some(ref p) => JavaType::join(p, &d_ty),
+                        None => d_ty,
+                    };
+                    if root_use_types.get(&sr) != Some(&next) {
+                        root_use_types.insert(sr, next);
+                        changed = true;
+                    }
+                }
+                if root_nonzero_lit.get(&sr).copied().unwrap_or(false)
+                    && root_nonzero_lit.insert(dr, true) != Some(true)
+                {
                     changed = true;
+                }
+                if let Some(s_ty) = root_types
+                    .get(&sr)
+                    .filter(|t| **t != JavaType::Unknown)
+                    .or_else(|| root_use_types.get(&sr))
+                    .cloned()
+                    && s_ty != JavaType::Unknown
+                {
+                    let prev = root_use_types.get(&dr).cloned();
+                    let next = match prev {
+                        Some(ref p) => JavaType::join(p, &s_ty),
+                        None => s_ty,
+                    };
+                    if root_use_types.get(&dr) != Some(&next) {
+                        root_use_types.insert(dr, next);
+                        changed = true;
+                    }
                 }
             }
         }
@@ -5186,12 +5346,25 @@ impl<'a> PrintCtx<'a> {
             } => {
                 let rendered_args = self.render_arg_list(args, param_descs);
                 if name == "<init>" {
-                    let prefix = if owner_internal == self.current_internal {
-                        "this"
+                    let recv_rendered = receiver
+                        .as_ref()
+                        .map(|recv| self.render_expr(recv, &JavaType::Class(owner_internal.clone()), 15));
+                    if recv_rendered.as_deref() == Some("this") || recv_rendered.is_none() {
+                        let prefix = if owner_internal == self.current_internal {
+                            "this"
+                        } else {
+                            "super"
+                        };
+                        (format!("{prefix}({rendered_args})"), 15)
                     } else {
-                        "super"
-                    };
-                    (format!("{prefix}({rendered_args})"), 15)
+                        let r = recv_rendered.unwrap_or_default();
+                        let cname = self.imp.render_internal_class(owner_internal);
+                        if is_simple_java_ident(&r) {
+                            (format!("{r} = new {cname}({rendered_args})"), 1)
+                        } else {
+                            (format!("new {cname}({rendered_args})"), 14)
+                        }
+                    }
                 } else {
                     let mname = sanitize_java_ident(name);
                     if *kind == CallKind::Static {
@@ -5217,7 +5390,7 @@ impl<'a> PrintCtx<'a> {
             }
             Expr::AllocUninit { internal } => {
                 let cname = self.imp.render_internal_class(internal);
-                (format!("new {cname}() /* uninit */"), 14)
+                (format!("null /* uninit {cname} */"), 14)
             }
             Expr::NewObj {
                 internal,
@@ -5368,7 +5541,7 @@ impl<'a> PrintCtx<'a> {
                             _ => format!("{inner} {} false", op.sym()),
                         };
                     }
-                    if lt.is_reference() {
+                    if lt.is_reference() || (lt == JavaType::Unknown && matches!(lhs, Expr::RegRead { .. })) {
                         let ls = self.render_expr(lhs, &lt, 9);
                         return format!("{ls} {} null", op.sym());
                     }
@@ -6547,19 +6720,262 @@ fn try_fold_if_ternary(
     }
 }
 
+fn is_simple_java_ident(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_' || first == '$') {
+        return false;
+    }
+    if !chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') {
+        return false;
+    }
+    !matches!(s, "null" | "this" | "super" | "true" | "false")
+}
+
+fn default_literal_for_java_type_name(ty: &str) -> String {
+    match ty.trim() {
+        "int" | "byte" | "short" | "char" => "0".to_owned(),
+        "long" => "0L".to_owned(),
+        "float" => "0.0f".to_owned(),
+        "double" => "0.0".to_owned(),
+        "boolean" => "false".to_owned(),
+        other => format!("(({other}) null)"),
+    }
+}
+
+fn substitute_java_idents(expr: &str, map: &BTreeMap<String, String>) -> String {
+    if map.is_empty() {
+        return expr.to_owned();
+    }
+    let bytes = expr.as_bytes();
+    let mut out = String::with_capacity(expr.len());
+    let mut i = 0usize;
+    let mut last_non_ws: Option<u8> = None;
+    while i < bytes.len() {
+        let ch = expr[i..].chars().next().unwrap();
+        if ch == '"' || ch == '\'' {
+            let start = i;
+            let q = ch;
+            i += ch.len_utf8();
+            let mut escaped = false;
+            while i < bytes.len() {
+                let c = expr[i..].chars().next().unwrap();
+                i += c.len_utf8();
+                if escaped {
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c == q {
+                    break;
+                }
+            }
+            out.push_str(&expr[start..i]);
+            last_non_ws = Some(q as u8);
+        } else if ch.is_ascii_alphabetic() || ch == '_' || ch == '$' {
+            let start = i;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if b.is_ascii_alphanumeric() || b == b'_' || b == b'$' {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            let tok = &expr[start..i];
+            if last_non_ws != Some(b'.')
+                && let Some(rep) = map.get(tok)
+            {
+                out.push_str(rep);
+                if let Some(last) = rep.as_bytes().iter().rev().copied().find(|b| !b.is_ascii_whitespace()) {
+                    last_non_ws = Some(last);
+                }
+            } else {
+                out.push_str(tok);
+                last_non_ws = Some(tok.as_bytes()[tok.len() - 1]);
+            }
+        } else if ch.is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if b.is_ascii_alphanumeric() || b == b'_' || b == b'$' {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            out.push_str(&expr[start..i]);
+            last_non_ws = Some(bytes[i - 1]);
+        } else {
+            out.push(ch);
+            i += ch.len_utf8();
+            if !ch.is_ascii_whitespace() {
+                last_non_ws = Some(if ch.is_ascii() { ch as u8 } else { b'?' });
+            }
+        }
+    }
+    out
+}
+
+fn parse_plain_assign(stmt: &str) -> Option<(&str, &str)> {
+    let t = stmt.trim();
+    let eq = find_top_level_char(t, '=')?;
+    let lhs = t[..eq].trim();
+    let rhs = t[eq + 1..].trim();
+    if rhs.starts_with('=')
+        || matches!(
+            lhs.chars().next_back(),
+            Some('!' | '=' | '<' | '>' | '+' | '-' | '*' | '/' | '%' | '&' | '|' | '^')
+        )
+    {
+        return None;
+    }
+    Some((lhs, rhs))
+}
+
 fn cleanup_method_stmts(
     stmts: &mut Vec<JavaStmt>,
     is_ctor: bool,
     is_clinit: bool,
     current_class_super_is_object: bool,
+    hoisted_decls: &[(String, String)],
 ) {
-    if is_ctor && !stmts.is_empty() {
-        let remove_first_super = matches!(
+    if is_ctor {
+        let _ = current_class_super_is_object;
+        stmts.retain(|st| !matches!(st, JavaStmt::ExprStmt(s) if s == "super()"));
+    }
+    if is_ctor && stmts.len() >= 2 {
+        let first_is_chained = matches!(
             &stmts[0],
-            JavaStmt::ExprStmt(s) if s == "super()" && current_class_super_is_object
-        ) || matches!(&stmts[0], JavaStmt::ExprStmt(s) if s == "super()");
-        if remove_first_super {
-            stmts.remove(0);
+            JavaStmt::ExprStmt(s) if s.starts_with("super(") || s.starts_with("this(")
+        );
+        if !first_is_chained
+            && let Some(si) = stmts[1..]
+                .iter()
+                .position(|st| matches!(st, JavaStmt::ExprStmt(s) if s.starts_with("super(") || s.starts_with("this(")))
+                .map(|rel| rel + 1)
+        {
+            let only_capture_assigns = stmts[..si].iter().all(|st| {
+                matches!(st, JavaStmt::ExprStmt(a) if {
+                    let lhs = a.split_once(" = ").map_or("", |(l, _)| l.trim());
+                    lhs.starts_with("this$")
+                        || lhs.starts_with("val$")
+                        || lhs.starts_with("this.this$")
+                        || lhs.starts_with("this.val$")
+                })
+            });
+            if only_capture_assigns {
+                let sup = stmts.remove(si);
+                stmts.insert(0, sup);
+            } else {
+                let mut local_defaults: BTreeMap<String, String> = BTreeMap::new();
+                for (lname, lty) in hoisted_decls {
+                    local_defaults.insert(lname.clone(), default_literal_for_java_type_name(lty));
+                }
+                for st in &stmts[..si] {
+                    if let JavaStmt::VarDecl { ty, name, .. } = st {
+                        local_defaults.insert(name.clone(), default_literal_for_java_type_name(ty));
+                    }
+                }
+                let mut env: BTreeMap<String, String> = BTreeMap::new();
+                let mut deferred_post: Vec<JavaStmt> = Vec::new();
+                let mut fold_clean = true;
+                for st in &stmts[..si] {
+                    match st {
+                        JavaStmt::VarDecl { init: None, .. } => {}
+                        JavaStmt::VarDecl {
+                            name,
+                            init: Some(rhs),
+                            ..
+                        } => {
+                            let sub = substitute_java_idents(rhs.trim(), &env);
+                            env.insert(name.clone(), format!("({sub})"));
+                        }
+                        JavaStmt::ExprStmt(e) => {
+                            if let Some((lhs, rhs)) = parse_plain_assign(e)
+                                && is_simple_java_ident(lhs)
+                            {
+                                let sub = substitute_java_idents(rhs, &env);
+                                env.insert(lhs.to_owned(), format!("({sub})"));
+                            } else if e.starts_with("Intrinsics.checkNotNull") {
+                                deferred_post.push(JavaStmt::ExprStmt(substitute_java_idents(e, &env)));
+                            } else {
+                                fold_clean = false;
+                                deferred_post.push(st.clone());
+                            }
+                        }
+                        JavaStmt::If {
+                            cond,
+                            then_body,
+                            else_body,
+                        } => {
+                            if else_body.is_empty()
+                                && then_body.len() == 1
+                                && let JavaStmt::ExprStmt(te) = &then_body[0]
+                                && let Some((lhs, rhs)) = parse_plain_assign(te)
+                                && is_simple_java_ident(lhs)
+                            {
+                                let prev = env.get(lhs).cloned().unwrap_or_else(|| lhs.to_owned());
+                                let sc = substitute_java_idents(cond, &env);
+                                let sr = substitute_java_idents(rhs, &env);
+                                env.insert(lhs.to_owned(), format!("({sc} ? {sr} : {prev})"));
+                            } else if then_body.len() == 1
+                                && else_body.len() == 1
+                                && let (JavaStmt::ExprStmt(te), JavaStmt::ExprStmt(fe)) =
+                                    (&then_body[0], &else_body[0])
+                                && let (Some((la, ra)), Some((lb, rb))) =
+                                    (parse_plain_assign(te), parse_plain_assign(fe))
+                                && la == lb
+                                && is_simple_java_ident(la)
+                            {
+                                let sc = substitute_java_idents(cond, &env);
+                                let st_r = substitute_java_idents(ra, &env);
+                                let sf_r = substitute_java_idents(rb, &env);
+                                env.insert(la.to_owned(), format!("({sc} ? {st_r} : {sf_r})"));
+                            } else {
+                                fold_clean = false;
+                                deferred_post.push(st.clone());
+                            }
+                        }
+                        _ => {
+                            fold_clean = false;
+                            deferred_post.push(st.clone());
+                        }
+                    }
+                }
+                let call_str = match &stmts[si] {
+                    JavaStmt::ExprStmt(s) => s.as_str(),
+                    _ => "",
+                };
+                let (head, args_inner) = if let Some(inner) = call_str.strip_prefix("this(").and_then(|s| s.strip_suffix(')')) {
+                    ("this(", inner)
+                } else if let Some(inner) = call_str.strip_prefix("super(").and_then(|s| s.strip_suffix(')')) {
+                    ("super(", inner)
+                } else {
+                    ("super(", "")
+                };
+                let after_env = substitute_java_idents(args_inner, &env);
+                let final_args = substitute_java_idents(&after_env, &local_defaults);
+                let new_call = format!("{head}{final_args})");
+
+                let mut post_buf = String::new();
+                format_stmts(&stmts[si + 1..], 0, &mut post_buf);
+                let mut def_buf = String::new();
+                format_stmts(&deferred_post, 0, &mut def_buf);
+                let post_uses_env = env.keys().any(|k| contains_java_ident(&post_buf, k))
+                    || local_defaults.keys().any(|k| contains_java_ident(&def_buf, k) && !env.contains_key(k));
+
+                if fold_clean && !post_uses_env {
+                    stmts.splice(
+                        ..=si,
+                        std::iter::once(JavaStmt::ExprStmt(new_call)).chain(deferred_post),
+                    );
+                } else {
+                    let _ = stmts.remove(si);
+                    stmts.insert(0, JavaStmt::ExprStmt(new_call));
+                }
+            }
         }
     }
     if !is_ctor {
@@ -6567,6 +6983,1018 @@ fn cleanup_method_stmts(
     }
     if matches!(stmts.last(), Some(JavaStmt::Return(None))) {
         stmts.pop();
+    }
+}
+
+fn default_java_literal_for_desc(desc: &str) -> &'static str {
+    match desc {
+        "I" | "B" | "S" | "C" => "0",
+        "J" => "0L",
+        "F" => "0.0f",
+        "D" => "0.0",
+        "Z" => "false",
+        _ => "null",
+    }
+}
+
+fn find_top_level_char(s: &str, target: char) -> Option<usize> {
+    let mut depth_paren = 0i32;
+    let mut depth_brack = 0i32;
+    let mut depth_brace = 0i32;
+    let mut in_str: Option<char> = None;
+    let mut escaped = false;
+    for (idx, ch) in s.char_indices() {
+        if let Some(q) = in_str {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == q {
+                in_str = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => in_str = Some(ch),
+            '(' => depth_paren += 1,
+            ')' => depth_paren -= 1,
+            '[' => depth_brack += 1,
+            ']' => depth_brack -= 1,
+            '{' => depth_brace += 1,
+            '}' => depth_brace -= 1,
+            _ if ch == target && depth_paren == 0 && depth_brack == 0 && depth_brace == 0 => {
+                return Some(idx);
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn find_matching_ternary_colon(rest: &str) -> Option<usize> {
+    let mut depth_paren = 0i32;
+    let mut depth_brack = 0i32;
+    let mut depth_brace = 0i32;
+    let mut nested_q = 0i32;
+    let mut in_str: Option<char> = None;
+    let mut escaped = false;
+    for (idx, ch) in rest.char_indices() {
+        if let Some(q) = in_str {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == q {
+                in_str = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => in_str = Some(ch),
+            '(' => depth_paren += 1,
+            ')' => depth_paren -= 1,
+            '[' => depth_brack += 1,
+            ']' => depth_brack -= 1,
+            '{' => depth_brace += 1,
+            '}' => depth_brace -= 1,
+            '?' if depth_paren == 0 && depth_brack == 0 && depth_brace == 0 => {
+                nested_q += 1;
+            }
+            ':' if depth_paren == 0 && depth_brack == 0 && depth_brace == 0 => {
+                if nested_q > 0 {
+                    nested_q -= 1;
+                } else {
+                    return Some(idx);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn rewrite_expr_ternary<F: Fn(&str) -> String>(expr: &str, leaf_fn: &F) -> String {
+    let t = expr.trim();
+    if let Some(q_idx) = find_top_level_char(t, '?') {
+        let cond = t[..q_idx].trim();
+        let rest = &t[q_idx + 1..];
+        if let Some(c_idx) = find_matching_ternary_colon(rest) {
+            let then_arm = rewrite_expr_ternary(&rest[..c_idx], leaf_fn);
+            let else_arm = rewrite_expr_ternary(&rest[c_idx + 1..], leaf_fn);
+            return format!("{cond} ? {then_arm} : {else_arm}");
+        }
+    }
+    leaf_fn(expr)
+}
+
+fn rewrite_ref_expr_zero_to_null(expr: &str) -> String {
+    rewrite_expr_ternary(expr, &|part| {
+        if part.trim() == "0" {
+            "null".to_owned()
+        } else {
+            part.trim().to_owned()
+        }
+    })
+}
+
+fn rewrite_return_exprs<F: Fn(&str) -> String>(stmts: &mut [JavaStmt], f: &F) {
+    for st in stmts {
+        match st {
+            JavaStmt::Return(Some(expr)) => {
+                let rewritten = f(expr);
+                if rewritten != *expr {
+                    *expr = rewritten;
+                }
+            }
+            JavaStmt::Block(inner) | JavaStmt::Synchronized { body: inner, .. } => {
+                rewrite_return_exprs(inner, f);
+            }
+            JavaStmt::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                rewrite_return_exprs(then_body, f);
+                rewrite_return_exprs(else_body, f);
+            }
+            JavaStmt::While { body, .. }
+            | JavaStmt::DoWhile { body, .. }
+            | JavaStmt::For { body, .. } => {
+                rewrite_return_exprs(body, f);
+            }
+            JavaStmt::Switch {
+                arms,
+                default_body,
+                ..
+            } => {
+                for (_, body) in arms {
+                    rewrite_return_exprs(body, f);
+                }
+                if let Some(def) = default_body {
+                    rewrite_return_exprs(def, f);
+                }
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                rewrite_return_exprs(try_body, f);
+                for (_, _, cbody) in catches {
+                    rewrite_return_exprs(cbody, f);
+                }
+                if let Some(fb) = finally_body {
+                    rewrite_return_exprs(fb, f);
+                }
+            }
+            JavaStmt::DispatchFallback { cases, .. } => {
+                for (_, cbody) in cases {
+                    rewrite_return_exprs(cbody, f);
+                }
+            }
+            JavaStmt::VarDecl { .. }
+            | JavaStmt::ExprStmt(_)
+            | JavaStmt::Return(None)
+            | JavaStmt::Throw(_)
+            | JavaStmt::Break(_)
+            | JavaStmt::Continue(_) => {}
+        }
+    }
+}
+
+fn normalize_reference_null_returns(stmts: &mut [JavaStmt]) {
+    rewrite_return_exprs(stmts, &|e| {
+        if find_top_level_char(e.trim(), '?').is_some() || e.trim() == "0" {
+            rewrite_ref_expr_zero_to_null(e)
+        } else {
+            e.to_owned()
+        }
+    });
+}
+
+fn collect_bool_and_const_int_vars(
+    stmts: &[JavaStmt],
+    bool_vars: &mut BTreeSet<String>,
+    int_writes: &mut std::collections::BTreeMap<String, (usize, Option<String>)>,
+    mutated_vars: &mut BTreeSet<String>,
+) {
+    fn mark_if_assignment(
+        stmt: &str,
+        int_writes: &mut std::collections::BTreeMap<String, (usize, Option<String>)>,
+        mutated_vars: &mut BTreeSet<String>,
+    ) {
+        let t = stmt.trim();
+        for op in ["++", "--"] {
+            if let Some(id) = t.strip_prefix(op).or_else(|| t.strip_suffix(op)) {
+                mutated_vars.insert(id.trim().to_owned());
+                return;
+            }
+        }
+        if let Some(eq) = find_top_level_char(t, '=') {
+            let left = t[..eq].trim();
+            let after_eq = t[eq + 1..].trim();
+            let prev = left.chars().next_back();
+            let is_comp = matches!(prev, Some('!' | '=' | '<' | '>')) || after_eq.starts_with('=');
+            if !is_comp {
+                if let Some(base) = left
+                    .strip_suffix('+')
+                    .or_else(|| left.strip_suffix('-'))
+                    .or_else(|| left.strip_suffix('*'))
+                    .or_else(|| left.strip_suffix('/'))
+                    .or_else(|| left.strip_suffix('%'))
+                    .or_else(|| left.strip_suffix('&'))
+                    .or_else(|| left.strip_suffix('|'))
+                    .or_else(|| left.strip_suffix('^'))
+                {
+                    mutated_vars.insert(base.trim().to_owned());
+                } else {
+                    let ent = int_writes
+                        .entry(left.to_owned())
+                        .or_insert_with(|| (0, None));
+                    ent.0 += 1;
+                    ent.1 = Some(after_eq.to_owned());
+                }
+            }
+        }
+    }
+
+    for st in stmts {
+        match st {
+            JavaStmt::VarDecl { ty, name, init } => {
+                if ty == "boolean" {
+                    bool_vars.insert(name.clone());
+                } else if ty == "int" && let Some(rhs) = init {
+                    let ent = int_writes.entry(name.clone()).or_insert_with(|| (0, None));
+                    ent.0 += 1;
+                    ent.1 = Some(rhs.trim().to_owned());
+                }
+            }
+            JavaStmt::ExprStmt(s) => mark_if_assignment(s, int_writes, mutated_vars),
+            JavaStmt::Block(inner) | JavaStmt::Synchronized { body: inner, .. } => {
+                collect_bool_and_const_int_vars(inner, bool_vars, int_writes, mutated_vars);
+            }
+            JavaStmt::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                collect_bool_and_const_int_vars(then_body, bool_vars, int_writes, mutated_vars);
+                collect_bool_and_const_int_vars(else_body, bool_vars, int_writes, mutated_vars);
+            }
+            JavaStmt::While { body, .. } | JavaStmt::DoWhile { body, .. } => {
+                collect_bool_and_const_int_vars(body, bool_vars, int_writes, mutated_vars);
+            }
+            JavaStmt::For {
+                init,
+                step,
+                body,
+                ..
+            } => {
+                mark_if_assignment(init, int_writes, mutated_vars);
+                mark_if_assignment(step, int_writes, mutated_vars);
+                collect_bool_and_const_int_vars(body, bool_vars, int_writes, mutated_vars);
+            }
+            JavaStmt::Switch {
+                arms,
+                default_body,
+                ..
+            } => {
+                for (_, body) in arms {
+                    collect_bool_and_const_int_vars(body, bool_vars, int_writes, mutated_vars);
+                }
+                if let Some(def) = default_body {
+                    collect_bool_and_const_int_vars(def, bool_vars, int_writes, mutated_vars);
+                }
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                collect_bool_and_const_int_vars(try_body, bool_vars, int_writes, mutated_vars);
+                for (_, _, cbody) in catches {
+                    collect_bool_and_const_int_vars(cbody, bool_vars, int_writes, mutated_vars);
+                }
+                if let Some(fb) = finally_body {
+                    collect_bool_and_const_int_vars(fb, bool_vars, int_writes, mutated_vars);
+                }
+            }
+            JavaStmt::DispatchFallback { cases, .. } => {
+                for (_, cbody) in cases {
+                    collect_bool_and_const_int_vars(cbody, bool_vars, int_writes, mutated_vars);
+                }
+            }
+            JavaStmt::Return(_)
+            | JavaStmt::Throw(_)
+            | JavaStmt::Break(_)
+            | JavaStmt::Continue(_) => {}
+        }
+    }
+}
+
+fn rewrite_bool_expr_with_consts(
+    expr: &str,
+    const_bool_vars: &std::collections::BTreeMap<String, &'static str>,
+) -> String {
+    rewrite_expr_ternary(expr, &|part| {
+        let t = part.trim();
+        if t == "1" {
+            "true".to_owned()
+        } else if t == "0" {
+            "false".to_owned()
+        } else if let Some(&b) = const_bool_vars.get(t) {
+            b.to_owned()
+        } else {
+            t.to_owned()
+        }
+    })
+}
+
+fn rewrite_bool_assignments_in_stmts(
+    stmts: &mut [JavaStmt],
+    bool_vars: &BTreeSet<String>,
+    const_bool_vars: &std::collections::BTreeMap<String, &'static str>,
+) {
+    for st in stmts {
+        match st {
+            JavaStmt::VarDecl {
+                ty,
+                init: Some(expr),
+                ..
+            } if ty == "boolean" => {
+                if find_top_level_char(expr.trim(), '?').is_some()
+                    || matches!(expr.trim(), "0" | "1")
+                    || const_bool_vars.contains_key(expr.trim())
+                {
+                    let rewritten = rewrite_bool_expr_with_consts(expr, const_bool_vars);
+                    if rewritten != *expr {
+                        *expr = rewritten;
+                    }
+                }
+            }
+            JavaStmt::ExprStmt(s) => {
+                if let Some(eq) = find_top_level_char(s, '=') {
+                    let lhs = s[..eq].trim();
+                    let rhs = s[eq + 1..].trim();
+                    let is_plain_assign = !rhs.starts_with('=')
+                        && !matches!(lhs.chars().next_back(), Some('!' | '=' | '<' | '>' | '+' | '-' | '*' | '/' | '%' | '&' | '|' | '^'));
+                    if is_plain_assign
+                        && bool_vars.contains(lhs)
+                        && (find_top_level_char(rhs, '?').is_some()
+                            || matches!(rhs, "0" | "1")
+                            || const_bool_vars.contains_key(rhs))
+                    {
+                        let rewritten = rewrite_bool_expr_with_consts(rhs, const_bool_vars);
+                        if rewritten != rhs {
+                            *s = format!("{lhs} = {rewritten}");
+                        }
+                    }
+                }
+            }
+            JavaStmt::Block(inner) | JavaStmt::Synchronized { body: inner, .. } => {
+                rewrite_bool_assignments_in_stmts(inner, bool_vars, const_bool_vars);
+            }
+            JavaStmt::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                rewrite_bool_assignments_in_stmts(then_body, bool_vars, const_bool_vars);
+                rewrite_bool_assignments_in_stmts(else_body, bool_vars, const_bool_vars);
+            }
+            JavaStmt::While { body, .. }
+            | JavaStmt::DoWhile { body, .. }
+            | JavaStmt::For { body, .. } => {
+                rewrite_bool_assignments_in_stmts(body, bool_vars, const_bool_vars);
+            }
+            JavaStmt::Switch {
+                arms,
+                default_body,
+                ..
+            } => {
+                for (_, body) in arms {
+                    rewrite_bool_assignments_in_stmts(body, bool_vars, const_bool_vars);
+                }
+                if let Some(def) = default_body {
+                    rewrite_bool_assignments_in_stmts(def, bool_vars, const_bool_vars);
+                }
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                rewrite_bool_assignments_in_stmts(try_body, bool_vars, const_bool_vars);
+                for (_, _, cbody) in catches {
+                    rewrite_bool_assignments_in_stmts(cbody, bool_vars, const_bool_vars);
+                }
+                if let Some(fb) = finally_body {
+                    rewrite_bool_assignments_in_stmts(fb, bool_vars, const_bool_vars);
+                }
+            }
+            JavaStmt::DispatchFallback { cases, .. } => {
+                for (_, cbody) in cases {
+                    rewrite_bool_assignments_in_stmts(cbody, bool_vars, const_bool_vars);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn collect_const_bool_int_map(
+    stmts: &[JavaStmt],
+) -> (BTreeSet<String>, std::collections::BTreeMap<String, &'static str>) {
+    let mut bool_vars = BTreeSet::new();
+    let mut int_writes = std::collections::BTreeMap::new();
+    let mut mutated_vars = BTreeSet::new();
+    collect_bool_and_const_int_vars(stmts, &mut bool_vars, &mut int_writes, &mut mutated_vars);
+    let mut const_bool = std::collections::BTreeMap::new();
+    for (name, (count, rhs_opt)) in int_writes {
+        if count == 1 && !mutated_vars.contains(&name)
+            && let Some(rhs) = rhs_opt
+        {
+            if rhs == "0" {
+                const_bool.insert(name, "false");
+            } else if rhs == "1" {
+                const_bool.insert(name, "true");
+            }
+        }
+    }
+    (bool_vars, const_bool)
+}
+
+fn normalize_boolean_locals(stmts: &mut [JavaStmt], hoisted_decls: &[(String, String)]) {
+    let (mut bool_vars, const_bool) = collect_const_bool_int_map(stmts);
+    for (lname, lty) in hoisted_decls {
+        if lty == "boolean" {
+            bool_vars.insert(lname.clone());
+        }
+    }
+    if bool_vars.is_empty() {
+        return;
+    }
+    rewrite_bool_assignments_in_stmts(stmts, &bool_vars, &const_bool);
+}
+
+fn collect_all_catch_names(stmts: &[JavaStmt], out: &mut BTreeSet<String>) {
+    for st in stmts {
+        match st {
+            JavaStmt::Block(b)
+            | JavaStmt::Synchronized { body: b, .. }
+            | JavaStmt::While { body: b, .. }
+            | JavaStmt::DoWhile { body: b, .. }
+            | JavaStmt::For { body: b, .. } => collect_all_catch_names(b, out),
+            JavaStmt::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                collect_all_catch_names(then_body, out);
+                collect_all_catch_names(else_body, out);
+            }
+            JavaStmt::Switch {
+                arms,
+                default_body,
+                ..
+            } => {
+                for (_, b) in arms {
+                    collect_all_catch_names(b, out);
+                }
+                if let Some(def) = default_body {
+                    collect_all_catch_names(def, out);
+                }
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                collect_all_catch_names(try_body, out);
+                for (_, cname, cbody) in catches {
+                    out.insert(cname.clone());
+                    collect_all_catch_names(cbody, out);
+                }
+                if let Some(fb) = finally_body {
+                    collect_all_catch_names(fb, out);
+                }
+            }
+            JavaStmt::DispatchFallback { cases, .. } => {
+                for (_, b) in cases {
+                    collect_all_catch_names(b, out);
+                }
+            }
+            JavaStmt::VarDecl { .. }
+            | JavaStmt::ExprStmt(_)
+            | JavaStmt::Return(_)
+            | JavaStmt::Throw(_)
+            | JavaStmt::Break(_)
+            | JavaStmt::Continue(_) => {}
+        }
+    }
+}
+
+fn stmts_reference_ident_outside_own_catch(stmts: &[JavaStmt], ident: &str) -> bool {
+    for st in stmts {
+        let hit = match st {
+            JavaStmt::Block(b) => stmts_reference_ident_outside_own_catch(b, ident),
+            JavaStmt::VarDecl { init, .. } => {
+                init.as_deref().is_some_and(|s| contains_java_ident(s, ident))
+            }
+            JavaStmt::ExprStmt(e) | JavaStmt::Throw(e) => contains_java_ident(e, ident),
+            JavaStmt::Return(Some(e)) => contains_java_ident(e, ident),
+            JavaStmt::Return(None) | JavaStmt::Break(_) | JavaStmt::Continue(_) => false,
+            JavaStmt::If {
+                cond,
+                then_body,
+                else_body,
+            } => {
+                contains_java_ident(cond, ident)
+                    || stmts_reference_ident_outside_own_catch(then_body, ident)
+                    || stmts_reference_ident_outside_own_catch(else_body, ident)
+            }
+            JavaStmt::While { cond, body } | JavaStmt::DoWhile { body, cond } => {
+                contains_java_ident(cond, ident)
+                    || stmts_reference_ident_outside_own_catch(body, ident)
+            }
+            JavaStmt::For {
+                init,
+                cond,
+                step,
+                body,
+            } => {
+                contains_java_ident(init, ident)
+                    || contains_java_ident(cond, ident)
+                    || contains_java_ident(step, ident)
+                    || stmts_reference_ident_outside_own_catch(body, ident)
+            }
+            JavaStmt::Synchronized { lock, body } => {
+                contains_java_ident(lock, ident)
+                    || stmts_reference_ident_outside_own_catch(body, ident)
+            }
+            JavaStmt::Switch {
+                expr,
+                arms,
+                default_body,
+            } => {
+                contains_java_ident(expr, ident)
+                    || arms
+                        .iter()
+                        .any(|(_, b)| stmts_reference_ident_outside_own_catch(b, ident))
+                    || default_body
+                        .as_deref()
+                        .is_some_and(|b| stmts_reference_ident_outside_own_catch(b, ident))
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                stmts_reference_ident_outside_own_catch(try_body, ident)
+                    || catches.iter().any(|(_, cname, cbody)| {
+                        cname != ident && stmts_reference_ident_outside_own_catch(cbody, ident)
+                    })
+                    || finally_body
+                        .as_deref()
+                        .is_some_and(|b| stmts_reference_ident_outside_own_catch(b, ident))
+            }
+            JavaStmt::DispatchFallback { cases, .. } => cases
+                .iter()
+                .any(|(_, b)| stmts_reference_ident_outside_own_catch(b, ident)),
+        };
+        if hit {
+            return true;
+        }
+    }
+    false
+}
+
+fn rename_ident_in_stmts(stmts: &mut [JavaStmt], map: &BTreeMap<String, String>) {
+    if map.is_empty() {
+        return;
+    }
+    for st in stmts {
+        match st {
+            JavaStmt::Block(b) => rename_ident_in_stmts(b, map),
+            JavaStmt::VarDecl { init, .. } => {
+                if let Some(iv) = init {
+                    *iv = substitute_java_idents(iv, map);
+                }
+            }
+            JavaStmt::ExprStmt(e) | JavaStmt::Throw(e) => {
+                *e = substitute_java_idents(e, map);
+            }
+            JavaStmt::Return(Some(e)) => {
+                *e = substitute_java_idents(e, map);
+            }
+            JavaStmt::Return(None) | JavaStmt::Break(_) | JavaStmt::Continue(_) => {}
+            JavaStmt::If {
+                cond,
+                then_body,
+                else_body,
+            } => {
+                *cond = substitute_java_idents(cond, map);
+                rename_ident_in_stmts(then_body, map);
+                rename_ident_in_stmts(else_body, map);
+            }
+            JavaStmt::While { cond, body } | JavaStmt::DoWhile { body, cond } => {
+                *cond = substitute_java_idents(cond, map);
+                rename_ident_in_stmts(body, map);
+            }
+            JavaStmt::For {
+                init,
+                cond,
+                step,
+                body,
+            } => {
+                *init = substitute_java_idents(init, map);
+                *cond = substitute_java_idents(cond, map);
+                *step = substitute_java_idents(step, map);
+                rename_ident_in_stmts(body, map);
+            }
+            JavaStmt::Synchronized { lock, body } => {
+                *lock = substitute_java_idents(lock, map);
+                rename_ident_in_stmts(body, map);
+            }
+            JavaStmt::Switch {
+                expr,
+                arms,
+                default_body,
+            } => {
+                *expr = substitute_java_idents(expr, map);
+                for (_, b) in arms {
+                    rename_ident_in_stmts(b, map);
+                }
+                if let Some(def) = default_body {
+                    rename_ident_in_stmts(def, map);
+                }
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                rename_ident_in_stmts(try_body, map);
+                for (_, cname, cbody) in catches {
+                    if map.contains_key(cname) {
+                        let mut sub_map = map.clone();
+                        sub_map.remove(cname);
+                        rename_ident_in_stmts(cbody, &sub_map);
+                    } else {
+                        rename_ident_in_stmts(cbody, map);
+                    }
+                }
+                if let Some(fb) = finally_body {
+                    rename_ident_in_stmts(fb, map);
+                }
+            }
+            JavaStmt::DispatchFallback { cases, .. } => {
+                for (_, b) in cases {
+                    rename_ident_in_stmts(b, map);
+                }
+            }
+        }
+    }
+}
+
+fn dedup_stmts_in_scope(
+    stmts: &mut Vec<JavaStmt>,
+    scope: &mut BTreeSet<String>,
+    hoisted_types: &BTreeMap<String, String>,
+    counter: &mut usize,
+) {
+    let mut i = 0usize;
+    while i < stmts.len() {
+        match &mut stmts[i] {
+            JavaStmt::VarDecl { ty: _, name, init } => {
+                if scope.contains(name) {
+                    if let Some(iv) = init.take() {
+                        let lhs = name.clone();
+                        stmts[i] = JavaStmt::ExprStmt(format!("{lhs} = {iv}"));
+                        i += 1;
+                    } else {
+                        stmts.remove(i);
+                    }
+                } else {
+                    scope.insert(name.clone());
+                    i += 1;
+                }
+            }
+            JavaStmt::Block(b)
+            | JavaStmt::Synchronized { body: b, .. }
+            | JavaStmt::While { body: b, .. }
+            | JavaStmt::DoWhile { body: b, .. } => {
+                let mut sub = scope.clone();
+                dedup_stmts_in_scope(b, &mut sub, hoisted_types, counter);
+                i += 1;
+            }
+            JavaStmt::For { init, body, .. } => {
+                let mut sub = scope.clone();
+                if let Some((lhs, rhs)) = parse_plain_assign(init)
+                    && let Some((ty_part, var_name)) = lhs.rsplit_once(' ')
+                    && !ty_part.trim().is_empty()
+                    && is_simple_java_ident(var_name)
+                {
+                    if sub.contains(var_name) {
+                        *init = format!("{var_name} = {rhs}");
+                    } else {
+                        sub.insert(var_name.to_owned());
+                    }
+                }
+                dedup_stmts_in_scope(body, &mut sub, hoisted_types, counter);
+                i += 1;
+            }
+            JavaStmt::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                let mut tsub = scope.clone();
+                dedup_stmts_in_scope(then_body, &mut tsub, hoisted_types, counter);
+                let mut esub = scope.clone();
+                dedup_stmts_in_scope(else_body, &mut esub, hoisted_types, counter);
+                i += 1;
+            }
+            JavaStmt::Switch {
+                arms,
+                default_body,
+                ..
+            } => {
+                for (_, b) in arms {
+                    let mut asub = scope.clone();
+                    dedup_stmts_in_scope(b, &mut asub, hoisted_types, counter);
+                }
+                if let Some(def) = default_body {
+                    let mut dsub = scope.clone();
+                    dedup_stmts_in_scope(def, &mut dsub, hoisted_types, counter);
+                }
+                i += 1;
+            }
+            JavaStmt::DispatchFallback { cases, .. } => {
+                for (_, b) in cases {
+                    let mut csub = scope.clone();
+                    dedup_stmts_in_scope(b, &mut csub, hoisted_types, counter);
+                }
+                i += 1;
+            }
+            JavaStmt::TryCatch {
+                try_body,
+                catches,
+                finally_body,
+            } => {
+                let mut tsub = scope.clone();
+                dedup_stmts_in_scope(try_body, &mut tsub, hoisted_types, counter);
+                for (cty, cname, cbody) in catches {
+                    let mut cscope = scope.clone();
+                    if cscope.contains(cname) {
+                        let old_name = cname.clone();
+                        let fresh = loop {
+                            *counter += 1;
+                            let cand = format!("{old_name}_c{}", *counter);
+                            if !cscope.contains(&cand) {
+                                break cand;
+                            }
+                        };
+                        let mut rename_map = BTreeMap::new();
+                        rename_map.insert(old_name.clone(), fresh.clone());
+                        rename_ident_in_stmts(cbody, &rename_map);
+                        if let Some(hty) = hoisted_types.get(&old_name)
+                            && (hty == "Throwable" || hty == "Object" || hty == cty)
+                            && !matches!(cbody.last(), Some(JavaStmt::Return(_) | JavaStmt::Throw(_)))
+                        {
+                            cbody.insert(0, JavaStmt::ExprStmt(format!("{old_name} = {fresh}")));
+                        }
+                        *cname = fresh.clone();
+                        cscope.insert(fresh);
+                    } else {
+                        cscope.insert(cname.clone());
+                    }
+                    dedup_stmts_in_scope(cbody, &mut cscope, hoisted_types, counter);
+                }
+                if let Some(fb) = finally_body {
+                    let mut fsub = scope.clone();
+                    dedup_stmts_in_scope(fb, &mut fsub, hoisted_types, counter);
+                }
+                i += 1;
+            }
+            JavaStmt::ExprStmt(_)
+            | JavaStmt::Return(_)
+            | JavaStmt::Throw(_)
+            | JavaStmt::Break(_)
+            | JavaStmt::Continue(_) => {
+                i += 1;
+            }
+        }
+    }
+}
+
+fn dedup_scoped_variables(
+    stmts: &mut Vec<JavaStmt>,
+    param_names: &BTreeSet<String>,
+    hoisted_decls: &mut Vec<(String, String)>,
+) {
+    let mut all_catch_names = BTreeSet::new();
+    collect_all_catch_names(stmts, &mut all_catch_names);
+    hoisted_decls.retain(|(lname, _)| {
+        !all_catch_names.contains(lname) || stmts_reference_ident_outside_own_catch(stmts, lname)
+    });
+
+    let mut body_preview = String::new();
+    format_stmts(stmts, 0, &mut body_preview);
+
+    let mut root_scope = param_names.clone();
+    let mut hoisted_types = BTreeMap::new();
+    for (lname, lty) in hoisted_decls.iter() {
+        if contains_java_ident(&body_preview, lname) {
+            root_scope.insert(lname.clone());
+            hoisted_types.insert(lname.clone(), lty.clone());
+        }
+    }
+    let mut counter = 0usize;
+    dedup_stmts_in_scope(stmts, &mut root_scope, &hoisted_types, &mut counter);
+}
+
+fn normalize_boolean_returns(stmts: &mut [JavaStmt]) {
+    let (_, const_bool) = collect_const_bool_int_map(stmts);
+    rewrite_return_exprs(stmts, &|e| {
+        if find_top_level_char(e.trim(), '?').is_some()
+            || matches!(e.trim(), "0" | "1")
+            || const_bool.contains_key(e.trim())
+        {
+            rewrite_bool_expr_with_consts(e, &const_bool)
+        } else {
+            e.to_owned()
+        }
+    });
+}
+
+fn contains_java_ident(haystack: &str, ident: &str) -> bool {
+    if ident.is_empty() {
+        return false;
+    }
+    let bytes = haystack.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
+    let mut start = 0usize;
+    while let Some(rel) = haystack[start..].find(ident) {
+        let pos = start + rel;
+        let end = pos + ident.len();
+        let left_ok = pos == 0 || !is_word(bytes[pos - 1]);
+        let right_ok = end >= bytes.len() || !is_word(bytes[end]);
+        if left_ok && right_ok {
+            return true;
+        }
+        start = pos + 1;
+    }
+    false
+}
+
+fn split_top_level_csv(inner: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut depth_paren = 0i32;
+    let mut depth_brack = 0i32;
+    let mut depth_brace = 0i32;
+    let mut in_str: Option<char> = None;
+    let mut escaped = false;
+    let mut cur_start = 0usize;
+    for (idx, ch) in inner.char_indices() {
+        if let Some(q) = in_str {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == q {
+                in_str = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => in_str = Some(ch),
+            '(' => depth_paren += 1,
+            ')' => depth_paren -= 1,
+            '[' => depth_brack += 1,
+            ']' => depth_brack -= 1,
+            '{' => depth_brace += 1,
+            '}' => depth_brace -= 1,
+            ',' if depth_paren == 0 && depth_brack == 0 && depth_brace == 0 => {
+                args.push(inner[cur_start..idx].trim().to_owned());
+                cur_start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = inner[cur_start..].trim();
+    if !tail.is_empty() || !args.is_empty() {
+        args.push(tail.to_owned());
+    }
+    args
+}
+
+fn parse_new_enum_call(expr: &str) -> Option<(String, Vec<String>)> {
+    let trimmed = expr.trim();
+    let rest = trimmed.strip_prefix("new ")?.trim_start();
+    let open_idx = rest.find('(')?;
+    let ctor_ty = rest[..open_idx].trim();
+    if ctor_ty.is_empty() || ctor_ty.contains(['[', '{', ';']) || !trimmed.ends_with(')') {
+        return None;
+    }
+    let inner = &rest[open_idx + 1..rest.len() - 1];
+    let args = split_top_level_csv(inner);
+    if args.len() < 2 {
+        return None;
+    }
+    let name_arg = args[0].trim();
+    if name_arg.len() < 2 || !name_arg.starts_with('"') || !name_arg.ends_with('"') {
+        return None;
+    }
+    let raw_name = &name_arg[1..name_arg.len() - 1];
+    let extra = args[2..]
+        .iter()
+        .map(|s| s.trim().to_owned())
+        .collect();
+    Some((sanitize_java_ident(raw_name), extra))
+}
+
+fn extract_and_clean_enum_clinit(
+    stmts: &mut Vec<JavaStmt>,
+    enum_field_set: &BTreeSet<String>,
+    out_consts: &mut Vec<(String, Vec<String>)>,
+) {
+    let mut cand_new: BTreeMap<String, (usize, Vec<String>)> = BTreeMap::new();
+    let mut cand_arr: BTreeMap<String, usize> = BTreeMap::new();
+    let mut drop_indices: BTreeSet<usize> = BTreeSet::new();
+    let mut seen_consts: BTreeSet<String> = out_consts.iter().map(|(n, _)| n.clone()).collect();
+
+    for (idx, stmt) in stmts.iter().enumerate() {
+        match stmt {
+            JavaStmt::VarDecl {
+                name,
+                init: Some(iv),
+                ..
+            } => {
+                if let Some((_cname, extra)) = parse_new_enum_call(iv) {
+                    cand_new.insert(name.clone(), (idx, extra));
+                } else if iv.trim_start().starts_with("new ") && iv.contains("[]") {
+                    cand_arr.insert(name.clone(), idx);
+                }
+            }
+            JavaStmt::ExprStmt(expr) => {
+                if let Some((lhs_raw, rhs_raw)) = expr.split_once(" = ") {
+                    let lhs = lhs_raw.trim();
+                    let rhs = rhs_raw.trim();
+                    if enum_field_set.contains(lhs) {
+                        let extra_opt = if let Some((def_idx, extra)) = cand_new.get(rhs) {
+                            drop_indices.insert(*def_idx);
+                            Some(extra.clone())
+                        } else if let Some((_cname, extra)) = parse_new_enum_call(rhs) {
+                            Some(extra)
+                        } else {
+                            None
+                        };
+                        if let Some(extra) = extra_opt {
+                            if seen_consts.insert(lhs.to_owned()) {
+                                out_consts.push((lhs.to_owned(), extra));
+                            }
+                            drop_indices.insert(idx);
+                        }
+                    } else if lhs == "$VALUES" || lhs == "ENUM$VALUES" {
+                        if let Some(&arr_idx) = cand_arr.get(rhs) {
+                            drop_indices.insert(arr_idx);
+                        }
+                        drop_indices.insert(idx);
+                    } else if !lhs.contains(['.', '[', ' ']) {
+                        if let Some((_cname, extra)) = parse_new_enum_call(rhs) {
+                            cand_new.insert(lhs.to_owned(), (idx, extra));
+                        } else if rhs.starts_with("new ") && rhs.contains("[]") {
+                            cand_arr.insert(lhs.to_owned(), idx);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if !drop_indices.is_empty() {
+        let mut keep = Vec::with_capacity(stmts.len());
+        for (idx, stmt) in stmts.drain(..).enumerate() {
+            if !drop_indices.contains(&idx) {
+                keep.push(stmt);
+            }
+        }
+        *stmts = keep;
+    }
+}
+
+fn collect_clinit_assigned_fields(stmts: &[JavaStmt], out: &mut BTreeSet<String>) {
+    for st in stmts {
+        if let JavaStmt::ExprStmt(expr) = st
+            && let Some((lhs, _)) = expr.split_once(" = ")
+        {
+            let lhs_t = lhs.trim();
+            if !lhs_t.is_empty() && !lhs_t.contains(['.', '[', ' ']) {
+                out.insert(lhs_t.to_owned());
+            }
+        }
     }
 }
 
@@ -6938,6 +8366,14 @@ fn decompile_single_class(
     let is_interface = (cls.access_flags & 0x0200) != 0;
     let is_annotation = (cls.access_flags & 0x2000) != 0;
     let is_enum = (cls.access_flags & 0x4000) != 0;
+    for f in &fields {
+        if is_enum
+            && ((f.access_flags & 0x1000) != 0 || f.name == "$VALUES" || f.name == "ENUM$VALUES")
+        {
+            continue;
+        }
+        imp.shadowed_names.insert(sanitize_java_ident(&f.name));
+    }
 
     let mut cls_mods = Vec::new();
     if (cls.access_flags & 0x0001) != 0 {
@@ -6971,6 +8407,7 @@ fn decompile_single_class(
     let (_, raw_cls_simple) = internal.rsplit_once('/').unwrap_or(("", internal));
     let simple_cls_name = raw_cls_simple
         .split('$')
+        .filter(|s| !s.is_empty())
         .map(sanitize_java_ident)
         .collect::<Vec<_>>()
         .join("_");
@@ -7036,26 +8473,21 @@ fn decompile_single_class(
         (String::new(), sup_out, impl_out)
     };
 
-    // Render fields
-    let mut fields_buf = String::new();
-    for f in &fields {
-        if opts.hide_synthetic && (f.access_flags & 0x1000) != 0 {
-            continue;
-        }
-        let fty = JavaType::from_descriptor(&f.descriptor);
-        let fty_str = imp.render_local_decl_type(&fty);
-        let mods = access_modifiers(f.access_flags, true, is_interface);
-        let fname = sanitize_java_ident(&f.name);
-        let init_str = match &f.initial_value {
-            Some(c) => format!(" = {}", format_encoded_const(c, &fty, &mut imp)),
-            None => String::new(),
-        };
-        if mods.is_empty() {
-            let _ = writeln!(fields_buf, "    {fty_str} {fname}{init_str};");
-        } else {
-            let _ = writeln!(fields_buf, "    {mods} {fty_str} {fname}{init_str};");
+    let mut enum_field_names: Vec<String> = Vec::new();
+    let mut enum_field_set: BTreeSet<String> = BTreeSet::new();
+    if is_enum {
+        for f in &fields {
+            if (f.access_flags & 0x4000) != 0 {
+                let cname = sanitize_java_ident(&f.name);
+                if enum_field_set.insert(cname.clone()) {
+                    enum_field_names.push(cname);
+                }
+            }
         }
     }
+    let mut enum_clinit_consts: Vec<(String, Vec<String>)> = Vec::new();
+    let mut enum_ctor_extra_descs: Vec<Vec<String>> = Vec::new();
+    let mut clinit_assigned_fields: BTreeSet<String> = BTreeSet::new();
 
     // Collect defined methods across pages
     let mut defined_methods = Vec::new();
@@ -7094,12 +8526,32 @@ fn decompile_single_class(
         {
             continue;
         }
+        if (m.access_flags & 0x1040) == 0x1040 {
+            continue;
+        }
 
         let is_ctor = m.method.name.value == "<init>";
         let is_clinit = m.method.name.value == "<clinit>";
         let is_native = (m.access_flags & 0x0100) != 0;
         let is_abstract = (m.access_flags & 0x0400) != 0;
         let pdescs = refs.full_parameter_descriptors(m.method.parameters_offset);
+        if is_enum {
+            let is_static_m = (m.access_flags & 0x0008) != 0;
+            let is_synth_values = (is_static_m
+                && m.method.name.value == "values"
+                && pdescs.is_empty())
+                || (is_static_m
+                    && m.method.name.value == "valueOf"
+                    && pdescs.len() == 1
+                    && pdescs[0] == "Ljava/lang/String;")
+                || m.method.name.value == "$values"
+                || ((m.access_flags & 0x1000) != 0
+                    && m.method.name.value.contains("values")
+                    && pdescs.is_empty());
+            if is_synth_values {
+                continue;
+            }
+        }
 
         // Check JNI bridge linking
         let short_jni = format!(
@@ -7237,11 +8689,12 @@ fn decompile_single_class(
                 param_decl_list.push(format!("{pty_str} {pname}"));
                 slot += if wide { 2 } else { 1 };
             }
+            let mut hoisted_decls: Vec<(String, String)> = Vec::new();
             for (wid, (lname, _)) in vinfo.local_webs.iter().enumerate() {
                 local_names_in_method.insert(lname.clone());
                 if vinfo.hoisted_webs.contains(&wid) {
                     let lty = imp.render_local_decl_type(&vinfo.local_webs[wid].1);
-                    let _ = writeln!(body_str, "        {lty} {lname};");
+                    hoisted_decls.push((lname.clone(), lty));
                 }
             }
 
@@ -7284,8 +8737,74 @@ fn decompile_single_class(
             };
             resource_refs_resolved += pctx.resource_refs_resolved;
             method_res_names = pctx.resolved_resource_names.into_iter().collect();
-            cleanup_method_stmts(&mut body_stmts, is_ctor, is_clinit, super_is_object);
-            format_stmts(&body_stmts, 2, &mut body_str);
+            let param_names_set: BTreeSet<String> = vinfo
+                .param_regs
+                .values()
+                .map(|(n, _)| n.clone())
+                .collect();
+            cleanup_method_stmts(
+                &mut body_stmts,
+                is_ctor,
+                is_clinit,
+                super_is_object,
+                &hoisted_decls,
+            );
+            let ret_desc = m.method.return_descriptor.value.as_str();
+            if ret_desc.starts_with('L') || ret_desc.starts_with('[') {
+                normalize_reference_null_returns(&mut body_stmts);
+            } else if ret_desc == "Z" {
+                normalize_boolean_returns(&mut body_stmts);
+            }
+            normalize_boolean_locals(&mut body_stmts, &hoisted_decls);
+            dedup_scoped_variables(&mut body_stmts, &param_names_set, &mut hoisted_decls);
+            if is_enum && is_ctor && pdescs.len() >= 2 && pdescs[0] == "Ljava/lang/String;" && pdescs[1] == "I" {
+                enum_ctor_extra_descs.push(pdescs[2..].to_vec());
+                if param_decl_list.len() >= 2 {
+                    param_decl_list.drain(..2);
+                }
+                if matches!(body_stmts.first(), Some(JavaStmt::ExprStmt(s)) if s.starts_with("super(")) {
+                    body_stmts.remove(0);
+                }
+            }
+            if is_clinit {
+                if is_enum {
+                    extract_and_clean_enum_clinit(
+                        &mut body_stmts,
+                        &enum_field_set,
+                        &mut enum_clinit_consts,
+                    );
+                }
+                collect_clinit_assigned_fields(&body_stmts, &mut clinit_assigned_fields);
+            }
+            if !body_stmts.is_empty() {
+                let starts_with_chained_ctor = is_ctor
+                    && matches!(
+                        body_stmts.first(),
+                        Some(JavaStmt::ExprStmt(s)) if s.starts_with("this(") || s.starts_with("super(")
+                    );
+                if starts_with_chained_ctor {
+                    let mut first_buf = String::new();
+                    format_stmts(&body_stmts[..1], 2, &mut first_buf);
+                    let mut rest_buf = String::new();
+                    format_stmts(&body_stmts[1..], 2, &mut rest_buf);
+                    body_str.push_str(&first_buf);
+                    for (lname, lty) in hoisted_decls {
+                        if contains_java_ident(&rest_buf, &lname) {
+                            let _ = writeln!(body_str, "        {lty} {lname};");
+                        }
+                    }
+                    body_str.push_str(&rest_buf);
+                } else {
+                    let mut stmts_buf = String::new();
+                    format_stmts(&body_stmts, 2, &mut stmts_buf);
+                    for (lname, lty) in hoisted_decls {
+                        if contains_java_ident(&stmts_buf, &lname) {
+                            let _ = writeln!(body_str, "        {lty} {lname};");
+                        }
+                    }
+                    body_str.push_str(&stmts_buf);
+                }
+            }
         } else {
             for (pi, pdesc) in pdescs.iter().enumerate() {
                 let pty = JavaType::from_descriptor(pdesc);
@@ -7299,6 +8818,12 @@ fn decompile_single_class(
                     .and_then(|v| v.get(pi).cloned())
                     .unwrap_or_else(|| imp.render_local_decl_type(&pty));
                 param_decl_list.push(format!("{pty_str} {pname}"));
+            }
+            if is_enum && is_ctor && pdescs.len() >= 2 && pdescs[0] == "Ljava/lang/String;" && pdescs[1] == "I" {
+                enum_ctor_extra_descs.push(pdescs[2..].to_vec());
+                if param_decl_list.len() >= 2 {
+                    param_decl_list.drain(..2);
+                }
             }
         }
 
@@ -7377,7 +8902,11 @@ fn decompile_single_class(
         } else {
             let mut mods = access_modifiers(m.access_flags & !(0x0040 | 0x0080 | 0x1000), false, is_interface);
             if is_ctor {
-                mods = access_modifiers(m.access_flags & 0x0007, false, false);
+                mods = if is_enum {
+                    "private".to_owned()
+                } else {
+                    access_modifiers(m.access_flags & 0x0007, false, false)
+                };
             }
             let prefix = if mods.is_empty() {
                 String::new()
@@ -7421,6 +8950,93 @@ fn decompile_single_class(
 
         let _ = (m.kind == DexMethodKind::Direct, m.ordinal);
         methods_decompiled += 1;
+    }
+
+    // Render enum constants & non-enum fields after `<clinit>` / `<init>` analysis
+    let mut enum_consts_buf = String::new();
+    if is_enum {
+        let mut ordered_consts: Vec<(String, Option<Vec<String>>)> = Vec::new();
+        let mut emitted_names = BTreeSet::new();
+        for (cname, extra) in &enum_clinit_consts {
+            if emitted_names.insert(cname.clone()) {
+                ordered_consts.push((cname.clone(), Some(extra.clone())));
+            }
+        }
+        for cname in &enum_field_names {
+            if emitted_names.insert(cname.clone()) {
+                ordered_consts.push((cname.clone(), None));
+            }
+        }
+        if ordered_consts.is_empty() {
+            enum_consts_buf.push_str("    ;\n\n");
+        } else {
+            let fallback_extra_args: Option<Vec<&'static str>> = if !enum_ctor_extra_descs.is_empty()
+                && enum_ctor_extra_descs.iter().all(|v| !v.is_empty())
+            {
+                enum_ctor_extra_descs
+                    .iter()
+                    .min_by_key(|v| v.len())
+                    .map(|descs| {
+                        descs
+                            .iter()
+                            .map(|d| default_java_literal_for_desc(d.as_str()))
+                            .collect()
+                    })
+            } else {
+                None
+            };
+            let last_idx = ordered_consts.len() - 1;
+            for (ci, (cname, extra_opt)) in ordered_consts.iter().enumerate() {
+                let sep = if ci == last_idx { ";" } else { "," };
+                match extra_opt {
+                    Some(args) if !args.is_empty() => {
+                        let _ = writeln!(enum_consts_buf, "    {cname}({}){sep}", args.join(", "));
+                    }
+                    None if fallback_extra_args.as_ref().is_some_and(|a| !a.is_empty()) => {
+                        let args = fallback_extra_args.as_deref().unwrap_or(&[]);
+                        let _ = writeln!(enum_consts_buf, "    {cname}({}){sep}", args.join(", "));
+                    }
+                    _ => {
+                        let _ = writeln!(enum_consts_buf, "    {cname}{sep}");
+                    }
+                }
+            }
+            enum_consts_buf.push('\n');
+        }
+    }
+
+    let mut fields_buf = String::new();
+    for f in &fields {
+        if opts.hide_synthetic && (f.access_flags & 0x1000) != 0 {
+            continue;
+        }
+        if is_enum
+            && ((f.access_flags & 0x4000) != 0
+                || (f.access_flags & 0x1000) != 0
+                || f.name == "$VALUES"
+                || f.name == "ENUM$VALUES")
+        {
+            continue;
+        }
+        let fty = JavaType::from_descriptor(&f.descriptor);
+        let fty_str = imp.render_local_decl_type(&fty);
+        let mods = access_modifiers(f.access_flags, true, is_interface);
+        let fname = sanitize_java_ident(&f.name);
+        let is_static_final = (f.access_flags & 0x0018) == 0x0018;
+        let init_str = if is_static_final && clinit_assigned_fields.contains(&fname) {
+            String::new()
+        } else if let Some(c) = &f.initial_value {
+            format!(" = {}", format_encoded_const(c, &fty, &mut imp))
+        } else if is_static_final {
+            format!(" = {}", default_java_literal_for_desc(&f.descriptor))
+        } else {
+            String::new()
+        };
+        if mods.is_empty() {
+            let _ = writeln!(fields_buf, "    {fty_str} {fname}{init_str};");
+        } else {
+            let _ = writeln!(fields_buf, "    {mods} {fty_str} {fname}{init_str};");
+        }
     }
 
     // Assemble final top-level Java file with `package`, sorted `import`s, class header, fields & methods.
@@ -7495,6 +9111,9 @@ fn decompile_single_class(
         final_src,
         "{cls_mod_str}{kind_kw} {simple_cls_name}{formal_cls_params}{super_clause}{impl_clause} {{"
     );
+    if !enum_consts_buf.is_empty() {
+        final_src.push_str(&enum_consts_buf);
+    }
     if !fields_buf.is_empty() {
         final_src.push_str(&fields_buf);
         if !methods_buf.is_empty() {
@@ -7970,5 +9589,416 @@ mod tests {
         assert!(imp.all_imports().contains(&"java.util.HashMap".to_owned()));
         assert!(imp.all_imports().contains(&"java.util.List".to_owned()));
         assert!(imp.all_imports().contains(&"java.io.Serializable".to_owned()));
+    }
+
+    fn assemble_enum_test_dex() -> Vec<u8> {
+        let str_vals = [
+            "$VALUES",                      // 0
+            "<clinit>",                     // 1
+            "<init>",                       // 2
+            "EDITION_2023",                 // 3
+            "EDITION_UNKNOWN",              // 4
+            "I",                            // 5
+            "Lcom/acme/ProtoEdition;",      // 6
+            "Ljava/lang/Enum;",             // 7
+            "Ljava/lang/String;",           // 8
+            "LI",                           // 9
+            "LL",                           // 10
+            "UNKNOWN_VALUE",                // 11
+            "V",                            // 12
+            "VLII",                         // 13
+            "VLI",                          // 14
+            "[Lcom/acme/ProtoEdition;",     // 15
+            "forNumber",                    // 16
+            "value",                        // 17
+            "valueOf",                      // 18
+            "values",                       // 19
+        ];
+        let mut dex = vec![0u8; 4096];
+        dex[..8].copy_from_slice(b"dex\n039\0");
+        dex[36..40].copy_from_slice(&0x70u32.to_le_bytes());
+        dex[40..44].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+
+        // Types: 0:I, 1:ProtoEdition, 2:Enum, 3:String, 4:V, 5:[ProtoEdition
+        let tmap = [5u32, 6, 7, 8, 12, 15];
+        let str_off = 0x70usize;
+        let type_off = str_off + str_vals.len() * 4;
+        let proto_off = type_off + tmap.len() * 4;
+        let num_protos = 6usize;
+        let num_fields = 5usize;
+        let num_methods = 6usize;
+        let field_off = proto_off + num_protos * 12;
+        let meth_off = field_off + num_fields * 8;
+        let cls_off = meth_off + num_methods * 8;
+        let mut data_at = (cls_off + 32 + 15) & !3;
+        let data_start = data_at;
+
+        for (i, s) in str_vals.iter().enumerate() {
+            let at = str_off + i * 4;
+            dex[at..at + 4].copy_from_slice(&(data_at as u32).to_le_bytes());
+            let mut uleb = Vec::new();
+            push_uleb(&mut uleb, s.encode_utf16().count() as u32);
+            dex[data_at..data_at + uleb.len()].copy_from_slice(&uleb);
+            data_at += uleb.len();
+            dex[data_at..data_at + s.len()].copy_from_slice(s.as_bytes());
+            data_at += s.len();
+            dex[data_at] = 0;
+            data_at += 1;
+        }
+        while !data_at.is_multiple_of(4) {
+            data_at += 1;
+        }
+        for (i, &si) in tmap.iter().enumerate() {
+            let at = type_off + i * 4;
+            dex[at..at + 4].copy_from_slice(&si.to_le_bytes());
+        }
+
+        let mut push_typelist = |types: &[u16]| -> usize {
+            while !data_at.is_multiple_of(4) {
+                data_at += 1;
+            }
+            let off = data_at;
+            dex[data_at..data_at + 4].copy_from_slice(&(types.len() as u32).to_le_bytes());
+            data_at += 4;
+            for &t in types {
+                dex[data_at..data_at + 2].copy_from_slice(&t.to_le_bytes());
+                data_at += 2;
+            }
+            off
+        };
+        let tl_int = push_typelist(&[0]);
+        let tl_str = push_typelist(&[3]);
+        let tl_str_int = push_typelist(&[3, 0]);
+        let tl_str_int_int = push_typelist(&[3, 0, 0]);
+
+        // Protos:
+        // 0: ()V
+        // 1: (String, int)V
+        // 2: (String, int, int)V
+        // 3: (int)ProtoEdition
+        // 4: (String)ProtoEdition
+        // 5: ()[ProtoEdition
+        let proto_defs = [
+            (12u32, 4u32, 0usize),
+            (14, 4, tl_str_int),
+            (13, 4, tl_str_int_int),
+            (9, 1, tl_int),
+            (10, 1, tl_str),
+            (15, 5, 0usize),
+        ];
+        for (i, &(sh, rt, po)) in proto_defs.iter().enumerate() {
+            let at = proto_off + i * 12;
+            dex[at..at + 4].copy_from_slice(&sh.to_le_bytes());
+            dex[at + 4..at + 8].copy_from_slice(&rt.to_le_bytes());
+            dex[at + 8..at + 12].copy_from_slice(&(po as u32).to_le_bytes());
+        }
+
+        // Fields (all on type 1: ProtoEdition):
+        // 0: $VALUES: [ProtoEdition (type 5, str 0)
+        // 1: EDITION_2023: ProtoEdition (type 1, str 3)
+        // 2: EDITION_UNKNOWN: ProtoEdition (type 1, str 4)
+        // 3: UNKNOWN_VALUE: I (type 0, str 11)
+        // 4: value: I (type 0, str 17)
+        let f_defs = [
+            (1u16, 5u16, 0u32),
+            (1, 1, 3),
+            (1, 1, 4),
+            (1, 0, 11),
+            (1, 0, 17),
+        ];
+        for (i, &(c, t, n)) in f_defs.iter().enumerate() {
+            let at = field_off + i * 8;
+            dex[at..at + 2].copy_from_slice(&c.to_le_bytes());
+            dex[at + 2..at + 4].copy_from_slice(&t.to_le_bytes());
+            dex[at + 4..at + 8].copy_from_slice(&n.to_le_bytes());
+        }
+
+        // Methods:
+        // 0: ProtoEdition.<clinit>()V (proto 0, str 1)
+        // 1: ProtoEdition.<init>(String, int, int)V (proto 2, str 2)
+        // 2: ProtoEdition.forNumber(int)ProtoEdition (proto 3, str 16)
+        // 3: ProtoEdition.valueOf(String)ProtoEdition (proto 4, str 18)
+        // 4: ProtoEdition.values()[ProtoEdition (proto 5, str 19)
+        // 5: Enum.<init>(String, int)V (cls 2, proto 1, str 2)
+        let m_defs = [
+            (1u16, 0u16, 1u32),
+            (1, 2, 2),
+            (1, 3, 16),
+            (1, 4, 18),
+            (1, 5, 19),
+            (2, 1, 2),
+        ];
+        for (i, &(c, p, n)) in m_defs.iter().enumerate() {
+            let at = meth_off + i * 8;
+            dex[at..at + 2].copy_from_slice(&c.to_le_bytes());
+            dex[at + 2..at + 4].copy_from_slice(&p.to_le_bytes());
+            dex[at + 4..at + 8].copy_from_slice(&n.to_le_bytes());
+        }
+
+        let write_code = |buf: &mut Vec<u8>, at: &mut usize, regs: u16, ins: u16, outs: u16, units: &[u16]| -> usize {
+            while !(*at).is_multiple_of(4) {
+                *at += 1;
+            }
+            let off = *at;
+            buf[*at..*at + 2].copy_from_slice(&regs.to_le_bytes());
+            buf[*at + 2..*at + 4].copy_from_slice(&ins.to_le_bytes());
+            buf[*at + 4..*at + 6].copy_from_slice(&outs.to_le_bytes());
+            buf[*at + 6..*at + 8].copy_from_slice(&0u16.to_le_bytes());
+            buf[*at + 8..*at + 12].copy_from_slice(&0u32.to_le_bytes());
+            buf[*at + 12..*at + 16].copy_from_slice(&(units.len() as u32).to_le_bytes());
+            *at += 16;
+            for &u in units {
+                buf[*at..*at + 2].copy_from_slice(&u.to_le_bytes());
+                *at += 2;
+            }
+            off
+        };
+
+        // Method 0 (<clinit>):
+        let clinit_off = write_code(
+            &mut dex,
+            &mut data_at,
+            4,
+            0,
+            4,
+            &[
+                0x0022, 1,        // new-instance v0, ProtoEdition
+                0x011a, 4,        // const-string v1, "EDITION_UNKNOWN"
+                0x0212,           // const/4 v2, 0
+                0x0312,           // const/4 v3, 0
+                0x4070, 1, 0x3210,// invoke-direct {v0, v1, v2, v3}, ProtoEdition.<init>
+                0x0069, 2,        // sput-object v0, EDITION_UNKNOWN
+                0x0022, 1,        // new-instance v0, ProtoEdition
+                0x011a, 3,        // const-string v1, "EDITION_2023"
+                0x1212,           // const/4 v2, 1
+                0x0313, 1000,     // const/16 v3, 1000
+                0x4070, 1, 0x3210,// invoke-direct {v0, v1, v2, v3}, ProtoEdition.<init>
+                0x0069, 1,        // sput-object v0, EDITION_2023
+                0x2112,           // const/4 v1, 2
+                0x1123, 5,        // new-array v1, v1, [ProtoEdition
+                0x0212,           // const/4 v2, 0
+                0x0362, 2,        // sget-object v3, EDITION_UNKNOWN
+                0x034d, 0x0201,   // aput-object v3, v1, v2
+                0x1212,           // const/4 v2, 1
+                0x0362, 1,        // sget-object v3, EDITION_2023
+                0x034d, 0x0201,   // aput-object v3, v1, v2
+                0x0169, 0,        // sput-object v1, $VALUES
+                0x000e,           // return-void
+            ],
+        );
+        // Method 1 (<init>(String, int, int)V): regs=4, ins=4, outs=3
+        let init_off = write_code(
+            &mut dex,
+            &mut data_at,
+            4,
+            4,
+            3,
+            &[
+                0x3070, 5, 0x0210,// invoke-direct {v0, v1, v2}, Enum.<init>
+                0x0359, 4,        // iput v3, v0, value
+                0x000e,           // return-void
+            ],
+        );
+        // Method 2 (forNumber(int)ProtoEdition):
+        let for_num_off = write_code(
+            &mut dex,
+            &mut data_at,
+            2,
+            1,
+            0,
+            &[
+                0x0139, 5,        // if-nez v1, +5
+                0x0062, 2,        // sget-object v0, EDITION_UNKNOWN
+                0x0011,           // return-object v0
+                0x0012,           // const/4 v0, 0
+                0x0011,           // return-object v0
+            ],
+        );
+        // Method 3 (valueOf(String)): dummy null return
+        let val_of_off = write_code(&mut dex, &mut data_at, 2, 1, 0, &[0x0012, 0x0011]);
+        // Method 4 (values()): dummy null return
+        let values_off = write_code(&mut dex, &mut data_at, 1, 0, 0, &[0x0012, 0x0011]);
+
+        let class_data_off = data_at;
+        let mut cd = Vec::new();
+        push_uleb(&mut cd, 4); // 4 static fields (0, 1, 2, 3)
+        push_uleb(&mut cd, 1); // 1 instance field (4)
+        push_uleb(&mut cd, 5); // 5 direct methods (0..4)
+        push_uleb(&mut cd, 0); // 0 virtual methods
+        push_uleb(&mut cd, 0); push_uleb(&mut cd, 0x101a); // $VALUES
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x4019); // EDITION_2023
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x4019); // EDITION_UNKNOWN
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0019); // UNKNOWN_VALUE
+        push_uleb(&mut cd, 4); push_uleb(&mut cd, 0x0012); // value (delta from 0 in instance)
+        push_uleb(&mut cd, 0); push_uleb(&mut cd, 0x0008); push_uleb(&mut cd, clinit_off as u32);
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0002); push_uleb(&mut cd, init_off as u32);
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0009); push_uleb(&mut cd, for_num_off as u32);
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0009); push_uleb(&mut cd, val_of_off as u32);
+        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0009); push_uleb(&mut cd, values_off as u32);
+        dex[data_at..data_at + cd.len()].copy_from_slice(&cd);
+        data_at += cd.len();
+        while !data_at.is_multiple_of(4) {
+            data_at += 1;
+        }
+        let map_off = data_at;
+        dex[map_off..map_off + 4].copy_from_slice(&1u32.to_le_bytes());
+        data_at += 16;
+
+        dex[cls_off..cls_off + 4].copy_from_slice(&1u32.to_le_bytes()); // ProtoEdition
+        dex[cls_off + 4..cls_off + 8].copy_from_slice(&0x4011u32.to_le_bytes()); // public final enum
+        dex[cls_off + 8..cls_off + 12].copy_from_slice(&2u32.to_le_bytes()); // super Enum
+        dex[cls_off + 16..cls_off + 20].copy_from_slice(&u32::MAX.to_le_bytes());
+        dex[cls_off + 24..cls_off + 28].copy_from_slice(&(class_data_off as u32).to_le_bytes());
+
+        let file_size = (data_at + 15) & !3;
+        dex.truncate(file_size);
+        dex[32..36].copy_from_slice(&(file_size as u32).to_le_bytes());
+        dex[52..56].copy_from_slice(&(map_off as u32).to_le_bytes());
+        dex[56..60].copy_from_slice(&(str_vals.len() as u32).to_le_bytes());
+        dex[60..64].copy_from_slice(&(str_off as u32).to_le_bytes());
+        dex[64..68].copy_from_slice(&(tmap.len() as u32).to_le_bytes());
+        dex[68..72].copy_from_slice(&(type_off as u32).to_le_bytes());
+        dex[72..76].copy_from_slice(&(num_protos as u32).to_le_bytes());
+        dex[76..80].copy_from_slice(&(proto_off as u32).to_le_bytes());
+        dex[80..84].copy_from_slice(&(num_fields as u32).to_le_bytes());
+        dex[84..88].copy_from_slice(&(field_off as u32).to_le_bytes());
+        dex[88..92].copy_from_slice(&(num_methods as u32).to_le_bytes());
+        dex[92..96].copy_from_slice(&(meth_off as u32).to_le_bytes());
+        dex[96..100].copy_from_slice(&1u32.to_le_bytes());
+        dex[100..104].copy_from_slice(&(cls_off as u32).to_le_bytes());
+        let data_size = file_size - data_start;
+        dex[104..108].copy_from_slice(&(data_size as u32).to_le_bytes());
+        dex[108..112].copy_from_slice(&(data_start as u32).to_le_bytes());
+        dex
+    }
+
+    #[test]
+    fn decompiles_java_enum_and_passes_javac() {
+        let dex_bytes = assemble_enum_test_dex();
+        let ctx = JavaLinkContext {
+            app_package: Some("com.acme".to_owned()),
+            ..JavaLinkContext::default()
+        };
+        let rep = decompile_dex_bytes(&dex_bytes, &JavaDecompileOptions::default(), &ctx).unwrap();
+        assert_eq!(rep.classes_emitted, 1);
+        let src = &rep.classes[0].source;
+        assert!(src.contains("public enum ProtoEdition {"), "{src}");
+        assert!(src.contains("EDITION_UNKNOWN(0),"), "{src}");
+        assert!(src.contains("EDITION_2023(1000);"), "{src}");
+        assert!(src.contains("UNKNOWN_VALUE = 0;"), "{src}");
+        assert!(src.contains("return null;") || src.contains("? null :"), "{src}");
+        assert!(!src.contains("? 0 :"), "{src}");
+        assert!(!src.contains("$VALUES"), "{src}");
+        assert!(!src.contains("super("), "{src}");
+        assert!(!src.contains("static values("), "{src}");
+
+        let ws_dir = crate::oss_resolver::create_scoped_temp_dir("enum_javac_unit").unwrap();
+        let jpath = ws_dir.path().join("java/com/acme/ProtoEdition.java");
+        fs::create_dir_all(jpath.parent().unwrap()).unwrap();
+        fs::write(&jpath, src).unwrap();
+        let vrep = crate::verify_build::verify_workspace_build(ws_dir.path()).unwrap();
+        assert_eq!(vrep.status, "ok", "{vrep:?}");
+        if std::process::Command::new("javac").arg("-version").output().is_ok_and(|o| o.status.success()) {
+            assert_eq!(vrep.toolchain_status, "compiler_verified", "{vrep:?}");
+        }
+    }
+
+    #[test]
+    fn ctor_catch_dedup_and_nested_bool_ternary_normalize_cleanly() {
+        // 1A: Kotlin $default pre-`this(...)` folding
+        let mut default_ctor = vec![
+            JavaStmt::VarDecl {
+                ty: "Object".into(),
+                name: "obj1".into(),
+                init: None,
+            },
+            JavaStmt::If {
+                cond: "(mask & 1) != 0".into(),
+                then_body: vec![JavaStmt::ExprStmt("obj = factory.make()".into())],
+                else_body: Vec::new(),
+            },
+            JavaStmt::ExprStmt("obj1 = obj".into()),
+            JavaStmt::ExprStmt("Intrinsics.checkNotNullParameter(tag, \"tag\")".into()),
+            JavaStmt::ExprStmt("this(obj1, tag)".into()),
+        ];
+        cleanup_method_stmts(&mut default_ctor, true, false, false, &[]);
+        assert!(
+            matches!(default_ctor.first(), Some(JavaStmt::ExprStmt(s)) if s.starts_with("this(")),
+            "expected folded `this(...)` at index 0, got: {default_ctor:?}"
+        );
+        let mut out_ctor = String::new();
+        format_stmts(&default_ctor, 1, &mut out_ctor);
+        assert!(out_ctor.contains("factory.make()"), "{out_ctor}");
+        assert!(out_ctor.contains("Intrinsics.checkNotNullParameter(tag, \"tag\")"), "{out_ctor}");
+
+        // 1B: Pre-`super()` Intrinsics check removes bare `super()` everywhere
+        let mut simple_ctor = vec![
+            JavaStmt::ExprStmt("Intrinsics.checkNotNullParameter(x, \"x\")".into()),
+            JavaStmt::ExprStmt("super()".into()),
+            JavaStmt::ExprStmt("a = x".into()),
+        ];
+        cleanup_method_stmts(&mut simple_ctor, true, false, false, &[]);
+        let mut out_simple = String::new();
+        format_stmts(&simple_ctor, 1, &mut out_simple);
+        assert!(!out_simple.contains("super()"), "{out_simple}");
+        assert!(out_simple.contains("a = x;"), "{out_simple}");
+
+        // 2: Scoped catch parameter & hoisted Throwable deduplication
+        let mut hoisted = vec![
+            ("ex".to_owned(), "Throwable".to_owned()),
+            ("exShared".to_owned(), "Throwable".to_owned()),
+        ];
+        let mut try_stmts = vec![
+            JavaStmt::TryCatch {
+                try_body: vec![JavaStmt::ExprStmt("work()".into())],
+                catches: vec![
+                    (
+                        "UnsatisfiedLinkError".into(),
+                        "ex".into(),
+                        vec![JavaStmt::TryCatch {
+                            try_body: vec![JavaStmt::ExprStmt("retry()".into())],
+                            catches: vec![(
+                                "SecurityException".into(),
+                                "ex".into(),
+                                vec![JavaStmt::Return(Some("ex.toString()".into()))],
+                            )],
+                            finally_body: None,
+                        }],
+                    ),
+                    (
+                        "SecurityException".into(),
+                        "ex".into(),
+                        vec![JavaStmt::Return(Some("ex.toString()".into()))],
+                    ),
+                ],
+                finally_body: None,
+            },
+            JavaStmt::TryCatch {
+                try_body: vec![JavaStmt::ExprStmt("exShared = new Throwable()".into())],
+                catches: vec![(
+                    "Exception".into(),
+                    "exShared".into(),
+                    vec![JavaStmt::Throw("exShared".into())],
+                )],
+                finally_body: None,
+            },
+        ];
+        dedup_scoped_variables(&mut try_stmts, &BTreeSet::new(), &mut hoisted);
+        assert!(!hoisted.iter().any(|(n, _)| n == "ex"), "catch-only `ex` should be pruned: {hoisted:?}");
+        assert!(hoisted.iter().any(|(n, _)| n == "exShared"), "`exShared` referenced in try_body must stay hoisted: {hoisted:?}");
+        let mut out_try = String::new();
+        format_stmts(&try_stmts, 1, &mut out_try);
+        assert!(out_try.contains("catch (SecurityException ex_c1)"), "{out_try}");
+        assert!(out_try.contains("catch (Exception exShared_c2)"), "{out_try}");
+
+        // 3: Nested right-associative boolean ternary normalization with hoisted `boolean` local
+        let hoisted_bool = vec![("flag".to_owned(), "boolean".to_owned())];
+        let mut ternary_stmts = vec![JavaStmt::ExprStmt(
+            "flag = c1 ? c2 ? c3 ? check() : 1 : prev : prev".into(),
+        )];
+        normalize_boolean_locals(&mut ternary_stmts, &hoisted_bool);
+        let mut out_tern = String::new();
+        format_stmts(&ternary_stmts, 1, &mut out_tern);
+        assert!(out_tern.contains(": true : prev : prev"), "{out_tern}");
     }
 }

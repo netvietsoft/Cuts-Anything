@@ -446,7 +446,13 @@ impl Data {
             bound: HashMap::new(),
             defined: HashMap::new(),
             fixups: None,
-            word: if image.info.format == "pe" && image.info.architecture == "i386" {
+            word: if (image.info.format == "pe" && image.info.architecture == "i386")
+                || (image.info.format == "elf"
+                    && matches!(
+                        image.info.architecture.as_str(),
+                        "arm" | "arm32" | "armv7" | "thumb" | "x86" | "i386" | "i686" | "x86_32"
+                    ))
+            {
                 4
             } else {
                 8
@@ -530,7 +536,7 @@ impl Data {
                     }
                     Err(_) => data.complete = false,
                 }
-                match elf_symbol_relocations(image) {
+                match elf_symbol_relocations(image, data.word == 8) {
                     Some((bound, defined, complete)) => {
                         data.complete &= complete;
                         data.bound = bound;
@@ -782,18 +788,18 @@ impl Data {
     }
 }
 
-/// Slots of a little-endian ELF64 image that a dynamic relocation binds to
-/// a named symbol's address (`R_X86_64_64`, `R_X86_64_GLOB_DAT`,
-/// `R_AARCH64_ABS64`, `R_AARCH64_GLOB_DAT`), from `DT_RELA` and `DT_JMPREL`.
-/// The flag is false when a bound cut the read. `None` for an image whose
-/// dynamic table cannot be read; an image without one has no binds.
+/// Slots of an ELF32/ELF64 little-endian image that a dynamic relocation binds
+/// to a named symbol's address (`ABS64`/`GLOB_DAT`, `ABS32`/`GLOB_DAT`, etc.)
+/// across `DT_RELA`, `DT_REL`, `DT_JMPREL`, `DT_ANDROID_RELA` (`"APS2"`), and
+/// `DT_ANDROID_REL` (`"APS2"`).
 #[allow(clippy::type_complexity)]
 fn elf_symbol_relocations(
     image: &Image,
+    is_64: bool,
 ) -> Option<(HashMap<u64, String>, HashMap<u64, u64>, bool)> {
-    const RELA: u64 = 24;
-    const SYMBOL: u64 = 24;
     const MAX_NAME: usize = 512;
+    let sym_row_bytes: u64 = if is_64 { 24 } else { 16 };
+    let word_bytes: usize = if is_64 { 8 } else { 4 };
     let mut bound = HashMap::new();
     let mut defined = HashMap::new();
     let Ok(dynamic) = image.elf_dynamic_bytes() else {
@@ -802,24 +808,15 @@ fn elf_symbol_relocations(
     let Some((dynamic, _)) = dynamic else {
         return Some((bound, defined, true));
     };
-    let wanted: &[u64] = match image.info.architecture.as_str() {
+    let wanted: &[u32] = match image.info.architecture.as_str() {
         "x86_64" => &[1, 6],
         "aarch64" => &[257, 1025],
+        "arm" | "arm32" | "armv7" | "thumb" => &[2, 21],
+        "x86" | "i386" | "i686" | "x86_32" => &[1, 6],
+        "riscv64" => &[2],
         _ => return Some((bound, defined, true)),
     };
-    let word = |bytes: &[u8], at: usize| -> Option<u64> {
-        Some(u64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?))
-    };
-    let mut tags: HashMap<u64, u64> = HashMap::new();
-    for row in dynamic.chunks_exact(16) {
-        let (Some(tag), Some(value)) = (word(row, 0), word(row, 8)) else {
-            break;
-        };
-        if tag == 0 {
-            break;
-        }
-        tags.entry(tag).or_insert(value);
-    }
+    let tags = crate::elf_relocs::parse_dynamic_tags(&dynamic, is_64, true);
     let (Some(&symbols), Some(&strings), Some(&strings_size)) =
         (tags.get(&6), tags.get(&5), tags.get(&10))
     else {
@@ -827,73 +824,177 @@ fn elf_symbol_relocations(
     };
     let mut names: HashMap<u64, Option<(String, u64)>> = HashMap::new();
     let mut complete = true;
-    let mut remaining = MAX_RELOCATIONS as u64;
-    let tables = [
-        (tags.get(&7), tags.get(&8), true),
-        (tags.get(&23), tags.get(&2), tags.get(&20) == Some(&7)),
+    let mut remaining = MAX_RELOCATIONS;
+    let arch = image.info.architecture.as_str();
+
+    let mut apply_relocs = |relocs: &[crate::elf_relocs::DynamicReloc]| {
+        for rel in relocs {
+            if rel.r_sym == 0 || !wanted.contains(&rel.r_type) {
+                continue;
+            }
+            let symbol = u64::from(rel.r_sym);
+            let resolved = names.entry(symbol).or_insert_with(|| {
+                let row = symbols.checked_add(symbol.checked_mul(sym_row_bytes)?)?;
+                let read = image.read_mapped_bytes(row, sym_row_bytes as usize).ok()?;
+                let offset =
+                    u64::from(u32::from_le_bytes(read.bytes.get(..4)?.try_into().ok()?));
+                let (section, value) = if is_64 {
+                    let sec = u16::from_le_bytes(read.bytes.get(6..8)?.try_into().ok()?);
+                    let val = u64::from_le_bytes(read.bytes.get(8..16)?.try_into().ok()?);
+                    (sec, val)
+                } else {
+                    let val = u64::from(u32::from_le_bytes(read.bytes.get(4..8)?.try_into().ok()?));
+                    let sec = u16::from_le_bytes(read.bytes.get(14..16)?.try_into().ok()?);
+                    (sec, val)
+                };
+                let value = if section == 0 { 0 } else { value };
+                if offset >= strings_size {
+                    return None;
+                }
+                let length = ((strings_size - offset) as usize).min(MAX_NAME);
+                let read = image
+                    .read_mapped_bytes(strings.checked_add(offset)?, length)
+                    .ok()?;
+                let end = read.bytes.iter().position(|&byte| byte == 0)?;
+                Some((String::from_utf8(read.bytes[..end].to_vec()).ok()?, value))
+            });
+            if let Some((name, value)) = resolved {
+                bound.insert(rel.offset, name.clone());
+                if *value != 0 {
+                    let addend = if rel.has_explicit_addend {
+                        rel.addend as u64
+                    } else if let Ok(slot_bytes) = image.read_mapped_bytes(rel.offset, word_bytes) {
+                        if is_64 {
+                            slot_bytes
+                                .bytes
+                                .get(..8)
+                                .and_then(|s| s.try_into().ok())
+                                .map_or(0, u64::from_le_bytes)
+                        } else {
+                            slot_bytes
+                                .bytes
+                                .get(..4)
+                                .and_then(|s| s.try_into().ok())
+                                .map_or(0, |s| u64::from(u32::from_le_bytes(s)))
+                        }
+                    } else {
+                        0
+                    };
+                    defined.insert(rel.offset, value.wrapping_add(addend));
+                }
+            }
+        }
+    };
+
+    // 1. Standard DT_RELA, DT_REL, and DT_JMPREL
+    let rela_row: usize = if is_64 { 24 } else { 12 };
+    let rel_row: usize = if is_64 { 16 } else { 8 };
+    let plt_tag = tags.get(&crate::elf_relocs::DT_PLTREL).copied();
+    let standard_tables = [
+        (
+            tags.get(&crate::elf_relocs::DT_RELA),
+            tags.get(&crate::elf_relocs::DT_RELASZ),
+            true,
+            true,
+        ),
+        (
+            tags.get(&crate::elf_relocs::DT_REL),
+            tags.get(&crate::elf_relocs::DT_RELSZ),
+            false,
+            true,
+        ),
+        (
+            tags.get(&crate::elf_relocs::DT_JMPREL),
+            tags.get(&crate::elf_relocs::DT_PLTRELSZ),
+            plt_tag == Some(crate::elf_relocs::DT_RELA),
+            plt_tag == Some(crate::elf_relocs::DT_RELA)
+                || plt_tag == Some(crate::elf_relocs::DT_REL),
+        ),
     ];
-    for (address, size, rela) in tables {
-        let (Some(&address), Some(&size), true) = (address, size, rela) else {
+    for (address, size, is_rela, enabled) in standard_tables {
+        let (Some(&address), Some(&size), true) = (address, size, enabled) else {
             continue;
         };
-        let rows = size / RELA;
+        let row_bytes = if is_rela { rela_row } else { rel_row };
+        let rows = (size as usize) / row_bytes;
         if rows > remaining {
             complete = false;
         }
         let rows = rows.min(remaining);
-        remaining -= rows;
-        let mut row = 0;
+        remaining = remaining.saturating_sub(rows);
+        let max_batch_rows = 4096 / row_bytes;
+        let mut row = 0usize;
         while row < rows {
-            // The image reads at most 4 KiB at once.
-            let batch = (rows - row).min(170);
-            let Some(start) = address.checked_add(row * RELA) else {
+            let batch = (rows - row).min(max_batch_rows);
+            let Some(start) = address.checked_add((row * row_bytes) as u64) else {
                 complete = false;
                 break;
             };
-            let Ok(read) = image.read_mapped_bytes(start, (batch * RELA) as usize) else {
+            let Ok(read) = image.read_mapped_bytes(start, batch * row_bytes) else {
                 complete = false;
                 break;
             };
-            for entry in read.bytes.chunks_exact(RELA as usize) {
-                let (Some(slot), Some(info)) = (word(entry, 0), word(entry, 8)) else {
-                    continue;
-                };
-                let symbol = info >> 32;
-                if symbol == 0 || !wanted.contains(&(info & 0xffff_ffff)) {
-                    continue;
-                }
-                let name = names.entry(symbol).or_insert_with(|| {
-                    let row = symbols.checked_add(symbol.checked_mul(SYMBOL)?)?;
-                    let read = image.read_mapped_bytes(row, SYMBOL as usize).ok()?;
-                    let offset =
-                        u64::from(u32::from_le_bytes(read.bytes.get(..4)?.try_into().ok()?));
-                    let section = u16::from_le_bytes(read.bytes.get(6..8)?.try_into().ok()?);
-                    let value = if section == 0 {
-                        0
-                    } else {
-                        word(&read.bytes, 8)?
-                    };
-                    if offset >= strings_size {
-                        return None;
-                    }
-                    let length = ((strings_size - offset) as usize).min(MAX_NAME);
-                    let read = image
-                        .read_mapped_bytes(strings.checked_add(offset)?, length)
-                        .ok()?;
-                    let end = read.bytes.iter().position(|&byte| byte == 0)?;
-                    Some((String::from_utf8(read.bytes[..end].to_vec()).ok()?, value))
-                });
-                if let Some((name, value)) = name {
-                    bound.insert(slot, name.clone());
-                    if *value != 0 {
-                        let addend = word(entry, 16).unwrap_or(0);
-                        defined.insert(slot, value.wrapping_add(addend));
-                    }
-                }
-            }
+            let (relocs, trunc) = if is_rela {
+                crate::elf_relocs::decode_rela(&read.bytes, is_64, true, arch, batch)
+            } else {
+                crate::elf_relocs::decode_rel(&read.bytes, is_64, true, arch, batch)
+            };
+            complete &= !trunc;
+            apply_relocs(&relocs);
             row += batch;
         }
     }
+
+    // 2. Android packed relocations (`APS2`: DT_ANDROID_RELA / DT_ANDROID_REL)
+    for (address, size) in [
+        (
+            tags.get(&crate::elf_relocs::DT_ANDROID_RELA),
+            tags.get(&crate::elf_relocs::DT_ANDROID_RELASZ),
+        ),
+        (
+            tags.get(&crate::elf_relocs::DT_ANDROID_REL),
+            tags.get(&crate::elf_relocs::DT_ANDROID_RELSZ),
+        ),
+    ] {
+        let (Some(&address), Some(&size)) = (address, size) else {
+            continue;
+        };
+        if size == 0 || remaining == 0 {
+            continue;
+        }
+        let capped_size = (size as usize).min(crate::elf_relocs::MAX_TABLE_BYTES);
+        let mut buf = Vec::with_capacity(capped_size.min(1024 * 1024));
+        let mut off = 0usize;
+        let mut read_ok = true;
+        while off < capped_size {
+            let chunk = (capped_size - off).min(4096);
+            let Some(cur_addr) = address.checked_add(off as u64) else {
+                read_ok = false;
+                break;
+            };
+            let Ok(read) = image.read_mapped_bytes(cur_addr, chunk) else {
+                read_ok = false;
+                break;
+            };
+            if read.bytes.is_empty() {
+                read_ok = false;
+                break;
+            }
+            buf.extend_from_slice(&read.bytes);
+            off += read.bytes.len();
+        }
+        if !read_ok || buf.is_empty() {
+            complete = false;
+        }
+        if let Ok((relocs, trunc)) = crate::elf_relocs::decode_aps2(&buf, arch, is_64, remaining) {
+            complete &= !trunc;
+            remaining = remaining.saturating_sub(relocs.len());
+            apply_relocs(&relocs);
+        } else {
+            complete = false;
+        }
+    }
+
     Some((bound, defined, complete))
 }
 

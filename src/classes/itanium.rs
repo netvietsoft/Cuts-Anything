@@ -325,7 +325,9 @@ fn typeinfos(image: &Image, data: &Data, symbols: &Symbols) -> (BTreeMap<u64, &'
     // A MinGW PE image that links the C++ runtime statically states the
     // typeinfo classes in data alone (see [`defined_typeinfos`]); a bind or
     // symbol that already gives an address's kind is kept.
-    if image.info.format == "pe" {
+    if image.info.format == "pe"
+        || (found.is_empty() && matches!(image.info.format.as_str(), "elf" | "macho"))
+    {
         let (structural, cut) = defined_typeinfos(data);
         truncated |= cut;
         for (address, kind) in structural {

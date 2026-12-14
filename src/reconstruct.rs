@@ -46,9 +46,10 @@ use crate::{
 };
 
 pub const MANIFEST_FILE: &str = "cuts-project.json";
-const MAX_PEEL_DEPTH: usize = 3;
-const MAX_QUEUE_FILES: usize = 2048;
-const MAX_PEEL_FILE_BYTES: usize = 128 * 1024 * 1024;
+const MAX_PEEL_DEPTH: usize = 4;
+const MAX_QUEUE_FILES: usize = 4096;
+const MAX_ZIP_SCAN_ENTRIES: usize = 16_384;
+const MAX_PEEL_FILE_BYTES: usize = 256 * 1024 * 1024;
 const MAX_DEX_METHODS_STITCH: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -629,9 +630,20 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
                     .extension()
                     .and_then(|e| e.to_str())
                     .is_some_and(|e| e.eq_ignore_ascii_case("apk"))
-                    && ws.apk_source.is_none()
                 {
-                    ws.apk_source = Some(path.clone());
+                    let is_base = path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|s| s.eq_ignore_ascii_case("base.apk"));
+                    let cur_is_base = ws
+                        .apk_source
+                        .as_ref()
+                        .and_then(|p| p.file_name())
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|s| s.eq_ignore_ascii_case("base.apk"));
+                    if ws.apk_source.is_none() || (is_base && !cur_is_base) {
+                        ws.apk_source = Some(path.clone());
+                    }
                 } else if path
                     .extension()
                     .and_then(|e| e.to_str())
@@ -643,8 +655,11 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
                 let zip_out = unpacked_root.join(format!("zip_{idx}"));
                 fs::create_dir_all(&zip_out)?;
                 if let Ok(mut zf) = File::open(&path).and_then(|f| zip::ZipArchive::new(f).map_err(std::io::Error::other)) {
-                    let total = zf.len().min(MAX_QUEUE_FILES);
+                    let total = zf.len().min(MAX_ZIP_SCAN_ENTRIES);
                     for zi in 0..total {
+                        if queue.len() >= MAX_QUEUE_FILES {
+                            break;
+                        }
                         let Ok(mut entry) = zf.by_index(zi) else {
                             continue;
                         };
@@ -658,7 +673,8 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
                         let name_lower = entry_name.to_ascii_lowercase();
                         let interesting = name_lower == "androidmanifest.xml"
                             || name_lower == "resources.arsc"
-                            || (name_lower.starts_with("classes") && name_lower.ends_with(".dex"))
+                            || name_lower.ends_with(".dex")
+                            || name_lower.ends_with(".apk")
                             || (name_lower.starts_with("res/")
                                 && name_lower.ends_with(".xml")
                                 && (name_lower.contains("/layout")
@@ -1125,6 +1141,218 @@ struct AndroidLayerOutcome {
     suggestions: Vec<dev_polish::SymbolSuggestion>,
 }
 
+fn dex_sort_key(p: &Path) -> (u8, usize, String) {
+    let norm = p.to_string_lossy().replace('\\', "/");
+    let lower = norm.to_ascii_lowercase();
+    let is_nested = u8::from(lower.contains("/assets/"));
+    let tail = p
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let num = if tail == "classes.dex" {
+        1usize
+    } else {
+        tail.strip_prefix("classes")
+            .and_then(|s| s.strip_suffix(".dex"))
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(9999)
+    };
+    (is_nested, num, norm)
+}
+
+fn is_generic_vendor_root2(root2: &str) -> bool {
+    matches!(
+        root2,
+        "com/google"
+            | "com/android"
+            | "com/facebook"
+            | "com/applovin"
+            | "com/appsflyer"
+            | "com/bytedance"
+            | "com/pangle"
+            | "com/unity3d"
+            | "com/amazon"
+            | "com/squareup"
+            | "com/fasterxml"
+            | "com/github"
+            | "com/bumptech"
+            | "com/safedk"
+            | "com/adjust"
+            | "com/ironsource"
+            | "com/vungle"
+            | "com/chartboost"
+            | "com/inmobi"
+            | "com/mbridge"
+            | "org/apache"
+            | "org/jetbrains"
+            | "org/intellij"
+            | "org/chromium"
+            | "org/json"
+            | "org/slf4j"
+            | "org/bouncycastle"
+            | "io/grpc"
+            | "io/reactivex"
+            | "io/netty"
+            | "kotlin/jvm"
+            | "kotlinx/coroutines"
+    )
+}
+
+fn app_root2_slash(app_package: Option<&str>) -> Option<String> {
+    let pkg = app_package?.trim();
+    if pkg.is_empty() {
+        return None;
+    }
+    let ps = pkg.replace('.', "/");
+    let mut segs = ps.split('/').filter(|s| !s.is_empty());
+    let first = segs.next()?;
+    let second = segs.next()?;
+    let root2 = format!("{first}/{second}");
+    if root2 == ps || is_generic_vendor_root2(&root2) {
+        None
+    } else {
+        Some(root2)
+    }
+}
+
+fn desc_matches_prefix(internal_desc: &str, prefix: &str) -> bool {
+    internal_desc == prefix
+        || (internal_desc.len() > prefix.len()
+            && internal_desc.starts_with(prefix)
+            && internal_desc.as_bytes()[prefix.len()] == b'/')
+}
+
+fn classify_dex_class_priority(
+    internal_desc: &str,
+    pkg_slash: Option<&str>,
+    root2_slash: Option<&str>,
+    has_native: bool,
+) -> u8 {
+    if let Some(ps) = pkg_slash
+        && !ps.is_empty()
+        && desc_matches_prefix(internal_desc, ps)
+    {
+        return 1;
+    }
+    if let Some(r2) = root2_slash
+        && !r2.is_empty()
+        && desc_matches_prefix(internal_desc, r2)
+    {
+        return 2;
+    }
+    if has_native || internal_desc.starts_with("com/pairip/") {
+        return 3;
+    }
+    4
+}
+
+struct DexIndexMeta {
+    path: PathBuf,
+    binary_id: String,
+    has_tier1: bool,
+    has_tier2: bool,
+    has_tier4: bool,
+    tier3_descs: Vec<(u8, String)>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_dex_filtered_sources(
+    meta: &DexIndexMeta,
+    class_filter: Option<String>,
+    emit_kotlin: bool,
+    budget_left: &mut usize,
+    kotlin_max_classes: usize,
+    res_map: &BTreeMap<u32, String>,
+    app_package: Option<&str>,
+    jni_targets: &BTreeMap<String, dalvik_java::JniNativeInfo>,
+    opts: &ReconstructOptions,
+    output_dir: &Path,
+    emitted_java_rel: &mut BTreeSet<String>,
+    emitted_kt_rel: &mut BTreeSet<String>,
+    total_kt: &mut usize,
+    all_oss: &mut Vec<oss_resolver::OssResolutionReport>,
+    all_sugs: &mut Vec<dev_polish::SymbolSuggestion>,
+    generated_files: &mut Vec<String>,
+) -> Result<()> {
+    if *budget_left == 0 {
+        return Ok(());
+    }
+    let Ok(bytes) = fs::read(&meta.path) else {
+        return Ok(());
+    };
+    let link_ctx = dalvik_java::JavaLinkContext {
+        resource_ids: res_map.clone(),
+        app_package: app_package.map(str::to_owned),
+        jni_targets: jni_targets.clone(),
+        dex_sha256: Some(meta.binary_id.clone()),
+        oss_policy: opts.oss_policy,
+        apply_semantic_names: opts.semantic_names,
+        external_lineage: None,
+    };
+    let j_opts = dalvik_java::JavaDecompileOptions {
+        class_filter: class_filter.clone(),
+        method_filter: None,
+        max_classes: (*budget_left).clamp(1, 16_384),
+        max_methods_per_class: kotlin_max_classes,
+        hide_synthetic: false,
+    };
+    if let Ok(rep) = dalvik_java::decompile_dex_bytes(&bytes, &j_opts, &link_ctx) {
+        all_sugs.extend(rep.symbol_suggestions);
+        if let Some(or) = rep.oss_report {
+            all_oss.push(or);
+        }
+        for dc in rep.classes {
+            if *budget_left == 0 {
+                break;
+            }
+            let rel_s = dc.relative_path.replace('\\', "/");
+            if !emitted_java_rel.insert(rel_s) {
+                continue;
+            }
+            let java_rel = PathBuf::from("java").join(sanitize_rel_path(&dc.relative_path));
+            let java_dest = output_dir.join(java_rel);
+            if let Some(p) = java_dest.parent() {
+                fs::create_dir_all(p)?;
+            }
+            fs::write(&java_dest, dc.source)?;
+            generated_files.push(java_dest.display().to_string());
+            *budget_left = budget_left.saturating_sub(1);
+        }
+    }
+    if emit_kotlin
+        && let Ok(krep) = kotlin_ast::decompile_dex_kotlin_bytes(
+            &bytes,
+            &kotlin_ast::KotlinDecompileOptions {
+                max_classes: Some(kotlin_max_classes.clamp(1, 512)),
+                class_filter,
+                oss_policy: opts.oss_policy,
+                only_kotlin: true,
+                semantic_names: opts.semantic_names,
+            },
+            None,
+        )
+    {
+        all_oss.push(krep.oss_report);
+        all_sugs.extend(krep.symbol_suggestions);
+        for kf in krep.files {
+            let rel_s = kf.relative_path.replace('\\', "/");
+            if !emitted_kt_rel.insert(rel_s) {
+                continue;
+            }
+            let kt_rel = PathBuf::from("kotlin/src").join(sanitize_rel_path(&kf.relative_path));
+            let kt_dest = output_dir.join(kt_rel);
+            if let Some(p) = kt_dest.parent() {
+                fs::create_dir_all(p)?;
+            }
+            fs::write(&kt_dest, kf.kotlin_source)?;
+            generated_files.push(kt_dest.display().to_string());
+            *total_kt += 1;
+        }
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn stitch_android_layer(
     ws: &DiscoveredWorkspace,
@@ -1148,27 +1376,34 @@ fn stitch_android_layer(
         generated_files.push(pid_path.display().to_string());
     }
 
-    let mut app_package: Option<String> = None;
-    for (mi, mp) in ws.manifests.iter().enumerate() {
+    let mut decoded_manifests: Vec<(bool, String)> = Vec::new();
+    for mp in &ws.manifests {
         if let Ok(bytes) = fs::read(mp)
             && let Ok(rep) = android_axml::decode(&bytes, true)
             && let Some(xml) = rep.xml
         {
-            if mi == 0 && app_package.is_none() {
-                app_package = dalvik_java::extract_manifest_package(&xml);
-            }
-            let name = if mi == 0 {
-                "android/AndroidManifest.xml".to_owned()
-            } else {
-                format!("android/AndroidManifest_{mi}.xml")
-            };
-            let dest = output_dir.join(&name);
-            if let Some(p) = dest.parent() {
-                fs::create_dir_all(p)?;
-            }
-            fs::write(&dest, xml)?;
-            generated_files.push(dest.display().to_string());
+            let is_base = !xml.contains("split=\"config.") && !xml.contains("android:split=\"");
+            decoded_manifests.push((is_base, xml));
         }
+    }
+    decoded_manifests.sort_by_key(|(is_base, _)| !*is_base);
+
+    let mut app_package: Option<String> = None;
+    for (mi, (_is_base, xml)) in decoded_manifests.iter().enumerate() {
+        if mi == 0 && app_package.is_none() {
+            app_package = dalvik_java::extract_manifest_package(xml);
+        }
+        let name = if mi == 0 {
+            "android/AndroidManifest.xml".to_owned()
+        } else {
+            format!("android/AndroidManifest_{mi}.xml")
+        };
+        let dest = output_dir.join(&name);
+        if let Some(p) = dest.parent() {
+            fs::create_dir_all(p)?;
+        }
+        fs::write(&dest, xml)?;
+        generated_files.push(dest.display().to_string());
     }
 
     if let Some((r_rel, r_src)) =
@@ -1200,17 +1435,22 @@ fn stitch_android_layer(
         }
     }
 
+    let mut sorted_dexes = ws.dex_files.clone();
+    sorted_dexes.sort_by_key(|p| dex_sort_key(p));
+
+    let pkg_slash = app_package.as_deref().map(|p| p.trim().replace('.', "/"));
+    let root2_slash = app_root2_slash(app_package.as_deref());
+
     let mut bridges = Vec::new();
     let budget = max_methods.clamp(1, MAX_DEX_METHODS_STITCH);
-    let mut remaining_classes = budget;
     let mut total_kt = 0usize;
     let mut all_oss = Vec::new();
     let mut all_nodes = Vec::new();
     let mut all_sugs = Vec::new();
-    for dex_path in &ws.dex_files {
-        if remaining_classes == 0 {
-            break;
-        }
+    let mut dex_metas: Vec<DexIndexMeta> = Vec::new();
+
+    // Phase A: Unbounded Multi-DEX indexing across all canonical and nested DEX files
+    for dex_path in &sorted_dexes {
         let Ok(snap) = store::snapshot_input(dex_path, store_root, store::default_max_input_bytes())
         else {
             continue;
@@ -1218,38 +1458,95 @@ fn stitch_android_layer(
         let Ok(bytes) = fs::read(dex_path) else {
             continue;
         };
-        let insp = dex::inspect(&bytes, 0, budget, 0, 16);
-        if let Some(classes) = insp.classes {
+
+        let mut has_tier1 = false;
+        let mut has_tier2 = false;
+        let mut has_tier4 = false;
+        let mut tier3_descs = Vec::new();
+        let mut cls_start = 0usize;
+        let mut inspected_total = 0usize;
+        while inspected_total < 16_384 {
+            let insp = dex::inspect(&bytes, cls_start, 512, 0, 16);
+            let Some(classes) = insp.classes else {
+                break;
+            };
+            if classes.items.is_empty() {
+                break;
+            }
             for cls in &classes.items {
-                let cm = dex::class_methods(&bytes, cls.index, 0, 64);
-                let Some(page) = cm.methods else {
-                    continue;
-                };
+                inspected_total += 1;
                 let desc = cls
                     .descriptor
                     .value
                     .trim_start_matches('L')
                     .trim_end_matches(';');
-                for m in &page.items {
-                    let is_native = m.access_flags & 0x0100 != 0;
-                    let jni_sym = format!(
-                        "Java_{}_{}",
-                        jni_mangle(desc),
-                        jni_mangle(&m.method.name.value)
-                    );
-                    if is_native || jni_targets.contains_key(&jni_sym) {
-                        let hit = jni_targets.get(&jni_sym);
-                        bridges.push(JniBridgeEntry {
-                            java_class: desc.replace('/', "."),
-                            java_method: m.method.name.value.clone(),
-                            jni_symbol: jni_sym,
-                            native_library: hit.map(|i| i.library.clone()),
-                            native_va: hit.map(|i| format!("0x{:x}", i.va)),
-                        });
+                let mut cls_has_native = false;
+                let cm = dex::class_methods(&bytes, cls.index, 0, 64);
+                if let Some(page) = cm.methods {
+                    for m in &page.items {
+                        let is_native = m.access_flags & 0x0100 != 0;
+                        if is_native {
+                            cls_has_native = true;
+                            let jni_sym = format!(
+                                "Java_{}_{}",
+                                jni_mangle(desc),
+                                jni_mangle(&m.method.name.value)
+                            );
+                            let hit = jni_targets.get(&jni_sym);
+                            bridges.push(JniBridgeEntry {
+                                java_class: desc.replace('/', "."),
+                                java_method: m.method.name.value.clone(),
+                                jni_symbol: jni_sym,
+                                native_library: hit.map(|i| i.library.clone()),
+                                native_va: hit.map(|i| format!("0x{:x}", i.va)),
+                            });
+                        } else {
+                            let jni_sym = format!(
+                                "Java_{}_{}",
+                                jni_mangle(desc),
+                                jni_mangle(&m.method.name.value)
+                            );
+                            if let Some(hit) = jni_targets.get(&jni_sym) {
+                                bridges.push(JniBridgeEntry {
+                                    java_class: desc.replace('/', "."),
+                                    java_method: m.method.name.value.clone(),
+                                    jni_symbol: jni_sym,
+                                    native_library: Some(hit.library.clone()),
+                                    native_va: Some(format!("0x{:x}", hit.va)),
+                                });
+                            }
+                        }
                     }
                 }
+                match classify_dex_class_priority(
+                    desc,
+                    pkg_slash.as_deref(),
+                    root2_slash.as_deref(),
+                    cls_has_native,
+                ) {
+                    1 => has_tier1 = true,
+                    2 => has_tier2 = true,
+                    3 => {
+                        let pri = if desc.ends_with("/StartupLauncher") || desc.ends_with("/VMRunner") {
+                            3u8
+                        } else if cls_has_native {
+                            2u8
+                        } else if desc.contains("Launcher") || desc.ends_with("/Application") {
+                            1u8
+                        } else {
+                            0u8
+                        };
+                        tier3_descs.push((pri, desc.to_owned()));
+                    }
+                    _ => has_tier4 = true,
+                }
             }
+            let Some(next_start) = classes.next_start else {
+                break;
+            };
+            cls_start = next_start;
         }
+        tier3_descs.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
 
         let link_ctx = dalvik_java::JavaLinkContext {
             resource_ids: res_map.clone(),
@@ -1260,58 +1557,153 @@ fn stitch_android_layer(
             apply_semantic_names: opts.semantic_names,
             external_lineage: None,
         };
-        let j_opts = dalvik_java::JavaDecompileOptions {
-            class_filter: None,
-            method_filter: None,
-            max_classes: remaining_classes,
-            max_methods_per_class: budget,
-            hide_synthetic: false,
-        };
         if let Ok(refs) = dex::DalvikReferences::parse(&bytes) {
             let (lg, oss_r, _) =
                 dalvik_java::build_dex_lineage_and_oss(&bytes, &refs, &link_ctx);
             all_oss.push(oss_r);
             all_nodes.extend(lg.classes.into_values());
         }
-        if let Ok(rep) = dalvik_java::decompile_dex_bytes(&bytes, &j_opts, &link_ctx) {
-            remaining_classes = remaining_classes.saturating_sub(rep.classes_emitted);
-            all_sugs.extend(rep.symbol_suggestions);
-            if let Some(or) = rep.oss_report {
-                all_oss.push(or);
+
+        dex_metas.push(DexIndexMeta {
+            path: dex_path.clone(),
+            binary_id: snap.binary_id,
+            has_tier1,
+            has_tier2,
+            has_tier4,
+            tier3_descs,
+        });
+    }
+
+    // Phase B: App-first multi-pass AST emission (Tier 1 -> Tier 2 -> Tier 3 -> Tier 4)
+    let mut remaining_classes = budget;
+    let mut emitted_java_rel = BTreeSet::new();
+    let mut emitted_kt_rel = BTreeSet::new();
+
+    if let Some(ref ps) = pkg_slash
+        && !ps.is_empty()
+    {
+        for meta in dex_metas.iter().filter(|m| m.has_tier1) {
+            if remaining_classes == 0 {
+                break;
             }
-            for dc in rep.classes {
-                let java_rel = PathBuf::from("java").join(sanitize_rel_path(&dc.relative_path));
-                let java_dest = output_dir.join(java_rel);
-                if let Some(p) = java_dest.parent() {
-                    fs::create_dir_all(p)?;
-                }
-                fs::write(&java_dest, dc.source)?;
-                generated_files.push(java_dest.display().to_string());
+            emit_dex_filtered_sources(
+                meta,
+                Some(format!("{ps}/")),
+                true,
+                &mut remaining_classes,
+                budget,
+                &res_map,
+                app_package.as_deref(),
+                &jni_targets,
+                opts,
+                output_dir,
+                &mut emitted_java_rel,
+                &mut emitted_kt_rel,
+                &mut total_kt,
+                &mut all_oss,
+                &mut all_sugs,
+                generated_files,
+            )?;
+        }
+    }
+
+    if let Some(ref r2) = root2_slash
+        && !r2.is_empty()
+    {
+        for meta in dex_metas.iter().filter(|m| m.has_tier2) {
+            if remaining_classes == 0 {
+                break;
+            }
+            emit_dex_filtered_sources(
+                meta,
+                Some(format!("{r2}/")),
+                true,
+                &mut remaining_classes,
+                budget,
+                &res_map,
+                app_package.as_deref(),
+                &jni_targets,
+                opts,
+                output_dir,
+                &mut emitted_java_rel,
+                &mut emitted_kt_rel,
+                &mut total_kt,
+                &mut all_oss,
+                &mut all_sugs,
+                generated_files,
+            )?;
+        }
+    }
+
+    let mut unemitted_t3: Vec<(u8, &DexIndexMeta, String)> = Vec::new();
+    for meta in &dex_metas {
+        for &(pri, ref desc) in &meta.tier3_descs {
+            let expected_rel = dalvik_java::class_relative_java_path(&format!("L{desc};"));
+            if !emitted_java_rel.contains(&expected_rel) {
+                unemitted_t3.push((pri, meta, desc.clone()));
             }
         }
-        if let Ok(krep) = kotlin_ast::decompile_dex_kotlin_bytes(
-            &bytes,
-            &kotlin_ast::KotlinDecompileOptions {
-                max_classes: Some(budget.clamp(1, 512)),
-                class_filter: None,
-                oss_policy: opts.oss_policy,
-                only_kotlin: true,
-                semantic_names: opts.semantic_names,
-            },
-            None,
-        ) {
-            all_oss.push(krep.oss_report);
-            all_sugs.extend(krep.symbol_suggestions);
-            for kf in krep.files {
-                let kt_rel = PathBuf::from("kotlin/src").join(sanitize_rel_path(&kf.relative_path));
-                let kt_dest = output_dir.join(kt_rel);
-                if let Some(p) = kt_dest.parent() {
-                    fs::create_dir_all(p)?;
-                }
-                fs::write(&kt_dest, kf.kotlin_source)?;
-                generated_files.push(kt_dest.display().to_string());
-                total_kt += 1;
+    }
+    unemitted_t3.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.2.cmp(&b.2)));
+    if !unemitted_t3.is_empty() {
+        let mut t3_budget = if remaining_classes > 0 {
+            remaining_classes
+        } else {
+            8
+        };
+        let t3_using_main_budget = remaining_classes > 0;
+        for (_pri, meta, desc) in unemitted_t3 {
+            if t3_budget == 0 {
+                break;
             }
+            emit_dex_filtered_sources(
+                meta,
+                Some(format!("L{desc};")),
+                false,
+                &mut t3_budget,
+                budget,
+                &res_map,
+                app_package.as_deref(),
+                &jni_targets,
+                opts,
+                output_dir,
+                &mut emitted_java_rel,
+                &mut emitted_kt_rel,
+                &mut total_kt,
+                &mut all_oss,
+                &mut all_sugs,
+                generated_files,
+            )?;
+        }
+        if t3_using_main_budget {
+            remaining_classes = t3_budget;
+        }
+    }
+
+    if remaining_classes > 0 {
+        for meta in dex_metas.iter().filter(|m| m.has_tier4 || (!m.has_tier1 && !m.has_tier2)) {
+            if remaining_classes == 0 {
+                break;
+            }
+            let want_kt = total_kt == 0;
+            emit_dex_filtered_sources(
+                meta,
+                None,
+                want_kt,
+                &mut remaining_classes,
+                budget,
+                &res_map,
+                app_package.as_deref(),
+                &jni_targets,
+                opts,
+                output_dir,
+                &mut emitted_java_rel,
+                &mut emitted_kt_rel,
+                &mut total_kt,
+                &mut all_oss,
+                &mut all_sugs,
+                generated_files,
+            )?;
         }
     }
 
@@ -1486,6 +1878,9 @@ pub(crate) fn collect_native_candidates(img: &Image, path: &Path, limit: usize) 
                 funcs
                     .entry(addr)
                     .and_modify(|existing| {
+                        if existing.0 == "entry" && !name.starts_with("sub_") {
+                            existing.0.clone_from(&name);
+                        }
                         if existing.1 == 0 {
                             existing.1 = sym.size();
                         }
@@ -4204,7 +4599,7 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
     let mut collected_sources: Vec<(String, String)> = Vec::new();
     let mut collected_layout_xmls: Vec<(String, String)> = Vec::new();
     for gf in &generated_files {
-        if collected_sources.len() >= 256 {
+        if collected_sources.len() >= 512 {
             break;
         }
         let gp = Path::new(gf);

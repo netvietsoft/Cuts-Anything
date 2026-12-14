@@ -50,6 +50,7 @@ pub enum RelocKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DynamicReloc {
     pub offset: u64,
+    pub r_sym: u32,
     pub r_type: u32,
     pub kind: RelocKind,
     pub has_explicit_addend: bool,
@@ -257,6 +258,7 @@ pub fn decode_aps2(
             };
             out.push(DynamicReloc {
                 offset,
+                r_sym,
                 r_type,
                 kind: classify_reloc_with_sym(architecture, r_type, r_sym),
                 has_explicit_addend: has_addend,
@@ -348,6 +350,7 @@ pub fn decode_rela(
         };
         out.push(DynamicReloc {
             offset,
+            r_sym,
             r_type,
             kind: classify_reloc_with_sym(architecture, r_type, r_sym),
             has_explicit_addend: true,
@@ -385,6 +388,7 @@ pub fn decode_rel(
         };
         out.push(DynamicReloc {
             offset,
+            r_sym,
             r_type,
             kind: classify_reloc_with_sym(architecture, r_type, r_sym),
             has_explicit_addend: false,

@@ -12,10 +12,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use zip::ZipArchive;
 
@@ -32,7 +33,7 @@ use crate::system_arch::SystemArchReport;
 use crate::unity_scene::UnityProjectReport;
 use crate::web_components::WebUnbundleReport;
 
-const MAX_SCAN_ARCHIVE_MEMBERS: usize = 1024;
+const MAX_SCAN_ARCHIVE_MEMBERS: usize = 16_384;
 const MAX_INSPECT_FILE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_FUNCTION_PROBE_PER_BIN: usize = 32;
 const MAX_PROCESS_TESTS: usize = 32;
@@ -515,6 +516,70 @@ fn check_pe_integrity(path: &str, bytes: &[u8]) -> FileDiagnosticRecord {
     )
 }
 
+fn is_asn1_der_structure(bytes: &[u8]) -> bool {
+    if bytes.len() < 16 || bytes[0] != 0x30 {
+        return false;
+    }
+    let b1 = bytes[1];
+    if b1 < 0x80 {
+        2usize + usize::from(b1) == bytes.len()
+    } else if b1 == 0x81 {
+        bytes.len() >= 3 && 3usize + usize::from(bytes[2]) == bytes.len()
+    } else if b1 == 0x82 {
+        bytes.len() >= 4 && 4usize + usize::from(u16::from_be_bytes([bytes[2], bytes[3]])) == bytes.len()
+    } else {
+        false
+    }
+}
+
+fn is_base64_encrypted_payload(bytes: &[u8]) -> bool {
+    if bytes.len() < 256 {
+        return false;
+    }
+    let sample = &bytes[..bytes.len().min(4096)];
+    if sample.contains(&b' ') {
+        return false;
+    }
+    let b64_ok = sample
+        .iter()
+        .filter(|&&b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'\r' | b'\n' | b'-' | b'_')
+        })
+        .count();
+    if b64_ok * 100 < sample.len() * 98 {
+        return false;
+    }
+    let mut decoded = Vec::new();
+    let mut chunk = String::new();
+    let flush_chunk = |buf: &mut String, out: &mut Vec<u8>| {
+        let trimmed = buf.len() - (buf.len() % 4);
+        if trimmed >= 16 {
+            let cand = &buf[..trimmed];
+            if let Ok(d) = base64::engine::general_purpose::STANDARD
+                .decode(cand)
+                .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(cand))
+            {
+                out.extend_from_slice(&d);
+            }
+        }
+        buf.clear();
+    };
+    for &b in sample {
+        if b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'-' | b'_') {
+            chunk.push(char::from(b));
+        } else if matches!(b, b'=' | b',' | b'|' | b';') && !chunk.is_empty() {
+            flush_chunk(&mut chunk, &mut decoded);
+            if decoded.len() >= 1024 {
+                break;
+            }
+        }
+    }
+    if decoded.len() < 1024 && !chunk.is_empty() {
+        flush_chunk(&mut chunk, &mut decoded);
+    }
+    decoded.len() >= 180 && shannon_entropy(&decoded) >= 7.0
+}
+
 fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnosticRecord {
     let len = bytes.len() as u64;
     if bytes.is_empty() {
@@ -668,6 +733,59 @@ fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnostic
             String::new(),
         );
     }
+    if bytes.starts_with(crate::komprese::MAGIC) {
+        return match crate::komprese::inspect(bytes) {
+            Ok(rep)
+                if rep.status == "complete" && rep.header_crc_valid && rep.metadata_crc_valid =>
+            {
+                make_file_record(
+                    display_path.to_owned(),
+                    "Komprese(ELF)",
+                    len,
+                    None,
+                    FileIssueKind::Healthy,
+                    100.0,
+                    format!(
+                        "Valid Komprese (\\x7fKOM v{}) compressed native library ({} bytes uncompressed, {} filter groups)",
+                        rep.version, rep.uncompressed_size, rep.filter_group_count
+                    ),
+                    String::new(),
+                )
+            }
+            Ok(rep) => make_file_record(
+                display_path.to_owned(),
+                "Komprese(ELF)",
+                len,
+                (rep.uncompressed_size > 0).then_some(rep.uncompressed_size),
+                FileIssueKind::Undecodable,
+                0.0,
+                format!(
+                    "Corrupt Komprese (\\x7fKOM) container (status={}, header_crc_valid={}, metadata_crc_valid={})",
+                    rep.status, rep.header_crc_valid, rep.metadata_crc_valid
+                ),
+                "Verify Komprese container CRCs and compressed payload bounds.".into(),
+            ),
+            Err(e) => {
+                let msg = e.to_string();
+                let is_trunc =
+                    msg.contains("too small") || msg.contains("truncated") || msg.contains("EOF");
+                make_file_record(
+                    display_path.to_owned(),
+                    "Komprese(ELF)",
+                    len,
+                    None,
+                    if is_trunc {
+                        FileIssueKind::Truncated
+                    } else {
+                        FileIssueKind::Undecodable
+                    },
+                    0.0,
+                    format!("Corrupt or malformed Komprese (\\x7fKOM) container: {msg}"),
+                    "Obtain an intact Komprese (.so) container.".into(),
+                )
+            }
+        };
+    }
     if crate::apple_bundle::is_macho_or_fat(bytes) {
         if let Some(hdr) = crate::apple_bundle::inspect_macho_headers(bytes)
             && hdr.fairplay_encrypted
@@ -724,6 +842,103 @@ fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnostic
             "Recognized bytecode or container signature".into(),
             String::new(),
         );
+    }
+
+    if bytes.len() >= 8 && &bytes[0..4] == b"\x00IAP" {
+        let ver = read_u32_end(bytes, 4, true).unwrap_or(0);
+        return make_file_record(
+            display_path.to_owned(),
+            &format!("PairipVM(v{ver})"),
+            len,
+            None,
+            FileIssueKind::Undecodable,
+            0.0,
+            format!(
+                "Virtualized bytecode container (`\\x00IAP` v{ver}) interpreted by native VM dispatcher (`libpairipcore.so`)"
+            ),
+            "Read-only static boundary: opcode mapping is per-build native VM state.".into(),
+        );
+    }
+
+    if ext == "bin" && is_asn1_der_structure(bytes) {
+        return make_file_record(
+            display_path.to_owned(),
+            "ASN.1/DER",
+            len,
+            None,
+            FileIssueKind::Healthy,
+            100.0,
+            "Valid ASN.1 DER key or certificate structure".into(),
+            String::new(),
+        );
+    }
+
+    let norm_lower = lower.replace('\\', "/");
+    let in_assets = norm_lower.starts_with("assets/")
+        || norm_lower.contains("!assets/")
+        || norm_lower.contains("/assets/");
+    if in_assets && (ext == "bin" || ext.is_empty()) {
+        if is_base64_encrypted_payload(bytes) {
+            return make_file_record(
+                display_path.to_owned(),
+                "EncryptedBase64",
+                len,
+                None,
+                FileIssueKind::Undecodable,
+                0.0,
+                "Base64-armored high-entropy encrypted payload (opaque static asset)".into(),
+                "Ciphertext key material is not derivable without runtime key exchange or server state.".into(),
+            );
+        }
+        if std::str::from_utf8(bytes).is_err() {
+            let ent = shannon_entropy(bytes);
+            let sample = &bytes[..bytes.len().min(8192)];
+            let ascii_cnt = sample
+                .iter()
+                .filter(|&&b| (0x20..=0x7e).contains(&b) || matches!(b, b'\t' | b'\n' | b'\r'))
+                .count();
+            let ascii_ratio = ascii_cnt as f64 / (sample.len().max(1) as f64);
+            if ent >= 7.2 && len >= 128 {
+                return make_file_record(
+                    display_path.to_owned(),
+                    "EncryptedBlob",
+                    len,
+                    None,
+                    FileIssueKind::Undecodable,
+                    0.0,
+                    format!("Opaque high-entropy encrypted binary blob ({ent:.2} bits/byte)"),
+                    "Encrypted static asset cannot be decoded without runtime decryption key.".into(),
+                );
+            }
+            if ascii_ratio >= 0.55
+                && (bytes.starts_with(b"java/")
+                    || bytes.starts_with(b"com/")
+                    || bytes.starts_with(b"org/")
+                    || bytes.starts_with(b"android/"))
+            {
+                let pct = (ascii_ratio * 100.0).clamp(10.0, 90.0);
+                return make_file_record(
+                    display_path.to_owned(),
+                    "ObfuscatedSdkTable",
+                    len,
+                    None,
+                    FileIssueKind::PartialDecode,
+                    pct,
+                    "Obfuscated SDK internal string/reflection lookup table (partial ASCII strings readable)".into(),
+                    "Inspect accompanying SDK DEX classes to resolve obfuscated record delimiters.".into(),
+                );
+            }
+            return make_file_record(
+                display_path.to_owned(),
+                "CustomBinaryBlob",
+                len,
+                None,
+                FileIssueKind::Undecodable,
+                0.0,
+                "Proprietary non-UTF8 binary asset/dictionary without standard container header".into(),
+                "Analyze the loader class referencing this asset path inside DEX bytecode.".into(),
+            );
+        }
     }
 
     // Mismatched magic for known code/binary extensions -> Undecodable
@@ -819,10 +1034,190 @@ fn record_split_candidate(
     }
 }
 
+fn manifest_requires_abi_split(xml: &str) -> bool {
+    let lower = xml.to_ascii_lowercase();
+    for needle in ["requiredsplittypes=\"", "requiredsplittypes='"] {
+        if let Some(idx) = lower.find(needle) {
+            let after = &lower[idx + needle.len()..];
+            let quote = if needle.ends_with('"') { '"' } else { '\'' };
+            if let Some(end) = after.find(quote)
+                && after[..end].contains("abi")
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn scan_zip_archive_entries<R: Read + Seek>(
+    reader: R,
+    archive_label: &str,
+    prefix: &str,
+    allow_nested_apks: bool,
+    records: &mut Vec<FileDiagnosticRecord>,
+    observed_names_lower: &mut BTreeSet<String>,
+    split_groups: &mut BTreeMap<String, Vec<(usize, String, u64)>>,
+    manifest_xmls: &mut Vec<String>,
+) {
+    match ZipArchive::new(reader) {
+        Ok(mut zip) => {
+            let total = zip.len().min(MAX_SCAN_ARCHIVE_MEMBERS);
+            for i in 0..total {
+                let Ok(mut e) = zip.by_index(i) else {
+                    records.push(make_file_record(
+                        format!("{archive_label}#entry_{i}"),
+                        "ZIPMember",
+                        0,
+                        None,
+                        FileIssueKind::Truncated,
+                        0.0,
+                        format!("ZIP central directory member #{i} is unreadable or truncated"),
+                        "Re-download intact archive.".into(),
+                    ));
+                    continue;
+                };
+                if e.is_dir() {
+                    continue;
+                }
+                let nm = e.name().map(|c| c.into_owned()).unwrap_or_else(|_| format!("entry_{i}"));
+                let display_nm = if prefix.is_empty() {
+                    nm.clone()
+                } else {
+                    format!("{prefix}{nm}")
+                };
+                let lower = nm.to_ascii_lowercase();
+                let lower_display = display_nm.to_ascii_lowercase();
+                observed_names_lower.insert(lower_display);
+
+                if allow_nested_apks && lower.ends_with(".apk") && e.size() <= 256 * 1024 * 1024 {
+                    let mut nested_buf = Vec::new();
+                    match e.read_to_end(&mut nested_buf) {
+                        Ok(_) => {
+                            scan_zip_archive_entries(
+                                Cursor::new(nested_buf.as_slice()),
+                                &display_nm,
+                                &format!("{display_nm}!"),
+                                false,
+                                records,
+                                observed_names_lower,
+                                split_groups,
+                                manifest_xmls,
+                            );
+                        }
+                        Err(err) => records.push(make_file_record(
+                            display_nm,
+                            "ZIP/APK",
+                            e.size(),
+                            Some(e.size()),
+                            FileIssueKind::Truncated,
+                            0.0,
+                            format!("Nested APK stream truncated/corrupt CRC: {err}"),
+                            "Re-extract intact split APK bundle.".into(),
+                        )),
+                    }
+                    continue;
+                }
+
+                if e.size() > MAX_INSPECT_FILE_BYTES as u64 {
+                    record_split_candidate(&display_nm, e.size(), split_groups);
+                    records.push(make_file_record(
+                        display_nm,
+                        "LargeAsset",
+                        e.size(),
+                        None,
+                        FileIssueKind::Healthy,
+                        100.0,
+                        "Archive member within normal container bounds".into(),
+                        String::new(),
+                    ));
+                    continue;
+                }
+                let file_leaf = Path::new(&lower)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("");
+                let interesting = lower.ends_with(".so")
+                    || lower.ends_with(".dll")
+                    || lower.ends_with(".exe")
+                    || lower.ends_with(".dylib")
+                    || lower.ends_with(".dex")
+                    || lower.ends_with(".class")
+                    || lower == "androidmanifest.xml"
+                    || lower == "resources.arsc"
+                    || lower.ends_with("global-metadata.dat")
+                    || lower.ends_with(".asar")
+                    || lower.ends_with(".pyc")
+                    || lower.ends_with(".luac")
+                    || lower.ends_with(".unity3d")
+                    || lower.ends_with(".bundle")
+                    || lower.contains(".split")
+                    || (lower.starts_with("res/") && lower.ends_with(".xml"))
+                    || ((lower.starts_with("assets/") || lower.contains("/assets/"))
+                        && (lower.ends_with(".bin") || !file_leaf.contains('.')))
+                    || (lower.starts_with("payload/") && lower.contains(".app/") && !lower.ends_with(".png") && !lower.ends_with(".nib") && !lower.contains('.'));
+                record_split_candidate(&display_nm, e.size(), split_groups);
+                if !interesting && e.size() > 0 {
+                    continue;
+                }
+                let mut buf = Vec::new();
+                match e.read_to_end(&mut buf) {
+                    Ok(_) => {
+                        if lower == "androidmanifest.xml" {
+                            if let Ok(rep) = crate::android_axml::decode(&buf, true)
+                                && let Some(xml) = rep.xml
+                            {
+                                manifest_xmls.push(xml);
+                            } else if let Ok(txt) = String::from_utf8(buf.clone())
+                                && txt.contains("<manifest")
+                            {
+                                manifest_xmls.push(txt);
+                            }
+                        }
+                        records.push(inspect_file_bytes_health(&display_nm, &buf));
+                    }
+                    Err(err) => records.push(make_file_record(
+                        display_nm,
+                        "ZIPMember",
+                        e.size(),
+                        Some(e.size()),
+                        FileIssueKind::Truncated,
+                        0.0,
+                        format!("ZIP member stream truncated/corrupt CRC: {err}"),
+                        "Re-extract from non-corrupted archive.".into(),
+                    )),
+                }
+            }
+        }
+        Err(err) => {
+            let msg = err.to_string();
+            let kind = if msg.to_ascii_lowercase().contains("eof")
+                || msg.to_ascii_lowercase().contains("central directory")
+                || msg.to_ascii_lowercase().contains("invalid zip")
+            {
+                FileIssueKind::Truncated
+            } else {
+                FileIssueKind::Undecodable
+            };
+            records.push(make_file_record(
+                archive_label.to_owned(),
+                "ZIP/APK",
+                0,
+                None,
+                kind,
+                0.0,
+                format!("Archive cannot be opened completely: {msg}"),
+                "Repair truncated central directory or provide complete archive.".into(),
+            ));
+        }
+    }
+}
+
 fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
     let mut records = Vec::new();
     let mut split_groups: BTreeMap<String, Vec<(usize, String, u64)>> = BTreeMap::new();
     let mut observed_names_lower = BTreeSet::new();
+    let mut manifest_xmls: Vec<String> = Vec::new();
 
     if input.input_path.is_file() {
         let fname = input
@@ -836,7 +1231,7 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if matches!(ext.as_str(), "apk" | "zip" | "jar" | "ipa") {
+        if matches!(ext.as_str(), "apk" | "apks" | "xapk" | "zip" | "jar" | "ipa") {
             match File::open(input.input_path).and_then(|f| Ok((f.metadata()?.len(), f))) {
                 Ok((arch_len, f)) => {
                     if arch_len == 0 {
@@ -851,102 +1246,16 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
                             "Provide a valid non-empty archive.".into(),
                         ));
                     } else {
-                        match ZipArchive::new(f) {
-                            Ok(mut zip) => {
-                                let total = zip.len().min(MAX_SCAN_ARCHIVE_MEMBERS);
-                                for i in 0..total {
-                                    let Ok(mut e) = zip.by_index(i) else {
-                                        records.push(make_file_record(
-                                            format!("{fname}#entry_{i}"),
-                                            "ZIPMember",
-                                            0,
-                                            None,
-                                            FileIssueKind::Truncated,
-                                            0.0,
-                                            format!("ZIP central directory member #{i} is unreadable or truncated"),
-                                            "Re-download intact archive.".into(),
-                                        ));
-                                        continue;
-                                    };
-                                    if e.is_dir() {
-                                        continue;
-                                    }
-                                    let nm = e.name().map(|c| c.into_owned()).unwrap_or_else(|_| format!("entry_{i}"));
-                                    let lower = nm.to_ascii_lowercase();
-                                    observed_names_lower.insert(lower.clone());
-                                    if e.size() > MAX_INSPECT_FILE_BYTES as u64 {
-                                        record_split_candidate(&nm, e.size(), &mut split_groups);
-                                        records.push(make_file_record(
-                                            nm,
-                                            "LargeAsset",
-                                            e.size(),
-                                            None,
-                                            FileIssueKind::Healthy,
-                                            100.0,
-                                            "Archive member within normal container bounds".into(),
-                                            String::new(),
-                                        ));
-                                        continue;
-                                    }
-                                    let interesting = lower.ends_with(".so")
-                                        || lower.ends_with(".dll")
-                                        || lower.ends_with(".exe")
-                                        || lower.ends_with(".dylib")
-                                        || lower.ends_with(".dex")
-                                        || lower.ends_with(".class")
-                                        || lower == "androidmanifest.xml"
-                                        || lower == "resources.arsc"
-                                        || lower.ends_with("global-metadata.dat")
-                                        || lower.ends_with(".asar")
-                                        || lower.ends_with(".pyc")
-                                        || lower.ends_with(".luac")
-                                        || lower.ends_with(".unity3d")
-                                        || lower.ends_with(".bundle")
-                                        || lower.contains(".split")
-                                        || (lower.starts_with("res/") && lower.ends_with(".xml"))
-                                        || (lower.starts_with("payload/") && lower.contains(".app/") && !lower.ends_with(".png") && !lower.ends_with(".nib") && !lower.contains('.'));
-                                    record_split_candidate(&nm, e.size(), &mut split_groups);
-                                    if !interesting && e.size() > 0 {
-                                        continue;
-                                    }
-                                    let mut buf = Vec::new();
-                                    match e.read_to_end(&mut buf) {
-                                        Ok(_) => records.push(inspect_file_bytes_health(&nm, &buf)),
-                                        Err(err) => records.push(make_file_record(
-                                            nm,
-                                            "ZIPMember",
-                                            e.size(),
-                                            Some(e.size()),
-                                            FileIssueKind::Truncated,
-                                            0.0,
-                                            format!("ZIP member stream truncated/corrupt CRC: {err}"),
-                                            "Re-extract from non-corrupted archive.".into(),
-                                        )),
-                                    }
-                                }
-                            }
-                            Err(err) => {
-                                let msg = err.to_string();
-                                let kind = if msg.to_ascii_lowercase().contains("eof")
-                                    || msg.to_ascii_lowercase().contains("central directory")
-                                    || msg.to_ascii_lowercase().contains("invalid zip")
-                                {
-                                    FileIssueKind::Truncated
-                                } else {
-                                    FileIssueKind::Undecodable
-                                };
-                                records.push(make_file_record(
-                                    fname,
-                                    "ZIP/APK",
-                                    arch_len,
-                                    None,
-                                    kind,
-                                    0.0,
-                                    format!("Archive cannot be opened completely: {msg}"),
-                                    "Repair truncated central directory or provide complete archive.".into(),
-                                ));
-                            }
-                        }
+                        scan_zip_archive_entries(
+                            f,
+                            &fname,
+                            "",
+                            true,
+                            &mut records,
+                            &mut observed_names_lower,
+                            &mut split_groups,
+                            &mut manifest_xmls,
+                        );
                     }
                 }
                 Err(err) => records.push(make_file_record(
@@ -989,8 +1298,27 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
                     .strip_prefix(input.input_path)
                     .map(|r| r.display().to_string())
                     .unwrap_or_else(|_| p.display().to_string());
-                observed_names_lower.insert(rel.replace('\\', "/").to_ascii_lowercase());
+                let rel_lower = rel.replace('\\', "/").to_ascii_lowercase();
+                observed_names_lower.insert(rel_lower.clone());
                 let sz = ent.metadata().map(|m| m.len()).unwrap_or(0);
+                if rel_lower.ends_with(".apk")
+                    || rel_lower.ends_with(".apks")
+                    || rel_lower.ends_with(".xapk")
+                {
+                    if let Ok(f) = File::open(&p) {
+                        scan_zip_archive_entries(
+                            f,
+                            &rel,
+                            &format!("{rel}!"),
+                            true,
+                            &mut records,
+                            &mut observed_names_lower,
+                            &mut split_groups,
+                            &mut manifest_xmls,
+                        );
+                    }
+                    continue;
+                }
                 record_split_candidate(&rel, sz, &mut split_groups);
                 if sz <= MAX_INSPECT_FILE_BYTES as u64
                     && let Ok(buf) = fs::read(&p)
@@ -999,6 +1327,26 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
                 }
             }
         }
+    }
+
+    if let Some(out_dir) = input.output_dir
+        && let Ok(xml_txt) = fs::read_to_string(out_dir.join("android/AndroidManifest.xml"))
+    {
+        manifest_xmls.push(xml_txt);
+    }
+    let requires_abi_split = manifest_xmls.iter().any(|x| manifest_requires_abi_split(x));
+    let has_any_so = observed_names_lower.iter().any(|p| p.ends_with(".so"));
+    if requires_abi_split && !has_any_so && input.binaries.is_empty() {
+        records.push(make_file_record(
+            "split_config.<abi>.apk".into(),
+            "AndroidAbiSplit",
+            0,
+            None,
+            FileIssueKind::MissingDependency,
+            0.0,
+            "[CUTS-SPLIT-MISSING-ABI] AndroidManifest declares requiredSplitTypes with ABI split, so native .so libraries are absent from this Base APK".into(),
+            "Supply split_config.<abi>.apk or the full .apks/.xapk bundle for native C++/JNI analysis.".into(),
+        ));
     }
 
     check_split_asset_groups(&split_groups, &mut records);
@@ -1493,8 +1841,11 @@ fn audit_functions(
         .collect();
     let _ = missing_file_stems;
 
+    let mut ordered_sources: Vec<&(String, String)> = input.collected_sources.iter().collect();
+    ordered_sources.sort_by_key(|(_, s)| !(s.contains("VMRunner.") || s.contains("System.loadLibrary(")));
+
     let mut managed_sampled = 0usize;
-    for (owner, src) in input.collected_sources {
+    for (owner, src) in ordered_sources {
         let lang = if src.contains("fun ") && !src.contains("public class ") {
             "kotlin"
         } else if src.contains("namespace ") || src.contains("IAsyncStateMachine") {
@@ -1577,7 +1928,20 @@ fn audit_functions(
                     }
                 }
                 let mut ev = Vec::new();
-                let (obf_score, mut obf_ev) = compute_source_obfuscation(&mname, &block);
+                let vm_assets = extract_vm_runner_assets(&block, src);
+                let (mut obf_score, mut obf_ev) = compute_source_obfuscation(&mname, &block);
+                if !vm_assets.is_empty() {
+                    obf_score = obf_score.max(90);
+                    for asset in &vm_assets {
+                        ev.push(format!(
+                            "[virtualized-entry: {asset}] Method body relocated into VM bytecode container `assets/{asset}`"
+                        ));
+                    }
+                    call_edges
+                        .entry(format!("{owner}::{mname}"))
+                        .or_default()
+                        .extend(vm_assets.iter().map(|a| format!("assets/{a}")));
+                }
                 let is_stub_throw = block.contains("UnsupportedOperationException")
                     || block.contains("NotImplementedException")
                     || block.contains("IllegalStateException(\"Stub")
@@ -1585,7 +1949,7 @@ fn audit_functions(
                 let cat = if is_stub_throw {
                     ev.push("Method body throws stub/unimplemented exception".into());
                     FunctionHealthKind::NonFunctional
-                } else if obf_score >= 45 {
+                } else if !vm_assets.is_empty() || obf_score >= 45 {
                     ev.append(&mut obf_ev);
                     FunctionHealthKind::Obfuscated
                 } else if block.contains("unknown_") || block.contains("/* partial") {
@@ -1628,6 +1992,70 @@ fn audit_functions(
     }
 
     (out, call_edges)
+}
+
+fn is_valid_vm_asset_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+}
+
+fn resolve_string_ident_in_source(full_src: &str, ident: &str) -> Option<String> {
+    if ident.is_empty() || !ident.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$') {
+        return None;
+    }
+    let needle = format!("{ident} = \"");
+    let mut cur = 0usize;
+    while let Some(rel) = full_src[cur..].find(&needle) {
+        let abs = cur + rel;
+        let prev_ok = abs == 0
+            || !matches!(
+                full_src.as_bytes()[abs - 1],
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$' | b'.'
+            );
+        if prev_ok {
+            let s = abs + needle.len();
+            if let Some(end) = full_src[s..].find('"') {
+                let cand = &full_src[s..s + end];
+                if is_valid_vm_asset_id(cand) {
+                    return Some(cand.to_owned());
+                }
+            }
+        }
+        cur = abs + 1;
+    }
+    None
+}
+
+fn extract_vm_runner_assets(block: &str, full_src: &str) -> Vec<String> {
+    let mut assets = Vec::new();
+    for pat in ["VMRunner.invoke(", "VMRunner.createInvokeRunnable("] {
+        let mut cur = 0usize;
+        while let Some(rel) = block[cur..].find(pat) {
+            let s = cur + rel + pat.len();
+            let rest = block[s..].trim_start();
+            if let Some(quoted) = rest.strip_prefix('"') {
+                if let Some(end) = quoted.find('"') {
+                    let cand = &quoted[..end];
+                    if is_valid_vm_asset_id(cand) && !assets.iter().any(|a| a == cand) {
+                        assets.push(cand.to_owned());
+                    }
+                    cur = s + end + 2;
+                    continue;
+                }
+            } else if let Some(comma) = rest.find([',', ')']) {
+                let ident = rest[..comma].trim();
+                if let Some(resolved) = resolve_string_ident_in_source(full_src, ident)
+                    && !assets.iter().any(|a| a == &resolved)
+                {
+                    assets.push(resolved);
+                }
+            }
+            cur = s;
+        }
+    }
+    assets
 }
 
 fn extract_method_name_from_sig(sig: &str) -> Option<String> {
@@ -2849,9 +3277,14 @@ pub fn run_sar_diagnostics_and_diagrams(input: &SarDiagnosticsInput<'_>) -> Resu
     let mut notifications = Vec::new();
     for f in &files {
         if f.category != FileIssueKind::Healthy {
+            let (code, sev) = if f.reason.starts_with("[CUTS-SPLIT-MISSING-ABI]") {
+                ("CUTS-SPLIT-MISSING-ABI", "WARNING")
+            } else {
+                (f.category.as_code(), f.category.severity())
+            };
             notifications.push(DiagnosticNotification {
-                code: f.category.as_code().into(),
-                severity: f.category.severity().to_ascii_uppercase(),
+                code: code.into(),
+                severity: sev.to_ascii_uppercase(),
                 scope: "file".into(),
                 subject: f.path.clone(),
                 category: format!("{:?}", f.category).to_ascii_lowercase(),
@@ -2861,8 +3294,17 @@ pub fn run_sar_diagnostics_and_diagrams(input: &SarDiagnosticsInput<'_>) -> Resu
     }
     for fnr in &functions {
         if fnr.category != FunctionHealthKind::Healthy {
+            let code = if fnr
+                .evidence
+                .iter()
+                .any(|e| e.starts_with("[virtualized-entry:"))
+            {
+                "CUTS-VM-ENTRY"
+            } else {
+                fnr.category.as_code()
+            };
             notifications.push(DiagnosticNotification {
-                code: fnr.category.as_code().into(),
+                code: code.into(),
                 severity: fnr.category.severity().to_ascii_uppercase(),
                 scope: "function".into(),
                 subject: fnr.id.clone(),

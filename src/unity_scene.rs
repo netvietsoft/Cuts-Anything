@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
 pub const MAX_UNITY_ASSET_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_UNITY_BUNDLE_BYTES: usize = 384 * 1024 * 1024;
 const MAX_SERIALIZED_TYPES: usize = 65_536;
 const MAX_SERIALIZED_OBJECTS: usize = 250_000;
 const MAX_TYPETREE_NODES: usize = 32_768;
@@ -1030,7 +1031,12 @@ fn collect_split_ordered_zip(
             || (fname.starts_with("sharedassets") && fname.ends_with(".assets"))
             || fname.ends_with(".unity3d")
             || fname.ends_with(".bundle");
-        if is_cand && entry.size() <= MAX_UNITY_ASSET_BYTES as u64 {
+        let cap = if fname.ends_with(".unity3d") || fname.ends_with(".bundle") {
+            MAX_UNITY_BUNDLE_BYTES as u64
+        } else {
+            MAX_UNITY_ASSET_BYTES as u64
+        };
+        if is_cand && entry.size() <= cap {
             standalone.push(ename);
         }
     }
@@ -1081,28 +1087,52 @@ fn collect_from_raw_blob(name: &str, bytes: Vec<u8>, out: &mut Vec<UnityAssetBlo
     if unity_fs::has_magic(&bytes) {
         let len = bytes.len() as u64;
         let mut cur = Cursor::new(bytes);
-        let rep = unity_fs::inspect_reader(&mut cur, len, 0, 128);
+        let rep = unity_fs::inspect_reader(&mut cur, len, 0, 1024);
         if rep.status == "complete" {
-            for node in rep.nodes.into_iter().take(64) {
-                let nl = node.path.to_ascii_lowercase();
-                if nl.ends_with(".ress") || nl.ends_with(".resource") || node.size > MAX_UNITY_ASSET_BYTES as u64 {
-                    continue;
-                }
+            let mut candidates: Vec<(u8, String)> = rep
+                .nodes
+                .into_iter()
+                .filter_map(|node| {
+                    let nl = node.path.to_ascii_lowercase();
+                    if nl.ends_with(".ress")
+                        || nl.ends_with(".resource")
+                        || node.size > MAX_UNITY_ASSET_BYTES as u64
+                    {
+                        return None;
+                    }
+                    let nbase = Path::new(&nl)
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or(&nl);
+                    let prio = if nbase == "globalgamemanagers"
+                        || nbase == "globalgamemanagers.assets"
+                    {
+                        0u8
+                    } else if is_unity_scene_name(nbase) {
+                        1u8
+                    } else {
+                        2u8
+                    };
+                    Some((prio, node.path))
+                })
+                .collect();
+            candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+            for (_, node_path) in candidates.into_iter().take(64) {
                 let mut node_bytes = Vec::new();
                 if unity_fs::extract_node_to_writer(
                     &mut cur,
                     len,
-                    &node.path,
+                    &node_path,
                     MAX_UNITY_ASSET_BYTES as u64,
                     &mut node_bytes,
                 )
                 .is_ok()
                     && looks_like_serialized_file(&node_bytes)
                 {
-                    let nbase = Path::new(&node.path)
+                    let nbase = Path::new(&node_path)
                         .file_name()
                         .map(|s| s.to_string_lossy().to_ascii_lowercase())
-                        .unwrap_or_else(|| node.path.to_ascii_lowercase());
+                        .unwrap_or_else(|| node_path.to_ascii_lowercase());
                     out.push(UnityAssetBlob {
                         is_scene: is_unity_scene_name(&nbase),
                         logical_name: nbase,
