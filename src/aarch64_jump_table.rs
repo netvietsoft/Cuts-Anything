@@ -465,6 +465,68 @@ fn upper_half_is_zero(
     false
 }
 
+/// The registers that hold what X`selector` holds at the guard: the
+/// destination of a `MOV Xd, Xselector` in `before`, or along up to four
+/// unique predecessor blocks, with neither register written between that
+/// instruction and the guard. GCC bounds `w0` and indexes the table with
+/// the copy it made of `x0` (`mov x20, x0; ...; cmp w0, #16; b.hi`).
+fn selector_copies(
+    graph: &FunctionGraph,
+    guard_block_start: u64,
+    before: &[InstructionRecord],
+    selector: usize,
+) -> [bool; 31] {
+    let mut copies = [false; 31];
+    let mut written = [false; 31];
+    // Whether the instructions before these may be read too.
+    let mut scan = |instructions: &[InstructionRecord]| {
+        for record in instructions.iter().rev() {
+            let Some(word) = word(record, record.address) else {
+                return false;
+            };
+            // MOV Xd, Xm (ORR Xd, XZR, Xm).
+            if word & 0xffe0_ffe0 == 0xaa00_03e0
+                && register(word >> 16) == Some(selector)
+                && let Some(destination) = register(word)
+                && destination != selector
+                && !written[destination]
+            {
+                copies[destination] = true;
+            }
+            if !preserves_gpr(record, word, selector) {
+                return false;
+            }
+            for (register, written) in written.iter_mut().enumerate() {
+                *written |= !preserves_gpr(record, word, register);
+            }
+        }
+        true
+    };
+    if !scan(before) {
+        return copies;
+    }
+    let mut current = guard_block_start;
+    let mut seen = Vec::with_capacity(4);
+    for _ in 0..4 {
+        seen.push(current);
+        let mut predecessors = graph
+            .blocks
+            .iter()
+            .filter(|block| block.successors.contains(&current));
+        let Some(predecessor) = predecessors.next() else {
+            break;
+        };
+        if predecessors.next().is_some()
+            || seen.contains(&predecessor.start)
+            || !scan(&predecessor.instructions)
+        {
+            break;
+        }
+        current = predecessor.start;
+    }
+    copies
+}
+
 /// STR, STRB, STRH (unsigned offset), STUR forms and STP (signed offset):
 /// stores that write no register.
 fn is_plain_store(word: u32) -> bool {
@@ -834,6 +896,13 @@ fn infer_general(
             registers[r] = Value::ZeroExtendedSelector;
         }
     }
+    let copies = selector_copies(graph, guard_block_start, before, selector);
+    for (r, &is_copy) in copies.iter().enumerate() {
+        if is_copy && r != selector {
+            registers[r] = registers[selector];
+        }
+    }
+    let mut signed_row = false;
     let mut address = fallthrough;
     let mut table_setup = false;
     let mut target_setup = false;
@@ -1020,14 +1089,21 @@ fn infer_general(
                 GeneralRow::Word => Some(0x8b00_0000),
                 GeneralRow::Absolute => None,
             };
-            if let Some(shift) = shift
-                && instruction & 0xffe0_fc00 == shift
+            // GCC: ADD Xd, Xbase, Wrow, UXTB|SXTB|UXTH|SXTH #2, which reads
+            // the row at its own width, as an unsigned or a signed count of
+            // instructions.
+            let extended = match (row, instruction & 0xffe0_fc00) {
+                (GeneralRow::Byte, 0x8b20_0800) | (GeneralRow::Half, 0x8b20_2800) => Some(false),
+                (GeneralRow::Byte, 0x8b20_8800) | (GeneralRow::Half, 0x8b20_a800) => Some(true),
+                _ => None,
+            };
+            if (shift.is_some_and(|shift| instruction & 0xffe0_fc00 == shift) || extended.is_some())
                 && let Some(rn) = register(instruction >> 5)
                 && let Some(rm) = register(instruction >> 16)
             {
                 let base_reg = if rm == row_register {
                     Some(rn)
-                } else if row == GeneralRow::Word && rn == row_register {
+                } else if extended.is_none() && row == GeneralRow::Word && rn == row_register {
                     Some(rm)
                 } else {
                     None
@@ -1038,6 +1114,7 @@ fn infer_general(
                 {
                     registers[target] = Value::Unknown;
                     computed = Some((target, base));
+                    signed_row = extended == Some(true);
                     true
                 } else {
                     false
@@ -1077,9 +1154,11 @@ fn infer_general(
             if target != jump_register {
                 return None;
             }
-            let (width, name) = match row {
-                GeneralRow::Byte => (1, "aarch64_pc_relative_u8_scaled4"),
-                GeneralRow::Half => (2, "aarch64_pc_relative_u16_scaled4"),
+            let (width, name) = match (row, signed_row) {
+                (GeneralRow::Byte, false) => (1, "aarch64_pc_relative_u8_scaled4"),
+                (GeneralRow::Byte, true) => (1, "aarch64_pc_relative_i8_scaled4"),
+                (GeneralRow::Half, false) => (2, "aarch64_pc_relative_u16_scaled4"),
+                (GeneralRow::Half, true) => (2, "aarch64_pc_relative_i16_scaled4"),
                 _ => (4, "aarch64_pc_relative_i32"),
             };
             (Some(base), width, name)
@@ -1123,6 +1202,12 @@ fn infer_general(
     let mut entries = Vec::with_capacity(count as usize);
     for (index, row) in bytes.chunks_exact(width).enumerate() {
         let target_address = match (row, target_base) {
+            ([low], Some(base)) if signed_row => {
+                base.checked_add_signed(i64::from(*low as i8) * 4)?
+            }
+            ([low, high], Some(base)) if signed_row => {
+                base.checked_add_signed(i64::from(i16::from_le_bytes([*low, *high])) * 4)?
+            }
             ([low], Some(base)) => base.checked_add(u64::from(*low) * 4)?,
             ([low, high], Some(base)) => {
                 base.checked_add(u64::from(u16::from_le_bytes([*low, *high])) * 4)?
@@ -2103,6 +2188,185 @@ mod hoisted_and_scheduled_tests {
             vec![0x1100, 0x1120]
         );
         assert!(inferred(0xaa01_03e9).is_empty());
+    }
+
+    /// A block of consecutive words; the last one has `flow` and
+    /// `successors`, which are the block's too.
+    fn block_of(start: u64, words: &[u32], flow: &str, successors: Vec<u64>) -> Block {
+        let last = words.len() - 1;
+        Block {
+            start,
+            instructions: words
+                .iter()
+                .enumerate()
+                .map(|(index, word)| {
+                    let address = start + 4 * index as u64;
+                    if index == last {
+                        rec(address, *word, flow, successors.clone())
+                    } else {
+                        rec(address, *word, "next", vec![address + 4])
+                    }
+                })
+                .collect(),
+            successors,
+        }
+    }
+
+    fn graph_of(entry: u64, blocks: Vec<Block>) -> FunctionGraph {
+        FunctionGraph {
+            schema_version: 2,
+            stage: String::new(),
+            format: "elf".to_owned(),
+            architecture: "aarch64".to_owned(),
+            arm_mode: None,
+            entry,
+            limits: Limits {
+                max_instructions: 64,
+                max_blocks: 16,
+            },
+            status: AnalysisStatus::Partial,
+            boundary_confidence: BoundaryConfidence::Verified,
+            instruction_count: blocks.iter().map(|block| block.instructions.len()).sum(),
+            blocks,
+            exception_cleanup: None,
+            call_targets: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    fn image_of(blocks: &[Block], table: &[u8], name: &str) -> Image {
+        let mut code_words: Vec<(u64, u32)> = blocks
+            .iter()
+            .flat_map(|block| &block.instructions)
+            .map(|record| {
+                let word = u32::from_str_radix(&record.bytes, 16).unwrap().swap_bytes();
+                (record.address, word)
+            })
+            .collect();
+        code_words.extend([0x0fdc, 0x0fe4, 0x1060, 0x1100, 0x13e4].map(|at| (at, 0xd65f_03c0)));
+        arm64_elf(&code_words, &[(0x2000, table)], name)
+    }
+
+    #[test]
+    fn resolves_rows_a_gcc_dispatch_extends_in_its_add() {
+        //   0x1000: add w1, w1, #0x15
+        //   0x1004: cmp w1, #1
+        //   0x1008: b.hi 0x1060
+        //   0x100c: adrp x4, +0x1000 ; add x4, x4, #0
+        //   0x1014: ldrb w1, [x4, w1, uxtw]
+        //   0x1018: adr x3, 0x1024
+        //   0x101c: add x1, x3, w1, sxtb #2   (or uxtb #2)
+        //   0x1020: br x1
+        // Rows 0x37 and 0xf0: 55 and -16 instructions from 0x1024 when
+        // signed, 55 and 240 when not.
+        let inferred = |add: u32| {
+            let blocks = vec![
+                block_of(
+                    0x1000,
+                    &[0x1100_5421, 0x7100_043f, 0x5400_02c8],
+                    "cond_jump",
+                    vec![0x100c, 0x1060],
+                ),
+                block_of(
+                    0x100c,
+                    &[
+                        0xb000_0004,
+                        0x9100_0084,
+                        0x3861_4881,
+                        0x1000_0063,
+                        add,
+                        0xd61f_0020,
+                    ],
+                    "indirect_branch",
+                    Vec::new(),
+                ),
+            ];
+            let image = image_of(&blocks, &[0x37, 0xf0], "gcc-rows");
+            infer_all(&image, &graph_of(0x1000, blocks), false)
+        };
+        let targets = |dispatch: &Dispatch| -> Vec<u64> {
+            dispatch
+                .evidence
+                .entries
+                .iter()
+                .map(|entry| entry.target_address)
+                .collect()
+        };
+        let signed = inferred(0x8b21_8861);
+        assert_eq!(signed.len(), 1);
+        assert_eq!(
+            signed[0].evidence.encoding,
+            "aarch64_pc_relative_i8_scaled4"
+        );
+        assert_eq!(signed[0].evidence.target_base, Some(0x1024));
+        assert_eq!(targets(&signed[0]), vec![0x1100, 0x0fe4]);
+        let unsigned = inferred(0x8b21_0861);
+        assert_eq!(unsigned.len(), 1);
+        assert_eq!(
+            unsigned[0].evidence.encoding,
+            "aarch64_pc_relative_u8_scaled4"
+        );
+        assert_eq!(targets(&unsigned[0]), vec![0x1100, 0x13e4]);
+        // SXTH reads sixteen bits of a row that has eight.
+        assert!(inferred(0x8b21_a861).is_empty());
+    }
+
+    #[test]
+    fn resolves_an_index_that_is_a_copy_of_the_bounded_register() {
+        //   0x0ff0: mov x20, x0 ; cmp w3, #5 ; b.hi 0x1060
+        //   0x0ffc: cmp w0, #1 ; b.hi 0x1060
+        //   0x1004: adrp x0, +0x1000 ; add x0, x0, #0
+        //   0x100c: ldrb w0, [x0, w20, uxtw]
+        //   0x1010: adr x2, 0x101c
+        //   0x1014: add x0, x2, w0, sxtb #2
+        //   0x1018: br x0
+        let inferred = |first: u32, second: u32| {
+            let blocks = vec![
+                block_of(
+                    0x0ff0,
+                    &[first, second, 0x5400_0348],
+                    "cond_jump",
+                    vec![0x0ffc, 0x1060],
+                ),
+                block_of(
+                    0x0ffc,
+                    &[0x7100_041f, 0x5400_0308],
+                    "cond_jump",
+                    vec![0x1004, 0x1060],
+                ),
+                block_of(
+                    0x1004,
+                    &[
+                        0xb000_0000,
+                        0x9100_0000,
+                        0x3874_4800,
+                        0x1000_0062,
+                        0x8b20_8840,
+                        0xd61f_0000,
+                    ],
+                    "indirect_branch",
+                    Vec::new(),
+                ),
+            ];
+            let image = image_of(&blocks, &[0x39, 0xf0], "gcc-copy");
+            infer_all(&image, &graph_of(0x0ff0, blocks), false)
+        };
+        let dispatches = inferred(0xaa00_03f4, 0x7100_147f);
+        assert_eq!(dispatches.len(), 1);
+        assert_eq!(dispatches[0].evidence.table_address, 0x2000);
+        assert_eq!(
+            dispatches[0]
+                .evidence
+                .entries
+                .iter()
+                .map(|entry| entry.target_address)
+                .collect::<Vec<_>>(),
+            vec![0x1100, 0x0fdc]
+        );
+        // `mov x20, x1` copies another register, and `mov w0, w3` after the
+        // copy gives the bounded register another value.
+        assert!(inferred(0xaa01_03f4, 0x7100_147f).is_empty());
+        assert!(inferred(0xaa00_03f4, 0x2a03_03e0).is_empty());
     }
 
     #[test]

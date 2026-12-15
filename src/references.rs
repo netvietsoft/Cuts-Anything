@@ -1058,13 +1058,13 @@ fn table_references(
         (
             "elf" | "macho" | "pe",
             InstructionSet::Aarch64,
-            "aarch64_pc_relative_u8_scaled4",
+            "aarch64_pc_relative_u8_scaled4" | "aarch64_pc_relative_i8_scaled4",
             Some(base),
         ) => (1, base),
         (
             "elf" | "macho" | "pe",
             InstructionSet::Aarch64,
-            "aarch64_pc_relative_u16_scaled4",
+            "aarch64_pc_relative_u16_scaled4" | "aarch64_pc_relative_i16_scaled4",
             Some(base),
         ) => (2, base),
         (
@@ -1141,7 +1141,13 @@ fn table_references(
             return None;
         }
         let encoded = decode_hex(&entry.bytes)?;
+        let signed = matches!(
+            evidence.encoding.as_str(),
+            "aarch64_pc_relative_i8_scaled4" | "aarch64_pc_relative_i16_scaled4"
+        );
         let offset = match encoded.as_slice() {
+            [low] if signed => i64::from(*low as i8) * 4,
+            [low, high] if signed => i64::from(i16::from_le_bytes([*low, *high])) * 4,
             [low] => i64::from(*low) * 4,
             [low, high] => i64::from(u16::from_le_bytes([*low, *high])) * 4,
             [a, b, c, d] => i64::from(i32::from_le_bytes([*a, *b, *c, *d])),

@@ -261,7 +261,8 @@ Bộ thứ hai: 155 thư viện ≤ 3 MB lấy từ `lib.zip` của CupCut (`lib
 | --- | ---: | ---: | ---: | ---: |
 | Batch 25 | 165,710 | 149,495 (90.21%) | 16,215 (9.79%) | 0 |
 | Ba bản vá ở mục 8 | 165,710 | 150,211 (90.65%) | 15,499 (9.35%) | 0 |
-| **Thêm bốn bản vá dưới đây** | **165,710** | **151,464 (91.40%)** | **14,246 (8.60%)** | **0** |
+| Thêm bốn bản vá 9.1–9.4 | 165,710 | 151,464 (91.40%) | 14,246 (8.60%) | 0 |
+| **Thêm bản vá 9.6 (dispatch của GCC)** | **165,710** | **151,609 (91.49%)** | **14,101 (8.51%)** | **0** |
 
 So từng hàm với Batch 25: 1,969 hàm cải thiện, 0 hàm thụt lùi, số hàm không đổi. Trên 38 thư viện ≤ 3 MB của bộ cũ, bốn bản vá này đưa `partial` từ `2,926` xuống `2,906` (0 hàm thụt lùi); 7 thư viện lớn của bộ cũ chưa được đo lại với chúng, nên bảng ở mục 8 vẫn là số của ba bản vá đầu.
 
@@ -281,9 +282,15 @@ So từng hàm với Batch 25: 1,969 hàm cải thiện, 0 hàm thụt lùi, s�
 - Đồ thị giữ tối đa 128 cảnh báo rồi ghi `additional warnings omitted after limit`. `verified_dispatch` không nhận ra dòng này nên loại mọi bảng nhảy của hàm có nhiều lời gọi gián tiếp (ví dụ hàm JNI lớn gọi qua `JNIEnv`).
 - **Vá:** khi mọi cảnh báo bị bỏ đều thuộc loại `verified_dispatch` vốn chấp nhận (lời gọi không trả về, lời gọi/nhánh gián tiếp chưa giải, ngắt), dòng đánh dấu ghi rõ điều đó (`OMITTED_TRANSFER_WARNINGS`) và được chấp nhận; chỉ cần một cảnh báo loại khác bị bỏ là quay về dòng cũ. Test: `omitted_warnings_say_whether_all_of_them_name_transfers`. Trên bộ CupCut bản vá này chỉ đổi một hàm (`libbach-sdk-jni` `0x702c`, nay có `switch`).
 
+### 9.6. Dispatch của GCC: hàng mở rộng trong lệnh `add`, chỉ số là bản sao (`src/aarch64_jump_table.rs`, `src/references.rs`)
+- GCC sinh `ldrb w1, [x4, w1, uxtw]; adr x3, base; add x1, x3, w1, sxtb #2; br x1`: hàng được đọc theo đúng độ rộng của nó, có dấu (`sxtb`/`sxth`) hoặc không dấu (`uxtb`/`uxth`), ngay trong lệnh `add`. Nó cũng hay so sánh `w0` rồi lấy chỉ số từ bản sao `mov x20, x0` làm ở khối trước.
+- **Vá:** nhận lệnh `ADD Xd, Xbase, Wrow, <ext> #2` với phần mở rộng khớp độ rộng hàng; hàng có dấu mang encoding mới `aarch64_pc_relative_i8_scaled4` / `aarch64_pc_relative_i16_scaled4` (chỉ mục tham chiếu trong `references.rs` đọc được cả hai). `selector_copies` nhận `mov Xd, Xselector` trong khối guard hoặc dọc tối đa bốn khối tiền nhiệm duy nhất, khi cả hai thanh ghi không bị ghi lại cho tới guard.
+- **Đo:** CupCut `14,246 -> 14,101` hàm `partial` (145 hàm cải thiện, 0 thụt lùi; số hàm còn nhánh gián tiếp chưa giải `3,214 -> 3,053`); 38 thư viện ≤ 3 MB của bộ cũ `2,906 -> 2,897`.
+- **Test:** `resolves_rows_a_gcc_dispatch_extends_in_its_add`, `resolves_an_index_that_is_a_copy_of_the_bounded_register`.
+
 ### 9.5. Việc còn lại trên bộ CupCut
-Trong 14,246 hàm `partial` còn lại, 3,214 hàm có nhánh gián tiếp chưa giải (2,544 hàm là bảng nhảy nén) và 1,609 hàm còn đọc `unknown_x30_*`. Phân loại một mẫu 283 vị trí bảng nhảy (trước bản vá 9.3) cho các dạng chưa hỗ trợ:
-- **Hàng có dấu của GCC:** `ldrb w0, [x0, w20, uxtw]; adr x2; add x0, x2, w0, sxtb #2` (`libkrypton`, `libwcdb`). Cần một encoding mới cho evidence (`i8`/`i16` nhân 4) ở mọi nơi kiểm chứng bảng.
+Sau bản vá 9.6 còn 14,101 hàm `partial`, trong đó 3,053 hàm có nhánh gián tiếp chưa giải. (Trước 9.6: 3,214 hàm, gồm 2,544 bảng nhảy nén; 1,609 hàm còn đọc `unknown_x30_*`.) Phân loại một mẫu 283 vị trí bảng nhảy (trước bản vá 9.3) cho các dạng chưa hỗ trợ:
+- **Hàng có dấu của GCC:** đã vá ở 9.6.
 - **Phép so sánh biên bị machine outliner tách ra hàm khác:** `bl OUTLINED_FUNCTION; b.hi default` (`libAGFX`, `libtt_c2pa_sdk`). Cờ đến từ callee; cần tóm tắt callee trả về NZCV.
 - **Guard không nằm ngay trước khối dispatch:** lệnh điều khiển gần nhất phía trước là `b` hoặc `b.ls` chứ không phải `b.hi` (chưa đọc kỹ từng trường hợp).
 - **Địa chỉ bảng được tính ngoài khối dispatch** ở chỗ `seed_dominating_bases` chưa lần tới.
