@@ -265,7 +265,8 @@ fn parse_enum_descriptor(slice: &[u8]) -> Option<ProtoEnumSpec> {
                     let vtag = read_varint(vslice, &mut vp)?;
                     match (vtag >> 3, vtag & 7) {
                         (1, 2) => {
-                            vname = String::from_utf8(read_len_bytes(vslice, &mut vp)?.to_vec()).ok()?;
+                            vname = String::from_utf8(read_len_bytes(vslice, &mut vp)?.to_vec())
+                                .ok()?;
                         }
                         (2, 0) => vnum = read_varint(vslice, &mut vp)? as i32,
                         _ => skip_wire_field(vslice, &mut vp, vtag & 7)?,
@@ -319,7 +320,8 @@ fn parse_message_descriptor(slice: &[u8]) -> Option<ProtoMessageSpec> {
                     let otag = read_varint(oslice, &mut op)?;
                     match (otag >> 3, otag & 7) {
                         (1, 2) => {
-                            oname = String::from_utf8(read_len_bytes(oslice, &mut op)?.to_vec()).ok()?;
+                            oname = String::from_utf8(read_len_bytes(oslice, &mut op)?.to_vec())
+                                .ok()?;
                         }
                         _ => skip_wire_field(oslice, &mut op, otag & 7)?,
                     }
@@ -371,7 +373,8 @@ fn parse_service_descriptor(slice: &[u8]) -> Option<ProtoServiceSpec> {
                     let mtag = read_varint(mslice, &mut mp)?;
                     match (mtag >> 3, mtag & 7) {
                         (1, 2) => {
-                            mname = String::from_utf8(read_len_bytes(mslice, &mut mp)?.to_vec()).ok()?;
+                            mname = String::from_utf8(read_len_bytes(mslice, &mut mp)?.to_vec())
+                                .ok()?;
                         }
                         (2, 2) => {
                             inp = String::from_utf8(read_len_bytes(mslice, &mut mp)?.to_vec())
@@ -425,15 +428,27 @@ fn render_proto_message(m: &ProtoMessageSpec, indent: usize, out: &mut String) {
         } else {
             format!("{} ", f.label)
         };
-        let _ = writeln!(out, "{pad}  {lbl}{} {} = {};", f.field_type, f.name, f.number);
+        let _ = writeln!(
+            out,
+            "{pad}  {lbl}{} {} = {};",
+            f.field_type, f.name, f.number
+        );
     }
     let _ = writeln!(out, "{pad}}}\n");
 }
 
 fn render_proto_file_text(pf: &ProtoFileSpec) -> String {
     let mut out = String::new();
-    let syn = if pf.syntax.is_empty() { "proto3" } else { pf.syntax.as_str() };
-    let _ = writeln!(out, "// Reconstructed from embedded FileDescriptorProto: {}", pf.file_name);
+    let syn = if pf.syntax.is_empty() {
+        "proto3"
+    } else {
+        pf.syntax.as_str()
+    };
+    let _ = writeln!(
+        out,
+        "// Reconstructed from embedded FileDescriptorProto: {}",
+        pf.file_name
+    );
     let _ = writeln!(out, "syntax = \"{syn}\";\n");
     if !pf.package.is_empty() {
         let _ = writeln!(out, "package {};\n", pf.package);
@@ -506,14 +521,18 @@ pub fn parse_file_descriptor_proto(slice: &[u8]) -> Option<ProtoFileSpec> {
                 }
             }
             (2, 2) => {
-                if let Some(s) = read_len_bytes(slice, &mut pos).and_then(|b| std::str::from_utf8(b).ok()) {
+                if let Some(s) =
+                    read_len_bytes(slice, &mut pos).and_then(|b| std::str::from_utf8(b).ok())
+                {
                     package = s.to_owned();
                 } else {
                     break;
                 }
             }
             (3, 2) => {
-                if let Some(s) = read_len_bytes(slice, &mut pos).and_then(|b| std::str::from_utf8(b).ok()) {
+                if let Some(s) =
+                    read_len_bytes(slice, &mut pos).and_then(|b| std::str::from_utf8(b).ok())
+                {
                     dependencies.push(s.to_owned());
                 } else {
                     break;
@@ -544,7 +563,9 @@ pub fn parse_file_descriptor_proto(slice: &[u8]) -> Option<ProtoFileSpec> {
                 }
             }
             (12, 2) => {
-                if let Some(s) = read_len_bytes(slice, &mut pos).and_then(|b| std::str::from_utf8(b).ok()) {
+                if let Some(s) =
+                    read_len_bytes(slice, &mut pos).and_then(|b| std::str::from_utf8(b).ok())
+                {
                     syntax = s.to_owned();
                 } else {
                     break;
@@ -589,9 +610,9 @@ fn scan_bytes_for_protobuf_descriptors(bytes: &[u8]) -> Vec<ProtoFileSpec> {
             if (7..=120).contains(&slen) && i + 2 + slen <= limit {
                 let tail = &bytes[i + 2..i + 2 + slen];
                 if tail.ends_with(b".proto")
-                    && tail
-                        .iter()
-                        .all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.'))
+                    && tail.iter().all(|&b| {
+                        b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.')
+                    })
                 {
                     let slice = &bytes[i..(i + 16_384).min(limit)];
                     if let Some(pf) = parse_file_descriptor_proto(slice)
@@ -612,7 +633,10 @@ fn scan_bytes_for_protobuf_descriptors(bytes: &[u8]) -> Vec<ProtoFileSpec> {
 fn synthesize_proto_from_lite_sources(source_texts: &[(String, String)]) -> Vec<ProtoFileSpec> {
     let mut msgs = Vec::new();
     for (cls, src) in source_texts {
-        if !(src.contains("GeneratedMessageLite") || src.contains("IMessage<") || src.contains("pb::IBufferMessage")) {
+        if !(src.contains("GeneratedMessageLite")
+            || src.contains("IMessage<")
+            || src.contains("pb::IBufferMessage"))
+        {
             continue;
         }
         let short = cls.rsplit('.').next().unwrap_or(cls);
@@ -629,7 +653,10 @@ fn synthesize_proto_from_lite_sources(source_texts: &[(String, String)]) -> Vec<
                 if parts.len() >= 3 {
                     let ftype = parts[parts.len() - 2];
                     let fname = parts[parts.len() - 1].trim_end_matches('_');
-                    if !fname.is_empty() && !fname.ends_with("_FIELD_NUMBER") && !fname.contains("DEFAULT_INSTANCE") {
+                    if !fname.is_empty()
+                        && !fname.ends_with("_FIELD_NUMBER")
+                        && !fname.contains("DEFAULT_INSTANCE")
+                    {
                         fields.push(ProtoFieldSpec {
                             name: fname.to_owned(),
                             number: fnum,
@@ -772,7 +799,9 @@ pub fn extract_exact_binary_strings(blob: &[u8], min_len: usize) -> Vec<String> 
             let mut out = Vec::new();
             for idx in 0..str_count.min(250_000) {
                 let entry_off = str_off + idx * 4;
-                let data_off = u32::from_le_bytes(blob[entry_off..entry_off + 4].try_into().unwrap_or([0; 4])) as usize;
+                let data_off =
+                    u32::from_le_bytes(blob[entry_off..entry_off + 4].try_into().unwrap_or([0; 4]))
+                        as usize;
                 if data_off >= blob.len() {
                     continue;
                 }
@@ -781,7 +810,10 @@ pub fn extract_exact_binary_strings(blob: &[u8], min_len: usize) -> Vec<String> 
                     continue;
                 }
                 let max_end = cur.saturating_add(4096).min(blob.len());
-                let nul_rel = blob[cur..max_end].iter().position(|&b| b == 0).unwrap_or(max_end - cur);
+                let nul_rel = blob[cur..max_end]
+                    .iter()
+                    .position(|&b| b == 0)
+                    .unwrap_or(max_end - cur);
                 let slice = &blob[cur..cur + nul_rel];
                 if slice.len() >= min_len
                     && let Ok(txt) = std::str::from_utf8(slice)
@@ -827,7 +859,9 @@ pub fn extract_exact_binary_strings(blob: &[u8], min_len: usize) -> Vec<String> 
                 if part.len() < min_len || part.len() > 2048 {
                     continue;
                 }
-                if part.iter().all(|&b| (0x20..0x7f).contains(&b) || b == b'\t')
+                if part
+                    .iter()
+                    .all(|&b| (0x20..0x7f).contains(&b) || b == b'\t')
                     && let Ok(txt) = std::str::from_utf8(part)
                 {
                     out.push(txt.to_owned());
@@ -894,7 +928,8 @@ pub fn classify_url_or_endpoint_tier(url_or_host: &str, owner: &str) -> &'static
         "com.bytedance",
         "io.sentry",
     ];
-    if SDK_DOMAINS.iter().any(|d| u.contains(d)) || SDK_OWNER_PREFIXES.iter().any(|p| o.contains(p)) {
+    if SDK_DOMAINS.iter().any(|d| u.contains(d)) || SDK_OWNER_PREFIXES.iter().any(|p| o.contains(p))
+    {
         "third_party_sdk_telemetry"
     } else {
         "primary_app_api"
@@ -927,10 +962,7 @@ fn should_skip_url(u: &str) -> bool {
     {
         return true;
     }
-    let after_scheme = u
-        .split_once("://")
-        .map(|(_, rest)| rest)
-        .unwrap_or(u);
+    let after_scheme = u.split_once("://").map(|(_, rest)| rest).unwrap_or(u);
     let host_port = after_scheme
         .split(&['/', '?', '#'][..])
         .next()
@@ -964,7 +996,8 @@ fn collect_urls_from_text(
                 })
                 .map(|r| s + r)
                 .unwrap_or(text.len());
-            let full_url = text[s..end].trim_end_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'));
+            let full_url =
+                text[s..end].trim_end_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'));
             if !should_skip_url(full_url) {
                 let root_end = full_url[scheme.len()..]
                     .find('/')
@@ -1039,16 +1072,30 @@ fn render_openapi_yaml(servers: &[String], endpoints: &[ApiEndpointSpec]) -> Str
                 continue;
             }
             let _ = writeln!(y, "    {m}:");
-            let _ = writeln!(y, "      summary: \"Recovered from {} ({})\"", ep.owner, ep.framework);
-            let tier_lbl = if ep.tier.is_empty() { "primary_app_api" } else { ep.tier.as_str() };
+            let _ = writeln!(
+                y,
+                "      summary: \"Recovered from {} ({})\"",
+                ep.owner, ep.framework
+            );
+            let tier_lbl = if ep.tier.is_empty() {
+                "primary_app_api"
+            } else {
+                ep.tier.as_str()
+            };
             let _ = writeln!(y, "      x-cuts-tier: \"{tier_lbl}\"");
             if !ep.headers.is_empty() || !ep.query_params.is_empty() {
                 y.push_str("      parameters:\n");
                 for h in &ep.headers {
-                    let _ = writeln!(y, "        - name: \"{h}\"\n          in: header\n          schema:\n            type: string");
+                    let _ = writeln!(
+                        y,
+                        "        - name: \"{h}\"\n          in: header\n          schema:\n            type: string"
+                    );
                 }
                 for q in &ep.query_params {
-                    let _ = writeln!(y, "        - name: \"{q}\"\n          in: query\n          schema:\n            type: string");
+                    let _ = writeln!(
+                        y,
+                        "        - name: \"{q}\"\n          in: query\n          schema:\n            type: string"
+                    );
                 }
             }
             y.push_str("      responses:\n        \"200\":\n          description: \"Success\"\n          content:\n            application/json:\n              schema:\n                type: object\n");
@@ -1100,7 +1147,9 @@ pub fn extract_protocol_and_schemas(
                     || lower.ends_with(".db")
                     || lower.ends_with(".sqlite")
                     || (lower.starts_with("payload/") && lower.ends_with("info.plist"))
-                    || (lower.starts_with("payload/") && lower.contains(".app/") && !lower.contains('.')))
+                    || (lower.starts_with("payload/")
+                        && lower.contains(".app/")
+                        && !lower.contains('.')))
                     && raw_blobs.len() < 24
                 {
                     let mut buf = Vec::new();
@@ -1130,7 +1179,10 @@ pub fn extract_protocol_and_schemas(
                 if lower.ends_with(".proto") {
                     if let Ok(s) = fs::read_to_string(&p) {
                         literal_proto_texts.push((
-                            p.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                            p.file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .into_owned(),
                             s,
                         ));
                     }
@@ -1157,7 +1209,11 @@ pub fn extract_protocol_and_schemas(
             proto_files.push(ProtoFileSpec {
                 file_name: nm,
                 package: String::new(),
-                syntax: if txt.contains("proto3") { "proto3".into() } else { "proto2".into() },
+                syntax: if txt.contains("proto3") {
+                    "proto3".into()
+                } else {
+                    "proto2".into()
+                },
                 dependencies: Vec::new(),
                 messages: Vec::new(),
                 enums: Vec::new(),
@@ -1186,7 +1242,10 @@ pub fn extract_protocol_and_schemas(
     }
     for blob in &raw_blobs {
         for run in extract_ascii_runs_min_len(blob, 16) {
-            if run.contains("CREATE TABLE") || run.contains("CREATE INDEX") || run.contains("CREATE VIEW") {
+            if run.contains("CREATE TABLE")
+                || run.contains("CREATE INDEX")
+                || run.contains("CREATE VIEW")
+            {
                 extract_sql_statements_from_text(&run, &mut sql_set);
             }
         }
@@ -1302,7 +1361,12 @@ pub fn extract_protocol_and_schemas(
                         native_library: jni_hit.and_then(|j| j.3.clone()),
                         native_va: jni_hit.and_then(|j| j.4.clone()),
                         crypto_algorithms: algos,
-                        canonical_inputs: vec!["method".into(), "path".into(), "timestamp".into(), "body".into()],
+                        canonical_inputs: vec![
+                            "method".into(),
+                            "path".into(),
+                            "timestamp".into(),
+                            "body".into(),
+                        ],
                     });
                 }
             }
@@ -1351,7 +1415,10 @@ pub fn extract_protocol_and_schemas(
     // If JNI signing bridge exists even without explicit `@Header`, record bridge signing chain
     for (jcls, jm, jsym, lib, va) in jni_links {
         let lm = jm.to_ascii_lowercase();
-        if (lm.contains("sign") || lm.contains("encrypt") || lm.contains("hmac") || lm.contains("token"))
+        if (lm.contains("sign")
+            || lm.contains("encrypt")
+            || lm.contains("hmac")
+            || lm.contains("token"))
             && seen_chains.insert((jsym.clone(), jcls.clone()))
         {
             signing_chains.push(SigningChainRecord {
@@ -1380,7 +1447,13 @@ pub fn extract_protocol_and_schemas(
     } else {
         primary_servers
     };
-    endpoints.sort_by_key(|ep| if ep.tier == "third_party_sdk_telemetry" { 1u8 } else { 0u8 });
+    endpoints.sort_by_key(|ep| {
+        if ep.tier == "third_party_sdk_telemetry" {
+            1u8
+        } else {
+            0u8
+        }
+    });
     let openapi_yaml = if !endpoints.is_empty() || !servers.is_empty() {
         Some(render_openapi_yaml(&servers, &endpoints))
     } else {
@@ -1507,12 +1580,21 @@ mod tests {
         assert_eq!(rep.sql_tables_recovered, 1);
         assert!(rep.api_endpoints_recovered >= 1);
         assert!(rep.signing_chains_recovered >= 1);
-        assert!(rep.openapi_yaml.as_deref().unwrap_or("").contains("openapi: \"3.1.0\""));
+        assert!(
+            rep.openapi_yaml
+                .as_deref()
+                .unwrap_or("")
+                .contains("openapi: \"3.1.0\"")
+        );
         assert!(dir.path().join("out/schemas/combat.proto").is_file());
         assert!(dir.path().join("out/schemas/schema.sql").is_file());
         assert!(dir.path().join("out/api/openapi.yaml").is_file());
         assert!(dir.path().join("out/api/signing-pipeline.json").is_file());
-        assert!(dir.path().join("out/protocol/protocol-report.json").is_file());
+        assert!(
+            dir.path()
+                .join("out/protocol/protocol-report.json")
+                .is_file()
+        );
     }
 
     #[test]
@@ -1542,7 +1624,13 @@ mod tests {
         assert_eq!(extracted.len(), 2);
         assert_eq!(extracted[0], "https://api.example-corp.io/v1/orders");
         assert_eq!(extracted[1], "https://googleads.g.doubleclick.net/mads/gma");
-        assert_eq!(classify_url_or_endpoint_tier(&extracted[0], "AppApi"), "primary_app_api");
-        assert_eq!(classify_url_or_endpoint_tier(&extracted[1], "Gms"), "third_party_sdk_telemetry");
+        assert_eq!(
+            classify_url_or_endpoint_tier(&extracted[0], "AppApi"),
+            "primary_app_api"
+        );
+        assert_eq!(
+            classify_url_or_endpoint_tier(&extracted[1], "Gms"),
+            "third_party_sdk_telemetry"
+        );
     }
 }

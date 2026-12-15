@@ -654,7 +654,11 @@ fn returned_int_expr(function: &Function, value: ValueId, use_types: bool) -> bo
     }
 }
 
-fn aapcs64_concrete_int_return_depth(function: &Function, value: ValueId, depth: u8) -> Option<bool> {
+fn aapcs64_concrete_int_return_depth(
+    function: &Function,
+    value: ValueId,
+    depth: u8,
+) -> Option<bool> {
     if depth > 4 {
         return None;
     }
@@ -684,7 +688,10 @@ fn aapcs64_concrete_int_return_depth(function: &Function, value: ValueId, depth:
 }
 
 fn aapcs64_concrete_int_return(function: &Function, value: ValueId) -> bool {
-    matches!(aapcs64_concrete_int_return_depth(function, value, 0), Some(true))
+    matches!(
+        aapcs64_concrete_int_return_depth(function, value, 0),
+        Some(true)
+    )
 }
 
 fn value_is_x8_sret_base(
@@ -781,9 +788,7 @@ fn ir_value_reads_scalar_fp(value: &crate::ir::Value) -> bool {
                 || ir_value_reads_scalar_fp(right)
                 || ir_value_reads_scalar_fp(ge)
         }
-        Value::Aarch64Intrinsic { operands, .. } => {
-            operands.iter().any(ir_value_reads_scalar_fp)
-        }
+        Value::Aarch64Intrinsic { operands, .. } => operands.iter().any(ir_value_reads_scalar_fp),
         Value::Select {
             condition,
             when_true,
@@ -795,9 +800,7 @@ fn ir_value_reads_scalar_fp(value: &crate::ir::Value) -> bool {
                 crate::ir::SelectCondition::Compare { operands, .. }
                     if ir_value_reads_scalar_fp(&operands[0]) || ir_value_reads_scalar_fp(&operands[1])
             );
-            cond_fp
-                || ir_value_reads_scalar_fp(when_true)
-                || ir_value_reads_scalar_fp(when_false)
+            cond_fp || ir_value_reads_scalar_fp(when_true) || ir_value_reads_scalar_fp(when_false)
         }
         Value::ReadMemoryLanes { .. }
         | Value::Constant { .. }
@@ -830,9 +833,7 @@ fn ir_only_128bit_simd_scratch(
                     | Effect::Aarch64VectorFloat { .. }
                     | Effect::X86Float { .. } => return false,
                     Effect::Write {
-                        destination,
-                        value,
-                        ..
+                        destination, value, ..
                     } => {
                         match destination {
                             crate::ir::Location::Register { slice }
@@ -1101,8 +1102,7 @@ pub(crate) fn excuse(
         && calls.calls.iter().any(|call| {
             call.kind == super::calls::CalleeKind::Indirect
                 && call.inferred.as_deref() == Some("jni_table")
-        })
-    {
+        }) {
         super::calls::jni_indirect_calls(function, callees)
     } else {
         Default::default()
@@ -1139,7 +1139,9 @@ pub(crate) fn excuse(
                 .map(|insn| insn.effects.as_slice()),
             Some([Effect::RegisterReturn { .. } | Effect::Return { .. }])
         );
-    let own_raw = use_types.then(|| callees.raw_name(function.entry)).flatten();
+    let own_raw = use_types
+        .then(|| callees.raw_name(function.entry))
+        .flatten();
     let own_fallback_name = if own_raw.is_some() || !use_types {
         None
     } else {
@@ -1173,9 +1175,8 @@ pub(crate) fn excuse(
     } else {
         (false, false)
     };
-    let aarch64_x8_sret = use_types
-        && convention == FloatConvention::Aapcs64
-        && aarch64_x8_sret_buffer(function);
+    let aarch64_x8_sret =
+        use_types && convention == FloatConvention::Aapcs64 && aarch64_x8_sret_buffer(function);
     let own_non_float_return = use_types
         && (aarch64_hint_ret_stub
             || aarch64_x8_sret
@@ -1186,38 +1187,37 @@ pub(crate) fn excuse(
     let own_takes_zero_floats = use_types
         && (aarch64_hint_ret_stub
             || callees.is_void_elf_lifecycle(function.entry)
-            || own_jni
-                .as_ref()
-                .and_then(|sig| sig.float_param_count())
-                == Some(0)
+            || own_jni.as_ref().and_then(|sig| sig.float_param_count()) == Some(0)
             || own_sym_info.is_some_and(|(bound, _)| bound == Some(0))
             || (convention == FloatConvention::Aapcs64
                 && own_sym.is_some_and(super::itanium_sig::variadic_fixed_zero_floats)
                 && !aarch64_all_variadic_save_stores(ir).is_empty())
             || own_proto_zero_floats);
-    let aapcs64_int_return_sites: BTreeSet<u64> = if use_types && convention == FloatConvention::Aapcs64 {
-        function
-            .blocks
-            .iter()
-            .filter_map(|block| {
-                let Terminator::Return { values, .. } = &block.term else {
-                    return None;
-                };
-                if block.insn_count == 0 {
-                    return None;
-                }
-                let (loc, value) = super::emit::returned_at(function, values)?;
-                if !matches!(loc, RetLoc::Integer(_)) || !aapcs64_concrete_int_return(function, value)
-                {
-                    return None;
-                }
-                let last = block.first_insn + block.insn_count - 1;
-                Some(function.insns.get(last as usize)?.address)
-            })
-            .collect()
-    } else {
-        BTreeSet::new()
-    };
+    let aapcs64_int_return_sites: BTreeSet<u64> =
+        if use_types && convention == FloatConvention::Aapcs64 {
+            function
+                .blocks
+                .iter()
+                .filter_map(|block| {
+                    let Terminator::Return { values, .. } = &block.term else {
+                        return None;
+                    };
+                    if block.insn_count == 0 {
+                        return None;
+                    }
+                    let (loc, value) = super::emit::returned_at(function, values)?;
+                    if !matches!(loc, RetLoc::Integer(_))
+                        || !aapcs64_concrete_int_return(function, value)
+                    {
+                        return None;
+                    }
+                    let last = block.first_insn + block.insn_count - 1;
+                    Some(function.insns.get(last as usize)?.address)
+                })
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
     let call_returns_non_float = |call: &RecoveredCall| -> bool {
         non_float_result_prototype(function, call, callees)
             || jni_indirect.get(&call.instruction).is_some_and(|(_, sig)| {
@@ -1768,8 +1768,9 @@ fn result_calls_at_return(
             .iter()
             .rev()
         {
-            let insn_step = zero_step(instruction, convention)
-                .unwrap_or_else(|| step(instruction, ir.schema_version, &Sites::NONE, convention).0);
+            let insn_step = zero_step(instruction, convention).unwrap_or_else(|| {
+                step(instruction, ir.schema_version, &Sites::NONE, convention).0
+            });
             match insn_step {
                 Step::Call { .. } => {
                     calls.push(instruction.address);
@@ -2370,8 +2371,7 @@ fn is_movk_vr_offs_or(left: &crate::ir::Value, right: &crate::ir::Value, bits: u
             && c_bits == 64
             && c == 0x0000_ff80_0000_0000
             && has_mask(0xffff_0000_ffff_ffff))
-            || (c == 0xff80_0000
-                && (has_mask(0x0000_ffff) || has_mask(0xffff_ffff_0000_ffff)))
+            || (c == 0xff80_0000 && (has_mask(0x0000_ffff) || has_mask(0xffff_ffff_0000_ffff)))
     };
     check(left, right) || check(right, left)
 }
@@ -2381,12 +2381,10 @@ fn ir_value_has_vr_offs_marker(value: &crate::ir::Value) -> bool {
     match value {
         Value::Constant { value: c, bits } => {
             (*c as u32) == 0xffff_ff80
-                || (*bits == 64
-                    && ((*c >> 32) as u32) == 0xffff_ff80
-                    && {
-                        let lo = (*c & 0xffff_ffff) as i32;
-                        (-64..=0).contains(&lo) && lo % 8 == 0
-                    })
+                || (*bits == 64 && ((*c >> 32) as u32) == 0xffff_ff80 && {
+                    let lo = (*c & 0xffff_ffff) as i32;
+                    (-64..=0).contains(&lo) && lo % 8 == 0
+                })
         }
         Value::Read { .. } | Value::Address { .. } | Value::Aarch64Aes { .. } => false,
         Value::Extend { value, .. }
@@ -2394,7 +2392,12 @@ fn ir_value_has_vr_offs_marker(value: &crate::ir::Value) -> bool {
         | Value::CountLeadingZeros { value, .. }
         | Value::RepeatLane { value, .. }
         | Value::PackedShiftLeft { value, .. } => ir_value_has_vr_offs_marker(value),
-        Value::Binary { op, left, right, bits } => {
+        Value::Binary {
+            op,
+            left,
+            right,
+            bits,
+        } => {
             if *op == crate::ir::BinaryOp::Or && is_movk_vr_offs_or(left, right, *bits) {
                 true
             } else {
@@ -2445,8 +2448,7 @@ fn has_aarch64_vr_offs_marker(ir: &FunctionIr) -> bool {
                 let imm16 = (word >> 5) & 0xffff;
                 // `movk xD, #0xff80, lsl #32` / `movk wD, #0xff80, lsl #16` / `movn wD, #0x7f`
                 if (imm16 == 0xff80
-                    && ((word & 0xffe0_0000) == 0xf2c0_0000
-                        || (word & 0xffe0_0000) == 0x72a0_0000))
+                    && ((word & 0xffe0_0000) == 0xf2c0_0000 || (word & 0xffe0_0000) == 0x72a0_0000))
                     || ((word & 0xffe0_0000) == 0x1280_0000 && imm16 == 0x007f)
                 {
                     return true;
@@ -2672,12 +2674,22 @@ fn each_ir_address_in_value(value: &crate::ir::Value, found: AddressVisitor<'_>)
         Value::Read { location } => {
             if let crate::ir::Location::Memory { address, bits } = location.as_ref() {
                 let base = address.base.as_ref().map(|s| s.root.as_str());
-                found(base, address.index.is_some(), address.displacement, i64::from(*bits / 8));
+                found(
+                    base,
+                    address.index.is_some(),
+                    address.displacement,
+                    i64::from(*bits / 8),
+                );
             }
         }
         Value::ReadMemoryLanes { address, bits, .. } => {
             let base = address.base.as_ref().map(|s| s.root.as_str());
-            found(base, address.index.is_some(), address.displacement, i64::from(*bits / 8));
+            found(
+                base,
+                address.index.is_some(),
+                address.displacement,
+                i64::from(*bits / 8),
+            );
         }
         Value::Extend { value, .. }
         | Value::ByteSwap { value, .. }
@@ -2722,13 +2734,16 @@ fn each_ir_address_in_value(value: &crate::ir::Value, found: AddressVisitor<'_>)
 fn each_ir_address_in_effect(effect: &Effect, found: AddressVisitor<'_>) {
     match effect {
         Effect::Write {
-            destination,
-            value,
-            ..
+            destination, value, ..
         } => {
             if let crate::ir::Location::Memory { address, bits } = destination {
                 let base = address.base.as_ref().map(|s| s.root.as_str());
-                found(base, address.index.is_some(), address.displacement, i64::from(*bits / 8));
+                found(
+                    base,
+                    address.index.is_some(),
+                    address.displacement,
+                    i64::from(*bits / 8),
+                );
             }
             each_ir_address_in_value(value, found);
         }
@@ -2750,7 +2765,12 @@ fn each_ir_address_in_effect(effect: &Effect, found: AddressVisitor<'_>) {
         }
         Effect::DiscardLoad { address, bits } => {
             let base = address.base.as_ref().map(|s| s.root.as_str());
-            found(base, address.index.is_some(), address.displacement, i64::from(*bits / 8));
+            found(
+                base,
+                address.index.is_some(),
+                address.displacement,
+                i64::from(*bits / 8),
+            );
         }
         Effect::StoreMemoryLanes {
             address,
@@ -2760,7 +2780,12 @@ fn each_ir_address_in_effect(effect: &Effect, found: AddressVisitor<'_>) {
         } => {
             let base = address.base.as_ref().map(|s| s.root.as_str());
             let size = i64::from(*lane_bits / 8).saturating_mul(values.len() as i64);
-            found(base, address.index.is_some(), address.displacement, size.max(1));
+            found(
+                base,
+                address.index.is_some(),
+                address.displacement,
+                size.max(1),
+            );
             for v in values {
                 each_ir_address_in_value(v, found);
             }
@@ -2836,7 +2861,8 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
                     continue;
                 }
                 let vr_base = slots[0].expect("checked").0;
-                let contiguous = (0..8).all(|i| slots[i].expect("checked").0 == vr_base + 16 * i as i64);
+                let contiguous =
+                    (0..8).all(|i| slots[i].expect("checked").0 == vr_base + 16 * i as i64);
                 if !contiguous {
                     continue;
                 }
@@ -2865,11 +2891,12 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
                         }
                         // Reject partial suffix if an adjacent lower slot in the same base already exists contiguous to it.
                         let gr_base = gpr_slots[first].expect("checked").0;
-                        if (first..8)
-                            .all(|r| gpr_slots[r].expect("checked").0 == gr_base + 8 * (r - first) as i64)
-                        {
-                            let gpr_addrs: BTreeSet<u64> =
-                                (first..8).map(|r| gpr_slots[r].expect("checked").1).collect();
+                        if (first..8).all(|r| {
+                            gpr_slots[r].expect("checked").0 == gr_base + 8 * (r - first) as i64
+                        }) {
+                            let gpr_addrs: BTreeSet<u64> = (first..8)
+                                .map(|r| gpr_slots[r].expect("checked").1)
+                                .collect();
                             let high = gr_base + 8 * (8 - first) as i64;
                             if !range_has_fixed_clash(ir, &gpr_addrs, gpr_base, gr_base, high) {
                                 let mask = ((1u16 << 8) - 1) & !((1u16 << first) - 1);
@@ -2895,15 +2922,16 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
             run.clear();
         };
         for insn in &block.instructions {
-            let has_call_or_barrier = insn.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    Effect::Call { .. }
-                        | Effect::AbiCall { .. }
-                        | Effect::Opaque { .. }
-                        | Effect::BoundedOpaque { .. }
-                )
-            }) || effect_variables_writes_frame(&insn.effects, ir.schema_version);
+            let has_call_or_barrier =
+                insn.effects.iter().any(|e| {
+                    matches!(
+                        e,
+                        Effect::Call { .. }
+                            | Effect::AbiCall { .. }
+                            | Effect::Opaque { .. }
+                            | Effect::BoundedOpaque { .. }
+                    )
+                }) || effect_variables_writes_frame(&insn.effects, ir.schema_version);
             if has_call_or_barrier {
                 flush(&mut run, !saw_call);
                 aliases.retain(|k, _| k == "sp" || k == "x29");
@@ -2929,9 +2957,9 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
 fn effect_variables_writes_frame(effects: &[Effect], schema_version: u32) -> bool {
     effects.iter().any(|effect| {
         aarch64_effect_registers(effect, schema_version).is_some_and(|(_, writes)| {
-            writes.iter().any(|v| {
-                matches!(v, Variable::Register { root } if root == "sp" || root == "x29")
-            })
+            writes
+                .iter()
+                .any(|v| matches!(v, Variable::Register { root } if root == "sp" || root == "x29"))
         })
     })
 }
@@ -2981,7 +3009,8 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
                     }
                 }
                 _ => {
-                    let Some((_, writes)) = aarch64_effect_registers(effect, ir.schema_version) else {
+                    let Some((_, writes)) = aarch64_effect_registers(effect, ir.schema_version)
+                    else {
                         *cur_f = 0;
                         *cur_g = 0;
                         continue;
@@ -3327,13 +3356,14 @@ fn hidden_inner(
     let spill = (observed == Observed::EntryAndResults && convention == FloatConvention::SysVAmd64)
         .then(|| variadic_spill(ir))
         .flatten();
-    let aarch64_va_stores =
-        if use_types && observed == Observed::EntryAndResults && convention == FloatConvention::Aapcs64
-        {
-            aarch64_all_variadic_save_stores(ir)
-        } else {
-            BTreeSet::new()
-        };
+    let aarch64_va_stores = if use_types
+        && observed == Observed::EntryAndResults
+        && convention == FloatConvention::Aapcs64
+    {
+        aarch64_all_variadic_save_stores(ir)
+    } else {
+        BTreeSet::new()
+    };
     let mut steps: Vec<Vec<Step>> = Vec::with_capacity(ir.blocks.len());
     for block in &ir.blocks {
         let mut block_steps = Vec::with_capacity(block.instructions.len());
@@ -4032,7 +4062,9 @@ mod tests {
     /// floating-point register.
     fn tail_calling_function(use_float: bool) -> FunctionIr {
         use crate::analysis::{AnalysisStatus, BoundaryConfidence};
-        use crate::ir::{ControlTarget, InstructionIr, IrBlock, LiftStatus, Location, RegisterSlice, Value};
+        use crate::ir::{
+            ControlTarget, InstructionIr, IrBlock, LiftStatus, Location, RegisterSlice, Value,
+        };
         let register = |root: &str, bits: u8| Location::Register {
             slice: RegisterSlice {
                 root: root.into(),
@@ -4101,7 +4133,10 @@ mod tests {
                 IrBlock {
                     start: 0x1010,
                     successors: vec![],
-                    instructions: vec![instruction(0x1010, vec![Effect::Return { stack_pop_bytes: 0 }])],
+                    instructions: vec![instruction(
+                        0x1010,
+                        vec![Effect::Return { stack_pop_bytes: 0 }],
+                    )],
                 },
             ],
             exact_count: 0,

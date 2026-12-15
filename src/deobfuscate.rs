@@ -109,11 +109,7 @@ impl MbaExpr {
                     BinOp::Shr => ">>",
                 };
                 let body = format!("{} {sym} {}", l.format_c(false), r.format_c(false));
-                if top {
-                    body
-                } else {
-                    format!("({body})")
-                }
+                if top { body } else { format!("({body})") }
             }
         }
     }
@@ -413,13 +409,12 @@ pub fn parse_mba_expr(s: &str) -> Option<MbaExpr> {
     if toks.is_empty() {
         return None;
     }
-    let mut p = ExprParser { toks: &toks, pos: 0 };
+    let mut p = ExprParser {
+        toks: &toks,
+        pos: 0,
+    };
     let e = p.parse_bitor()?;
-    if p.pos == toks.len() {
-        Some(e)
-    } else {
-        None
-    }
+    if p.pos == toks.len() { Some(e) } else { None }
 }
 
 /// Canonicalize + simplify algebraic / Mixed Boolean-Arithmetic expressions using
@@ -583,12 +578,7 @@ fn try_synthesize_2var(expr: &MbaExpr, x: &str, y: &str) -> Option<MbaExpr> {
 /// (validated via `is_pure_linear_mba()`), its behavior on every bit plane `i` in `0..64`
 /// without cross-bit nonlinearity beyond standard carry propagation is checked on both
 /// truth-table points AND randomized multi-bit vectors across all 64 bits.
-fn verify_equivalence(
-    orig: &MbaExpr,
-    cand: &MbaExpr,
-    x: &str,
-    y: Option<&str>,
-) -> Option<MbaExpr> {
+fn verify_equivalence(orig: &MbaExpr, cand: &MbaExpr, x: &str, y: Option<&str>) -> Option<MbaExpr> {
     const VECTORS: [(u64, u64); 10] = [
         (0, 0),
         (1, 0),
@@ -664,14 +654,10 @@ fn simplify_structural(e: MbaExpr) -> MbaExpr {
 
 fn is_consecutive_pair(a: &MbaExpr, b: &MbaExpr) -> bool {
     match (a, b) {
-        (MbaExpr::Var(x), MbaExpr::Bin(BinOp::Add | BinOp::Sub, y, c))
-            if matches!((&**y, &**c), (MbaExpr::Var(yn), MbaExpr::Const(1)) if yn == x) =>
-        {
+        (MbaExpr::Var(x), MbaExpr::Bin(BinOp::Add | BinOp::Sub, y, c)) if matches!((&**y, &**c), (MbaExpr::Var(yn), MbaExpr::Const(1)) if yn == x) => {
             true
         }
-        (MbaExpr::Bin(BinOp::Add | BinOp::Sub, y, c), MbaExpr::Var(x))
-            if matches!((&**y, &**c), (MbaExpr::Var(yn), MbaExpr::Const(1)) if yn == x) =>
-        {
+        (MbaExpr::Bin(BinOp::Add | BinOp::Sub, y, c), MbaExpr::Var(x)) if matches!((&**y, &**c), (MbaExpr::Var(yn), MbaExpr::Const(1)) if yn == x) => {
             true
         }
         _ => false,
@@ -963,11 +949,8 @@ fn parse_case_block(state: i128, raw_lines: &[String], sv: &str) -> CffCaseBlock
     while i < raw_lines.len() {
         let t = raw_lines[i].trim();
         if t.starts_with("if (") && t.ends_with(") {") && i + 4 < raw_lines.len() {
-            let cond = strip_outer_parens(
-                t.trim_start_matches("if (")
-                    .trim_end_matches(") {"),
-            )
-            .to_owned();
+            let cond =
+                strip_outer_parens(t.trim_start_matches("if (").trim_end_matches(") {")).to_owned();
             // Pattern:
             // if (cond) {
             //   sv = Kt;
@@ -994,12 +977,17 @@ fn parse_case_block(state: i128, raw_lines: &[String], sv: &str) -> CffCaseBlock
         if let Some(rest) = t.strip_prefix("if (") {
             if let Some((cond, after)) = rest.split_once(") ") {
                 if let Some((true_part, false_part)) = after.split_once(" else ") {
-                    let tp = true_part.trim().trim_matches(|c| c == '{' || c == '}').trim();
-                    let fp = false_part.trim().trim_matches(|c| c == '{' || c == '}').trim();
-                    if let (Some(kt), Some(kf)) = (
-                        extract_state_assign(tp, sv),
-                        extract_state_assign(fp, sv),
-                    ) {
+                    let tp = true_part
+                        .trim()
+                        .trim_matches(|c| c == '{' || c == '}')
+                        .trim();
+                    let fp = false_part
+                        .trim()
+                        .trim_matches(|c| c == '{' || c == '}')
+                        .trim();
+                    if let (Some(kt), Some(kf)) =
+                        (extract_state_assign(tp, sv), extract_state_assign(fp, sv))
+                    {
                         next = Some(NextState::Cond {
                             cond: strip_outer_parens(cond.trim()).to_owned(),
                             true_state: kt,
@@ -1010,7 +998,10 @@ fn parse_case_block(state: i128, raw_lines: &[String], sv: &str) -> CffCaseBlock
                 } else {
                     let tp = after.trim().trim_matches(|c| c == '{' || c == '}').trim();
                     if let Some(kt) = extract_state_assign(tp, sv) {
-                        if let Some(kf) = raw_lines.get(i + 1).and_then(|l| extract_state_assign(l, sv)) {
+                        if let Some(kf) = raw_lines
+                            .get(i + 1)
+                            .and_then(|l| extract_state_assign(l, sv))
+                        {
                             next = Some(NextState::Cond {
                                 cond: strip_outer_parens(cond.trim()).to_owned(),
                                 true_state: kt,
@@ -1053,7 +1044,11 @@ fn parse_case_block(state: i128, raw_lines: &[String], sv: &str) -> CffCaseBlock
         i += 1;
     }
 
-    CffCaseBlock { _state: state, body, next }
+    CffCaseBlock {
+        _state: state,
+        body,
+        next,
+    }
 }
 
 fn strip_c_cast_prefix(s: &str) -> &str {
@@ -1094,7 +1089,9 @@ fn reconstruct_cff_path(
 ) {
     let pad = "  ".repeat(indent);
     if !active.insert(state) {
-        out.push(format!("{pad}continue; /* back-edge to state 0x{state:x} */"));
+        out.push(format!(
+            "{pad}continue; /* back-edge to state 0x{state:x} */"
+        ));
         return;
     }
 
@@ -1394,21 +1391,21 @@ pub fn recover_dex_vmp_bindings(image: &Image, binary_path: &Path) -> Vec<DexVmp
             if fn_ptr == 0 {
                 continue;
             }
-            let java_method = read_mapped_cstr(image, name_ptr, 128)
-                .unwrap_or_else(|| format!("vmp_method_{i}"));
-            let signature =
-                read_mapped_cstr(image, sig_ptr, 128).unwrap_or_else(|| "()V".into());
-            let opcode_handlers = crate::instruction_window::decode_window(image, fn_ptr, 64, false)
-                .map(|w| {
-                    w.instructions
-                        .iter()
-                        .filter(|ins| {
-                            let d = ins.instruction.to_ascii_lowercase();
-                            d.starts_with("br ") || d.starts_with("jmp ") || d.starts_with("b.")
-                        })
-                        .count()
-                })
-                .unwrap_or(0);
+            let java_method =
+                read_mapped_cstr(image, name_ptr, 128).unwrap_or_else(|| format!("vmp_method_{i}"));
+            let signature = read_mapped_cstr(image, sig_ptr, 128).unwrap_or_else(|| "()V".into());
+            let opcode_handlers =
+                crate::instruction_window::decode_window(image, fn_ptr, 64, false)
+                    .map(|w| {
+                        w.instructions
+                            .iter()
+                            .filter(|ins| {
+                                let d = ins.instruction.to_ascii_lowercase();
+                                d.starts_with("br ") || d.starts_with("jmp ") || d.starts_with("b.")
+                            })
+                            .count()
+                    })
+                    .unwrap_or(0);
             out.push(DexVmpBinding {
                 java_method,
                 signature,
@@ -1519,13 +1516,20 @@ pub fn deobfuscate_function(
                         if clean_c.contains(&dat_pattern) {
                             clean_c = clean_c.replace(
                                 &dat_pattern,
-                                &format!("\"{}\" /* {dat_pattern} */", item.value.replace('"', "\\\"")),
+                                &format!(
+                                    "\"{}\" /* {dat_pattern} */",
+                                    item.value.replace('"', "\\\"")
+                                ),
                             );
                         }
                         if clean_c.contains(&item.address) {
                             clean_c = clean_c.replace(
                                 &item.address,
-                                &format!("{} /* \"{}\" */", item.address, item.value.replace('"', "\\\"")),
+                                &format!(
+                                    "{} /* \"{}\" */",
+                                    item.address,
+                                    item.value.replace('"', "\\\"")
+                                ),
                             );
                         }
                         edits.push(annotations::Edit::set(
@@ -1550,7 +1554,10 @@ pub fn deobfuscate_function(
         }
     }
 
-    ensure!(!clean_c.is_empty(), "decompilation produced no output lines");
+    ensure!(
+        !clean_c.is_empty(),
+        "decompilation produced no output lines"
+    );
     Ok(DeobfuscationReport {
         status: "complete",
         function: func_name,

@@ -138,7 +138,12 @@ fn find_pak_footer(file: &mut File, file_len: u64) -> Result<PakFooterInfo> {
         } else {
             false
         };
-        let mut compression_methods = vec!["None".to_owned(), "Zlib".to_owned(), "Gzip".to_owned(), "Oodle".to_owned()];
+        let mut compression_methods = vec![
+            "None".to_owned(),
+            "Zlib".to_owned(),
+            "Gzip".to_owned(),
+            "Oodle".to_owned(),
+        ];
         if version >= 8 && pos + 44 < tail.len() {
             let mut methods = Vec::new();
             let mut mpos = pos + 44;
@@ -239,7 +244,10 @@ impl<'a> BufCur<'a> {
 }
 
 fn decrypt_aes256_ecb(data: &mut [u8], key: &[u8; 32]) -> Result<()> {
-    ensure!(data.len() % 16 == 0, "AES-encrypted block not 16-byte aligned");
+    ensure!(
+        data.len() % 16 == 0,
+        "AES-encrypted block not 16-byte aligned"
+    );
     let cipher = Aes256::new(key.into());
     for chunk in data.chunks_exact_mut(16) {
         let block = aes::cipher::generic_array::GenericArray::from_mut_slice(chunk);
@@ -309,7 +317,10 @@ fn parse_pak_index(
         let flags = if footer.version >= 3 { cur.u8()? } else { 0 };
         let _comp_block_size = if footer.version >= 3 { cur.u32()? } else { 0 };
 
-        let inline_hdr_len = 8 + 8 + 8 + 4
+        let inline_hdr_len = 8
+            + 8
+            + 8
+            + 4
             + if footer.version == 1 { 8 } else { 0 }
             + 20
             + if footer.version >= 3 && comp_method != 0 {
@@ -454,10 +465,12 @@ pub fn extract_pak_entry(
             .with_context(|| format!("pak entry '{selector}' not found"))?
     };
 
-    ensure!(!chosen.info.encrypted || aes_key.is_some(), "pak entry is encrypted");
     ensure!(
-        chosen.info.uncompressed_size >= 0
-            && (chosen.info.uncompressed_size as u64) <= max_bytes,
+        !chosen.info.encrypted || aes_key.is_some(),
+        "pak entry is encrypted"
+    );
+    ensure!(
+        chosen.info.uncompressed_size >= 0 && (chosen.info.uncompressed_size as u64) <= max_bytes,
         "pak entry exceeds materialization limit"
     );
 
@@ -495,7 +508,10 @@ pub fn extract_pak_entry(
         let mut plain = Vec::new();
         (&mut dec).take(max_bytes + 1).read_to_end(&mut plain)?;
         written += plain.len() as u64;
-        ensure!(written <= max_bytes, "decompressed pak entry exceeds max_bytes");
+        ensure!(
+            written <= max_bytes,
+            "decompressed pak entry exceeds max_bytes"
+        );
         out.write_all(&plain)?;
     }
     Ok(chosen.info)
@@ -551,15 +567,24 @@ fn parse_uasset(bytes: &[u8]) -> Result<ParsedUAsset> {
     ensure!(bytes.len() >= 48, ".uasset header truncated");
     let mut cur = BufCur::new(bytes);
     let tag = cur.u32()?;
-    ensure!(tag == UASSET_MAGIC, "invalid .uasset PackageFileSummary magic");
+    ensure!(
+        tag == UASSET_MAGIC,
+        "invalid .uasset PackageFileSummary magic"
+    );
     let legacy_ver = cur.i32()?;
-    ensure!(legacy_ver < 0 && legacy_ver >= -12, "unsupported legacy .uasset version {legacy_ver}");
+    ensure!(
+        legacy_ver < 0 && legacy_ver >= -12,
+        "unsupported legacy .uasset version {legacy_ver}"
+    );
     let _legacy_ue3 = cur.i32()?;
     let ue4_version = cur.i32()?;
     let _licensee = cur.i32()?;
     let ue5_version = if legacy_ver <= -8 { cur.i32()? } else { 0 };
     let custom_ver_cnt = cur.i32()?;
-    ensure!(custom_ver_cnt >= 0 && custom_ver_cnt <= 4096, "invalid custom version count");
+    ensure!(
+        custom_ver_cnt >= 0 && custom_ver_cnt <= 4096,
+        "invalid custom version count"
+    );
     for _ in 0..custom_ver_cnt {
         let _guid = cur.bytes_slice(16)?;
         let _ver = cur.i32()?;
@@ -580,7 +605,10 @@ fn parse_uasset(bytes: &[u8]) -> Result<ParsedUAsset> {
     let import_count = cur.i32()? as usize;
     let import_offset = cur.i32()? as usize;
 
-    ensure!(name_count <= 262_144 && name_offset <= bytes.len(), "invalid .uasset NameMap");
+    ensure!(
+        name_count <= 262_144 && name_offset <= bytes.len(),
+        "invalid .uasset NameMap"
+    );
     let mut names = Vec::with_capacity(name_count);
     let mut ncur = BufCur {
         bytes,
@@ -636,7 +664,8 @@ fn parse_uasset(bytes: &[u8]) -> Result<ParsedUAsset> {
             if off + 28 > bytes.len() {
                 break;
             }
-            let obj_name_idx = i32::from_le_bytes(bytes[off + 12..off + 16].try_into().unwrap()) as usize;
+            let obj_name_idx =
+                i32::from_le_bytes(bytes[off + 12..off + 16].try_into().unwrap()) as usize;
             let name = names
                 .get(obj_name_idx)
                 .cloned()
@@ -701,13 +730,21 @@ pub fn decompile_kismet_bytecode(
             0x06 => {
                 // EX_Jump(CodeSkipSizeType Offset)
                 let target = ctx.u32()? as usize;
-                stmts.push((start, format!("goto L_{target};"), Some(KismetBranch::Goto(target))));
+                stmts.push((
+                    start,
+                    format!("goto L_{target};"),
+                    Some(KismetBranch::Goto(target)),
+                ));
             }
             0x07 => {
                 // EX_JumpIfNot(CodeSkipSizeType Offset, BooleanExpr)
                 let target = ctx.u32()? as usize;
                 let cond = ctx.read_expr()?;
-                stmts.push((start, String::new(), Some(KismetBranch::JumpIfNot { target, cond })));
+                stmts.push((
+                    start,
+                    String::new(),
+                    Some(KismetBranch::JumpIfNot { target, cond }),
+                ));
             }
             0x04 => {
                 // EX_Return(ReturnExpression)
@@ -998,7 +1035,10 @@ fn format_kismet_call(fn_name: &str, args: &[String]) -> String {
     format!("{fn_name}({})", args.join(", "))
 }
 
-pub fn decompile_uasset_export(bytes: &[u8], export_index: Option<usize>) -> Result<KismetDecompilation> {
+pub fn decompile_uasset_export(
+    bytes: &[u8],
+    export_index: Option<usize>,
+) -> Result<KismetDecompilation> {
     let parsed = parse_uasset(bytes)?;
     let idx = export_index.unwrap_or(0);
     let exp = parsed
@@ -1114,9 +1154,12 @@ pub(crate) fn build_sample_uasset_and_pak() -> (Vec<u8>, Vec<u8>) {
     uasset[name_offset..name_offset + name_map.len()].copy_from_slice(&name_map);
     // Synthetic 40B export record
     uasset[export_offset + 12..export_offset + 16].copy_from_slice(&0i32.to_le_bytes()); // name idx 0 = CalculateDamage
-    uasset[export_offset + 16..export_offset + 24].copy_from_slice(&(bc.len() as i64).to_le_bytes());
-    uasset[export_offset + 24..export_offset + 32].copy_from_slice(&(bc_offset as i64).to_le_bytes());
-    uasset[export_offset + 36..export_offset + 40].copy_from_slice(&(bc.len() as u32).to_le_bytes());
+    uasset[export_offset + 16..export_offset + 24]
+        .copy_from_slice(&(bc.len() as i64).to_le_bytes());
+    uasset[export_offset + 24..export_offset + 32]
+        .copy_from_slice(&(bc_offset as i64).to_le_bytes());
+    uasset[export_offset + 36..export_offset + 40]
+        .copy_from_slice(&(bc.len() as u32).to_le_bytes());
     uasset[bc_offset..].copy_from_slice(&bc);
 
     // Build matching `.pak` v3 wrapping the uasset

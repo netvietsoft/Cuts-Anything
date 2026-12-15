@@ -1,10 +1,10 @@
 //! Arguments of the `diff_binaries` tool (see `cuts::bindiff`).
 
 use anyhow::{Result, ensure};
+use cuts::{bindiff, onecall};
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use cuts::{bindiff, onecall};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

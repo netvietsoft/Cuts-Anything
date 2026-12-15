@@ -100,34 +100,35 @@ impl LineageGraph {
     }
 
     fn seed_standard_sdks(&mut self) {
-        let mut reg = |fqn: &str, sup: Option<&str>, lang: &str, methods: &[(&str, usize, &[&str])]| {
-            let simple = fqn.rsplit('.').next().unwrap_or(fqn).to_owned();
-            self.classes.insert(
-                fqn.to_owned(),
-                ClassNode {
-                    fqn: fqn.to_owned(),
-                    simple_name: simple,
-                    language: lang.to_owned(),
-                    super_fqn: sup.map(str::to_owned),
-                    interfaces: Vec::new(),
-                    direct_subclasses: Vec::new(),
-                    vtable_va: None,
-                    estimated_size: None,
-                    methods: methods
-                        .iter()
-                        .map(|(n, ar, p)| MethodSigNode {
-                            name: (*n).to_owned(),
-                            arity: *ar,
-                            vtable_slot: None,
-                            is_abstract: false,
-                            is_static: false,
-                            param_names: p.iter().map(|s| (*s).to_owned()).collect(),
-                        })
-                        .collect(),
-                    oss_deps: Vec::new(),
-                },
-            );
-        };
+        let mut reg =
+            |fqn: &str, sup: Option<&str>, lang: &str, methods: &[(&str, usize, &[&str])]| {
+                let simple = fqn.rsplit('.').next().unwrap_or(fqn).to_owned();
+                self.classes.insert(
+                    fqn.to_owned(),
+                    ClassNode {
+                        fqn: fqn.to_owned(),
+                        simple_name: simple,
+                        language: lang.to_owned(),
+                        super_fqn: sup.map(str::to_owned),
+                        interfaces: Vec::new(),
+                        direct_subclasses: Vec::new(),
+                        vtable_va: None,
+                        estimated_size: None,
+                        methods: methods
+                            .iter()
+                            .map(|(n, ar, p)| MethodSigNode {
+                                name: (*n).to_owned(),
+                                arity: *ar,
+                                vtable_slot: None,
+                                is_abstract: false,
+                                is_static: false,
+                                param_names: p.iter().map(|s| (*s).to_owned()).collect(),
+                            })
+                            .collect(),
+                        oss_deps: Vec::new(),
+                    },
+                );
+            };
 
         reg(
             "java.lang.Object",
@@ -150,7 +151,11 @@ impl LineageGraph {
                 ("onPause", 0, &[]),
                 ("onStop", 0, &[]),
                 ("onDestroy", 0, &[]),
-                ("onActivityResult", 3, &["requestCode", "resultCode", "data"]),
+                (
+                    "onActivityResult",
+                    3,
+                    &["requestCode", "resultCode", "data"],
+                ),
             ],
         );
         reg(
@@ -176,8 +181,18 @@ impl LineageGraph {
             "java",
             &[("onClick", 1, &["view"])],
         );
-        reg("java.lang.Runnable", Some("java.lang.Object"), "java", &[("run", 0, &[])]);
-        reg("java.util.concurrent.Callable", Some("java.lang.Object"), "java", &[("call", 0, &[])]);
+        reg(
+            "java.lang.Runnable",
+            Some("java.lang.Object"),
+            "java",
+            &[("run", 0, &[])],
+        );
+        reg(
+            "java.util.concurrent.Callable",
+            Some("java.lang.Object"),
+            "java",
+            &[("call", 0, &[])],
+        );
         reg(
             "okhttp3.Interceptor",
             Some("java.lang.Object"),
@@ -234,11 +249,9 @@ impl LineageGraph {
                     }
                 }
                 for m in &node.methods {
-                    if !existing
-                        .methods
-                        .iter()
-                        .any(|em| em.name == m.name && em.arity == m.arity && em.vtable_slot == m.vtable_slot)
-                    {
+                    if !existing.methods.iter().any(|em| {
+                        em.name == m.name && em.arity == m.arity && em.vtable_slot == m.vtable_slot
+                    }) {
                         existing.methods.push(m.clone());
                     }
                 }
@@ -274,7 +287,10 @@ impl LineageGraph {
                 children.entry(sup.clone()).or_default().insert(fqn.clone());
             }
             for iface in &cls.interfaces {
-                children.entry(iface.clone()).or_default().insert(fqn.clone());
+                children
+                    .entry(iface.clone())
+                    .or_default()
+                    .insert(fqn.clone());
             }
         }
         for (fqn, cls) in &mut self.classes {
@@ -339,7 +355,10 @@ impl LineageGraph {
                 for m in &base_cls.methods {
                     let name_hit = m.name == method_name && m.arity == arity && !m.is_static;
                     let slot_hit = vtable_slot.is_some() && m.vtable_slot == vtable_slot;
-                    if (name_hit || slot_hit) && base_name != "java.lang.Object" && base_name != "System.Object" {
+                    if (name_hit || slot_hit)
+                        && base_name != "java.lang.Object"
+                        && base_name != "System.Object"
+                    {
                         return Some(OverrideProvenance {
                             base_fqn: base_name,
                             base_method: m.name.clone(),
@@ -360,10 +379,7 @@ impl LineageGraph {
     }
 
     pub fn callers_of(&self, callee_key: &str) -> Vec<String> {
-        self.caller_map
-            .get(callee_key)
-            .cloned()
-            .unwrap_or_default()
+        self.caller_map.get(callee_key).cloned().unwrap_or_default()
     }
 }
 
@@ -385,65 +401,301 @@ pub fn sanitize_ident_for_style(raw: &str, style: DocStyle) -> String {
     let is_kw = match style {
         DocStyle::KDoc => matches!(
             clean.as_str(),
-            "as" | "break" | "class" | "continue" | "do" | "else" | "false" | "for" | "fun"
-                | "if" | "in" | "interface" | "is" | "null" | "object" | "package" | "return"
-                | "super" | "this" | "throw" | "true" | "try" | "typealias" | "typeof" | "val"
-                | "var" | "when" | "while"
+            "as" | "break"
+                | "class"
+                | "continue"
+                | "do"
+                | "else"
+                | "false"
+                | "for"
+                | "fun"
+                | "if"
+                | "in"
+                | "interface"
+                | "is"
+                | "null"
+                | "object"
+                | "package"
+                | "return"
+                | "super"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typealias"
+                | "typeof"
+                | "val"
+                | "var"
+                | "when"
+                | "while"
         ),
         DocStyle::Doxygen => matches!(
             clean.as_str(),
-            "alignas" | "alignof" | "auto" | "bool" | "break" | "case" | "catch" | "char"
-                | "class" | "const" | "continue" | "default" | "delete" | "do" | "double"
-                | "else" | "enum" | "explicit" | "export" | "extern" | "false" | "float"
-                | "for" | "friend" | "goto" | "if" | "inline" | "int" | "long" | "mutable"
-                | "namespace" | "new" | "noexcept" | "nullptr" | "operator" | "private"
-                | "protected" | "public" | "register" | "return" | "short" | "signed"
-                | "sizeof" | "static" | "struct" | "switch" | "template" | "this" | "throw"
-                | "true" | "try" | "typedef" | "typeid" | "typename" | "union" | "unsigned"
-                | "using" | "virtual" | "void" | "volatile" | "while"
+            "alignas"
+                | "alignof"
+                | "auto"
+                | "bool"
+                | "break"
+                | "case"
+                | "catch"
+                | "char"
+                | "class"
+                | "const"
+                | "continue"
+                | "default"
+                | "delete"
+                | "do"
+                | "double"
+                | "else"
+                | "enum"
+                | "explicit"
+                | "export"
+                | "extern"
+                | "false"
+                | "float"
+                | "for"
+                | "friend"
+                | "goto"
+                | "if"
+                | "inline"
+                | "int"
+                | "long"
+                | "mutable"
+                | "namespace"
+                | "new"
+                | "noexcept"
+                | "nullptr"
+                | "operator"
+                | "private"
+                | "protected"
+                | "public"
+                | "register"
+                | "return"
+                | "short"
+                | "signed"
+                | "sizeof"
+                | "static"
+                | "struct"
+                | "switch"
+                | "template"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typedef"
+                | "typeid"
+                | "typename"
+                | "union"
+                | "unsigned"
+                | "using"
+                | "virtual"
+                | "void"
+                | "volatile"
+                | "while"
         ),
         DocStyle::CSharpXml => matches!(
             clean.as_str(),
-            "abstract" | "as" | "base" | "bool" | "break" | "byte" | "case" | "catch" | "char"
-                | "checked" | "class" | "const" | "continue" | "decimal" | "default"
-                | "delegate" | "do" | "double" | "else" | "enum" | "event" | "explicit"
-                | "extern" | "false" | "finally" | "fixed" | "float" | "for" | "foreach"
-                | "goto" | "if" | "implicit" | "in" | "int" | "interface" | "internal" | "is"
-                | "lock" | "long" | "namespace" | "new" | "null" | "object" | "operator" | "out"
-                | "override" | "params" | "private" | "protected" | "public" | "readonly"
-                | "ref" | "return" | "sbyte" | "sealed" | "short" | "sizeof" | "stackalloc"
-                | "static" | "string" | "struct" | "switch" | "this" | "throw" | "true" | "try"
-                | "typeof" | "uint" | "ulong" | "unchecked" | "unsafe" | "ushort" | "using"
-                | "virtual" | "void" | "volatile" | "while"
+            "abstract"
+                | "as"
+                | "base"
+                | "bool"
+                | "break"
+                | "byte"
+                | "case"
+                | "catch"
+                | "char"
+                | "checked"
+                | "class"
+                | "const"
+                | "continue"
+                | "decimal"
+                | "default"
+                | "delegate"
+                | "do"
+                | "double"
+                | "else"
+                | "enum"
+                | "event"
+                | "explicit"
+                | "extern"
+                | "false"
+                | "finally"
+                | "fixed"
+                | "float"
+                | "for"
+                | "foreach"
+                | "goto"
+                | "if"
+                | "implicit"
+                | "in"
+                | "int"
+                | "interface"
+                | "internal"
+                | "is"
+                | "lock"
+                | "long"
+                | "namespace"
+                | "new"
+                | "null"
+                | "object"
+                | "operator"
+                | "out"
+                | "override"
+                | "params"
+                | "private"
+                | "protected"
+                | "public"
+                | "readonly"
+                | "ref"
+                | "return"
+                | "sbyte"
+                | "sealed"
+                | "short"
+                | "sizeof"
+                | "stackalloc"
+                | "static"
+                | "string"
+                | "struct"
+                | "switch"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typeof"
+                | "uint"
+                | "ulong"
+                | "unchecked"
+                | "unsafe"
+                | "ushort"
+                | "using"
+                | "virtual"
+                | "void"
+                | "volatile"
+                | "while"
         ),
         DocStyle::DartDoc => matches!(
             clean.as_str(),
-            "abstract" | "as" | "assert" | "async" | "await" | "break" | "case" | "catch"
-                | "class" | "const" | "continue" | "default" | "deferred" | "do" | "dynamic"
-                | "else" | "enum" | "export" | "extends" | "extension" | "external" | "factory"
-                | "false" | "final" | "finally" | "for" | "get" | "if" | "implements"
-                | "import" | "in" | "interface" | "is" | "late" | "library" | "mixin" | "new"
-                | "null" | "operator" | "part" | "required" | "rethrow" | "return" | "sealed"
-                | "set" | "show" | "static" | "super" | "switch" | "this" | "throw" | "true"
-                | "try" | "typedef" | "var" | "void" | "when" | "while" | "with" | "yield"
+            "abstract"
+                | "as"
+                | "assert"
+                | "async"
+                | "await"
+                | "break"
+                | "case"
+                | "catch"
+                | "class"
+                | "const"
+                | "continue"
+                | "default"
+                | "deferred"
+                | "do"
+                | "dynamic"
+                | "else"
+                | "enum"
+                | "export"
+                | "extends"
+                | "extension"
+                | "external"
+                | "factory"
+                | "false"
+                | "final"
+                | "finally"
+                | "for"
+                | "get"
+                | "if"
+                | "implements"
+                | "import"
+                | "in"
+                | "interface"
+                | "is"
+                | "late"
+                | "library"
+                | "mixin"
+                | "new"
+                | "null"
+                | "operator"
+                | "part"
+                | "required"
+                | "rethrow"
+                | "return"
+                | "sealed"
+                | "set"
+                | "show"
+                | "static"
+                | "super"
+                | "switch"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typedef"
+                | "var"
+                | "void"
+                | "when"
+                | "while"
+                | "with"
+                | "yield"
         ),
         DocStyle::Javadoc => matches!(
             clean.as_str(),
-            "abstract" | "assert" | "boolean" | "break" | "byte" | "case" | "catch" | "char"
-                | "class" | "const" | "continue" | "default" | "do" | "double" | "else" | "enum"
-                | "extends" | "false" | "final" | "finally" | "float" | "for" | "goto" | "if"
-                | "implements" | "import" | "instanceof" | "int" | "interface" | "long"
-                | "native" | "new" | "null" | "package" | "private" | "protected" | "public"
-                | "return" | "short" | "static" | "strictfp" | "super" | "switch"
-                | "synchronized" | "this" | "throw" | "throws" | "transient" | "true" | "try"
-                | "void" | "volatile" | "while" | "record" | "var"
+            "abstract"
+                | "assert"
+                | "boolean"
+                | "break"
+                | "byte"
+                | "case"
+                | "catch"
+                | "char"
+                | "class"
+                | "const"
+                | "continue"
+                | "default"
+                | "do"
+                | "double"
+                | "else"
+                | "enum"
+                | "extends"
+                | "false"
+                | "final"
+                | "finally"
+                | "float"
+                | "for"
+                | "goto"
+                | "if"
+                | "implements"
+                | "import"
+                | "instanceof"
+                | "int"
+                | "interface"
+                | "long"
+                | "native"
+                | "new"
+                | "null"
+                | "package"
+                | "private"
+                | "protected"
+                | "public"
+                | "return"
+                | "short"
+                | "static"
+                | "strictfp"
+                | "super"
+                | "switch"
+                | "synchronized"
+                | "this"
+                | "throw"
+                | "throws"
+                | "transient"
+                | "true"
+                | "try"
+                | "void"
+                | "volatile"
+                | "while"
+                | "record"
+                | "var"
         ),
     };
-    if is_kw {
-        format!("{clean}_var")
-    } else {
-        clean
-    }
+    if is_kw { format!("{clean}_var") } else { clean }
 }
 
 fn lower_camel(s: &str) -> String {
@@ -458,8 +710,14 @@ fn lower_camel(s: &str) -> String {
 }
 
 fn extract_noun_from_call(call_name: &str) -> Option<String> {
-    let bare = call_name.rsplit(['.', ':']).next().unwrap_or(call_name).trim();
-    for prefix in ["get", "opt", "find", "obtain", "create", "build", "load", "read", "parse"] {
+    let bare = call_name
+        .rsplit(['.', ':'])
+        .next()
+        .unwrap_or(call_name)
+        .trim();
+    for prefix in [
+        "get", "opt", "find", "obtain", "create", "build", "load", "read", "parse",
+    ] {
         if let Some(rest) = bare.strip_prefix(prefix)
             && let Some(c) = rest.chars().next()
             && c.is_ascii_uppercase()
@@ -752,11 +1010,7 @@ pub fn render_class_doc(
     format_doc_block(style, 0, &lines)
 }
 
-pub fn render_method_doc(
-    style: DocStyle,
-    indent: usize,
-    ctx: &MethodDocContext<'_>,
-) -> String {
+pub fn render_method_doc(style: DocStyle, indent: usize, ctx: &MethodDocContext<'_>) -> String {
     let mut lines = Vec::new();
     if let Some(sum) = ctx.summary
         && !sum.is_empty()
@@ -778,7 +1032,12 @@ pub fn render_method_doc(
         lines.push(format!("@called_by {}", shown.join(", ")));
     }
     if !ctx.resource_refs.is_empty() {
-        let shown: Vec<&str> = ctx.resource_refs.iter().take(6).map(String::as_str).collect();
+        let shown: Vec<&str> = ctx
+            .resource_refs
+            .iter()
+            .take(6)
+            .map(String::as_str)
+            .collect();
         lines.push(format!("@resources {}", shown.join(", ")));
     }
     if let (Some(lib), Some(va), Some(sym)) = (ctx.jni_library, ctx.jni_va, ctx.jni_symbol) {
@@ -791,10 +1050,16 @@ pub fn render_method_doc(
         ));
     }
     if !ctx.native_crypto.is_empty() {
-        lines.push(format!("@cuts_native_crypto [{}]", ctx.native_crypto.join(", ")));
+        lines.push(format!(
+            "@cuts_native_crypto [{}]",
+            ctx.native_crypto.join(", ")
+        ));
     }
     if !ctx.managed_crypto.is_empty() {
-        lines.push(format!("@cuts_java_crypto [{}]", ctx.managed_crypto.join(", ")));
+        lines.push(format!(
+            "@cuts_java_crypto [{}]",
+            ctx.managed_crypto.join(", ")
+        ));
     }
     if !ctx.channel_links.is_empty() {
         lines.push(format!("@flutter_channel {}", ctx.channel_links.join(", ")));
@@ -875,23 +1140,47 @@ mod tests {
             methods: Vec::new(),
             oss_deps: Vec::new(),
         });
-        g.record_call("demo.LoginActivity.onCreate", "demo.BaseActivity.signPayload");
+        g.record_call(
+            "demo.LoginActivity.onCreate",
+            "demo.BaseActivity.signPayload",
+        );
         g.finalize();
 
         let chain = g.ancestor_chain("demo.LoginActivity");
         assert!(chain.join(" -> ").contains("Activity -> androidx.appcompat.app.AppCompatActivity -> demo.BaseActivity -> demo.LoginActivity"));
-        assert_eq!(g.classes["demo.BaseActivity"].direct_subclasses, vec!["demo.LoginActivity"]);
-        let ov = g.resolve_override("demo.LoginActivity", "onCreate", 1, None).unwrap();
+        assert_eq!(
+            g.classes["demo.BaseActivity"].direct_subclasses,
+            vec!["demo.LoginActivity"]
+        );
+        let ov = g
+            .resolve_override("demo.LoginActivity", "onCreate", 1, None)
+            .unwrap();
         assert_eq!(ov.base_fqn, "android.app.Activity");
         assert_eq!(ov.canonical_param_names, vec!["savedInstanceState"]);
 
         let mut used = BTreeSet::new();
         assert_eq!(
-            suggest_identifier("android/content/Context", None, None, VarRole::Param, 1, DocStyle::Javadoc, &mut used),
+            suggest_identifier(
+                "android/content/Context",
+                None,
+                None,
+                VarRole::Param,
+                1,
+                DocStyle::Javadoc,
+                &mut used
+            ),
             "context"
         );
         assert_eq!(
-            suggest_identifier("java/lang/String", Some("user.getAccessToken"), None, VarRole::Local, 2, DocStyle::KDoc, &mut used),
+            suggest_identifier(
+                "java/lang/String",
+                Some("user.getAccessToken"),
+                None,
+                VarRole::Local,
+                2,
+                DocStyle::KDoc,
+                &mut used
+            ),
             "accessToken"
         );
     }

@@ -2,10 +2,10 @@
 //! logic is in `cuts::libsig`.
 
 use anyhow::{Result, bail};
+use cuts::libsig::{ApplyOptions, DEFAULT_LIMIT, Listing, cli::parse_address};
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use cuts::libsig::{ApplyOptions, DEFAULT_LIMIT, Listing, cli::parse_address};
 
 use super::BinaryRef;
 

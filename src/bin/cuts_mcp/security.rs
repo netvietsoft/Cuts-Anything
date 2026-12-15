@@ -19,11 +19,11 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use sha2::{Digest, Sha256};
-use tokio::sync::Semaphore;
 #[cfg(windows)]
 use cuts::windows_path_trust::windows_profile;
 use cuts::{debugger::Endpoint, store};
+use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
 
 /// The sentence every text an agent reads from this server carries once:
 /// in the server instructions, and as `untrusted_text` in the replies of

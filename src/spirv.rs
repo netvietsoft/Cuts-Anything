@@ -45,7 +45,9 @@ pub struct SpirvDecompilation {
 
 pub fn has_magic(bytes: &[u8]) -> bool {
     bytes.len() >= 20
-        && (bytes[..4] == SPIRV_MAGIC_LE || bytes[..4] == SPIRV_MAGIC_BE || &bytes[..4] == DXBC_MAGIC)
+        && (bytes[..4] == SPIRV_MAGIC_LE
+            || bytes[..4] == SPIRV_MAGIC_BE
+            || &bytes[..4] == DXBC_MAGIC)
 }
 
 pub fn is_spirv(bytes: &[u8]) -> bool {
@@ -129,10 +131,16 @@ fn builtin_name(b: u32) -> &'static str {
 }
 
 fn parse_dxbc(bytes: &[u8]) -> Result<SpirvReport> {
-    ensure!(bytes.len() >= 32 && &bytes[..4] == DXBC_MAGIC, "invalid DXBC header");
+    ensure!(
+        bytes.len() >= 32 && &bytes[..4] == DXBC_MAGIC,
+        "invalid DXBC header"
+    );
     let total_size = u32::from_le_bytes(bytes[24..28].try_into().unwrap());
     let chunk_count = u32::from_le_bytes(bytes[28..32].try_into().unwrap()) as usize;
-    ensure!(chunk_count <= 256 && 32 + chunk_count * 4 <= bytes.len(), "truncated DXBC chunks");
+    ensure!(
+        chunk_count <= 256 && 32 + chunk_count * 4 <= bytes.len(),
+        "truncated DXBC chunks"
+    );
     let mut chunks = Vec::with_capacity(chunk_count);
     let mut shdr_insns = 0usize;
     for i in 0..chunk_count {
@@ -140,7 +148,10 @@ fn parse_dxbc(bytes: &[u8]) -> Result<SpirvReport> {
         if off + 8 <= bytes.len() {
             let fourcc = String::from_utf8_lossy(&bytes[off..off + 4]).into_owned();
             let csize = u32::from_le_bytes(bytes[off + 4..off + 8].try_into().unwrap()) as usize;
-            if (fourcc == "SHDR" || fourcc == "SHEX") && off + 8 + csize <= bytes.len() && csize >= 8 {
+            if (fourcc == "SHDR" || fourcc == "SHEX")
+                && off + 8 + csize <= bytes.len()
+                && csize >= 8
+            {
                 let words = decode_dxbc_dwords(&bytes[off + 8..off + 8 + csize]);
                 shdr_insns = shdr_insns.max(count_sm4_insns(&words));
             }
@@ -285,7 +296,10 @@ fn decode_sm4_operand(words: &[u32], pos: &mut usize) -> String {
                 12 => "null_reg".to_owned(),
                 _ => format!(
                     "op{op_type}_{}",
-                    idxs.iter().map(u32::to_string).collect::<Vec<_>>().join("_")
+                    idxs.iter()
+                        .map(u32::to_string)
+                        .collect::<Vec<_>>()
+                        .join("_")
                 ),
             };
             format!("{r}{suffix}")
@@ -293,7 +307,11 @@ fn decode_sm4_operand(words: &[u32], pos: &mut usize) -> String {
     };
 
     let wrapped = if abs_v { format!("abs({base})") } else { base };
-    if neg { format!("-({wrapped})") } else { wrapped }
+    if neg {
+        format!("-({wrapped})")
+    } else {
+        wrapped
+    }
 }
 
 fn decompile_dxbc_shader(bytes: &[u8]) -> Result<SpirvDecompilation> {
@@ -302,7 +320,9 @@ fn decompile_dxbc_shader(bytes: &[u8]) -> Result<SpirvDecompilation> {
     let mut shdr_slice: Option<&[u8]> = None;
     for i in 0..chunk_count {
         let off = u32::from_le_bytes(bytes[32 + i * 4..36 + i * 4].try_into().unwrap()) as usize;
-        if off + 8 <= bytes.len() && (&bytes[off..off + 4] == b"SHDR" || &bytes[off..off + 4] == b"SHEX") {
+        if off + 8 <= bytes.len()
+            && (&bytes[off..off + 4] == b"SHDR" || &bytes[off..off + 4] == b"SHEX")
+        {
             let csize = u32::from_le_bytes(bytes[off + 4..off + 8].try_into().unwrap()) as usize;
             if off + 8 + csize <= bytes.len() && csize >= 8 {
                 shdr_slice = Some(&bytes[off + 8..off + 8 + csize]);
@@ -356,11 +376,17 @@ fn decompile_dxbc_shader(bytes: &[u8]) -> Result<SpirvDecompilation> {
             }
             98 | 100 => {
                 let dst = decode_sm4_operand(&words, &mut p);
-                decls.push(format!("in vec4 {};", dst.split('.').next().unwrap_or(&dst)));
+                decls.push(format!(
+                    "in vec4 {};",
+                    dst.split('.').next().unwrap_or(&dst)
+                ));
             }
             101 | 102 => {
                 let dst = decode_sm4_operand(&words, &mut p);
-                decls.push(format!("out vec4 {};", dst.split('.').next().unwrap_or(&dst)));
+                decls.push(format!(
+                    "out vec4 {};",
+                    dst.split('.').next().unwrap_or(&dst)
+                ));
             }
             86 => {
                 let dst = decode_sm4_operand(&words, &mut p);
@@ -403,7 +429,13 @@ fn decompile_dxbc_shader(bytes: &[u8]) -> Result<SpirvDecompilation> {
                 let dst = decode_sm4_operand(&words, &mut p);
                 let a = decode_sm4_operand(&words, &mut p);
                 let b = decode_sm4_operand(&words, &mut p);
-                let dim = if opcode == 19 { "xyz" } else if opcode == 20 { "xyz" } else { "xyzw" };
+                let dim = if opcode == 19 {
+                    "xyz"
+                } else if opcode == 20 {
+                    "xyz"
+                } else {
+                    "xyzw"
+                };
                 let _ = dim;
                 body.push(format!("{pad}{dst} = dot({a}, {b});"));
             }
@@ -484,14 +516,24 @@ fn decompile_dxbc_shader(bytes: &[u8]) -> Result<SpirvDecompilation> {
 }
 
 fn decode_spirv_stream(bytes: &[u8]) -> Result<(String, u32, Vec<SpvInsn>)> {
-    ensure!(bytes.len() <= MAX_SPIRV_BYTES, "SPIR-V exceeds 64 MiB limit");
-    ensure!(bytes.len() >= 20 && bytes.len() % 4 == 0, "invalid SPIR-V size");
+    ensure!(
+        bytes.len() <= MAX_SPIRV_BYTES,
+        "SPIR-V exceeds 64 MiB limit"
+    );
+    ensure!(
+        bytes.len() >= 20 && bytes.len() % 4 == 0,
+        "invalid SPIR-V size"
+    );
     let le = bytes[..4] == SPIRV_MAGIC_LE;
     ensure!(le || bytes[..4] == SPIRV_MAGIC_BE, "invalid SPIR-V magic");
 
     let w_at = |idx: usize| -> u32 {
         let s: [u8; 4] = bytes[idx * 4..idx * 4 + 4].try_into().unwrap();
-        if le { u32::from_le_bytes(s) } else { u32::from_be_bytes(s) }
+        if le {
+            u32::from_le_bytes(s)
+        } else {
+            u32::from_be_bytes(s)
+        }
     };
 
     let word_count = bytes.len() / 4;
@@ -506,7 +548,10 @@ fn decode_spirv_stream(bytes: &[u8]) -> Result<(String, u32, Vec<SpvInsn>)> {
         let first = w_at(idx);
         let wc = (first >> 16) as usize;
         let op = (first & 0xffff) as u16;
-        ensure!(wc >= 1 && idx + wc <= word_count, "malformed SPIR-V word count");
+        ensure!(
+            wc >= 1 && idx + wc <= word_count,
+            "malformed SPIR-V word count"
+        );
         let words = (idx..idx + wc).map(&w_at).collect();
         insns.push(SpvInsn { op, words });
         idx += wc;
@@ -759,10 +804,13 @@ pub fn decompile(bytes: &[u8]) -> Result<SpirvDecompilation> {
         }
     }
 
-    let mut glsl = format!("#version 450\n// Decompiled from SPIR-V {version} by Cuts Anything\n\n");
+    let mut glsl =
+        format!("#version 450\n// Decompiled from SPIR-V {version} by Cuts Anything\n\n");
     for (ptr_ty, id, sc) in &globals {
         if let Some(&b) = builtins.get(id) {
-            names.entry(*id).or_insert_with(|| builtin_name(b).to_owned());
+            names
+                .entry(*id)
+                .or_insert_with(|| builtin_name(b).to_owned());
             continue;
         }
         let pointee = match types.get(ptr_ty) {
@@ -978,7 +1026,8 @@ fn render_spirv_function(
                 // Extended OpExtInst (GLSL.std.450)
                 12 if ins.words.len() >= 5 => {
                     let ext_op = glsl_std_450_name(ins.words[4]);
-                    let args: Vec<String> = ins.words[5..].iter().map(|id| val_of(&vals, *id)).collect();
+                    let args: Vec<String> =
+                        ins.words[5..].iter().map(|id| val_of(&vals, *id)).collect();
                     vals.insert(ins.words[2], format!("{ext_op}({})", args.join(", ")));
                 }
                 61 if ins.words.len() >= 4 => {
@@ -1019,7 +1068,8 @@ fn render_spirv_function(
                 80 if ins.words.len() >= 4 => {
                     // OpCompositeConstruct
                     let tn = format_glsl_type(types, ins.words[1]);
-                    let args: Vec<String> = ins.words[3..].iter().map(|id| val_of(&vals, *id)).collect();
+                    let args: Vec<String> =
+                        ins.words[3..].iter().map(|id| val_of(&vals, *id)).collect();
                     vals.insert(ins.words[2], format!("{tn}({})", args.join(", ")));
                 }
                 81 if ins.words.len() >= 5 => {
@@ -1041,11 +1091,9 @@ fn render_spirv_function(
                 }
                 87 if ins.words.len() >= 4 => {
                     let arg = val_of(&vals, ins.words[3]);
-                    let args: Vec<String> = ins.words[4..].iter().map(|id| val_of(&vals, *id)).collect();
-                    vals.insert(
-                        ins.words[2],
-                        format!("texture({arg}, {})", args.join(", ")),
-                    );
+                    let args: Vec<String> =
+                        ins.words[4..].iter().map(|id| val_of(&vals, *id)).collect();
+                    vals.insert(ins.words[2], format!("texture({arg}, {})", args.join(", ")));
                 }
                 127 => {
                     vals.insert(ins.words[2], format!("-{}", val_of(&vals, ins.words[3])));
@@ -1191,7 +1239,12 @@ pub(crate) fn build_sample_spirv_fragment() -> Vec<u8> {
     ep_w.extend_from_slice(&[8, 9, 10]);
     push_op(15, &ep_w);
     // Names
-    for (id, nm) in [(4, "main"), (8, "vNormal"), (9, "uLightDir"), (10, "fragColor")] {
+    for (id, nm) in [
+        (4, "main"),
+        (8, "vNormal"),
+        (9, "uLightDir"),
+        (10, "fragColor"),
+    ] {
         let mut nw = vec![id];
         nw.extend(str_words(nm));
         push_op(5, &nw);
@@ -1255,7 +1308,10 @@ mod tests {
         assert!(dec.glsl.contains("layout(location = 0) in vec3 vNormal;"));
         assert!(dec.glsl.contains("void main()"));
         assert!(dec.glsl.contains("max(dot(vNormal, uLightDir), 0.0)"));
-        assert!(dec.glsl.contains("if ((max(dot(vNormal, uLightDir), 0.0) > 0.0)) {"));
+        assert!(
+            dec.glsl
+                .contains("if ((max(dot(vNormal, uLightDir), 0.0) > 0.0)) {")
+        );
         assert!(dec.glsl.contains("fragColor = vec4("));
     }
 }

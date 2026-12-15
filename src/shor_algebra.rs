@@ -6,8 +6,8 @@
 //! - Pure-Rust complex statevector Shor Quantum Simulator (up to 20 qubits) + Qubit Resource Estimator
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Result, bail, ensure};
 use serde::Serialize;
@@ -21,8 +21,7 @@ use crate::secp256k1_audit::{SECP_N, SecpPoint, U256, point_add_affine, scalar_m
 pub fn parse_u128_auto(text: &str) -> Result<u128> {
     let s = text.trim();
     if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
-        u128::from_str_radix(hex, 16)
-            .map_err(|e| anyhow::anyhow!("invalid hex u128 {text:?}: {e}"))
+        u128::from_str_radix(hex, 16).map_err(|e| anyhow::anyhow!("invalid hex u128 {text:?}: {e}"))
     } else {
         s.parse::<u128>()
             .map_err(|e| anyhow::anyhow!("invalid decimal u128 {text:?}: {e}"))
@@ -327,17 +326,17 @@ pub fn curve_add_128(c: Curve128, p: Point128, q: Point128) -> Point128 {
         if add_mod_u128(p.y, q.y, c.p) == 0 {
             return Point128::INFINITY;
         }
-        let num = add_mod_u128(
-            mul_mod_u128(3, mul_mod_u128(p.x, p.x, c.p), c.p),
-            c.a,
-            c.p,
-        );
+        let num = add_mod_u128(mul_mod_u128(3, mul_mod_u128(p.x, p.x, c.p), c.p), c.a, c.p);
         let den = add_mod_u128(p.y, p.y, c.p);
         let Some(den_inv) = inv_mod_u128(den, c.p) else {
             return Point128::INFINITY;
         };
         let lam = mul_mod_u128(num, den_inv, c.p);
-        let x3 = sub_mod_u128(mul_mod_u128(lam, lam, c.p), add_mod_u128(p.x, q.x, c.p), c.p);
+        let x3 = sub_mod_u128(
+            mul_mod_u128(lam, lam, c.p),
+            add_mod_u128(p.x, q.x, c.p),
+            c.p,
+        );
         let y3 = sub_mod_u128(mul_mod_u128(lam, sub_mod_u128(p.x, x3, c.p), c.p), p.y, c.p);
         Point128::affine(x3, y3)
     } else {
@@ -347,7 +346,11 @@ pub fn curve_add_128(c: Curve128, p: Point128, q: Point128) -> Point128 {
             return Point128::INFINITY;
         };
         let lam = mul_mod_u128(num, den_inv, c.p);
-        let x3 = sub_mod_u128(mul_mod_u128(lam, lam, c.p), add_mod_u128(p.x, q.x, c.p), c.p);
+        let x3 = sub_mod_u128(
+            mul_mod_u128(lam, lam, c.p),
+            add_mod_u128(p.x, q.x, c.p),
+            c.p,
+        );
         let y3 = sub_mod_u128(mul_mod_u128(lam, sub_mod_u128(p.x, x3, c.p), c.p), p.y, c.p);
         Point128::affine(x3, y3)
     }
@@ -478,7 +481,9 @@ pub fn kangaroo_ecdlp_128(
 
             scope.spawn(move || {
                 // Worker runs 1 Tame and 1 Wild kangaroo in lockstep to maximize cache locality
-                let t_start = mid.saturating_add(u128::try_from(wid).unwrap_or(0) * spread).min(high);
+                let t_start = mid
+                    .saturating_add(u128::try_from(wid).unwrap_or(0) * spread)
+                    .min(high);
                 let mut t_pt = curve_mul_128(c, t_start, p);
                 let mut t_dist = t_start;
 
@@ -620,7 +625,9 @@ pub fn solve_ecdlp_128(
                 let rem = curve_add_128(c, q, curve_neg_128(c, curve_mul_128(c, x_qe, p)));
                 let target = curve_mul_128(c, ord_p / next_pow, rem);
                 let dj = kangaroo_ecdlp_128(c, p_base, target, 0, qi - 1, workers, None)
-                    .ok_or_else(|| anyhow::anyhow!("Pohlig-Hellman factor q={qi} exponent {j} timed out"))?;
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("Pohlig-Hellman factor q={qi} exponent {j} timed out")
+                    })?;
                 x_qe += dj * qi_pow;
                 qi_pow = next_pow;
             }
@@ -629,7 +636,10 @@ pub fn solve_ecdlp_128(
         let (k, _) = crt_u128(&congruences)
             .ok_or_else(|| anyhow::anyhow!("Chinese Remainder Theorem recombination overflowed"))?;
         let canonical = k % ord_p;
-        ensure!(curve_mul_128(c, canonical, p) == q, "recombined scalar failed curve verification");
+        ensure!(
+            curve_mul_128(c, canonical, p) == q,
+            "recombined scalar failed curve verification"
+        );
         return Ok((canonical, "pohlig_hellman_crt"));
     }
 
@@ -645,7 +655,10 @@ pub fn kangaroo_secp256k1_range(
     workers: usize,
 ) -> Result<u128> {
     let p = base_opt.unwrap_or(SecpPoint::GENERATOR);
-    ensure!(p.is_on_curve() && q.is_on_curve(), "points must lie on secp256k1");
+    ensure!(
+        p.is_on_curve() && q.is_on_curve(),
+        "points must lie on secp256k1"
+    );
     ensure!(low <= high, "invalid range low > high");
     let width = high - low;
     let jumps = build_jump_distances(width.max(32), (workers.clamp(1, 16) * 2).max(2));
@@ -676,7 +689,9 @@ pub fn kangaroo_secp256k1_range(
             let jumps_ref = &jumps;
             let jump_pts_ref = &jump_pts;
             scope.spawn(move || {
-                let t_start = mid.saturating_add(u128::try_from(wid).unwrap_or(0) * spread).min(high);
+                let t_start = mid
+                    .saturating_add(u128::try_from(wid).unwrap_or(0) * spread)
+                    .min(high);
                 let mut t_pt = scalar_mul(&U256::from_u128(t_start), &p);
                 let mut t_dist = t_start;
 
@@ -738,10 +753,9 @@ pub fn kangaroo_secp256k1_range(
         }
     });
 
-    answer
-        .into_inner()
-        .expect("ans lock")
-        .ok_or_else(|| anyhow::anyhow!("secp256k1 scalar not found in bounded range [{low}, {high}]"))
+    answer.into_inner().expect("ans lock").ok_or_else(|| {
+        anyhow::anyhow!("secp256k1 scalar not found in bounded range [{low}, {high}]")
+    })
 }
 
 #[inline]
@@ -778,7 +792,10 @@ pub fn solve_dlp_128(g: u128, h: u128, p: u128) -> Result<(u128, &'static str)> 
 
     let mut congruences = Vec::new();
     for (qi, ei) in factors {
-        ensure!(qi <= (1u128 << 42), "prime factor {qi} of p-1 too large for synchronous DLP");
+        ensure!(
+            qi <= (1u128 << 42),
+            "prime factor {qi} of p-1 too large for synchronous DLP"
+        );
         let mut qe = 1u128;
         for _ in 0..ei {
             qe *= qi;
@@ -851,7 +868,11 @@ pub fn wiener_attack_u128(n: u128, e: u128) -> Option<WienerSolution> {
         let Some(d_next) = q_cf.checked_mul(d_cur).and_then(|v| v.checked_add(d_prev)) else {
             break;
         };
-        if k_next > 0 && d_next > 0 && e.checked_mul(d_next).is_some_and(|ed| ed > 1 && (ed - 1) % k_next == 0) {
+        if k_next > 0
+            && d_next > 0
+            && e.checked_mul(d_next)
+                .is_some_and(|ed| ed > 1 && (ed - 1) % k_next == 0)
+        {
             let phi = (e * d_next - 1) / k_next;
             // x^2 - (n - phi + 1)x + n = 0
             if n > phi {
@@ -977,7 +998,10 @@ fn continued_fraction_period(meas: usize, q_states: usize, a: u64, n: u64) -> Op
 /// Runs a genuine complex-amplitude Quantum Statevector Shor Order-Finding circuit
 /// (`H^t` + controlled modular exponentiation `a^x mod N` + exact `IQFT` + continued fractions).
 pub fn shor_quantum_simulate(n: u64, a_opt: Option<u64>) -> Result<ShorSimulationReport> {
-    ensure!(n >= 4 && n <= 63, "statevector simulation supports 4 <= N <= 63 (up to 20 qubits)");
+    ensure!(
+        n >= 4 && n <= 63,
+        "statevector simulation supports 4 <= N <= 63 (up to 20 qubits)"
+    );
     if n.is_multiple_of(2) {
         return Ok(ShorSimulationReport {
             status: "complete",
@@ -1013,9 +1037,14 @@ pub fn shor_quantum_simulate(n: u64, a_opt: Option<u64>) -> Result<ShorSimulatio
     }
 
     let n_work = (u64::BITS - n.leading_zeros()) as usize;
-    let n_count = (n_work * 2).min(20usize.saturating_sub(n_work)).max(n_work + 2);
+    let n_count = (n_work * 2)
+        .min(20usize.saturating_sub(n_work))
+        .max(n_work + 2);
     let total_qubits = n_count + n_work;
-    ensure!(total_qubits <= 20, "quantum simulation exceeds 20-qubit limit");
+    ensure!(
+        total_qubits <= 20,
+        "quantum simulation exceeds 20-qubit limit"
+    );
 
     let count_dim = 1usize << n_count;
     let work_dim = 1usize << n_work;
@@ -1095,12 +1124,19 @@ pub fn shor_quantum_simulate(n: u64, a_opt: Option<u64>) -> Result<ShorSimulatio
     let mut probs: Vec<(usize, f64)> = (0..count_dim)
         .map(|c| {
             let base = c << n_work;
-            let p: f64 = state[base..base + work_dim].iter().map(|amp| amp.norm2()).sum();
+            let p: f64 = state[base..base + work_dim]
+                .iter()
+                .map(|amp| amp.norm2())
+                .sum();
             (c, p)
         })
         .filter(|&(_, p)| p > 1e-6)
         .collect();
-    probs.sort_by(|a_p, b_p| b_p.1.partial_cmp(&a_p.1).unwrap_or(std::cmp::Ordering::Equal));
+    probs.sort_by(|a_p, b_p| {
+        b_p.1
+            .partial_cmp(&a_p.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     let mut discovered_period = None;
     let mut factors = Vec::new();
@@ -1199,7 +1235,9 @@ pub fn estimate_shor_resources(problem: &str, bits: u32) -> Result<ShorResourceE
                     .to_owned(),
             })
         }
-        other => bail!("unknown Shor estimate problem {other:?}; expected ecc|secp256k1|rsa|factor"),
+        other => {
+            bail!("unknown Shor estimate problem {other:?}; expected ecc|secp256k1|rsa|factor")
+        }
     }
 }
 
@@ -1253,7 +1291,10 @@ pub fn run_algebra_solve(
         "period" => {
             let a = parse_u128_auto(a_str.ok_or_else(|| anyhow::anyhow!("--a is required"))?)?;
             let n = parse_u128_auto(n_str.ok_or_else(|| anyhow::anyhow!("--n is required"))?)?;
-            ensure!(n > 1 && gcd_u128(a, n) == 1, "a and n must be coprime with n > 1");
+            ensure!(
+                n > 1 && gcd_u128(a, n) == 1,
+                "a and n must be coprime with n > 1"
+            );
             // Compute phi(n) via factorization, then find exact divisor period r of phi(n)
             let factors = factor_u128(n);
             let mut phi = 1u128;
@@ -1331,15 +1372,18 @@ pub fn run_algebra_solve(
             })
         }
         "secp256k1-kangaroo" => {
-            let qx = U256::from_hex(qx_str.ok_or_else(|| anyhow::anyhow!("--qx hex is required"))?)?;
-            let qy = U256::from_hex(qy_str.ok_or_else(|| anyhow::anyhow!("--qy hex is required"))?)?;
+            let qx =
+                U256::from_hex(qx_str.ok_or_else(|| anyhow::anyhow!("--qx hex is required"))?)?;
+            let qy =
+                U256::from_hex(qy_str.ok_or_else(|| anyhow::anyhow!("--qy hex is required"))?)?;
             let q = SecpPoint {
                 x: qx,
                 y: qy,
                 infinity: false,
             };
             let lo = parse_u128_auto(low_str.ok_or_else(|| anyhow::anyhow!("--low is required"))?)?;
-            let hi = parse_u128_auto(high_str.ok_or_else(|| anyhow::anyhow!("--high is required"))?)?;
+            let hi =
+                parse_u128_auto(high_str.ok_or_else(|| anyhow::anyhow!("--high is required"))?)?;
             let _ = SECP_N;
             let k = kangaroo_secp256k1_range(None, q, lo, hi, workers)?;
             Ok(AlgebraSolveReport {
@@ -1440,7 +1484,10 @@ mod tests {
         // Case B: Smooth >100-bit supersingular ECC curve y^2 = x^3 + x (mod p),
         // where p = 3 (mod 4) guarantees exact group order #E(F_p) = p + 1!
         let mut smooth = 4u128;
-        for f in [3u128, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89] {
+        for f in [
+            3u128, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79,
+            83, 89,
+        ] {
             if let Some(next) = smooth.checked_mul(f) {
                 smooth = next;
             }
@@ -1452,7 +1499,11 @@ mod tests {
             .find(|&ord| ord > 4 && (ord - 1) % 4 == 3 && is_prime_u128(ord - 1))
             .unwrap();
         let p_smooth = order_100 - 1;
-        let c_smooth = Curve128 { p: p_smooth, a: 1, b: 0 };
+        let c_smooth = Curve128 {
+            p: p_smooth,
+            a: 1,
+            b: 0,
+        };
         // Find an affine point (x, y) on y^2 = x^3 + x (mod p_smooth)
         let g_smooth = (2u128..1000)
             .find_map(|x| {
@@ -1467,15 +1518,20 @@ mod tests {
             .unwrap();
         let secret_big = (order_100 / 3) + 123_456_789;
         let q_smooth = curve_mul_128(c_smooth, secret_big, g_smooth);
-        let (k_rec, m_rec) = solve_ecdlp_128(c_smooth, g_smooth, q_smooth, Some(order_100), None, None, 4).unwrap();
+        let (k_rec, m_rec) =
+            solve_ecdlp_128(c_smooth, g_smooth, q_smooth, Some(order_100), None, None, 4).unwrap();
         assert_eq!(curve_mul_128(c_smooth, k_rec, g_smooth), q_smooth);
         assert_eq!(m_rec, "pohlig_hellman_crt");
         // Verify full secret > 90 bits solved instantaneously
         assert!(order_100.ilog2() >= 96);
 
         // Also test Finite-Field DLP
-        let (xdlp, _) = solve_dlp_128(5, pow_mod_u128(5, 1_234_567, 1_000_000_007), 1_000_000_007).unwrap();
-        assert_eq!(pow_mod_u128(5, xdlp, 1_000_000_007), pow_mod_u128(5, 1_234_567, 1_000_000_007));
+        let (xdlp, _) =
+            solve_dlp_128(5, pow_mod_u128(5, 1_234_567, 1_000_000_007), 1_000_000_007).unwrap();
+        assert_eq!(
+            pow_mod_u128(5, xdlp, 1_000_000_007),
+            pow_mod_u128(5, 1_234_567, 1_000_000_007)
+        );
     }
 
     #[test]

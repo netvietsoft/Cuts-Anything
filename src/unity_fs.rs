@@ -123,9 +123,7 @@ pub fn decompress_lz4_block(src: &[u8], uncompressed_len: usize) -> Result<Vec<u
             break;
         }
 
-        let off_bytes = src
-            .get(ip..ip + 2)
-            .context("truncated LZ4 match offset")?;
+        let off_bytes = src.get(ip..ip + 2).context("truncated LZ4 match offset")?;
         ip += 2;
         let offset = usize::from(u16::from_le_bytes([off_bytes[0], off_bytes[1]]));
         if offset == 0 || offset > out.len() {
@@ -167,9 +165,16 @@ pub fn decompress_lz4_block(src: &[u8], uncompressed_len: usize) -> Result<Vec<u
 }
 
 fn decompress_unity_lzma_block(src: &[u8], uncompressed_len: usize) -> Result<Vec<u8>> {
-    ensure!(src.len() >= 5, "UnityFS LZMA stream too short ({} bytes)", src.len());
+    ensure!(
+        src.len() >= 5,
+        "UnityFS LZMA stream too short ({} bytes)",
+        src.len()
+    );
     let props = src[0];
-    ensure!(props < 225, "invalid UnityFS LZMA properties byte 0x{props:02x}");
+    ensure!(
+        props < 225,
+        "invalid UnityFS LZMA properties byte 0x{props:02x}"
+    );
     let lc = u32::from(props % 9);
     let rem = props / 9;
     let lp = u32::from(rem % 5);
@@ -689,7 +694,10 @@ mod tests {
 
         let a = b"UnityFS level0 synthetic payload".as_slice();
         let b = b"UnityFS sharedassets0 synthetic asset".as_slice();
-        let bundle = build_synthetic_unityfs(&[("CAB-test/level0", a), ("CAB-test/sharedassets0.assets", b)]);
+        let bundle = build_synthetic_unityfs(&[
+            ("CAB-test/level0", a),
+            ("CAB-test/sharedassets0.assets", b),
+        ]);
         assert!(has_magic(&bundle));
         let len = bundle.len() as u64;
         let mut cursor = Cursor::new(bundle);
@@ -701,8 +709,9 @@ mod tests {
         assert_eq!(rep.nodes[1].path, "CAB-test/sharedassets0.assets");
 
         let mut out0 = Vec::new();
-        let node0 = extract_node_to_writer(&mut cursor, len, "0", MAX_EXTRACT_NODE_BYTES, &mut out0)
-            .expect("extract node 0");
+        let node0 =
+            extract_node_to_writer(&mut cursor, len, "0", MAX_EXTRACT_NODE_BYTES, &mut out0)
+                .expect("extract node 0");
         assert_eq!(node0.path, "CAB-test/level0");
         assert_eq!(out0.as_slice(), a);
 
@@ -730,14 +739,9 @@ mod tests {
                 let mut file = File::open(data_unity3d).expect("open data.unity3d");
                 let len = file.metadata().expect("meta").len();
                 let mut sink = Vec::new();
-                let extracted = extract_node_to_writer(
-                    &mut file,
-                    len,
-                    "0",
-                    MAX_EXTRACT_NODE_BYTES,
-                    &mut sink,
-                )
-                .expect("extract node 0 from data.unity3d");
+                let extracted =
+                    extract_node_to_writer(&mut file, len, "0", MAX_EXTRACT_NODE_BYTES, &mut sink)
+                        .expect("extract node 0 from data.unity3d");
                 assert_eq!(sink.len() as u64, extracted.size);
             }
         }
@@ -745,29 +749,24 @@ mod tests {
         if let Some(apk_os) = std::env::var_os("CUTS_TEST_UNITYFS_APK") {
             let apk = Path::new(&apk_os);
             if apk.exists() {
-            let rep = inspect_path(apk, Some("assets/aa/catalog.bundle"), 0, 20)
-                .expect("inspect catalog.bundle inside APK");
-            assert_eq!(rep.status, "complete");
-            assert!(rep.total_nodes > 0, "expected nodes in catalog.bundle");
-            let mut zip_file = File::open(apk).expect("open apk");
-            let mut archive = ZipArchive::new(&mut zip_file).expect("open zip");
-            let mut entry = archive
-                .by_name("assets/aa/catalog.bundle")
-                .expect("catalog.bundle entry");
-            let mut raw = Vec::new();
-            entry.read_to_end(&mut raw).expect("read catalog.bundle");
-            let len = raw.len() as u64;
-            let mut cursor = Cursor::new(raw);
-            let mut out = Vec::new();
-            let n0 = extract_node_to_writer(
-                &mut cursor,
-                len,
-                "0",
-                MAX_EXTRACT_NODE_BYTES,
-                &mut out,
-            )
-            .expect("extract LZMA node 0 from catalog.bundle");
-            assert_eq!(out.len() as u64, n0.size);
+                let rep = inspect_path(apk, Some("assets/aa/catalog.bundle"), 0, 20)
+                    .expect("inspect catalog.bundle inside APK");
+                assert_eq!(rep.status, "complete");
+                assert!(rep.total_nodes > 0, "expected nodes in catalog.bundle");
+                let mut zip_file = File::open(apk).expect("open apk");
+                let mut archive = ZipArchive::new(&mut zip_file).expect("open zip");
+                let mut entry = archive
+                    .by_name("assets/aa/catalog.bundle")
+                    .expect("catalog.bundle entry");
+                let mut raw = Vec::new();
+                entry.read_to_end(&mut raw).expect("read catalog.bundle");
+                let len = raw.len() as u64;
+                let mut cursor = Cursor::new(raw);
+                let mut out = Vec::new();
+                let n0 =
+                    extract_node_to_writer(&mut cursor, len, "0", MAX_EXTRACT_NODE_BYTES, &mut out)
+                        .expect("extract LZMA node 0 from catalog.bundle");
+                assert_eq!(out.len() as u64, n0.size);
             }
         }
     }

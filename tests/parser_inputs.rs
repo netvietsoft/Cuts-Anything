@@ -6,8 +6,8 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use zip::{ZipWriter, write::SimpleFileOptions};
 use cuts::artifact::{ArtifactKind, inspect_page, kind, materialize_zip_entry};
+use zip::{ZipWriter, write::SimpleFileOptions};
 
 #[test]
 fn interrupted_zip_is_rejected_without_changing_saved_members() -> Result<()> {
@@ -227,7 +227,6 @@ fn fairplay_encrypted_macho_text_is_unsupported_and_never_decoded() -> Result<()
 
 #[test]
 fn selected_encrypted_macho_address_is_unsupported_without_publishing_code() -> Result<()> {
-    use std::path::Path;
     use cuts::{
         decompile::DecompilationStatus,
         lookup,
@@ -236,6 +235,7 @@ fn selected_encrypted_macho_address_is_unsupported_without_publishing_code() -> 
         onecall::{self, DecompileOptions, Session, Subject},
         store,
     };
+    use std::path::Path;
 
     let scratch = scratch("selected-encrypted-macho");
     let entry = corpus::MACHO_TEXT_VM + corpus::MACHO_CODE_OFFSET as u64;

@@ -78,9 +78,7 @@ pub fn has_magic(bytes: &[u8]) -> bool {
     let sub_type = u16::from_le_bytes([bytes[8], bytes[9]]);
     matches!(
         sub_type,
-        CHUNK_STRING_POOL
-            | CHUNK_XML_RESOURCE_MAP
-            | CHUNK_XML_START_NAMESPACE..=CHUNK_XML_CDATA
+        CHUNK_STRING_POOL | CHUNK_XML_RESOURCE_MAP | CHUNK_XML_START_NAMESPACE..=CHUNK_XML_CDATA
     )
 }
 
@@ -232,7 +230,9 @@ fn decode_utf8_len(slice: &[u8], pos: &mut usize) -> Result<usize> {
     if (b0 & 0x80) == 0 {
         return Ok(usize::from(b0));
     }
-    let b1 = *slice.get(*pos).context("truncated 2-byte UTF-8 string length")?;
+    let b1 = *slice
+        .get(*pos)
+        .context("truncated 2-byte UTF-8 string length")?;
     *pos += 1;
     Ok((usize::from(b0 & 0x7f) << 8) | usize::from(b1))
 }
@@ -479,7 +479,10 @@ pub fn decode_with_resource_map(
                     let prefix = strings.get(prefix_idx).cloned().unwrap_or_default();
                     let uri = strings.get(uri_idx).cloned().unwrap_or_default();
                     if !uri.is_empty() {
-                        ns_by_uri.entry(uri.clone()).or_default().push(prefix.clone());
+                        ns_by_uri
+                            .entry(uri.clone())
+                            .or_default()
+                            .push(prefix.clone());
                         if include_xml {
                             pending_xmlns.push((prefix, uri));
                         }
@@ -579,12 +582,7 @@ pub fn decode_with_resource_map(
                             };
 
                             let a_val = format_typed_value(
-                                a_type,
-                                a_data,
-                                a_raw,
-                                &strings,
-                                &a_local,
-                                res_id_map,
+                                a_type, a_data, a_raw, &strings, &a_local, res_id_map,
                             );
                             parsed_attrs.push((a_local, a_qname, a_val));
                         }
@@ -654,10 +652,7 @@ pub fn decode_with_resource_map(
                         xml.push_str(&qname);
                         for (prefix, uri) in pending_xmlns.drain(..) {
                             if prefix.is_empty() {
-                                xml.push_str(&format!(
-                                    " xmlns=\"{}\"",
-                                    escape_xml_attr(&uri)
-                                ));
+                                xml.push_str(&format!(" xmlns=\"{}\"", escape_xml_attr(&uri)));
                             } else {
                                 xml.push_str(&format!(
                                     " xmlns:{prefix}=\"{}\"",
@@ -876,11 +871,7 @@ pub fn encode_xml_to_axml(xml_str: &str) -> Result<Vec<u8>> {
         collect_res_attrs(r, &mut res_ids, &mut res_idx_by_name, &mut strings);
     }
 
-    fn axml_intern_str(
-        s: &str,
-        strings: &mut Vec<String>,
-        map: &mut HashMap<String, u32>,
-    ) -> u32 {
+    fn axml_intern_str(s: &str, strings: &mut Vec<String>, map: &mut HashMap<String, u32>) -> u32 {
         if let Some(&i) = map.get(s) {
             return i;
         }
@@ -919,10 +910,7 @@ pub fn encode_xml_to_axml(xml_str: &str) -> Result<Vec<u8>> {
         out: &mut Vec<u8>,
     ) {
         let (tag_ns_idx, tag_local) = if let Some((pref, loc)) = node.tag.split_once(':') {
-            (
-                ns_uri_by_prefix.get(pref).copied().unwrap_or(u32::MAX),
-                loc,
-            )
+            (ns_uri_by_prefix.get(pref).copied().unwrap_or(u32::MAX), loc)
         } else {
             (u32::MAX, node.tag.as_str())
         };
@@ -1119,7 +1107,8 @@ pub fn read_axml_from_path(path: &Path, member: Option<&str>) -> Result<Vec<u8>>
     let is_zip = n >= 2 && &head[..2] == b"PK";
     if is_zip || member.is_some() {
         drop(file);
-        let zip_file = File::open(path).with_context(|| format!("opening archive {}", path.display()))?;
+        let zip_file =
+            File::open(path).with_context(|| format!("opening archive {}", path.display()))?;
         let mut archive = ZipArchive::new(zip_file)?;
         let target = member.unwrap_or("AndroidManifest.xml");
         let entry = archive
@@ -1132,7 +1121,9 @@ pub fn read_axml_from_path(path: &Path, member: Option<&str>) -> Result<Vec<u8>>
             );
         }
         let mut buf = Vec::with_capacity(entry.size() as usize);
-        entry.take(MAX_AXML_BYTES as u64 + 1).read_to_end(&mut buf)?;
+        entry
+            .take(MAX_AXML_BYTES as u64 + 1)
+            .read_to_end(&mut buf)?;
         if buf.len() > MAX_AXML_BYTES {
             bail!("AXML member '{target}' exceeds limit ({MAX_AXML_BYTES})");
         }
@@ -1259,10 +1250,7 @@ mod tests {
         push_start(
             &mut body,
             2,
-            &[
-                (u32::MAX, 3, 4, 0x03, 4),
-                (1, 5, u32::MAX, 0x10, 42),
-            ],
+            &[(u32::MAX, 3, 4, 0x03, 4), (1, 5, u32::MAX, 0x10, 42)],
         );
         // <uses-permission android:name="android.permission.INTERNET"/>
         push_start(&mut body, 6, &[(1, 7, 8, 0x03, 8)]);
@@ -1290,7 +1278,10 @@ mod tests {
         let manifest = report.manifest.as_ref().expect("manifest summary");
         assert_eq!(manifest.package.as_deref(), Some("com.example.app"));
         assert_eq!(manifest.version_code.as_deref(), Some("42"));
-        assert_eq!(manifest.uses_permissions, vec!["android.permission.INTERNET"]);
+        assert_eq!(
+            manifest.uses_permissions,
+            vec!["android.permission.INTERNET"]
+        );
         assert_eq!(manifest.activities, vec![".MainActivity"]);
         let xml = report.xml.as_deref().expect("xml output");
         assert!(xml.contains("package=\"com.example.app\""));

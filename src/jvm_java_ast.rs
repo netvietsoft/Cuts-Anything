@@ -222,9 +222,7 @@ fn decode_modified_utf8(raw: &[u8]) -> String {
             let b1 = raw[i + 1];
             let b2 = raw[i + 2];
             units.push(
-                (u16::from(b0 & 0x0f) << 12)
-                    | (u16::from(b1 & 0x3f) << 6)
-                    | u16::from(b2 & 0x3f),
+                (u16::from(b0 & 0x0f) << 12) | (u16::from(b1 & 0x3f) << 6) | u16::from(b2 & 0x3f),
             );
             i += 3;
         } else {
@@ -326,7 +324,8 @@ impl ParsedClassFile {
             let name_idx = r.u16()?;
             let desc_idx = r.u16()?;
             let name = cp_utf8(&pool, name_idx).unwrap_or_default();
-            let descriptor = cp_utf8(&pool, desc_idx).unwrap_or_else(|| "Ljava/lang/Object;".into());
+            let descriptor =
+                cp_utf8(&pool, desc_idx).unwrap_or_else(|| "Ljava/lang/Object;".into());
             let mut constant_value = None;
             let mut signature = None;
             let attr_count = usize::from(r.u16()?);
@@ -658,14 +657,15 @@ fn sanitize_ident(raw: &str) -> String {
         format!("id_{clean}")
     } else {
         match clean.as_str() {
-            "class" | "interface" | "enum" | "default" | "switch" | "case" | "return"
-            | "if" | "else" | "for" | "while" | "do" | "try" | "catch" | "finally"
-            | "throw" | "throws" | "public" | "private" | "protected" | "static"
-            | "final" | "abstract" | "synchronized" | "volatile" | "transient"
-            | "native" | "new" | "this" | "super" | "null" | "true" | "false"
-            | "int" | "long" | "float" | "double" | "boolean" | "byte" | "short"
-            | "char" | "void" | "package" | "import" | "extends" | "implements"
-            | "instanceof" | "assert" | "var" | "record" | "yield" => format!("{clean}_"),
+            "class" | "interface" | "enum" | "default" | "switch" | "case" | "return" | "if"
+            | "else" | "for" | "while" | "do" | "try" | "catch" | "finally" | "throw"
+            | "throws" | "public" | "private" | "protected" | "static" | "final" | "abstract"
+            | "synchronized" | "volatile" | "transient" | "native" | "new" | "this" | "super"
+            | "null" | "true" | "false" | "int" | "long" | "float" | "double" | "boolean"
+            | "byte" | "short" | "char" | "void" | "package" | "import" | "extends"
+            | "implements" | "instanceof" | "assert" | "var" | "record" | "yield" => {
+                format!("{clean}_")
+            }
             _ => clean,
         }
     }
@@ -896,19 +896,13 @@ fn decode_jvm_ops(code: &[u8]) -> Vec<JvmOp> {
             }
             0xc5 => {
                 next_pc = pc + 4;
-                InsnArg::MultiArray(
-                    r_u16(code, pc + 1),
-                    code.get(pc + 3).copied().unwrap_or(1),
-                )
+                InsnArg::MultiArray(r_u16(code, pc + 1), code.get(pc + 3).copied().unwrap_or(1))
             }
             0xc4 => {
                 let sub = code.get(pc + 1).copied().unwrap_or(0);
                 if sub == 0x84 {
                     next_pc = pc + 6;
-                    InsnArg::Iinc(
-                        usize::from(r_u16(code, pc + 2)),
-                        r_i16(code, pc + 4),
-                    )
+                    InsnArg::Iinc(usize::from(r_u16(code, pc + 2)), r_i16(code, pc + 4))
                 } else {
                     next_pc = pc + 4;
                     InsnArg::Slot(usize::from(r_u16(code, pc + 2)))
@@ -963,7 +957,15 @@ fn slot_param_map(
             } else {
                 VarRole::Param
             };
-            dev_polish::suggest_identifier(&jtype, None, None, role, idx, DocStyle::Javadoc, &mut used)
+            dev_polish::suggest_identifier(
+                &jtype,
+                None,
+                None,
+                role,
+                idx,
+                DocStyle::Javadoc,
+                &mut used,
+            )
         } else {
             format!("param{idx}")
         };
@@ -1086,7 +1088,12 @@ fn lift_linear_range(
     let mut stack: Vec<String> = Vec::new();
     let pad = "    ".repeat(indent);
     let mut used_names: BTreeSet<String> = slot_names.values().cloned().collect();
-    let mut local_slot_name = |slot: usize, hint_type: &str, role: VarRole, s_names: &mut BTreeMap<usize, String>, s_types: &mut BTreeMap<usize, String>| -> String {
+    let mut local_slot_name = |slot: usize,
+                               hint_type: &str,
+                               role: VarRole,
+                               s_names: &mut BTreeMap<usize, String>,
+                               s_types: &mut BTreeMap<usize, String>|
+     -> String {
         if let Some(n) = s_names.get(&slot) {
             return n.clone();
         }
@@ -1095,7 +1102,15 @@ fn lift_linear_range(
             .cloned()
             .unwrap_or_else(|| hint_type.to_owned());
         let name = if semantic_names {
-            dev_polish::suggest_identifier(&jtype, None, None, role, slot, DocStyle::Javadoc, &mut used_names)
+            dev_polish::suggest_identifier(
+                &jtype,
+                None,
+                None,
+                role,
+                slot,
+                DocStyle::Javadoc,
+                &mut used_names,
+            )
         } else {
             format!("var{slot}")
         };
@@ -1213,12 +1228,19 @@ fn lift_linear_range(
             }
         }
 
-        if let InsnArg::Switch { default_pc, ref cases } = op.arg {
+        if let InsnArg::Switch {
+            default_pc,
+            ref cases,
+        } = op.arg
+        {
             let key = stack.pop().unwrap_or_else(|| "0".into());
             out_lines.push(format!("{pad}switch ({key}) {{"));
             let mut target_pcs: Vec<(i32, usize)> = cases.clone();
             target_pcs.sort_by_key(|(_, pc)| *pc);
-            let def_idx = ops.iter().position(|o| o.pc == default_pc).unwrap_or(end_idx);
+            let def_idx = ops
+                .iter()
+                .position(|o| o.pc == default_pc)
+                .unwrap_or(end_idx);
             let max_switch_end = def_idx.min(end_idx);
             let mut case_starts: Vec<usize> = cases
                 .iter()
@@ -1264,12 +1286,7 @@ fn lift_linear_range(
                     ret_desc,
                     out_lines,
                 );
-                if slice_end > ci
-                    && !matches!(
-                        ops[slice_end - 1].opcode,
-                        0xac..=0xb1 | 0xbf
-                    )
-                {
+                if slice_end > ci && !matches!(ops[slice_end - 1].opcode, 0xac..=0xb1 | 0xbf) {
                     out_lines.push(format!("{pad}        break;"));
                 }
             }
@@ -1442,7 +1459,8 @@ fn lift_linear_range(
             }
             0x84 => {
                 if let InsnArg::Iinc(slot, delta) = op.arg {
-                    let n = local_slot_name(slot, "int", VarRole::LoopIndex, slot_names, slot_types);
+                    let n =
+                        local_slot_name(slot, "int", VarRole::LoopIndex, slot_names, slot_types);
                     match delta {
                         1 => out_lines.push(format!("{pad}{n}++;")),
                         -1 => out_lines.push(format!("{pad}{n}--;")),
@@ -1514,11 +1532,20 @@ fn lift_linear_range(
                     let val = stack.pop().unwrap_or_else(|| "null".into());
                     let (owner, name, desc) = cp_member(&cls.pool, cp_idx);
                     let fval = if desc == "Z" {
-                        if val == "1" { "true".into() } else if val == "0" { "false".into() } else { val }
+                        if val == "1" {
+                            "true".into()
+                        } else if val == "0" {
+                            "false".into()
+                        } else {
+                            val
+                        }
                     } else {
                         val
                     };
-                    out_lines.push(format!("{pad}{}.{name} = {fval};", shorten_java_type(&owner)));
+                    out_lines.push(format!(
+                        "{pad}{}.{name} = {fval};",
+                        shorten_java_type(&owner)
+                    ));
                 }
             }
             0xb4 => {
@@ -1534,7 +1561,13 @@ fn lift_linear_range(
                     let obj = stack.pop().unwrap_or_else(|| "this".into());
                     let (_, name, desc) = cp_member(&cls.pool, cp_idx);
                     let fval = if desc == "Z" {
-                        if val == "1" { "true".into() } else if val == "0" { "false".into() } else { val }
+                        if val == "1" {
+                            "true".into()
+                        } else if val == "0" {
+                            "false".into()
+                        } else {
+                            val
+                        }
                     } else {
                         val
                     };
@@ -1562,7 +1595,9 @@ fn lift_linear_range(
                         let recv = stack.pop().unwrap_or_else(|| "this".into());
                         if name == "<init>" {
                             if is_ctor && recv == "this" {
-                                if owner == cls.super_internal.as_deref().unwrap_or("java/lang/Object") {
+                                if owner
+                                    == cls.super_internal.as_deref().unwrap_or("java/lang/Object")
+                                {
                                     if !args_str.is_empty() {
                                         out_lines.push(format!("{pad}super({args_str});"));
                                     }
@@ -1583,14 +1618,12 @@ fn lift_linear_range(
                                 out_lines.push(format!("{pad}{recv}.{name}({args_str});"));
                             }
                         } else {
-                            let target = if opcode == 0xb7
-                                && recv == "this"
-                                && owner != cls.this_internal
-                            {
-                                "super".to_owned()
-                            } else {
-                                recv
-                            };
+                            let target =
+                                if opcode == 0xb7 && recv == "this" && owner != cls.this_internal {
+                                    "super".to_owned()
+                                } else {
+                                    recv
+                                };
                             let call = format!("{target}.{name}({args_str})");
                             if ret == "V" {
                                 out_lines.push(format!("{pad}{call};"));
@@ -1682,7 +1715,9 @@ fn lift_linear_range(
                 stack.push(format!("{arr}.length"));
             }
             0xbf => {
-                let exc = stack.pop().unwrap_or_else(|| "new RuntimeException()".into());
+                let exc = stack
+                    .pop()
+                    .unwrap_or_else(|| "new RuntimeException()".into());
                 out_lines.push(format!("{pad}throw {exc};"));
             }
             0xc0 => {
@@ -1792,8 +1827,16 @@ pub(crate) fn render_parsed_class_java(
         let _ = write!(header, " extends {}", shorten_java_type(sup));
     }
     if !cls.interfaces.is_empty() {
-        let kw = if is_interface { "extends" } else { "implements" };
-        let ifaces: Vec<String> = cls.interfaces.iter().map(|s| shorten_java_type(s)).collect();
+        let kw = if is_interface {
+            "extends"
+        } else {
+            "implements"
+        };
+        let ifaces: Vec<String> = cls
+            .interfaces
+            .iter()
+            .map(|s| shorten_java_type(s))
+            .collect();
         let _ = write!(header, " {kw} {}", ifaces.join(", "));
     }
     let _ = writeln!(out, "{header} {{");
@@ -1914,7 +1957,11 @@ pub(crate) fn render_parsed_class_java(
                 format!(" throws {}", exs.join(", "))
             };
             if is_ctor {
-                let _ = write!(out, "{mmods}{class_name}({}){throws_clause}", params_fmt.join(", "));
+                let _ = write!(
+                    out,
+                    "{mmods}{class_name}({}){throws_clause}",
+                    params_fmt.join(", ")
+                );
             } else {
                 let ret_ty = descriptor_to_java_type(&ret_desc);
                 let _ = write!(
@@ -1957,7 +2004,10 @@ pub(crate) fn render_parsed_class_java(
             } else {
                 // Partition first guarded try block cleanly if present
                 let h = &m.handlers[0];
-                let try_start = ops.iter().position(|o| o.pc >= usize::from(h.start_pc)).unwrap_or(0);
+                let try_start = ops
+                    .iter()
+                    .position(|o| o.pc >= usize::from(h.start_pc))
+                    .unwrap_or(0);
                 let try_end = ops
                     .iter()
                     .position(|o| o.pc >= usize::from(h.end_pc))
@@ -2199,7 +2249,10 @@ pub fn decompile_jvm_classes(
     })
 }
 
-pub fn decompile_jvm_path(path: &Path, opts: &JvmJavaDecompileOptions) -> Result<JvmJavaReport, String> {
+pub fn decompile_jvm_path(
+    path: &Path,
+    opts: &JvmJavaDecompileOptions,
+) -> Result<JvmJavaReport, String> {
     let bytes = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
     if bytes.starts_with(b"\xca\xfe\xba\xbe") {
         return decompile_jvm_classes(&[bytes], opts, None);

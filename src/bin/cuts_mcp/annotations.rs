@@ -1,10 +1,10 @@
 //! Requests of the saved-annotation tools (batch 10, track annot). The
 //! logic is in `cuts::annotations::tools`.
 
+use cuts::annotations::{Source, tools::Writer};
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde_json::Value;
-use cuts::annotations::{Source, tools::Writer};
 
 use super::BinaryRef;
 

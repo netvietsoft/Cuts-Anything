@@ -2010,8 +2010,7 @@ impl<'m, 'r, 'a> Exec<'m, 'r, 'a> {
             }
             Aarch64FloatOp::SquareRoot => f(0)?.sqrt(),
             Aarch64FloatOp::Compare | Aarch64FloatOp::CompareSignaling => {
-                self.pending
-                    .push(Pending::Nzcv(compare_nzcv(f(0)?, f(1)?)));
+                self.pending.push(Pending::Nzcv(compare_nzcv(f(0)?, f(1)?)));
                 return Ok(());
             }
             Aarch64FloatOp::ConditionalCompare { code, fallback, .. } => {

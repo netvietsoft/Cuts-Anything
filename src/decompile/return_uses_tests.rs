@@ -531,22 +531,13 @@ fn aarch64_caller_index_tracks_int_reads_float_handoff_and_adrp_taken() {
     assert!(float_live.float_handed_on);
 
     // bl callee; mov x1, x0; mov w0, #0; ret -> x0 read before overwrite.
-    assert_eq!(
-        check(&[0xaa00_03e1, 0x5280_0000, 0xd65f_03c0], &[]),
-        None
-    );
+    assert_eq!(check(&[0xaa00_03e1, 0x5280_0000, 0xd65f_03c0], &[]), None);
 
     // bl callee; mov x2, x1; mov w0, #0; ret -> x1 read before overwrite.
-    assert_eq!(
-        check(&[0xaa01_03e2, 0x5280_0000, 0xd65f_03c0], &[]),
-        None
-    );
+    assert_eq!(check(&[0xaa01_03e2, 0x5280_0000, 0xd65f_03c0], &[]), None);
 
     // bl callee; bl outside (+0x4000 from 0x1004 = 0x9400_1000); mov w0, #0; ret -> external BL may read x0.
-    assert_eq!(
-        check(&[0x9400_1000, 0x5280_0000, 0xd65f_03c0], &[]),
-        None
-    );
+    assert_eq!(check(&[0x9400_1000, 0x5280_0000, 0xd65f_03c0], &[]), None);
 
     // adrp x0, #0 (0x9000_0000) + add x0, x0, #0x100 (0x9104_0000) at 0x1080 takes 0x1100's address -> None.
     assert_eq!(
@@ -633,6 +624,8 @@ fn aarch64_plt_zero_float_and_depth_4_and_non_float_ret_caller() {
     dwords[0x92] = 0xd65f_03c0;
     let dbytes = encode(&dwords);
     let idx_depth = CallerIndex::scan_aarch64(vec![(0x1000, dbytes)], &[], None);
-    let deep = idx_depth.unread_result(0x1100).expect("depth 4 clears x0 and v0");
+    let deep = idx_depth
+        .unread_result(0x1100)
+        .expect("depth 4 clears x0 and v0");
     assert!(!deep.float_handed_on);
 }

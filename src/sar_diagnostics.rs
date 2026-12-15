@@ -27,7 +27,9 @@ use crate::dev_polish::LineageGraph;
 use crate::emulate;
 use crate::image::Image;
 use crate::protocol_schema::ProtocolSchemaReport;
-use crate::reconstruct::{BinaryProvenance, JniBridgeEntry, LinkRecord, PeelRecord, ProjectManifest};
+use crate::reconstruct::{
+    BinaryProvenance, JniBridgeEntry, LinkRecord, PeelRecord, ProjectManifest,
+};
 use crate::state_flow::StateFlowReport;
 use crate::system_arch::SystemArchReport;
 use crate::unity_scene::UnityProjectReport;
@@ -526,7 +528,8 @@ fn is_asn1_der_structure(bytes: &[u8]) -> bool {
     } else if b1 == 0x81 {
         bytes.len() >= 3 && 3usize + usize::from(bytes[2]) == bytes.len()
     } else if b1 == 0x82 {
-        bytes.len() >= 4 && 4usize + usize::from(u16::from_be_bytes([bytes[2], bytes[3]])) == bytes.len()
+        bytes.len() >= 4
+            && 4usize + usize::from(u16::from_be_bytes([bytes[2], bytes[3]])) == bytes.len()
     } else {
         false
     }
@@ -543,7 +546,8 @@ fn is_base64_encrypted_payload(bytes: &[u8]) -> bool {
     let b64_ok = sample
         .iter()
         .filter(|&&b| {
-            b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'\r' | b'\n' | b'-' | b'_')
+            b.is_ascii_alphanumeric()
+                || matches!(b, b'+' | b'/' | b'=' | b'\r' | b'\n' | b'-' | b'_')
         })
         .count();
     if b64_ok * 100 < sample.len() * 98 {
@@ -907,7 +911,8 @@ fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnostic
                     FileIssueKind::Undecodable,
                     0.0,
                     format!("Opaque high-entropy encrypted binary blob ({ent:.2} bits/byte)"),
-                    "Encrypted static asset cannot be decoded without runtime decryption key.".into(),
+                    "Encrypted static asset cannot be decoded without runtime decryption key."
+                        .into(),
                 );
             }
             if ascii_ratio >= 0.55
@@ -935,7 +940,8 @@ fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnostic
                 None,
                 FileIssueKind::Undecodable,
                 0.0,
-                "Proprietary non-UTF8 binary asset/dictionary without standard container header".into(),
+                "Proprietary non-UTF8 binary asset/dictionary without standard container header"
+                    .into(),
                 "Analyze the loader class referencing this asset path inside DEX bytecode.".into(),
             );
         }
@@ -944,8 +950,18 @@ fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnostic
     // Mismatched magic for known code/binary extensions -> Undecodable
     if matches!(
         ext,
-        "so" | "elf" | "dll" | "exe" | "dylib" | "dex" | "class" | "pyc" | "luac" | "jsc" | "asar"
-            | "unity3d" | "bundle"
+        "so" | "elf"
+            | "dll"
+            | "exe"
+            | "dylib"
+            | "dex"
+            | "class"
+            | "pyc"
+            | "luac"
+            | "jsc"
+            | "asar"
+            | "unity3d"
+            | "bundle"
     ) {
         let ent = shannon_entropy(bytes);
         let note = if ent >= 7.75 && len >= 256 {
@@ -1080,7 +1096,10 @@ fn scan_zip_archive_entries<R: Read + Seek>(
                 if e.is_dir() {
                     continue;
                 }
-                let nm = e.name().map(|c| c.into_owned()).unwrap_or_else(|_| format!("entry_{i}"));
+                let nm = e
+                    .name()
+                    .map(|c| c.into_owned())
+                    .unwrap_or_else(|_| format!("entry_{i}"));
                 let display_nm = if prefix.is_empty() {
                     nm.clone()
                 } else {
@@ -1155,7 +1174,11 @@ fn scan_zip_archive_entries<R: Read + Seek>(
                     || (lower.starts_with("res/") && lower.ends_with(".xml"))
                     || ((lower.starts_with("assets/") || lower.contains("/assets/"))
                         && (lower.ends_with(".bin") || !file_leaf.contains('.')))
-                    || (lower.starts_with("payload/") && lower.contains(".app/") && !lower.ends_with(".png") && !lower.ends_with(".nib") && !lower.contains('.'));
+                    || (lower.starts_with("payload/")
+                        && lower.contains(".app/")
+                        && !lower.ends_with(".png")
+                        && !lower.ends_with(".nib")
+                        && !lower.contains('.'));
                 record_split_candidate(&display_nm, e.size(), split_groups);
                 if !interesting && e.size() > 0 {
                     continue;
@@ -1231,7 +1254,10 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if matches!(ext.as_str(), "apk" | "apks" | "xapk" | "zip" | "jar" | "ipa") {
+        if matches!(
+            ext.as_str(),
+            "apk" | "apks" | "xapk" | "zip" | "jar" | "ipa"
+        ) {
             match File::open(input.input_path).and_then(|f| Ok((f.metadata()?.len(), f))) {
                 Ok((arch_len, f)) => {
                     if arch_len == 0 {
@@ -1288,7 +1314,10 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
                 let p = ent.path();
                 if p.is_dir() {
                     let dn = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-                    if !matches!(dn, ".cuts" | "diagnostics" | "diagrams" | "native" | "architecture") {
+                    if !matches!(
+                        dn,
+                        ".cuts" | "diagnostics" | "diagrams" | "native" | "architecture"
+                    ) {
                         stack.push(p);
                     }
                     continue;
@@ -1484,27 +1513,32 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
             (clean_cnt as f64 / total_f as f64) * 100.0
         };
         if total_f == 0 {
-            if let Some(rec) = records
-                .iter_mut()
-                .find(|r| r.category == FileIssueKind::Healthy && r.path.to_ascii_lowercase().ends_with(&base))
-            {
-                let sz = fs::metadata(&b.source_path).map(|m| m.len()).unwrap_or(rec.byte_size);
-                if shannon_entropy(&fs::read(&b.source_path).unwrap_or_default()) >= 7.75 && sz >= 2048 {
+            if let Some(rec) = records.iter_mut().find(|r| {
+                r.category == FileIssueKind::Healthy && r.path.to_ascii_lowercase().ends_with(&base)
+            }) {
+                let sz = fs::metadata(&b.source_path)
+                    .map(|m| m.len())
+                    .unwrap_or(rec.byte_size);
+                if shannon_entropy(&fs::read(&b.source_path).unwrap_or_default()) >= 7.75
+                    && sz >= 2048
+                {
                     rec.category = FileIssueKind::Undecodable;
                     rec.severity = FileIssueKind::Undecodable.severity().to_owned();
                     rec.decoded_ratio_pct = 0.0;
-                    rec.reason = "Packed/encrypted native sections yielded 0 discoverable functions".into();
+                    rec.reason =
+                        "Packed/encrypted native sections yielded 0 discoverable functions".into();
                 } else {
                     rec.category = FileIssueKind::PartialDecode;
                     rec.severity = FileIssueKind::PartialDecode.severity().to_owned();
                     rec.decoded_ratio_pct = 15.0;
-                    rec.reason = "Valid executable header, but 0 functions discovered within budget".into();
+                    rec.reason =
+                        "Valid executable header, but 0 functions discovered within budget".into();
                 }
             }
         } else if fallback_cnt > 0
-            && let Some(rec) = records
-                .iter_mut()
-                .find(|r| r.category == FileIssueKind::Healthy && r.path.to_ascii_lowercase().ends_with(&base))
+            && let Some(rec) = records.iter_mut().find(|r| {
+                r.category == FileIssueKind::Healthy && r.path.to_ascii_lowercase().ends_with(&base)
+            })
         {
             rec.category = FileIssueKind::PartialDecode;
             rec.severity = FileIssueKind::PartialDecode.severity().to_owned();
@@ -1512,7 +1546,8 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
             rec.reason = format!(
                 "{fallback_cnt}/{total_f} reconstructed functions fell back to partial/disassembly lifting"
             );
-            rec.remediation = "Increase `--max-functions` or inspect partial IR instructions.".into();
+            rec.remediation =
+                "Increase `--max-functions` or inspect partial IR instructions.".into();
         }
     }
 
@@ -1638,7 +1673,10 @@ fn run_native_emulation_probe(
 fn compute_source_obfuscation(name: &str, body: &str) -> (u32, Vec<String>) {
     let mut score = 0u32;
     let mut ev = Vec::new();
-    if body.contains("switch (_pc)") || body.contains("_cuts_dispatch") || body.contains("while (true) {\n        switch") {
+    if body.contains("switch (_pc)")
+        || body.contains("_cuts_dispatch")
+        || body.contains("while (true) {\n        switch")
+    {
         score += 55;
         ev.push("Control-flow-flattening state dispatcher".into());
     }
@@ -1657,7 +1695,11 @@ fn compute_source_obfuscation(name: &str, body: &str) -> (u32, Vec<String>) {
         ev.push("VM/OLLVM naming marker".into());
     }
     if name.len() >= 4
-        && (name.contains("O0O") || name.contains("l1l") || name.chars().all(|c| matches!(c, 'l' | 'I' | '1' | 'O' | '0')))
+        && (name.contains("O0O")
+            || name.contains("l1l")
+            || name
+                .chars()
+                .all(|c| matches!(c, 'l' | 'I' | '1' | 'O' | '0')))
     {
         score += 25;
         ev.push("Lookalike obfuscated identifier".into());
@@ -1695,7 +1737,10 @@ fn audit_functions(
             let Some(va) = parse_va_u64(&fp.va) else {
                 continue;
             };
-            let body = c_map.get(&fp.va.to_ascii_lowercase()).map(String::as_str).unwrap_or("");
+            let body = c_map
+                .get(&fp.va.to_ascii_lowercase())
+                .map(String::as_str)
+                .unwrap_or("");
             let mut callees = Vec::new();
             let mut seen_callees = BTreeSet::new();
             for cand in &known_names {
@@ -1775,7 +1820,9 @@ fn audit_functions(
                     ev.push(format!("Emulation hit `{r}` in flattened CFG"));
                     FunctionHealthKind::Obfuscated
                 } else {
-                    ev.push(format!("Emulation hit `{r}` (non-terminating loop / runaway execution)"));
+                    ev.push(format!(
+                        "Emulation hit `{r}` (non-terminating loop / runaway execution)"
+                    ));
                     FunctionHealthKind::Misbehaving
                 }
             } else if obf_score >= 45 || b.stem.to_ascii_lowercase().contains("vmp") {
@@ -1788,7 +1835,10 @@ fn audit_functions(
                 || fp.status == "partial"
                 || body.contains("unknown_")
             {
-                ev.push(format!("Decompile status `{}` or unresolved operand(s)", fp.status));
+                ev.push(format!(
+                    "Decompile status `{}` or unresolved operand(s)",
+                    fp.status
+                ));
                 FunctionHealthKind::DegradedPartial
             } else {
                 FunctionHealthKind::Healthy
@@ -1842,7 +1892,8 @@ fn audit_functions(
     let _ = missing_file_stems;
 
     let mut ordered_sources: Vec<&(String, String)> = input.collected_sources.iter().collect();
-    ordered_sources.sort_by_key(|(_, s)| !(s.contains("VMRunner.") || s.contains("System.loadLibrary(")));
+    ordered_sources
+        .sort_by_key(|(_, s)| !(s.contains("VMRunner.") || s.contains("System.loadLibrary(")));
 
     let mut managed_sampled = 0usize;
     for (owner, src) in ordered_sources {
@@ -1861,7 +1912,8 @@ fn audit_functions(
         while idx < lines.len() && managed_sampled < 128 {
             let t = lines[idx].trim();
             // Unimplemented native method declaration without resolved JNI implementation
-            if t.contains(" native ") && t.ends_with(';') && t.contains('(') && !t.starts_with("//") {
+            if t.contains(" native ") && t.ends_with(';') && t.contains('(') && !t.starts_with("//")
+            {
                 if let Some(mname) = extract_method_name_from_sig(t) {
                     let has_bridge = resolved_jni_methods
                         .iter()
@@ -1873,7 +1925,9 @@ fn audit_functions(
                     };
                     let mut ev = Vec::new();
                     if !has_bridge {
-                        ev.push("Declared `native` without resolved `.so` JNI symbol address".into());
+                        ev.push(
+                            "Declared `native` without resolved `.so` JNI symbol address".into(),
+                        );
                     }
                     managed_sampled += 1;
                     out.push(FunctionHealthRecord {
@@ -1976,7 +2030,8 @@ fn audit_functions(
                             "Method throws NotImplemented/Stub exception instead of running".into()
                         }
                         FunctionHealthKind::Obfuscated => {
-                            "Managed method uses dispatcher flattening or opaque control flow".into()
+                            "Managed method uses dispatcher flattening or opaque control flow"
+                                .into()
                         }
                         FunctionHealthKind::DegradedPartial => {
                             "Managed method contains partial/untyped subexpressions".into()
@@ -2002,7 +2057,11 @@ fn is_valid_vm_asset_id(s: &str) -> bool {
 }
 
 fn resolve_string_ident_in_source(full_src: &str, ident: &str) -> Option<String> {
-    if ident.is_empty() || !ident.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$') {
+    if ident.is_empty()
+        || !ident
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+    {
         return None;
     }
     let needle = format!("{ident} = \"");
@@ -2085,8 +2144,11 @@ fn run_process_connectivity_tests(
         functions.iter().map(|f| (f.id.as_str(), f)).collect();
     let fn_by_name: BTreeMap<&str, &FunctionHealthRecord> =
         functions.iter().map(|f| (f.name.as_str(), f)).collect();
-    let bin_by_stem: BTreeMap<&str, &BinaryProvenance> =
-        input.binaries.iter().map(|b| (b.stem.as_str(), b)).collect();
+    let bin_by_stem: BTreeMap<&str, &BinaryProvenance> = input
+        .binaries
+        .iter()
+        .map(|b| (b.stem.as_str(), b))
+        .collect();
 
     // 1. Cross-Layer JNI Bridges
     for (idx, jb) in input.jni_bridges.iter().enumerate() {
@@ -2115,7 +2177,10 @@ fn run_process_connectivity_tests(
         {
             let stem = lib.trim_end_matches(".so");
             let id_key = format!("{stem}::{va_str}");
-            if let Some(frec) = fn_by_id.get(id_key.as_str()).or_else(|| fn_by_name.get(jb.jni_symbol.as_str())) {
+            if let Some(frec) = fn_by_id
+                .get(id_key.as_str())
+                .or_else(|| fn_by_name.get(jb.jni_symbol.as_str()))
+            {
                 target_cat = frec.category;
                 if let Some(ref pr) = frec.emulator_probe {
                     target_detail = pr.clone();
@@ -2129,10 +2194,15 @@ fn run_process_connectivity_tests(
                     .iter()
                     .filter_map(|f| parse_va_u64(&f.va))
                     .collect();
-                if let Some((reason, _, ret)) = run_native_emulation_probe(&img, va, &jb.jni_symbol, &starts, 8_000, 6) {
+                if let Some((reason, _, ret)) =
+                    run_native_emulation_probe(&img, va, &jb.jni_symbol, &starts, 8_000, 6)
+                {
                     emu_ok = matches!(reason.as_str(), "returned" | "reached" | "stopped_at_call");
                     if target_detail.is_empty() {
-                        target_detail = format!("{reason}{}", ret.map(|v| format!(" ret={v}")).unwrap_or_default());
+                        target_detail = format!(
+                            "{reason}{}",
+                            ret.map(|v| format!(" ret={v}")).unwrap_or_default()
+                        );
                     }
                 }
             }
@@ -2145,7 +2215,10 @@ fn run_process_connectivity_tests(
         }
         let status = if broken_at.is_some() {
             ProcessTestStatus::Failed
-        } else if matches!(target_cat, FunctionHealthKind::Obfuscated | FunctionHealthKind::DegradedPartial) {
+        } else if matches!(
+            target_cat,
+            FunctionHealthKind::Obfuscated | FunctionHealthKind::DegradedPartial
+        ) {
             ProcessTestStatus::Degraded
         } else {
             ProcessTestStatus::Passed
@@ -2215,7 +2288,9 @@ fn run_process_connectivity_tests(
         }
         if f.language != "native_c"
             && f.category == FunctionHealthKind::NonFunctional
-            && f.evidence.iter().any(|e| e.contains("native` without resolved"))
+            && f.evidence
+                .iter()
+                .any(|e| e.contains("native` without resolved"))
         {
             let cname = format!("{}.{}", f.owner_module, f.name);
             tests.push(ProcessConnectivityTest {
@@ -2349,9 +2424,13 @@ fn run_process_connectivity_tests(
             };
             let status = if broken_at.is_some() {
                 ProcessTestStatus::Failed
-            } else if matches!(caller_cat, FunctionHealthKind::Obfuscated | FunctionHealthKind::DegradedPartial)
-                || matches!(callee_cat, FunctionHealthKind::Obfuscated | FunctionHealthKind::DegradedPartial)
-            {
+            } else if matches!(
+                caller_cat,
+                FunctionHealthKind::Obfuscated | FunctionHealthKind::DegradedPartial
+            ) || matches!(
+                callee_cat,
+                FunctionHealthKind::Obfuscated | FunctionHealthKind::DegradedPartial
+            ) {
                 ProcessTestStatus::Degraded
             } else {
                 ProcessTestStatus::Passed
@@ -2418,7 +2497,12 @@ fn run_process_connectivity_tests(
             .filter(|f| f.language == "native_c" && !tested_actors.contains(&f.name))
             .collect();
         // Balance healthy + broken representatives cleanly
-        native_cands.sort_by_key(|f| (!matches!(f.category, FunctionHealthKind::Healthy), f.name.clone()));
+        native_cands.sort_by_key(|f| {
+            (
+                !matches!(f.category, FunctionHealthKind::Healthy),
+                f.name.clone(),
+            )
+        });
         for f in native_cands.into_iter().take(6) {
             if tests.len() >= MAX_PROCESS_TESTS {
                 break;
@@ -2739,7 +2823,11 @@ fn render_feature_tree_md(
         let gid = safe_mermaid_id("MOD", gi);
         let file_tag = files
             .iter()
-            .find(|fl| fl.path.to_ascii_lowercase().contains(&module_nm.to_ascii_lowercase()))
+            .find(|fl| {
+                fl.path
+                    .to_ascii_lowercase()
+                    .contains(&module_nm.to_ascii_lowercase())
+            })
             .map_or("OK", |fl| fl.category.tag());
         let _ = writeln!(
             md,
@@ -2782,7 +2870,10 @@ fn render_lineage_tree_md(
     files: &[FileDiagnosticRecord],
 ) -> String {
     let mut md = String::new();
-    let _ = writeln!(md, "# Cây Phả Hệ Kiến Trúc & Kế Thừa (Lineage Tree) — {app_name}\n");
+    let _ = writeln!(
+        md,
+        "# Cây Phả Hệ Kiến Trúc & Kế Thừa (Lineage Tree) — {app_name}\n"
+    );
 
     md.push_str("## 1. Phả hệ Tệp & Tầng Container (Artifact Peeling Lineage)\n\n");
     md.push_str("```mermaid\nflowchart TD\n");
@@ -2840,7 +2931,22 @@ fn render_lineage_tree_md(
         let referenced_by_non_sdk: BTreeSet<String> = lg
             .classes
             .values()
-            .filter(|c| !matches!(c.fqn.as_str(), "java.lang.Object" | "android.app.Activity" | "android.app.Service" | "android.view.View.OnClickListener" | "androidx.appcompat.app.AppCompatActivity" | "java.lang.Runnable" | "java.util.concurrent.Callable" | "okhttp3.Interceptor" | "System.Object" | "UnityEngine.MonoBehaviour" | "flutter.State"))
+            .filter(|c| {
+                !matches!(
+                    c.fqn.as_str(),
+                    "java.lang.Object"
+                        | "android.app.Activity"
+                        | "android.app.Service"
+                        | "android.view.View.OnClickListener"
+                        | "androidx.appcompat.app.AppCompatActivity"
+                        | "java.lang.Runnable"
+                        | "java.util.concurrent.Callable"
+                        | "okhttp3.Interceptor"
+                        | "System.Object"
+                        | "UnityEngine.MonoBehaviour"
+                        | "flutter.State"
+                )
+            })
             .flat_map(|c| {
                 c.super_fqn
                     .iter()
@@ -2867,7 +2973,9 @@ fn render_lineage_tree_md(
                         | "UnityEngine.MonoBehaviour"
                         | "flutter.State"
                 );
-                !is_sdk_seed || !c.direct_subclasses.is_empty() || referenced_by_non_sdk.contains(&c.fqn)
+                !is_sdk_seed
+                    || !c.direct_subclasses.is_empty()
+                    || referenced_by_non_sdk.contains(&c.fqn)
             })
             .collect();
         nodes.sort_by_key(|c| {
@@ -2920,7 +3028,11 @@ fn render_lineage_tree_md(
                 let iid = id_map[iface].clone();
                 if declared.insert(iid.clone()) {
                     let if_short = iface.rsplit('.').next().unwrap_or(iface);
-                    let _ = writeln!(md, "    {iid}[\"interface {}\"]", safe_mermaid_label(if_short));
+                    let _ = writeln!(
+                        md,
+                        "    {iid}[\"interface {}\"]",
+                        safe_mermaid_label(if_short)
+                    );
                 }
                 let _ = writeln!(md, "    {iid} -.-> {cid}");
                 edges_emitted += 1;
@@ -2944,7 +3056,10 @@ fn render_system_activity_md(
     report: &SarDiagnosticsReport,
 ) -> String {
     let mut md = String::new();
-    let _ = writeln!(md, "# Sơ Đồ Hoạt Động Hệ Thống (System Activity) — {app_name}\n");
+    let _ = writeln!(
+        md,
+        "# Sơ Đồ Hoạt Động Hệ Thống (System Activity) — {app_name}\n"
+    );
 
     md.push_str("## 1. Chu Trình Trạng Thái Vận Hành Hệ Thống\n\n");
     md.push_str("```mermaid\nstateDiagram-v2\n");
@@ -2955,12 +3070,19 @@ fn render_system_activity_md(
         md.push_str("    Boot_Init --> Container_DI_UI: Initialize Module Symbols & Sections\n");
     }
     md.push_str("    Container_DI_UI --> Active_Business_Logic: User Event / Dispatch\n");
-    md.push_str("    Active_Business_Logic --> Native_Crypto_Bridge: JNI / PInvoke / Direct Native Call\n");
+    md.push_str(
+        "    Active_Business_Logic --> Native_Crypto_Bridge: JNI / PInvoke / Direct Native Call\n",
+    );
     md.push_str("    Native_Crypto_Bridge --> Protocol_Storage_IO: Sign Request / SQLite / API\n");
     md.push_str("    Protocol_Storage_IO --> [*]: Response / Render Update\n");
-    if report.file_issues_count > 0 || report.function_counts.non_functional > 0 || report.function_counts.misbehaving > 0 {
+    if report.file_issues_count > 0
+        || report.function_counts.non_functional > 0
+        || report.function_counts.misbehaving > 0
+    {
         md.push_str("    Active_Business_Logic --> Degraded_Fault_Branch: Broken / Fault / Missing Dependency\n");
-        md.push_str("    Native_Crypto_Bridge --> Degraded_Fault_Branch: Trap / Fault / Obfuscated Guard\n");
+        md.push_str(
+            "    Native_Crypto_Bridge --> Degraded_Fault_Branch: Trap / Fault / Obfuscated Guard\n",
+        );
         md.push_str("    Degraded_Fault_Branch --> [*]: Abort / Diagnostic Alert\n");
     }
     md.push_str("```\n\n");
@@ -2970,14 +3092,18 @@ fn render_system_activity_md(
     let _ = writeln!(
         md,
         "    S_UI[\"UI & Containers ({} unity, {} android, {} web)\"]",
-        input.unity.map_or(0, |u| u.scenes_emitted + u.prefabs_emitted),
+        input
+            .unity
+            .map_or(0, |u| u.scenes_emitted + u.prefabs_emitted),
         input.android.map_or(0, |a| a.layouts_decoded),
         input.web.map_or(0, |w| w.modules_extracted),
     );
     let _ = writeln!(
         md,
         "    S_FLOW[\"State & Async ({} async/coro, {} nav, {} FSM)\"]",
-        input.state_flow.map_or(0, |s| s.coroutines_unfolded + s.async_methods_unfolded),
+        input
+            .state_flow
+            .map_or(0, |s| s.coroutines_unfolded + s.async_methods_unfolded),
         input.state_flow.map_or(0, |s| s.navigation_edges_count),
         input.state_flow.map_or(0, |s| s.state_machines_count),
     );
@@ -3015,12 +3141,12 @@ fn render_system_activity_md(
     md
 }
 
-fn render_process_flows_md(
-    app_name: &str,
-    process_tests: &[ProcessConnectivityTest],
-) -> String {
+fn render_process_flows_md(app_name: &str, process_tests: &[ProcessConnectivityTest]) -> String {
     let mut md = String::new();
-    let _ = writeln!(md, "# Flow Các Chức Năng & Tiến Trình Liên Thông — {app_name}\n");
+    let _ = writeln!(
+        md,
+        "# Flow Các Chức Năng & Tiến Trình Liên Thông — {app_name}\n"
+    );
 
     md.push_str("## 1. Sơ Đồ Kiểm Thử Kết Nối Tiến Trình (Connectivity Overview)\n\n");
     md.push_str("```mermaid\nflowchart LR\n");
@@ -3058,7 +3184,13 @@ fn render_process_flows_md(
         let seq_ident = |raw: &str| -> String {
             let mut s: String = raw
                 .chars()
-                .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
                 .collect();
             while s.contains("__") {
                 s = s.replace("__", "_");
@@ -3103,7 +3235,9 @@ fn render_process_flows_md(
     }
 
     md.push_str("## 3. Kết Quả Test Liên Thông Chức Năng\n\n");
-    md.push_str("| ID | Tiến trình / Luồng | Loại | Kết quả | Xác minh giả lập | Thông báo từ Cuts |\n");
+    md.push_str(
+        "| ID | Tiến trình / Luồng | Loại | Kết quả | Xác minh giả lập | Thông báo từ Cuts |\n",
+    );
     md.push_str("|---|---|---|---|---|---|\n");
     for pt in process_tests {
         let _ = writeln!(
@@ -3113,7 +3247,11 @@ fn render_process_flows_md(
             safe_mermaid_label(&pt.name),
             pt.kind,
             pt.status.tag(),
-            if pt.emulated_verified { "yes" } else { "static" },
+            if pt.emulated_verified {
+                "yes"
+            } else {
+                "static"
+            },
             safe_mermaid_label(&pt.notification)
         );
     }
@@ -3122,7 +3260,11 @@ fn render_process_flows_md(
 
 fn render_diagnostic_report_md(rep: &SarDiagnosticsReport) -> String {
     let mut md = String::new();
-    let _ = writeln!(md, "# Báo Cáo Chẩn Đoán Tái Dựng & Kiến Trúc — {}\n", rep.app_name);
+    let _ = writeln!(
+        md,
+        "# Báo Cáo Chẩn Đoán Tái Dựng & Kiến Trúc — {}\n",
+        rep.app_name
+    );
     let _ = writeln!(
         md,
         "- **Trạng thái tổng thể:** `{}`\n\
@@ -3151,18 +3293,32 @@ fn render_diagnostic_report_md(rep: &SarDiagnosticsReport) -> String {
 
     md.push_str("## Thông Báo Tự Động Từ Cuts\n\n");
     for n in rep.notifications.iter().take(64) {
-        let _ = writeln!(md, "- **[{}]** (`{}` / `{}`) `{}` — {}", n.code, n.severity, n.scope, n.subject, n.message);
+        let _ = writeln!(
+            md,
+            "- **[{}]** (`{}` / `{}`) `{}` — {}",
+            n.code, n.severity, n.scope, n.subject, n.message
+        );
     }
     md.push('\n');
 
     md.push_str("## Phân Loại Tệp Gặp Vấn Đề\n\n");
     md.push_str("| Tệp | Định dạng | Kích thước | Phân loại | Tỷ lệ giải mã | Nguyên nhân |\n");
     md.push_str("|---|---|---:|---|---:|---|\n");
-    for f in rep.files.iter().filter(|f| f.category != FileIssueKind::Healthy).take(80) {
+    for f in rep
+        .files
+        .iter()
+        .filter(|f| f.category != FileIssueKind::Healthy)
+        .take(80)
+    {
         let _ = writeln!(
             md,
             "| `{}` | {} | {} | **{}** | {:.1}% | {} |",
-            f.path, f.detected_format, f.byte_size, f.category.tag(), f.decoded_ratio_pct, f.reason
+            f.path,
+            f.detected_format,
+            f.byte_size,
+            f.category.tag(),
+            f.decoded_ratio_pct,
+            f.reason
         );
     }
     md.push('\n');
@@ -3172,7 +3328,10 @@ fn render_diagnostic_report_md(rep: &SarDiagnosticsReport) -> String {
         ("Cây chức năng", "../diagrams/feature-tree.md"),
         ("Cây phả hệ", "../diagrams/lineage-tree.md"),
         ("Sơ đồ hoạt động hệ thống", "../diagrams/system-activity.md"),
-        ("Flow chức năng & tiến trình", "../diagrams/process-flows.md"),
+        (
+            "Flow chức năng & tiến trình",
+            "../diagrams/process-flows.md",
+        ),
     ] {
         let _ = writeln!(md, "- [{}]({})", name.0, name.1);
     }
@@ -3218,7 +3377,11 @@ pub fn format_cuts_notification_banner(rep: &SarDiagnosticsReport) -> String {
         rep.process_tests_failed
     );
     for n in rep.notifications.iter().take(12) {
-        let _ = writeln!(s, "  - [{}] {} ({}): {}", n.code, n.subject, n.severity, n.message);
+        let _ = writeln!(
+            s,
+            "  - [{}] {} ({}): {}",
+            n.code, n.subject, n.severity, n.message
+        );
     }
     if rep.notifications.len() > 12 {
         let _ = writeln!(
@@ -3230,7 +3393,9 @@ pub fn format_cuts_notification_banner(rep: &SarDiagnosticsReport) -> String {
     s
 }
 
-pub fn run_sar_diagnostics_and_diagrams(input: &SarDiagnosticsInput<'_>) -> Result<SarDiagnosticsReport> {
+pub fn run_sar_diagnostics_and_diagrams(
+    input: &SarDiagnosticsInput<'_>,
+) -> Result<SarDiagnosticsReport> {
     let files = audit_files(input);
     let mut fcounts = FileCategoryCounts::default();
     for f in &files {
@@ -3243,8 +3408,11 @@ pub fn run_sar_diagnostics_and_diagrams(input: &SarDiagnosticsInput<'_>) -> Resu
             FileIssueKind::PartialDecode => fcounts.partial_decode += 1,
         }
     }
-    let file_issues_count =
-        fcounts.empty + fcounts.truncated + fcounts.missing_dependency + fcounts.undecodable + fcounts.partial_decode;
+    let file_issues_count = fcounts.empty
+        + fcounts.truncated
+        + fcounts.missing_dependency
+        + fcounts.undecodable
+        + fcounts.partial_decode;
 
     let (functions, call_edges) = audit_functions(input);
     let mut fncounts = FunctionCategoryCounts::default();
@@ -3257,8 +3425,10 @@ pub fn run_sar_diagnostics_and_diagrams(input: &SarDiagnosticsInput<'_>) -> Resu
             FunctionHealthKind::DegradedPartial => fncounts.degraded_partial += 1,
         }
     }
-    let function_issues_count =
-        fncounts.obfuscated + fncounts.non_functional + fncounts.misbehaving + fncounts.degraded_partial;
+    let function_issues_count = fncounts.obfuscated
+        + fncounts.non_functional
+        + fncounts.misbehaving
+        + fncounts.degraded_partial;
 
     let process_tests = run_process_connectivity_tests(input, &files, &functions, &call_edges);
     let passed = process_tests
@@ -3380,10 +3550,18 @@ pub fn run_sar_diagnostics_and_diagrams(input: &SarDiagnosticsInput<'_>) -> Resu
     let act_md = render_system_activity_md(input.app_name, input, &report);
     let flow_md = render_process_flows_md(input.app_name, &report.process_tests);
 
-    report.diagrams.insert("feature-tree.md".into(), feat_md.clone());
-    report.diagrams.insert("lineage-tree.md".into(), lin_md.clone());
-    report.diagrams.insert("system-activity.md".into(), act_md.clone());
-    report.diagrams.insert("process-flows.md".into(), flow_md.clone());
+    report
+        .diagrams
+        .insert("feature-tree.md".into(), feat_md.clone());
+    report
+        .diagrams
+        .insert("lineage-tree.md".into(), lin_md.clone());
+    report
+        .diagrams
+        .insert("system-activity.md".into(), act_md.clone());
+    report
+        .diagrams
+        .insert("process-flows.md".into(), flow_md.clone());
 
     if let Some(out) = input.output_dir {
         let diag_dir = out.join("diagrams");
@@ -3446,7 +3624,10 @@ pub fn diagnose_path_or_workspace(
         let android_rep: Option<AndroidComponentsReport> =
             fs::read_to_string(path.join("android/ui-containers.json"))
                 .ok()
-                .and_then(|s| serde_json::from_str::<Vec<crate::android_components::DecodedLayoutSummary>>(&s).ok())
+                .and_then(|s| {
+                    serde_json::from_str::<Vec<crate::android_components::DecodedLayoutSummary>>(&s)
+                        .ok()
+                })
                 .map(|layouts| {
                     let di_bindings: Vec<crate::android_components::DiBinding> =
                         fs::read_to_string(path.join("android/di-containers.json"))
@@ -3529,17 +3710,20 @@ pub fn diagnose_path_or_workspace(
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default();
-        let twin: Option<BehavioralTwinReport> = fs::read_to_string(path.join("mock_server/routes.json"))
-            .ok()
-            .and_then(|s| serde_json::from_str::<crate::behavioral_twin::MockServerSpec>(&s).ok())
-            .map(|spec| BehavioralTwinReport {
-                status: "ok".into(),
-                mock_routes_count: spec.routes.len(),
-                equivalence_vectors_count: eq_vectors.len(),
-                routes: spec.routes,
-                equivalence_vectors: eq_vectors,
-                written_files: Vec::new(),
-            });
+        let twin: Option<BehavioralTwinReport> =
+            fs::read_to_string(path.join("mock_server/routes.json"))
+                .ok()
+                .and_then(|s| {
+                    serde_json::from_str::<crate::behavioral_twin::MockServerSpec>(&s).ok()
+                })
+                .map(|spec| BehavioralTwinReport {
+                    status: "ok".into(),
+                    mock_routes_count: spec.routes.len(),
+                    equivalence_vectors_count: eq_vectors.len(),
+                    routes: spec.routes,
+                    equivalence_vectors: eq_vectors,
+                    written_files: Vec::new(),
+                });
         let comp_graph: crate::system_arch::ComponentGraphReport =
             fs::read_to_string(path.join("architecture/component-graph.json"))
                 .ok()
@@ -3581,13 +3765,31 @@ pub fn diagnose_path_or_workspace(
         let mut collected = Vec::new();
         for gf in manifest.generated_files.iter().take(512) {
             let gp = Path::new(gf);
-            let ext = gp.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+            let ext = gp
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
             if matches!(
                 ext.as_str(),
-                "java" | "kt" | "cs" | "dart" | "cpp" | "c" | "js" | "tsx" | "vue" | "swift" | "m" | "h"
+                "java"
+                    | "kt"
+                    | "cs"
+                    | "dart"
+                    | "cpp"
+                    | "c"
+                    | "js"
+                    | "tsx"
+                    | "vue"
+                    | "swift"
+                    | "m"
+                    | "h"
             ) && let Ok(txt) = fs::read_to_string(gp)
             {
-                let lbl = gp.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                let lbl = gp
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 collected.push((lbl, txt));
             }
         }
@@ -3632,7 +3834,8 @@ pub fn diagnose_path_or_workspace(
     let mut sources = Vec::new();
 
     if let Ok(img) = Image::open(path) {
-        let cands = crate::reconstruct::collect_native_candidates(&img, path, max_functions.clamp(1, 64));
+        let cands =
+            crate::reconstruct::collect_native_candidates(&img, path, max_functions.clamp(1, 64));
         let stem = app_name.clone();
         let fns = cands
             .into_iter()
@@ -3656,7 +3859,10 @@ pub fn diagnose_path_or_workspace(
             functions: fns,
         });
     } else if path.is_file()
-        && path.extension().and_then(|s| s.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "apk" | "zip" | "ipa"))
+        && path
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "apk" | "zip" | "ipa"))
         && let Ok(f) = File::open(path)
         && let Ok(mut zip) = ZipArchive::new(f)
     {
@@ -3675,7 +3881,9 @@ pub fn diagnose_path_or_workspace(
             if lower.ends_with(".so")
                 || lower.ends_with(".dll")
                 || lower.ends_with(".dylib")
-                || (lower.starts_with("payload/") && lower.contains(".app/") && !lower.contains('.'))
+                || (lower.starts_with("payload/")
+                    && lower.contains(".app/")
+                    && !lower.contains('.'))
             {
                 let dest = td.path().join(format!("bin_{i}.bin"));
                 if let Ok(mut df) = File::create(&dest)
@@ -3734,16 +3942,24 @@ pub fn diagnose_path_or_workspace(
                     stack.push(p);
                 } else if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
                     let le = ext.to_ascii_lowercase();
-                    if matches!(le.as_str(), "java" | "kt" | "cs" | "js" | "tsx" | "dart" | "c" | "cpp")
-                        && let Ok(txt) = fs::read_to_string(&p)
+                    if matches!(
+                        le.as_str(),
+                        "java" | "kt" | "cs" | "js" | "tsx" | "dart" | "c" | "cpp"
+                    ) && let Ok(txt) = fs::read_to_string(&p)
                     {
-                        let lbl = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                        let lbl = p
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or_default();
                         sources.push((lbl, txt));
                     } else if matches!(le.as_str(), "so" | "dll" | "exe")
                         && let Ok(img) = Image::open(&p)
                     {
                         let cands = crate::reconstruct::collect_native_candidates(&img, &p, 24);
-                        let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                        let stem = p
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or_default();
                         let fns = cands
                             .into_iter()
                             .map(|(va, name, size)| crate::reconstruct::FunctionProvenance {
@@ -3789,8 +4005,10 @@ pub fn diagnose_path_or_workspace(
     }
     lineage.finalize();
 
-    let proto_rep = crate::protocol_schema::extract_protocol_and_schemas(path, &sources, &[], &[], None).ok();
-    let android_rep = crate::android_components::reconstruct_android_components(path, None, &[], &sources).ok();
+    let proto_rep =
+        crate::protocol_schema::extract_protocol_and_schemas(path, &sources, &[], &[], None).ok();
+    let android_rep =
+        crate::android_components::reconstruct_android_components(path, None, &[], &sources).ok();
     let state_rep = crate::state_flow::analyze_workspace_flows(&sources, &[], None).ok();
 
     let rep = run_sar_diagnostics_and_diagrams(&SarDiagnosticsInput {
@@ -3888,8 +4106,20 @@ mod tests {
             let txt = fs::read_to_string(ws_out.join(fname)).unwrap();
             assert!(!txt.is_empty(), "{fname}");
         }
-        assert!(fs::read_to_string(ws_out.join("diagrams/feature-tree.md")).unwrap().contains("```mermaid"));
-        assert!(fs::read_to_string(ws_out.join("diagrams/lineage-tree.md")).unwrap().contains("BaseService"));
-        assert!(fs::read_to_string(ws_out.join("diagrams/system-activity.md")).unwrap().contains("stateDiagram-v2"));
+        assert!(
+            fs::read_to_string(ws_out.join("diagrams/feature-tree.md"))
+                .unwrap()
+                .contains("```mermaid")
+        );
+        assert!(
+            fs::read_to_string(ws_out.join("diagrams/lineage-tree.md"))
+                .unwrap()
+                .contains("BaseService")
+        );
+        assert!(
+            fs::read_to_string(ws_out.join("diagrams/system-activity.md"))
+                .unwrap()
+                .contains("stateDiagram-v2")
+        );
     }
 }

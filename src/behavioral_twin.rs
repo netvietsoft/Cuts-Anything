@@ -120,7 +120,9 @@ fn default_mock_payload_for_path(path: &str, proto: Option<&ProtocolSchemaReport
                 if lp.contains(&msg.name.to_ascii_lowercase()) || pf.messages.len() == 1 {
                     for f in msg.fields.iter().take(8) {
                         let sample = match f.field_type.as_str() {
-                            "int32" | "int64" | "uint32" | "uint64" | "sint32" | "sint64" => json!(1),
+                            "int32" | "int64" | "uint32" | "uint64" | "sint32" | "sint64" => {
+                                json!(1)
+                            }
                             "float" | "double" => json!(1.0),
                             "bool" => json!(true),
                             _ => json!(format!("mock_{}", f.name)),
@@ -228,12 +230,16 @@ pub fn build_mock_axum_router(spec: &MockServerSpec) -> Router {
                 let digest_hex = crate::crypto_hash::hex_encode(&crate::crypto_hash::sha256(
                     p.to_string().as_bytes(),
                 ));
-                let header_val = axum::http::HeaderValue::from_str(&format!("{algo_lbl}:{digest_hex}"))
-                    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("SHA-256:00"));
+                let header_val =
+                    axum::http::HeaderValue::from_str(&format!("{algo_lbl}:{digest_hex}"))
+                        .unwrap_or_else(|_| axum::http::HeaderValue::from_static("SHA-256:00"));
                 async move {
                     (
                         StatusCode::OK,
-                        [(axum::http::header::HeaderName::from_static("x-cuts-signature"), header_val)],
+                        [(
+                            axum::http::header::HeaderName::from_static("x-cuts-signature"),
+                            header_val,
+                        )],
                         Json(p),
                     )
                 }
@@ -245,15 +251,18 @@ pub fn build_mock_axum_router(spec: &MockServerSpec) -> Router {
 
 pub async fn serve_mock_http(project_dir: &Path, host: &str, port: u16) -> Result<()> {
     let routes_p = project_dir.join("mock_server/routes.json");
-    let raw = fs::read_to_string(&routes_p)
-        .with_context(|| format!("missing {}", routes_p.display()))?;
+    let raw =
+        fs::read_to_string(&routes_p).with_context(|| format!("missing {}", routes_p.display()))?;
     let spec: MockServerSpec = serde_json::from_str(&raw)?;
     let router = build_mock_axum_router(&spec);
     let addr = format!("{host}:{port}");
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .with_context(|| format!("binding mock server on {addr}"))?;
-    eprintln!("cuts mock-serve listening on http://{addr} ({} route(s))", spec.routes.len());
+    eprintln!(
+        "cuts mock-serve listening on http://{addr} ({} route(s))",
+        spec.routes.len()
+    );
     axum::serve(listener, router).await?;
     Ok(())
 }
@@ -500,7 +509,11 @@ mod tests {
             .expect("generate behavioral twin");
         assert_eq!(rep.mock_routes_count, 1);
         assert!(dir.path().join("mock_server/server.py").is_file());
-        assert!(dir.path().join("verification/verify_equivalence.c").is_file());
+        assert!(
+            dir.path()
+                .join("verification/verify_equivalence.c")
+                .is_file()
+        );
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {

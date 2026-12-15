@@ -26,7 +26,8 @@ use crate::{
 };
 
 pub(crate) const FORMAT: &str = "pyc_pseudocode";
-const COVERAGE: &str = "Python bytecode pseudocode with symbolic operand stack and structured blocks";
+const COVERAGE: &str =
+    "Python bytecode pseudocode with symbolic operand stack and structured blocks";
 const MAX_LINES: usize = 16_384;
 const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
 const MAX_PAGE_BYTES: usize = 32 * 1024;
@@ -386,7 +387,9 @@ fn count_nested_codes(co: &pyc::PycCodeObject) -> usize {
 }
 
 fn open_snapshot(directory: &Path, path: &Path) -> Result<(File, u64)> {
-    let parent = path.parent().context("Python snapshot path has no parent")?;
+    let parent = path
+        .parent()
+        .context("Python snapshot path has no parent")?;
     ensure!(
         parent.canonicalize()? == directory.canonicalize()?,
         "invalid Python snapshot path"
@@ -445,9 +448,10 @@ fn publish(
             if metadata.status == "complete" {
                 metadata.status = "partial".into();
             }
-            metadata
-                .diagnostics
-                .insert(0, "Python pseudocode row exceeds the persistence budget".into());
+            metadata.diagnostics.insert(
+                0,
+                "Python pseudocode row exceeds the persistence budget".into(),
+            );
             break;
         }
         if count == MAX_PAGE || chunk.len() + row.len() + 1 > MAX_PAGE_BYTES {

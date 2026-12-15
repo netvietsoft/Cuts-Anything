@@ -80,7 +80,11 @@ fn three_register_structure_loads_and_stores_lift_exact_deinterleave() {
         else {
             panic!("{word:08x}: {effects:?}");
         };
-        assert_eq!((*register_bits, values.len()), (expected_bits, 3), "{word:08x}");
+        assert_eq!(
+            (*register_bits, values.len()),
+            (expected_bits, 3),
+            "{word:08x}"
+        );
     }
 }
 
@@ -275,24 +279,42 @@ fn vector_immediates_orr_bic_and_fmov_are_schema_60_lifts() {
         }),
     };
     // orr v4.4s, #0xff, lsl #24
-    assert!(text(0x4f07_77e4).starts_with("orr "), "{}", text(0x4f07_77e4));
+    assert!(
+        text(0x4f07_77e4).starts_with("orr "),
+        "{}",
+        text(0x4f07_77e4)
+    );
     let (root, bits, value) = written(0x4f07_77e4);
     assert_eq!((root.as_str(), bits), ("v4", 128));
-    let Value::Binary { op, left, right, .. } = value else {
+    let Value::Binary {
+        op, left, right, ..
+    } = value
+    else {
         panic!("{value:?}");
     };
     assert_eq!(op, BinaryOp::Or);
     assert_eq!((*left, *right), (v4.clone(), repeat(0xff00_0000, 128, 32)));
     // bic v4.4s, #0xff, lsl #8: the complement of the shifted immediate.
-    assert!(text(0x6f07_37e4).starts_with("bic "), "{}", text(0x6f07_37e4));
+    assert!(
+        text(0x6f07_37e4).starts_with("bic "),
+        "{}",
+        text(0x6f07_37e4)
+    );
     let (_, _, value) = written(0x6f07_37e4);
-    let Value::Binary { op, left, right, .. } = value else {
+    let Value::Binary {
+        op, left, right, ..
+    } = value
+    else {
         panic!("{value:?}");
     };
     assert_eq!(op, BinaryOp::And);
     assert_eq!((*left, *right), (v4, repeat(0xffff_00ff, 128, 32)));
     // fmov v2.2d, #0.5 and fmov v0.4s, #1.0.
-    assert!(text(0x6f03_f402).starts_with("fmov "), "{}", text(0x6f03_f402));
+    assert!(
+        text(0x6f03_f402).starts_with("fmov "),
+        "{}",
+        text(0x6f03_f402)
+    );
     assert_eq!(
         written(0x6f03_f402),
         ("v2".to_owned(), 128, repeat(0x3fe0_0000_0000_0000, 128, 64))

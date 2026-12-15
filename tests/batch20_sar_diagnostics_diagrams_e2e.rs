@@ -136,8 +136,24 @@ fn build_diagnostic_aarch64_elf() -> Vec<u8> {
     push_elf64_sym(&mut symtab, &mut strtab, "healthy_add", 0x200, 8, 1, 0x12);
     push_elf64_sym(&mut symtab, &mut strtab, "broken_trap", 0x220, 4, 1, 0x12);
     push_elf64_sym(&mut symtab, &mut strtab, "null_fault", 0x240, 12, 1, 0x12);
-    push_elf64_sym(&mut symtab, &mut strtab, "call_healthy_chain", 0x260, 16, 1, 0x12);
-    push_elf64_sym(&mut symtab, &mut strtab, "call_broken_chain", 0x280, 16, 1, 0x12);
+    push_elf64_sym(
+        &mut symtab,
+        &mut strtab,
+        "call_healthy_chain",
+        0x260,
+        16,
+        1,
+        0x12,
+    );
+    push_elf64_sym(
+        &mut symtab,
+        &mut strtab,
+        "call_broken_chain",
+        0x280,
+        16,
+        1,
+        0x12,
+    );
 
     let shstrtab = b"\0.text\0.symtab\0.strtab\0.shstrtab\0".to_vec();
     let off_sym = 0x600usize;
@@ -238,9 +254,11 @@ fn damaged_and_obfuscated_apk_triggers_all_classifications_selftests_and_4_diagr
         zw.write_all(&layout_axml).unwrap();
         zw.start_file("lib/arm64-v8a/libempty.so", opts).unwrap();
         zw.write_all(b"").unwrap();
-        zw.start_file("lib/arm64-v8a/libtruncated.so", opts).unwrap();
+        zw.start_file("lib/arm64-v8a/libtruncated.so", opts)
+            .unwrap();
         zw.write_all(&elf_trunc).unwrap();
-        zw.start_file("assets/bin/Data/sharedassets0.assets.split0", opts).unwrap();
+        zw.start_file("assets/bin/Data/sharedassets0.assets.split0", opts)
+            .unwrap();
         zw.write_all(b"partial_split_0").unwrap();
         zw.start_file("classes2.dex", opts).unwrap();
         zw.write_all(&vec![0x77u8; 256]).unwrap();
@@ -251,7 +269,8 @@ fn damaged_and_obfuscated_apk_triggers_all_classifications_selftests_and_4_diagr
 
     let mut ropts = ReconstructOptions::new(apk_in.clone(), out_dir.clone(), store_dir);
     ropts.max_functions = 16;
-    let prep = reconstruct::run_full_pipeline(&ropts).expect("run pipeline with Tier 8 diagnostics");
+    let prep =
+        reconstruct::run_full_pipeline(&ropts).expect("run pipeline with Tier 8 diagnostics");
     assert!(prep.stage5_reconstruct.file_issues_count >= 4);
     assert!(prep.stage5_reconstruct.function_issues_count >= 2);
     assert!(prep.stage5_reconstruct.process_tests_passed >= 1);
@@ -271,10 +290,26 @@ fn damaged_and_obfuscated_apk_triggers_all_classifications_selftests_and_4_diagr
     assert!(diag.function_counts.healthy >= 1);
     assert!(diag.function_counts.non_functional >= 1);
     assert!(diag.function_counts.misbehaving >= 1);
-    assert!(diag.functions.iter().any(|f| f.name == "broken_trap" && f.category == FunctionHealthKind::NonFunctional));
-    assert!(diag.functions.iter().any(|f| f.name == "null_fault" && f.category == FunctionHealthKind::Misbehaving));
-    assert!(diag.process_tests.iter().any(|t| t.status == ProcessTestStatus::Passed));
-    assert!(diag.process_tests.iter().any(|t| t.status == ProcessTestStatus::Failed));
+    assert!(
+        diag.functions
+            .iter()
+            .any(|f| f.name == "broken_trap" && f.category == FunctionHealthKind::NonFunctional)
+    );
+    assert!(
+        diag.functions
+            .iter()
+            .any(|f| f.name == "null_fault" && f.category == FunctionHealthKind::Misbehaving)
+    );
+    assert!(
+        diag.process_tests
+            .iter()
+            .any(|t| t.status == ProcessTestStatus::Passed)
+    );
+    assert!(
+        diag.process_tests
+            .iter()
+            .any(|t| t.status == ProcessTestStatus::Failed)
+    );
 
     // Also verify obfuscated C/Java + multi-tier inheritance LineageGraph + 4 Mermaid diagram outputs
     let mut lg = LineageGraph::new();
@@ -337,10 +372,27 @@ fn damaged_and_obfuscated_apk_triggers_all_classifications_selftests_and_4_diagr
     .unwrap();
     assert!(rich_rep.function_counts.obfuscated >= 1);
     assert!(rich_rep.function_counts.non_functional >= 2);
-    assert!(rich_rep.files.iter().any(|f| f.category == FileIssueKind::MissingDependency && f.path.contains("missing_cipher")));
-    assert!(rich_rep.notifications.iter().any(|n| n.code == "CUTS-FN-OBFUSCATED"));
-    assert!(rich_rep.notifications.iter().any(|n| n.code == "CUTS-FN-BROKEN"));
-    assert!(rich_rep.notifications.iter().any(|n| n.code == "CUTS-FLOW-BROKEN"));
+    assert!(rich_rep.files.iter().any(
+        |f| f.category == FileIssueKind::MissingDependency && f.path.contains("missing_cipher")
+    ));
+    assert!(
+        rich_rep
+            .notifications
+            .iter()
+            .any(|n| n.code == "CUTS-FN-OBFUSCATED")
+    );
+    assert!(
+        rich_rep
+            .notifications
+            .iter()
+            .any(|n| n.code == "CUTS-FN-BROKEN")
+    );
+    assert!(
+        rich_rep
+            .notifications
+            .iter()
+            .any(|n| n.code == "CUTS-FLOW-BROKEN")
+    );
 
     let ft = fs::read_to_string(poly_out.join("diagrams/feature-tree.md")).unwrap();
     let lt = fs::read_to_string(poly_out.join("diagrams/lineage-tree.md")).unwrap();
@@ -349,9 +401,15 @@ fn damaged_and_obfuscated_apk_triggers_all_classifications_selftests_and_4_diagr
     let rp = fs::read_to_string(poly_out.join("diagnostics/DIAGNOSTIC_REPORT.md")).unwrap();
 
     assert!(ft.contains("```mermaid") && ft.contains("flowchart TD"));
-    assert!(lt.contains("```mermaid") && lt.contains("AuthController") && lt.contains("BaseController"));
-    assert!(sa.contains("```mermaid") && sa.contains("stateDiagram-v2") && sa.contains("flowchart TD"));
-    assert!(pf.contains("```mermaid") && pf.contains("flowchart LR") && pf.contains("sequenceDiagram"));
+    assert!(
+        lt.contains("```mermaid") && lt.contains("AuthController") && lt.contains("BaseController")
+    );
+    assert!(
+        sa.contains("```mermaid") && sa.contains("stateDiagram-v2") && sa.contains("flowchart TD")
+    );
+    assert!(
+        pf.contains("```mermaid") && pf.contains("flowchart LR") && pf.contains("sequenceDiagram")
+    );
     assert!(!rp.is_empty() && rp.contains("feature-tree.md"));
 }
 
@@ -374,14 +432,21 @@ fn cli_arch_diagnose_and_pipeline_emit_automatic_cuts_notifications_e2e() {
         .args(["--max-functions", "12"])
         .output()
         .expect("run cuts arch-reconstruct");
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let stdout_json: serde_json::Value =
         serde_json::from_slice(&out.stdout).expect("stdout must remain valid JSON");
     assert_eq!(stdout_json["stage5_reconstruct"]["diagrams_emitted"], 4);
 
     let stderr_txt = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr_txt.contains("[CUTS-NOTIFY]"), "stderr missing [CUTS-NOTIFY]: {stderr_txt}");
+    assert!(
+        stderr_txt.contains("[CUTS-NOTIFY]"),
+        "stderr missing [CUTS-NOTIFY]: {stderr_txt}"
+    );
     assert!(stderr_txt.contains("Process Connectivity Self-Tests:"));
 
     let diag_cmd = Command::new(&cuts)
@@ -389,7 +454,11 @@ fn cli_arch_diagnose_and_pipeline_emit_automatic_cuts_notifications_e2e() {
         .arg(&out_dir)
         .output()
         .expect("run cuts diagnose");
-    assert!(diag_cmd.status.success(), "{}", String::from_utf8_lossy(&diag_cmd.stderr));
+    assert!(
+        diag_cmd.status.success(),
+        "{}",
+        String::from_utf8_lossy(&diag_cmd.stderr)
+    );
     let diag_out = String::from_utf8_lossy(&diag_cmd.stdout);
     assert!(diag_out.contains("[CUTS-NOTIFY]"));
     assert!(out_dir.join("diagrams/feature-tree.md").is_file());

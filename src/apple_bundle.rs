@@ -177,11 +177,17 @@ fn decode_bplist_object(
     visiting: &mut BTreeSet<usize>,
 ) -> Result<ApplePlistValue> {
     ensure!(depth < MAX_BPLIST_DEPTH, "bplist recursion depth exceeded");
-    ensure!(visiting.insert(obj_idx), "cyclic bplist object reference {obj_idx}");
+    ensure!(
+        visiting.insert(obj_idx),
+        "cyclic bplist object reference {obj_idx}"
+    );
     let off = *offsets
         .get(obj_idx)
         .with_context(|| format!("bplist object index {obj_idx} out of bounds"))?;
-    ensure!(off >= 8 && off < data_end, "bplist object offset 0x{off:x} out of bounds");
+    ensure!(
+        off >= 8 && off < data_end,
+        "bplist object offset 0x{off:x} out of bounds"
+    );
     let marker = *bytes.get(off).context("truncated bplist marker")?;
     let high = marker & 0xf0;
     let low = marker & 0x0f;
@@ -226,11 +232,14 @@ fn decode_bplist_object(
         }
         0x30 => {
             ensure!(low == 0x03, "unsupported bplist date tag 0x{marker:02x}");
-            let raw = bytes.get(off + 1..off + 9).context("truncated bplist date")?;
+            let raw = bytes
+                .get(off + 1..off + 9)
+                .context("truncated bplist date")?;
             ApplePlistValue::DateSeconds(f64::from_be_bytes(raw.try_into().unwrap()))
         }
         0x40 => {
-            let (cnt, hdr) = parse_bplist_count(bytes, off, low).context("invalid bplist data len")?;
+            let (cnt, hdr) =
+                parse_bplist_count(bytes, off, low).context("invalid bplist data len")?;
             let raw = bytes
                 .get(off + hdr..off + hdr + cnt)
                 .context("truncated bplist data")?;
@@ -259,7 +268,9 @@ fn decode_bplist_object(
         }
         0x80 => {
             let byte_len = usize::from(low) + 1;
-            let raw = bytes.get(off + 1..off + 1 + byte_len).context("truncated uid")?;
+            let raw = bytes
+                .get(off + 1..off + 1 + byte_len)
+                .context("truncated uid")?;
             ApplePlistValue::Uid(read_be_uint(raw).unwrap_or(0))
         }
         0xa0 | 0xc0 => {
@@ -353,13 +364,17 @@ pub fn decode_bplist(bytes: &[u8]) -> Result<ApplePlistValue> {
     let num_objects = u64::from_be_bytes(trailer[8..16].try_into().unwrap()) as usize;
     let top_object = u64::from_be_bytes(trailer[16..24].try_into().unwrap()) as usize;
     let offset_table_offset = u64::from_be_bytes(trailer[24..32].try_into().unwrap()) as usize;
-    ensure!(num_objects > 0 && num_objects <= MAX_BPLIST_OBJECTS, "invalid object count");
+    ensure!(
+        num_objects > 0 && num_objects <= MAX_BPLIST_OBJECTS,
+        "invalid object count"
+    );
     ensure!(top_object < num_objects, "top_object out of bounds");
     let table_bytes = num_objects
         .checked_mul(offset_int_size)
         .context("offset table overflow")?;
     ensure!(
-        offset_table_offset >= 8 && offset_table_offset.saturating_add(table_bytes) <= bytes.len() - 32,
+        offset_table_offset >= 8
+            && offset_table_offset.saturating_add(table_bytes) <= bytes.len() - 32,
         "offset table out of bounds"
     );
     let mut offsets = Vec::with_capacity(num_objects);
@@ -394,17 +409,18 @@ pub fn decode_xml_plist(xml: &str) -> Result<ApplePlistValue> {
     let mut current_text = String::new();
     let mut buf = Vec::new();
 
-    let push_val = |frames: &mut Vec<Frame>, root: &mut Option<ApplePlistValue>, v: ApplePlistValue| {
-        match frames.last_mut() {
-            Some(Frame::Array(arr)) => arr.push(v),
-            Some(Frame::Dict(entries, cur_key)) => {
-                if let Some(k) = cur_key.take() {
-                    entries.push((k, v));
+    let push_val =
+        |frames: &mut Vec<Frame>, root: &mut Option<ApplePlistValue>, v: ApplePlistValue| {
+            match frames.last_mut() {
+                Some(Frame::Array(arr)) => arr.push(v),
+                Some(Frame::Dict(entries, cur_key)) => {
+                    if let Some(k) = cur_key.take() {
+                        entries.push((k, v));
+                    }
                 }
+                None => *root = Some(v),
             }
-            None => *root = Some(v),
-        }
-    };
+        };
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -424,7 +440,11 @@ pub fn decode_xml_plist(xml: &str) -> Result<ApplePlistValue> {
                     "false" => push_val(&mut frames, &mut root, ApplePlistValue::Bool(false)),
                     "dict" => push_val(&mut frames, &mut root, ApplePlistValue::Dict(Vec::new())),
                     "array" => push_val(&mut frames, &mut root, ApplePlistValue::Array(Vec::new())),
-                    "string" => push_val(&mut frames, &mut root, ApplePlistValue::String(String::new())),
+                    "string" => push_val(
+                        &mut frames,
+                        &mut root,
+                        ApplePlistValue::String(String::new()),
+                    ),
                     _ => {}
                 }
             }
@@ -631,7 +651,12 @@ pub fn extract_preferred_macho_slice(bytes: &[u8]) -> Vec<u8> {
     let mut best: Option<(u8, usize, usize)> = None;
     for i in 0..nfat {
         let base = 8 + i * stride;
-        let cpu = u32::from_be_bytes([bytes[base], bytes[base + 1], bytes[base + 2], bytes[base + 3]]);
+        let cpu = u32::from_be_bytes([
+            bytes[base],
+            bytes[base + 1],
+            bytes[base + 2],
+            bytes[base + 3],
+        ]);
         let (off, sz) = if is_64 {
             let o = u64::from_be_bytes(bytes[base + 8..base + 16].try_into().unwrap()) as usize;
             let s = u64::from_be_bytes(bytes[base + 16..base + 24].try_into().unwrap()) as usize;
@@ -781,9 +806,7 @@ pub fn inspect_macho_headers(raw: &[u8]) -> Option<MachoSecuritySummary> {
                     let secname = fixed_name(&slice[soff..soff + 16]);
                     let s_size = r_u64_ord(slice, soff + 40, be).unwrap_or(0) as usize;
                     let s_off = r_u32_ord(slice, soff + 48, be).unwrap_or(0) as usize;
-                    if secname == "__mod_init_func"
-                        && s_off + s_size <= slice.len()
-                        && s_size >= 8
+                    if secname == "__mod_init_func" && s_off + s_size <= slice.len() && s_size >= 8
                     {
                         for c in slice[s_off..s_off + s_size].chunks_exact(8) {
                             let va = r_u64_ord(c, 0, be).unwrap_or(0);
@@ -831,7 +854,8 @@ fn extract_entitlements_from_codesig(sig: &[u8]) -> Option<String> {
         if entry_off + 8 > sig.len() {
             break;
         }
-        let blob_off = u32::from_be_bytes(sig[entry_off + 4..entry_off + 8].try_into().ok()?) as usize;
+        let blob_off =
+            u32::from_be_bytes(sig[entry_off + 4..entry_off + 8].try_into().ok()?) as usize;
         if blob_off + 8 > sig.len() {
             continue;
         }
@@ -902,7 +926,13 @@ fn sanitize_swift_ident(raw: &str) -> String {
     let base = raw.rsplit('.').next().unwrap_or(raw);
     let cleaned: String = base
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     if cleaned.is_empty() {
         "ReconstructedType".into()
@@ -994,7 +1024,10 @@ fn render_swift_source(
             _ => "class",
         };
         let mut s = String::new();
-        let _ = writeln!(s, "// Reconstructed by Cuts Anything Apple Swift AST Engine");
+        let _ = writeln!(
+            s,
+            "// Reconstructed by Cuts Anything Apple Swift AST Engine"
+        );
         let _ = writeln!(s, "import Foundation");
         if !imports.is_empty() {
             let _ = writeln!(s, "// Referenced runtime classes: {}", imports.join(", "));
@@ -1015,7 +1048,11 @@ fn render_swift_source(
                 .as_ref()
                 .and_then(|t| t.demangled.as_deref().or(Some(t.mangled.as_str())))
                 .unwrap_or("Any");
-            let _ = writeln!(s, "    public {fkw} {}: {fty}?", sanitize_swift_ident(&fld.name));
+            let _ = writeln!(
+                s,
+                "    public {fkw} {}: {fty}?",
+                sanitize_swift_ident(&fld.name)
+            );
         }
 
         if let Some(acc) = ty.access_function
@@ -1026,7 +1063,10 @@ fn render_swift_source(
             let (c_body, _) =
                 reconstruct::decompile_one_to_clean_c(sr, bid, img, acc, &format!("{simple}_meta"));
             let _ = writeln!(s, "    /// Type metadata accessor @ 0x{acc:x}");
-            let _ = writeln!(s, "    public static func metadataAccessor() -> Any.Type? {{");
+            let _ = writeln!(
+                s,
+                "    public static func metadataAccessor() -> Any.Type? {{"
+            );
             for line in translate_c_to_swift_lines(&c_body) {
                 let _ = writeln!(s, "        {line}");
             }
@@ -1067,7 +1107,9 @@ fn render_swift_source(
         && budget > 0
     {
         let (c_body, _) = reconstruct::decompile_one_to_clean_c(sr, bid, img, ep, "main");
-        let mut s = String::from("// Reconstructed Swift @main Entry Point\nimport Foundation\n\n@main\npublic struct AppEntry {\n    public static func main() {\n");
+        let mut s = String::from(
+            "// Reconstructed Swift @main Entry Point\nimport Foundation\n\n@main\npublic struct AppEntry {\n    public static func main() {\n",
+        );
         for line in translate_c_to_swift_lines(&c_body) {
             let _ = writeln!(s, "        {line}");
         }
@@ -1108,7 +1150,11 @@ fn render_objc_sources(
         };
         let _ = writeln!(hdr, "@interface {clean_name} : {super_name}{proto_list}");
         for iv in &cls.ivars {
-            let ty = iv.decoded_type.as_deref().or(iv.types.as_deref()).unwrap_or("id");
+            let ty = iv
+                .decoded_type
+                .as_deref()
+                .or(iv.types.as_deref())
+                .unwrap_or("id");
             let nm = iv.name.as_str();
             let _ = writeln!(hdr, "// ivar @ +0x{:x}: {ty} {nm}", iv.offset.unwrap_or(0));
         }
@@ -1129,7 +1175,10 @@ fn render_objc_sources(
         let _ = writeln!(hdr, "@end");
 
         let mut imp = String::new();
-        let _ = writeln!(imp, "// Reconstructed Objective-C Implementation by Cuts Anything");
+        let _ = writeln!(
+            imp,
+            "// Reconstructed Objective-C Implementation by Cuts Anything"
+        );
         let _ = writeln!(imp, "#import \"{clean_name}.h\"\n");
         let _ = writeln!(imp, "@implementation {clean_name}");
         for (methods, prefix) in [(&cls.methods.instance, '-'), (&cls.methods.class, '+')] {
@@ -1162,7 +1211,10 @@ fn render_objc_sources(
     files
 }
 
-fn read_zip_member_bounded(entry: &mut zip::read::ZipFile<'_, File>, cap: usize) -> Result<Vec<u8>> {
+fn read_zip_member_bounded(
+    entry: &mut zip::read::ZipFile<'_, File>,
+    cap: usize,
+) -> Result<Vec<u8>> {
     let mut buf = Vec::new();
     entry.take(cap as u64).read_to_end(&mut buf)?;
     Ok(buf)
@@ -1272,7 +1324,9 @@ pub fn reconstruct_apple_app(
                     {
                         storyboards.push(detect_storyboard_classes(&p, &nm));
                     }
-                } else if (nl.contains(".app/") && !nl.contains("/_codesignature/") && macho_candidates.len() < 8)
+                } else if (nl.contains(".app/")
+                    && !nl.contains("/_codesignature/")
+                    && macho_candidates.len() < 8)
                     && let Ok(b) = read_zip_member_bounded(&mut e, MAX_APPLE_FILE_BYTES as usize)
                     && is_macho_or_fat(&b)
                 {
@@ -1385,7 +1439,10 @@ pub fn reconstruct_apple_app(
                 strip_keys.extend(["FacebookAppID", "FacebookClientToken"]);
             }
             if ls.contains("firebase") {
-                strip_keys.extend(["FirebaseAutomaticScreenReportingEnabled", "IS_ANALYTICS_ENABLED"]);
+                strip_keys.extend([
+                    "FirebaseAutomaticScreenReportingEnabled",
+                    "IS_ANALYTICS_ENABLED",
+                ]);
             }
         }
         let xml = render_plist_xml(&pv, &strip_keys);
@@ -1454,12 +1511,19 @@ pub fn reconstruct_apple_app(
             let snap_opt = store::snapshot_input(&thin_path, &active_store, 256 * 1024 * 1024).ok();
             let img_opt = Image::open(&thin_path).ok();
             let store_info = match (&snap_opt, &img_opt) {
-                (Some(snap), Some(img)) => Some((active_store.as_path(), snap.binary_id.as_str(), img)),
+                (Some(snap), Some(img)) => {
+                    Some((active_store.as_path(), snap.binary_id.as_str(), img))
+                }
                 _ => None,
             };
 
-            let swift_files =
-                render_swift_source(&swift_meta, &objc_meta, store_info, strip_libs, max_functions);
+            let swift_files = render_swift_source(
+                &swift_meta,
+                &objc_meta,
+                store_info,
+                strip_libs,
+                max_functions,
+            );
             if !swift_files.is_empty() {
                 fs::create_dir_all(output_dir.join("apple/swift"))?;
                 for (rel, body) in swift_files {
@@ -1509,13 +1573,20 @@ pub fn reconstruct_apple_app(
         "// swift-tools-version: 5.9\n// Reconstructed by Cuts Anything\nimport PackageDescription\n\nlet package = Package(\n    name: \"{pkg_name}\",\n    platforms: [.iOS(.v15), .macOS(.v13)],\n    products: [\n        .library(name: \"{pkg_name}\", targets: [\"{pkg_name}\"])\n    ],\n    targets: [\n        .target(name: \"{pkg_name}\", path: \"swift\")\n    ]\n)\n"
     );
     if !kept_frameworks.is_empty() {
-        let _ = writeln!(pkg_swift, "// Detected Apple frameworks: {}", kept_frameworks.join(", "));
+        let _ = writeln!(
+            pkg_swift,
+            "// Detected Apple frameworks: {}",
+            kept_frameworks.join(", ")
+        );
     }
     fs::write(output_dir.join("apple/Package.swift"), pkg_swift)?;
     generated_files.push("apple/Package.swift".into());
 
     if !kept_frameworks.is_empty() {
-        let mut podfile = format!("platform :ios, '{}'\nuse_frameworks!\n\ntarget '{pkg_name}' do\n", minimum_os_version.as_deref().unwrap_or("14.0"));
+        let mut podfile = format!(
+            "platform :ios, '{}'\nuse_frameworks!\n\ntarget '{pkg_name}' do\n",
+            minimum_os_version.as_deref().unwrap_or("14.0")
+        );
         for fw in &kept_frameworks {
             let _ = writeln!(podfile, "  # pod '{fw}'");
         }
@@ -1631,7 +1702,8 @@ pub fn repack_ipa_adhoc(
             let b64 = base64::engine::general_purpose::STANDARD.encode(digest);
             cr_files.push((rel, ApplePlistValue::DataBase64(b64)));
         }
-        let cr_plist = ApplePlistValue::Dict(vec![("files2".into(), ApplePlistValue::Dict(cr_files))]);
+        let cr_plist =
+            ApplePlistValue::Dict(vec![("files2".into(), ApplePlistValue::Dict(cr_files))]);
         let cr_xml = render_plist_xml(&cr_plist, &[]);
         let cr_path = sanitize_ipa_entry(&format!("{ap}_CodeSignature/CodeResources"));
         zw.start_file(cr_path, SimpleFileOptions::default())?;

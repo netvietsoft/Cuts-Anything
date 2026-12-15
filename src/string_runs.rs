@@ -379,7 +379,8 @@ pub fn covering_slice_slots(
             {
                 let ptr = prev_val;
                 let slice_end = ptr.saturating_add(value);
-                for (index, &(run_start, match_addr, match_end, run_end)) in spans.iter().enumerate()
+                for (index, &(run_start, match_addr, match_end, run_end)) in
+                    spans.iter().enumerate()
                 {
                     if run_start <= ptr
                         && ptr < match_addr

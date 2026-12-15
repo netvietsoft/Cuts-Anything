@@ -88,7 +88,8 @@ pub(crate) fn has_non_float_return(symbol: &str) -> bool {
         return false;
     }
     let mut parser = ItaniumParser::default();
-    let Some((_, special, function_templated, after_name)) = parser.parse_function_name(rest) else {
+    let Some((_, special, function_templated, after_name)) = parser.parse_function_name(rest)
+    else {
         return false;
     };
     if !function_templated || special != SpecialKind::None {
@@ -194,10 +195,7 @@ pub(crate) fn ordered_entry_parameters(
         .iter()
         .filter(|&&c| c == ParamClass::Integer)
         .count();
-    let s_flt = classes
-        .iter()
-        .filter(|&&c| c == ParamClass::Float)
-        .count();
+    let s_flt = classes.iter().filter(|&&c| c == ParamClass::Float).count();
     let has_this = match sig.receiver {
         Receiver::Definite(b) => b,
         Receiver::MaybeMember => {
@@ -386,7 +384,11 @@ impl ItaniumParser {
         let after = if let Some(after_st) = rest_input.strip_prefix("St") {
             let (_, after) = parse_source_name(after_st)?;
             after
-        } else if rest_input.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+        } else if rest_input
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_digit)
+        {
             let (_, after) = parse_source_name(rest_input)?;
             after
         } else {
@@ -1032,8 +1034,20 @@ fn skip_builtin_int(input: &str) -> Option<&str> {
     }
     if matches!(
         input.as_bytes()[0],
-        b'b' | b'c' | b'a' | b'h' | b's' | b't' | b'i' | b'j' | b'l' | b'm' | b'x' | b'y' | b'n'
-            | b'o' | b'w'
+        b'b' | b'c'
+            | b'a'
+            | b'h'
+            | b's'
+            | b't'
+            | b'i'
+            | b'j'
+            | b'l'
+            | b'm'
+            | b'x'
+            | b'y'
+            | b'n'
+            | b'o'
+            | b'w'
     ) {
         return Some(&input[1..]);
     }
@@ -1057,7 +1071,9 @@ mod tests {
         assert!(is_ctor_or_dtor("_ZN3FooC1Ev"));
         assert!(is_ctor_or_dtor("_ZN3FooC2Ei"));
         assert!(is_ctor_or_dtor("_ZN3FooD0Ev"));
-        assert!(is_ctor_or_dtor("_ZNSt6__ndk16vectorIiNS_9allocatorIiEEED2Ev"));
+        assert!(is_ctor_or_dtor(
+            "_ZNSt6__ndk16vectorIiNS_9allocatorIiEEED2Ev"
+        ));
         assert!(!is_ctor_or_dtor("_ZN3Foo3barEv"));
         assert!(!is_ctor_or_dtor("_Z3fooi"));
         assert!(!is_ctor_or_dtor("_ZTV3Foo"));
@@ -1067,7 +1083,9 @@ mod tests {
     fn detects_integer_only_signatures_soundly() {
         assert!(takes_no_float_arguments("_Z3fooiiPKc"));
         assert!(takes_no_float_arguments("_ZN3Foo3barEv"));
-        assert!(takes_no_float_arguments("_ZNSt6__ndk16vectorIfNS_9allocatorIfEEE5clearEv"));
+        assert!(takes_no_float_arguments(
+            "_ZNSt6__ndk16vectorIfNS_9allocatorIfEEE5clearEv"
+        ));
         assert!(takes_no_float_arguments("_ZN3FooC1EPKcRb"));
         assert!(!takes_no_float_arguments("_Z4lerpfff"));
         assert!(!takes_no_float_arguments("_ZN3Foo3barEf"));
@@ -1104,7 +1122,11 @@ mod tests {
         assert_eq!(ordered_parameters("_ZN3Foo3barEf", false, false), None);
         // Pointer to float is passed in an integer GPR.
         assert_eq!(
-            ordered_parameters("_ZNSt6__ndk16vectorIfNS_9allocatorIfEEE9push_backERKf", true, false),
+            ordered_parameters(
+                "_ZNSt6__ndk16vectorIfNS_9allocatorIfEEE9push_backERKf",
+                true,
+                false
+            ),
             Some(vec![Integer, Integer])
         );
         // Base constructor C2 may take VTT -> None for ordered_parameters.
@@ -1216,7 +1238,10 @@ mod tests {
         );
 
         // Potential HFA std types stay conservatively unknown.
-        assert_eq!(float_param_upper_bound("_Z4takeNSt6__ndk17complexIfEE"), None);
+        assert_eq!(
+            float_param_upper_bound("_Z4takeNSt6__ndk17complexIfEE"),
+            None
+        );
         assert_eq!(float_param_upper_bound("_Z4takeNSt6__ndk14pairIffEE"), None);
 
         assert!(has_non_float_return(

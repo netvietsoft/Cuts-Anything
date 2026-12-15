@@ -337,7 +337,11 @@ fn build_lua54_xor_sum() -> Vec<u8> {
     varint54(0, &mut out);
     varint54(0, &mut out);
     out.extend_from_slice(&[0, 1, 4]);
-    let root_code = [abx54(79, 0, 0), abc54(15, 0, 0, 0, false), abc54(72, 0, 0, 0, false)];
+    let root_code = [
+        abx54(79, 0, 0),
+        abc54(15, 0, 0, 0, false),
+        abc54(72, 0, 0, 0, false),
+    ];
     varint54(root_code.len(), &mut out);
     for w in root_code {
         out.extend_from_slice(&w.to_le_bytes());
@@ -479,13 +483,13 @@ fn e2e_group1_mobile_and_game_engines() {
     // 3. React Native Hermes .hbc v96
     let hbc_code = [
         104u8, 0, 1, // LoadParam r0, 1
-        104, 1, 2,    // LoadParam r1, 2
+        104, 1, 2, // LoadParam r1, 2
         137, 10, 0, 1, // JLess +10 -> 16
-        29, 2, 0, 1,  // Sub r2, r0, r1
-        92, 2,        // Ret r2
-        106, 3, 10,   // LoadConstUInt8 r3, 10
-        22, 2, 1, 3,  // Add r2, r1, r3
-        92, 2,        // Ret r2
+        29, 2, 0, 1, // Sub r2, r0, r1
+        92, 2, // Ret r2
+        106, 3, 10, // LoadConstUInt8 r3, 10
+        22, 2, 1, 3, // Add r2, r1, r3
+        92, 2, // Ret r2
     ];
     let hbc_strings = b"globaldiffOrBoostlogs";
     let fh_base = 128usize;
@@ -513,7 +517,10 @@ fn e2e_group1_mobile_and_game_engines() {
     hbc[bc_base..bc_base + hbc_code.len()].copy_from_slice(&hbc_code);
     let hbc_path = dir.join("index.android.bundle");
     std::fs::write(&hbc_path, &hbc).unwrap();
-    let hbc_js = run_cuts_ok(&dir, &["hermes-dump", hbc_path.to_str().unwrap(), "--function", "0"]);
+    let hbc_js = run_cuts_ok(
+        &dir,
+        &["hermes-dump", hbc_path.to_str().unwrap(), "--function", "0"],
+    );
     println!("=== [3] Hermes .hbc v96 ===\n{hbc_js}");
     assert!(hbc_js.contains("function diffOrBoost(arg0, arg1)"));
     assert!(hbc_js.contains("if ((arg0 >= arg1)) {"));
@@ -586,15 +593,15 @@ fn e2e_group1_mobile_and_game_engines() {
     // ARM64: add x0, x0, x1; mul x0, x0, x0; ret
     let arm64_sq = [
         0x00u8, 0x00, 0x01, 0x8b, // add x0, x0, x1
-        0x00, 0x7c, 0x00, 0x9b,   // mul x0, x0, x0
-        0xc0, 0x03, 0x5f, 0xd6,   // ret
+        0x00, 0x7c, 0x00, 0x9b, // mul x0, x0, x0
+        0xc0, 0x03, 0x5f, 0xd6, // ret
     ];
     let mut il2cpp_data = vec![0u8; 0x60];
     let mod_name = b"Assembly-CSharp.dll\0";
     il2cpp_data[0..mod_name.len()].copy_from_slice(mod_name);
     il2cpp_data[0x20..0x28].copy_from_slice(&0x401000u64.to_le_bytes()); // methodPointers[0]
     il2cpp_data[0x30..0x38].copy_from_slice(&0x402000u64.to_le_bytes()); // moduleName
-    il2cpp_data[0x38..0x40].copy_from_slice(&1u64.to_le_bytes());        // methodPointerCount
+    il2cpp_data[0x38..0x40].copy_from_slice(&1u64.to_le_bytes()); // methodPointerCount
     il2cpp_data[0x40..0x48].copy_from_slice(&0x402020u64.to_le_bytes()); // methodPointers
     let libil2cpp = build_elf64(
         183,
@@ -646,11 +653,11 @@ fn e2e_group1_mobile_and_game_engines() {
     // 5. Flutter/Dart AOT libapp.so
     let dart_code = [
         0xfdu8, 0x7b, 0xbf, 0xa9, // stp x29, x30, [sp, #-16]!
-        0xfd, 0x03, 0x00, 0x91,   // mov x29, sp
-        0x60, 0x27, 0x40, 0xf9,   // ldr x0, [x27, #0x48]
-        0x00, 0x00, 0x01, 0x8b,   // add x0, x0, x1
-        0xfd, 0x7b, 0xc1, 0xa8,   // ldp x29, x30, [sp], #16
-        0xc0, 0x03, 0x5f, 0xd6,   // ret
+        0xfd, 0x03, 0x00, 0x91, // mov x29, sp
+        0x60, 0x27, 0x40, 0xf9, // ldr x0, [x27, #0x48]
+        0x00, 0x00, 0x01, 0x8b, // add x0, x0, x1
+        0xfd, 0x7b, 0xc1, 0xa8, // ldp x29, x30, [sp], #16
+        0xc0, 0x03, 0x5f, 0xd6, // ret
     ];
     let mut dart_snap = vec![0u8; 256];
     for base in [0usize, 128usize] {
@@ -852,13 +859,13 @@ fn e2e_group2_and_group3_all_domains() {
     // 7. UPX-packed x86_64 ELF -> upx-unpack -> cuts decompile!
     // x86_64 function @ 0x401000: mov eax, edi; imul eax, esi; add eax, 42; call helper(+2); ret; helper: xor eax, 15; ret
     let x64_code = [
-        0x89u8, 0xf8,       // mov eax, edi
-        0x0f, 0xaf, 0xc6,   // imul eax, esi
-        0x83, 0xc0, 0x2a,   // add eax, 42
+        0x89u8, 0xf8, // mov eax, edi
+        0x0f, 0xaf, 0xc6, // imul eax, esi
+        0x83, 0xc0, 0x2a, // add eax, 42
         0xe8, 0x01, 0x00, 0x00, 0x00, // call +1 -> xor_helper (exercises CT26 filter!)
-        0xc3,               // ret
-        0x83, 0xf0, 0x0f,   // xor eax, 15
-        0xc3,               // ret
+        0xc3, // ret
+        0x83, 0xf0, 0x0f, // xor eax, 15
+        0xc3, // ret
     ];
     let orig_elf = build_elf64(
         62,
@@ -960,17 +967,19 @@ fn e2e_group2_and_group3_all_domains() {
     let mut text_deobf = vec![0x90u8; 0x60];
     let init_ctor = [
         0x48u8, 0xbf, 0x00, 0x20, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, // mov rdi, 0x402000
-        0x31, 0xc9,       // xor ecx, ecx
+        0x31, 0xc9, // xor ecx, ecx
         0x80, 0x34, 0x0f, 0x5a, // xor byte ptr [rdi + rcx], 0x5a
         0x48, 0xff, 0xc1, // inc rcx
         0x48, 0x83, 0xf9, 0x10, // cmp rcx, 16
-        0x72, 0xf3,       // jb -13
-        0x31, 0xc0,       // xor eax, eax
-        0xc3,             // ret
+        0x72, 0xf3, // jb -13
+        0x31, 0xc0, // xor eax, eax
+        0xc3, // ret
     ];
     text_deobf[0..init_ctor.len()].copy_from_slice(&init_ctor);
     // @ 0x401040: mov rax, 0x402000; ret
-    let get_secret = [0x48u8, 0xb8, 0x00, 0x20, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc3];
+    let get_secret = [
+        0x48u8, 0xb8, 0x00, 0x20, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc3,
+    ];
     text_deobf[0x40..0x40 + get_secret.len()].copy_from_slice(&get_secret);
 
     let secret_plain = b"API_SECRET_KEY!\0";
@@ -1078,7 +1087,10 @@ fn e2e_group2_and_group3_all_domains() {
         (1 << 24) | 68,
     ];
     shdr_words[1] = shdr_words.len() as u32;
-    let shdr_bytes: Vec<u8> = shdr_words.into_iter().flat_map(|w| w.to_le_bytes()).collect();
+    let shdr_bytes: Vec<u8> = shdr_words
+        .into_iter()
+        .flat_map(|w| w.to_le_bytes())
+        .collect();
     let chunk_off = 36u32;
     let total_dxbc = chunk_off as usize + 8 + shdr_bytes.len();
     let mut dxbc = vec![0u8; total_dxbc];
@@ -1128,7 +1140,10 @@ fn e2e_group2_and_group3_all_domains() {
     push_spv(62, &[9, 11]);
     push_spv(253, &[]);
     push_spv(56, &[]);
-    let spv_bytes: Vec<u8> = spv_words.into_iter().flat_map(|w| w.to_le_bytes()).collect();
+    let spv_bytes: Vec<u8> = spv_words
+        .into_iter()
+        .flat_map(|w| w.to_le_bytes())
+        .collect();
     let spv_path = dir.join("frag.spv");
     std::fs::write(&spv_path, &spv_bytes).unwrap();
     let spv_glsl = run_cuts_ok(&dir, &["spirv-dump", spv_path.to_str().unwrap()]);

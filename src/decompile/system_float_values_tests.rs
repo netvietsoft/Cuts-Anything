@@ -957,7 +957,12 @@ fn a_tail_call_to_a_typed_callee_still_types_its_integer_parameters() {
     };
     let run = run_evidence(&graph("elf", "x86_64", ENTRY, units), &evidence);
     assert_eq!(run.float_issues(), [], "{}", run.text());
-    assert_eq!(run.status(), DecompilationStatus::Complete, "{}", run.text());
+    assert_eq!(
+        run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        run.text()
+    );
     let signature = super::callee_reads::signature_of_output(&run.output, ENTRY, "elf", "x86_64")
         .unwrap_or_else(|| panic!("no signature: {}", run.text()));
     assert_eq!(
@@ -1302,20 +1307,12 @@ impl super::calls::CalleeSource for UseTypesEvidence {
             .and(self.float_bound)
     }
 
-    fn float_returns_nothing(
-        &self,
-        address: u64,
-        _convention: crate::ir::CallConvention,
-    ) -> bool {
+    fn float_returns_nothing(&self, address: u64, _convention: crate::ir::CallConvention) -> bool {
         self.callee
             .is_some_and(|(addr, _)| addr == address && self.float_void)
     }
 
-    fn argument_reads(
-        &self,
-        address: u64,
-        _convention: crate::ir::CallConvention,
-    ) -> Option<u32> {
+    fn argument_reads(&self, address: u64, _convention: crate::ir::CallConvention) -> Option<u32> {
         self.callee
             .filter(|(addr, _)| *addr == address && self.float_bound.is_some())
             .map(|_| 0)
@@ -1366,12 +1363,22 @@ fn use_types_excuses_aapcs64_setter_ctor_int_return_and_cpp_call_args() {
     };
     let complete_int = run_use_types(&fcvtzs_ret, &empty_evidence);
     assert_eq!(complete_int.float_issues(), [], "{}", complete_int.text());
-    assert_eq!(complete_int.status(), DecompilationStatus::Complete, "{}", complete_int.text());
+    assert_eq!(
+        complete_int.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        complete_int.text()
+    );
 
     // str s0, [x0]; ret -> `void setter(float x)` whose callers never hand v0 on.
     let setter = aapcs(&[0xbd00_0000, 0xd65f_03c0]);
     let setter_kept = run_use_types(&setter, &empty_evidence);
-    assert_eq!(setter_kept.status(), DecompilationStatus::Partial, "{}", setter_kept.text());
+    assert_eq!(
+        setter_kept.status(),
+        DecompilationStatus::Partial,
+        "{}",
+        setter_kept.text()
+    );
     let setter_complete = run_use_types(
         &setter,
         &UseTypesEvidence {
@@ -1382,8 +1389,17 @@ fn use_types_excuses_aapcs64_setter_ctor_int_return_and_cpp_call_args() {
             float_void: false,
         },
     );
-    assert_eq!(setter_complete.float_issues(), [], "{}", setter_complete.text());
-    assert!(mixed_order_unknown(&setter_complete), "{}", setter_complete.text());
+    assert_eq!(
+        setter_complete.float_issues(),
+        [],
+        "{}",
+        setter_complete.text()
+    );
+    assert!(
+        mixed_order_unknown(&setter_complete),
+        "{}",
+        setter_complete.text()
+    );
 
     // Same body named as a constructor (`_ZN3FooC1Ef`): constructors return void/this
     // and Itanium signature resolves the `(this, float)` order cleanly.
@@ -1398,7 +1414,11 @@ fn use_types_excuses_aapcs64_setter_ctor_int_return_and_cpp_call_args() {
         },
     );
     assert_eq!(ctor_complete.float_issues(), [], "{}", ctor_complete.text());
-    assert!(!mixed_order_unknown(&ctor_complete), "{}", ctor_complete.text());
+    assert!(
+        !mixed_order_unknown(&ctor_complete),
+        "{}",
+        ctor_complete.text()
+    );
     assert_eq!(
         ctor_complete.status(),
         DecompilationStatus::Complete,
@@ -1419,7 +1439,12 @@ fn use_types_excuses_aapcs64_setter_ctor_int_return_and_cpp_call_args() {
     );
     assert_eq!(reordered.float_issues(), [], "{}", reordered.text());
     assert_eq!(parameter_names(&reordered), ["v0", "x0"]);
-    assert_eq!(reordered.status(), DecompilationStatus::Complete, "{}", reordered.text());
+    assert_eq!(
+        reordered.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        reordered.text()
+    );
 
     // Caller passes float args to `_ZNK3Foo3barEf` (v0) while x0 holds `this`; extra v1 computed is excused.
     // stp x29, x30, [sp, #-16]!; mov x29, sp; fmov s0, #1.0; fmov s1, #1.0; bl +0x1000; ldp x29, x30, [sp], #16; ret
@@ -1463,7 +1488,12 @@ fn use_types_excuses_aapcs64_setter_ctor_int_return_and_cpp_call_args() {
             float_void: true,
         },
     );
-    assert_eq!(intra_complete.float_issues(), [], "{}", intra_complete.text());
+    assert_eq!(
+        intra_complete.float_issues(),
+        [],
+        "{}",
+        intra_complete.text()
+    );
 }
 
 #[test]
@@ -1479,10 +1509,20 @@ fn batch24_use_types_reduces_partial_causes_preserving_row83() {
     // 1. 1-instruction `ret`: complete under use_types, stays partial under row 83.
     let lone_ret = aapcs(&[0xd65f_03c0]);
     let ret_row83 = run(&lone_ret);
-    assert_eq!(ret_row83.status(), DecompilationStatus::Partial, "{}", ret_row83.text());
+    assert_eq!(
+        ret_row83.status(),
+        DecompilationStatus::Partial,
+        "{}",
+        ret_row83.text()
+    );
     let ret_use_types = run_use_types(&lone_ret, &empty_evidence);
     assert_eq!(ret_use_types.float_issues(), [], "{}", ret_use_types.text());
-    assert_eq!(ret_use_types.status(), DecompilationStatus::Complete, "{}", ret_use_types.text());
+    assert_eq!(
+        ret_use_types.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        ret_use_types.text()
+    );
 
     // 2. Constructor writing scratch v0 (`movi v0.2d, #0; ret`) is complete under use_types.
     let ctor_scratch = aapcs(&[0x6f00_e400, 0xd65f_03c0]);
@@ -1497,7 +1537,12 @@ fn batch24_use_types_reduces_partial_causes_preserving_row83() {
         },
     );
     assert_eq!(ctor_run.float_issues(), [], "{}", ctor_run.text());
-    assert_eq!(ctor_run.status(), DecompilationStatus::Complete, "{}", ctor_run.text());
+    assert_eq!(
+        ctor_run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        ctor_run.text()
+    );
 
     // 3. Mixed GPR+FPR heuristic call (`mov w0, #5; fmov s0, #1.0; bl +0x1000; ...`):
     // places both `5` and `s0`, discharging FloatCallArgumentNotRendered.
@@ -1522,7 +1567,12 @@ fn batch24_use_types_reduces_partial_causes_preserving_row83() {
         },
     );
     assert_eq!(mixed_run.float_issues(), [], "{}", mixed_run.text());
-    assert_eq!(mixed_run.status(), DecompilationStatus::Complete, "{}", mixed_run.text());
+    assert_eq!(
+        mixed_run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        mixed_run.text()
+    );
     assert!(
         mixed_run.text().contains("sub_mixed(5, /*v0*/ 0x3f800000)"),
         "{}",
@@ -1534,8 +1584,17 @@ fn batch24_use_types_reduces_partial_causes_preserving_row83() {
     let vec_ret = aapcs(&[0x4ea2_1c20, 0xd65f_03c0]);
     let vec_run = run_use_types(&vec_ret, &empty_evidence);
     assert_eq!(vec_run.float_issues(), [], "{}", vec_run.text());
-    assert_eq!(vec_run.status(), DecompilationStatus::Complete, "{}", vec_run.text());
-    assert!(vec_run.signature().contains("/*v0*/ uint128_t"), "{}", vec_run.text());
+    assert_eq!(
+        vec_run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        vec_run.text()
+    );
+    assert!(
+        vec_run.signature().contains("/*v0*/ uint128_t"),
+        "{}",
+        vec_run.text()
+    );
 }
 
 #[test]
@@ -1559,7 +1618,12 @@ fn batch25_strict_soundness_partial_reductions() {
             .collect();
         let slice_blocks: Vec<(Vec<&[u8]>, &[usize])> = storage
             .iter()
-            .map(|(bytes, succs)| (bytes.iter().map(|b| b.as_slice()).collect::<Vec<_>>(), *succs))
+            .map(|(bytes, succs)| {
+                (
+                    bytes.iter().map(|b| b.as_slice()).collect::<Vec<_>>(),
+                    *succs,
+                )
+            })
             .collect();
         let units: Vec<(&[&[u8]], &[usize])> = slice_blocks
             .iter()
@@ -1598,7 +1662,12 @@ fn batch25_strict_soundness_partial_reductions() {
         early_copy_row83.text()
     );
     let early_copy_run = run_use_types(&early_copy, &empty_evidence);
-    assert_eq!(early_copy_run.float_issues(), [], "{}", early_copy_run.text());
+    assert_eq!(
+        early_copy_run.float_issues(),
+        [],
+        "{}",
+        early_copy_run.text()
+    );
     assert_eq!(
         early_copy_run.status(),
         DecompilationStatus::Complete,
@@ -1706,5 +1775,10 @@ fn batch26_packed_va_start_offsets_make_a_jni_vararg_wrapper_complete() {
     assert_eq!(run.float_issues(), [], "{}", run.text());
     assert!(!mixed_order_unknown(&run), "{}", run.text());
     assert_eq!(parameter_names(&run), ["x0", "x1", "x2"], "{}", run.text());
-    assert_eq!(run.status(), DecompilationStatus::Complete, "{}", run.text());
+    assert_eq!(
+        run.status(),
+        DecompilationStatus::Complete,
+        "{}",
+        run.text()
+    );
 }

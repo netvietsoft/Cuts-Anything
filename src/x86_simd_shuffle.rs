@@ -20,14 +20,7 @@ fn is_vex_xmm_compare(instruction: &Instruction) -> bool {
     use Mnemonic::*;
     matches!(
         instruction.mnemonic(),
-        Vpcmpeqb
-            | Vpcmpeqw
-            | Vpcmpeqd
-            | Vpcmpeqq
-            | Vpcmpgtb
-            | Vpcmpgtw
-            | Vpcmpgtd
-            | Vpcmpgtq
+        Vpcmpeqb | Vpcmpeqw | Vpcmpeqd | Vpcmpeqq | Vpcmpgtb | Vpcmpgtw | Vpcmpgtd | Vpcmpgtq
     ) && xmm_register(instruction, 0).is_some()
         && xmm_register(instruction, 1).is_some()
 }
@@ -35,7 +28,8 @@ fn is_vex_xmm_compare(instruction: &Instruction) -> bool {
 /// Lift one instruction, or `None` when it is not one of the forms here.
 pub(super) fn lift(instruction: &Instruction) -> Option<Vec<Effect>> {
     use Mnemonic::*;
-    let vex_compare = instruction.encoding() == EncodingKind::VEX && is_vex_xmm_compare(instruction);
+    let vex_compare =
+        instruction.encoding() == EncodingKind::VEX && is_vex_xmm_compare(instruction);
     if instruction.encoding() != EncodingKind::Legacy && !vex_compare {
         return None;
     }
@@ -872,16 +866,16 @@ mod tests {
     #[test]
     fn packed_integer_comparisons_produce_lane_masks() {
         let cases: &[(&[u8], u32, bool)] = &[
-            (&[0x66, 0x0f, 0x74, 0xc1], 8, false),             // pcmpeqb xmm0, xmm1
-            (&[0x66, 0x0f, 0x75, 0xc1], 16, false),            // pcmpeqw xmm0, xmm1
-            (&[0x66, 0x0f, 0x76, 0xc1], 32, false),            // pcmpeqd xmm0, xmm1
-            (&[0x66, 0x0f, 0x38, 0x29, 0xc1], 64, false),      // pcmpeqq xmm0, xmm1
-            (&[0x66, 0x0f, 0x64, 0xc1], 8, true),              // pcmpgtb xmm0, xmm1
-            (&[0x66, 0x0f, 0x65, 0xc1], 16, true),             // pcmpgtw xmm0, xmm1
-            (&[0x66, 0x0f, 0x66, 0xc1], 32, true),             // pcmpgtd xmm0, xmm1
-            (&[0x66, 0x0f, 0x38, 0x37, 0xc1], 64, true),       // pcmpgtq xmm0, xmm1
-            (&[0xc5, 0xf1, 0x74, 0xc2], 8, false),             // vpcmpeqb xmm0, xmm1, xmm2
-            (&[0xc5, 0xf1, 0x64, 0xc2], 8, true),              // vpcmpgtb xmm0, xmm1, xmm2
+            (&[0x66, 0x0f, 0x74, 0xc1], 8, false),  // pcmpeqb xmm0, xmm1
+            (&[0x66, 0x0f, 0x75, 0xc1], 16, false), // pcmpeqw xmm0, xmm1
+            (&[0x66, 0x0f, 0x76, 0xc1], 32, false), // pcmpeqd xmm0, xmm1
+            (&[0x66, 0x0f, 0x38, 0x29, 0xc1], 64, false), // pcmpeqq xmm0, xmm1
+            (&[0x66, 0x0f, 0x64, 0xc1], 8, true),   // pcmpgtb xmm0, xmm1
+            (&[0x66, 0x0f, 0x65, 0xc1], 16, true),  // pcmpgtw xmm0, xmm1
+            (&[0x66, 0x0f, 0x66, 0xc1], 32, true),  // pcmpgtd xmm0, xmm1
+            (&[0x66, 0x0f, 0x38, 0x37, 0xc1], 64, true), // pcmpgtq xmm0, xmm1
+            (&[0xc5, 0xf1, 0x74, 0xc2], 8, false),  // vpcmpeqb xmm0, xmm1, xmm2
+            (&[0xc5, 0xf1, 0x64, 0xc2], 8, true),   // vpcmpgtb xmm0, xmm1, xmm2
         ];
         for &(bytes, bits, gt) in cases {
             let (before, after) = run(bytes);
@@ -912,7 +906,13 @@ mod tests {
         let addr = reg(&before, "rax") as u64;
         let b = before.load(addr, 128).expect("seeded 128-bit memory");
         let lanes: Vec<u128> = (0..16)
-            .map(|i| if lane(a, i, 8) == lane(b, i, 8) { 0xff } else { 0 })
+            .map(|i| {
+                if lane(a, i, 8) == lane(b, i, 8) {
+                    0xff
+                } else {
+                    0
+                }
+            })
             .collect();
         assert_eq!(reg(&after, "xmm0"), assemble(&lanes, 8));
     }

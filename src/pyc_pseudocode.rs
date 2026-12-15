@@ -145,7 +145,11 @@ impl PyExpr {
     }
 }
 
-pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Option<usize>]) -> PycPseudocodeResult {
+pub(crate) fn render(
+    version: (u8, u8),
+    co: &PycCodeObject,
+    child_indices: &[Option<usize>],
+) -> PycPseudocodeResult {
     let decoded = decode_instructions(version, co);
     let mut diagnostics = decoded.diagnostics;
     let mut status = if decoded.unsupported > 0 {
@@ -333,18 +337,16 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 .last()
                 .is_some_and(|l| l.offset == off && l.text.trim_start().starts_with('#'))
             {
-                emit_line(
-                    &mut lines,
-                    indent,
-                    off,
-                    "",
-                    &format!("# loc_0x{off:04x}:"),
-                );
+                emit_line(&mut lines, indent, off, "", &format!("# loc_0x{off:04x}:"));
             }
         }
 
         match ins.kind {
-            OpKind::Nop | OpKind::Resume | OpKind::Cache | OpKind::SetupAnnotations | OpKind::LoadLocals => {}
+            OpKind::Nop
+            | OpKind::Resume
+            | OpKind::Cache
+            | OpKind::SetupAnnotations
+            | OpKind::LoadLocals => {}
             OpKind::PushNull => {
                 push_bounded(&mut stack, PyExpr::Null);
             }
@@ -487,7 +489,14 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             OpKind::StoreFastPair { first, second } => {
                 let b = pop_expr(&mut stack, &mut partial_ops, "STORE_FAST_STORE_FAST");
                 let a = pop_expr(&mut stack, &mut partial_ops, "STORE_FAST_STORE_FAST");
-                emit_assignment(&mut lines, indent, off, &ins.bytes, &local_name(co, first), &b);
+                emit_assignment(
+                    &mut lines,
+                    indent,
+                    off,
+                    &ins.bytes,
+                    &local_name(co, first),
+                    &b,
+                );
                 emit_assignment(&mut lines, indent, off, "", &local_name(co, second), &a);
             }
             OpKind::LoadDeref(didx) => {
@@ -560,7 +569,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                     &format!("del {}", free_or_cell_name(co, didx)),
                 );
             }
-            OpKind::LoadAttr { index, self_or_null } => {
+            OpKind::LoadAttr {
+                index,
+                self_or_null,
+            } => {
                 let base = pop_expr(&mut stack, &mut partial_ops, "LOAD_ATTR");
                 let attr = name_at(co, index);
                 let expr = PyExpr::Attr(Box::new(base), attr);
@@ -626,7 +638,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             OpKind::BinarySubscr => {
                 let sub = pop_expr(&mut stack, &mut partial_ops, "BINARY_SUBSCR");
                 let container = pop_expr(&mut stack, &mut partial_ops, "BINARY_SUBSCR");
-                push_bounded(&mut stack, PyExpr::Subscr(Box::new(container), Box::new(sub)));
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Subscr(Box::new(container), Box::new(sub)),
+                );
             }
             OpKind::StoreSubscr => {
                 let sub = pop_expr(&mut stack, &mut partial_ops, "STORE_SUBSCR");
@@ -651,7 +666,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 let start = pop_expr(&mut stack, &mut partial_ops, "BINARY_SLICE");
                 let container = pop_expr(&mut stack, &mut partial_ops, "BINARY_SLICE");
                 let slice = format_slice(Some(start), Some(stop), None);
-                push_bounded(&mut stack, PyExpr::Subscr(Box::new(container), Box::new(PyExpr::Raw(slice))));
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Subscr(Box::new(container), Box::new(PyExpr::Raw(slice))),
+                );
             }
             OpKind::StoreSlice => {
                 let stop = pop_expr(&mut stack, &mut partial_ops, "STORE_SLICE");
@@ -676,7 +694,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 };
                 let stop = pop_expr(&mut stack, &mut partial_ops, "BUILD_SLICE");
                 let start = pop_expr(&mut stack, &mut partial_ops, "BUILD_SLICE");
-                push_bounded(&mut stack, PyExpr::Raw(format_slice(Some(start), Some(stop), step)));
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Raw(format_slice(Some(start), Some(stop), step)),
+                );
             }
             OpKind::Unary(uop) => {
                 let operand = pop_expr(&mut stack, &mut partial_ops, ins.opname);
@@ -759,10 +780,16 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 match ins.kind {
                     OpKind::GetAwaitable => {
                         let inner = pop_expr(&mut stack, &mut partial_ops, "GET_AWAITABLE");
-                        push_bounded(&mut stack, PyExpr::Raw(format!("await {}", inner.render_atom())));
+                        push_bounded(
+                            &mut stack,
+                            PyExpr::Raw(format!("await {}", inner.render_atom())),
+                        );
                     }
                     OpKind::GetLen => {
-                        let inner = stack.last().cloned().unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
+                        let inner = stack
+                            .last()
+                            .cloned()
+                            .unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
                         push_bounded(&mut stack, PyExpr::Call(format!("len({})", inner.render())));
                     }
                     _ => {}
@@ -770,8 +797,14 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             }
             OpKind::GetIter | OpKind::GetAiter => {}
             OpKind::GetAnext => {
-                let aiter = stack.last().cloned().unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
-                push_bounded(&mut stack, PyExpr::Call(format!("await anext({})", aiter.render())));
+                let aiter = stack
+                    .last()
+                    .cloned()
+                    .unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Call(format!("await anext({})", aiter.render())),
+                );
             }
             OpKind::BuildTuple(n) => {
                 let items = pop_n(&mut stack, n as usize, &mut partial_ops, "BUILD_TUPLE");
@@ -782,7 +815,11 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 } else {
                     format!(
                         "({})",
-                        items.iter().map(PyExpr::render).collect::<Vec<_>>().join(", ")
+                        items
+                            .iter()
+                            .map(PyExpr::render)
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     )
                 };
                 push_bounded(&mut stack, PyExpr::Raw(rendered));
@@ -791,7 +828,11 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 let items = pop_n(&mut stack, n as usize, &mut partial_ops, "BUILD_LIST");
                 let rendered = format!(
                     "[{}]",
-                    items.iter().map(PyExpr::render).collect::<Vec<_>>().join(", ")
+                    items
+                        .iter()
+                        .map(PyExpr::render)
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 );
                 push_bounded(&mut stack, PyExpr::Raw(rendered));
             }
@@ -802,7 +843,11 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 } else {
                     format!(
                         "{{{}}}",
-                        items.iter().map(PyExpr::render).collect::<Vec<_>>().join(", ")
+                        items
+                            .iter()
+                            .map(PyExpr::render)
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     )
                 };
                 push_bounded(&mut stack, PyExpr::Raw(rendered));
@@ -818,7 +863,12 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             }
             OpKind::BuildConstKeyMap(n) => {
                 let keys_expr = pop_expr(&mut stack, &mut partial_ops, "BUILD_CONST_KEY_MAP");
-                let vals = pop_n(&mut stack, n as usize, &mut partial_ops, "BUILD_CONST_KEY_MAP");
+                let vals = pop_n(
+                    &mut stack,
+                    n as usize,
+                    &mut partial_ops,
+                    "BUILD_CONST_KEY_MAP",
+                );
                 let key_text = keys_expr.render();
                 let raw_keys = parse_tuple_keys(&key_text);
                 let mut pairs = Vec::with_capacity(vals.len());
@@ -838,7 +888,9 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                     match &p {
                         PyExpr::FormatPart { .. } => out.push_str(&p.render()),
                         PyExpr::Literal(lit) if lit.starts_with('\'') && lit.ends_with('\'') => {
-                            out.push_str(&lit[1..lit.len() - 1].replace('{', "{{").replace('}', "}}"));
+                            out.push_str(
+                                &lit[1..lit.len() - 1].replace('{', "{{").replace('}', "}}"),
+                            );
                         }
                         _ => {
                             out.push('{');
@@ -896,7 +948,11 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             }
             OpKind::FormatValue(flags) => {
                 let spec = if (flags & 0x04) != 0 {
-                    Some(Box::new(pop_expr(&mut stack, &mut partial_ops, "FORMAT_VALUE")))
+                    Some(Box::new(pop_expr(
+                        &mut stack,
+                        &mut partial_ops,
+                        "FORMAT_VALUE",
+                    )))
                 } else {
                     None
                 };
@@ -918,7 +974,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             }
             OpKind::ListAppend(_) => {
                 let item = pop_expr(&mut stack, &mut partial_ops, "LIST_APPEND");
-                let list_name = stack.last().map(PyExpr::render).unwrap_or_else(|| "_list".to_owned());
+                let list_name = stack
+                    .last()
+                    .map(PyExpr::render)
+                    .unwrap_or_else(|| "_list".to_owned());
                 emit_line(
                     &mut lines,
                     indent,
@@ -936,7 +995,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             }
             OpKind::SetAdd(_) => {
                 let item = pop_expr(&mut stack, &mut partial_ops, "SET_ADD");
-                let set_name = stack.last().map(PyExpr::render).unwrap_or_else(|| "_set".to_owned());
+                let set_name = stack
+                    .last()
+                    .map(PyExpr::render)
+                    .unwrap_or_else(|| "_set".to_owned());
                 emit_line(
                     &mut lines,
                     indent,
@@ -957,7 +1019,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
             OpKind::MapAdd(_) => {
                 let val = pop_expr(&mut stack, &mut partial_ops, "MAP_ADD");
                 let key = pop_expr(&mut stack, &mut partial_ops, "MAP_ADD");
-                let dict_name = stack.last().map(PyExpr::render).unwrap_or_else(|| "_dict".to_owned());
+                let dict_name = stack
+                    .last()
+                    .map(PyExpr::render)
+                    .unwrap_or_else(|| "_dict".to_owned());
                 emit_line(
                     &mut lines,
                     indent,
@@ -993,7 +1058,13 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                     idx += consumed_ins;
                 } else {
                     for i in (0..count).rev() {
-                        push_bounded(&mut stack, PyExpr::Subscr(Box::new(rhs.clone()), Box::new(PyExpr::Literal(i.to_string()))));
+                        push_bounded(
+                            &mut stack,
+                            PyExpr::Subscr(
+                                Box::new(rhs.clone()),
+                                Box::new(PyExpr::Literal(i.to_string())),
+                            ),
+                        );
                     }
                 }
             }
@@ -1024,10 +1095,16 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 if from_text != "None" && !from_text.is_empty() {
                     push_bounded(
                         &mut stack,
-                        PyExpr::Raw(format!("__import__({}, fromlist={from_text})", format_python_string(&mod_name))),
+                        PyExpr::Raw(format!(
+                            "__import__({}, fromlist={from_text})",
+                            format_python_string(&mod_name)
+                        )),
                     );
                 } else {
-                    push_bounded(&mut stack, PyExpr::Raw(format!("__import__({})", format_python_string(&mod_name))));
+                    push_bounded(
+                        &mut stack,
+                        PyExpr::Raw(format!("__import__({})", format_python_string(&mod_name))),
+                    );
                 }
             }
             OpKind::ImportFrom(nidx) => {
@@ -1065,9 +1142,12 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                     other => (other.render(), None),
                 };
                 let _closure = ((arg & 0x08) != 0).then(|| stack.pop());
-                let annotations = ((arg & 0x04) != 0).then(|| Box::new(pop_expr(&mut stack, &mut partial_ops, "MAKE_FUNCTION")));
-                let kwdefaults = ((arg & 0x02) != 0).then(|| Box::new(pop_expr(&mut stack, &mut partial_ops, "MAKE_FUNCTION")));
-                let defaults = ((arg & 0x01) != 0).then(|| Box::new(pop_expr(&mut stack, &mut partial_ops, "MAKE_FUNCTION")));
+                let annotations = ((arg & 0x04) != 0)
+                    .then(|| Box::new(pop_expr(&mut stack, &mut partial_ops, "MAKE_FUNCTION")));
+                let kwdefaults = ((arg & 0x02) != 0)
+                    .then(|| Box::new(pop_expr(&mut stack, &mut partial_ops, "MAKE_FUNCTION")));
+                let defaults = ((arg & 0x01) != 0)
+                    .then(|| Box::new(pop_expr(&mut stack, &mut partial_ops, "MAKE_FUNCTION")));
                 push_bounded(
                     &mut stack,
                     PyExpr::FuncObj {
@@ -1169,11 +1249,17 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 let b = pop_expr(&mut stack, &mut partial_ops, "CALL_INTRINSIC_2");
                 push_bounded(
                     &mut stack,
-                    PyExpr::Raw(format!("__intrinsic_2({id}, {}, {})", b.render(), a.render())),
+                    PyExpr::Raw(format!(
+                        "__intrinsic_2({id}, {}, {})",
+                        b.render(),
+                        a.render()
+                    )),
                 );
             }
             OpKind::ForIter(end_off) => {
-                let iter_expr = stack.pop().unwrap_or_else(|| PyExpr::Raw("_iter".to_owned()));
+                let iter_expr = stack
+                    .pop()
+                    .unwrap_or_else(|| PyExpr::Raw("_iter".to_owned()));
                 // Look ahead for target variable store (`STORE_FAST`/`STORE_NAME`/`STORE_DEREF`).
                 let (target, extra_skip) = lookahead_for_target(insns, idx + 1, co);
                 emit_line(
@@ -1233,7 +1319,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 }
             }
             OpKind::JumpIfFalseOrPop(target) | OpKind::JumpIfTrueOrPop(target) => {
-                let cond = stack.last().cloned().unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
+                let cond = stack
+                    .last()
+                    .cloned()
+                    .unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
                 let op = if matches!(ins.kind, OpKind::JumpIfFalseOrPop(_)) {
                     "and"
                 } else {
@@ -1244,14 +1333,19 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                     indent,
                     off,
                     &ins.bytes,
-                    &format!("# short-circuit ({op}): if cond(0x{target:04x}) -> {}", cond.render()),
+                    &format!(
+                        "# short-circuit ({op}): if cond(0x{target:04x}) -> {}",
+                        cond.render()
+                    ),
                 );
                 saved_stacks.entry(target).or_insert_with(|| stack.clone());
             }
             OpKind::JumpIfNotExcMatch(target) => {
                 let exc_type = pop_expr(&mut stack, &mut partial_ops, "JUMP_IF_NOT_EXC_MATCH");
                 let _ = pop_expr(&mut stack, &mut partial_ops, "JUMP_IF_NOT_EXC_MATCH");
-                if indent > base_indent && block_stack.last().is_some_and(|b| b.kind == BlockKind::Try) {
+                if indent > base_indent
+                    && block_stack.last().is_some_and(|b| b.kind == BlockKind::Try)
+                {
                     block_stack.pop();
                     indent -= 1;
                 }
@@ -1386,7 +1480,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                     idx += 1;
                     continue;
                 }
-                push_bounded(&mut stack, PyExpr::Raw(format!("isinstance(_exc, {})", exc_cls.render())));
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Raw(format!("isinstance(_exc, {})", exc_cls.render())),
+                );
             }
             OpKind::PopExcept | OpKind::PopBlock => {}
             OpKind::SetupFinally(target) => {
@@ -1427,7 +1524,10 @@ pub(crate) fn render(version: (u8, u8), co: &PycCodeObject, child_indices: &[Opt
                 push_bounded(&mut stack, sent);
                 saved_stacks.entry(target).or_insert_with(|| stack.clone());
             }
-            OpKind::MatchMapping | OpKind::MatchSequence | OpKind::MatchKeys | OpKind::MatchClass(_) => {
+            OpKind::MatchMapping
+            | OpKind::MatchSequence
+            | OpKind::MatchKeys
+            | OpKind::MatchClass(_) => {
                 emit_line(
                     &mut lines,
                     indent,
@@ -1487,11 +1587,15 @@ struct BlockFrame {
 }
 
 fn in_for_setup(frames: &[BlockFrame]) -> bool {
-    frames.last().is_some_and(|f| matches!(f.kind, BlockKind::For { .. }))
+    frames
+        .last()
+        .is_some_and(|f| matches!(f.kind, BlockKind::For { .. }))
 }
 
 fn suppress_label(frames: &[BlockFrame], off: usize) -> bool {
-    frames.iter().any(|f| f.end_offset == off && matches!(f.kind, BlockKind::If | BlockKind::Else))
+    frames
+        .iter()
+        .any(|f| f.end_offset == off && matches!(f.kind, BlockKind::If | BlockKind::Else))
 }
 
 fn emit_line(
@@ -1697,11 +1801,12 @@ fn pop_callable(stack: &mut Vec<PyExpr>, partial_ops: &mut usize, opname: &str) 
 
 fn render_call(callee: &PyExpr, args: &[PyExpr], kw_names: &[String]) -> PyExpr {
     if matches!(callee, PyExpr::BuildClassFn) && args.len() >= 2 {
-        let cls_name = args[1]
-            .as_str_literal()
-            .unwrap_or_else(|| args[1].render());
+        let cls_name = args[1].as_str_literal().unwrap_or_else(|| args[1].render());
         let code_note = match &args[0] {
-            PyExpr::FuncObj { code_index: Some(ci), .. } => format!("  # body -> code_index {ci}"),
+            PyExpr::FuncObj {
+                code_index: Some(ci),
+                ..
+            } => format!("  # body -> code_index {ci}"),
             _ => String::new(),
         };
         let bases: Vec<String> = args.iter().skip(2).map(PyExpr::render).collect();
@@ -1873,7 +1978,10 @@ fn except_var_cleanup_len(
     let OpKind::LoadConst(cidx) = i0.kind else {
         return None;
     };
-    if !matches!(co.consts.get(cidx as usize), Some(crate::pyc::MarshalValue::None)) {
+    if !matches!(
+        co.consts.get(cidx as usize),
+        Some(crate::pyc::MarshalValue::None)
+    ) {
         return None;
     }
     let matched = matches!(

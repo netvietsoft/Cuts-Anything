@@ -2654,7 +2654,13 @@ fn aapcs64_ordered_float_and_int_arguments_and_bounds() {
     // Separate AAPCS64 pools: ldexp(double x, int exp) uses v0 (float) and x0 (int).
     let ir_proto = program(vec![
         set("x0", 3),
-        write("v0", Value::Constant { bits: 128, value: 0 }),
+        write(
+            "v0",
+            Value::Constant {
+                bits: 128,
+                value: 0,
+            },
+        ),
         Effect::AbiCall {
             target: ControlTarget::Direct { address: 0x9000 },
             convention: CallConvention::Aapcs64,
@@ -2672,8 +2678,9 @@ fn aapcs64_ordered_float_and_int_arguments_and_bounds() {
         float_call_args: true,
         ..BuildOptions::default()
     };
-    let row83 = profile::profile((profile::current().id & !0xff) | profile::SYSTEM_FLOAT_VALUES_PROFILE)
-        .expect("row 83 current");
+    let row83 =
+        profile::profile((profile::current().id & !0xff) | profile::SYSTEM_FLOAT_VALUES_PROFILE)
+            .expect("row 83 current");
     let out_proto = pipeline::native(
         ir_proto,
         Some(side_proto),
@@ -2690,8 +2697,20 @@ fn aapcs64_ordered_float_and_int_arguments_and_bounds() {
 
     // Intra-module unprototyped callee reading 0 GPRs and bounded to <= 1 float reg.
     let ir_bound = program(vec![
-        write("v0", Value::Constant { bits: 128, value: 0 }),
-        write("v1", Value::Constant { bits: 128, value: 1 }),
+        write(
+            "v0",
+            Value::Constant {
+                bits: 128,
+                value: 0,
+            },
+        ),
+        write(
+            "v1",
+            Value::Constant {
+                bits: 128,
+                value: 1,
+            },
+        ),
         Effect::AbiCall {
             target: ControlTarget::Direct { address: 0x9100 },
             convention: CallConvention::Aapcs64,
@@ -2721,8 +2740,8 @@ fn aapcs64_ordered_float_and_int_arguments_and_bounds() {
 
 #[test]
 fn aapcs64_exact_pure_float_arity_and_entry_or_result_excuse() {
-    use crate::decompile::{pipeline, profile, ssa_build::BuildOptions};
     use crate::decompile::ssa_build::tests::{block, branch, function};
+    use crate::decompile::{pipeline, profile, ssa_build::BuildOptions};
     use crate::ir::{Aarch64Condition, Aarch64FloatOp, IrBlock, Location, RegisterSlice};
 
     struct MockCallee {
@@ -2750,7 +2769,13 @@ fn aapcs64_exact_pure_float_arity_and_entry_or_result_excuse() {
     }
 
     let float_const = |reg: &str, val: u64| -> Effect {
-        write(reg, Value::Constant { bits: 128, value: val })
+        write(
+            reg,
+            Value::Constant {
+                bits: 128,
+                value: val,
+            },
+        )
     };
 
     // Caller writes `x0 = 0xdead` as unrelated scratch alongside `v0`, `v1`,

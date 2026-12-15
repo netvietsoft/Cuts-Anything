@@ -444,11 +444,7 @@ pub trait CalleeSource {
 
     /// Upper bound on floating-point argument register count (`v0..v<N-1>` /
     /// `xmm0..xmm<N-1>`) for an intra-module callee (`None` if unknown).
-    fn float_argument_upper_bound(
-        &self,
-        _address: u64,
-        _convention: CallConvention,
-    ) -> Option<u8> {
+    fn float_argument_upper_bound(&self, _address: u64, _convention: CallConvention) -> Option<u8> {
         None
     }
 
@@ -1479,11 +1475,7 @@ fn call_can_return_float(function: &Function, call: ValueId, callees: &dyn Calle
 /// entry `LiveIn(var)` (`Phi(LiveIn(v0), CallResult)`), or if an earlier call
 /// left a `CallResult` from a callee known to return no floats, the register
 /// is not held as set.
-fn ordered_float_held(
-    function: &Function,
-    arg: &Arg,
-    callees: &dyn CalleeSource,
-) -> Held {
+fn ordered_float_held(function: &Function, arg: &Arg, callees: &dyn CalleeSource) -> Held {
     let ArgLoc::Register(var) = arg.loc;
     let mut seen: Vec<ValueId> = Vec::new();
     let mut work = vec![(arg.value, 0u8)];
@@ -3231,17 +3223,7 @@ fn arguments(
     calls_at: &BTreeSet<InsnIx>,
 ) -> (Vec<RecoveredArg>, Source) {
     arguments_with_format(
-        function,
-        site,
-        frame,
-        prototype,
-        callees,
-        tail,
-        further,
-        calls_at,
-        None,
-        None,
-        None,
+        function, site, frame, prototype, callees, tail, further, calls_at, None, None, None,
     )
 }
 
@@ -3289,12 +3271,18 @@ fn arguments_with_format(
         })
         .collect();
     let use_ordered_floats = declared_format.is_some()
-        && matches!(convention, CallConvention::Aapcs64 | CallConvention::SysvAmd64);
+        && matches!(
+            convention,
+            CallConvention::Aapcs64 | CallConvention::SysvAmd64
+        );
     let float_roots = super::ssa_build::float_argument_roots(convention, use_ordered_floats);
     let float_slot = |nsrn: usize| -> Option<(VarId, &Arg, Held, ValueId, FloatLane)> {
         let root = *float_roots.get(nsrn)?;
         let var = register(function, root)?;
-        let arg = site.args.iter().find(|arg| arg.loc == ArgLoc::Register(var))?;
+        let arg = site
+            .args
+            .iter()
+            .find(|arg| arg.loc == ArgLoc::Register(var))?;
         let held = float_held(function, arg);
         if held == Held::Unknown {
             return None;
@@ -3614,10 +3602,10 @@ fn arguments_with_format(
         }
         out
     };
-    let finish_heuristic = |mut args: Vec<RecoveredArg>, source: Source| -> (Vec<RecoveredArg>, Source) {
-        if use_ordered_floats
-            && source == Source::Heuristic
-            && prototype.is_none_or(|p| p.variadic)
+    let finish_heuristic = |mut args: Vec<RecoveredArg>,
+                            source: Source|
+     -> (Vec<RecoveredArg>, Source) {
+        if use_ordered_floats && source == Source::Heuristic && prototype.is_none_or(|p| p.variadic)
         {
             args.extend(collect_set_float_args());
         }
@@ -3628,7 +3616,8 @@ fn arguments_with_format(
     // jump).
     if count == 0
         && source == Source::Heuristic
-        && let Some(mut args) = read_arguments(function, &state, site, convention, callees, calls_at)
+        && let Some(mut args) =
+            read_arguments(function, &state, site, convention, callees, calls_at)
     {
         if use_ordered_floats && prototype.is_none_or(|p| p.variadic) {
             let extra = collect_set_float_args();
@@ -5018,18 +5007,18 @@ pub(super) fn infer_structural_jni_env_param0(function: &Function) -> bool {
             match &value.op {
                 Op::Phi { inputs, .. } if !inputs.is_empty() => {
                     if !is_arg0[id]
-                        && inputs
-                            .iter()
-                            .all(|&(_, inp)| inp as usize == id || is_arg0.get(inp as usize).copied() == Some(true))
+                        && inputs.iter().all(|&(_, inp)| {
+                            inp as usize == id || is_arg0.get(inp as usize).copied() == Some(true)
+                        })
                         && inputs.iter().any(|&(_, inp)| inp as usize != id)
                     {
                         is_arg0[id] = true;
                         changed = true;
                     }
                     if !is_vtable[id]
-                        && inputs
-                            .iter()
-                            .all(|&(_, inp)| inp as usize == id || is_vtable.get(inp as usize).copied() == Some(true))
+                        && inputs.iter().all(|&(_, inp)| {
+                            inp as usize == id || is_vtable.get(inp as usize).copied() == Some(true)
+                        })
                         && inputs.iter().any(|&(_, inp)| inp as usize != id)
                     {
                         is_vtable[id] = true;
@@ -5105,7 +5094,9 @@ pub(super) fn infer_structural_jni_env_param0(function: &Function) -> bool {
         };
         if slot_off < ptr_bytes * 4
             || !slot_off.is_multiple_of(ptr_bytes)
-            || JniHandleKind::Env.method_at_stride(slot_off, ptr_bytes).is_none()
+            || JniHandleKind::Env
+                .method_at_stride(slot_off, ptr_bytes)
+                .is_none()
         {
             contradicted = true;
             return;
@@ -5415,7 +5406,10 @@ pub(super) fn jni_indirect_calls(
                 if let Some(out_kind) = jni::out_param_handle_kind(sig)
                     && let Some(arg1_reg) = registers.get(1)
                     && let Some(arg1_var) = register(function, arg1_reg)
-                    && let Some(arg1) = site.args.iter().find(|a| a.loc == ArgLoc::Register(arg1_var))
+                    && let Some(arg1) = site
+                        .args
+                        .iter()
+                        .find(|a| a.loc == ArgLoc::Register(arg1_var))
                     && let Some(slot) = stack_offset(arg1.value)
                 {
                     match slot_kind.get_mut(&slot) {

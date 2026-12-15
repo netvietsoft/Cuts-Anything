@@ -15,6 +15,18 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use clap::Parser;
+#[cfg(cuts_linux)]
+use cuts::capsule::bootstrap;
+use cuts::mcp_json::{encode_address, encode_addresses};
+use cuts::{
+    analysis, apfs, apple_archive, artifact, capsule, cil_pseudocode_store, cil_store, cil_sweep,
+    clr, decomp_store, decompile, dex, dex_pseudocode_store, dex_store, dex_sweep, discovery,
+    dyld_cache, dyld_view, fileset_view, image, jvm, jvm_store, jvm_sweep, macho_fileset,
+    macho_slice_view, native_preview, native_view, pe_metadata, pyc, pyc_store, pyc_sweep,
+    pyinstaller, references, source_index, source_symbols, store, sweep, wasm, wasm_store,
+    wasm_sweep,
+};
+use cuts::{catalog, function_index, lookup, onecall, strings, symbols};
 use rmcp::{
     ServerHandler, ServiceExt,
     handler::server::{
@@ -38,18 +50,6 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
-#[cfg(cuts_linux)]
-use cuts::capsule::bootstrap;
-use cuts::mcp_json::{encode_address, encode_addresses};
-use cuts::{
-    analysis, apfs, apple_archive, artifact, capsule, cil_pseudocode_store, cil_store, cil_sweep,
-    clr, decomp_store, decompile, dex, dex_pseudocode_store, dex_store, dex_sweep, discovery,
-    dyld_cache, dyld_view, fileset_view, image, jvm, jvm_store, jvm_sweep, macho_fileset,
-    macho_slice_view, native_preview, native_view, pe_metadata, pyc, pyc_store, pyc_sweep,
-    pyinstaller, references, source_index, source_symbols, store, sweep, wasm, wasm_store,
-    wasm_sweep,
-};
-use cuts::{catalog, function_index, lookup, onecall, strings, symbols};
 
 const MAX_INSPECT_PAGE: usize = 64;
 const MAX_FUNCTION_PAGE: usize = 16;
@@ -6430,12 +6430,13 @@ impl Cuts {
         &self,
         Parameters(request): Parameters<DyldCacheRequest>,
     ) -> CallToolResult {
-        let action =
-            match <cuts::dyld_cli::DyldAction as clap::ValueEnum>::from_str(&request.action, true)
-            {
-                Ok(action) => action,
-                Err(error) => return failure(anyhow::anyhow!("unknown action: {error}")),
-            };
+        let action = match <cuts::dyld_cli::DyldAction as clap::ValueEnum>::from_str(
+            &request.action,
+            true,
+        ) {
+            Ok(action) => action,
+            Err(error) => return failure(anyhow::anyhow!("unknown action: {error}")),
+        };
         let detail = match detail_argument(request.detail.as_deref()) {
             Ok(detail) => detail,
             Err(error) => return failure(error),
@@ -8190,11 +8191,14 @@ impl Cuts {
             Err(error) => return failure(error),
         };
         self.run_coalesced(
-            FlightKey::PreparePycSweep { binary_id: id.clone() },
+            FlightKey::PreparePycSweep {
+                binary_id: id.clone(),
+            },
             Some(id.clone()),
             move |state, path| {
                 let path = path.context("missing verified snapshot")?;
-                match pyc_sweep::prepare_with_snapshot(&state.pyc_inputs, &state.store, &id, &path) {
+                match pyc_sweep::prepare_with_snapshot(&state.pyc_inputs, &state.store, &id, &path)
+                {
                     Ok(progress) => Ok(serde_json::to_value(progress)?),
                     Err(error)
                         if error
@@ -11685,12 +11689,10 @@ impl Cuts {
             None,
             Some((onecall::Tool::Xrefs, detail)),
             move |session| {
-                let mut answer = cuts::annotations::present::by_name(
-                    session,
-                    &subject,
-                    annotated,
-                    |subject| onecall::xrefs(session, subject, offset, limit),
-                )?;
+                let mut answer =
+                    cuts::annotations::present::by_name(session, &subject, annotated, |subject| {
+                        onecall::xrefs(session, subject, offset, limit)
+                    })?;
                 if rows > 0 || with_target {
                     let holders: Vec<Value> = answer["references"]
                         .as_array()
@@ -11784,12 +11786,10 @@ impl Cuts {
             None,
             Some((shape, detail)),
             move |session| {
-                let mut answer = cuts::annotations::present::by_name(
-                    session,
-                    &subject,
-                    annotated,
-                    |subject| onecall::call_graph(session, subject, callees, offset, limit),
-                )?;
+                let mut answer =
+                    cuts::annotations::present::by_name(session, &subject, annotated, |subject| {
+                        onecall::call_graph(session, subject, callees, offset, limit)
+                    })?;
                 if rows > 0 || with_target {
                     let functions = onecall::listed_functions(&answer[tool], rows);
                     let target = with_target.then_some(&subject);
@@ -12915,9 +12915,7 @@ impl Cuts {
             Err(error) => return failure(error),
         };
         let offset = request.offset.unwrap_or(0);
-        let limit = request
-            .limit
-            .unwrap_or(cuts::classes::tools::DEFAULT_LIMIT);
+        let limit = request.limit.unwrap_or(cuts::classes::tools::DEFAULT_LIMIT);
         let query = request.query.clone();
         let arguments =
             json!({"query": query, "offset": offset, "limit": limit, "detail": detail.as_str()});
@@ -12930,13 +12928,7 @@ impl Cuts {
             Some(memo),
             None,
             move |session| {
-                cuts::classes::tools::list_classes(
-                    session,
-                    query.as_deref(),
-                    offset,
-                    limit,
-                    detail,
-                )
+                cuts::classes::tools::list_classes(session, query.as_deref(), offset, limit, detail)
             },
         )
         .await
@@ -14042,7 +14034,11 @@ impl Cuts {
             Ok(id) => id,
             Err(error) => return failure(error),
         };
-        let native_id = match request.native_binary_id.map(|s| normalize_id(&s)).transpose() {
+        let native_id = match request
+            .native_binary_id
+            .map(|s| normalize_id(&s))
+            .transpose()
+        {
             Ok(id) => id,
             Err(error) => return failure(error),
         };
@@ -14052,7 +14048,12 @@ impl Cuts {
             if let Some(ref bin_id) = native_id {
                 let bin_path = store::open_snapshot(&state.store, bin_id)?;
                 if let Some(ref method) = request.method {
-                    return cuts::il2cpp::decompile_method(&state.store, &bin_path, &meta_path, method);
+                    return cuts::il2cpp::decompile_method(
+                        &state.store,
+                        &bin_path,
+                        &meta_path,
+                        method,
+                    );
                 }
                 let parsed = cuts::il2cpp::recover_method_addresses(&bin_path, &meta_bytes)?;
                 let applied = if request.apply_annotations.unwrap_or(true) {
@@ -14377,8 +14378,7 @@ impl Cuts {
         };
         self.run(Lane::Heavy, None, Some(id), move |_, path| {
             let path = path.context("missing verified snapshot")?;
-            let bytes =
-                cuts::android_axml::read_axml_from_path(&path, request.member.as_deref())?;
+            let bytes = cuts::android_axml::read_axml_from_path(&path, request.member.as_deref())?;
             let report = cuts::android_axml::decode(&bytes, !request.inspect_only)?;
             Ok(serde_json::to_value(report)?)
         })
@@ -14624,7 +14624,10 @@ impl Cuts {
             let max_c = request.max_classes.unwrap_or(16).clamp(1, 256);
             if head.starts_with(b"\xca\xfe\xba\xbe")
                 || (head.starts_with(b"PK\x03\x04")
-                    && !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("apk")))
+                    && !path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("apk")))
             {
                 if let Ok(rep) = cuts::jvm_java_ast::decompile_jvm_path(
                     &path,
@@ -14826,13 +14829,8 @@ impl Cuts {
         };
         self.run(Lane::Heavy, None, Some(id), move |_, path| {
             let path = path.context("missing verified snapshot")?;
-            let rep = cuts::protocol_schema::extract_protocol_and_schemas(
-                &path,
-                &[],
-                &[],
-                &[],
-                None,
-            )?;
+            let rep =
+                cuts::protocol_schema::extract_protocol_and_schemas(&path, &[], &[], &[], None)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -14855,7 +14853,9 @@ impl Cuts {
             let unity = cuts::unity_scene::reconstruct_unity_project(&path, None, None, 16)
                 .ok()
                 .filter(|u| u.assets_parsed > 0);
-            let android = cuts::android_components::reconstruct_android_components(&path, None, &[], &[]).ok();
+            let android =
+                cuts::android_components::reconstruct_android_components(&path, None, &[], &[])
+                    .ok();
             let web = cuts::web_components::unbundle_web_artifacts(&path, None)
                 .ok()
                 .filter(|w| w.modules_extracted > 0);
@@ -14976,7 +14976,8 @@ impl Cuts {
             let path = path.context("missing verified snapshot")?;
             let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_sar_diag")?;
             let max_fns = request.max_functions.unwrap_or(32).clamp(1, 128);
-            let rep = cuts::sar_diagnostics::diagnose_path_or_workspace(&path, Some(ws.path()), max_fns)?;
+            let rep =
+                cuts::sar_diagnostics::diagnose_path_or_workspace(&path, Some(ws.path()), max_fns)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -14997,7 +14998,10 @@ impl Cuts {
         self.run(Lane::Heavy, None, Some(id), move |_, path| {
             let path = path.context("missing verified snapshot")?;
             let pqc = cuts::pqc_crypto::scan_modern_and_pqc_binary(&path)?;
-            let sec = cuts::secp256k1_audit::scan_crypto_path(&path, request.verify_emulate.unwrap_or(false))?;
+            let sec = cuts::secp256k1_audit::scan_crypto_path(
+                &path,
+                request.verify_emulate.unwrap_or(false),
+            )?;
             Ok(serde_json::json!({
                 "pqc_scan": pqc,
                 "classical_scan": sec,
@@ -23114,9 +23118,7 @@ mod tests {
         }
         assert!(Cuts::selected_tool_router("bytecode", true).is_err());
         assert!(Cuts::selected_tool_router("read_not_a_tool", true).is_err());
-        assert!(
-            Cuts::selected_tool_router("import_artifact", false)?.has_route("import_artifact")
-        );
+        assert!(Cuts::selected_tool_router("import_artifact", false)?.has_route("import_artifact"));
         Ok(())
     }
 
@@ -25567,8 +25569,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs gdbserver, lldb-server and the test programs"]
     async fn debug_tools_against_x86_64_servers() -> Result<()> {
-        let dir =
-            PathBuf::from(std::env::var("CUTS_DEBUG_X64_DIR").context("CUTS_DEBUG_X64_DIR")?);
+        let dir = PathBuf::from(std::env::var("CUTS_DEBUG_X64_DIR").context("CUTS_DEBUG_X64_DIR")?);
         let scripts =
             PathBuf::from(std::env::var("CUTS_DEBUG_SCRIPTS").context("CUTS_DEBUG_SCRIPTS")?);
         let only = std::env::var("CUTS_DEBUG_ONLY").ok();
@@ -25738,8 +25739,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs gdbserver, lldb-server and the test programs"]
     async fn debug_tools_round3_x86_64() -> Result<()> {
-        let dir =
-            PathBuf::from(std::env::var("CUTS_DEBUG_X64_DIR").context("CUTS_DEBUG_X64_DIR")?);
+        let dir = PathBuf::from(std::env::var("CUTS_DEBUG_X64_DIR").context("CUTS_DEBUG_X64_DIR")?);
         let only = std::env::var("CUTS_DEBUG_ONLY").ok().unwrap_or_default();
         let scratch = native_fixtures::Scratch::new("mcp-debug-r3");
         let symbols: HashMap<String, String> = fs::read_to_string(dir.join("x64-threads.syms"))?

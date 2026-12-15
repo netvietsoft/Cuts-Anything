@@ -8,8 +8,8 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
-use serde_json::Value;
 use cuts::{discovery::DiscoveryLimits, image::Image, store, sweep};
+use serde_json::Value;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 

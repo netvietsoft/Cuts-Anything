@@ -499,13 +499,13 @@ fn build_aps2_dynamic_libcxx_aarch64_elf() -> Vec<u8> {
     let dyn_off = 0x2200usize;
     let mut dyn_bytes = Vec::new();
     for (tag, val) in [
-        (5u64, dynstr_off as u64),              // DT_STRTAB
-        (10u64, dynstr.len() as u64),          // DT_STRSZ
-        (6u64, dynsym_off as u64),              // DT_SYMTAB
-        (11u64, 24u64),                        // DT_SYMENT
-        (0x6000_0011u64, aps2_off as u64),     // DT_ANDROID_RELA
-        (0x6000_0012u64, aps2.len() as u64),   // DT_ANDROID_RELASZ
-        (0u64, 0u64),                          // DT_NULL
+        (5u64, dynstr_off as u64),           // DT_STRTAB
+        (10u64, dynstr.len() as u64),        // DT_STRSZ
+        (6u64, dynsym_off as u64),           // DT_SYMTAB
+        (11u64, 24u64),                      // DT_SYMENT
+        (0x6000_0011u64, aps2_off as u64),   // DT_ANDROID_RELA
+        (0x6000_0012u64, aps2.len() as u64), // DT_ANDROID_RELASZ
+        (0u64, 0u64),                        // DT_NULL
     ] {
         dyn_bytes.extend_from_slice(&tag.to_le_bytes());
         dyn_bytes.extend_from_slice(&val.to_le_bytes());
@@ -526,7 +526,8 @@ fn build_aps2_dynamic_libcxx_aarch64_elf() -> Vec<u8> {
         dyn_bytes.len() as u64,
     );
 
-    let shstr = b"\0.text\0.rodata\0.dynstr\0.dynsym\0.rela.dyn\0.data.rel.ro\0.dynamic\0.shstrtab\0";
+    let shstr =
+        b"\0.text\0.rodata\0.dynstr\0.dynsym\0.rela.dyn\0.data.rel.ro\0.dynamic\0.shstrtab\0";
     let shstr_off = 0x3000usize;
     let shdr_off = 0x3100usize;
     elf[shstr_off..shstr_off + shstr.len()].copy_from_slice(shstr);
@@ -535,12 +536,72 @@ fn build_aps2_dynamic_libcxx_aarch64_elf() -> Vec<u8> {
     push_elf64_shdr(&mut shdrs, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     push_elf64_shdr(&mut shdrs, 1, 1, 6, 0x0400, 0x0400, 0x100, 0, 0, 4, 0);
     push_elf64_shdr(&mut shdrs, 7, 1, 2, 0x1000, 0x1000, 0x100, 0, 0, 8, 0);
-    push_elf64_shdr(&mut shdrs, 15, 3, 2, dynstr_off as u64, dynstr_off as u64, dynstr.len() as u64, 0, 0, 1, 0);
-    push_elf64_shdr(&mut shdrs, 23, 11, 2, dynsym_off as u64, dynsym_off as u64, dynsym.len() as u64, 3, 1, 8, 24);
-    push_elf64_shdr(&mut shdrs, 31, 4, 2, aps2_off as u64, aps2_off as u64, aps2.len() as u64, 4, 0, 8, 1);
+    push_elf64_shdr(
+        &mut shdrs,
+        15,
+        3,
+        2,
+        dynstr_off as u64,
+        dynstr_off as u64,
+        dynstr.len() as u64,
+        0,
+        0,
+        1,
+        0,
+    );
+    push_elf64_shdr(
+        &mut shdrs,
+        23,
+        11,
+        2,
+        dynsym_off as u64,
+        dynsym_off as u64,
+        dynsym.len() as u64,
+        3,
+        1,
+        8,
+        24,
+    );
+    push_elf64_shdr(
+        &mut shdrs,
+        31,
+        4,
+        2,
+        aps2_off as u64,
+        aps2_off as u64,
+        aps2.len() as u64,
+        4,
+        0,
+        8,
+        1,
+    );
     push_elf64_shdr(&mut shdrs, 41, 1, 3, 0x2000, 0x2000, 0x100, 0, 0, 8, 0);
-    push_elf64_shdr(&mut shdrs, 54, 6, 3, dyn_off as u64, dyn_off as u64, dyn_bytes.len() as u64, 3, 0, 8, 16);
-    push_elf64_shdr(&mut shdrs, 63, 3, 0, 0, shstr_off as u64, shstr.len() as u64, 0, 0, 1, 0);
+    push_elf64_shdr(
+        &mut shdrs,
+        54,
+        6,
+        3,
+        dyn_off as u64,
+        dyn_off as u64,
+        dyn_bytes.len() as u64,
+        3,
+        0,
+        8,
+        16,
+    );
+    push_elf64_shdr(
+        &mut shdrs,
+        63,
+        3,
+        0,
+        0,
+        shstr_off as u64,
+        shstr.len() as u64,
+        0,
+        0,
+        1,
+        0,
+    );
     elf[shdr_off..shdr_off + shdrs.len()].copy_from_slice(&shdrs);
     elf[40..48].copy_from_slice(&(shdr_off as u64).to_le_bytes());
     elf[58..60].copy_from_slice(&64u16.to_le_bytes());
@@ -557,7 +618,8 @@ fn elf64_aps2_and_static_libcxx_recover_itanium_rtti_and_generic_java_stubs_comp
     // 1A: Static libc++ fallback RTTI
     let static_so = dir.path().join("libstatic_rtti.so");
     fs::write(&static_so, build_static_libcxx_aarch64_elf()).unwrap();
-    let snap1 = store::snapshot_input(&static_so, &store_dir, store::default_max_input_bytes()).unwrap();
+    let snap1 =
+        store::snapshot_input(&static_so, &store_dir, store::default_max_input_bytes()).unwrap();
     let img1 = Image::open(&static_so).unwrap();
     let idx1 = function_index::build(&store_dir, &snap1.binary_id, &snap1.path, &img1).unwrap();
     let model1 = classes::model_for(&snap1.binary_id, &img1, &idx1, None);
@@ -568,13 +630,18 @@ fn elf64_aps2_and_static_libcxx_recover_itanium_rtti_and_generic_java_stubs_comp
             .iter()
             .any(|c| c.name == "StaticBox" && c.source == Source::ItaniumRtti),
         "expected StaticBox ItaniumRtti class, got: {:?}",
-        model1.classes.iter().map(|c| (&c.name, c.source)).collect::<Vec<_>>()
+        model1
+            .classes
+            .iter()
+            .map(|c| (&c.name, c.source))
+            .collect::<Vec<_>>()
     );
 
     // 1B: Android DT_ANDROID_RELA ("APS2") dynamic symbol relocation RTTI
     let aps2_so = dir.path().join("libaps2_rtti.so");
     fs::write(&aps2_so, build_aps2_dynamic_libcxx_aarch64_elf()).unwrap();
-    let snap2 = store::snapshot_input(&aps2_so, &store_dir, store::default_max_input_bytes()).unwrap();
+    let snap2 =
+        store::snapshot_input(&aps2_so, &store_dir, store::default_max_input_bytes()).unwrap();
     let img2 = Image::open(&aps2_so).unwrap();
     let idx2 = function_index::build(&store_dir, &snap2.binary_id, &snap2.path, &img2).unwrap();
     let model2 = classes::model_for(&snap2.binary_id, &img2, &idx2, None);
@@ -585,7 +652,11 @@ fn elf64_aps2_and_static_libcxx_recover_itanium_rtti_and_generic_java_stubs_comp
             .iter()
             .any(|c| c.name == "ApsDyn" && c.source == Source::ItaniumRtti),
         "expected ApsDyn ItaniumRtti class from APS2, got: {:?}",
-        model2.classes.iter().map(|c| (&c.name, c.source)).collect::<Vec<_>>()
+        model2
+            .classes
+            .iter()
+            .map(|c| (&c.name, c.source))
+            .collect::<Vec<_>>()
     );
 
     // 2: Generic Java stub synthesis + nested inline class conflict resolution
@@ -614,14 +685,38 @@ fn elf64_aps2_and_static_libcxx_recover_itanium_rtti_and_generic_java_stubs_comp
     .unwrap();
 
     let rep = verify_build::verify_workspace_build(&ws).unwrap();
-    assert_eq!(rep.status, "ok", "generic stub javac verification failed: {rep:?}");
-    let pair_stub = fs::read_to_string(ws.join("third_party/sdk_stubs/java/android/util/Pair.java")).unwrap();
-    assert!(pair_stub.contains("public class Pair<T0, T1>"), "stub was: {pair_stub}");
-    let nested_stub = fs::read_to_string(ws.join("third_party/sdk_stubs/java/androidx/sample/common/a.java")).unwrap();
-    assert!(nested_stub.contains("public static class b"), "nested stub was: {nested_stub}");
-    let nested_iface_stub = fs::read_to_string(ws.join("third_party/sdk_stubs/java/com/vendor/sdk/c.java")).unwrap();
-    assert!(nested_iface_stub.contains("public static interface a"), "nested interface stub was: {nested_iface_stub}");
-    let audio_stub = fs::read_to_string(ws.join("third_party/sdk_stubs/java/org/audio/a.java")).unwrap();
-    assert!(audio_stub.contains("public class a") && audio_stub.contains("Object... args"), "audio stub was: {audio_stub}");
-    assert!(!ws.join("third_party/sdk_stubs/java/android/app/lib_name.java").exists(), "string literal must not produce SDK stub");
+    assert_eq!(
+        rep.status, "ok",
+        "generic stub javac verification failed: {rep:?}"
+    );
+    let pair_stub =
+        fs::read_to_string(ws.join("third_party/sdk_stubs/java/android/util/Pair.java")).unwrap();
+    assert!(
+        pair_stub.contains("public class Pair<T0, T1>"),
+        "stub was: {pair_stub}"
+    );
+    let nested_stub =
+        fs::read_to_string(ws.join("third_party/sdk_stubs/java/androidx/sample/common/a.java"))
+            .unwrap();
+    assert!(
+        nested_stub.contains("public static class b"),
+        "nested stub was: {nested_stub}"
+    );
+    let nested_iface_stub =
+        fs::read_to_string(ws.join("third_party/sdk_stubs/java/com/vendor/sdk/c.java")).unwrap();
+    assert!(
+        nested_iface_stub.contains("public static interface a"),
+        "nested interface stub was: {nested_iface_stub}"
+    );
+    let audio_stub =
+        fs::read_to_string(ws.join("third_party/sdk_stubs/java/org/audio/a.java")).unwrap();
+    assert!(
+        audio_stub.contains("public class a") && audio_stub.contains("Object... args"),
+        "audio stub was: {audio_stub}"
+    );
+    assert!(
+        !ws.join("third_party/sdk_stubs/java/android/app/lib_name.java")
+            .exists(),
+        "string literal must not produce SDK stub"
+    );
 }

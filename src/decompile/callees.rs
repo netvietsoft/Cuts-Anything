@@ -1787,11 +1787,7 @@ impl CalleeSource for CalleeNames {
             .float_argument_upper_bound(address, convention)
     }
 
-    fn float_returns_nothing(
-        &self,
-        address: u64,
-        convention: crate::ir::CallConvention,
-    ) -> bool {
+    fn float_returns_nothing(&self, address: u64, convention: crate::ir::CallConvention) -> bool {
         self.reads
             .as_ref()
             .is_some_and(|reads| reads.float_returns_nothing(address, convention))
@@ -1810,7 +1806,11 @@ impl CalleeSource for CalleeNames {
             .is_some_and(|reads| reads.is_void_elf_lifecycle(address))
     }
 
-    fn exact_pure_float_arity(&self, address: u64, convention: crate::ir::CallConvention) -> Option<u8> {
+    fn exact_pure_float_arity(
+        &self,
+        address: u64,
+        convention: crate::ir::CallConvention,
+    ) -> Option<u8> {
         self.reads
             .as_ref()?
             .exact_pure_float_arity(address, convention)

@@ -1377,10 +1377,8 @@ mod windows_confined {
         #[test]
         fn local_ntfs_relative_publish_is_create_only_under_race() -> Result<()> {
             let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-            let scratch = std::env::temp_dir().join(format!(
-                "cuts-windows-patch-{}-{stamp}",
-                std::process::id()
-            ));
+            let scratch = std::env::temp_dir()
+                .join(format!("cuts-windows-patch-{}-{stamp}", std::process::id()));
             let root = scratch.join("inputs");
             let nested = root.join("nested");
             let store = scratch.join("store");
@@ -1925,10 +1923,7 @@ mod windows_pathname_acl_tests {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
-        let root = base.join(format!(
-            "cuts-patch-{label}-{}-{stamp}",
-            std::process::id()
-        ));
+        let root = base.join(format!("cuts-patch-{label}-{}-{stamp}", std::process::id()));
         std::fs::create_dir(&root)?;
         Ok(root)
     }

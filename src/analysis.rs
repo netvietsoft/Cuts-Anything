@@ -4957,7 +4957,9 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                         FlowControl::ConditionalBranch => {
                             if let Some(target) = instruction
                                 .direct_target(current)
-                                .or_else(|| power_return_site(&instruction, &bytes[position..], current))
+                                .or_else(|| {
+                                    power_return_site(&instruction, &bytes[position..], current)
+                                })
                                 .or_else(|| {
                                     thumb_return_site(
                                         source,
@@ -5703,12 +5705,7 @@ impl Aarch64TargetTracker {
         self.clear_reg(rd);
     }
 
-    fn resolve_reg(
-        &self,
-        reg: usize,
-        current: u64,
-        source: &impl CodeSource,
-    ) -> Option<Vec<u64>> {
+    fn resolve_reg(&self, reg: usize, current: u64, source: &impl CodeSource) -> Option<Vec<u64>> {
         if reg >= 31 {
             return None;
         }
@@ -5723,12 +5720,7 @@ impl Aarch64TargetTracker {
         Some(targets.clone())
     }
 
-    fn resolve_br(
-        &self,
-        bytes: &[u8],
-        current: u64,
-        source: &impl CodeSource,
-    ) -> Option<Vec<u64>> {
+    fn resolve_br(&self, bytes: &[u8], current: u64, source: &impl CodeSource) -> Option<Vec<u64>> {
         let raw = <[u8; 4]>::try_from(bytes).ok()?;
         let word = u32::from_le_bytes(raw);
         if (word & 0xffff_fc1f) != 0xd61f_0000 {
@@ -7137,7 +7129,11 @@ mod tests {
         push_warning(&mut warnings, call(0x1000));
         assert_eq!(warnings.len(), MAX_WARNINGS + 1);
         assert!(warnings.iter().any(|warning| warning == OMITTED_WARNINGS));
-        assert!(!warnings.iter().any(|warning| warning == OMITTED_TRANSFER_WARNINGS));
+        assert!(
+            !warnings
+                .iter()
+                .any(|warning| warning == OMITTED_TRANSFER_WARNINGS)
+        );
 
         let mut other = vec!["undecoded bytes at 0x10".to_owned(); MAX_WARNINGS];
         push_warning(&mut other, "undecoded bytes at 0x20".to_owned());
@@ -7505,10 +7501,20 @@ mod table_proposal_tests {
         // 0x1010: movz x0, #42             = 0xd2800540
         // 0x1014: ret                      = 0xd65f03c0
         let mut tram = Vec::new();
-        for w in [0x1000_0081u32, 0xaa01_03fe, 0xd65f_03c0, 0x0061_3b4d, 0xd280_0540, 0xd65f_03c0] {
+        for w in [
+            0x1000_0081u32,
+            0xaa01_03fe,
+            0xd65f_03c0,
+            0x0061_3b4d,
+            0xd280_0540,
+            0xd65f_03c0,
+        ] {
             tram.extend_from_slice(&w.to_le_bytes());
         }
-        let code = A64ElfTestCode { bytes: tram, sym_size: Some(24) };
+        let code = A64ElfTestCode {
+            bytes: tram,
+            sym_size: Some(24),
+        };
         let mut graph = analyze_refined(
             &code,
             0x1000,
@@ -7521,9 +7527,20 @@ mod table_proposal_tests {
         )?;
         graph.architecture = "aarch64".to_owned();
         assert_eq!(graph.status, AnalysisStatus::Complete);
-        assert!(graph.blocks.iter().flat_map(|b| &b.instructions).any(|i| i.address == 0x1010));
+        assert!(
+            graph
+                .blocks
+                .iter()
+                .flat_map(|b| &b.instructions)
+                .any(|i| i.address == 0x1010)
+        );
         let ir = crate::ir::lift_function_for_schema(&graph, crate::ir::NATIVE_IR_SCHEMA_VERSION);
-        let insn_ret_tram = ir.blocks.iter().flat_map(|b| &b.instructions).find(|i| i.address == 0x1008).unwrap();
+        let insn_ret_tram = ir
+            .blocks
+            .iter()
+            .flat_map(|b| &b.instructions)
+            .find(|i| i.address == 0x1008)
+            .unwrap();
         assert!(matches!(
             insn_ret_tram.effects.as_slice(),
             [crate::ir::Effect::Branch {
@@ -7543,14 +7560,22 @@ mod table_proposal_tests {
         // 0x1020: ret                     = 0xd65f03c0
         let mut csel = Vec::new();
         for w in [
-            0x1000_00abu32, 0x1000_00c8, 0x9a88_c168, 0xd61f_0100,
+            0x1000_00abu32,
+            0x1000_00c8,
+            0x9a88_c168,
+            0xd61f_0100,
             0x0000_0000,
-            0xd280_0020, 0xd65f_03c0,
-            0xd280_0040, 0xd65f_03c0,
+            0xd280_0020,
+            0xd65f_03c0,
+            0xd280_0040,
+            0xd65f_03c0,
         ] {
             csel.extend_from_slice(&w.to_le_bytes());
         }
-        let code_csel = A64ElfTestCode { bytes: csel, sym_size: Some(36) };
+        let code_csel = A64ElfTestCode {
+            bytes: csel,
+            sym_size: Some(36),
+        };
         let graph_csel = analyze_refined(
             &code_csel,
             0x1000,
@@ -7563,7 +7588,12 @@ mod table_proposal_tests {
         )?;
         assert_eq!(graph_csel.status, AnalysisStatus::Complete);
         assert!(graph_csel.warnings.is_empty(), "{:?}", graph_csel.warnings);
-        let br_insn = graph_csel.blocks.iter().flat_map(|b| &b.instructions).find(|i| i.address == 0x100c).unwrap();
+        let br_insn = graph_csel
+            .blocks
+            .iter()
+            .flat_map(|b| &b.instructions)
+            .find(|i| i.address == 0x100c)
+            .unwrap();
         assert_eq!(br_insn.successors, vec![0x1014, 0x101c]);
 
         // ELF symbol size mismatch: 8 bytes decoded vs 256 byte symbol -> Partial with warning
@@ -7571,7 +7601,10 @@ mod table_proposal_tests {
         for w in [0xd280_0020u32, 0xd65f_03c0] {
             trunc.extend_from_slice(&w.to_le_bytes());
         }
-        let code_trunc = A64ElfTestCode { bytes: trunc, sym_size: Some(256) };
+        let code_trunc = A64ElfTestCode {
+            bytes: trunc,
+            sym_size: Some(256),
+        };
         let graph_trunc = analyze_refined(
             &code_trunc,
             0x1000,
@@ -7583,7 +7616,12 @@ mod table_proposal_tests {
             AnalysisProfile::Current,
         )?;
         assert_eq!(graph_trunc.status, AnalysisStatus::Partial);
-        assert!(graph_trunc.warnings.iter().any(|w| w.contains("less than 25% of ELF symbol size")));
+        assert!(
+            graph_trunc
+                .warnings
+                .iter()
+                .any(|w| w.contains("less than 25% of ELF symbol size"))
+        );
 
         Ok(())
     }

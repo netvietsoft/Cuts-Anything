@@ -68,7 +68,13 @@ fn collect_source_files(root: &Path) -> BTreeMap<&'static str, Vec<PathBuf>> {
                 let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
                 if !matches!(
                     name,
-                    "third_party" | "verification" | "unpacked" | ".cuts" | ".git" | "target" | "classes_out"
+                    "third_party"
+                        | "verification"
+                        | "unpacked"
+                        | ".cuts"
+                        | ".git"
+                        | "target"
+                        | "classes_out"
                 ) {
                     stack.push(p);
                 }
@@ -186,7 +192,14 @@ fn is_valid_java_ident(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
         && !matches!(
             s,
-            "class" | "interface" | "enum" | "package" | "import" | "public" | "private" | "protected"
+            "class"
+                | "interface"
+                | "enum"
+                | "package"
+                | "import"
+                | "public"
+                | "private"
+                | "protected"
         )
 }
 
@@ -317,7 +330,11 @@ fn collect_interface_and_class_tokens(
             && let Some(idx) = before_brace.find(" extends ")
         {
             let after_ext = &before_brace[idx + " extends ".len()..];
-            let sup = after_ext.split(" implements ").next().unwrap_or(after_ext).trim();
+            let sup = after_ext
+                .split(" implements ")
+                .next()
+                .unwrap_or(after_ext)
+                .trim();
             if let Some(fqn) = resolve_java_type_fqn(sup, &pkg, &imports) {
                 class_only_fqns.insert(fqn);
             }
@@ -345,7 +362,9 @@ fn collect_interface_and_class_tokens(
                 let tail = after_kw.trim_start();
                 let chain: String = tail
                     .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.')
+                    .take_while(|c| {
+                        c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.'
+                    })
                     .collect();
                 if !chain.is_empty() {
                     let mut rest = tail[chain.len()..].trim_start();
@@ -418,10 +437,9 @@ fn find_matching_angle_gt(s: &str, open_idx: usize) -> Option<(usize, usize)> {
                     if inner.is_empty() {
                         return None;
                     }
-                    let ok = inner
-                        .chars()
-                        .next()
-                        .is_some_and(|c| c.is_ascii_alphabetic() || c == '?' || c == '_' || c == '$');
+                    let ok = inner.chars().next().is_some_and(|c| {
+                        c.is_ascii_alphabetic() || c == '?' || c == '_' || c == '$'
+                    });
                     if !ok {
                         return None;
                     }
@@ -463,7 +481,11 @@ fn collect_generic_type_arities(file_sources: &[String]) -> BTreeMap<String, usi
             if let Some(rest) = trimmed.strip_prefix("import ")
                 && let Some(semi) = rest.find(';')
             {
-                let imp = rest[..semi].trim().strip_prefix("static ").unwrap_or(rest[..semi].trim()).trim();
+                let imp = rest[..semi]
+                    .trim()
+                    .strip_prefix("static ")
+                    .unwrap_or(rest[..semi].trim())
+                    .trim();
                 if let Some((_, simple)) = imp.rsplit_once('.')
                     && !imp.ends_with(".*")
                 {
@@ -485,7 +507,9 @@ fn collect_generic_type_arities(file_sources: &[String]) -> BTreeMap<String, usi
                 let token_rev: String = before
                     .chars()
                     .rev()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.')
+                    .take_while(|c| {
+                        c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.'
+                    })
                     .collect();
                 let token: String = token_rev.chars().rev().collect();
                 if token.is_empty() || token.ends_with('.') {
@@ -495,7 +519,14 @@ fn collect_generic_type_arities(file_sources: &[String]) -> BTreeMap<String, usi
                 if !is_valid_java_ident(simple)
                     || matches!(
                         simple,
-                        "return" | "new" | "extends" | "implements" | "throws" | "if" | "while" | "for"
+                        "return"
+                            | "new"
+                            | "extends"
+                            | "implements"
+                            | "throws"
+                            | "if"
+                            | "while"
+                            | "for"
                     )
                 {
                     continue;
@@ -570,10 +601,9 @@ fn collect_inline_qualified_java_types(
             while let Some(rel) = masked[search_from..].find(pfx) {
                 let start = search_from + rel;
                 let left_ok = start == 0
-                    || !masked[..start]
-                        .chars()
-                        .next_back()
-                        .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$' || c == '.');
+                    || !masked[..start].chars().next_back().is_some_and(|c| {
+                        c.is_ascii_alphanumeric() || c == '_' || c == '$' || c == '.'
+                    });
                 if !left_ok {
                     search_from = start + pfx.len();
                     continue;
@@ -581,14 +611,17 @@ fn collect_inline_qualified_java_types(
                 let tail = &masked[start..];
                 let chain: String = tail
                     .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.')
+                    .take_while(|c| {
+                        c.is_ascii_alphanumeric() || *c == '_' || *c == '$' || *c == '.'
+                    })
                     .collect();
                 let mut fqn = chain.trim_end_matches('.').to_owned();
                 let after = &tail[fqn.len()..];
                 // If used as `pkg.Cls.staticMethod(...)`, strip the method segment unless constructed with `new`.
                 let precedes_call = after.trim_start().starts_with('(');
                 let is_ctor = masked[..start].trim_end().ends_with("new");
-                if precedes_call && !is_ctor
+                if precedes_call
+                    && !is_ctor
                     && let Some((cls_part, _)) = fqn.rsplit_once('.')
                 {
                     fqn = cls_part.to_owned();
@@ -714,7 +747,9 @@ fn synthesize_java_stubs(
     if needed.contains_key("android.app.Activity")
         || needed.contains_key("androidx.appcompat.app.AppCompatActivity")
     {
-        needed.entry("android.os.Bundle".to_owned()).or_insert("class");
+        needed
+            .entry("android.os.Bundle".to_owned())
+            .or_insert("class");
     }
 
     // Group nested member classes under their outer class to prevent `pkg.a` + `pkg.a.b` clashes.
@@ -780,7 +815,8 @@ fn synthesize_java_stubs(
                         String::new()
                     };
                     if *ikind == "interface" {
-                        let _ = writeln!(inner_src, "    public static interface {iname}{igen} {{}}");
+                        let _ =
+                            writeln!(inner_src, "    public static interface {iname}{igen} {{}}");
                     } else {
                         let _ = writeln!(
                             inner_src,
@@ -818,10 +854,7 @@ fn synthesize_java_stubs(
     Ok(emitted)
 }
 
-fn synthesize_csharp_stubs(
-    workspace_dir: &Path,
-    cs_files: &[PathBuf],
-) -> Result<Vec<PathBuf>> {
+fn synthesize_csharp_stubs(workspace_dir: &Path, cs_files: &[PathBuf]) -> Result<Vec<PathBuf>> {
     if cs_files.is_empty() {
         return Ok(Vec::new());
     }
@@ -831,7 +864,10 @@ fn synthesize_csharp_stubs(
         let Ok(src) = fs::read_to_string(p) else {
             continue;
         };
-        if src.contains("MonoBehaviour") || src.contains("UnityEngine") || src.contains("ScriptableObject") {
+        if src.contains("MonoBehaviour")
+            || src.contains("UnityEngine")
+            || src.contains("ScriptableObject")
+        {
             uses_unity = true;
         }
         for line in src.lines() {
@@ -872,7 +908,10 @@ fn synthesize_csharp_stubs(
                 "namespace UnityEngine {\n    public class Object {}\n    public class Component : Object {}\n    public class Behaviour : Component {}\n    public class MonoBehaviour : Behaviour {}\n    public class ScriptableObject : Object {}\n    public class GameObject : Object { public void SetActive(bool v) {} }\n    public class Transform : Component {}\n}\n",
             );
         } else {
-            let _ = writeln!(code, "namespace {clean} {{\n    public class CutsSdkPlaceholder {{}}\n}}");
+            let _ = writeln!(
+                code,
+                "namespace {clean} {{\n    public class CutsSdkPlaceholder {{}}\n}}"
+            );
         }
     }
     fs::write(&stub_p, code)?;
@@ -926,7 +965,9 @@ fn synthesize_swift_stubs(workspace_dir: &Path, swift_files: &[PathBuf]) -> Resu
         }
         fs::write(
             &p,
-            format!("// Auto-generated CUTS Swift SDK Stub for module {m}\nimport Foundation\n\npublic final class {m}SdkStub {{\n    public init() {{}}\n}}\n"),
+            format!(
+                "// Auto-generated CUTS Swift SDK Stub for module {m}\nimport Foundation\n\npublic final class {m}SdkStub {{\n    public init() {{}}\n}}\n"
+            ),
         )?;
         out.push(p);
     }
@@ -1212,7 +1253,11 @@ pub fn verify_workspace_build(workspace_dir: &Path) -> Result<BuildVerificationR
     let md_p = vdir.join("BUILD_VERIFICATION.md");
 
     let mut report = BuildVerificationReport {
-        status: if any_errors { "warnings".into() } else { "ok".into() },
+        status: if any_errors {
+            "warnings".into()
+        } else {
+            "ok".into()
+        },
         toolchain_status: toolchain_status.clone(),
         workspace_dir: workspace_dir.display().to_string(),
         stubs_emitted: stub_files_all.len(),
@@ -1224,8 +1269,15 @@ pub fn verify_workspace_build(workspace_dir: &Path) -> Result<BuildVerificationR
     let mut md = String::new();
     let _ = writeln!(md, "# CUTS Build Verification & Auto-SDK-Stub Report\n");
     let _ = writeln!(md, "- **Toolchain Status:** `{toolchain_status}`");
-    let _ = writeln!(md, "- **Auto-Synthesized Stubs:** {}\n", report.stubs_emitted);
-    let _ = writeln!(md, "| Language | Files | Stubs | Compiler | Status | Diagnostics |");
+    let _ = writeln!(
+        md,
+        "- **Auto-Synthesized Stubs:** {}\n",
+        report.stubs_emitted
+    );
+    let _ = writeln!(
+        md,
+        "| Language | Files | Stubs | Compiler | Status | Diagnostics |"
+    );
     let _ = writeln!(md, "|---|---:|---:|---|---|---:|");
     for l in &report.languages {
         let comp = l.compiler_used.as_deref().unwrap_or("structural");
@@ -1263,9 +1315,18 @@ mod tests {
         .unwrap();
 
         let rep = verify_workspace_build(ws).unwrap();
-        assert!(ws.join("third_party/sdk_stubs/java/android/app/Activity.java").is_file());
-        assert!(ws.join("third_party/sdk_stubs/java/android/os/Bundle.java").is_file());
-        assert!(ws.join("third_party/sdk_stubs/java/com/vendor/AnalyticsSdk.java").is_file());
+        assert!(
+            ws.join("third_party/sdk_stubs/java/android/app/Activity.java")
+                .is_file()
+        );
+        assert!(
+            ws.join("third_party/sdk_stubs/java/android/os/Bundle.java")
+                .is_file()
+        );
+        assert!(
+            ws.join("third_party/sdk_stubs/java/com/vendor/AnalyticsSdk.java")
+                .is_file()
+        );
         assert!(ws.join("verification/build-verification.json").is_file());
         assert!(ws.join("verification/BUILD_VERIFICATION.md").is_file());
         assert_eq!(rep.status, "ok");

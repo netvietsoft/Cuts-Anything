@@ -89,7 +89,10 @@ pub static JNI_ENV: Layout = Layout {
     fields: &[field(
         0,
         "functions",
-        K::P("const JNINativeInterface *", To::Struct(&JNI_NATIVE_INTERFACE)),
+        K::P(
+            "const JNINativeInterface *",
+            To::Struct(&JNI_NATIVE_INTERFACE),
+        ),
     )],
 };
 
@@ -99,7 +102,10 @@ pub static JAVA_VM: Layout = Layout {
     fields: &[field(
         0,
         "functions",
-        K::P("const JNIInvokeInterface *", To::Struct(&JNI_INVOKE_INTERFACE)),
+        K::P(
+            "const JNIInvokeInterface *",
+            To::Struct(&JNI_INVOKE_INTERFACE),
+        ),
     )],
 };
 
@@ -127,7 +133,11 @@ static FN_DEFINE_CLASS: FnSig = sig(
         ("bufLen", JSIZE),
     ],
 );
-static FN_FIND_CLASS: FnSig = sig("FindClass", Some(JCLASS), &[("env", p_jni_env!()), ("name", CONST_CHAR_P)]);
+static FN_FIND_CLASS: FnSig = sig(
+    "FindClass",
+    Some(JCLASS),
+    &[("env", p_jni_env!()), ("name", CONST_CHAR_P)],
+);
 static FN_FROM_REFLECTED_METHOD: FnSig = sig(
     "FromReflectedMethod",
     Some(JMETHOD_ID),
@@ -156,7 +166,11 @@ static FN_GET_SUPERCLASS: FnSig = sig(
 static FN_IS_ASSIGNABLE_FROM: FnSig = sig(
     "IsAssignableFrom",
     Some(JBOOLEAN),
-    &[("env", p_jni_env!()), ("clazz1", JCLASS), ("clazz2", JCLASS)],
+    &[
+        ("env", p_jni_env!()),
+        ("clazz1", JCLASS),
+        ("clazz2", JCLASS),
+    ],
 );
 static FN_TO_REFLECTED_FIELD: FnSig = sig(
     "ToReflectedField",
@@ -168,17 +182,37 @@ static FN_TO_REFLECTED_FIELD: FnSig = sig(
         ("isStatic", JBOOLEAN),
     ],
 );
-static FN_THROW: FnSig = sig("Throw", Some(JINT), &[("env", p_jni_env!()), ("obj", JTHROWABLE)]);
+static FN_THROW: FnSig = sig(
+    "Throw",
+    Some(JINT),
+    &[("env", p_jni_env!()), ("obj", JTHROWABLE)],
+);
 static FN_THROW_NEW: FnSig = sig(
     "ThrowNew",
     Some(JINT),
-    &[("env", p_jni_env!()), ("clazz", JCLASS), ("message", CONST_CHAR_P)],
+    &[
+        ("env", p_jni_env!()),
+        ("clazz", JCLASS),
+        ("message", CONST_CHAR_P),
+    ],
 );
-static FN_EXCEPTION_OCCURRED: FnSig = sig("ExceptionOccurred", Some(JTHROWABLE), &[("env", p_jni_env!())]);
+static FN_EXCEPTION_OCCURRED: FnSig = sig(
+    "ExceptionOccurred",
+    Some(JTHROWABLE),
+    &[("env", p_jni_env!())],
+);
 static FN_EXCEPTION_DESCRIBE: FnSig = sig("ExceptionDescribe", None, &[("env", p_jni_env!())]);
 static FN_EXCEPTION_CLEAR: FnSig = sig("ExceptionClear", None, &[("env", p_jni_env!())]);
-static FN_FATAL_ERROR: FnSig = sig("FatalError", None, &[("env", p_jni_env!()), ("msg", CONST_CHAR_P)]);
-static FN_PUSH_LOCAL_FRAME: FnSig = sig("PushLocalFrame", Some(JINT), &[("env", p_jni_env!()), ("capacity", JINT)]);
+static FN_FATAL_ERROR: FnSig = sig(
+    "FatalError",
+    None,
+    &[("env", p_jni_env!()), ("msg", CONST_CHAR_P)],
+);
+static FN_PUSH_LOCAL_FRAME: FnSig = sig(
+    "PushLocalFrame",
+    Some(JINT),
+    &[("env", p_jni_env!()), ("capacity", JINT)],
+);
 static FN_POP_LOCAL_FRAME: FnSig = sig(
     "PopLocalFrame",
     Some(JOBJECT),
@@ -222,7 +256,11 @@ static FN_ALLOC_OBJECT: FnSig = sig(
 static FN_NEW_OBJECT: FnSig = FnSig {
     name: "NewObject",
     ret: Some(JOBJECT),
-    params: &[("env", p_jni_env!()), ("clazz", JCLASS), ("methodID", JMETHOD_ID)],
+    params: &[
+        ("env", p_jni_env!()),
+        ("clazz", JCLASS),
+        ("methodID", JMETHOD_ID),
+    ],
     variadic: true,
 };
 static FN_NEW_OBJECT_V: FnSig = sig(
@@ -271,7 +309,11 @@ macro_rules! call_method_triple {
         static $v: FnSig = FnSig {
             name: $n,
             ret: $ret,
-            params: &[("env", p_jni_env!()), ("obj", JOBJECT), ("methodID", JMETHOD_ID)],
+            params: &[
+                ("env", p_jni_env!()),
+                ("obj", JOBJECT),
+                ("methodID", JMETHOD_ID),
+            ],
             variadic: true,
         };
         static $vv: FnSig = sig(
@@ -340,7 +382,11 @@ macro_rules! call_static_triple {
         static $v: FnSig = FnSig {
             name: $n,
             ret: $ret,
-            params: &[("env", p_jni_env!()), ("clazz", JCLASS), ("methodID", JMETHOD_ID)],
+            params: &[
+                ("env", p_jni_env!()),
+                ("clazz", JCLASS),
+                ("methodID", JMETHOD_ID),
+            ],
             variadic: true,
         };
         static $vv: FnSig = sig(
@@ -366,27 +412,187 @@ macro_rules! call_static_triple {
     };
 }
 
-call_method_triple!(FN_CALL_OBJECT_METHOD, FN_CALL_OBJECT_METHOD_V, FN_CALL_OBJECT_METHOD_A, "CallObjectMethod", "CallObjectMethodV", "CallObjectMethodA", Some(JOBJECT));
-call_method_triple!(FN_CALL_BOOLEAN_METHOD, FN_CALL_BOOLEAN_METHOD_V, FN_CALL_BOOLEAN_METHOD_A, "CallBooleanMethod", "CallBooleanMethodV", "CallBooleanMethodA", Some(JBOOLEAN));
-call_method_triple!(FN_CALL_BYTE_METHOD, FN_CALL_BYTE_METHOD_V, FN_CALL_BYTE_METHOD_A, "CallByteMethod", "CallByteMethodV", "CallByteMethodA", Some(JBYTE));
-call_method_triple!(FN_CALL_CHAR_METHOD, FN_CALL_CHAR_METHOD_V, FN_CALL_CHAR_METHOD_A, "CallCharMethod", "CallCharMethodV", "CallCharMethodA", Some(JCHAR));
-call_method_triple!(FN_CALL_SHORT_METHOD, FN_CALL_SHORT_METHOD_V, FN_CALL_SHORT_METHOD_A, "CallShortMethod", "CallShortMethodV", "CallShortMethodA", Some(JSHORT));
-call_method_triple!(FN_CALL_INT_METHOD, FN_CALL_INT_METHOD_V, FN_CALL_INT_METHOD_A, "CallIntMethod", "CallIntMethodV", "CallIntMethodA", Some(JINT));
-call_method_triple!(FN_CALL_LONG_METHOD, FN_CALL_LONG_METHOD_V, FN_CALL_LONG_METHOD_A, "CallLongMethod", "CallLongMethodV", "CallLongMethodA", Some(JLONG));
-call_method_triple!(FN_CALL_FLOAT_METHOD, FN_CALL_FLOAT_METHOD_V, FN_CALL_FLOAT_METHOD_A, "CallFloatMethod", "CallFloatMethodV", "CallFloatMethodA", Some(JFLOAT));
-call_method_triple!(FN_CALL_DOUBLE_METHOD, FN_CALL_DOUBLE_METHOD_V, FN_CALL_DOUBLE_METHOD_A, "CallDoubleMethod", "CallDoubleMethodV", "CallDoubleMethodA", Some(JDOUBLE));
-call_method_triple!(FN_CALL_VOID_METHOD, FN_CALL_VOID_METHOD_V, FN_CALL_VOID_METHOD_A, "CallVoidMethod", "CallVoidMethodV", "CallVoidMethodA", None);
+call_method_triple!(
+    FN_CALL_OBJECT_METHOD,
+    FN_CALL_OBJECT_METHOD_V,
+    FN_CALL_OBJECT_METHOD_A,
+    "CallObjectMethod",
+    "CallObjectMethodV",
+    "CallObjectMethodA",
+    Some(JOBJECT)
+);
+call_method_triple!(
+    FN_CALL_BOOLEAN_METHOD,
+    FN_CALL_BOOLEAN_METHOD_V,
+    FN_CALL_BOOLEAN_METHOD_A,
+    "CallBooleanMethod",
+    "CallBooleanMethodV",
+    "CallBooleanMethodA",
+    Some(JBOOLEAN)
+);
+call_method_triple!(
+    FN_CALL_BYTE_METHOD,
+    FN_CALL_BYTE_METHOD_V,
+    FN_CALL_BYTE_METHOD_A,
+    "CallByteMethod",
+    "CallByteMethodV",
+    "CallByteMethodA",
+    Some(JBYTE)
+);
+call_method_triple!(
+    FN_CALL_CHAR_METHOD,
+    FN_CALL_CHAR_METHOD_V,
+    FN_CALL_CHAR_METHOD_A,
+    "CallCharMethod",
+    "CallCharMethodV",
+    "CallCharMethodA",
+    Some(JCHAR)
+);
+call_method_triple!(
+    FN_CALL_SHORT_METHOD,
+    FN_CALL_SHORT_METHOD_V,
+    FN_CALL_SHORT_METHOD_A,
+    "CallShortMethod",
+    "CallShortMethodV",
+    "CallShortMethodA",
+    Some(JSHORT)
+);
+call_method_triple!(
+    FN_CALL_INT_METHOD,
+    FN_CALL_INT_METHOD_V,
+    FN_CALL_INT_METHOD_A,
+    "CallIntMethod",
+    "CallIntMethodV",
+    "CallIntMethodA",
+    Some(JINT)
+);
+call_method_triple!(
+    FN_CALL_LONG_METHOD,
+    FN_CALL_LONG_METHOD_V,
+    FN_CALL_LONG_METHOD_A,
+    "CallLongMethod",
+    "CallLongMethodV",
+    "CallLongMethodA",
+    Some(JLONG)
+);
+call_method_triple!(
+    FN_CALL_FLOAT_METHOD,
+    FN_CALL_FLOAT_METHOD_V,
+    FN_CALL_FLOAT_METHOD_A,
+    "CallFloatMethod",
+    "CallFloatMethodV",
+    "CallFloatMethodA",
+    Some(JFLOAT)
+);
+call_method_triple!(
+    FN_CALL_DOUBLE_METHOD,
+    FN_CALL_DOUBLE_METHOD_V,
+    FN_CALL_DOUBLE_METHOD_A,
+    "CallDoubleMethod",
+    "CallDoubleMethodV",
+    "CallDoubleMethodA",
+    Some(JDOUBLE)
+);
+call_method_triple!(
+    FN_CALL_VOID_METHOD,
+    FN_CALL_VOID_METHOD_V,
+    FN_CALL_VOID_METHOD_A,
+    "CallVoidMethod",
+    "CallVoidMethodV",
+    "CallVoidMethodA",
+    None
+);
 
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_OBJECT_METHOD, FN_CALL_NONVIRTUAL_OBJECT_METHOD_V, FN_CALL_NONVIRTUAL_OBJECT_METHOD_A, "CallNonvirtualObjectMethod", "CallNonvirtualObjectMethodV", "CallNonvirtualObjectMethodA", Some(JOBJECT));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_BOOLEAN_METHOD, FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_V, FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_A, "CallNonvirtualBooleanMethod", "CallNonvirtualBooleanMethodV", "CallNonvirtualBooleanMethodA", Some(JBOOLEAN));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_BYTE_METHOD, FN_CALL_NONVIRTUAL_BYTE_METHOD_V, FN_CALL_NONVIRTUAL_BYTE_METHOD_A, "CallNonvirtualByteMethod", "CallNonvirtualByteMethodV", "CallNonvirtualByteMethodA", Some(JBYTE));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_CHAR_METHOD, FN_CALL_NONVIRTUAL_CHAR_METHOD_V, FN_CALL_NONVIRTUAL_CHAR_METHOD_A, "CallNonvirtualCharMethod", "CallNonvirtualCharMethodV", "CallNonvirtualCharMethodA", Some(JCHAR));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_SHORT_METHOD, FN_CALL_NONVIRTUAL_SHORT_METHOD_V, FN_CALL_NONVIRTUAL_SHORT_METHOD_A, "CallNonvirtualShortMethod", "CallNonvirtualShortMethodV", "CallNonvirtualShortMethodA", Some(JSHORT));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_INT_METHOD, FN_CALL_NONVIRTUAL_INT_METHOD_V, FN_CALL_NONVIRTUAL_INT_METHOD_A, "CallNonvirtualIntMethod", "CallNonvirtualIntMethodV", "CallNonvirtualIntMethodA", Some(JINT));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_LONG_METHOD, FN_CALL_NONVIRTUAL_LONG_METHOD_V, FN_CALL_NONVIRTUAL_LONG_METHOD_A, "CallNonvirtualLongMethod", "CallNonvirtualLongMethodV", "CallNonvirtualLongMethodA", Some(JLONG));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_FLOAT_METHOD, FN_CALL_NONVIRTUAL_FLOAT_METHOD_V, FN_CALL_NONVIRTUAL_FLOAT_METHOD_A, "CallNonvirtualFloatMethod", "CallNonvirtualFloatMethodV", "CallNonvirtualFloatMethodA", Some(JFLOAT));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_DOUBLE_METHOD, FN_CALL_NONVIRTUAL_DOUBLE_METHOD_V, FN_CALL_NONVIRTUAL_DOUBLE_METHOD_A, "CallNonvirtualDoubleMethod", "CallNonvirtualDoubleMethodV", "CallNonvirtualDoubleMethodA", Some(JDOUBLE));
-call_nonvirtual_triple!(FN_CALL_NONVIRTUAL_VOID_METHOD, FN_CALL_NONVIRTUAL_VOID_METHOD_V, FN_CALL_NONVIRTUAL_VOID_METHOD_A, "CallNonvirtualVoidMethod", "CallNonvirtualVoidMethodV", "CallNonvirtualVoidMethodA", None);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_OBJECT_METHOD,
+    FN_CALL_NONVIRTUAL_OBJECT_METHOD_V,
+    FN_CALL_NONVIRTUAL_OBJECT_METHOD_A,
+    "CallNonvirtualObjectMethod",
+    "CallNonvirtualObjectMethodV",
+    "CallNonvirtualObjectMethodA",
+    Some(JOBJECT)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_BOOLEAN_METHOD,
+    FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_V,
+    FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_A,
+    "CallNonvirtualBooleanMethod",
+    "CallNonvirtualBooleanMethodV",
+    "CallNonvirtualBooleanMethodA",
+    Some(JBOOLEAN)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_BYTE_METHOD,
+    FN_CALL_NONVIRTUAL_BYTE_METHOD_V,
+    FN_CALL_NONVIRTUAL_BYTE_METHOD_A,
+    "CallNonvirtualByteMethod",
+    "CallNonvirtualByteMethodV",
+    "CallNonvirtualByteMethodA",
+    Some(JBYTE)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_CHAR_METHOD,
+    FN_CALL_NONVIRTUAL_CHAR_METHOD_V,
+    FN_CALL_NONVIRTUAL_CHAR_METHOD_A,
+    "CallNonvirtualCharMethod",
+    "CallNonvirtualCharMethodV",
+    "CallNonvirtualCharMethodA",
+    Some(JCHAR)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_SHORT_METHOD,
+    FN_CALL_NONVIRTUAL_SHORT_METHOD_V,
+    FN_CALL_NONVIRTUAL_SHORT_METHOD_A,
+    "CallNonvirtualShortMethod",
+    "CallNonvirtualShortMethodV",
+    "CallNonvirtualShortMethodA",
+    Some(JSHORT)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_INT_METHOD,
+    FN_CALL_NONVIRTUAL_INT_METHOD_V,
+    FN_CALL_NONVIRTUAL_INT_METHOD_A,
+    "CallNonvirtualIntMethod",
+    "CallNonvirtualIntMethodV",
+    "CallNonvirtualIntMethodA",
+    Some(JINT)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_LONG_METHOD,
+    FN_CALL_NONVIRTUAL_LONG_METHOD_V,
+    FN_CALL_NONVIRTUAL_LONG_METHOD_A,
+    "CallNonvirtualLongMethod",
+    "CallNonvirtualLongMethodV",
+    "CallNonvirtualLongMethodA",
+    Some(JLONG)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_FLOAT_METHOD,
+    FN_CALL_NONVIRTUAL_FLOAT_METHOD_V,
+    FN_CALL_NONVIRTUAL_FLOAT_METHOD_A,
+    "CallNonvirtualFloatMethod",
+    "CallNonvirtualFloatMethodV",
+    "CallNonvirtualFloatMethodA",
+    Some(JFLOAT)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_DOUBLE_METHOD,
+    FN_CALL_NONVIRTUAL_DOUBLE_METHOD_V,
+    FN_CALL_NONVIRTUAL_DOUBLE_METHOD_A,
+    "CallNonvirtualDoubleMethod",
+    "CallNonvirtualDoubleMethodV",
+    "CallNonvirtualDoubleMethodA",
+    Some(JDOUBLE)
+);
+call_nonvirtual_triple!(
+    FN_CALL_NONVIRTUAL_VOID_METHOD,
+    FN_CALL_NONVIRTUAL_VOID_METHOD_V,
+    FN_CALL_NONVIRTUAL_VOID_METHOD_A,
+    "CallNonvirtualVoidMethod",
+    "CallNonvirtualVoidMethodV",
+    "CallNonvirtualVoidMethodA",
+    None
+);
 
 static FN_GET_FIELD_ID: FnSig = sig(
     "GetFieldID",
@@ -404,7 +610,11 @@ macro_rules! field_accessors {
         static $get: FnSig = sig(
             $gn,
             Some($ty),
-            &[("env", p_jni_env!()), ("obj", JOBJECT), ("fieldID", JFIELD_ID)],
+            &[
+                ("env", p_jni_env!()),
+                ("obj", JOBJECT),
+                ("fieldID", JFIELD_ID),
+            ],
         );
         static $set: FnSig = sig(
             $sn,
@@ -419,15 +629,69 @@ macro_rules! field_accessors {
     };
 }
 
-field_accessors!(FN_GET_OBJECT_FIELD, FN_SET_OBJECT_FIELD, "GetObjectField", "SetObjectField", JOBJECT);
-field_accessors!(FN_GET_BOOLEAN_FIELD, FN_SET_BOOLEAN_FIELD, "GetBooleanField", "SetBooleanField", JBOOLEAN);
-field_accessors!(FN_GET_BYTE_FIELD, FN_SET_BYTE_FIELD, "GetByteField", "SetByteField", JBYTE);
-field_accessors!(FN_GET_CHAR_FIELD, FN_SET_CHAR_FIELD, "GetCharField", "SetCharField", JCHAR);
-field_accessors!(FN_GET_SHORT_FIELD, FN_SET_SHORT_FIELD, "GetShortField", "SetShortField", JSHORT);
-field_accessors!(FN_GET_INT_FIELD, FN_SET_INT_FIELD, "GetIntField", "SetIntField", JINT);
-field_accessors!(FN_GET_LONG_FIELD, FN_SET_LONG_FIELD, "GetLongField", "SetLongField", JLONG);
-field_accessors!(FN_GET_FLOAT_FIELD, FN_SET_FLOAT_FIELD, "GetFloatField", "SetFloatField", JFLOAT);
-field_accessors!(FN_GET_DOUBLE_FIELD, FN_SET_DOUBLE_FIELD, "GetDoubleField", "SetDoubleField", JDOUBLE);
+field_accessors!(
+    FN_GET_OBJECT_FIELD,
+    FN_SET_OBJECT_FIELD,
+    "GetObjectField",
+    "SetObjectField",
+    JOBJECT
+);
+field_accessors!(
+    FN_GET_BOOLEAN_FIELD,
+    FN_SET_BOOLEAN_FIELD,
+    "GetBooleanField",
+    "SetBooleanField",
+    JBOOLEAN
+);
+field_accessors!(
+    FN_GET_BYTE_FIELD,
+    FN_SET_BYTE_FIELD,
+    "GetByteField",
+    "SetByteField",
+    JBYTE
+);
+field_accessors!(
+    FN_GET_CHAR_FIELD,
+    FN_SET_CHAR_FIELD,
+    "GetCharField",
+    "SetCharField",
+    JCHAR
+);
+field_accessors!(
+    FN_GET_SHORT_FIELD,
+    FN_SET_SHORT_FIELD,
+    "GetShortField",
+    "SetShortField",
+    JSHORT
+);
+field_accessors!(
+    FN_GET_INT_FIELD,
+    FN_SET_INT_FIELD,
+    "GetIntField",
+    "SetIntField",
+    JINT
+);
+field_accessors!(
+    FN_GET_LONG_FIELD,
+    FN_SET_LONG_FIELD,
+    "GetLongField",
+    "SetLongField",
+    JLONG
+);
+field_accessors!(
+    FN_GET_FLOAT_FIELD,
+    FN_SET_FLOAT_FIELD,
+    "GetFloatField",
+    "SetFloatField",
+    JFLOAT
+);
+field_accessors!(
+    FN_GET_DOUBLE_FIELD,
+    FN_SET_DOUBLE_FIELD,
+    "GetDoubleField",
+    "SetDoubleField",
+    JDOUBLE
+);
 
 static FN_GET_STATIC_METHOD_ID: FnSig = sig(
     "GetStaticMethodID",
@@ -440,16 +704,96 @@ static FN_GET_STATIC_METHOD_ID: FnSig = sig(
     ],
 );
 
-call_static_triple!(FN_CALL_STATIC_OBJECT_METHOD, FN_CALL_STATIC_OBJECT_METHOD_V, FN_CALL_STATIC_OBJECT_METHOD_A, "CallStaticObjectMethod", "CallStaticObjectMethodV", "CallStaticObjectMethodA", Some(JOBJECT));
-call_static_triple!(FN_CALL_STATIC_BOOLEAN_METHOD, FN_CALL_STATIC_BOOLEAN_METHOD_V, FN_CALL_STATIC_BOOLEAN_METHOD_A, "CallStaticBooleanMethod", "CallStaticBooleanMethodV", "CallStaticBooleanMethodA", Some(JBOOLEAN));
-call_static_triple!(FN_CALL_STATIC_BYTE_METHOD, FN_CALL_STATIC_BYTE_METHOD_V, FN_CALL_STATIC_BYTE_METHOD_A, "CallStaticByteMethod", "CallStaticByteMethodV", "CallStaticByteMethodA", Some(JBYTE));
-call_static_triple!(FN_CALL_STATIC_CHAR_METHOD, FN_CALL_STATIC_CHAR_METHOD_V, FN_CALL_STATIC_CHAR_METHOD_A, "CallStaticCharMethod", "CallStaticCharMethodV", "CallStaticCharMethodA", Some(JCHAR));
-call_static_triple!(FN_CALL_STATIC_SHORT_METHOD, FN_CALL_STATIC_SHORT_METHOD_V, FN_CALL_STATIC_SHORT_METHOD_A, "CallStaticShortMethod", "CallStaticShortMethodV", "CallStaticShortMethodA", Some(JSHORT));
-call_static_triple!(FN_CALL_STATIC_INT_METHOD, FN_CALL_STATIC_INT_METHOD_V, FN_CALL_STATIC_INT_METHOD_A, "CallStaticIntMethod", "CallStaticIntMethodV", "CallStaticIntMethodA", Some(JINT));
-call_static_triple!(FN_CALL_STATIC_LONG_METHOD, FN_CALL_STATIC_LONG_METHOD_V, FN_CALL_STATIC_LONG_METHOD_A, "CallStaticLongMethod", "CallStaticLongMethodV", "CallStaticLongMethodA", Some(JLONG));
-call_static_triple!(FN_CALL_STATIC_FLOAT_METHOD, FN_CALL_STATIC_FLOAT_METHOD_V, FN_CALL_STATIC_FLOAT_METHOD_A, "CallStaticFloatMethod", "CallStaticFloatMethodV", "CallStaticFloatMethodA", Some(JFLOAT));
-call_static_triple!(FN_CALL_STATIC_DOUBLE_METHOD, FN_CALL_STATIC_DOUBLE_METHOD_V, FN_CALL_STATIC_DOUBLE_METHOD_A, "CallStaticDoubleMethod", "CallStaticDoubleMethodV", "CallStaticDoubleMethodA", Some(JDOUBLE));
-call_static_triple!(FN_CALL_STATIC_VOID_METHOD, FN_CALL_STATIC_VOID_METHOD_V, FN_CALL_STATIC_VOID_METHOD_A, "CallStaticVoidMethod", "CallStaticVoidMethodV", "CallStaticVoidMethodA", None);
+call_static_triple!(
+    FN_CALL_STATIC_OBJECT_METHOD,
+    FN_CALL_STATIC_OBJECT_METHOD_V,
+    FN_CALL_STATIC_OBJECT_METHOD_A,
+    "CallStaticObjectMethod",
+    "CallStaticObjectMethodV",
+    "CallStaticObjectMethodA",
+    Some(JOBJECT)
+);
+call_static_triple!(
+    FN_CALL_STATIC_BOOLEAN_METHOD,
+    FN_CALL_STATIC_BOOLEAN_METHOD_V,
+    FN_CALL_STATIC_BOOLEAN_METHOD_A,
+    "CallStaticBooleanMethod",
+    "CallStaticBooleanMethodV",
+    "CallStaticBooleanMethodA",
+    Some(JBOOLEAN)
+);
+call_static_triple!(
+    FN_CALL_STATIC_BYTE_METHOD,
+    FN_CALL_STATIC_BYTE_METHOD_V,
+    FN_CALL_STATIC_BYTE_METHOD_A,
+    "CallStaticByteMethod",
+    "CallStaticByteMethodV",
+    "CallStaticByteMethodA",
+    Some(JBYTE)
+);
+call_static_triple!(
+    FN_CALL_STATIC_CHAR_METHOD,
+    FN_CALL_STATIC_CHAR_METHOD_V,
+    FN_CALL_STATIC_CHAR_METHOD_A,
+    "CallStaticCharMethod",
+    "CallStaticCharMethodV",
+    "CallStaticCharMethodA",
+    Some(JCHAR)
+);
+call_static_triple!(
+    FN_CALL_STATIC_SHORT_METHOD,
+    FN_CALL_STATIC_SHORT_METHOD_V,
+    FN_CALL_STATIC_SHORT_METHOD_A,
+    "CallStaticShortMethod",
+    "CallStaticShortMethodV",
+    "CallStaticShortMethodA",
+    Some(JSHORT)
+);
+call_static_triple!(
+    FN_CALL_STATIC_INT_METHOD,
+    FN_CALL_STATIC_INT_METHOD_V,
+    FN_CALL_STATIC_INT_METHOD_A,
+    "CallStaticIntMethod",
+    "CallStaticIntMethodV",
+    "CallStaticIntMethodA",
+    Some(JINT)
+);
+call_static_triple!(
+    FN_CALL_STATIC_LONG_METHOD,
+    FN_CALL_STATIC_LONG_METHOD_V,
+    FN_CALL_STATIC_LONG_METHOD_A,
+    "CallStaticLongMethod",
+    "CallStaticLongMethodV",
+    "CallStaticLongMethodA",
+    Some(JLONG)
+);
+call_static_triple!(
+    FN_CALL_STATIC_FLOAT_METHOD,
+    FN_CALL_STATIC_FLOAT_METHOD_V,
+    FN_CALL_STATIC_FLOAT_METHOD_A,
+    "CallStaticFloatMethod",
+    "CallStaticFloatMethodV",
+    "CallStaticFloatMethodA",
+    Some(JFLOAT)
+);
+call_static_triple!(
+    FN_CALL_STATIC_DOUBLE_METHOD,
+    FN_CALL_STATIC_DOUBLE_METHOD_V,
+    FN_CALL_STATIC_DOUBLE_METHOD_A,
+    "CallStaticDoubleMethod",
+    "CallStaticDoubleMethodV",
+    "CallStaticDoubleMethodA",
+    Some(JDOUBLE)
+);
+call_static_triple!(
+    FN_CALL_STATIC_VOID_METHOD,
+    FN_CALL_STATIC_VOID_METHOD_V,
+    FN_CALL_STATIC_VOID_METHOD_A,
+    "CallStaticVoidMethod",
+    "CallStaticVoidMethodV",
+    "CallStaticVoidMethodA",
+    None
+);
 
 static FN_GET_STATIC_FIELD_ID: FnSig = sig(
     "GetStaticFieldID",
@@ -467,7 +811,11 @@ macro_rules! static_field_accessors {
         static $get: FnSig = sig(
             $gn,
             Some($ty),
-            &[("env", p_jni_env!()), ("clazz", JCLASS), ("fieldID", JFIELD_ID)],
+            &[
+                ("env", p_jni_env!()),
+                ("clazz", JCLASS),
+                ("fieldID", JFIELD_ID),
+            ],
         );
         static $set: FnSig = sig(
             $sn,
@@ -482,45 +830,127 @@ macro_rules! static_field_accessors {
     };
 }
 
-static_field_accessors!(FN_GET_STATIC_OBJECT_FIELD, FN_SET_STATIC_OBJECT_FIELD, "GetStaticObjectField", "SetStaticObjectField", JOBJECT);
-static_field_accessors!(FN_GET_STATIC_BOOLEAN_FIELD, FN_SET_STATIC_BOOLEAN_FIELD, "GetStaticBooleanField", "SetStaticBooleanField", JBOOLEAN);
-static_field_accessors!(FN_GET_STATIC_BYTE_FIELD, FN_SET_STATIC_BYTE_FIELD, "GetStaticByteField", "SetStaticByteField", JBYTE);
-static_field_accessors!(FN_GET_STATIC_CHAR_FIELD, FN_SET_STATIC_CHAR_FIELD, "GetStaticCharField", "SetStaticCharField", JCHAR);
-static_field_accessors!(FN_GET_STATIC_SHORT_FIELD, FN_SET_STATIC_SHORT_FIELD, "GetStaticShortField", "SetStaticShortField", JSHORT);
-static_field_accessors!(FN_GET_STATIC_INT_FIELD, FN_SET_STATIC_INT_FIELD, "GetStaticIntField", "SetStaticIntField", JINT);
-static_field_accessors!(FN_GET_STATIC_LONG_FIELD, FN_SET_STATIC_LONG_FIELD, "GetStaticLongField", "SetStaticLongField", JLONG);
-static_field_accessors!(FN_GET_STATIC_FLOAT_FIELD, FN_SET_STATIC_FLOAT_FIELD, "GetStaticFloatField", "SetStaticFloatField", JFLOAT);
-static_field_accessors!(FN_GET_STATIC_DOUBLE_FIELD, FN_SET_STATIC_DOUBLE_FIELD, "GetStaticDoubleField", "SetStaticDoubleField", JDOUBLE);
+static_field_accessors!(
+    FN_GET_STATIC_OBJECT_FIELD,
+    FN_SET_STATIC_OBJECT_FIELD,
+    "GetStaticObjectField",
+    "SetStaticObjectField",
+    JOBJECT
+);
+static_field_accessors!(
+    FN_GET_STATIC_BOOLEAN_FIELD,
+    FN_SET_STATIC_BOOLEAN_FIELD,
+    "GetStaticBooleanField",
+    "SetStaticBooleanField",
+    JBOOLEAN
+);
+static_field_accessors!(
+    FN_GET_STATIC_BYTE_FIELD,
+    FN_SET_STATIC_BYTE_FIELD,
+    "GetStaticByteField",
+    "SetStaticByteField",
+    JBYTE
+);
+static_field_accessors!(
+    FN_GET_STATIC_CHAR_FIELD,
+    FN_SET_STATIC_CHAR_FIELD,
+    "GetStaticCharField",
+    "SetStaticCharField",
+    JCHAR
+);
+static_field_accessors!(
+    FN_GET_STATIC_SHORT_FIELD,
+    FN_SET_STATIC_SHORT_FIELD,
+    "GetStaticShortField",
+    "SetStaticShortField",
+    JSHORT
+);
+static_field_accessors!(
+    FN_GET_STATIC_INT_FIELD,
+    FN_SET_STATIC_INT_FIELD,
+    "GetStaticIntField",
+    "SetStaticIntField",
+    JINT
+);
+static_field_accessors!(
+    FN_GET_STATIC_LONG_FIELD,
+    FN_SET_STATIC_LONG_FIELD,
+    "GetStaticLongField",
+    "SetStaticLongField",
+    JLONG
+);
+static_field_accessors!(
+    FN_GET_STATIC_FLOAT_FIELD,
+    FN_SET_STATIC_FLOAT_FIELD,
+    "GetStaticFloatField",
+    "SetStaticFloatField",
+    JFLOAT
+);
+static_field_accessors!(
+    FN_GET_STATIC_DOUBLE_FIELD,
+    FN_SET_STATIC_DOUBLE_FIELD,
+    "GetStaticDoubleField",
+    "SetStaticDoubleField",
+    JDOUBLE
+);
 
 static FN_NEW_STRING: FnSig = sig(
     "NewString",
     Some(JSTRING),
     &[("env", p_jni_env!()), ("unicode", JCHAR_CP), ("len", JSIZE)],
 );
-static FN_GET_STRING_LENGTH: FnSig = sig("GetStringLength", Some(JSIZE), &[("env", p_jni_env!()), ("str", JSTRING)]);
+static FN_GET_STRING_LENGTH: FnSig = sig(
+    "GetStringLength",
+    Some(JSIZE),
+    &[("env", p_jni_env!()), ("str", JSTRING)],
+);
 static FN_GET_STRING_CHARS: FnSig = sig(
     "GetStringChars",
     Some(JCHAR_CP),
-    &[("env", p_jni_env!()), ("str", JSTRING), ("isCopy", JBOOLEAN_P)],
+    &[
+        ("env", p_jni_env!()),
+        ("str", JSTRING),
+        ("isCopy", JBOOLEAN_P),
+    ],
 );
 static FN_RELEASE_STRING_CHARS: FnSig = sig(
     "ReleaseStringChars",
     None,
     &[("env", p_jni_env!()), ("str", JSTRING), ("chars", JCHAR_CP)],
 );
-static FN_NEW_STRING_UTF: FnSig = sig("NewStringUTF", Some(JSTRING), &[("env", p_jni_env!()), ("utf", CONST_CHAR_P)]);
-static FN_GET_STRING_UTF_LENGTH: FnSig = sig("GetStringUTFLength", Some(JSIZE), &[("env", p_jni_env!()), ("str", JSTRING)]);
+static FN_NEW_STRING_UTF: FnSig = sig(
+    "NewStringUTF",
+    Some(JSTRING),
+    &[("env", p_jni_env!()), ("utf", CONST_CHAR_P)],
+);
+static FN_GET_STRING_UTF_LENGTH: FnSig = sig(
+    "GetStringUTFLength",
+    Some(JSIZE),
+    &[("env", p_jni_env!()), ("str", JSTRING)],
+);
 static FN_GET_STRING_UTF_CHARS: FnSig = sig(
     "GetStringUTFChars",
     Some(CONST_CHAR_P),
-    &[("env", p_jni_env!()), ("str", JSTRING), ("isCopy", JBOOLEAN_P)],
+    &[
+        ("env", p_jni_env!()),
+        ("str", JSTRING),
+        ("isCopy", JBOOLEAN_P),
+    ],
 );
 static FN_RELEASE_STRING_UTF_CHARS: FnSig = sig(
     "ReleaseStringUTFChars",
     None,
-    &[("env", p_jni_env!()), ("str", JSTRING), ("chars", CONST_CHAR_P)],
+    &[
+        ("env", p_jni_env!()),
+        ("str", JSTRING),
+        ("chars", CONST_CHAR_P),
+    ],
 );
-static FN_GET_ARRAY_LENGTH: FnSig = sig("GetArrayLength", Some(JSIZE), &[("env", p_jni_env!()), ("array", JARRAY)]);
+static FN_GET_ARRAY_LENGTH: FnSig = sig(
+    "GetArrayLength",
+    Some(JSIZE),
+    &[("env", p_jni_env!()), ("array", JARRAY)],
+);
 static FN_NEW_OBJECT_ARRAY: FnSig = sig(
     "NewObjectArray",
     Some(JOBJECT_ARRAY),
@@ -534,7 +964,11 @@ static FN_NEW_OBJECT_ARRAY: FnSig = sig(
 static FN_GET_OBJECT_ARRAY_ELEMENT: FnSig = sig(
     "GetObjectArrayElement",
     Some(JOBJECT),
-    &[("env", p_jni_env!()), ("array", JOBJECT_ARRAY), ("index", JSIZE)],
+    &[
+        ("env", p_jni_env!()),
+        ("array", JOBJECT_ARRAY),
+        ("index", JSIZE),
+    ],
 );
 static FN_SET_OBJECT_ARRAY_ELEMENT: FnSig = sig(
     "SetObjectArrayElement",
@@ -555,7 +989,11 @@ macro_rules! prim_array_sigs {
         static $get_e: FnSig = sig(
             $get_en,
             Some($ptr),
-            &[("env", p_jni_env!()), ("array", $arr), ("isCopy", JBOOLEAN_P)],
+            &[
+                ("env", p_jni_env!()),
+                ("array", $arr),
+                ("isCopy", JBOOLEAN_P),
+            ],
         );
         static $rel_e: FnSig = sig(
             $rel_en,
@@ -592,14 +1030,126 @@ macro_rules! prim_array_sigs {
     };
 }
 
-prim_array_sigs!(FN_NEW_BOOLEAN_ARRAY, FN_GET_BOOLEAN_ARRAY_ELEMENTS, FN_RELEASE_BOOLEAN_ARRAY_ELEMENTS, FN_GET_BOOLEAN_ARRAY_REGION, FN_SET_BOOLEAN_ARRAY_REGION, "NewBooleanArray", "GetBooleanArrayElements", "ReleaseBooleanArrayElements", "GetBooleanArrayRegion", "SetBooleanArrayRegion", JBOOLEAN_ARRAY, JBOOLEAN_P, JBOOLEAN_CP);
-prim_array_sigs!(FN_NEW_BYTE_ARRAY, FN_GET_BYTE_ARRAY_ELEMENTS, FN_RELEASE_BYTE_ARRAY_ELEMENTS, FN_GET_BYTE_ARRAY_REGION, FN_SET_BYTE_ARRAY_REGION, "NewByteArray", "GetByteArrayElements", "ReleaseByteArrayElements", "GetByteArrayRegion", "SetByteArrayRegion", JBYTE_ARRAY, JBYTE_P, JBYTE_CP);
-prim_array_sigs!(FN_NEW_CHAR_ARRAY, FN_GET_CHAR_ARRAY_ELEMENTS, FN_RELEASE_CHAR_ARRAY_ELEMENTS, FN_GET_CHAR_ARRAY_REGION, FN_SET_CHAR_ARRAY_REGION, "NewCharArray", "GetCharArrayElements", "ReleaseCharArrayElements", "GetCharArrayRegion", "SetCharArrayRegion", JCHAR_ARRAY, JCHAR_P, JCHAR_CP);
-prim_array_sigs!(FN_NEW_SHORT_ARRAY, FN_GET_SHORT_ARRAY_ELEMENTS, FN_RELEASE_SHORT_ARRAY_ELEMENTS, FN_GET_SHORT_ARRAY_REGION, FN_SET_SHORT_ARRAY_REGION, "NewShortArray", "GetShortArrayElements", "ReleaseShortArrayElements", "GetShortArrayRegion", "SetShortArrayRegion", JSHORT_ARRAY, JSHORT_P, JSHORT_CP);
-prim_array_sigs!(FN_NEW_INT_ARRAY, FN_GET_INT_ARRAY_ELEMENTS, FN_RELEASE_INT_ARRAY_ELEMENTS, FN_GET_INT_ARRAY_REGION, FN_SET_INT_ARRAY_REGION, "NewIntArray", "GetIntArrayElements", "ReleaseIntArrayElements", "GetIntArrayRegion", "SetIntArrayRegion", JINT_ARRAY, JINT_P, JINT_CP);
-prim_array_sigs!(FN_NEW_LONG_ARRAY, FN_GET_LONG_ARRAY_ELEMENTS, FN_RELEASE_LONG_ARRAY_ELEMENTS, FN_GET_LONG_ARRAY_REGION, FN_SET_LONG_ARRAY_REGION, "NewLongArray", "GetLongArrayElements", "ReleaseLongArrayElements", "GetLongArrayRegion", "SetLongArrayRegion", JLONG_ARRAY, JLONG_P, JLONG_CP);
-prim_array_sigs!(FN_NEW_FLOAT_ARRAY, FN_GET_FLOAT_ARRAY_ELEMENTS, FN_RELEASE_FLOAT_ARRAY_ELEMENTS, FN_GET_FLOAT_ARRAY_REGION, FN_SET_FLOAT_ARRAY_REGION, "NewFloatArray", "GetFloatArrayElements", "ReleaseFloatArrayElements", "GetFloatArrayRegion", "SetFloatArrayRegion", JFLOAT_ARRAY, JFLOAT_P, JFLOAT_CP);
-prim_array_sigs!(FN_NEW_DOUBLE_ARRAY, FN_GET_DOUBLE_ARRAY_ELEMENTS, FN_RELEASE_DOUBLE_ARRAY_ELEMENTS, FN_GET_DOUBLE_ARRAY_REGION, FN_SET_DOUBLE_ARRAY_REGION, "NewDoubleArray", "GetDoubleArrayElements", "ReleaseDoubleArrayElements", "GetDoubleArrayRegion", "SetDoubleArrayRegion", JDOUBLE_ARRAY, JDOUBLE_P, JDOUBLE_CP);
+prim_array_sigs!(
+    FN_NEW_BOOLEAN_ARRAY,
+    FN_GET_BOOLEAN_ARRAY_ELEMENTS,
+    FN_RELEASE_BOOLEAN_ARRAY_ELEMENTS,
+    FN_GET_BOOLEAN_ARRAY_REGION,
+    FN_SET_BOOLEAN_ARRAY_REGION,
+    "NewBooleanArray",
+    "GetBooleanArrayElements",
+    "ReleaseBooleanArrayElements",
+    "GetBooleanArrayRegion",
+    "SetBooleanArrayRegion",
+    JBOOLEAN_ARRAY,
+    JBOOLEAN_P,
+    JBOOLEAN_CP
+);
+prim_array_sigs!(
+    FN_NEW_BYTE_ARRAY,
+    FN_GET_BYTE_ARRAY_ELEMENTS,
+    FN_RELEASE_BYTE_ARRAY_ELEMENTS,
+    FN_GET_BYTE_ARRAY_REGION,
+    FN_SET_BYTE_ARRAY_REGION,
+    "NewByteArray",
+    "GetByteArrayElements",
+    "ReleaseByteArrayElements",
+    "GetByteArrayRegion",
+    "SetByteArrayRegion",
+    JBYTE_ARRAY,
+    JBYTE_P,
+    JBYTE_CP
+);
+prim_array_sigs!(
+    FN_NEW_CHAR_ARRAY,
+    FN_GET_CHAR_ARRAY_ELEMENTS,
+    FN_RELEASE_CHAR_ARRAY_ELEMENTS,
+    FN_GET_CHAR_ARRAY_REGION,
+    FN_SET_CHAR_ARRAY_REGION,
+    "NewCharArray",
+    "GetCharArrayElements",
+    "ReleaseCharArrayElements",
+    "GetCharArrayRegion",
+    "SetCharArrayRegion",
+    JCHAR_ARRAY,
+    JCHAR_P,
+    JCHAR_CP
+);
+prim_array_sigs!(
+    FN_NEW_SHORT_ARRAY,
+    FN_GET_SHORT_ARRAY_ELEMENTS,
+    FN_RELEASE_SHORT_ARRAY_ELEMENTS,
+    FN_GET_SHORT_ARRAY_REGION,
+    FN_SET_SHORT_ARRAY_REGION,
+    "NewShortArray",
+    "GetShortArrayElements",
+    "ReleaseShortArrayElements",
+    "GetShortArrayRegion",
+    "SetShortArrayRegion",
+    JSHORT_ARRAY,
+    JSHORT_P,
+    JSHORT_CP
+);
+prim_array_sigs!(
+    FN_NEW_INT_ARRAY,
+    FN_GET_INT_ARRAY_ELEMENTS,
+    FN_RELEASE_INT_ARRAY_ELEMENTS,
+    FN_GET_INT_ARRAY_REGION,
+    FN_SET_INT_ARRAY_REGION,
+    "NewIntArray",
+    "GetIntArrayElements",
+    "ReleaseIntArrayElements",
+    "GetIntArrayRegion",
+    "SetIntArrayRegion",
+    JINT_ARRAY,
+    JINT_P,
+    JINT_CP
+);
+prim_array_sigs!(
+    FN_NEW_LONG_ARRAY,
+    FN_GET_LONG_ARRAY_ELEMENTS,
+    FN_RELEASE_LONG_ARRAY_ELEMENTS,
+    FN_GET_LONG_ARRAY_REGION,
+    FN_SET_LONG_ARRAY_REGION,
+    "NewLongArray",
+    "GetLongArrayElements",
+    "ReleaseLongArrayElements",
+    "GetLongArrayRegion",
+    "SetLongArrayRegion",
+    JLONG_ARRAY,
+    JLONG_P,
+    JLONG_CP
+);
+prim_array_sigs!(
+    FN_NEW_FLOAT_ARRAY,
+    FN_GET_FLOAT_ARRAY_ELEMENTS,
+    FN_RELEASE_FLOAT_ARRAY_ELEMENTS,
+    FN_GET_FLOAT_ARRAY_REGION,
+    FN_SET_FLOAT_ARRAY_REGION,
+    "NewFloatArray",
+    "GetFloatArrayElements",
+    "ReleaseFloatArrayElements",
+    "GetFloatArrayRegion",
+    "SetFloatArrayRegion",
+    JFLOAT_ARRAY,
+    JFLOAT_P,
+    JFLOAT_CP
+);
+prim_array_sigs!(
+    FN_NEW_DOUBLE_ARRAY,
+    FN_GET_DOUBLE_ARRAY_ELEMENTS,
+    FN_RELEASE_DOUBLE_ARRAY_ELEMENTS,
+    FN_GET_DOUBLE_ARRAY_REGION,
+    FN_SET_DOUBLE_ARRAY_REGION,
+    "NewDoubleArray",
+    "GetDoubleArrayElements",
+    "ReleaseDoubleArrayElements",
+    "GetDoubleArrayRegion",
+    "SetDoubleArrayRegion",
+    JDOUBLE_ARRAY,
+    JDOUBLE_P,
+    JDOUBLE_CP
+);
 
 static FN_REGISTER_NATIVES: FnSig = sig(
     "RegisterNatives",
@@ -611,10 +1161,26 @@ static FN_REGISTER_NATIVES: FnSig = sig(
         ("nMethods", JINT),
     ],
 );
-static FN_UNREGISTER_NATIVES: FnSig = sig("UnregisterNatives", Some(JINT), &[("env", p_jni_env!()), ("clazz", JCLASS)]);
-static FN_MONITOR_ENTER: FnSig = sig("MonitorEnter", Some(JINT), &[("env", p_jni_env!()), ("obj", JOBJECT)]);
-static FN_MONITOR_EXIT: FnSig = sig("MonitorExit", Some(JINT), &[("env", p_jni_env!()), ("obj", JOBJECT)]);
-static FN_GET_JAVA_VM: FnSig = sig("GetJavaVM", Some(JINT), &[("env", p_jni_env!()), ("vm", p_java_vm_out!())]);
+static FN_UNREGISTER_NATIVES: FnSig = sig(
+    "UnregisterNatives",
+    Some(JINT),
+    &[("env", p_jni_env!()), ("clazz", JCLASS)],
+);
+static FN_MONITOR_ENTER: FnSig = sig(
+    "MonitorEnter",
+    Some(JINT),
+    &[("env", p_jni_env!()), ("obj", JOBJECT)],
+);
+static FN_MONITOR_EXIT: FnSig = sig(
+    "MonitorExit",
+    Some(JINT),
+    &[("env", p_jni_env!()), ("obj", JOBJECT)],
+);
+static FN_GET_JAVA_VM: FnSig = sig(
+    "GetJavaVM",
+    Some(JINT),
+    &[("env", p_jni_env!()), ("vm", p_java_vm_out!())],
+);
 static FN_GET_STRING_REGION: FnSig = sig(
     "GetStringRegion",
     None,
@@ -640,7 +1206,11 @@ static FN_GET_STRING_UTF_REGION: FnSig = sig(
 static FN_GET_PRIMITIVE_ARRAY_CRITICAL: FnSig = sig(
     "GetPrimitiveArrayCritical",
     Some(VOID_P),
-    &[("env", p_jni_env!()), ("array", JARRAY), ("isCopy", JBOOLEAN_P)],
+    &[
+        ("env", p_jni_env!()),
+        ("array", JARRAY),
+        ("isCopy", JBOOLEAN_P),
+    ],
 );
 static FN_RELEASE_PRIMITIVE_ARRAY_CRITICAL: FnSig = sig(
     "ReleasePrimitiveArrayCritical",
@@ -655,24 +1225,40 @@ static FN_RELEASE_PRIMITIVE_ARRAY_CRITICAL: FnSig = sig(
 static FN_GET_STRING_CRITICAL: FnSig = sig(
     "GetStringCritical",
     Some(JCHAR_CP),
-    &[("env", p_jni_env!()), ("string", JSTRING), ("isCopy", JBOOLEAN_P)],
+    &[
+        ("env", p_jni_env!()),
+        ("string", JSTRING),
+        ("isCopy", JBOOLEAN_P),
+    ],
 );
 static FN_RELEASE_STRING_CRITICAL: FnSig = sig(
     "ReleaseStringCritical",
     None,
-    &[("env", p_jni_env!()), ("string", JSTRING), ("cstring", JCHAR_CP)],
+    &[
+        ("env", p_jni_env!()),
+        ("string", JSTRING),
+        ("cstring", JCHAR_CP),
+    ],
 );
 static FN_NEW_WEAK_GLOBAL_REF: FnSig = sig(
     "NewWeakGlobalRef",
     Some(JWEAK),
     &[("env", p_jni_env!()), ("obj", JOBJECT)],
 );
-static FN_DELETE_WEAK_GLOBAL_REF: FnSig = sig("DeleteWeakGlobalRef", None, &[("env", p_jni_env!()), ("ref", JWEAK)]);
+static FN_DELETE_WEAK_GLOBAL_REF: FnSig = sig(
+    "DeleteWeakGlobalRef",
+    None,
+    &[("env", p_jni_env!()), ("ref", JWEAK)],
+);
 static FN_EXCEPTION_CHECK: FnSig = sig("ExceptionCheck", Some(JBOOLEAN), &[("env", p_jni_env!())]);
 static FN_NEW_DIRECT_BYTE_BUFFER: FnSig = sig(
     "NewDirectByteBuffer",
     Some(JOBJECT),
-    &[("env", p_jni_env!()), ("address", VOID_P), ("capacity", JLONG)],
+    &[
+        ("env", p_jni_env!()),
+        ("address", VOID_P),
+        ("capacity", JLONG),
+    ],
 );
 static FN_GET_DIRECT_BUFFER_ADDRESS: FnSig = sig(
     "GetDirectBufferAddress",
@@ -707,244 +1293,1224 @@ pub static JNI_NATIVE_INTERFACE: Layout = Layout {
         fn_field!(4, "GetVersion", "JNI_GetVersion_t", FN_GET_VERSION),
         fn_field!(5, "DefineClass", "JNI_DefineClass_t", FN_DEFINE_CLASS),
         fn_field!(6, "FindClass", "JNI_FindClass_t", FN_FIND_CLASS),
-        fn_field!(7, "FromReflectedMethod", "JNI_FromReflectedMethod_t", FN_FROM_REFLECTED_METHOD),
-        fn_field!(8, "FromReflectedField", "JNI_FromReflectedField_t", FN_FROM_REFLECTED_FIELD),
-        fn_field!(9, "ToReflectedMethod", "JNI_ToReflectedMethod_t", FN_TO_REFLECTED_METHOD),
-        fn_field!(10, "GetSuperclass", "JNI_GetSuperclass_t", FN_GET_SUPERCLASS),
-        fn_field!(11, "IsAssignableFrom", "JNI_IsAssignableFrom_t", FN_IS_ASSIGNABLE_FROM),
-        fn_field!(12, "ToReflectedField", "JNI_ToReflectedField_t", FN_TO_REFLECTED_FIELD),
+        fn_field!(
+            7,
+            "FromReflectedMethod",
+            "JNI_FromReflectedMethod_t",
+            FN_FROM_REFLECTED_METHOD
+        ),
+        fn_field!(
+            8,
+            "FromReflectedField",
+            "JNI_FromReflectedField_t",
+            FN_FROM_REFLECTED_FIELD
+        ),
+        fn_field!(
+            9,
+            "ToReflectedMethod",
+            "JNI_ToReflectedMethod_t",
+            FN_TO_REFLECTED_METHOD
+        ),
+        fn_field!(
+            10,
+            "GetSuperclass",
+            "JNI_GetSuperclass_t",
+            FN_GET_SUPERCLASS
+        ),
+        fn_field!(
+            11,
+            "IsAssignableFrom",
+            "JNI_IsAssignableFrom_t",
+            FN_IS_ASSIGNABLE_FROM
+        ),
+        fn_field!(
+            12,
+            "ToReflectedField",
+            "JNI_ToReflectedField_t",
+            FN_TO_REFLECTED_FIELD
+        ),
         fn_field!(13, "Throw", "JNI_Throw_t", FN_THROW),
         fn_field!(14, "ThrowNew", "JNI_ThrowNew_t", FN_THROW_NEW),
-        fn_field!(15, "ExceptionOccurred", "JNI_ExceptionOccurred_t", FN_EXCEPTION_OCCURRED),
-        fn_field!(16, "ExceptionDescribe", "JNI_ExceptionDescribe_t", FN_EXCEPTION_DESCRIBE),
-        fn_field!(17, "ExceptionClear", "JNI_ExceptionClear_t", FN_EXCEPTION_CLEAR),
+        fn_field!(
+            15,
+            "ExceptionOccurred",
+            "JNI_ExceptionOccurred_t",
+            FN_EXCEPTION_OCCURRED
+        ),
+        fn_field!(
+            16,
+            "ExceptionDescribe",
+            "JNI_ExceptionDescribe_t",
+            FN_EXCEPTION_DESCRIBE
+        ),
+        fn_field!(
+            17,
+            "ExceptionClear",
+            "JNI_ExceptionClear_t",
+            FN_EXCEPTION_CLEAR
+        ),
         fn_field!(18, "FatalError", "JNI_FatalError_t", FN_FATAL_ERROR),
-        fn_field!(19, "PushLocalFrame", "JNI_PushLocalFrame_t", FN_PUSH_LOCAL_FRAME),
-        fn_field!(20, "PopLocalFrame", "JNI_PopLocalFrame_t", FN_POP_LOCAL_FRAME),
+        fn_field!(
+            19,
+            "PushLocalFrame",
+            "JNI_PushLocalFrame_t",
+            FN_PUSH_LOCAL_FRAME
+        ),
+        fn_field!(
+            20,
+            "PopLocalFrame",
+            "JNI_PopLocalFrame_t",
+            FN_POP_LOCAL_FRAME
+        ),
         fn_field!(21, "NewGlobalRef", "JNI_NewGlobalRef_t", FN_NEW_GLOBAL_REF),
-        fn_field!(22, "DeleteGlobalRef", "JNI_DeleteGlobalRef_t", FN_DELETE_GLOBAL_REF),
-        fn_field!(23, "DeleteLocalRef", "JNI_DeleteLocalRef_t", FN_DELETE_LOCAL_REF),
+        fn_field!(
+            22,
+            "DeleteGlobalRef",
+            "JNI_DeleteGlobalRef_t",
+            FN_DELETE_GLOBAL_REF
+        ),
+        fn_field!(
+            23,
+            "DeleteLocalRef",
+            "JNI_DeleteLocalRef_t",
+            FN_DELETE_LOCAL_REF
+        ),
         fn_field!(24, "IsSameObject", "JNI_IsSameObject_t", FN_IS_SAME_OBJECT),
         fn_field!(25, "NewLocalRef", "JNI_NewLocalRef_t", FN_NEW_LOCAL_REF),
-        fn_field!(26, "EnsureLocalCapacity", "JNI_EnsureLocalCapacity_t", FN_ENSURE_LOCAL_CAPACITY),
+        fn_field!(
+            26,
+            "EnsureLocalCapacity",
+            "JNI_EnsureLocalCapacity_t",
+            FN_ENSURE_LOCAL_CAPACITY
+        ),
         fn_field!(27, "AllocObject", "JNI_AllocObject_t", FN_ALLOC_OBJECT),
         fn_field!(28, "NewObject", "JNI_NewObject_t", FN_NEW_OBJECT),
         fn_field!(29, "NewObjectV", "JNI_NewObjectV_t", FN_NEW_OBJECT_V),
         fn_field!(30, "NewObjectA", "JNI_NewObjectA_t", FN_NEW_OBJECT_A),
-        fn_field!(31, "GetObjectClass", "JNI_GetObjectClass_t", FN_GET_OBJECT_CLASS),
+        fn_field!(
+            31,
+            "GetObjectClass",
+            "JNI_GetObjectClass_t",
+            FN_GET_OBJECT_CLASS
+        ),
         fn_field!(32, "IsInstanceOf", "JNI_IsInstanceOf_t", FN_IS_INSTANCE_OF),
         fn_field!(33, "GetMethodID", "JNI_GetMethodID_t", FN_GET_METHOD_ID),
         // 34..=63: Call<Type>Method{,V,A}
-        fn_field!(34, "CallObjectMethod", "JNI_CallObjectMethod_t", FN_CALL_OBJECT_METHOD),
-        fn_field!(35, "CallObjectMethodV", "JNI_CallObjectMethodV_t", FN_CALL_OBJECT_METHOD_V),
-        fn_field!(36, "CallObjectMethodA", "JNI_CallObjectMethodA_t", FN_CALL_OBJECT_METHOD_A),
-        fn_field!(37, "CallBooleanMethod", "JNI_CallBooleanMethod_t", FN_CALL_BOOLEAN_METHOD),
-        fn_field!(38, "CallBooleanMethodV", "JNI_CallBooleanMethodV_t", FN_CALL_BOOLEAN_METHOD_V),
-        fn_field!(39, "CallBooleanMethodA", "JNI_CallBooleanMethodA_t", FN_CALL_BOOLEAN_METHOD_A),
-        fn_field!(40, "CallByteMethod", "JNI_CallByteMethod_t", FN_CALL_BYTE_METHOD),
-        fn_field!(41, "CallByteMethodV", "JNI_CallByteMethodV_t", FN_CALL_BYTE_METHOD_V),
-        fn_field!(42, "CallByteMethodA", "JNI_CallByteMethodA_t", FN_CALL_BYTE_METHOD_A),
-        fn_field!(43, "CallCharMethod", "JNI_CallCharMethod_t", FN_CALL_CHAR_METHOD),
-        fn_field!(44, "CallCharMethodV", "JNI_CallCharMethodV_t", FN_CALL_CHAR_METHOD_V),
-        fn_field!(45, "CallCharMethodA", "JNI_CallCharMethodA_t", FN_CALL_CHAR_METHOD_A),
-        fn_field!(46, "CallShortMethod", "JNI_CallShortMethod_t", FN_CALL_SHORT_METHOD),
-        fn_field!(47, "CallShortMethodV", "JNI_CallShortMethodV_t", FN_CALL_SHORT_METHOD_V),
-        fn_field!(48, "CallShortMethodA", "JNI_CallShortMethodA_t", FN_CALL_SHORT_METHOD_A),
-        fn_field!(49, "CallIntMethod", "JNI_CallIntMethod_t", FN_CALL_INT_METHOD),
-        fn_field!(50, "CallIntMethodV", "JNI_CallIntMethodV_t", FN_CALL_INT_METHOD_V),
-        fn_field!(51, "CallIntMethodA", "JNI_CallIntMethodA_t", FN_CALL_INT_METHOD_A),
-        fn_field!(52, "CallLongMethod", "JNI_CallLongMethod_t", FN_CALL_LONG_METHOD),
-        fn_field!(53, "CallLongMethodV", "JNI_CallLongMethodV_t", FN_CALL_LONG_METHOD_V),
-        fn_field!(54, "CallLongMethodA", "JNI_CallLongMethodA_t", FN_CALL_LONG_METHOD_A),
-        fn_field!(55, "CallFloatMethod", "JNI_CallFloatMethod_t", FN_CALL_FLOAT_METHOD),
-        fn_field!(56, "CallFloatMethodV", "JNI_CallFloatMethodV_t", FN_CALL_FLOAT_METHOD_V),
-        fn_field!(57, "CallFloatMethodA", "JNI_CallFloatMethodA_t", FN_CALL_FLOAT_METHOD_A),
-        fn_field!(58, "CallDoubleMethod", "JNI_CallDoubleMethod_t", FN_CALL_DOUBLE_METHOD),
-        fn_field!(59, "CallDoubleMethodV", "JNI_CallDoubleMethodV_t", FN_CALL_DOUBLE_METHOD_V),
-        fn_field!(60, "CallDoubleMethodA", "JNI_CallDoubleMethodA_t", FN_CALL_DOUBLE_METHOD_A),
-        fn_field!(61, "CallVoidMethod", "JNI_CallVoidMethod_t", FN_CALL_VOID_METHOD),
-        fn_field!(62, "CallVoidMethodV", "JNI_CallVoidMethodV_t", FN_CALL_VOID_METHOD_V),
-        fn_field!(63, "CallVoidMethodA", "JNI_CallVoidMethodA_t", FN_CALL_VOID_METHOD_A),
+        fn_field!(
+            34,
+            "CallObjectMethod",
+            "JNI_CallObjectMethod_t",
+            FN_CALL_OBJECT_METHOD
+        ),
+        fn_field!(
+            35,
+            "CallObjectMethodV",
+            "JNI_CallObjectMethodV_t",
+            FN_CALL_OBJECT_METHOD_V
+        ),
+        fn_field!(
+            36,
+            "CallObjectMethodA",
+            "JNI_CallObjectMethodA_t",
+            FN_CALL_OBJECT_METHOD_A
+        ),
+        fn_field!(
+            37,
+            "CallBooleanMethod",
+            "JNI_CallBooleanMethod_t",
+            FN_CALL_BOOLEAN_METHOD
+        ),
+        fn_field!(
+            38,
+            "CallBooleanMethodV",
+            "JNI_CallBooleanMethodV_t",
+            FN_CALL_BOOLEAN_METHOD_V
+        ),
+        fn_field!(
+            39,
+            "CallBooleanMethodA",
+            "JNI_CallBooleanMethodA_t",
+            FN_CALL_BOOLEAN_METHOD_A
+        ),
+        fn_field!(
+            40,
+            "CallByteMethod",
+            "JNI_CallByteMethod_t",
+            FN_CALL_BYTE_METHOD
+        ),
+        fn_field!(
+            41,
+            "CallByteMethodV",
+            "JNI_CallByteMethodV_t",
+            FN_CALL_BYTE_METHOD_V
+        ),
+        fn_field!(
+            42,
+            "CallByteMethodA",
+            "JNI_CallByteMethodA_t",
+            FN_CALL_BYTE_METHOD_A
+        ),
+        fn_field!(
+            43,
+            "CallCharMethod",
+            "JNI_CallCharMethod_t",
+            FN_CALL_CHAR_METHOD
+        ),
+        fn_field!(
+            44,
+            "CallCharMethodV",
+            "JNI_CallCharMethodV_t",
+            FN_CALL_CHAR_METHOD_V
+        ),
+        fn_field!(
+            45,
+            "CallCharMethodA",
+            "JNI_CallCharMethodA_t",
+            FN_CALL_CHAR_METHOD_A
+        ),
+        fn_field!(
+            46,
+            "CallShortMethod",
+            "JNI_CallShortMethod_t",
+            FN_CALL_SHORT_METHOD
+        ),
+        fn_field!(
+            47,
+            "CallShortMethodV",
+            "JNI_CallShortMethodV_t",
+            FN_CALL_SHORT_METHOD_V
+        ),
+        fn_field!(
+            48,
+            "CallShortMethodA",
+            "JNI_CallShortMethodA_t",
+            FN_CALL_SHORT_METHOD_A
+        ),
+        fn_field!(
+            49,
+            "CallIntMethod",
+            "JNI_CallIntMethod_t",
+            FN_CALL_INT_METHOD
+        ),
+        fn_field!(
+            50,
+            "CallIntMethodV",
+            "JNI_CallIntMethodV_t",
+            FN_CALL_INT_METHOD_V
+        ),
+        fn_field!(
+            51,
+            "CallIntMethodA",
+            "JNI_CallIntMethodA_t",
+            FN_CALL_INT_METHOD_A
+        ),
+        fn_field!(
+            52,
+            "CallLongMethod",
+            "JNI_CallLongMethod_t",
+            FN_CALL_LONG_METHOD
+        ),
+        fn_field!(
+            53,
+            "CallLongMethodV",
+            "JNI_CallLongMethodV_t",
+            FN_CALL_LONG_METHOD_V
+        ),
+        fn_field!(
+            54,
+            "CallLongMethodA",
+            "JNI_CallLongMethodA_t",
+            FN_CALL_LONG_METHOD_A
+        ),
+        fn_field!(
+            55,
+            "CallFloatMethod",
+            "JNI_CallFloatMethod_t",
+            FN_CALL_FLOAT_METHOD
+        ),
+        fn_field!(
+            56,
+            "CallFloatMethodV",
+            "JNI_CallFloatMethodV_t",
+            FN_CALL_FLOAT_METHOD_V
+        ),
+        fn_field!(
+            57,
+            "CallFloatMethodA",
+            "JNI_CallFloatMethodA_t",
+            FN_CALL_FLOAT_METHOD_A
+        ),
+        fn_field!(
+            58,
+            "CallDoubleMethod",
+            "JNI_CallDoubleMethod_t",
+            FN_CALL_DOUBLE_METHOD
+        ),
+        fn_field!(
+            59,
+            "CallDoubleMethodV",
+            "JNI_CallDoubleMethodV_t",
+            FN_CALL_DOUBLE_METHOD_V
+        ),
+        fn_field!(
+            60,
+            "CallDoubleMethodA",
+            "JNI_CallDoubleMethodA_t",
+            FN_CALL_DOUBLE_METHOD_A
+        ),
+        fn_field!(
+            61,
+            "CallVoidMethod",
+            "JNI_CallVoidMethod_t",
+            FN_CALL_VOID_METHOD
+        ),
+        fn_field!(
+            62,
+            "CallVoidMethodV",
+            "JNI_CallVoidMethodV_t",
+            FN_CALL_VOID_METHOD_V
+        ),
+        fn_field!(
+            63,
+            "CallVoidMethodA",
+            "JNI_CallVoidMethodA_t",
+            FN_CALL_VOID_METHOD_A
+        ),
         // 64..=93: CallNonvirtual<Type>Method{,V,A}
-        fn_field!(64, "CallNonvirtualObjectMethod", "JNI_CallNonvirtualObjectMethod_t", FN_CALL_NONVIRTUAL_OBJECT_METHOD),
-        fn_field!(65, "CallNonvirtualObjectMethodV", "JNI_CallNonvirtualObjectMethodV_t", FN_CALL_NONVIRTUAL_OBJECT_METHOD_V),
-        fn_field!(66, "CallNonvirtualObjectMethodA", "JNI_CallNonvirtualObjectMethodA_t", FN_CALL_NONVIRTUAL_OBJECT_METHOD_A),
-        fn_field!(67, "CallNonvirtualBooleanMethod", "JNI_CallNonvirtualBooleanMethod_t", FN_CALL_NONVIRTUAL_BOOLEAN_METHOD),
-        fn_field!(68, "CallNonvirtualBooleanMethodV", "JNI_CallNonvirtualBooleanMethodV_t", FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_V),
-        fn_field!(69, "CallNonvirtualBooleanMethodA", "JNI_CallNonvirtualBooleanMethodA_t", FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_A),
-        fn_field!(70, "CallNonvirtualByteMethod", "JNI_CallNonvirtualByteMethod_t", FN_CALL_NONVIRTUAL_BYTE_METHOD),
-        fn_field!(71, "CallNonvirtualByteMethodV", "JNI_CallNonvirtualByteMethodV_t", FN_CALL_NONVIRTUAL_BYTE_METHOD_V),
-        fn_field!(72, "CallNonvirtualByteMethodA", "JNI_CallNonvirtualByteMethodA_t", FN_CALL_NONVIRTUAL_BYTE_METHOD_A),
-        fn_field!(73, "CallNonvirtualCharMethod", "JNI_CallNonvirtualCharMethod_t", FN_CALL_NONVIRTUAL_CHAR_METHOD),
-        fn_field!(74, "CallNonvirtualCharMethodV", "JNI_CallNonvirtualCharMethodV_t", FN_CALL_NONVIRTUAL_CHAR_METHOD_V),
-        fn_field!(75, "CallNonvirtualCharMethodA", "JNI_CallNonvirtualCharMethodA_t", FN_CALL_NONVIRTUAL_CHAR_METHOD_A),
-        fn_field!(76, "CallNonvirtualShortMethod", "JNI_CallNonvirtualShortMethod_t", FN_CALL_NONVIRTUAL_SHORT_METHOD),
-        fn_field!(77, "CallNonvirtualShortMethodV", "JNI_CallNonvirtualShortMethodV_t", FN_CALL_NONVIRTUAL_SHORT_METHOD_V),
-        fn_field!(78, "CallNonvirtualShortMethodA", "JNI_CallNonvirtualShortMethodA_t", FN_CALL_NONVIRTUAL_SHORT_METHOD_A),
-        fn_field!(79, "CallNonvirtualIntMethod", "JNI_CallNonvirtualIntMethod_t", FN_CALL_NONVIRTUAL_INT_METHOD),
-        fn_field!(80, "CallNonvirtualIntMethodV", "JNI_CallNonvirtualIntMethodV_t", FN_CALL_NONVIRTUAL_INT_METHOD_V),
-        fn_field!(81, "CallNonvirtualIntMethodA", "JNI_CallNonvirtualIntMethodA_t", FN_CALL_NONVIRTUAL_INT_METHOD_A),
-        fn_field!(82, "CallNonvirtualLongMethod", "JNI_CallNonvirtualLongMethod_t", FN_CALL_NONVIRTUAL_LONG_METHOD),
-        fn_field!(83, "CallNonvirtualLongMethodV", "JNI_CallNonvirtualLongMethodV_t", FN_CALL_NONVIRTUAL_LONG_METHOD_V),
-        fn_field!(84, "CallNonvirtualLongMethodA", "JNI_CallNonvirtualLongMethodA_t", FN_CALL_NONVIRTUAL_LONG_METHOD_A),
-        fn_field!(85, "CallNonvirtualFloatMethod", "JNI_CallNonvirtualFloatMethod_t", FN_CALL_NONVIRTUAL_FLOAT_METHOD),
-        fn_field!(86, "CallNonvirtualFloatMethodV", "JNI_CallNonvirtualFloatMethodV_t", FN_CALL_NONVIRTUAL_FLOAT_METHOD_V),
-        fn_field!(87, "CallNonvirtualFloatMethodA", "JNI_CallNonvirtualFloatMethodA_t", FN_CALL_NONVIRTUAL_FLOAT_METHOD_A),
-        fn_field!(88, "CallNonvirtualDoubleMethod", "JNI_CallNonvirtualDoubleMethod_t", FN_CALL_NONVIRTUAL_DOUBLE_METHOD),
-        fn_field!(89, "CallNonvirtualDoubleMethodV", "JNI_CallNonvirtualDoubleMethodV_t", FN_CALL_NONVIRTUAL_DOUBLE_METHOD_V),
-        fn_field!(90, "CallNonvirtualDoubleMethodA", "JNI_CallNonvirtualDoubleMethodA_t", FN_CALL_NONVIRTUAL_DOUBLE_METHOD_A),
-        fn_field!(91, "CallNonvirtualVoidMethod", "JNI_CallNonvirtualVoidMethod_t", FN_CALL_NONVIRTUAL_VOID_METHOD),
-        fn_field!(92, "CallNonvirtualVoidMethodV", "JNI_CallNonvirtualVoidMethodV_t", FN_CALL_NONVIRTUAL_VOID_METHOD_V),
-        fn_field!(93, "CallNonvirtualVoidMethodA", "JNI_CallNonvirtualVoidMethodA_t", FN_CALL_NONVIRTUAL_VOID_METHOD_A),
+        fn_field!(
+            64,
+            "CallNonvirtualObjectMethod",
+            "JNI_CallNonvirtualObjectMethod_t",
+            FN_CALL_NONVIRTUAL_OBJECT_METHOD
+        ),
+        fn_field!(
+            65,
+            "CallNonvirtualObjectMethodV",
+            "JNI_CallNonvirtualObjectMethodV_t",
+            FN_CALL_NONVIRTUAL_OBJECT_METHOD_V
+        ),
+        fn_field!(
+            66,
+            "CallNonvirtualObjectMethodA",
+            "JNI_CallNonvirtualObjectMethodA_t",
+            FN_CALL_NONVIRTUAL_OBJECT_METHOD_A
+        ),
+        fn_field!(
+            67,
+            "CallNonvirtualBooleanMethod",
+            "JNI_CallNonvirtualBooleanMethod_t",
+            FN_CALL_NONVIRTUAL_BOOLEAN_METHOD
+        ),
+        fn_field!(
+            68,
+            "CallNonvirtualBooleanMethodV",
+            "JNI_CallNonvirtualBooleanMethodV_t",
+            FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_V
+        ),
+        fn_field!(
+            69,
+            "CallNonvirtualBooleanMethodA",
+            "JNI_CallNonvirtualBooleanMethodA_t",
+            FN_CALL_NONVIRTUAL_BOOLEAN_METHOD_A
+        ),
+        fn_field!(
+            70,
+            "CallNonvirtualByteMethod",
+            "JNI_CallNonvirtualByteMethod_t",
+            FN_CALL_NONVIRTUAL_BYTE_METHOD
+        ),
+        fn_field!(
+            71,
+            "CallNonvirtualByteMethodV",
+            "JNI_CallNonvirtualByteMethodV_t",
+            FN_CALL_NONVIRTUAL_BYTE_METHOD_V
+        ),
+        fn_field!(
+            72,
+            "CallNonvirtualByteMethodA",
+            "JNI_CallNonvirtualByteMethodA_t",
+            FN_CALL_NONVIRTUAL_BYTE_METHOD_A
+        ),
+        fn_field!(
+            73,
+            "CallNonvirtualCharMethod",
+            "JNI_CallNonvirtualCharMethod_t",
+            FN_CALL_NONVIRTUAL_CHAR_METHOD
+        ),
+        fn_field!(
+            74,
+            "CallNonvirtualCharMethodV",
+            "JNI_CallNonvirtualCharMethodV_t",
+            FN_CALL_NONVIRTUAL_CHAR_METHOD_V
+        ),
+        fn_field!(
+            75,
+            "CallNonvirtualCharMethodA",
+            "JNI_CallNonvirtualCharMethodA_t",
+            FN_CALL_NONVIRTUAL_CHAR_METHOD_A
+        ),
+        fn_field!(
+            76,
+            "CallNonvirtualShortMethod",
+            "JNI_CallNonvirtualShortMethod_t",
+            FN_CALL_NONVIRTUAL_SHORT_METHOD
+        ),
+        fn_field!(
+            77,
+            "CallNonvirtualShortMethodV",
+            "JNI_CallNonvirtualShortMethodV_t",
+            FN_CALL_NONVIRTUAL_SHORT_METHOD_V
+        ),
+        fn_field!(
+            78,
+            "CallNonvirtualShortMethodA",
+            "JNI_CallNonvirtualShortMethodA_t",
+            FN_CALL_NONVIRTUAL_SHORT_METHOD_A
+        ),
+        fn_field!(
+            79,
+            "CallNonvirtualIntMethod",
+            "JNI_CallNonvirtualIntMethod_t",
+            FN_CALL_NONVIRTUAL_INT_METHOD
+        ),
+        fn_field!(
+            80,
+            "CallNonvirtualIntMethodV",
+            "JNI_CallNonvirtualIntMethodV_t",
+            FN_CALL_NONVIRTUAL_INT_METHOD_V
+        ),
+        fn_field!(
+            81,
+            "CallNonvirtualIntMethodA",
+            "JNI_CallNonvirtualIntMethodA_t",
+            FN_CALL_NONVIRTUAL_INT_METHOD_A
+        ),
+        fn_field!(
+            82,
+            "CallNonvirtualLongMethod",
+            "JNI_CallNonvirtualLongMethod_t",
+            FN_CALL_NONVIRTUAL_LONG_METHOD
+        ),
+        fn_field!(
+            83,
+            "CallNonvirtualLongMethodV",
+            "JNI_CallNonvirtualLongMethodV_t",
+            FN_CALL_NONVIRTUAL_LONG_METHOD_V
+        ),
+        fn_field!(
+            84,
+            "CallNonvirtualLongMethodA",
+            "JNI_CallNonvirtualLongMethodA_t",
+            FN_CALL_NONVIRTUAL_LONG_METHOD_A
+        ),
+        fn_field!(
+            85,
+            "CallNonvirtualFloatMethod",
+            "JNI_CallNonvirtualFloatMethod_t",
+            FN_CALL_NONVIRTUAL_FLOAT_METHOD
+        ),
+        fn_field!(
+            86,
+            "CallNonvirtualFloatMethodV",
+            "JNI_CallNonvirtualFloatMethodV_t",
+            FN_CALL_NONVIRTUAL_FLOAT_METHOD_V
+        ),
+        fn_field!(
+            87,
+            "CallNonvirtualFloatMethodA",
+            "JNI_CallNonvirtualFloatMethodA_t",
+            FN_CALL_NONVIRTUAL_FLOAT_METHOD_A
+        ),
+        fn_field!(
+            88,
+            "CallNonvirtualDoubleMethod",
+            "JNI_CallNonvirtualDoubleMethod_t",
+            FN_CALL_NONVIRTUAL_DOUBLE_METHOD
+        ),
+        fn_field!(
+            89,
+            "CallNonvirtualDoubleMethodV",
+            "JNI_CallNonvirtualDoubleMethodV_t",
+            FN_CALL_NONVIRTUAL_DOUBLE_METHOD_V
+        ),
+        fn_field!(
+            90,
+            "CallNonvirtualDoubleMethodA",
+            "JNI_CallNonvirtualDoubleMethodA_t",
+            FN_CALL_NONVIRTUAL_DOUBLE_METHOD_A
+        ),
+        fn_field!(
+            91,
+            "CallNonvirtualVoidMethod",
+            "JNI_CallNonvirtualVoidMethod_t",
+            FN_CALL_NONVIRTUAL_VOID_METHOD
+        ),
+        fn_field!(
+            92,
+            "CallNonvirtualVoidMethodV",
+            "JNI_CallNonvirtualVoidMethodV_t",
+            FN_CALL_NONVIRTUAL_VOID_METHOD_V
+        ),
+        fn_field!(
+            93,
+            "CallNonvirtualVoidMethodA",
+            "JNI_CallNonvirtualVoidMethodA_t",
+            FN_CALL_NONVIRTUAL_VOID_METHOD_A
+        ),
         // 94..=112: instance fields
         fn_field!(94, "GetFieldID", "JNI_GetFieldID_t", FN_GET_FIELD_ID),
-        fn_field!(95, "GetObjectField", "JNI_GetObjectField_t", FN_GET_OBJECT_FIELD),
-        fn_field!(96, "GetBooleanField", "JNI_GetBooleanField_t", FN_GET_BOOLEAN_FIELD),
+        fn_field!(
+            95,
+            "GetObjectField",
+            "JNI_GetObjectField_t",
+            FN_GET_OBJECT_FIELD
+        ),
+        fn_field!(
+            96,
+            "GetBooleanField",
+            "JNI_GetBooleanField_t",
+            FN_GET_BOOLEAN_FIELD
+        ),
         fn_field!(97, "GetByteField", "JNI_GetByteField_t", FN_GET_BYTE_FIELD),
         fn_field!(98, "GetCharField", "JNI_GetCharField_t", FN_GET_CHAR_FIELD),
-        fn_field!(99, "GetShortField", "JNI_GetShortField_t", FN_GET_SHORT_FIELD),
+        fn_field!(
+            99,
+            "GetShortField",
+            "JNI_GetShortField_t",
+            FN_GET_SHORT_FIELD
+        ),
         fn_field!(100, "GetIntField", "JNI_GetIntField_t", FN_GET_INT_FIELD),
         fn_field!(101, "GetLongField", "JNI_GetLongField_t", FN_GET_LONG_FIELD),
-        fn_field!(102, "GetFloatField", "JNI_GetFloatField_t", FN_GET_FLOAT_FIELD),
-        fn_field!(103, "GetDoubleField", "JNI_GetDoubleField_t", FN_GET_DOUBLE_FIELD),
-        fn_field!(104, "SetObjectField", "JNI_SetObjectField_t", FN_SET_OBJECT_FIELD),
-        fn_field!(105, "SetBooleanField", "JNI_SetBooleanField_t", FN_SET_BOOLEAN_FIELD),
+        fn_field!(
+            102,
+            "GetFloatField",
+            "JNI_GetFloatField_t",
+            FN_GET_FLOAT_FIELD
+        ),
+        fn_field!(
+            103,
+            "GetDoubleField",
+            "JNI_GetDoubleField_t",
+            FN_GET_DOUBLE_FIELD
+        ),
+        fn_field!(
+            104,
+            "SetObjectField",
+            "JNI_SetObjectField_t",
+            FN_SET_OBJECT_FIELD
+        ),
+        fn_field!(
+            105,
+            "SetBooleanField",
+            "JNI_SetBooleanField_t",
+            FN_SET_BOOLEAN_FIELD
+        ),
         fn_field!(106, "SetByteField", "JNI_SetByteField_t", FN_SET_BYTE_FIELD),
         fn_field!(107, "SetCharField", "JNI_SetCharField_t", FN_SET_CHAR_FIELD),
-        fn_field!(108, "SetShortField", "JNI_SetShortField_t", FN_SET_SHORT_FIELD),
+        fn_field!(
+            108,
+            "SetShortField",
+            "JNI_SetShortField_t",
+            FN_SET_SHORT_FIELD
+        ),
         fn_field!(109, "SetIntField", "JNI_SetIntField_t", FN_SET_INT_FIELD),
         fn_field!(110, "SetLongField", "JNI_SetLongField_t", FN_SET_LONG_FIELD),
-        fn_field!(111, "SetFloatField", "JNI_SetFloatField_t", FN_SET_FLOAT_FIELD),
-        fn_field!(112, "SetDoubleField", "JNI_SetDoubleField_t", FN_SET_DOUBLE_FIELD),
+        fn_field!(
+            111,
+            "SetFloatField",
+            "JNI_SetFloatField_t",
+            FN_SET_FLOAT_FIELD
+        ),
+        fn_field!(
+            112,
+            "SetDoubleField",
+            "JNI_SetDoubleField_t",
+            FN_SET_DOUBLE_FIELD
+        ),
         // 113..=143: static methods
-        fn_field!(113, "GetStaticMethodID", "JNI_GetStaticMethodID_t", FN_GET_STATIC_METHOD_ID),
-        fn_field!(114, "CallStaticObjectMethod", "JNI_CallStaticObjectMethod_t", FN_CALL_STATIC_OBJECT_METHOD),
-        fn_field!(115, "CallStaticObjectMethodV", "JNI_CallStaticObjectMethodV_t", FN_CALL_STATIC_OBJECT_METHOD_V),
-        fn_field!(116, "CallStaticObjectMethodA", "JNI_CallStaticObjectMethodA_t", FN_CALL_STATIC_OBJECT_METHOD_A),
-        fn_field!(117, "CallStaticBooleanMethod", "JNI_CallStaticBooleanMethod_t", FN_CALL_STATIC_BOOLEAN_METHOD),
-        fn_field!(118, "CallStaticBooleanMethodV", "JNI_CallStaticBooleanMethodV_t", FN_CALL_STATIC_BOOLEAN_METHOD_V),
-        fn_field!(119, "CallStaticBooleanMethodA", "JNI_CallStaticBooleanMethodA_t", FN_CALL_STATIC_BOOLEAN_METHOD_A),
-        fn_field!(120, "CallStaticByteMethod", "JNI_CallStaticByteMethod_t", FN_CALL_STATIC_BYTE_METHOD),
-        fn_field!(121, "CallStaticByteMethodV", "JNI_CallStaticByteMethodV_t", FN_CALL_STATIC_BYTE_METHOD_V),
-        fn_field!(122, "CallStaticByteMethodA", "JNI_CallStaticByteMethodA_t", FN_CALL_STATIC_BYTE_METHOD_A),
-        fn_field!(123, "CallStaticCharMethod", "JNI_CallStaticCharMethod_t", FN_CALL_STATIC_CHAR_METHOD),
-        fn_field!(124, "CallStaticCharMethodV", "JNI_CallStaticCharMethodV_t", FN_CALL_STATIC_CHAR_METHOD_V),
-        fn_field!(125, "CallStaticCharMethodA", "JNI_CallStaticCharMethodA_t", FN_CALL_STATIC_CHAR_METHOD_A),
-        fn_field!(126, "CallStaticShortMethod", "JNI_CallStaticShortMethod_t", FN_CALL_STATIC_SHORT_METHOD),
-        fn_field!(127, "CallStaticShortMethodV", "JNI_CallStaticShortMethodV_t", FN_CALL_STATIC_SHORT_METHOD_V),
-        fn_field!(128, "CallStaticShortMethodA", "JNI_CallStaticShortMethodA_t", FN_CALL_STATIC_SHORT_METHOD_A),
-        fn_field!(129, "CallStaticIntMethod", "JNI_CallStaticIntMethod_t", FN_CALL_STATIC_INT_METHOD),
-        fn_field!(130, "CallStaticIntMethodV", "JNI_CallStaticIntMethodV_t", FN_CALL_STATIC_INT_METHOD_V),
-        fn_field!(131, "CallStaticIntMethodA", "JNI_CallStaticIntMethodA_t", FN_CALL_STATIC_INT_METHOD_A),
-        fn_field!(132, "CallStaticLongMethod", "JNI_CallStaticLongMethod_t", FN_CALL_STATIC_LONG_METHOD),
-        fn_field!(133, "CallStaticLongMethodV", "JNI_CallStaticLongMethodV_t", FN_CALL_STATIC_LONG_METHOD_V),
-        fn_field!(134, "CallStaticLongMethodA", "JNI_CallStaticLongMethodA_t", FN_CALL_STATIC_LONG_METHOD_A),
-        fn_field!(135, "CallStaticFloatMethod", "JNI_CallStaticFloatMethod_t", FN_CALL_STATIC_FLOAT_METHOD),
-        fn_field!(136, "CallStaticFloatMethodV", "JNI_CallStaticFloatMethodV_t", FN_CALL_STATIC_FLOAT_METHOD_V),
-        fn_field!(137, "CallStaticFloatMethodA", "JNI_CallStaticFloatMethodA_t", FN_CALL_STATIC_FLOAT_METHOD_A),
-        fn_field!(138, "CallStaticDoubleMethod", "JNI_CallStaticDoubleMethod_t", FN_CALL_STATIC_DOUBLE_METHOD),
-        fn_field!(139, "CallStaticDoubleMethodV", "JNI_CallStaticDoubleMethodV_t", FN_CALL_STATIC_DOUBLE_METHOD_V),
-        fn_field!(140, "CallStaticDoubleMethodA", "JNI_CallStaticDoubleMethodA_t", FN_CALL_STATIC_DOUBLE_METHOD_A),
-        fn_field!(141, "CallStaticVoidMethod", "JNI_CallStaticVoidMethod_t", FN_CALL_STATIC_VOID_METHOD),
-        fn_field!(142, "CallStaticVoidMethodV", "JNI_CallStaticVoidMethodV_t", FN_CALL_STATIC_VOID_METHOD_V),
-        fn_field!(143, "CallStaticVoidMethodA", "JNI_CallStaticVoidMethodA_t", FN_CALL_STATIC_VOID_METHOD_A),
+        fn_field!(
+            113,
+            "GetStaticMethodID",
+            "JNI_GetStaticMethodID_t",
+            FN_GET_STATIC_METHOD_ID
+        ),
+        fn_field!(
+            114,
+            "CallStaticObjectMethod",
+            "JNI_CallStaticObjectMethod_t",
+            FN_CALL_STATIC_OBJECT_METHOD
+        ),
+        fn_field!(
+            115,
+            "CallStaticObjectMethodV",
+            "JNI_CallStaticObjectMethodV_t",
+            FN_CALL_STATIC_OBJECT_METHOD_V
+        ),
+        fn_field!(
+            116,
+            "CallStaticObjectMethodA",
+            "JNI_CallStaticObjectMethodA_t",
+            FN_CALL_STATIC_OBJECT_METHOD_A
+        ),
+        fn_field!(
+            117,
+            "CallStaticBooleanMethod",
+            "JNI_CallStaticBooleanMethod_t",
+            FN_CALL_STATIC_BOOLEAN_METHOD
+        ),
+        fn_field!(
+            118,
+            "CallStaticBooleanMethodV",
+            "JNI_CallStaticBooleanMethodV_t",
+            FN_CALL_STATIC_BOOLEAN_METHOD_V
+        ),
+        fn_field!(
+            119,
+            "CallStaticBooleanMethodA",
+            "JNI_CallStaticBooleanMethodA_t",
+            FN_CALL_STATIC_BOOLEAN_METHOD_A
+        ),
+        fn_field!(
+            120,
+            "CallStaticByteMethod",
+            "JNI_CallStaticByteMethod_t",
+            FN_CALL_STATIC_BYTE_METHOD
+        ),
+        fn_field!(
+            121,
+            "CallStaticByteMethodV",
+            "JNI_CallStaticByteMethodV_t",
+            FN_CALL_STATIC_BYTE_METHOD_V
+        ),
+        fn_field!(
+            122,
+            "CallStaticByteMethodA",
+            "JNI_CallStaticByteMethodA_t",
+            FN_CALL_STATIC_BYTE_METHOD_A
+        ),
+        fn_field!(
+            123,
+            "CallStaticCharMethod",
+            "JNI_CallStaticCharMethod_t",
+            FN_CALL_STATIC_CHAR_METHOD
+        ),
+        fn_field!(
+            124,
+            "CallStaticCharMethodV",
+            "JNI_CallStaticCharMethodV_t",
+            FN_CALL_STATIC_CHAR_METHOD_V
+        ),
+        fn_field!(
+            125,
+            "CallStaticCharMethodA",
+            "JNI_CallStaticCharMethodA_t",
+            FN_CALL_STATIC_CHAR_METHOD_A
+        ),
+        fn_field!(
+            126,
+            "CallStaticShortMethod",
+            "JNI_CallStaticShortMethod_t",
+            FN_CALL_STATIC_SHORT_METHOD
+        ),
+        fn_field!(
+            127,
+            "CallStaticShortMethodV",
+            "JNI_CallStaticShortMethodV_t",
+            FN_CALL_STATIC_SHORT_METHOD_V
+        ),
+        fn_field!(
+            128,
+            "CallStaticShortMethodA",
+            "JNI_CallStaticShortMethodA_t",
+            FN_CALL_STATIC_SHORT_METHOD_A
+        ),
+        fn_field!(
+            129,
+            "CallStaticIntMethod",
+            "JNI_CallStaticIntMethod_t",
+            FN_CALL_STATIC_INT_METHOD
+        ),
+        fn_field!(
+            130,
+            "CallStaticIntMethodV",
+            "JNI_CallStaticIntMethodV_t",
+            FN_CALL_STATIC_INT_METHOD_V
+        ),
+        fn_field!(
+            131,
+            "CallStaticIntMethodA",
+            "JNI_CallStaticIntMethodA_t",
+            FN_CALL_STATIC_INT_METHOD_A
+        ),
+        fn_field!(
+            132,
+            "CallStaticLongMethod",
+            "JNI_CallStaticLongMethod_t",
+            FN_CALL_STATIC_LONG_METHOD
+        ),
+        fn_field!(
+            133,
+            "CallStaticLongMethodV",
+            "JNI_CallStaticLongMethodV_t",
+            FN_CALL_STATIC_LONG_METHOD_V
+        ),
+        fn_field!(
+            134,
+            "CallStaticLongMethodA",
+            "JNI_CallStaticLongMethodA_t",
+            FN_CALL_STATIC_LONG_METHOD_A
+        ),
+        fn_field!(
+            135,
+            "CallStaticFloatMethod",
+            "JNI_CallStaticFloatMethod_t",
+            FN_CALL_STATIC_FLOAT_METHOD
+        ),
+        fn_field!(
+            136,
+            "CallStaticFloatMethodV",
+            "JNI_CallStaticFloatMethodV_t",
+            FN_CALL_STATIC_FLOAT_METHOD_V
+        ),
+        fn_field!(
+            137,
+            "CallStaticFloatMethodA",
+            "JNI_CallStaticFloatMethodA_t",
+            FN_CALL_STATIC_FLOAT_METHOD_A
+        ),
+        fn_field!(
+            138,
+            "CallStaticDoubleMethod",
+            "JNI_CallStaticDoubleMethod_t",
+            FN_CALL_STATIC_DOUBLE_METHOD
+        ),
+        fn_field!(
+            139,
+            "CallStaticDoubleMethodV",
+            "JNI_CallStaticDoubleMethodV_t",
+            FN_CALL_STATIC_DOUBLE_METHOD_V
+        ),
+        fn_field!(
+            140,
+            "CallStaticDoubleMethodA",
+            "JNI_CallStaticDoubleMethodA_t",
+            FN_CALL_STATIC_DOUBLE_METHOD_A
+        ),
+        fn_field!(
+            141,
+            "CallStaticVoidMethod",
+            "JNI_CallStaticVoidMethod_t",
+            FN_CALL_STATIC_VOID_METHOD
+        ),
+        fn_field!(
+            142,
+            "CallStaticVoidMethodV",
+            "JNI_CallStaticVoidMethodV_t",
+            FN_CALL_STATIC_VOID_METHOD_V
+        ),
+        fn_field!(
+            143,
+            "CallStaticVoidMethodA",
+            "JNI_CallStaticVoidMethodA_t",
+            FN_CALL_STATIC_VOID_METHOD_A
+        ),
         // 144..=162: static fields
-        fn_field!(144, "GetStaticFieldID", "JNI_GetStaticFieldID_t", FN_GET_STATIC_FIELD_ID),
-        fn_field!(145, "GetStaticObjectField", "JNI_GetStaticObjectField_t", FN_GET_STATIC_OBJECT_FIELD),
-        fn_field!(146, "GetStaticBooleanField", "JNI_GetStaticBooleanField_t", FN_GET_STATIC_BOOLEAN_FIELD),
-        fn_field!(147, "GetStaticByteField", "JNI_GetStaticByteField_t", FN_GET_STATIC_BYTE_FIELD),
-        fn_field!(148, "GetStaticCharField", "JNI_GetStaticCharField_t", FN_GET_STATIC_CHAR_FIELD),
-        fn_field!(149, "GetStaticShortField", "JNI_GetStaticShortField_t", FN_GET_STATIC_SHORT_FIELD),
-        fn_field!(150, "GetStaticIntField", "JNI_GetStaticIntField_t", FN_GET_STATIC_INT_FIELD),
-        fn_field!(151, "GetStaticLongField", "JNI_GetStaticLongField_t", FN_GET_STATIC_LONG_FIELD),
-        fn_field!(152, "GetStaticFloatField", "JNI_GetStaticFloatField_t", FN_GET_STATIC_FLOAT_FIELD),
-        fn_field!(153, "GetStaticDoubleField", "JNI_GetStaticDoubleField_t", FN_GET_STATIC_DOUBLE_FIELD),
-        fn_field!(154, "SetStaticObjectField", "JNI_SetStaticObjectField_t", FN_SET_STATIC_OBJECT_FIELD),
-        fn_field!(155, "SetStaticBooleanField", "JNI_SetStaticBooleanField_t", FN_SET_STATIC_BOOLEAN_FIELD),
-        fn_field!(156, "SetStaticByteField", "JNI_SetStaticByteField_t", FN_SET_STATIC_BYTE_FIELD),
-        fn_field!(157, "SetStaticCharField", "JNI_SetStaticCharField_t", FN_SET_STATIC_CHAR_FIELD),
-        fn_field!(158, "SetStaticShortField", "JNI_SetStaticShortField_t", FN_SET_STATIC_SHORT_FIELD),
-        fn_field!(159, "SetStaticIntField", "JNI_SetStaticIntField_t", FN_SET_STATIC_INT_FIELD),
-        fn_field!(160, "SetStaticLongField", "JNI_SetStaticLongField_t", FN_SET_STATIC_LONG_FIELD),
-        fn_field!(161, "SetStaticFloatField", "JNI_SetStaticFloatField_t", FN_SET_STATIC_FLOAT_FIELD),
-        fn_field!(162, "SetStaticDoubleField", "JNI_SetStaticDoubleField_t", FN_SET_STATIC_DOUBLE_FIELD),
+        fn_field!(
+            144,
+            "GetStaticFieldID",
+            "JNI_GetStaticFieldID_t",
+            FN_GET_STATIC_FIELD_ID
+        ),
+        fn_field!(
+            145,
+            "GetStaticObjectField",
+            "JNI_GetStaticObjectField_t",
+            FN_GET_STATIC_OBJECT_FIELD
+        ),
+        fn_field!(
+            146,
+            "GetStaticBooleanField",
+            "JNI_GetStaticBooleanField_t",
+            FN_GET_STATIC_BOOLEAN_FIELD
+        ),
+        fn_field!(
+            147,
+            "GetStaticByteField",
+            "JNI_GetStaticByteField_t",
+            FN_GET_STATIC_BYTE_FIELD
+        ),
+        fn_field!(
+            148,
+            "GetStaticCharField",
+            "JNI_GetStaticCharField_t",
+            FN_GET_STATIC_CHAR_FIELD
+        ),
+        fn_field!(
+            149,
+            "GetStaticShortField",
+            "JNI_GetStaticShortField_t",
+            FN_GET_STATIC_SHORT_FIELD
+        ),
+        fn_field!(
+            150,
+            "GetStaticIntField",
+            "JNI_GetStaticIntField_t",
+            FN_GET_STATIC_INT_FIELD
+        ),
+        fn_field!(
+            151,
+            "GetStaticLongField",
+            "JNI_GetStaticLongField_t",
+            FN_GET_STATIC_LONG_FIELD
+        ),
+        fn_field!(
+            152,
+            "GetStaticFloatField",
+            "JNI_GetStaticFloatField_t",
+            FN_GET_STATIC_FLOAT_FIELD
+        ),
+        fn_field!(
+            153,
+            "GetStaticDoubleField",
+            "JNI_GetStaticDoubleField_t",
+            FN_GET_STATIC_DOUBLE_FIELD
+        ),
+        fn_field!(
+            154,
+            "SetStaticObjectField",
+            "JNI_SetStaticObjectField_t",
+            FN_SET_STATIC_OBJECT_FIELD
+        ),
+        fn_field!(
+            155,
+            "SetStaticBooleanField",
+            "JNI_SetStaticBooleanField_t",
+            FN_SET_STATIC_BOOLEAN_FIELD
+        ),
+        fn_field!(
+            156,
+            "SetStaticByteField",
+            "JNI_SetStaticByteField_t",
+            FN_SET_STATIC_BYTE_FIELD
+        ),
+        fn_field!(
+            157,
+            "SetStaticCharField",
+            "JNI_SetStaticCharField_t",
+            FN_SET_STATIC_CHAR_FIELD
+        ),
+        fn_field!(
+            158,
+            "SetStaticShortField",
+            "JNI_SetStaticShortField_t",
+            FN_SET_STATIC_SHORT_FIELD
+        ),
+        fn_field!(
+            159,
+            "SetStaticIntField",
+            "JNI_SetStaticIntField_t",
+            FN_SET_STATIC_INT_FIELD
+        ),
+        fn_field!(
+            160,
+            "SetStaticLongField",
+            "JNI_SetStaticLongField_t",
+            FN_SET_STATIC_LONG_FIELD
+        ),
+        fn_field!(
+            161,
+            "SetStaticFloatField",
+            "JNI_SetStaticFloatField_t",
+            FN_SET_STATIC_FLOAT_FIELD
+        ),
+        fn_field!(
+            162,
+            "SetStaticDoubleField",
+            "JNI_SetStaticDoubleField_t",
+            FN_SET_STATIC_DOUBLE_FIELD
+        ),
         // 163..=174: strings and object arrays
         fn_field!(163, "NewString", "JNI_NewString_t", FN_NEW_STRING),
-        fn_field!(164, "GetStringLength", "JNI_GetStringLength_t", FN_GET_STRING_LENGTH),
-        fn_field!(165, "GetStringChars", "JNI_GetStringChars_t", FN_GET_STRING_CHARS),
-        fn_field!(166, "ReleaseStringChars", "JNI_ReleaseStringChars_t", FN_RELEASE_STRING_CHARS),
+        fn_field!(
+            164,
+            "GetStringLength",
+            "JNI_GetStringLength_t",
+            FN_GET_STRING_LENGTH
+        ),
+        fn_field!(
+            165,
+            "GetStringChars",
+            "JNI_GetStringChars_t",
+            FN_GET_STRING_CHARS
+        ),
+        fn_field!(
+            166,
+            "ReleaseStringChars",
+            "JNI_ReleaseStringChars_t",
+            FN_RELEASE_STRING_CHARS
+        ),
         fn_field!(167, "NewStringUTF", "JNI_NewStringUTF_t", FN_NEW_STRING_UTF),
-        fn_field!(168, "GetStringUTFLength", "JNI_GetStringUTFLength_t", FN_GET_STRING_UTF_LENGTH),
-        fn_field!(169, "GetStringUTFChars", "JNI_GetStringUTFChars_t", FN_GET_STRING_UTF_CHARS),
-        fn_field!(170, "ReleaseStringUTFChars", "JNI_ReleaseStringUTFChars_t", FN_RELEASE_STRING_UTF_CHARS),
-        fn_field!(171, "GetArrayLength", "JNI_GetArrayLength_t", FN_GET_ARRAY_LENGTH),
-        fn_field!(172, "NewObjectArray", "JNI_NewObjectArray_t", FN_NEW_OBJECT_ARRAY),
-        fn_field!(173, "GetObjectArrayElement", "JNI_GetObjectArrayElement_t", FN_GET_OBJECT_ARRAY_ELEMENT),
-        fn_field!(174, "SetObjectArrayElement", "JNI_SetObjectArrayElement_t", FN_SET_OBJECT_ARRAY_ELEMENT),
+        fn_field!(
+            168,
+            "GetStringUTFLength",
+            "JNI_GetStringUTFLength_t",
+            FN_GET_STRING_UTF_LENGTH
+        ),
+        fn_field!(
+            169,
+            "GetStringUTFChars",
+            "JNI_GetStringUTFChars_t",
+            FN_GET_STRING_UTF_CHARS
+        ),
+        fn_field!(
+            170,
+            "ReleaseStringUTFChars",
+            "JNI_ReleaseStringUTFChars_t",
+            FN_RELEASE_STRING_UTF_CHARS
+        ),
+        fn_field!(
+            171,
+            "GetArrayLength",
+            "JNI_GetArrayLength_t",
+            FN_GET_ARRAY_LENGTH
+        ),
+        fn_field!(
+            172,
+            "NewObjectArray",
+            "JNI_NewObjectArray_t",
+            FN_NEW_OBJECT_ARRAY
+        ),
+        fn_field!(
+            173,
+            "GetObjectArrayElement",
+            "JNI_GetObjectArrayElement_t",
+            FN_GET_OBJECT_ARRAY_ELEMENT
+        ),
+        fn_field!(
+            174,
+            "SetObjectArrayElement",
+            "JNI_SetObjectArrayElement_t",
+            FN_SET_OBJECT_ARRAY_ELEMENT
+        ),
         // 175..=182: New<Prim>Array
-        fn_field!(175, "NewBooleanArray", "JNI_NewBooleanArray_t", FN_NEW_BOOLEAN_ARRAY),
+        fn_field!(
+            175,
+            "NewBooleanArray",
+            "JNI_NewBooleanArray_t",
+            FN_NEW_BOOLEAN_ARRAY
+        ),
         fn_field!(176, "NewByteArray", "JNI_NewByteArray_t", FN_NEW_BYTE_ARRAY),
         fn_field!(177, "NewCharArray", "JNI_NewCharArray_t", FN_NEW_CHAR_ARRAY),
-        fn_field!(178, "NewShortArray", "JNI_NewShortArray_t", FN_NEW_SHORT_ARRAY),
+        fn_field!(
+            178,
+            "NewShortArray",
+            "JNI_NewShortArray_t",
+            FN_NEW_SHORT_ARRAY
+        ),
         fn_field!(179, "NewIntArray", "JNI_NewIntArray_t", FN_NEW_INT_ARRAY),
         fn_field!(180, "NewLongArray", "JNI_NewLongArray_t", FN_NEW_LONG_ARRAY),
-        fn_field!(181, "NewFloatArray", "JNI_NewFloatArray_t", FN_NEW_FLOAT_ARRAY),
-        fn_field!(182, "NewDoubleArray", "JNI_NewDoubleArray_t", FN_NEW_DOUBLE_ARRAY),
+        fn_field!(
+            181,
+            "NewFloatArray",
+            "JNI_NewFloatArray_t",
+            FN_NEW_FLOAT_ARRAY
+        ),
+        fn_field!(
+            182,
+            "NewDoubleArray",
+            "JNI_NewDoubleArray_t",
+            FN_NEW_DOUBLE_ARRAY
+        ),
         // 183..=190: Get<Prim>ArrayElements
-        fn_field!(183, "GetBooleanArrayElements", "JNI_GetBooleanArrayElements_t", FN_GET_BOOLEAN_ARRAY_ELEMENTS),
-        fn_field!(184, "GetByteArrayElements", "JNI_GetByteArrayElements_t", FN_GET_BYTE_ARRAY_ELEMENTS),
-        fn_field!(185, "GetCharArrayElements", "JNI_GetCharArrayElements_t", FN_GET_CHAR_ARRAY_ELEMENTS),
-        fn_field!(186, "GetShortArrayElements", "JNI_GetShortArrayElements_t", FN_GET_SHORT_ARRAY_ELEMENTS),
-        fn_field!(187, "GetIntArrayElements", "JNI_GetIntArrayElements_t", FN_GET_INT_ARRAY_ELEMENTS),
-        fn_field!(188, "GetLongArrayElements", "JNI_GetLongArrayElements_t", FN_GET_LONG_ARRAY_ELEMENTS),
-        fn_field!(189, "GetFloatArrayElements", "JNI_GetFloatArrayElements_t", FN_GET_FLOAT_ARRAY_ELEMENTS),
-        fn_field!(190, "GetDoubleArrayElements", "JNI_GetDoubleArrayElements_t", FN_GET_DOUBLE_ARRAY_ELEMENTS),
+        fn_field!(
+            183,
+            "GetBooleanArrayElements",
+            "JNI_GetBooleanArrayElements_t",
+            FN_GET_BOOLEAN_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            184,
+            "GetByteArrayElements",
+            "JNI_GetByteArrayElements_t",
+            FN_GET_BYTE_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            185,
+            "GetCharArrayElements",
+            "JNI_GetCharArrayElements_t",
+            FN_GET_CHAR_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            186,
+            "GetShortArrayElements",
+            "JNI_GetShortArrayElements_t",
+            FN_GET_SHORT_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            187,
+            "GetIntArrayElements",
+            "JNI_GetIntArrayElements_t",
+            FN_GET_INT_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            188,
+            "GetLongArrayElements",
+            "JNI_GetLongArrayElements_t",
+            FN_GET_LONG_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            189,
+            "GetFloatArrayElements",
+            "JNI_GetFloatArrayElements_t",
+            FN_GET_FLOAT_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            190,
+            "GetDoubleArrayElements",
+            "JNI_GetDoubleArrayElements_t",
+            FN_GET_DOUBLE_ARRAY_ELEMENTS
+        ),
         // 191..=198: Release<Prim>ArrayElements
-        fn_field!(191, "ReleaseBooleanArrayElements", "JNI_ReleaseBooleanArrayElements_t", FN_RELEASE_BOOLEAN_ARRAY_ELEMENTS),
-        fn_field!(192, "ReleaseByteArrayElements", "JNI_ReleaseByteArrayElements_t", FN_RELEASE_BYTE_ARRAY_ELEMENTS),
-        fn_field!(193, "ReleaseCharArrayElements", "JNI_ReleaseCharArrayElements_t", FN_RELEASE_CHAR_ARRAY_ELEMENTS),
-        fn_field!(194, "ReleaseShortArrayElements", "JNI_ReleaseShortArrayElements_t", FN_RELEASE_SHORT_ARRAY_ELEMENTS),
-        fn_field!(195, "ReleaseIntArrayElements", "JNI_ReleaseIntArrayElements_t", FN_RELEASE_INT_ARRAY_ELEMENTS),
-        fn_field!(196, "ReleaseLongArrayElements", "JNI_ReleaseLongArrayElements_t", FN_RELEASE_LONG_ARRAY_ELEMENTS),
-        fn_field!(197, "ReleaseFloatArrayElements", "JNI_ReleaseFloatArrayElements_t", FN_RELEASE_FLOAT_ARRAY_ELEMENTS),
-        fn_field!(198, "ReleaseDoubleArrayElements", "JNI_ReleaseDoubleArrayElements_t", FN_RELEASE_DOUBLE_ARRAY_ELEMENTS),
+        fn_field!(
+            191,
+            "ReleaseBooleanArrayElements",
+            "JNI_ReleaseBooleanArrayElements_t",
+            FN_RELEASE_BOOLEAN_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            192,
+            "ReleaseByteArrayElements",
+            "JNI_ReleaseByteArrayElements_t",
+            FN_RELEASE_BYTE_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            193,
+            "ReleaseCharArrayElements",
+            "JNI_ReleaseCharArrayElements_t",
+            FN_RELEASE_CHAR_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            194,
+            "ReleaseShortArrayElements",
+            "JNI_ReleaseShortArrayElements_t",
+            FN_RELEASE_SHORT_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            195,
+            "ReleaseIntArrayElements",
+            "JNI_ReleaseIntArrayElements_t",
+            FN_RELEASE_INT_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            196,
+            "ReleaseLongArrayElements",
+            "JNI_ReleaseLongArrayElements_t",
+            FN_RELEASE_LONG_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            197,
+            "ReleaseFloatArrayElements",
+            "JNI_ReleaseFloatArrayElements_t",
+            FN_RELEASE_FLOAT_ARRAY_ELEMENTS
+        ),
+        fn_field!(
+            198,
+            "ReleaseDoubleArrayElements",
+            "JNI_ReleaseDoubleArrayElements_t",
+            FN_RELEASE_DOUBLE_ARRAY_ELEMENTS
+        ),
         // 199..=206: Get<Prim>ArrayRegion
-        fn_field!(199, "GetBooleanArrayRegion", "JNI_GetBooleanArrayRegion_t", FN_GET_BOOLEAN_ARRAY_REGION),
-        fn_field!(200, "GetByteArrayRegion", "JNI_GetByteArrayRegion_t", FN_GET_BYTE_ARRAY_REGION),
-        fn_field!(201, "GetCharArrayRegion", "JNI_GetCharArrayRegion_t", FN_GET_CHAR_ARRAY_REGION),
-        fn_field!(202, "GetShortArrayRegion", "JNI_GetShortArrayRegion_t", FN_GET_SHORT_ARRAY_REGION),
-        fn_field!(203, "GetIntArrayRegion", "JNI_GetIntArrayRegion_t", FN_GET_INT_ARRAY_REGION),
-        fn_field!(204, "GetLongArrayRegion", "JNI_GetLongArrayRegion_t", FN_GET_LONG_ARRAY_REGION),
-        fn_field!(205, "GetFloatArrayRegion", "JNI_GetFloatArrayRegion_t", FN_GET_FLOAT_ARRAY_REGION),
-        fn_field!(206, "GetDoubleArrayRegion", "JNI_GetDoubleArrayRegion_t", FN_GET_DOUBLE_ARRAY_REGION),
+        fn_field!(
+            199,
+            "GetBooleanArrayRegion",
+            "JNI_GetBooleanArrayRegion_t",
+            FN_GET_BOOLEAN_ARRAY_REGION
+        ),
+        fn_field!(
+            200,
+            "GetByteArrayRegion",
+            "JNI_GetByteArrayRegion_t",
+            FN_GET_BYTE_ARRAY_REGION
+        ),
+        fn_field!(
+            201,
+            "GetCharArrayRegion",
+            "JNI_GetCharArrayRegion_t",
+            FN_GET_CHAR_ARRAY_REGION
+        ),
+        fn_field!(
+            202,
+            "GetShortArrayRegion",
+            "JNI_GetShortArrayRegion_t",
+            FN_GET_SHORT_ARRAY_REGION
+        ),
+        fn_field!(
+            203,
+            "GetIntArrayRegion",
+            "JNI_GetIntArrayRegion_t",
+            FN_GET_INT_ARRAY_REGION
+        ),
+        fn_field!(
+            204,
+            "GetLongArrayRegion",
+            "JNI_GetLongArrayRegion_t",
+            FN_GET_LONG_ARRAY_REGION
+        ),
+        fn_field!(
+            205,
+            "GetFloatArrayRegion",
+            "JNI_GetFloatArrayRegion_t",
+            FN_GET_FLOAT_ARRAY_REGION
+        ),
+        fn_field!(
+            206,
+            "GetDoubleArrayRegion",
+            "JNI_GetDoubleArrayRegion_t",
+            FN_GET_DOUBLE_ARRAY_REGION
+        ),
         // 207..=214: Set<Prim>ArrayRegion
-        fn_field!(207, "SetBooleanArrayRegion", "JNI_SetBooleanArrayRegion_t", FN_SET_BOOLEAN_ARRAY_REGION),
-        fn_field!(208, "SetByteArrayRegion", "JNI_SetByteArrayRegion_t", FN_SET_BYTE_ARRAY_REGION),
-        fn_field!(209, "SetCharArrayRegion", "JNI_SetCharArrayRegion_t", FN_SET_CHAR_ARRAY_REGION),
-        fn_field!(210, "SetShortArrayRegion", "JNI_SetShortArrayRegion_t", FN_SET_SHORT_ARRAY_REGION),
-        fn_field!(211, "SetIntArrayRegion", "JNI_SetIntArrayRegion_t", FN_SET_INT_ARRAY_REGION),
-        fn_field!(212, "SetLongArrayRegion", "JNI_SetLongArrayRegion_t", FN_SET_LONG_ARRAY_REGION),
-        fn_field!(213, "SetFloatArrayRegion", "JNI_SetFloatArrayRegion_t", FN_SET_FLOAT_ARRAY_REGION),
-        fn_field!(214, "SetDoubleArrayRegion", "JNI_SetDoubleArrayRegion_t", FN_SET_DOUBLE_ARRAY_REGION),
+        fn_field!(
+            207,
+            "SetBooleanArrayRegion",
+            "JNI_SetBooleanArrayRegion_t",
+            FN_SET_BOOLEAN_ARRAY_REGION
+        ),
+        fn_field!(
+            208,
+            "SetByteArrayRegion",
+            "JNI_SetByteArrayRegion_t",
+            FN_SET_BYTE_ARRAY_REGION
+        ),
+        fn_field!(
+            209,
+            "SetCharArrayRegion",
+            "JNI_SetCharArrayRegion_t",
+            FN_SET_CHAR_ARRAY_REGION
+        ),
+        fn_field!(
+            210,
+            "SetShortArrayRegion",
+            "JNI_SetShortArrayRegion_t",
+            FN_SET_SHORT_ARRAY_REGION
+        ),
+        fn_field!(
+            211,
+            "SetIntArrayRegion",
+            "JNI_SetIntArrayRegion_t",
+            FN_SET_INT_ARRAY_REGION
+        ),
+        fn_field!(
+            212,
+            "SetLongArrayRegion",
+            "JNI_SetLongArrayRegion_t",
+            FN_SET_LONG_ARRAY_REGION
+        ),
+        fn_field!(
+            213,
+            "SetFloatArrayRegion",
+            "JNI_SetFloatArrayRegion_t",
+            FN_SET_FLOAT_ARRAY_REGION
+        ),
+        fn_field!(
+            214,
+            "SetDoubleArrayRegion",
+            "JNI_SetDoubleArrayRegion_t",
+            FN_SET_DOUBLE_ARRAY_REGION
+        ),
         // 215..=232: natives, monitors, VM, critical, weak refs, buffers, ref type
-        fn_field!(215, "RegisterNatives", "JNI_RegisterNatives_t", FN_REGISTER_NATIVES),
-        fn_field!(216, "UnregisterNatives", "JNI_UnregisterNatives_t", FN_UNREGISTER_NATIVES),
+        fn_field!(
+            215,
+            "RegisterNatives",
+            "JNI_RegisterNatives_t",
+            FN_REGISTER_NATIVES
+        ),
+        fn_field!(
+            216,
+            "UnregisterNatives",
+            "JNI_UnregisterNatives_t",
+            FN_UNREGISTER_NATIVES
+        ),
         fn_field!(217, "MonitorEnter", "JNI_MonitorEnter_t", FN_MONITOR_ENTER),
         fn_field!(218, "MonitorExit", "JNI_MonitorExit_t", FN_MONITOR_EXIT),
         fn_field!(219, "GetJavaVM", "JNI_GetJavaVM_t", FN_GET_JAVA_VM),
-        fn_field!(220, "GetStringRegion", "JNI_GetStringRegion_t", FN_GET_STRING_REGION),
-        fn_field!(221, "GetStringUTFRegion", "JNI_GetStringUTFRegion_t", FN_GET_STRING_UTF_REGION),
-        fn_field!(222, "GetPrimitiveArrayCritical", "JNI_GetPrimitiveArrayCritical_t", FN_GET_PRIMITIVE_ARRAY_CRITICAL),
-        fn_field!(223, "ReleasePrimitiveArrayCritical", "JNI_ReleasePrimitiveArrayCritical_t", FN_RELEASE_PRIMITIVE_ARRAY_CRITICAL),
-        fn_field!(224, "GetStringCritical", "JNI_GetStringCritical_t", FN_GET_STRING_CRITICAL),
-        fn_field!(225, "ReleaseStringCritical", "JNI_ReleaseStringCritical_t", FN_RELEASE_STRING_CRITICAL),
-        fn_field!(226, "NewWeakGlobalRef", "JNI_NewWeakGlobalRef_t", FN_NEW_WEAK_GLOBAL_REF),
-        fn_field!(227, "DeleteWeakGlobalRef", "JNI_DeleteWeakGlobalRef_t", FN_DELETE_WEAK_GLOBAL_REF),
-        fn_field!(228, "ExceptionCheck", "JNI_ExceptionCheck_t", FN_EXCEPTION_CHECK),
-        fn_field!(229, "NewDirectByteBuffer", "JNI_NewDirectByteBuffer_t", FN_NEW_DIRECT_BYTE_BUFFER),
-        fn_field!(230, "GetDirectBufferAddress", "JNI_GetDirectBufferAddress_t", FN_GET_DIRECT_BUFFER_ADDRESS),
-        fn_field!(231, "GetDirectBufferCapacity", "JNI_GetDirectBufferCapacity_t", FN_GET_DIRECT_BUFFER_CAPACITY),
-        fn_field!(232, "GetObjectRefType", "JNI_GetObjectRefType_t", FN_GET_OBJECT_REF_TYPE),
+        fn_field!(
+            220,
+            "GetStringRegion",
+            "JNI_GetStringRegion_t",
+            FN_GET_STRING_REGION
+        ),
+        fn_field!(
+            221,
+            "GetStringUTFRegion",
+            "JNI_GetStringUTFRegion_t",
+            FN_GET_STRING_UTF_REGION
+        ),
+        fn_field!(
+            222,
+            "GetPrimitiveArrayCritical",
+            "JNI_GetPrimitiveArrayCritical_t",
+            FN_GET_PRIMITIVE_ARRAY_CRITICAL
+        ),
+        fn_field!(
+            223,
+            "ReleasePrimitiveArrayCritical",
+            "JNI_ReleasePrimitiveArrayCritical_t",
+            FN_RELEASE_PRIMITIVE_ARRAY_CRITICAL
+        ),
+        fn_field!(
+            224,
+            "GetStringCritical",
+            "JNI_GetStringCritical_t",
+            FN_GET_STRING_CRITICAL
+        ),
+        fn_field!(
+            225,
+            "ReleaseStringCritical",
+            "JNI_ReleaseStringCritical_t",
+            FN_RELEASE_STRING_CRITICAL
+        ),
+        fn_field!(
+            226,
+            "NewWeakGlobalRef",
+            "JNI_NewWeakGlobalRef_t",
+            FN_NEW_WEAK_GLOBAL_REF
+        ),
+        fn_field!(
+            227,
+            "DeleteWeakGlobalRef",
+            "JNI_DeleteWeakGlobalRef_t",
+            FN_DELETE_WEAK_GLOBAL_REF
+        ),
+        fn_field!(
+            228,
+            "ExceptionCheck",
+            "JNI_ExceptionCheck_t",
+            FN_EXCEPTION_CHECK
+        ),
+        fn_field!(
+            229,
+            "NewDirectByteBuffer",
+            "JNI_NewDirectByteBuffer_t",
+            FN_NEW_DIRECT_BYTE_BUFFER
+        ),
+        fn_field!(
+            230,
+            "GetDirectBufferAddress",
+            "JNI_GetDirectBufferAddress_t",
+            FN_GET_DIRECT_BUFFER_ADDRESS
+        ),
+        fn_field!(
+            231,
+            "GetDirectBufferCapacity",
+            "JNI_GetDirectBufferCapacity_t",
+            FN_GET_DIRECT_BUFFER_CAPACITY
+        ),
+        fn_field!(
+            232,
+            "GetObjectRefType",
+            "JNI_GetObjectRefType_t",
+            FN_GET_OBJECT_REF_TYPE
+        ),
     ],
 };
 
@@ -954,18 +2520,31 @@ static FN_DESTROY_JAVA_VM: FnSig = sig("DestroyJavaVM", Some(JINT), &[("vm", p_j
 static FN_ATTACH_CURRENT_THREAD: FnSig = sig(
     "AttachCurrentThread",
     Some(JINT),
-    &[("vm", p_java_vm!()), ("p_env", p_jni_env_out!()), ("thr_args", VOID_P)],
+    &[
+        ("vm", p_java_vm!()),
+        ("p_env", p_jni_env_out!()),
+        ("thr_args", VOID_P),
+    ],
 );
-static FN_DETACH_CURRENT_THREAD: FnSig = sig("DetachCurrentThread", Some(JINT), &[("vm", p_java_vm!())]);
+static FN_DETACH_CURRENT_THREAD: FnSig =
+    sig("DetachCurrentThread", Some(JINT), &[("vm", p_java_vm!())]);
 static FN_GET_ENV: FnSig = sig(
     "GetEnv",
     Some(JINT),
-    &[("vm", p_java_vm!()), ("penv", p_jni_env_out!()), ("version", JINT)],
+    &[
+        ("vm", p_java_vm!()),
+        ("penv", p_jni_env_out!()),
+        ("version", JINT),
+    ],
 );
 static FN_ATTACH_CURRENT_THREAD_AS_DAEMON: FnSig = sig(
     "AttachCurrentThreadAsDaemon",
     Some(JINT),
-    &[("vm", p_java_vm!()), ("p_env", p_jni_env_out!()), ("thr_args", VOID_P)],
+    &[
+        ("vm", p_java_vm!()),
+        ("p_env", p_jni_env_out!()),
+        ("thr_args", VOID_P),
+    ],
 );
 
 pub static JNI_INVOKE_INTERFACE: Layout = Layout {
@@ -975,9 +2554,24 @@ pub static JNI_INVOKE_INTERFACE: Layout = Layout {
         field(0x00, "reserved0", VOID_P),
         field(0x08, "reserved1", VOID_P),
         field(0x10, "reserved2", VOID_P),
-        fn_field!(3, "DestroyJavaVM", "JNI_DestroyJavaVM_t", FN_DESTROY_JAVA_VM),
-        fn_field!(4, "AttachCurrentThread", "JNI_AttachCurrentThread_t", FN_ATTACH_CURRENT_THREAD),
-        fn_field!(5, "DetachCurrentThread", "JNI_DetachCurrentThread_t", FN_DETACH_CURRENT_THREAD),
+        fn_field!(
+            3,
+            "DestroyJavaVM",
+            "JNI_DestroyJavaVM_t",
+            FN_DESTROY_JAVA_VM
+        ),
+        fn_field!(
+            4,
+            "AttachCurrentThread",
+            "JNI_AttachCurrentThread_t",
+            FN_ATTACH_CURRENT_THREAD
+        ),
+        fn_field!(
+            5,
+            "DetachCurrentThread",
+            "JNI_DetachCurrentThread_t",
+            FN_DETACH_CURRENT_THREAD
+        ),
         fn_field!(6, "GetEnv", "JNI_GetEnv_t", FN_GET_ENV),
         fn_field!(
             7,
@@ -1008,7 +2602,11 @@ pub fn invoke_method_at(offset: u64) -> Option<&'static FnSig> {
     method_at_stride(&JNI_INVOKE_INTERFACE, offset, 8)
 }
 
-fn method_at_stride(layout: &'static Layout, offset: u64, ptr_bytes: u64) -> Option<&'static FnSig> {
+fn method_at_stride(
+    layout: &'static Layout,
+    offset: u64,
+    ptr_bytes: u64,
+) -> Option<&'static FnSig> {
     if !matches!(ptr_bytes, 4 | 8) || offset % ptr_bytes != 0 {
         return None;
     }
@@ -1051,7 +2649,9 @@ impl JniHandleKind {
 
 pub fn out_param_handle_kind(signature: &'static FnSig) -> Option<JniHandleKind> {
     match signature.name {
-        "GetEnv" | "AttachCurrentThread" | "AttachCurrentThreadAsDaemon" => Some(JniHandleKind::Env),
+        "GetEnv" | "AttachCurrentThread" | "AttachCurrentThreadAsDaemon" => {
+            Some(JniHandleKind::Env)
+        }
         "GetJavaVM" => Some(JniHandleKind::Vm),
         _ => None,
     }
@@ -1605,10 +3205,14 @@ impl<'a> ItaniumParser<'a> {
                     first_comp,
                     second_comp.and_then(|s| std::str::from_utf8(s).ok()),
                 ) {
-                    (Some(b"_JNIEnv"), Some(name)) => jni_table_method_sig(&JNI_NATIVE_INTERFACE, name)
-                        .map(|sig| (JniHandleKind::Env, sig)),
-                    (Some(b"_JavaVM"), Some(name)) => jni_table_method_sig(&JNI_INVOKE_INTERFACE, name)
-                        .map(|sig| (JniHandleKind::Vm, sig)),
+                    (Some(b"_JNIEnv"), Some(name)) => {
+                        jni_table_method_sig(&JNI_NATIVE_INTERFACE, name)
+                            .map(|sig| (JniHandleKind::Env, sig))
+                    }
+                    (Some(b"_JavaVM"), Some(name)) => {
+                        jni_table_method_sig(&JNI_INVOKE_INTERFACE, name)
+                            .map(|sig| (JniHandleKind::Vm, sig))
+                    }
                     _ => None,
                 }
             } else {
@@ -1849,7 +3453,9 @@ fn parse_itanium_jni(symbol: &str) -> Option<JniFunctionSig> {
                 saw_handle = true;
                 params.push(JniParamSlot::Typed(Some("vm".to_owned()), p_java_vm!()));
             }
-            ItaniumSlotKind::Int | ItaniumSlotKind::StructJniEnv | ItaniumSlotKind::StructJavaVm => {
+            ItaniumSlotKind::Int
+            | ItaniumSlotKind::StructJniEnv
+            | ItaniumSlotKind::StructJavaVm => {
                 params.push(JniParamSlot::SkipInt);
             }
             ItaniumSlotKind::Float => params.push(JniParamSlot::SkipFloat),

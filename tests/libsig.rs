@@ -12,10 +12,10 @@ use std::{
     process::{Command, Stdio},
 };
 
-use serde_json::{Value, json};
 use cuts::libsig::format::{
     Arch, Mask, SetHeader, SigSet, Signature, apply_masks, masked_hash, write,
 };
+use serde_json::{Value, json};
 
 #[path = "common/native_fixtures.rs"]
 mod fixtures;

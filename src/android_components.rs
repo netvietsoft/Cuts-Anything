@@ -159,7 +159,10 @@ fn parse_view_hierarchy(xml: &str) -> (Option<ViewContainerNode>, Vec<String>) {
                 .replace("&gt;", ">")
                 .replace("&amp;", "&");
             if k == "android:id" || k == "id" {
-                let norm = v.trim_start_matches("@+id/").trim_start_matches("@id/").to_owned();
+                let norm = v
+                    .trim_start_matches("@+id/")
+                    .trim_start_matches("@id/")
+                    .to_owned();
                 if !norm.is_empty() {
                     view_ids.insert(norm.clone());
                 }
@@ -310,7 +313,11 @@ pub fn reconstruct_values_from_arsc(
         };
         let Some(val) = val_opt else {
             if tname == "id" {
-                let _ = writeln!(ids_xml, "  <item type=\"id\" name=\"{}\" />", escape_xml(key));
+                let _ = writeln!(
+                    ids_xml,
+                    "  <item type=\"id\" name=\"{}\" />",
+                    escape_xml(key)
+                );
                 has_id = true;
             }
             continue;
@@ -359,7 +366,11 @@ pub fn reconstruct_values_from_arsc(
                 has_i = true;
             }
             "id" => {
-                let _ = writeln!(ids_xml, "  <item type=\"id\" name=\"{}\" />", escape_xml(key));
+                let _ = writeln!(
+                    ids_xml,
+                    "  <item type=\"id\" name=\"{}\" />",
+                    escape_xml(key)
+                );
                 has_id = true;
             }
             _ => {}
@@ -400,7 +411,8 @@ fn collect_xml_entries_from_apk(
     dex_out: &mut Vec<Vec<u8>>,
 ) -> Result<()> {
     let f = File::open(apk_path).with_context(|| format!("opening {}", apk_path.display()))?;
-    let mut zip = ZipArchive::new(f).with_context(|| format!("reading zip {}", apk_path.display()))?;
+    let mut zip =
+        ZipArchive::new(f).with_context(|| format!("reading zip {}", apk_path.display()))?;
     for i in 0..zip.len() {
         let Ok(mut entry) = zip.by_index(i) else {
             continue;
@@ -468,7 +480,8 @@ fn link_activities_and_di(
                 continue;
             }
             let short = cls.rsplit('.').next().unwrap_or(&cls);
-            if short.starts_with("Dagger") && (short.contains("Component") || short.ends_with("Component"))
+            if short.starts_with("Dagger")
+                && (short.contains("Component") || short.ends_with("Component"))
                 && seen_di.insert(("dagger", cls.clone()))
             {
                 di.push(DiBinding {
@@ -488,9 +501,7 @@ fn link_activities_and_di(
                     implementation_type: cls.trim_end_matches("_Factory").to_owned(),
                     scope: Some("FactoryProvider".into()),
                 });
-            } else if short.starts_with("Hilt_")
-                && seen_di.insert(("hilt", cls.clone()))
-            {
+            } else if short.starts_with("Hilt_") && seen_di.insert(("hilt", cls.clone())) {
                 di.push(DiBinding {
                     container_framework: "Hilt".into(),
                     provider_class: cls.clone(),
@@ -754,8 +765,10 @@ pub fn repack_apk_aligned(
     let out_f = File::create(out_apk).with_context(|| format!("creating {}", out_apk.display()))?;
     let mut zw = ZipWriter::new(out_f);
 
-    let mut manifest_mf = String::from("Manifest-Version: 1.0\r\nCreated-By: Cuts-Anything SAR Repacker\r\n\r\n");
-    let mut cuts_sf = String::from("Signature-Version: 1.0\r\nCreated-By: Cuts-Anything SAR Repacker\r\n\r\n");
+    let mut manifest_mf =
+        String::from("Manifest-Version: 1.0\r\nCreated-By: Cuts-Anything SAR Repacker\r\n\r\n");
+    let mut cuts_sf =
+        String::from("Signature-Version: 1.0\r\nCreated-By: Cuts-Anything SAR Repacker\r\n\r\n");
     let mut seen_names = BTreeSet::new();
     let mut entries_written = 0usize;
     let mut overrides_applied = 0usize;
@@ -765,7 +778,10 @@ pub fn repack_apk_aligned(
         let lower = name.to_ascii_lowercase();
         let is_axml_target = lower == "androidmanifest.xml"
             || (lower.starts_with("res/") && lower.ends_with(".xml"));
-        if is_axml_target && !android_axml::has_magic(&raw) && (raw.starts_with(b"<?xml") || raw.starts_with(b"<")) {
+        if is_axml_target
+            && !android_axml::has_magic(&raw)
+            && (raw.starts_with(b"<?xml") || raw.starts_with(b"<"))
+        {
             let s = std::str::from_utf8(&raw).context("non-UTF8 XML override")?;
             android_axml::encode_xml_to_axml(s)
         } else {
@@ -922,13 +938,9 @@ mod tests {
             "com.demo.sar.MainActivity".into(),
             "setContentView(R.layout.activity_main); findViewById(R.id.btn_launch);".into(),
         )];
-        let rep = reconstruct_android_components(
-            &apk_in,
-            Some(&dir.path().join("out")),
-            &[],
-            &src_pairs,
-        )
-        .expect("reconstruct android components");
+        let rep =
+            reconstruct_android_components(&apk_in, Some(&dir.path().join("out")), &[], &src_pairs)
+                .expect("reconstruct android components");
         assert_eq!(rep.layouts_decoded, 2);
         assert_eq!(rep.activity_bindings_count, 1);
         let lay = rep

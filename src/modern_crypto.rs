@@ -390,7 +390,11 @@ impl BigUint {
         }
         let res = if t.1 {
             let tm = t.0.rem(m);
-            if tm.is_zero() { Self::zero() } else { m.sub(&tm).unwrap() }
+            if tm.is_zero() {
+                Self::zero()
+            } else {
+                m.sub(&tm).unwrap()
+            }
         } else {
             t.0.rem(m)
         };
@@ -525,21 +529,36 @@ pub fn aes_gcm_encrypt(
     plaintext: &[u8],
     aad: &[u8],
 ) -> Result<(Vec<u8>, [u8; 16])> {
-    ensure!(nonce12.len() == 12, "AES-GCM requires a 12-byte (96-bit) nonce");
+    ensure!(
+        nonce12.len() == 12,
+        "AES-GCM requires a 12-byte (96-bit) nonce"
+    );
     let nonce = Nonce::from_slice(nonce12);
     let combined = match key.len() {
         16 => {
             let cipher = Aes128Gcm::new_from_slice(key)
                 .map_err(|_| anyhow::anyhow!("invalid AES-128 key"))?;
             cipher
-                .encrypt(nonce, Payload { msg: plaintext, aad })
+                .encrypt(
+                    nonce,
+                    Payload {
+                        msg: plaintext,
+                        aad,
+                    },
+                )
                 .map_err(|_| anyhow::anyhow!("AES-128-GCM encrypt error"))?
         }
         32 => {
             let cipher = Aes256Gcm::new_from_slice(key)
                 .map_err(|_| anyhow::anyhow!("invalid AES-256 key"))?;
             cipher
-                .encrypt(nonce, Payload { msg: plaintext, aad })
+                .encrypt(
+                    nonce,
+                    Payload {
+                        msg: plaintext,
+                        aad,
+                    },
+                )
                 .map_err(|_| anyhow::anyhow!("AES-256-GCM encrypt error"))?
         }
         other => bail!("AES-GCM key must be 16 or 32 bytes, got {other}"),
@@ -567,14 +586,26 @@ pub fn aes_gcm_decrypt(
             let cipher = Aes128Gcm::new_from_slice(key)
                 .map_err(|_| anyhow::anyhow!("invalid AES-128 key"))?;
             cipher
-                .decrypt(nonce, Payload { msg: &combined, aad })
+                .decrypt(
+                    nonce,
+                    Payload {
+                        msg: &combined,
+                        aad,
+                    },
+                )
                 .map_err(|_| anyhow::anyhow!("AES-128-GCM authentication tag mismatch"))
         }
         32 => {
             let cipher = Aes256Gcm::new_from_slice(key)
                 .map_err(|_| anyhow::anyhow!("invalid AES-256 key"))?;
             cipher
-                .decrypt(nonce, Payload { msg: &combined, aad })
+                .decrypt(
+                    nonce,
+                    Payload {
+                        msg: &combined,
+                        aad,
+                    },
+                )
                 .map_err(|_| anyhow::anyhow!("AES-256-GCM authentication tag mismatch"))
         }
         other => bail!("AES-GCM key must be 16 or 32 bytes, got {other}"),
@@ -606,23 +637,20 @@ pub fn audit_gcm_nonce_reuse(
         .zip(c2[..min_len].iter())
         .map(|(a, b)| a ^ b)
         .collect();
-    let recovered_ghash_h_hex = if c1.len() == c2.len()
-        && !c1.is_empty()
-        && c1.len() <= 16
-        && aad1 == aad2
-    {
-        let dc = pad16_u128(c1) ^ pad16_u128(c2);
-        let dt = u128::from_be_bytes(*tag1) ^ u128::from_be_bytes(*tag2);
-        if dc != 0 {
-            let h2 = gf128_mul(dt, gf128_inv(dc));
-            let h = gf128_sqrt(h2);
-            Some(hex_encode(&h.to_be_bytes()))
+    let recovered_ghash_h_hex =
+        if c1.len() == c2.len() && !c1.is_empty() && c1.len() <= 16 && aad1 == aad2 {
+            let dc = pad16_u128(c1) ^ pad16_u128(c2);
+            let dt = u128::from_be_bytes(*tag1) ^ u128::from_be_bytes(*tag2);
+            if dc != 0 {
+                let h2 = gf128_mul(dt, gf128_inv(dc));
+                let h = gf128_sqrt(h2);
+                Some(hex_encode(&h.to_be_bytes()))
+            } else {
+                None
+            }
         } else {
             None
-        }
-    } else {
-        None
-    };
+        };
     GcmNonceReuseAudit {
         vulnerability_confirmed: true,
         keystream_xor_hex: hex_encode(&xor_stream),
@@ -717,7 +745,9 @@ pub fn poly1305_mac(otk32: &[u8; 32], msg: &[u8]) -> [u8; 16] {
         acc = acc.add(&n).mul(&r).rem(&p);
     }
     let tag_full = acc.add(&s);
-    let mut le = tag_full.to_le_bytes_padded(32).unwrap_or_else(|_| vec![0; 32]);
+    let mut le = tag_full
+        .to_le_bytes_padded(32)
+        .unwrap_or_else(|_| vec![0; 32]);
     le.truncate(16);
     le.try_into().unwrap()
 }
@@ -1399,8 +1429,13 @@ fn read_der_tlv<'a>(buf: &'a [u8], pos: &mut usize) -> Result<(u8, &'a [u8])> {
         usize::from(first)
     } else {
         let nbytes = usize::from(first & 0x7f);
-        ensure!((1..=4).contains(&nbytes), "unsupported DER len bytes {nbytes}");
-        let raw = buf.get(*pos..*pos + nbytes).context("truncated DER ext len")?;
+        ensure!(
+            (1..=4).contains(&nbytes),
+            "unsupported DER len bytes {nbytes}"
+        );
+        let raw = buf
+            .get(*pos..*pos + nbytes)
+            .context("truncated DER ext len")?;
         *pos += nbytes;
         let mut l = 0usize;
         for &b in raw {
@@ -1475,7 +1510,11 @@ fn mgf1_sha256(seed: &[u8], mask_len: usize) -> Vec<u8> {
     out
 }
 
-pub fn rsa_encrypt_oaep_sha256(pk: &RsaPublicKey, msg: &[u8], seed32: &[u8; 32]) -> Result<Vec<u8>> {
+pub fn rsa_encrypt_oaep_sha256(
+    pk: &RsaPublicKey,
+    msg: &[u8],
+    seed32: &[u8; 32],
+) -> Result<Vec<u8>> {
     let k = pk.n.bits().div_ceil(8);
     let hlen = 32usize;
     ensure!(
@@ -1513,7 +1552,10 @@ pub fn rsa_encrypt_oaep_sha256(pk: &RsaPublicKey, msg: &[u8], seed32: &[u8; 32])
 pub fn rsa_decrypt_oaep_sha256(sk: &RsaPrivateKey, ciphertext: &[u8]) -> Result<Vec<u8>> {
     let k = sk.n.bits().div_ceil(8);
     let hlen = 32usize;
-    ensure!(ciphertext.len() == k && k >= 2 * hlen + 2, "invalid OAEP ciphertext length");
+    ensure!(
+        ciphertext.len() == k && k >= 2 * hlen + 2,
+        "invalid OAEP ciphertext length"
+    );
     let c_int = BigUint::from_be_bytes(ciphertext);
     let m_int = c_int.mod_pow(&sk.d, &sk.n);
     let em = m_int.to_be_bytes_padded(k)?;
@@ -1545,14 +1587,17 @@ pub fn rsa_decrypt_oaep_sha256(sk: &RsaPrivateKey, ciphertext: &[u8]) -> Result<
 }
 
 const SHA256_DIGESTINFO_PREFIX: [u8; 19] = [
-    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
-    0x05, 0x00, 0x04, 0x20,
+    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05,
+    0x00, 0x04, 0x20,
 ];
 
 pub fn rsa_sign_pkcs1_v15_sha256(sk: &RsaPrivateKey, msg: &[u8]) -> Result<Vec<u8>> {
     let k = sk.n.bits().div_ceil(8);
     let t_len = SHA256_DIGESTINFO_PREFIX.len() + 32;
-    ensure!(k >= t_len + 11, "RSA modulus too small for PKCS#1 v1.5 SHA-256");
+    ensure!(
+        k >= t_len + 11,
+        "RSA modulus too small for PKCS#1 v1.5 SHA-256"
+    );
     let mut em = Vec::with_capacity(k);
     em.push(0x00);
     em.push(0x01);
@@ -1773,7 +1818,9 @@ pub fn audit_rsa_parameters(keys: &[RsaPublicKey]) -> RsaSecurityAudit {
                 modulus_bits: bits,
                 recovered_factor_p_hex: None,
                 recovered_private_d_hex: None,
-                details: "e=3 permits direct cube-root plaintext recovery on small unpadded messages".into(),
+                details:
+                    "e=3 permits direct cube-root plaintext recovery on small unpadded messages"
+                        .into(),
             });
         }
         if let Some((p, d)) = wiener_biguint_attack(&pk.n, &pk.e) {
@@ -1839,18 +1886,19 @@ mod tests {
     #[test]
     fn chacha20_poly1305_rfc8439_test_vector() {
         // RFC 8439 Section 2.8.2 exact test vector
-        let key: [u8; 32] = hex_decode("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
+        let key: [u8; 32] =
+            hex_decode("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
+                .unwrap()
+                .try_into()
+                .unwrap();
+        let nonce: [u8; 12] = hex_decode("070000004041424344454647")
             .unwrap()
             .try_into()
             .unwrap();
-        let nonce: [u8; 12] = hex_decode("070000004041424344454647").unwrap().try_into().unwrap();
         let aad = hex_decode("50515253c0c1c2c3c4c5c6c7").unwrap();
         let pt = b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
         let (ct, tag) = chacha20_poly1305_encrypt(&key, &nonce, pt, &aad);
-        assert_eq!(
-            hex_encode(&tag),
-            "1ae10b594f09e26a7e902ecbd0600691"
-        );
+        assert_eq!(hex_encode(&tag), "1ae10b594f09e26a7e902ecbd0600691");
         let dec = chacha20_poly1305_decrypt(&key, &nonce, &ct, &tag, &aad).unwrap();
         assert_eq!(dec, pt);
     }
@@ -1892,7 +1940,11 @@ mod tests {
         let (a_le, _) = ed_expand_seed(&seed1);
         let a_big = BigUint::from_le_bytes(&a_le);
         let fixed_r_scalar = BigUint::from_u64(0x1234_5678_9abc_def1);
-        let r_le: [u8; 32] = fixed_r_scalar.to_le_bytes_padded(32).unwrap().try_into().unwrap();
+        let r_le: [u8; 32] = fixed_r_scalar
+            .to_le_bytes_padded(32)
+            .unwrap()
+            .try_into()
+            .unwrap();
         let r_pt = EdPoint::basepoint().scalar_mul(&r_le).encode();
         let sign_fixed = |m: &[u8]| -> [u8; 64] {
             let mut k_in = Vec::new();
@@ -1921,10 +1973,21 @@ mod tests {
         let n1 = p.mul(&q);
         let n2 = p.mul(&r);
         let audit = audit_rsa_parameters(&[
-            RsaPublicKey { n: n1, e: BigUint::from_u64(65537) },
-            RsaPublicKey { n: n2, e: BigUint::from_u64(65537) },
+            RsaPublicKey {
+                n: n1,
+                e: BigUint::from_u64(65537),
+            },
+            RsaPublicKey {
+                n: n2,
+                e: BigUint::from_u64(65537),
+            },
         ]);
-        assert!(audit.findings.iter().any(|f| f.attack == "shared_prime_gcd"));
+        assert!(
+            audit
+                .findings
+                .iter()
+                .any(|f| f.attack == "shared_prime_gcd")
+        );
 
         // Deterministic 1024-bit OAEP & PKCS#1 v1.5 round-trip using two verified probable primes:
         // p1024_a = 2^511 + 111 (prime) and p1024_b = 2^511 + 177 (check small deterministic Fermat/MR or use known NIST 512b primes!)
@@ -1972,17 +2035,29 @@ mod tests {
             b"cuts_rsa_oaep_ok"
         );
         let sig_pkcs = rsa_sign_pkcs1_v15_sha256(&sk1024, b"cuts_rsa_sig").unwrap();
-        assert!(rsa_verify_pkcs1_v15_sha256(&pk1024, b"cuts_rsa_sig", &sig_pkcs));
+        assert!(rsa_verify_pkcs1_v15_sha256(
+            &pk1024,
+            b"cuts_rsa_sig",
+            &sig_pkcs
+        ));
 
         // Wiener attack: choose tiny d (17) so e = d^{-1} mod phi
         let wp = BigUint::from_u64(1_000_000_007);
         let wq = BigUint::from_u64(1_000_000_009);
         let wn = wp.mul(&wq);
-        let wphi = wp.sub(&BigUint::one()).unwrap().mul(&wq.sub(&BigUint::one()).unwrap());
+        let wphi = wp
+            .sub(&BigUint::one())
+            .unwrap()
+            .mul(&wq.sub(&BigUint::one()).unwrap());
         let wd = BigUint::from_u64(17);
         let we = BigUint::mod_inv(&wd, &wphi).unwrap();
         let w_audit = audit_rsa_parameters(&[RsaPublicKey { n: wn, e: we }]);
-        assert!(w_audit.findings.iter().any(|f| f.attack == "wiener_small_d"));
+        assert!(
+            w_audit
+                .findings
+                .iter()
+                .any(|f| f.attack == "wiener_small_d")
+        );
 
         // e=3 unpadded cube root recovery
         let msg = BigUint::from_be_bytes(b"cuts_secret");

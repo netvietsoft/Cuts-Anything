@@ -18,7 +18,6 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
-use serde_json::{Value, json};
 use cuts::{
     analysis::Limits,
     batch_pack::{FAULT_EXIT_STATUS, PublicationStep, inject_publication_fault},
@@ -27,6 +26,7 @@ use cuts::{
     image::Image,
     store, sweep,
 };
+use serde_json::{Value, json};
 
 const BASE: u64 = 0x1000;
 const LEAVES: usize = 5;

@@ -96,7 +96,10 @@ fn decode_bpf_insns(
     relocs: &BTreeMap<u64, String>,
     base_off: usize,
 ) -> Result<Vec<EbpfInsn>> {
-    ensure!(bytes.len() % 8 == 0, "BPF code section length is not a multiple of 8");
+    ensure!(
+        bytes.len() % 8 == 0,
+        "BPF code section length is not a multiple of 8"
+    );
     let count = bytes.len() / 8;
     let mut out = Vec::with_capacity(count);
     let mut i = 0usize;
@@ -192,7 +195,13 @@ fn parse_ebpf(bytes: &[u8]) -> Result<(&'static str, Vec<ParsedProg>)> {
                 .collect();
             fn_entries.sort_by_key(|(a, _)| *a);
             if fn_entries.is_empty() {
-                fn_entries.push((0, sec_name.replace('/', "_").trim_start_matches('.').to_owned()));
+                fn_entries.push((
+                    0,
+                    sec_name
+                        .replace('/', "_")
+                        .trim_start_matches('.')
+                        .to_owned(),
+                ));
             }
             for (i, (start_addr, name)) in fn_entries.iter().enumerate() {
                 let start = (*start_addr as usize).min(data.len());
@@ -219,7 +228,10 @@ fn parse_ebpf(bytes: &[u8]) -> Result<(&'static str, Vec<ParsedProg>)> {
                 });
             }
         }
-        ensure!(!progs.is_empty(), "ELF EM_BPF contains no executable BPF sections");
+        ensure!(
+            !progs.is_empty(),
+            "ELF EM_BPF contains no executable BPF sections"
+        );
         return Ok(("elf_bpf", progs));
     }
 
@@ -296,7 +308,10 @@ impl BpfLift {
     }
 
     fn reg(&self, r: u8) -> String {
-        self.regs.get(&r).cloned().unwrap_or_else(|| format!("r{r}"))
+        self.regs
+            .get(&r)
+            .cloned()
+            .unwrap_or_else(|| format!("r{r}"))
     }
 
     fn set_reg(&mut self, r: u8, expr: String) {
@@ -406,7 +421,8 @@ fn lift_bpf_range(
                     }
                     if let Some(last_prev) = insns.get(t_idx - 1) {
                         if (last_prev.op & 0xf7) == 0x05 {
-                            let ja_bpf = (last_prev.idx as isize + 1 + last_prev.off as isize).max(0) as usize;
+                            let ja_bpf = (last_prev.idx as isize + 1 + last_prev.off as isize)
+                                .max(0) as usize;
                             if let Some(&after_else) = map.get(&ja_bpf) {
                                 if after_else > t_idx && after_else <= end {
                                     ctx.emit(format!("if (!{cond}) {{"));
@@ -572,7 +588,10 @@ fn lift_bpf_range(
                     .collect();
                 let res_var = format!("ret_{}", ins.idx);
                 ctx.locals_declared.insert(res_var.clone());
-                ctx.emit(format!("int64_t {res_var} = {callee}({});", args.join(", ")));
+                ctx.emit(format!(
+                    "int64_t {res_var} = {callee}({});",
+                    args.join(", ")
+                ));
                 ctx.set_reg(0, res_var);
             }
             // BPF_JMP EXIT
@@ -586,7 +605,10 @@ fn lift_bpf_range(
                 ctx.emit(format!("goto insn_{t_bpf};"));
             }
             _ => {
-                ctx.emit(format!("// bpf op 0x{:02x} dst=r{} src=r{} off={} imm={}", ins.op, ins.dst, ins.src, ins.off, ins.imm));
+                ctx.emit(format!(
+                    "// bpf op 0x{:02x} dst=r{} src=r{} off={} imm={}",
+                    ins.op, ins.dst, ins.src, ins.off, ins.imm
+                ));
             }
         }
         i += 1;
@@ -596,7 +618,8 @@ fn lift_bpf_range(
 pub fn decompile(bytes: &[u8], section_filter: Option<&str>) -> Result<EbpfDecompilation> {
     let (_kind, progs) = parse_ebpf(bytes)?;
     let mut infos = Vec::new();
-    let mut c_code = String::from("// Decompiled eBPF/sBPF programs by Cuts Anything\n#include <stdint.h>\n\n");
+    let mut c_code =
+        String::from("// Decompiled eBPF/sBPF programs by Cuts Anything\n#include <stdint.h>\n\n");
 
     for prog in progs {
         if let Some(sec) = section_filter {
@@ -653,23 +676,23 @@ pub(crate) fn build_sample_ebpf_elf() -> Vec<u8> {
     };
 
     let mut code = Vec::new();
-    code.extend_from_slice(&insn(0x61, 2, 1, 0, 0));    // 0: r2 = *(u32 *)(r1 + 0)
-    code.extend_from_slice(&insn(0x61, 3, 1, 4, 0));    // 1: r3 = *(u32 *)(r1 + 4)
-    code.extend_from_slice(&insn(0x07, 2, 0, 0, 14));   // 2: r2 += 14
-    code.extend_from_slice(&insn(0x2d, 2, 3, 7, 0));    // 3: if (r2 > r3) goto +7 -> 11 (drop)
-    code.extend_from_slice(&insn(0x62, 10, 0, -4, 0));  // 4: *(u32 *)(fp - 4) = 0
-    code.extend_from_slice(&insn(0x18, 1, 1, 0, 1));    // 5: ld_dw_imm r1 = &bpf_map_fd_1
-    code.extend_from_slice(&insn(0x00, 0, 0, 0, 0));    // 6: second half
-    code.extend_from_slice(&insn(0xbf, 2, 10, 0, 0));   // 7: r2 = fp
-    code.extend_from_slice(&insn(0x07, 2, 0, 0, -4));   // 8: r2 += -4
-    code.extend_from_slice(&insn(0x85, 0, 0, 0, 1));    // 9: r0 = bpf_map_lookup_elem(r1, r2)
-    code.extend_from_slice(&insn(0x15, 0, 0, 3, 0));    // 10: if (r0 == 0) goto +3 -> 14 (return 2)
-    code.extend_from_slice(&insn(0xb7, 0, 0, 0, 1));    // 11: r0 = 1 (XDP_DROP)
-    code.extend_from_slice(&insn(0x95, 0, 0, 0, 0));    // 12: exit
-    code.extend_from_slice(&insn(0xb7, 0, 0, 0, 2));    // 13: dummy
-    code.extend_from_slice(&insn(0x07, 4, 0, 0, 1));    // 14: r4 = ...
-    code.extend_from_slice(&insn(0xb7, 0, 0, 0, 2));    // 15: r0 = 2 (XDP_PASS)
-    code.extend_from_slice(&insn(0x95, 0, 0, 0, 0));    // 16: exit
+    code.extend_from_slice(&insn(0x61, 2, 1, 0, 0)); // 0: r2 = *(u32 *)(r1 + 0)
+    code.extend_from_slice(&insn(0x61, 3, 1, 4, 0)); // 1: r3 = *(u32 *)(r1 + 4)
+    code.extend_from_slice(&insn(0x07, 2, 0, 0, 14)); // 2: r2 += 14
+    code.extend_from_slice(&insn(0x2d, 2, 3, 7, 0)); // 3: if (r2 > r3) goto +7 -> 11 (drop)
+    code.extend_from_slice(&insn(0x62, 10, 0, -4, 0)); // 4: *(u32 *)(fp - 4) = 0
+    code.extend_from_slice(&insn(0x18, 1, 1, 0, 1)); // 5: ld_dw_imm r1 = &bpf_map_fd_1
+    code.extend_from_slice(&insn(0x00, 0, 0, 0, 0)); // 6: second half
+    code.extend_from_slice(&insn(0xbf, 2, 10, 0, 0)); // 7: r2 = fp
+    code.extend_from_slice(&insn(0x07, 2, 0, 0, -4)); // 8: r2 += -4
+    code.extend_from_slice(&insn(0x85, 0, 0, 0, 1)); // 9: r0 = bpf_map_lookup_elem(r1, r2)
+    code.extend_from_slice(&insn(0x15, 0, 0, 3, 0)); // 10: if (r0 == 0) goto +3 -> 14 (return 2)
+    code.extend_from_slice(&insn(0xb7, 0, 0, 0, 1)); // 11: r0 = 1 (XDP_DROP)
+    code.extend_from_slice(&insn(0x95, 0, 0, 0, 0)); // 12: exit
+    code.extend_from_slice(&insn(0xb7, 0, 0, 0, 2)); // 13: dummy
+    code.extend_from_slice(&insn(0x07, 4, 0, 0, 1)); // 14: r4 = ...
+    code.extend_from_slice(&insn(0xb7, 0, 0, 0, 2)); // 15: r0 = 2 (XDP_PASS)
+    code.extend_from_slice(&insn(0x95, 0, 0, 0, 0)); // 16: exit
 
     // Minimal ELF64 object file: Ehdr(64) + Shdrs(3 * 64) + shstrtab + symtab + strtab + code
     let shstrtab = b"\0.shstrtab\0xdp\0.symtab\0.strtab\0";

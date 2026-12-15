@@ -43,7 +43,10 @@ pub struct EvmDecompilation {
 }
 
 pub fn decode_hex_or_raw(input: &[u8]) -> Result<Vec<u8>> {
-    ensure!(input.len() <= MAX_EVM_BYTES * 2 + 16, "EVM input exceeds size limit");
+    ensure!(
+        input.len() <= MAX_EVM_BYTES * 2 + 16,
+        "EVM input exceeds size limit"
+    );
     // Only interpret as hex ASCII when all non-whitespace bytes are hex digits (with optional 0x prefix).
     if let Ok(text) = std::str::from_utf8(input) {
         let trimmed = text.trim();
@@ -75,7 +78,10 @@ fn strip_solc_metadata(code: &[u8]) -> (&[u8], usize, Option<String>) {
     if meta_len > 4 && meta_len + 2 <= code.len() {
         let start = code.len() - 2 - meta_len;
         let meta = &code[start..code.len() - 2];
-        if meta.windows(4).any(|w| w == b"ipfs" || w == b"bzzr" || w == b"solc") {
+        if meta
+            .windows(4)
+            .any(|w| w == b"ipfs" || w == b"bzzr" || w == b"solc")
+        {
             let mut solc_ver = None;
             if let Some(pos) = meta.windows(4).position(|w| w == b"solc") {
                 if pos + 8 <= meta.len() && meta[pos + 4] == 0x43 {
@@ -341,7 +347,9 @@ fn lift_evm_function(
 }
 
 fn pop1(stack: &mut Vec<SymVal>) -> SymVal {
-    stack.pop().unwrap_or_else(|| SymVal::sym("stack_underflow"))
+    stack
+        .pop()
+        .unwrap_or_else(|| SymVal::sym("stack_underflow"))
 }
 
 fn lift_evm_block(
@@ -540,7 +548,10 @@ fn lift_evm_block(
             }
             0x56 => {
                 let dest = pop1(stack);
-                if let Some(d_pc) = dest.konst.and_then(|k| pc_to_idx.get(&(k as usize)).copied()) {
+                if let Some(d_pc) = dest
+                    .konst
+                    .and_then(|k| pc_to_idx.get(&(k as usize)).copied())
+                {
                     idx = d_pc;
                     continue;
                 }
@@ -550,7 +561,10 @@ fn lift_evm_block(
             0x57 => {
                 let dest = pop1(stack);
                 let cond = pop1(stack);
-                if let Some(d_pc) = dest.konst.and_then(|k| pc_to_idx.get(&(k as usize)).copied()) {
+                if let Some(d_pc) = dest
+                    .konst
+                    .and_then(|k| pc_to_idx.get(&(k as usize)).copied())
+                {
                     // Check if fallthrough immediately hits REVERT -> `require(cond)`!
                     let fallthrough_reverts = insns
                         .get(idx + 1..idx + 6)
@@ -828,7 +842,10 @@ mod tests {
         let dec = decompile(&code, None).unwrap();
         assert_eq!(dec.functions.len(), 1);
         assert_eq!(dec.functions[0].selector, "0xa9059cbb");
-        assert!(dec.solidity.contains("function transfer(address to, uint256 amount) returns (bool) public"));
+        assert!(
+            dec.solidity
+                .contains("function transfer(address to, uint256 amount) returns (bool) public")
+        );
         assert!(dec.solidity.contains("require("));
         assert!(dec.solidity.contains("storage[map_0[arg0]] = arg1;"));
         assert!(dec.solidity.contains("emit Log(0xddf252ad"));

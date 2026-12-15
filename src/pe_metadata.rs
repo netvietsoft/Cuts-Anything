@@ -741,10 +741,8 @@ mod delay_tests {
     }
 
     fn pages(bytes: &[u8], suffix: &str, verify: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
-        let path = std::env::temp_dir().join(format!(
-            "cuts-delay-import-{}-{suffix}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("cuts-delay-import-{}-{suffix}", std::process::id()));
         std::fs::write(&path, bytes)?;
         let result = verify(&path);
         std::fs::remove_file(&path)?;

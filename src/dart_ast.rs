@@ -9,9 +9,7 @@
 #![allow(dead_code, clippy::too_many_arguments, clippy::type_complexity)]
 
 use crate::dart_aot;
-use crate::dev_polish::{
-    self, ClassNode, DocStyle, LineageGraph, MethodDocContext, MethodSigNode,
-};
+use crate::dev_polish::{self, ClassNode, DocStyle, LineageGraph, MethodDocContext, MethodSigNode};
 use crate::image::Image;
 use crate::oss_resolver::{self, ItemDisposition, OssPolicy, OssResolutionReport};
 use crate::reconstruct;
@@ -100,11 +98,7 @@ fn sanitize_dart_ident(raw: &str) -> String {
             out.push('_');
         }
     }
-    if out.is_empty() {
-        "dartFn".into()
-    } else {
-        out
-    }
+    if out.is_empty() { "dartFn".into() } else { out }
 }
 
 /// Extract `package:<pkg>/<file>.dart` URIs and Flutter MethodChannel/EventChannel clues
@@ -133,7 +127,10 @@ pub fn extract_dart_uris_and_channels(
         // Detect Flutter MethodChannel / EventChannel / BasicMessageChannel identifiers
         let looks_like_channel_name = (s.starts_with("flutter/")
             || s.starts_with("plugins.flutter.io/")
-            || (s.contains('/') && s.contains('.') && !s.starts_with("package:") && !s.contains(' ')))
+            || (s.contains('/')
+                && s.contains('.')
+                && !s.starts_with("package:")
+                && !s.contains(' ')))
             && s.len() <= 96
             && s.bytes().all(|b| b.is_ascii_graphic());
         if looks_like_channel_name {
@@ -146,10 +143,15 @@ pub fn extract_dart_uris_and_channels(
                     || w.contains("invokeMethod")
                     || w.contains("setMethodCallHandler")
             });
-            if (near_channel_api || s.starts_with("flutter/") || s.starts_with("plugins.flutter.io/"))
+            if (near_channel_api
+                || s.starts_with("flutter/")
+                || s.starts_with("plugins.flutter.io/"))
                 && seen_ch.insert(s.clone())
             {
-                let kind = if strings[win_lo..win_hi].iter().any(|w| w.contains("EventChannel")) {
+                let kind = if strings[win_lo..win_hi]
+                    .iter()
+                    .any(|w| w.contains("EventChannel"))
+                {
                     "EventChannel"
                 } else {
                     "MethodChannel"
@@ -277,7 +279,8 @@ pub fn decompile_dart_bytes_or_path(
     };
     let native_ctx = if !is_standalone && object::File::parse(&*bytes).is_ok() {
         let img = Image::open(path).ok();
-        let snap = store::snapshot_input(path, &active_store, store::default_max_input_bytes()).ok();
+        let snap =
+            store::snapshot_input(path, &active_store, store::default_max_input_bytes()).ok();
         img.zip(snap)
     } else {
         None
@@ -361,8 +364,7 @@ pub fn decompile_dart_bytes_or_path(
         let mut file_pp_cnt = 0usize;
         for fh in assigned_fns {
             let fn_name = sanitize_dart_ident(&fh.name);
-            let va_parsed =
-                u64::from_str_radix(fh.address.trim_start_matches("0x"), 16).ok();
+            let va_parsed = u64::from_str_radix(fh.address.trim_start_matches("0x"), 16).ok();
             let pp_summary = if fh.pool_offsets.is_empty() {
                 format!("Dart AOT routine @ {}", fh.address)
             } else {
@@ -374,7 +376,11 @@ pub fn decompile_dart_bytes_or_path(
                     .collect();
                 file_pp_cnt += fh.pool_offsets.len();
                 pp_loads_annotated += fh.pool_offsets.len();
-                format!("Dart AOT routine @ {}; ObjectPool: {}", fh.address, offs.join(", "))
+                format!(
+                    "Dart AOT routine @ {}; ObjectPool: {}",
+                    fh.address,
+                    offs.join(", ")
+                )
             };
             let chan_slice: &[String] = if uri == &uri_keys[0] { &ch_labels } else { &[] };
             src.push_str(&dev_polish::render_method_doc(
@@ -415,7 +421,11 @@ pub fn decompile_dart_bytes_or_path(
                     let _ = writeln!(src, "        return arg0;");
                 }
             } else {
-                let _ = writeln!(src, "        // AOT snapshot stubless placeholder @ {}", fh.address);
+                let _ = writeln!(
+                    src,
+                    "        // AOT snapshot stubless placeholder @ {}",
+                    fh.address
+                );
                 let _ = writeln!(src, "        return arg0;");
             }
             src.push_str("    }\n\n");
@@ -579,14 +589,18 @@ mod tests {
         let report =
             decompile_dart_bytes_or_path(&p, None, &DartDecompileOptions::default()).expect("dart");
         assert!(report.packages_detected >= 2);
-        assert!(report
-            .method_channels
-            .iter()
-            .any(|c| c.channel == "com.game.app/billing"));
+        assert!(
+            report
+                .method_channels
+                .iter()
+                .any(|c| c.channel == "com.game.app/billing")
+        );
         assert_eq!(report.oss_packages_skipped, 1); // flutter skipped under Auto when my_game exists
-        assert!(report
-            .files
-            .iter()
-            .any(|df| df.package_name == "my_game" && df.dart_source.contains("/// ")));
+        assert!(
+            report
+                .files
+                .iter()
+                .any(|df| df.package_name == "my_game" && df.dart_source.contains("/// "))
+        );
     }
 }

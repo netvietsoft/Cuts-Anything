@@ -195,8 +195,8 @@ fn build_two_fn_pe64_with_crypto() -> Vec<u8> {
 
     // .rdata @ 0x400: AES S-box first 16 bytes + SHA-256 K256 first 4 words
     let aes_sbox16 = [
-        0x63u8, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7,
-        0xab, 0x76,
+        0x63u8, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab,
+        0x76,
     ];
     pe[0x400..0x410].copy_from_slice(&aes_sbox16);
     for (idx, w) in [0x428a_2f98u32, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5]
@@ -303,30 +303,23 @@ fn cli_crypto_hashes_secp256k1_and_128bit_shor_algebra_e2e() {
     let d = scratch.path();
 
     // 1. Multi-length hashes including exact 1028-bit XOF
-    let h_all: Value = serde_json::from_str(&run_cuts_ok(
-        d,
-        &["hash", "--text", "abc", "--algo", "all"],
-    ))
-    .unwrap();
+    let h_all: Value =
+        serde_json::from_str(&run_cuts_ok(d, &["hash", "--text", "abc", "--algo", "all"])).unwrap();
     let digests = h_all["digests"].as_array().unwrap();
     assert!(digests.iter().any(|x| {
         x["algorithm"] == "sha256"
             && x["hex"] == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     }));
-    assert!(digests.iter().any(|x| {
-        x["algorithm"] == "md5" && x["hex"] == "900150983cd24fb0d6963f7d28e17f72"
-    }));
+    assert!(
+        digests
+            .iter()
+            .any(|x| { x["algorithm"] == "md5" && x["hex"] == "900150983cd24fb0d6963f7d28e17f72" })
+    );
 
     let h_1028: Value = serde_json::from_str(&run_cuts_ok(
         d,
         &[
-            "hash",
-            "--text",
-            "abc",
-            "--algo",
-            "shake256",
-            "--bits",
-            "1028",
+            "hash", "--text", "abc", "--algo", "shake256", "--bits", "1028",
         ],
     ))
     .unwrap();
@@ -364,7 +357,9 @@ fn cli_crypto_hashes_secp256k1_and_128bit_shor_algebra_e2e() {
         secp["recovered_pubkey_compressed"],
         "029edc3b2ab8295605b625cce3250b03f227b3e0ce7e8c7ad1537415b03953a88c"
     );
-    let rec_priv = secp["nonce_reuse_recovery"]["private_key"].as_str().unwrap();
+    let rec_priv = secp["nonce_reuse_recovery"]["private_key"]
+        .as_str()
+        .unwrap();
     assert!(rec_priv.ends_with("42deadbeef"), "got {rec_priv}");
 
     // 3. 40-bit prime ECC Kangaroo
@@ -439,7 +434,14 @@ fn cli_crypto_hashes_secp256k1_and_128bit_shor_algebra_e2e() {
 
     let est: Value = serde_json::from_str(&run_cuts_ok(
         d,
-        &["algebra-solve", "shor-estimate", "--n", "ecc", "--bits", "256"],
+        &[
+            "algebra-solve",
+            "shor-estimate",
+            "--n",
+            "ecc",
+            "--bits",
+            "256",
+        ],
     ))
     .unwrap();
     assert!(est["solution"]["logical_qubits"].as_u64().unwrap() > 1000);

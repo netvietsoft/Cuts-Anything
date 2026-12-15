@@ -2810,9 +2810,7 @@ enum Command {
         action: PqcCryptoAction,
     },
     /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
-    VerifyBuild {
-        workspace: PathBuf,
-    },
+    VerifyBuild { workspace: PathBuf },
     /// Launch the embedded CUTS Studio interactive Web UI inspector (4 Mermaid diagrams, source viewer & `/twin/*` mock routes).
     Studio {
         workspace: PathBuf,
@@ -2826,9 +2824,7 @@ enum Command {
 #[derive(Subcommand)]
 enum PqcCryptoAction {
     /// Scan a binary, library, or container for classical + NIST PQC signatures, NTT tables, OIDs & hardware crypto ISA.
-    Scan {
-        path: PathBuf,
-    },
+    Scan { path: PathBuf },
     /// Execute FIPS 203 ML-KEM (512/768/1024) KeyGen/Encaps/Decaps self-test.
     MlKemTest {
         #[arg(long, default_value = "768")]
@@ -2851,9 +2847,7 @@ enum PqcCryptoAction {
     /// Execute X25519+ML-KEM-768 and Composite ML-DSA-65+Ed25519 hybrid round-trip tests.
     HybridTest,
     /// Audit RSA public key DER/PEM parameters (Batch-GCD, Fermat, Wiener small-d).
-    RsaAudit {
-        path: PathBuf,
-    },
+    RsaAudit { path: PathBuf },
 }
 
 fn parse_address(s: &str) -> Result<u64, String> {
@@ -4369,8 +4363,7 @@ fn run(command: Command) -> Result<()> {
                 aea_key,
                 aea_private_key,
             };
-            let (mut result, child) =
-                cuts::cryptex_agent::run(&path, &request, Some(&output_dir))?;
+            let (mut result, child) = cuts::cryptex_agent::run(&path, &request, Some(&output_dir))?;
             result["child"] = cuts::cryptex_agent::child_json(&child);
             println!("{}", serde_json::to_string(&result)?);
         }
@@ -5429,13 +5422,7 @@ fn run(command: Command) -> Result<()> {
         } => {
             let detail = detail.detail()?;
             target.run(|session| {
-                cuts::classes::tools::list_classes(
-                    session,
-                    query.as_deref(),
-                    offset,
-                    limit,
-                    detail,
-                )
+                cuts::classes::tools::list_classes(session, query.as_deref(), offset, limit, detail)
             })?
         }
         Command::Class {
@@ -5490,14 +5477,7 @@ fn run(command: Command) -> Result<()> {
             offset,
             limit,
             json,
-        } => run_il2cpp_inspect(
-            &metadata,
-            binary.as_deref(),
-            &store,
-            offset,
-            limit,
-            json,
-        )?,
+        } => run_il2cpp_inspect(&metadata, binary.as_deref(), &store, offset, limit, json)?,
         Command::Il2cppDecompile {
             binary,
             metadata,
@@ -5505,14 +5485,7 @@ fn run(command: Command) -> Result<()> {
             apply_annotations,
             store,
             json,
-        } => run_il2cpp_decompile(
-            &binary,
-            &metadata,
-            &method,
-            apply_annotations,
-            &store,
-            json,
-        )?,
+        } => run_il2cpp_decompile(&binary, &metadata, &method, apply_annotations, &store, json)?,
         Command::DartInspect {
             path,
             decompile,
@@ -5706,7 +5679,10 @@ fn run(command: Command) -> Result<()> {
             oss_fetch,
             clean_unpacked,
         )?,
-        Command::Rebuild { project_dir, output } => {
+        Command::Rebuild {
+            project_dir,
+            output,
+        } => {
             let rep = cuts::reconstruct::rebuild_project(&project_dir, output.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
@@ -5818,8 +5794,11 @@ fn run(command: Command) -> Result<()> {
             host,
             port,
         } => {
-            tokio::runtime::Runtime::new()?
-                .block_on(cuts::behavioral_twin::serve_mock_http(&project_dir, &host, port))?;
+            tokio::runtime::Runtime::new()?.block_on(cuts::behavioral_twin::serve_mock_http(
+                &project_dir,
+                &host,
+                port,
+            ))?;
         }
         Command::ArchDiagnose {
             path,
@@ -5835,7 +5814,10 @@ fn run(command: Command) -> Result<()> {
             if json {
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             } else {
-                println!("{}", cuts::sar_diagnostics::format_cuts_notification_banner(&rep));
+                println!(
+                    "{}",
+                    cuts::sar_diagnostics::format_cuts_notification_banner(&rep)
+                );
                 if !rep.written_files.is_empty() {
                     println!("Written files:\n  {}", rep.written_files.join("\n  "));
                 }
@@ -5990,8 +5972,9 @@ fn run(command: Command) -> Result<()> {
             host,
             port,
         } => {
-            tokio::runtime::Runtime::new()?
-                .block_on(cuts::studio_server::serve_studio_http(&workspace, &host, port))?;
+            tokio::runtime::Runtime::new()?.block_on(cuts::studio_server::serve_studio_http(
+                &workspace, &host, port,
+            ))?;
         }
     }
     Ok(())
@@ -6696,7 +6679,10 @@ fn run_pyc_dump(
 
 fn parse_cli_key_bytes(raw: &str) -> Result<Vec<u8>> {
     if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
-        anyhow::ensure!(hex.len() % 2 == 0, "hex key must have an even number of digits");
+        anyhow::ensure!(
+            hex.len() % 2 == 0,
+            "hex key must have an even number of digits"
+        );
         let mut out = Vec::with_capacity(hex.len() / 2);
         for chunk in hex.as_bytes().chunks_exact(2) {
             let s = std::str::from_utf8(chunk)?;
@@ -6754,7 +6740,10 @@ fn print_pseudocode_lines(val: &serde_json::Value) {
         .and_then(|v| v.as_array());
     if let Some(lines) = arr {
         for l in lines {
-            if let Some(t) = l.as_str().or_else(|| l.get("text").and_then(|v| v.as_str())) {
+            if let Some(t) = l
+                .as_str()
+                .or_else(|| l.get("text").and_then(|v| v.as_str()))
+            {
                 println!("{t}");
             }
         }
@@ -6904,7 +6893,12 @@ fn run_il2cpp_inspect(
                 rep.string_literal_count
             );
             for m in &rep.methods {
-                println!("  [{}] {} ({})", m.index, m.full_name, m.parameters.join(", "));
+                println!(
+                    "  [{}] {} ({})",
+                    m.index,
+                    m.full_name,
+                    m.parameters.join(", ")
+                );
             }
         }
         if rep.status != "complete" {
@@ -6931,7 +6925,9 @@ fn run_il2cpp_decompile(
         if let Some(meta) = val.get("il2cpp") {
             println!(
                 "// IL2CPP {} [{} @ {}]",
-                meta.get("full_name").and_then(|v| v.as_str()).unwrap_or(method),
+                meta.get("full_name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(method),
                 meta.get("image").and_then(|v| v.as_str()).unwrap_or(""),
                 meta.get("va").and_then(|v| v.as_str()).unwrap_or("")
             );
@@ -6941,12 +6937,7 @@ fn run_il2cpp_decompile(
     Ok(())
 }
 
-fn run_dart_inspect(
-    path: &Path,
-    decompile: Option<&str>,
-    store: &Path,
-    json: bool,
-) -> Result<()> {
+fn run_dart_inspect(path: &Path, decompile: Option<&str>, store: &Path, json: bool) -> Result<()> {
     if let Some(target) = decompile {
         let val = cuts::dart_aot::decompile_dart_function(store, path, target)?;
         if json {
@@ -7006,9 +6997,9 @@ fn run_unreal_dump(
                 aes.as_ref(),
                 &mut buf,
             )?;
-            let out_path = output
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(Path::new(&entry.path).file_name().unwrap_or_default()));
+            let out_path = output.map(PathBuf::from).unwrap_or_else(|| {
+                PathBuf::from(Path::new(&entry.path).file_name().unwrap_or_default())
+            });
             std::fs::write(&out_path, &buf)?;
             let summary = serde_json::json!({
                 "status": "complete",
@@ -7057,8 +7048,9 @@ fn run_upx_unpack(
     json: bool,
 ) -> Result<()> {
     if inspect_only {
-        let rep = cuts::upx::probe_image(path)?
-            .ok_or_else(|| anyhow::anyhow!("{} does not contain a UPX signature", path.display()))?;
+        let rep = cuts::upx::probe_image(path)?.ok_or_else(|| {
+            anyhow::anyhow!("{} does not contain a UPX signature", path.display())
+        })?;
         println!("{}", serde_json::to_string_pretty(&rep)?);
         return Ok(());
     }
@@ -7116,7 +7108,10 @@ fn run_deobfuscate(
             rep.decrypted_strings.len()
         );
         for ds in &rep.decrypted_strings {
-            println!("//   {} -> \"{}\" (from {})", ds.address, ds.value, ds.init_function);
+            println!(
+                "//   {} -> \"{}\" (from {})",
+                ds.address, ds.value, ds.init_function
+            );
         }
         print!("{}", rep.clean_c);
     }
@@ -7142,12 +7137,7 @@ fn run_spirv_dump(path: &Path, inspect_only: bool, json: bool) -> Result<()> {
     Ok(())
 }
 
-fn run_evm_dump(
-    path: &Path,
-    function: Option<&str>,
-    inspect_only: bool,
-    json: bool,
-) -> Result<()> {
+fn run_evm_dump(path: &Path, function: Option<&str>, inspect_only: bool, json: bool) -> Result<()> {
     let bytes = std::fs::read(path)?;
     if inspect_only {
         let rep = cuts::evm::inspect(&bytes);
@@ -7166,12 +7156,7 @@ fn run_evm_dump(
     Ok(())
 }
 
-fn run_ebpf_dump(
-    path: &Path,
-    section: Option<&str>,
-    inspect_only: bool,
-    json: bool,
-) -> Result<()> {
+fn run_ebpf_dump(path: &Path, section: Option<&str>, inspect_only: bool, json: bool) -> Result<()> {
     let bytes = std::fs::read(path)?;
     if inspect_only {
         let rep = cuts::ebpf::inspect(&bytes);
@@ -7201,12 +7186,7 @@ fn run_legacy_dump(path: &Path, function: Option<&str>, json: bool) -> Result<()
     Ok(())
 }
 
-fn run_axml_dump(
-    path: &Path,
-    member: Option<&str>,
-    inspect_only: bool,
-    json: bool,
-) -> Result<()> {
+fn run_axml_dump(path: &Path, member: Option<&str>, inspect_only: bool, json: bool) -> Result<()> {
     let bytes = cuts::android_axml::read_axml_from_path(path, member)?;
     let report = cuts::android_axml::decode(&bytes, !inspect_only)?;
     if json || inspect_only {
@@ -7265,7 +7245,9 @@ fn run_hash_cli(
         (Some(p), None, None) => std::fs::read(p)?,
         (None, Some(t), None) => t.as_bytes().to_vec(),
         (None, None, Some(h)) => cuts::crypto_hash::hex_decode(h)?,
-        _ => anyhow::bail!("provide exactly one input source: <PATH>, --text <TEXT>, or --hex <HEX>"),
+        _ => {
+            anyhow::bail!("provide exactly one input source: <PATH>, --text <TEXT>, or --hex <HEX>")
+        }
     };
     let hmac_key = hmac_key_hex
         .map(cuts::crypto_hash::hex_decode)
@@ -7366,10 +7348,14 @@ fn run_reconstruct_cli(
         clean_unpacked,
     )?;
     let rep = cuts::reconstruct::reconstruct_project(&opts)?;
-    if let Ok(raw) = std::fs::read_to_string(output.join("diagnostics/reconstruction-diagnostics.json"))
+    if let Ok(raw) =
+        std::fs::read_to_string(output.join("diagnostics/reconstruction-diagnostics.json"))
         && let Ok(diag) = serde_json::from_str::<cuts::sar_diagnostics::SarDiagnosticsReport>(&raw)
     {
-        eprintln!("{}", cuts::sar_diagnostics::format_cuts_notification_banner(&diag));
+        eprintln!(
+            "{}",
+            cuts::sar_diagnostics::format_cuts_notification_banner(&diag)
+        );
     }
     println!("{}", serde_json::to_string_pretty(&rep)?);
     Ok(())
@@ -7413,10 +7399,14 @@ fn run_pipeline_cli(
         clean_unpacked,
     )?;
     let rep = cuts::reconstruct::run_full_pipeline(&opts)?;
-    if let Ok(raw) = std::fs::read_to_string(output.join("diagnostics/reconstruction-diagnostics.json"))
+    if let Ok(raw) =
+        std::fs::read_to_string(output.join("diagnostics/reconstruction-diagnostics.json"))
         && let Ok(diag) = serde_json::from_str::<cuts::sar_diagnostics::SarDiagnosticsReport>(&raw)
     {
-        eprintln!("{}", cuts::sar_diagnostics::format_cuts_notification_banner(&diag));
+        eprintln!(
+            "{}",
+            cuts::sar_diagnostics::format_cuts_notification_banner(&diag)
+        );
     }
     println!("{}", serde_json::to_string_pretty(&rep)?);
     Ok(())
@@ -7476,7 +7466,8 @@ fn run_pqc_crypto_cli(action: PqcCryptoAction) -> Result<()> {
                 &[0x22u8; 32],
                 &[0x33u8; 32],
             )?;
-            let sig = cuts::pqc_crypto::slh_dsa_sign(param, &sk, message.as_bytes(), &[0x44u8; 32])?;
+            let sig =
+                cuts::pqc_crypto::slh_dsa_sign(param, &sk, message.as_bytes(), &[0x44u8; 32])?;
             let ok = cuts::pqc_crypto::slh_dsa_verify(param, &pk, message.as_bytes(), &sig);
             println!(
                 "{}",
@@ -7525,7 +7516,12 @@ fn run_pqc_crypto_cli(action: PqcCryptoAction) -> Result<()> {
     Ok(())
 }
 
-fn write_rel_output(dir: &Path, rel_path: &str, content: &str, written: &mut Vec<String>) -> Result<()> {
+fn write_rel_output(
+    dir: &Path,
+    rel_path: &str,
+    content: &str,
+    written: &mut Vec<String>,
+) -> Result<()> {
     let mut safe = PathBuf::new();
     for comp in Path::new(rel_path).components() {
         if let std::path::Component::Normal(seg) = comp {

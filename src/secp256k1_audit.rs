@@ -196,11 +196,7 @@ pub fn mod_add(a: &U256, b: &U256, m: &U256) -> U256 {
 
 pub fn mod_sub(a: &U256, b: &U256, m: &U256) -> U256 {
     let (diff, borrow) = a.sub_raw(b);
-    if borrow {
-        diff.add_raw(m).0
-    } else {
-        diff
-    }
+    if borrow { diff.add_raw(m).0 } else { diff }
 }
 
 /// Reduces `a` modulo `m` via exact bit shift-and-subtract (used for general 256-bit modulus).
@@ -210,7 +206,11 @@ pub fn mod_mul(a: &U256, b: &U256, m: &U256) -> U256 {
     }
     let mut res = U256::ZERO;
     let b_mod = mod_sub(b, &U256::ZERO, m);
-    let b_norm = if b_mod >= *m { b_mod.sub_raw(m).0 } else { b_mod };
+    let b_norm = if b_mod >= *m {
+        b_mod.sub_raw(m).0
+    } else {
+        b_mod
+    };
     for idx in (0..a.bit_len()).rev() {
         res = mod_add(&res, &res, m);
         if a.bit(idx) {
@@ -225,9 +225,7 @@ fn mul_wide(a: &U256, b: &U256) -> [u64; 8] {
     for i in 0..4 {
         let mut carry = 0u128;
         for j in 0..4 {
-            let t = u128::from(prod[i + j])
-                + u128::from(a.0[i]) * u128::from(b.0[j])
-                + carry;
+            let t = u128::from(prod[i + j]) + u128::from(a.0[i]) * u128::from(b.0[j]) + carry;
             prod[i + j] = t as u64;
             carry = t >> 64;
         }
@@ -445,7 +443,9 @@ impl SecpPoint {
                 ensure!(pt.is_on_curve(), "uncompressed pubkey not on secp256k1");
                 Ok(pt)
             }
-            _ => bail!("expected 33-byte compressed (02/03) or 65-byte uncompressed (04) secp256k1 public key"),
+            _ => bail!(
+                "expected 33-byte compressed (02/03) or 65-byte uncompressed (04) secp256k1 public key"
+            ),
         }
     }
 }
@@ -605,7 +605,10 @@ fn parse_der_int(bytes: &[u8], pos: &mut usize) -> Result<([u8; 32], bool)> {
     *pos += 1;
     let len = usize::from(bytes[*pos]);
     *pos += 1;
-    ensure!(len >= 1 && *pos + len <= bytes.len(), "invalid DER integer length");
+    ensure!(
+        len >= 1 && *pos + len <= bytes.len(),
+        "invalid DER integer length"
+    );
     let raw = &bytes[*pos..*pos + len];
     *pos += len;
 
@@ -637,11 +640,18 @@ pub fn parse_signature_hex(sig_hex: &str) -> Result<ParsedSignature> {
             r,
             s,
             recid,
-            encoding: if raw.len() == 65 { "compact65" } else { "compact64" },
+            encoding: if raw.len() == 65 {
+                "compact65"
+            } else {
+                "compact64"
+            },
             strict_der: false,
         });
     }
-    ensure!(raw.len() >= 8 && raw[0] == 0x30, "signature must be 64/65-byte compact hex or ASN.1 DER (0x30)");
+    ensure!(
+        raw.len() >= 8 && raw[0] == 0x30,
+        "signature must be 64/65-byte compact hex or ASN.1 DER (0x30)"
+    );
     let seq_len = usize::from(raw[1]);
     let strict_len = seq_len + 2 == raw.len();
     ensure!(seq_len + 2 <= raw.len(), "truncated ASN.1 DER sequence");
@@ -660,7 +670,10 @@ pub fn parse_signature_hex(sig_hex: &str) -> Result<ParsedSignature> {
 
 pub fn parse_msg_hash_hex(hex_str: &str) -> Result<[u8; 32]> {
     let raw = hex_decode(hex_str)?;
-    ensure!(raw.len() == 32, "message hash must be exactly 32 bytes (64 hex chars)");
+    ensure!(
+        raw.len() == 32,
+        "message hash must be exactly 32 bytes (64 hex chars)"
+    );
     Ok(raw.try_into().expect("32 bytes"))
 }
 
@@ -680,20 +693,22 @@ pub fn ecdsa_verify(pubkey: &SecpPoint, msg_hash: &[u8; 32], r: &U256, s: &U256)
     let z = U256::from_be_bytes(msg_hash);
     let u1 = fn_mul(&z, &w);
     let u2 = fn_mul(r, &w);
-    let pt = point_add_affine(&scalar_mul(&u1, &SecpPoint::GENERATOR), &scalar_mul(&u2, pubkey));
+    let pt = point_add_affine(
+        &scalar_mul(&u1, &SecpPoint::GENERATOR),
+        &scalar_mul(&u2, pubkey),
+    );
     if pt.infinity {
         return false;
     }
-    let rx = if pt.x >= SECP_N { pt.x.sub_raw(&SECP_N).0 } else { pt.x };
+    let rx = if pt.x >= SECP_N {
+        pt.x.sub_raw(&SECP_N).0
+    } else {
+        pt.x
+    };
     rx == *r
 }
 
-pub fn ecdsa_recover(
-    msg_hash: &[u8; 32],
-    r: &U256,
-    s: &U256,
-    recid: u8,
-) -> Option<SecpPoint> {
+pub fn ecdsa_recover(msg_hash: &[u8; 32], r: &U256, s: &U256, recid: u8) -> Option<SecpPoint> {
     let rec = if recid >= 27 { recid - 27 } else { recid };
     if rec > 3 || r.is_zero() || *r >= SECP_N || s.is_zero() || *s >= SECP_N {
         return None;
@@ -724,11 +739,18 @@ pub fn ecdsa_recover(
         U256::ZERO
     } else {
         let zm = if z >= SECP_N { z.sub_raw(&SECP_N).0 } else { z };
-        if zm.is_zero() { U256::ZERO } else { SECP_N.sub_raw(&zm).0 }
+        if zm.is_zero() {
+            U256::ZERO
+        } else {
+            SECP_N.sub_raw(&zm).0
+        }
     };
     let u1 = fn_mul(&neg_z, &r_inv);
     let u2 = fn_mul(s, &r_inv);
-    let q = point_add_affine(&scalar_mul(&u1, &SecpPoint::GENERATOR), &scalar_mul(&u2, &r_pt));
+    let q = point_add_affine(
+        &scalar_mul(&u1, &SecpPoint::GENERATOR),
+        &scalar_mul(&u2, &r_pt),
+    );
     (!q.infinity && ecdsa_verify(&q, msg_hash, r, s)).then_some(q)
 }
 
@@ -751,7 +773,8 @@ pub fn recover_privkey_from_reused_nonce(
     z2_bytes: &[u8; 32],
     s2: &U256,
 ) -> Option<NonceReuseRecovery> {
-    if r.is_zero() || *r >= SECP_N || s1.is_zero() || *s1 >= SECP_N || s2.is_zero() || *s2 >= SECP_N {
+    if r.is_zero() || *r >= SECP_N || s1.is_zero() || *s1 >= SECP_N || s2.is_zero() || *s2 >= SECP_N
+    {
         return None;
     }
     let z1 = {
@@ -775,7 +798,11 @@ pub fn recover_privkey_from_reused_nonce(
         };
         let k = fn_mul(&z_diff, &s_diff_inv);
         let k_pt = scalar_mul(&k, &SecpPoint::GENERATOR);
-        let rx = if k_pt.x >= SECP_N { k_pt.x.sub_raw(&SECP_N).0 } else { k_pt.x };
+        let rx = if k_pt.x >= SECP_N {
+            k_pt.x.sub_raw(&SECP_N).0
+        } else {
+            k_pt.x
+        };
         if rx != *r {
             continue;
         }
@@ -850,19 +877,18 @@ pub fn check_secp256k1_signature(
         signature_valid = Some(recovered_pt.is_some());
     }
 
-    let nonce_reuse_recovery = if let (Some(h2_hex), Some(s2_hex)) =
-        (second_msg_hash_hex, second_sig_hex)
-    {
-        let h2 = parse_msg_hash_hex(h2_hex)?;
-        let p2 = parse_signature_hex(s2_hex)?;
-        if p2.r == parsed.r {
-            recover_privkey_from_reused_nonce(&msg_hash, &parsed.r, &parsed.s, &h2, &p2.s)
+    let nonce_reuse_recovery =
+        if let (Some(h2_hex), Some(s2_hex)) = (second_msg_hash_hex, second_sig_hex) {
+            let h2 = parse_msg_hash_hex(h2_hex)?;
+            let p2 = parse_signature_hex(s2_hex)?;
+            if p2.r == parsed.r {
+                recover_privkey_from_reused_nonce(&msg_hash, &parsed.r, &parsed.s, &h2, &p2.s)
+            } else {
+                None
+            }
         } else {
             None
-        }
-    } else {
-        None
-    };
+        };
 
     Ok(Secp256k1CheckReport {
         status: "complete",
@@ -1068,7 +1094,9 @@ pub fn scan_crypto_bytes(bytes: &[u8]) -> Vec<(&'static str, &'static str, usize
         }
         for &idx in bucket {
             let sig = &sigs[idx];
-            if pos + sig.bytes.len() <= len && &bytes[pos..pos + sig.bytes.len()] == sig.bytes.as_slice() {
+            if pos + sig.bytes.len() <= len
+                && &bytes[pos..pos + sig.bytes.len()] == sig.bytes.as_slice()
+            {
                 found.push((sig.algorithm, sig.label, pos));
                 if found.len() >= MAX_HITS {
                     return found;
@@ -1096,10 +1124,7 @@ fn enclosing_symbol_name(symbols: &[(u64, u64, String)], va: u64) -> Option<Stri
     (va < start.saturating_add(limit)).then(|| name.clone())
 }
 
-fn probe_emulated_crypto(
-    image: &Image,
-    candidates: &[(u64, String)],
-) -> Vec<EmulatedCryptoMatch> {
+fn probe_emulated_crypto(image: &Image, candidates: &[(u64, String)]) -> Vec<EmulatedCryptoMatch> {
     if emulate::Convention::for_image(&image.info.format, &image.info.architecture).is_none() {
         return Vec::new();
     }
@@ -1163,7 +1188,16 @@ fn probe_emulated_crypto(
             ..Request::default()
         };
         for req in [&mut req1, &mut req2] {
-            let Ok(Ok(rep)) = emulate::run(&env, req, Render { full: true, offset: 0, limit: 32, include_stack: false }) else {
+            let Ok(Ok(rep)) = emulate::run(
+                &env,
+                req,
+                Render {
+                    full: true,
+                    offset: 0,
+                    limit: 32,
+                    include_stack: false,
+                },
+            ) else {
                 continue;
             };
             if let Some(views) = rep.body.get("views").and_then(|v| v.as_array()) {
@@ -1181,7 +1215,9 @@ fn probe_emulated_crypto(
                     }
                 }
             }
-            if !matches.last().is_some_and(|m| m.address == format!("0x{va:x}"))
+            if !matches
+                .last()
+                .is_some_and(|m| m.address == format!("0x{va:x}"))
                 && let Some(ranges) = rep
                     .body
                     .get("memory_written")
@@ -1202,7 +1238,10 @@ fn probe_emulated_crypto(
                     }
                 }
             }
-            if matches.last().is_some_and(|m| m.address == format!("0x{va:x}")) {
+            if matches
+                .last()
+                .is_some_and(|m| m.address == format!("0x{va:x}"))
+            {
                 break;
             }
         }
@@ -1241,8 +1280,16 @@ pub fn scan_crypto_path(path: &Path, verify_emulate: bool) -> Result<CryptoScanR
                 }
                 let lower = name.to_ascii_lowercase();
                 if [
-                    "md5", "sha1", "sha256", "sha512", "sha3", "keccak", "blake2", "secp256k1",
-                    "aes_", "chacha",
+                    "md5",
+                    "sha1",
+                    "sha256",
+                    "sha512",
+                    "sha3",
+                    "keccak",
+                    "blake2",
+                    "secp256k1",
+                    "aes_",
+                    "chacha",
                 ]
                 .iter()
                 .any(|kw| lower.contains(kw))
@@ -1260,8 +1307,16 @@ pub fn scan_crypto_path(path: &Path, verify_emulate: bool) -> Result<CryptoScanR
                 {
                     let lower = name.to_ascii_lowercase();
                     if [
-                        "md5", "sha1", "sha256", "sha512", "sha3", "keccak", "blake2", "secp256k1",
-                        "aes_", "chacha",
+                        "md5",
+                        "sha1",
+                        "sha256",
+                        "sha512",
+                        "sha3",
+                        "keccak",
+                        "blake2",
+                        "secp256k1",
+                        "aes_",
+                        "chacha",
                     ]
                     .iter()
                     .any(|kw| lower.contains(kw))
@@ -1363,7 +1418,11 @@ mod tests {
 
         let k = U256::from_u128(0x1337_cafe_babe);
         let r_pt = scalar_mul(&k, &SecpPoint::GENERATOR);
-        let r = if r_pt.x >= SECP_N { r_pt.x.sub_raw(&SECP_N).0 } else { r_pt.x };
+        let r = if r_pt.x >= SECP_N {
+            r_pt.x.sub_raw(&SECP_N).0
+        } else {
+            r_pt.x
+        };
         let k_inv = fn_inv(&k).unwrap();
 
         let h1 = sha256(b"message-one");
@@ -1376,8 +1435,8 @@ mod tests {
         // Force one signature to Low-S flip if needed to exercise flipped recovery too
         let s2_flipped = SECP_N.sub_raw(&s2).0;
 
-        let recid = (if r_pt.y.is_even() { 0u8 } else { 1u8 })
-            | (if r_pt.x >= SECP_N { 2u8 } else { 0u8 });
+        let recid =
+            (if r_pt.y.is_even() { 0u8 } else { 1u8 }) | (if r_pt.x >= SECP_N { 2u8 } else { 0u8 });
 
         let mut compact = Vec::with_capacity(65);
         compact.extend_from_slice(&r.to_be_bytes());
@@ -1403,7 +1462,9 @@ mod tests {
             report.recovered_pubkey_compressed.as_deref(),
             Some(pub_hex.as_str())
         );
-        let rec = report.nonce_reuse_recovery.expect("must recover private key");
+        let rec = report
+            .nonce_reuse_recovery
+            .expect("must recover private key");
         assert_eq!(rec.private_key, d.to_hex());
         assert_eq!(rec.nonce_k, k.to_hex());
         assert_eq!(rec.public_key_compressed, pub_hex);

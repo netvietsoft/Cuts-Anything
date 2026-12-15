@@ -339,7 +339,10 @@ fn gaps_by_element(word: u32) -> Option<Lifted> {
             bits,
             lane,
         };
-        return Some((op, vec![read_v(rd, bits), read_v(rn, bits), replicate(bits)]));
+        return Some((
+            op,
+            vec![read_v(rd, bits), read_v(rn, bits), replicate(bits)],
+        ));
     }
     if word & 0xbf00_f400 == 0x0f00_8000 {
         let bits = width(word);
@@ -1293,7 +1296,8 @@ mod tests {
     }
 
     #[test]
-    fn measured_words_decode_to_their_operations() {        use Aarch64IntrinsicOp as O;
+    fn measured_words_decode_to_their_operations() {
+        use Aarch64IntrinsicOp as O;
         // From the batch 9 measurement of opaque instructions.
         assert_eq!(
             op(0x6e24_3425), // cmhi v5.16b, v1.16b, v4.16b

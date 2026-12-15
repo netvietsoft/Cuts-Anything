@@ -162,7 +162,9 @@ namespace DemoGame.Combat
         if f.csharp_source.contains("[DllImport(\"kernel32.dll\"") {
             saw_pinvoke = true;
         }
-        if f.csharp_source.contains("@overrides DemoGame.Combat.BaseEntity.ComputeDamage") {
+        if f.csharp_source
+            .contains("@overrides DemoGame.Combat.BaseEntity.ComputeDamage")
+        {
             saw_override = true;
         }
         if f.csharp_source.contains("/// <summary>") {
@@ -251,7 +253,11 @@ public class MathKernel {
         ])
         .output()
         .expect("compile Java source");
-    assert!(c1.status.success(), "{}", String::from_utf8_lossy(&c1.stderr));
+    assert!(
+        c1.status.success(),
+        "{}",
+        String::from_utf8_lossy(&c1.stderr)
+    );
 
     let class_path = cls_dir.join("com/cuts/jvm/MathKernel.class");
     let rep = jvm_java_ast::decompile_jvm_path(&class_path, &JvmJavaDecompileOptions::default())
@@ -341,12 +347,9 @@ extern "C" __declspec(dllexport) int eval_actor(int seed) {
     );
 
     let store_dir = tmp.path().join("store");
-    let rep = cpp_ast::decompile_cpp_path(
-        &dll_out,
-        Some(&store_dir),
-        &CppDecompileOptions::default(),
-    )
-    .expect("cpp_ast");
+    let rep =
+        cpp_ast::decompile_cpp_path(&dll_out, Some(&store_dir), &CppDecompileOptions::default())
+            .expect("cpp_ast");
     assert!(rep.classes_recovered >= 2 || rep.functions_lifted >= 1);
     let combined: String = rep
         .headers
@@ -388,10 +391,12 @@ fn unified_polyglot_reconstruct_emits_dart_csharp_manifests_and_lineage() {
         },
     )
     .expect("dart_ast");
-    assert!(dart_rep
-        .method_channels
-        .iter()
-        .any(|c| c.channel == "com.cuts.app/wallet"));
+    assert!(
+        dart_rep
+            .method_channels
+            .iter()
+            .any(|c| c.channel == "com.cuts.app/wallet")
+    );
 
     // 3. Test unified reconstruct_project
     let mut opts = ReconstructOptions::new(input_dir, out_dir.clone(), store_dir);

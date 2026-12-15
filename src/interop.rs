@@ -1524,8 +1524,7 @@ fn plan(
             _ => {}
         }
     }
-    let cuts_function =
-        |address: u64| index.is_some_and(|index| index.at_entry(address).is_some());
+    let cuts_function = |address: u64| index.is_some_and(|index| index.at_entry(address).is_some());
     let is_function = |address: u64| file_functions.contains(&address) || cuts_function(address);
     // Desired entries: (kind, key) -> value.
     let mut desired: BTreeMap<(&'static str, String), Value> = BTreeMap::new();

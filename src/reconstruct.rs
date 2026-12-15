@@ -29,13 +29,13 @@ use crate::annotations::{self, Edit, Source, WriteOptions};
 use crate::emulate;
 use crate::image::Image;
 use crate::ir::{
-    self, Aarch64Condition, BinaryOp, ControlTarget, Effect, EffectiveAddress, FlagRule, FunctionIr,
-    Location, RegisterSlice, SelectCondition,
+    self, Aarch64Condition, BinaryOp, ControlTarget, Effect, EffectiveAddress, FlagRule,
+    FunctionIr, Location, RegisterSlice, SelectCondition,
 };
 use crate::lua_bc::{self, LuaOptions};
 use crate::onecall::{self, DecompileOptions, Subject};
 use crate::patch::asm::{Arch, assemble};
-use crate::patch::layout::{pe_checksum};
+use crate::patch::layout::pe_checksum;
 use crate::secp256k1_audit::{self, CryptoScanReport};
 use crate::{
     android_axml, android_components, android_resources, apple_bundle, artifact, asar,
@@ -412,7 +412,9 @@ fn is_native_executable_or_lib(path: &Path) -> bool {
         return artifact::kind(path).is_ok_and(|k| {
             matches!(
                 k,
-                artifact::ArtifactKind::Elf | artifact::ArtifactKind::Pe | artifact::ArtifactKind::MachO
+                artifact::ArtifactKind::Elf
+                    | artifact::ArtifactKind::Pe
+                    | artifact::ArtifactKind::MachO
             )
         });
     }
@@ -460,8 +462,12 @@ fn find_pe_zip_overlay(bytes: &[u8]) -> Option<usize> {
     let mut max_end = table + num_sec * 40;
     for i in 0..num_sec {
         let s = table + i * 40;
-        let raw_sz = u32::from_le_bytes([bytes[s + 16], bytes[s + 17], bytes[s + 18], bytes[s + 19]]) as usize;
-        let raw_ptr = u32::from_le_bytes([bytes[s + 20], bytes[s + 21], bytes[s + 22], bytes[s + 23]]) as usize;
+        let raw_sz =
+            u32::from_le_bytes([bytes[s + 16], bytes[s + 17], bytes[s + 18], bytes[s + 19]])
+                as usize;
+        let raw_ptr =
+            u32::from_le_bytes([bytes[s + 20], bytes[s + 21], bytes[s + 22], bytes[s + 23]])
+                as usize;
         if raw_ptr > 0 {
             max_end = max_end.max(raw_ptr.saturating_add(raw_sz));
         }
@@ -480,7 +486,11 @@ fn collect_initial_files(input: &Path, queue: &mut VecDeque<(PathBuf, usize)>) -
         queue.push_back((input.to_path_buf(), 0));
         return Ok(());
     }
-    ensure!(input.is_dir(), "input {} is neither a file nor directory", input.display());
+    ensure!(
+        input.is_dir(),
+        "input {} is neither a file nor directory",
+        input.display()
+    );
     let mut dirs = vec![input.to_path_buf()];
     let mut count = 0usize;
     while let Some(dir) = dirs.pop() {
@@ -547,8 +557,18 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
         if depth < MAX_PEEL_DEPTH {
             if komprese::has_magic(&head) {
                 let raw = fs::read(&path)?;
-                if let Ok(decompressed) = komprese::decompress(&raw, komprese::MAX_UNCOMPRESSED_BYTES) {
-                    let out_path = unpacked_root.join(format!("kom_{idx}_{}.bin", sanitize_c_ident(&path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "kom".into()))));
+                if let Ok(decompressed) =
+                    komprese::decompress(&raw, komprese::MAX_UNCOMPRESSED_BYTES)
+                {
+                    let out_path = unpacked_root.join(format!(
+                        "kom_{idx}_{}.bin",
+                        sanitize_c_ident(
+                            &path
+                                .file_stem()
+                                .map(|s| s.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| "kom".into())
+                        )
+                    ));
                     fs::write(&out_path, &decompressed)?;
                     ws.peeled.push(PeelRecord {
                         source: path.display().to_string(),
@@ -600,8 +620,20 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
                             fs::create_dir_all(p)?;
                         }
                         let mut out_f = File::create(&dest)?;
-                        if asar::extract_entry(&mut f, len, &entry.path, MAX_PEEL_FILE_BYTES as u64, &mut out_f).is_ok() {
-                            let ext = dest.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+                        if asar::extract_entry(
+                            &mut f,
+                            len,
+                            &entry.path,
+                            MAX_PEEL_FILE_BYTES as u64,
+                            &mut out_f,
+                        )
+                        .is_ok()
+                        {
+                            let ext = dest
+                                .extension()
+                                .and_then(|e| e.to_str())
+                                .unwrap_or("")
+                                .to_ascii_lowercase();
                             if matches!(ext.as_str(), "node" | "dll" | "so" | "exe") {
                                 queue.push_back((dest, depth + 1));
                             }
@@ -654,7 +686,9 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
                 }
                 let zip_out = unpacked_root.join(format!("zip_{idx}"));
                 fs::create_dir_all(&zip_out)?;
-                if let Ok(mut zf) = File::open(&path).and_then(|f| zip::ZipArchive::new(f).map_err(std::io::Error::other)) {
+                if let Ok(mut zf) = File::open(&path)
+                    .and_then(|f| zip::ZipArchive::new(f).map_err(std::io::Error::other))
+                {
                     let total = zf.len().min(MAX_ZIP_SCAN_ENTRIES);
                     for zi in 0..total {
                         if queue.len() >= MAX_QUEUE_FILES {
@@ -733,13 +767,19 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
             // PyInstaller / PE ZIP overlay
             if head.starts_with(b"MZ") || head.starts_with(b"\x7fELF") {
                 if let Ok(mut f) = File::open(&path)
-                    && let Ok(Some(py_rep)) = pyinstaller::inspect_embedded(&mut f, meta.len(), 0, 1000)
+                    && let Ok(Some(py_rep)) =
+                        pyinstaller::inspect_embedded(&mut f, meta.len(), 0, 1000)
                     && py_rep.total_entries > 0
                 {
                     let py_dir = unpacked_root.join(format!("pyinstaller_{idx}"));
                     fs::create_dir_all(&py_dir)?;
                     for entry in &py_rep.entries {
-                        if let Ok(mem) = pyinstaller::extract_carchive_member(&mut f, meta.len(), entry.index, MAX_PEEL_FILE_BYTES as u64) {
+                        if let Ok(mem) = pyinstaller::extract_carchive_member(
+                            &mut f,
+                            meta.len(),
+                            entry.index,
+                            MAX_PEEL_FILE_BYTES as u64,
+                        ) {
                             let dest = py_dir.join(sanitize_rel_path(&mem.name));
                             if let Some(p) = dest.parent() {
                                 fs::create_dir_all(p)?;
@@ -799,7 +839,10 @@ fn peel_layers(input: &Path, output_dir: &Path) -> Result<DiscoveredWorkspace> {
                 let thin = apple_bundle::extract_preferred_macho_slice(&bytes);
                 let thin_dir = unpacked_root.join("thin_slices");
                 fs::create_dir_all(&thin_dir)?;
-                let thin_path = thin_dir.join(format!("thin_{idx}_{}.macho", sanitize_c_ident(&fname_lower)));
+                let thin_path = thin_dir.join(format!(
+                    "thin_{idx}_{}.macho",
+                    sanitize_c_ident(&fname_lower)
+                ));
                 fs::write(&thin_path, thin)?;
                 ws.native_binaries.push(thin_path);
             } else {
@@ -1406,9 +1449,7 @@ fn stitch_android_layer(
         generated_files.push(dest.display().to_string());
     }
 
-    if let Some((r_rel, r_src)) =
-        dalvik_java::generate_r_java(app_package.as_deref(), &res_map)
-    {
+    if let Some((r_rel, r_src)) = dalvik_java::generate_r_java(app_package.as_deref(), &res_map) {
         let r_dest = output_dir.join("java").join(sanitize_rel_path(&r_rel));
         if let Some(p) = r_dest.parent() {
             fs::create_dir_all(p)?;
@@ -1451,7 +1492,8 @@ fn stitch_android_layer(
 
     // Phase A: Unbounded Multi-DEX indexing across all canonical and nested DEX files
     for dex_path in &sorted_dexes {
-        let Ok(snap) = store::snapshot_input(dex_path, store_root, store::default_max_input_bytes())
+        let Ok(snap) =
+            store::snapshot_input(dex_path, store_root, store::default_max_input_bytes())
         else {
             continue;
         };
@@ -1527,15 +1569,16 @@ fn stitch_android_layer(
                     1 => has_tier1 = true,
                     2 => has_tier2 = true,
                     3 => {
-                        let pri = if desc.ends_with("/StartupLauncher") || desc.ends_with("/VMRunner") {
-                            3u8
-                        } else if cls_has_native {
-                            2u8
-                        } else if desc.contains("Launcher") || desc.ends_with("/Application") {
-                            1u8
-                        } else {
-                            0u8
-                        };
+                        let pri =
+                            if desc.ends_with("/StartupLauncher") || desc.ends_with("/VMRunner") {
+                                3u8
+                            } else if cls_has_native {
+                                2u8
+                            } else if desc.contains("Launcher") || desc.ends_with("/Application") {
+                                1u8
+                            } else {
+                                0u8
+                            };
                         tier3_descs.push((pri, desc.to_owned()));
                     }
                     _ => has_tier4 = true,
@@ -1558,8 +1601,7 @@ fn stitch_android_layer(
             external_lineage: None,
         };
         if let Ok(refs) = dex::DalvikReferences::parse(&bytes) {
-            let (lg, oss_r, _) =
-                dalvik_java::build_dex_lineage_and_oss(&bytes, &refs, &link_ctx);
+            let (lg, oss_r, _) = dalvik_java::build_dex_lineage_and_oss(&bytes, &refs, &link_ctx);
             all_oss.push(oss_r);
             all_nodes.extend(lg.classes.into_values());
         }
@@ -1681,7 +1723,10 @@ fn stitch_android_layer(
     }
 
     if remaining_classes > 0 {
-        for meta in dex_metas.iter().filter(|m| m.has_tier4 || (!m.has_tier1 && !m.has_tier2)) {
+        for meta in dex_metas
+            .iter()
+            .filter(|m| m.has_tier4 || (!m.has_tier1 && !m.has_tier2))
+        {
             if remaining_classes == 0 {
                 break;
             }
@@ -1761,7 +1806,8 @@ fn stitch_unity_layer(
             fs::create_dir_all(&cs_dir)?;
 
             let mut json_methods = Vec::new();
-            let mut cs_src = String::from("// Auto-stitched IL2CPP Managed Signatures <-> Native VAs\n");
+            let mut cs_src =
+                String::from("// Auto-stitched IL2CPP Managed Signatures <-> Native VAs\n");
             for m in parsed.methods.iter().take(1024) {
                 if let Some(va) = m.va {
                     json_methods.push(json!({
@@ -1805,9 +1851,12 @@ fn stitch_scripts(
     generated_files: &mut Vec<String>,
 ) -> Result<()> {
     for (pi, pyc_path) in ws.pyc_files.iter().enumerate() {
-        if let Ok(snap) = store::snapshot_input(pyc_path, store_root, store::default_max_input_bytes())
-            && let Ok(art) = pyc_store::build_with_snapshot(store_root, &snap.binary_id, 0, &snap.path)
-            && let Ok(page) = pyc_store::page(store_root, &snap.binary_id, 0, &art.artifact_id, 0, 256)
+        if let Ok(snap) =
+            store::snapshot_input(pyc_path, store_root, store::default_max_input_bytes())
+            && let Ok(art) =
+                pyc_store::build_with_snapshot(store_root, &snap.binary_id, 0, &snap.path)
+            && let Ok(page) =
+                pyc_store::page(store_root, &snap.binary_id, 0, &art.artifact_id, 0, 256)
         {
             let py_dir = output_dir.join("python");
             fs::create_dir_all(&py_dir)?;
@@ -1816,7 +1865,12 @@ fn stitch_scripts(
                 .map(|s| sanitize_c_ident(&s.to_string_lossy()))
                 .unwrap_or_else(|| format!("script_{pi}"));
             let out = py_dir.join(format!("{stem}.py"));
-            let text: String = page.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n");
+            let text: String = page
+                .lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
             fs::write(&out, format!("{text}\n"))?;
             generated_files.push(out.display().to_string());
         }
@@ -1843,7 +1897,11 @@ fn stitch_scripts(
     Ok(())
 }
 
-pub(crate) fn collect_native_candidates(img: &Image, path: &Path, limit: usize) -> Vec<(u64, String, u64)> {
+pub(crate) fn collect_native_candidates(
+    img: &Image,
+    path: &Path,
+    limit: usize,
+) -> Vec<(u64, String, u64)> {
     let mut funcs: BTreeMap<u64, (String, u64)> = BTreeMap::new();
     if let Some(entry) = img.info.entry
         && img.is_executable_address(entry)
@@ -1867,7 +1925,10 @@ pub(crate) fn collect_native_candidates(img: &Image, path: &Path, limit: usize) 
             let addr = sym.address();
             if addr != 0
                 && img.is_executable_address(addr)
-                && matches!(sym.kind(), object::SymbolKind::Text | object::SymbolKind::Unknown)
+                && matches!(
+                    sym.kind(),
+                    object::SymbolKind::Text | object::SymbolKind::Unknown
+                )
             {
                 let name = sym
                     .name()
@@ -1892,10 +1953,7 @@ pub(crate) fn collect_native_candidates(img: &Image, path: &Path, limit: usize) 
     if let Ok(syms) = img.function_symbols(limit.saturating_mul(4).max(64)) {
         for (&addr, s) in &syms.entries {
             if img.is_executable_address(addr) {
-                let name = s
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| format!("sub_{addr:x}"));
+                let name = s.name.clone().unwrap_or_else(|| format!("sub_{addr:x}"));
                 funcs
                     .entry(addr)
                     .and_modify(|e| {
@@ -2000,7 +2058,8 @@ pub(crate) fn decompile_one_to_clean_c(
             tables_first: true,
         },
     ) {
-        let finished = annotations::present::finish_in(&session, raw_ans, Some(65_536), true, |v| v);
+        let finished =
+            annotations::present::finish_in(&session, raw_ans, Some(65_536), true, |v| v);
         let status = finished["status"].as_str().unwrap_or("partial").to_owned();
         if let Some(code) = finished["pseudocode"].as_str()
             && !code.trim().is_empty()
@@ -2012,7 +2071,10 @@ pub(crate) fn decompile_one_to_clean_c(
     }
 
     // Fallback: decode real instructions via instruction_window so zero stub functions are ever emitted
-    let mut fallback = format!("uint64_t {}(uint64_t arg0, uint64_t arg1) {{\n", sanitize_c_ident(name));
+    let mut fallback = format!(
+        "uint64_t {}(uint64_t arg0, uint64_t arg1) {{\n",
+        sanitize_c_ident(name)
+    );
     if let Ok(win) = crate::instruction_window::decode_window(img, va, 16, false)
         && !win.instructions.is_empty()
     {
@@ -2044,7 +2106,9 @@ fn stitch_native_c_project(
     )?;
     generated_files.push(types_h.display().to_string());
 
-    let mut fn_decls = String::from("#ifndef CUTS_FUNCTIONS_H\n#define CUTS_FUNCTIONS_H\n#include \"cuts_types.h\"\n\n");
+    let mut fn_decls = String::from(
+        "#ifndef CUTS_FUNCTIONS_H\n#define CUTS_FUNCTIONS_H\n#include \"cuts_types.h\"\n\n",
+    );
     let mut bin_provs = Vec::new();
     let mut total_fns = 0usize;
 
@@ -2052,7 +2116,8 @@ fn stitch_native_c_project(
         let Ok(img) = Image::open(&nat.path) else {
             continue;
         };
-        let candidates = collect_native_candidates(&img, &nat.path, opts.max_functions.clamp(1, 4096));
+        let candidates =
+            collect_native_candidates(&img, &nat.path, opts.max_functions.clamp(1, 4096));
         let rel_c = format!("native/src/{}.c", nat.stem);
         let abs_c = opts.output_dir.join(&rel_c);
         let mut c_src = format!(
@@ -2073,16 +2138,15 @@ fn stitch_native_c_project(
             let clean_ident = sanitize_c_ident(&name);
             fn_decls.push_str(&format!("// 0x{va:x} in {}\nuint64_t {clean_ident}(uint64_t arg0, uint64_t arg1, uint64_t arg2, uint64_t arg3);\n", nat.stem));
 
-            let (body, status) = decompile_one_to_clean_c(&opts.store_root, &nat.binary_id, &img, va, &clean_ident);
+            let (body, status) =
+                decompile_one_to_clean_c(&opts.store_root, &nat.binary_id, &img, va, &clean_ident);
             c_src.push_str(&format!(
                 "// @cuts_fn name={name} binary_id={} arch={} format={} va=0x{va:x} size={size}\n\
                  // @cuts_template return: 0\n\
                  // @cuts_template expr: arg0 + arg1\n\
                  // @cuts_template asm: mov rax, rcx; ret\n\
                  {body}\n\n",
-                nat.binary_id,
-                img.info.architecture,
-                img.info.format,
+                nat.binary_id, img.info.architecture, img.info.format,
             ));
 
             fn_provs.push(FunctionProvenance {
@@ -2170,17 +2234,50 @@ fn tokenize_expr(input: &str) -> Result<Vec<Tok>> {
             continue;
         }
         match b[i] {
-            b'+' => { toks.push(Tok::Plus); i += 1; }
-            b'-' => { toks.push(Tok::Minus); i += 1; }
-            b'*' => { toks.push(Tok::Star); i += 1; }
-            b'&' => { toks.push(Tok::Amp); i += 1; }
-            b'|' => { toks.push(Tok::Pipe); i += 1; }
-            b'^' => { toks.push(Tok::Caret); i += 1; }
-            b'~' => { toks.push(Tok::Tilde); i += 1; }
-            b'(' => { toks.push(Tok::LParen); i += 1; }
-            b')' => { toks.push(Tok::RParen); i += 1; }
-            b'<' if i + 1 < b.len() && b[i + 1] == b'<' => { toks.push(Tok::Shl); i += 2; }
-            b'>' if i + 1 < b.len() && b[i + 1] == b'>' => { toks.push(Tok::Shr); i += 2; }
+            b'+' => {
+                toks.push(Tok::Plus);
+                i += 1;
+            }
+            b'-' => {
+                toks.push(Tok::Minus);
+                i += 1;
+            }
+            b'*' => {
+                toks.push(Tok::Star);
+                i += 1;
+            }
+            b'&' => {
+                toks.push(Tok::Amp);
+                i += 1;
+            }
+            b'|' => {
+                toks.push(Tok::Pipe);
+                i += 1;
+            }
+            b'^' => {
+                toks.push(Tok::Caret);
+                i += 1;
+            }
+            b'~' => {
+                toks.push(Tok::Tilde);
+                i += 1;
+            }
+            b'(' => {
+                toks.push(Tok::LParen);
+                i += 1;
+            }
+            b')' => {
+                toks.push(Tok::RParen);
+                i += 1;
+            }
+            b'<' if i + 1 < b.len() && b[i + 1] == b'<' => {
+                toks.push(Tok::Shl);
+                i += 2;
+            }
+            b'>' if i + 1 < b.len() && b[i + 1] == b'>' => {
+                toks.push(Tok::Shr);
+                i += 2;
+            }
             c if c.is_ascii_digit() => {
                 let start = i;
                 while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
@@ -2327,7 +2424,9 @@ impl<'a> ExprParser<'a> {
                 "arg1" | "a1" | "x1" | "rdx" | "rsi" => Ok(ExprAst::Arg(1)),
                 "arg2" | "a2" | "x2" | "r8" => Ok(ExprAst::Arg(2)),
                 "arg3" | "a3" | "x3" | "r9" => Ok(ExprAst::Arg(3)),
-                other => bail!("unknown identifier {other:?} in @cuts_override expr (use arg0..arg3)"),
+                other => {
+                    bail!("unknown identifier {other:?} in @cuts_override expr (use arg0..arg3)")
+                }
             },
             Some(Tok::LParen) => {
                 let inner = self.parse_or()?;
@@ -2368,7 +2467,7 @@ fn emit_x86_expr(node: &ExprAst, out: &mut Vec<u8>) {
                 ExprOp::Sub => out.extend_from_slice(&[0x4c, 0x29, 0xd0]), // sub rax, r10
                 ExprOp::Mul => out.extend_from_slice(&[0x49, 0x0f, 0xaf, 0xc2]), // imul rax, r10
                 ExprOp::And => out.extend_from_slice(&[0x4c, 0x21, 0xd0]), // and rax, r10
-                ExprOp::Or => out.extend_from_slice(&[0x4c, 0x09, 0xd0]), // or rax, r10
+                ExprOp::Or => out.extend_from_slice(&[0x4c, 0x09, 0xd0]),  // or rax, r10
                 ExprOp::Xor => out.extend_from_slice(&[0x4c, 0x31, 0xd0]), // xor rax, r10
                 ExprOp::Shl => {
                     out.extend_from_slice(&[0x4c, 0x89, 0xd1]); // mov rcx, r10
@@ -2482,7 +2581,10 @@ fn compile_override(
         }
         (OverrideSpec::Expr(expr_str), "x86_64") => {
             let toks = tokenize_expr(expr_str)?;
-            let mut p = ExprParser { toks: &toks, pos: 0 };
+            let mut p = ExprParser {
+                toks: &toks,
+                pos: 0,
+            };
             let ast = p.parse_or()?;
             ensure!(p.peek().is_none(), "trailing tokens in @cuts_override expr");
             let mut code = Vec::new();
@@ -2505,7 +2607,10 @@ fn compile_override(
         }
         (OverrideSpec::Expr(expr_str), a) if a == "aarch64" || a == "arm64" => {
             let toks = tokenize_expr(expr_str)?;
-            let mut p = ExprParser { toks: &toks, pos: 0 };
+            let mut p = ExprParser {
+                toks: &toks,
+                pos: 0,
+            };
             let ast = p.parse_or()?;
             ensure!(p.peek().is_none(), "trailing tokens in @cuts_override expr");
             let mut code = Vec::new();
@@ -2531,8 +2636,9 @@ fn compile_override(
                 !asm_str.trim().is_empty(),
                 "@cuts_override asm must list instructions"
             );
-            let mut res = assemble(asm_arch, base_va, asm_str, &|_| None)
-                .map_err(|(idx, e)| anyhow::anyhow!("assembling override instruction #{idx}: {e}"))?;
+            let mut res = assemble(asm_arch, base_va, asm_str, &|_| None).map_err(|(idx, e)| {
+                anyhow::anyhow!("assembling override instruction #{idx}: {e}")
+            })?;
             let mut out = Vec::new();
             for row in res.drain(..) {
                 out.extend_from_slice(&row.bytes);
@@ -2567,7 +2673,10 @@ fn parse_c_overrides(project_dir: &Path) -> Result<Vec<ParsedOverride>> {
         let mut cur_meta: Option<(String, String, u64, u64)> = None;
         for line in text.lines() {
             let t = line.trim();
-            if let Some(rest) = t.strip_prefix("// @cuts_fn ").or_else(|| t.strip_prefix("@cuts_fn ")) {
+            if let Some(rest) = t
+                .strip_prefix("// @cuts_fn ")
+                .or_else(|| t.strip_prefix("@cuts_fn "))
+            {
                 let mut name = String::new();
                 let mut bin_id = String::new();
                 let mut va = 0u64;
@@ -2589,11 +2698,14 @@ fn parse_c_overrides(project_dir: &Path) -> Result<Vec<ParsedOverride>> {
                 continue;
             }
             if let Some((ref bin_id, ref name, va, size)) = cur_meta
-                && let Some(ov_body) = t.strip_prefix("// @cuts_override ").or_else(|| t.strip_prefix("@cuts_override "))
+                && let Some(ov_body) = t
+                    .strip_prefix("// @cuts_override ")
+                    .or_else(|| t.strip_prefix("@cuts_override "))
             {
                 let spec = if let Some(r) = ov_body.strip_prefix("return:") {
                     let s = r.trim();
-                    let val = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                    let val = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X"))
+                    {
                         i64::from_str_radix(h, 16)?
                     } else {
                         s.parse::<i64>()?
@@ -2631,9 +2743,15 @@ fn inject_pe_cuts_tx_cave(
     caves: &[(u64, usize, OverrideSpec)],
     arch: &str,
 ) -> Result<Vec<(u64, u64, usize)>> {
-    ensure!(bytes.len() >= 0x80 && bytes.starts_with(b"MZ"), "invalid PE");
+    ensure!(
+        bytes.len() >= 0x80 && bytes.starts_with(b"MZ"),
+        "invalid PE"
+    );
     let pe_off = u32::from_le_bytes([bytes[0x3c], bytes[0x3d], bytes[0x3e], bytes[0x3f]]) as usize;
-    ensure!(pe_off + 24 <= bytes.len() && &bytes[pe_off..pe_off + 4] == b"PE\0\0", "missing PE signature");
+    ensure!(
+        pe_off + 24 <= bytes.len() && &bytes[pe_off..pe_off + 4] == b"PE\0\0",
+        "missing PE signature"
+    );
     let coff = pe_off + 4;
     let num_sec = u16::from_le_bytes([bytes[coff + 2], bytes[coff + 3]]) as usize;
     let opt_sz = u16::from_le_bytes([bytes[coff + 16], bytes[coff + 17]]) as usize;
@@ -2644,8 +2762,10 @@ fn inject_pe_cuts_tx_cave(
         0x10b => u64::from(u32::from_le_bytes(bytes[opt + 28..opt + 32].try_into()?)),
         _ => bail!("unsupported PE magic {magic:#x}"),
     };
-    let sec_align = u64::from(u32::from_le_bytes(bytes[opt + 32..opt + 36].try_into()?)).max(0x1000);
-    let file_align = u64::from(u32::from_le_bytes(bytes[opt + 36..opt + 40].try_into()?)).max(0x200);
+    let sec_align =
+        u64::from(u32::from_le_bytes(bytes[opt + 32..opt + 36].try_into()?)).max(0x1000);
+    let file_align =
+        u64::from(u32::from_le_bytes(bytes[opt + 36..opt + 40].try_into()?)).max(0x200);
     let size_of_headers = u32::from_le_bytes(bytes[opt + 60..opt + 64].try_into()?) as usize;
     let checksum_off = (opt + 64) as u64;
     let table_end = opt + opt_sz + num_sec * 40;
@@ -2698,7 +2818,10 @@ fn inject_pe_cuts_tx_cave(
         } else {
             let delta = (cave_va as i64) - (*orig_va as i64);
             let imm26 = delta / 4;
-            ensure!((-(1 << 25)..(1 << 25)).contains(&imm26), "AArch64 .cuts_tx branch out of 128 MiB range");
+            ensure!(
+                (-(1 << 25)..(1 << 25)).contains(&imm26),
+                "AArch64 .cuts_tx branch out of 128 MiB range"
+            );
             let w = 0x1400_0000u32 | ((imm26 as u32) & 0x03ff_ffff);
             bytes[*orig_file_off..*orig_file_off + 4].copy_from_slice(&w.to_le_bytes());
         }
@@ -2734,11 +2857,17 @@ fn inject_elf64_cuts_tx_cave(
     caves: &[(u64, usize, OverrideSpec)],
     arch: &str,
 ) -> Result<Vec<(u64, u64, usize)>> {
-    ensure!(bytes.len() >= 64 && bytes.starts_with(b"\x7fELF") && bytes[4] == 2 && bytes[5] == 1, "only ELF64 little-endian supported for cave injection");
+    ensure!(
+        bytes.len() >= 64 && bytes.starts_with(b"\x7fELF") && bytes[4] == 2 && bytes[5] == 1,
+        "only ELF64 little-endian supported for cave injection"
+    );
     let phoff = u64::from_le_bytes(bytes[32..40].try_into()?) as usize;
     let phentsize = u16::from_le_bytes(bytes[54..56].try_into()?) as usize;
     let phnum = u16::from_le_bytes(bytes[56..58].try_into()?) as usize;
-    ensure!(phentsize >= 56 && phoff + phnum * phentsize <= bytes.len(), "truncated ELF64 program headers");
+    ensure!(
+        phentsize >= 56 && phoff + phnum * phentsize <= bytes.len(),
+        "truncated ELF64 program headers"
+    );
 
     let mut max_vaddr_end = 0u64;
     let mut spare_phdr: Option<usize> = None;
@@ -2753,7 +2882,8 @@ fn inject_elf64_cuts_tx_cave(
             spare_phdr = Some(p);
         }
     }
-    let slot = spare_phdr.context("ELF64 has no PT_NOTE/PT_NULL phdr slot to convert to PT_LOAD .cuts_tx")?;
+    let slot = spare_phdr
+        .context("ELF64 has no PT_NOTE/PT_NULL phdr slot to convert to PT_LOAD .cuts_tx")?;
     let new_file_off = align_up(bytes.len() as u64, 0x1000);
     let new_vaddr = align_up(max_vaddr_end, 0x1000);
     bytes.resize(new_file_off as usize, 0);
@@ -2778,7 +2908,10 @@ fn inject_elf64_cuts_tx_cave(
         } else {
             let delta = (cave_va as i64) - (*orig_va as i64);
             let imm26 = delta / 4;
-            ensure!((-(1 << 25)..(1 << 25)).contains(&imm26), "AArch64 .cuts_tx branch out of 128 MiB range");
+            ensure!(
+                (-(1 << 25)..(1 << 25)).contains(&imm26),
+                "AArch64 .cuts_tx branch out of 128 MiB range"
+            );
             let w = 0x1400_0000u32 | ((imm26 as u32) & 0x03ff_ffff);
             bytes[*orig_file_off..*orig_file_off + 4].copy_from_slice(&w.to_le_bytes());
         }
@@ -2841,7 +2974,12 @@ fn emulate_return_u64(bin_path: &Path, va: u64, args: &[u64]) -> Option<String> 
 }
 
 fn repack_asar_dir(asar_dir: &Path, dest: &Path) -> Result<()> {
-    fn walk(_base: &Path, dir: &Path, data: &mut Vec<u8>, node: &mut serde_json::Map<String, Value>) -> Result<()> {
+    fn walk(
+        _base: &Path,
+        dir: &Path,
+        data: &mut Vec<u8>,
+        node: &mut serde_json::Map<String, Value>,
+    ) -> Result<()> {
         let mut entries: Vec<_> = fs::read_dir(dir)?.collect::<std::result::Result<Vec<_>, _>>()?;
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
@@ -2911,12 +3049,18 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
             continue;
         }
         let src_bin = PathBuf::from(&bin_prov.source_path);
-        ensure!(src_bin.is_file(), "source binary missing: {}", src_bin.display());
+        ensure!(
+            src_bin.is_file(),
+            "source binary missing: {}",
+            src_bin.display()
+        );
         let mut bytes = fs::read(&src_bin)?;
         let img = Image::open(&src_bin)?;
         let arch = img.info.architecture.clone();
         let format = img.info.format.clone();
-        let nop = Arch::from_layout(&arch).map(|a| a.nop().to_vec()).unwrap_or_else(|| vec![0x90]);
+        let nop = Arch::from_layout(&arch)
+            .map(|a| a.nop().to_vec())
+            .unwrap_or_else(|| vec![0x90]);
 
         let out_file = if let Some(explicit) = output_path
             && manifest.binaries.len() == 1
@@ -2938,8 +3082,9 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
         let mut pending_records: Vec<AppliedPatchRecord> = Vec::new();
 
         for ov in ovs {
-            let file_off = va_to_file_offset(&img, ov.va)
-                .with_context(|| format!("VA 0x{:x} has no file backing in {}", ov.va, bin_prov.stem))?;
+            let file_off = va_to_file_offset(&img, ov.va).with_context(|| {
+                format!("VA 0x{:x} has no file backing in {}", ov.va, bin_prov.stem)
+            })?;
             let probe_bytes = compile_override(&ov.spec, &arch, &format, ov.va)?;
             let em_before = emulate_return_u64(&src_bin, ov.va, &[2, 3]);
 
@@ -2965,7 +3110,8 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
                 });
             } else {
                 ensure!(
-                    (arch == "x86_64" && ov.orig_size >= 5) || (arch == "aarch64" && ov.orig_size >= 4),
+                    (arch == "x86_64" && ov.orig_size >= 5)
+                        || (arch == "aarch64" && ov.orig_size >= 4),
                     "function {} @ 0x{:x} (size={}) too small for trampoline",
                     ov.fn_name,
                     ov.va,
@@ -2985,7 +3131,9 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
                 "elf" => inject_elf64_cuts_tx_cave(&mut bytes, &req_tuples, &arch)?,
                 other => bail!(".cuts_tx cave injection not supported for format {other:?}"),
             };
-            for ((orig_va, cave_va, new_len), (_, _, _, ov)) in placements.into_iter().zip(cave_requests.iter()) {
+            for ((orig_va, cave_va, new_len), (_, _, _, ov)) in
+                placements.into_iter().zip(cave_requests.iter())
+            {
                 pending_records.push(AppliedPatchRecord {
                     binary: bin_prov.stem.clone(),
                     function_name: ov.fn_name.clone(),
@@ -3043,7 +3191,10 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
                     .iter()
                     .map(|p| {
                         let pb = PathBuf::from(p);
-                        let nm = pb.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                        let nm = pb
+                            .file_name()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or_default();
                         (nm, pb)
                     })
                     .collect();
@@ -3051,7 +3202,10 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
                     if let Ok(e) = zip.by_index(i)
                         && let Ok(en) = e.name().map(|c| c.into_owned())
                     {
-                        let base = Path::new(&en).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                        let base = Path::new(&en)
+                            .file_name()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or_default();
                         if let Some(local_p) = rebuilt_by_name.get(&base)
                             && let Ok(raw) = fs::read(local_p)
                         {
@@ -3070,7 +3224,10 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
                             let ep = entry.path();
                             if ep.is_dir() {
                                 stack.push(ep);
-                            } else if ep.extension().and_then(|s| s.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("xml"))
+                            } else if ep
+                                .extension()
+                                .and_then(|s| s.to_str())
+                                .is_some_and(|x| x.eq_ignore_ascii_case("xml"))
                                 && let Ok(rel) = ep.strip_prefix(&android_dir)
                                 && let Ok(raw) = fs::read(&ep)
                             {
@@ -3130,13 +3287,23 @@ pub fn rebuild_project(project_dir: &Path, output_path: Option<&Path>) -> Result
             } else {
                 rebuilt_dir.join("app_rebuilt.ipa")
             };
-            let stripped_fws: Vec<String> = fs::read_to_string(project_dir.join("oss/third-party-report.json"))
-                .ok()
-                .and_then(|s| serde_json::from_str::<oss_resolver::OssResolutionReport>(&s).ok())
-                .map(|r| r.stripped_libraries)
-                .unwrap_or_default();
+            let stripped_fws: Vec<String> =
+                fs::read_to_string(project_dir.join("oss/third-party-report.json"))
+                    .ok()
+                    .and_then(|s| {
+                        serde_json::from_str::<oss_resolver::OssResolutionReport>(&s).ok()
+                    })
+                    .map(|r| r.stripped_libraries)
+                    .unwrap_or_default();
             let clean_plist = fs::read_to_string(project_dir.join("apple/Info.plist")).ok();
-            if apple_bundle::repack_ipa_adhoc(&ipa_p, &out_ipa, &stripped_fws, clean_plist.as_deref()).is_ok() {
+            if apple_bundle::repack_ipa_adhoc(
+                &ipa_p,
+                &out_ipa,
+                &stripped_fws,
+                clean_plist.as_deref(),
+            )
+            .is_ok()
+            {
                 ipa_repacked = Some(out_ipa.display().to_string());
             }
         }
@@ -3310,18 +3477,18 @@ fn x86_cond_c(code: &str) -> &'static str {
 
 fn a64_cond_c(code: u8) -> &'static str {
     match code & 0xf {
-        0 => "((ctx->nzcv >> 2) & 1)",                           // eq (Z==1)
-        1 => "!((ctx->nzcv >> 2) & 1)",                          // ne (Z==0)
-        2 => "((ctx->nzcv >> 1) & 1)",                           // cs/hs (C==1)
-        3 => "!((ctx->nzcv >> 1) & 1)",                          // cc/lo (C==0)
-        4 => "((ctx->nzcv >> 3) & 1)",                           // mi (N==1)
-        5 => "!((ctx->nzcv >> 3) & 1)",                          // pl (N==0)
-        6 => "(ctx->nzcv & 1)",                                  // vs (V==1)
-        7 => "!(ctx->nzcv & 1)",                                 // vc (V==0)
+        0 => "((ctx->nzcv >> 2) & 1)",  // eq (Z==1)
+        1 => "!((ctx->nzcv >> 2) & 1)", // ne (Z==0)
+        2 => "((ctx->nzcv >> 1) & 1)",  // cs/hs (C==1)
+        3 => "!((ctx->nzcv >> 1) & 1)", // cc/lo (C==0)
+        4 => "((ctx->nzcv >> 3) & 1)",  // mi (N==1)
+        5 => "!((ctx->nzcv >> 3) & 1)", // pl (N==0)
+        6 => "(ctx->nzcv & 1)",         // vs (V==1)
+        7 => "!(ctx->nzcv & 1)",        // vc (V==0)
         8 => "(((ctx->nzcv >> 1) & 1) && !((ctx->nzcv >> 2) & 1))", // hi
         9 => "(!((ctx->nzcv >> 1) & 1) || ((ctx->nzcv >> 2) & 1))", // ls
-        10 => "(((ctx->nzcv >> 3) & 1) == (ctx->nzcv & 1))",     // ge
-        11 => "(((ctx->nzcv >> 3) & 1) != (ctx->nzcv & 1))",     // lt
+        10 => "(((ctx->nzcv >> 3) & 1) == (ctx->nzcv & 1))", // ge
+        11 => "(((ctx->nzcv >> 3) & 1) != (ctx->nzcv & 1))", // lt
         12 => "(!((ctx->nzcv >> 2) & 1) && (((ctx->nzcv >> 3) & 1) == (ctx->nzcv & 1)))", // gt
         13 => "(((ctx->nzcv >> 2) & 1) || (((ctx->nzcv >> 3) & 1) != (ctx->nzcv & 1)))", // le
         _ => "1",
@@ -3364,14 +3531,27 @@ fn value_c(v: &ir::Value) -> String {
                 ea_c(address)
             }
         }
-        ir::Value::Extend { value, bits, signed } => {
+        ir::Value::Extend {
+            value,
+            bits,
+            signed,
+        } => {
             let inner = value_c(value);
             if *signed {
                 let sbits = value_width(value);
                 match sbits {
-                    8 => format!("((uint64_t)(int64_t)(int8_t)(uint8_t)({inner}) & {})", mask_c(*bits)),
-                    16 => format!("((uint64_t)(int64_t)(int16_t)(uint16_t)({inner}) & {})", mask_c(*bits)),
-                    32 => format!("((uint64_t)(int64_t)(int32_t)(uint32_t)({inner}) & {})", mask_c(*bits)),
+                    8 => format!(
+                        "((uint64_t)(int64_t)(int8_t)(uint8_t)({inner}) & {})",
+                        mask_c(*bits)
+                    ),
+                    16 => format!(
+                        "((uint64_t)(int64_t)(int16_t)(uint16_t)({inner}) & {})",
+                        mask_c(*bits)
+                    ),
+                    32 => format!(
+                        "((uint64_t)(int64_t)(int32_t)(uint32_t)({inner}) & {})",
+                        mask_c(*bits)
+                    ),
                     _ => format!("(({inner}) & {})", mask_c(*bits)),
                 }
             } else {
@@ -3384,14 +3564,23 @@ fn value_c(v: &ir::Value) -> String {
         ir::Value::CountLeadingZeros { value, bits } => {
             format!("cuts_clz({}, {bits})", value_c(value))
         }
-        ir::Value::MultiplyHigh { left, right, signed } => {
+        ir::Value::MultiplyHigh {
+            left,
+            right,
+            signed,
+        } => {
             if *signed {
                 format!("cuts_mulhi_s({}, {})", value_c(left), value_c(right))
             } else {
                 format!("cuts_mulhi_u({}, {})", value_c(left), value_c(right))
             }
         }
-        ir::Value::Binary { op, left, right, bits } => {
+        ir::Value::Binary {
+            op,
+            left,
+            right,
+            bits,
+        } => {
             let l = value_c(left);
             let r = value_c(right);
             let m = mask_c(*bits);
@@ -3479,11 +3668,18 @@ fn lower_function_ir_to_c(
                         out.push_str(&format!("    uint64_t {tmp} = {};\n", value_c(value)));
                         match destination {
                             Location::Register { slice } => {
-                                deferred_writes.push(write_slice_c(slice, &tmp, *zero_extend_upper));
+                                deferred_writes.push(write_slice_c(
+                                    slice,
+                                    &tmp,
+                                    *zero_extend_upper,
+                                ));
                             }
                             Location::Memory { address, bits } => {
                                 let addr_tmp = format!("a_{write_idx}");
-                                out.push_str(&format!("    uint64_t {addr_tmp} = {};\n", ea_c(address)));
+                                out.push_str(&format!(
+                                    "    uint64_t {addr_tmp} = {};\n",
+                                    ea_c(address)
+                                ));
                                 let bytes = (*bits / 8).clamp(1, 8);
                                 deferred_writes.push(format!(
                                     "cuts_write_mem(ctx, {addr_tmp}, {bytes}, {tmp});"
@@ -3520,13 +3716,21 @@ fn lower_function_ir_to_c(
                         out.push_str(&format!("    uint64_t fl = {l_c}; uint64_t fr = {r_c};\n"));
                         let rcode = match rule {
                             FlagRule::X86Add => format!("cuts_flags_add(ctx, fl, fr, {bits});"),
-                            FlagRule::X86Subtract => format!("cuts_flags_sub(ctx, fl, fr, {bits});"),
-                            FlagRule::X86Logic => format!("cuts_flags_logic(ctx, (fl & fr), {bits});"),
+                            FlagRule::X86Subtract => {
+                                format!("cuts_flags_sub(ctx, fl, fr, {bits});")
+                            }
+                            FlagRule::X86Logic => {
+                                format!("cuts_flags_logic(ctx, (fl & fr), {bits});")
+                            }
                             FlagRule::X86Increment => format!("cuts_flags_inc(ctx, fl, {bits});"),
                             FlagRule::X86Decrement => format!("cuts_flags_dec(ctx, fl, {bits});"),
                             FlagRule::Aarch64Add => format!("cuts_nzcv_add(ctx, fl, fr, {bits});"),
-                            FlagRule::Aarch64Subtract => format!("cuts_nzcv_sub(ctx, fl, fr, {bits});"),
-                            FlagRule::Aarch64Logic => format!("cuts_nzcv_logic(ctx, (fl & fr), {bits});"),
+                            FlagRule::Aarch64Subtract => {
+                                format!("cuts_nzcv_sub(ctx, fl, fr, {bits});")
+                            }
+                            FlagRule::Aarch64Logic => {
+                                format!("cuts_nzcv_logic(ctx, (fl & fr), {bits});")
+                            }
                             _ => {
                                 let expr = match op {
                                     BinaryOp::Add => "fl + fr",
@@ -3567,7 +3771,8 @@ fn lower_function_ir_to_c(
                             }
                             ControlTarget::Indirect { value } => {
                                 out.push_str(&format!("    uint64_t jt = {};\n", value_c(value)));
-                                deferred_transfers.push("return cuts_dispatch(ctx, jt);".to_owned());
+                                deferred_transfers
+                                    .push("return cuts_dispatch(ctx, jt);".to_owned());
                             }
                         }
                     }
@@ -3604,7 +3809,9 @@ fn lower_function_ir_to_c(
                         let next_va = insn.address + u64::from(insn.size);
                         let is_x86 = arch.starts_with("x86");
                         let push_ret = if is_x86 {
-                            format!("ctx->rsp -= 8ULL; cuts_write_mem(ctx, ctx->rsp, 8, 0x{next_va:x}ULL); ")
+                            format!(
+                                "ctx->rsp -= 8ULL; cuts_write_mem(ctx, ctx->rsp, 8, 0x{next_va:x}ULL); "
+                            )
                         } else {
                             format!("ctx->x[30] = 0x{next_va:x}ULL; ")
                         };
@@ -3622,9 +3829,8 @@ fn lower_function_ir_to_c(
                             }
                             ControlTarget::Indirect { value } => {
                                 out.push_str(&format!("    uint64_t ct = {};\n", value_c(value)));
-                                deferred_transfers.push(format!(
-                                    "{push_ret}{ret_reg} = cuts_dispatch(ctx, ct);"
-                                ));
+                                deferred_transfers
+                                    .push(format!("{push_ret}{ret_reg} = cuts_dispatch(ctx, ct);"));
                             }
                         }
                     }
@@ -3950,7 +4156,9 @@ fn emit_segments_c(img: &Image) -> String {
         if s.file_size == 0 || s.file_size > 2 * 1024 * 1024 {
             continue;
         }
-        if let Ok(bytes) = img.read_mapped_bytes(s.address, s.file_size as usize).map(|m| m.bytes)
+        if let Ok(bytes) = img
+            .read_mapped_bytes(s.address, s.file_size as usize)
+            .map(|m| m.bytes)
             && !bytes.is_empty()
         {
             out.push_str(&format!("static const uint8_t CUTS_SEG_{i}[] = {{\n  "));
@@ -4044,7 +4252,9 @@ fn build_c99_slice_or_static(
     let segs_c = emit_segments_c(img);
     let mut funcs_c = String::new();
     let mut decls_c = String::new();
-    let mut dispatch_c = String::from("uint64_t cuts_dispatch(CutsCpuCtx *ctx, uint64_t target) {\n  switch (target) {\n");
+    let mut dispatch_c = String::from(
+        "uint64_t cuts_dispatch(CutsCpuCtx *ctx, uint64_t target) {\n  switch (target) {\n",
+    );
     for fir in &lifted_fns {
         let fname = format!("cuts_fn_0x{:x}", fir.entry);
         decls_c.push_str(&format!("uint64_t {fname}(CutsCpuCtx *ctx);\n"));
@@ -4052,7 +4262,9 @@ fn build_c99_slice_or_static(
             "    case 0x{:x}ULL: return {fname}(ctx);\n",
             fir.entry
         ));
-        funcs_c.push_str(&lower_function_ir_to_c(fir, &fname, &known_vas, arch, ret_reg));
+        funcs_c.push_str(&lower_function_ir_to_c(
+            fir, &fname, &known_vas, arch, ret_reg,
+        ));
     }
     dispatch_c.push_str(&format!(
         "    default: (void)ctx; return {ret_reg};\n  }}\n}}\n\n"
@@ -4095,15 +4307,27 @@ fn build_c99_slice_or_static(
             c_runtime_header("#include \"../data/segments.h\"", arch, &img.info.format),
         )?;
         let fn_c = src_dir.join("functions_000.c");
-        fs::write(&fn_c, format!("#include \"../runtime/cuts_runtime.h\"\n{decls_c}\n{funcs_c}"))?;
+        fs::write(
+            &fn_c,
+            format!("#include \"../runtime/cuts_runtime.h\"\n{decls_c}\n{funcs_c}"),
+        )?;
         let disp_c = src_dir.join("dispatch.c");
-        fs::write(&disp_c, format!("#include \"../runtime/cuts_runtime.h\"\n{decls_c}\n{dispatch_c}"))?;
+        fs::write(
+            &disp_c,
+            format!("#include \"../runtime/cuts_runtime.h\"\n{decls_c}\n{dispatch_c}"),
+        )?;
         let imp_c = src_dir.join("import_bridge.c");
-        fs::write(&imp_c, "#include \"../runtime/cuts_runtime.h\"\nuint64_t cuts_import_call(CutsCpuCtx *ctx, const char *name) { (void)ctx; (void)name; return 0ULL; }\n")?;
+        fs::write(
+            &imp_c,
+            "#include \"../runtime/cuts_runtime.h\"\nuint64_t cuts_import_call(CutsCpuCtx *ctx, const char *name) { (void)ctx; (void)name; return 0ULL; }\n",
+        )?;
         let m_c = src_dir.join("main.c");
         fs::write(&m_c, &main_c)?;
         let cm_txt = out_dir.join("CMakeLists.txt");
-        fs::write(&cm_txt, "cmake_minimum_required(VERSION 3.16)\nproject(cuts_static C)\nset(CMAKE_C_STANDARD 99)\nadd_executable(cuts_static src/main.c src/functions_000.c src/dispatch.c src/import_bridge.c)\n")?;
+        fs::write(
+            &cm_txt,
+            "cmake_minimum_required(VERSION 3.16)\nproject(cuts_static C)\nset(CMAKE_C_STANDARD 99)\nadd_executable(cuts_static src/main.c src/functions_000.c src/dispatch.c src/import_bridge.c)\n",
+        )?;
         for p in [seg_h, rt_h, fn_c, disp_c, imp_c, m_c, cm_txt] {
             generated_files.push(p.display().to_string());
         }
@@ -4112,11 +4336,17 @@ fn build_c99_slice_or_static(
         let rt_h = out_dir.join("cuts_slice_runtime.h");
         fs::write(&rt_h, c_runtime_header(&segs_c, arch, &img.info.format))?;
         let sl_c = out_dir.join("slice.c");
-        fs::write(&sl_c, format!("#include \"cuts_slice_runtime.h\"\n{decls_c}\n{dispatch_c}{funcs_c}"))?;
+        fs::write(
+            &sl_c,
+            format!("#include \"cuts_slice_runtime.h\"\n{decls_c}\n{dispatch_c}{funcs_c}"),
+        )?;
         let mn_c = out_dir.join("slice_main.c");
         fs::write(&mn_c, &main_c)?;
         let cm_txt = out_dir.join("CMakeLists.txt");
-        fs::write(&cm_txt, "cmake_minimum_required(VERSION 3.16)\nproject(cuts_slice C)\nset(CMAKE_C_STANDARD 99)\nadd_executable(cuts_slice slice_main.c slice.c)\n")?;
+        fs::write(
+            &cm_txt,
+            "cmake_minimum_required(VERSION 3.16)\nproject(cuts_slice C)\nset(CMAKE_C_STANDARD 99)\nadd_executable(cuts_slice slice_main.c slice.c)\n",
+        )?;
         for p in [rt_h, sl_c, mn_c, cm_txt] {
             generated_files.push(p.display().to_string());
         }
@@ -4173,14 +4403,23 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
     // Stage 1
     let ws = peel_layers(&opts.input, &opts.output_dir)?;
     // Stage 2 & 3
-    let (scanned, _crypto_hits, annots_applied) =
-        audit_and_annotate_natives(&opts.store_root, &ws.native_binaries, opts.verify_crypto, &opts.output_dir)?;
+    let (scanned, _crypto_hits, annots_applied) = audit_and_annotate_natives(
+        &opts.store_root,
+        &ws.native_binaries,
+        opts.verify_crypto,
+        &opts.output_dir,
+    )?;
     // Stage 4
     let mut generated_files = Vec::new();
     let workspace_links = link_workspace_symbols(&scanned, &opts.output_dir)?;
     let links_path = opts.output_dir.join("workspace-links.json");
     generated_files.push(links_path.display().to_string());
-    generated_files.push(opts.output_dir.join("crypto-audit.json").display().to_string());
+    generated_files.push(
+        opts.output_dir
+            .join("crypto-audit.json")
+            .display()
+            .to_string(),
+    );
 
     let android_out = stitch_android_layer(&ws, &scanned, opts, &mut generated_files)?;
     let android_res_cnt = android_out.resources_count;
@@ -4254,9 +4493,19 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
             swift_files_emitted = ab.swift_files_emitted;
             objc_files_emitted = ab.objc_files_emitted;
             for rel in &ab.generated_files {
-                generated_files.push(opts.output_dir.join(sanitize_rel_path(rel)).display().to_string());
+                generated_files.push(
+                    opts.output_dir
+                        .join(sanitize_rel_path(rel))
+                        .display()
+                        .to_string(),
+                );
             }
-            generated_files.push(opts.output_dir.join("apple/app-bundle.json").display().to_string());
+            generated_files.push(
+                opts.output_dir
+                    .join("apple/app-bundle.json")
+                    .display()
+                    .to_string(),
+            );
             oss_parts.push(oss_resolver::detect_apple_oss(
                 &ab.frameworks,
                 &[],
@@ -4266,8 +4515,20 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
         }
     }
 
-    let il2cpp_cnt = stitch_unity_layer(&ws, &scanned, &opts.store_root, &opts.output_dir, &mut generated_files)?;
-    stitch_scripts(&ws, &opts.store_root, &opts.output_dir, &opts.xxtea_key, &mut generated_files)?;
+    let il2cpp_cnt = stitch_unity_layer(
+        &ws,
+        &scanned,
+        &opts.store_root,
+        &opts.output_dir,
+        &mut generated_files,
+    )?;
+    stitch_scripts(
+        &ws,
+        &opts.store_root,
+        &opts.output_dir,
+        &opts.xxtea_key,
+        &mut generated_files,
+    )?;
 
     // Batch 18 polyglot lifters: JVM `.class`/`.jar`, Kotlin JVM, Native C++ `.hpp`/`.cpp`, `.NET`/Unity `.cs`, Flutter `.dart`
     let mut cpp_files_emitted = 0usize;
@@ -4293,7 +4554,10 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                     oss_parts.push(krep.oss_report);
                     all_suggestions.extend(krep.symbol_suggestions);
                     for kf in krep.files {
-                        let dest = opts.output_dir.join("kotlin/src").join(sanitize_rel_path(&kf.relative_path));
+                        let dest = opts
+                            .output_dir
+                            .join("kotlin/src")
+                            .join(sanitize_rel_path(&kf.relative_path));
                         if let Some(p) = dest.parent() {
                             fs::create_dir_all(p)?;
                         }
@@ -4318,7 +4582,10 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
             oss_parts.push(jrep.oss_report);
             all_suggestions.extend(jrep.symbol_suggestions);
             for jf in jrep.files {
-                let dest = opts.output_dir.join("java").join(sanitize_rel_path(&jf.relative_path));
+                let dest = opts
+                    .output_dir
+                    .join("java")
+                    .join(sanitize_rel_path(&jf.relative_path));
                 if let Some(p) = dest.parent() {
                     fs::create_dir_all(p)?;
                 }
@@ -4350,7 +4617,10 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                 if let Some(p) = ch_path.parent() {
                     fs::create_dir_all(p)?;
                 }
-                fs::write(&ch_path, serde_json::to_string_pretty(&drep.method_channels)?)?;
+                fs::write(
+                    &ch_path,
+                    serde_json::to_string_pretty(&drep.method_channels)?,
+                )?;
                 generated_files.push(ch_path.display().to_string());
             }
             for df in drep.files {
@@ -4411,7 +4681,10 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                 if let Some(p) = ch_path.parent() {
                     fs::create_dir_all(p)?;
                 }
-                fs::write(&ch_path, serde_json::to_string_pretty(&drep.method_channels)?)?;
+                fs::write(
+                    &ch_path,
+                    serde_json::to_string_pretty(&drep.method_channels)?,
+                )?;
                 generated_files.push(ch_path.display().to_string());
             }
             for df in drep.files {
@@ -4435,7 +4708,9 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
         semantic_names: opts.semantic_names,
     };
     for pe_p in &ws.dotnet_assemblies {
-        if let Ok(crep) = csharp_ast::decompile_csharp_path(pe_p, None, Some(&opts.store_root), &cs_opts) {
+        if let Ok(crep) =
+            csharp_ast::decompile_csharp_path(pe_p, None, Some(&opts.store_root), &cs_opts)
+        {
             oss_parts.push(crep.oss_report);
             all_suggestions.extend(crep.symbol_suggestions);
             for cn in crep.lineage.classes.into_values() {
@@ -4456,7 +4731,11 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
         let il2cpp_bin = scanned
             .iter()
             .find(|n| {
-                let nm = n.path.file_name().map(|s| s.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+                let nm = n
+                    .path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_ascii_lowercase())
+                    .unwrap_or_default();
                 nm.contains("il2cpp") || nm.contains("gameassembly")
             })
             .map(|n| n.path.as_path());
@@ -4464,7 +4743,9 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
             Some(bin_p) => (bin_p, Some(meta_p.as_path())),
             None => (meta_p.as_path(), None),
         };
-        if let Ok(crep) = csharp_ast::decompile_csharp_path(target_in, meta_ovr, Some(&opts.store_root), &cs_opts) {
+        if let Ok(crep) =
+            csharp_ast::decompile_csharp_path(target_in, meta_ovr, Some(&opts.store_root), &cs_opts)
+        {
             oss_parts.push(crep.oss_report);
             for cn in crep.lineage.classes.into_values() {
                 global_lineage.register_class(cn);
@@ -4592,7 +4873,8 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
     let oss_libraries_detected = merged_oss.detected_libraries.len();
     let oss_items_skipped = merged_oss.skipped_unmodified_items;
 
-    let (binaries, mut functions_emitted) = stitch_native_c_project(&scanned, opts, &mut generated_files)?;
+    let (binaries, mut functions_emitted) =
+        stitch_native_c_project(&scanned, opts, &mut generated_files)?;
     let mut stub_functions = 0usize;
 
     // Gather generated sources (bounded) for SAR Tiers 3 -> 7
@@ -4603,12 +4885,26 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
             break;
         }
         let gp = Path::new(gf);
-        let ext = gp.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+        let ext = gp
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
         if matches!(
             ext.as_str(),
-            "java" | "kt" | "cs" | "dart" | "cpp" | "c" | "js" | "tsx" | "vue" | "swift" | "m" | "h"
-        )
-            && let Ok(txt) = fs::read_to_string(gp)
+            "java"
+                | "kt"
+                | "cs"
+                | "dart"
+                | "cpp"
+                | "c"
+                | "js"
+                | "tsx"
+                | "vue"
+                | "swift"
+                | "m"
+                | "h"
+        ) && let Ok(txt) = fs::read_to_string(gp)
         {
             let lbl = gp
                 .file_stem()
@@ -4667,7 +4963,10 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                 && collected_layout_xmls.len() < 128
                 && let Ok(xt) = fs::read_to_string(wf)
             {
-                let nm = Path::new(wf).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                let nm = Path::new(wf)
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 collected_layout_xmls.push((nm, xt));
             }
         }
@@ -4679,9 +4978,11 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
 
     // Tier 3C: Web / Electron De-bundler -> React JSX / Vue SFC / State Store
     let is_web_in = ws.asar_dir.is_some()
-        || opts.input.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            matches!(e.to_ascii_lowercase().as_str(), "asar" | "js" | "mjs")
-        });
+        || opts
+            .input
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "asar" | "js" | "mjs"));
     let web_rep = if is_web_in {
         let w_in = ws.asar_dir.as_deref().unwrap_or(&opts.input);
         web_components::unbundle_web_artifacts(w_in, Some(&opts.output_dir)).ok()
@@ -4775,7 +5076,12 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
     let native_tags_summary: Vec<(String, Vec<String>)> = binaries
         .iter()
         .map(|b| {
-            let mut tags: Vec<String> = b.functions.iter().take(16).map(|f| f.name.clone()).collect();
+            let mut tags: Vec<String> = b
+                .functions
+                .iter()
+                .take(16)
+                .map(|f| f.name.clone())
+                .collect();
             tags.extend(crypto_algos_vec.iter().cloned());
             (b.stem.clone(), tags)
         })
@@ -4883,8 +5189,8 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
     }
 
     // Tier 8: Reconstruction Diagnostics, File/Function Fault Classifier, Process Self-Tests & 4 Mermaid Diagrams
-    let diag_rep = sar_diagnostics::run_sar_diagnostics_and_diagrams(
-        &sar_diagnostics::SarDiagnosticsInput {
+    let diag_rep =
+        sar_diagnostics::run_sar_diagnostics_and_diagrams(&sar_diagnostics::SarDiagnosticsInput {
             app_name: &app_title,
             input_path: &opts.input,
             peeled: &ws.peeled,
@@ -4903,9 +5209,8 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
             behavioral_twin: twin_rep.as_ref(),
             max_functions: opts.max_functions,
             output_dir: Some(&opts.output_dir),
-        },
-    )
-    .ok();
+        })
+        .ok();
     let (
         file_issues_count,
         function_issues_count,
@@ -5003,12 +5308,11 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
 
 pub fn run_full_pipeline(opts: &ReconstructOptions) -> Result<PipelineReport> {
     let stage5_reconstruct = reconstruct_project(opts)?;
-    let manifest: ProjectManifest = serde_json::from_str(
-        &fs::read_to_string(&stage5_reconstruct.manifest_path)?,
-    )?;
-    let crypto_bundles: Vec<Value> = serde_json::from_str(
-        &fs::read_to_string(opts.output_dir.join("crypto-audit.json"))?,
-    )
+    let manifest: ProjectManifest =
+        serde_json::from_str(&fs::read_to_string(&stage5_reconstruct.manifest_path)?)?;
+    let crypto_bundles: Vec<Value> = serde_json::from_str(&fs::read_to_string(
+        opts.output_dir.join("crypto-audit.json"),
+    )?)
     .unwrap_or_default();
     let stage2_crypto_findings: usize = crypto_bundles
         .iter()
@@ -5108,7 +5412,8 @@ pub fn run_full_pipeline(opts: &ReconstructOptions) -> Result<PipelineReport> {
         stage1_peeled: stage5_reconstruct.peeled_count,
         stage2_crypto_findings,
         stage3_annotations_applied: stage5_reconstruct.crypto_annotations_applied,
-        stage4_links_stitched: stage5_reconstruct.workspace_links_count + stage5_reconstruct.jni_bridges_count,
+        stage4_links_stitched: stage5_reconstruct.workspace_links_count
+            + stage5_reconstruct.jni_bridges_count,
         stage5_reconstruct,
         stage6_verification: EquivalenceCheck {
             verified,
@@ -5198,7 +5503,9 @@ mod tests {
         // 48 01 d0     add rax, rdx
         // 48 83 c0 07  add rax, 7
         // c3           ret
-        let code = [0x48u8, 0x6b, 0xc1, 0x03, 0x48, 0x01, 0xd0, 0x48, 0x83, 0xc0, 0x07, 0xc3];
+        let code = [
+            0x48u8, 0x6b, 0xc1, 0x03, 0x48, 0x01, 0xd0, 0x48, 0x83, 0xc0, 0x07, 0xc3,
+        ];
         let pe_bytes = build_test_pe64(&code);
         let pe_path = base.join("sample.exe");
         fs::write(&pe_path, &pe_bytes)?;
@@ -5214,7 +5521,10 @@ mod tests {
         assert_eq!(rep.status, "complete");
         assert_eq!(rep.stage6_verification.stub_functions, 0);
         // Before override: 5*3 + 11 + 7 = 33 (0x21)
-        assert_eq!(rep.stage6_verification.return_value.as_deref(), Some("0x21"));
+        assert_eq!(
+            rep.stage6_verification.return_value.as_deref(),
+            Some("0x21")
+        );
 
         // Inject an oversized expr override (> 12 bytes) to trigger `.cuts_tx` cave injection
         let c_file = delta_out.join("native/src/sample.c");
@@ -5232,7 +5542,10 @@ mod tests {
         assert_eq!(reb.patches_applied[0].strategy, "cuts_tx_cave_trampoline");
         assert!(reb.patches_applied[0].cave_va.is_some());
         // After override on args [2, 3]: 2*10 + 3 + 99 = 122 = 0x7a!
-        assert_eq!(reb.patches_applied[0].emulated_after_rax.as_deref(), Some("0x7a"));
+        assert_eq!(
+            reb.patches_applied[0].emulated_after_rax.as_deref(),
+            Some("0x7a")
+        );
 
         // Test Mode: Slice -> C99 emission with 0 empty stubs
         let slice_out = base.join("slice_proj");

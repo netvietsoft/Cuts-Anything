@@ -4555,10 +4555,19 @@ fn find_string_impl(
     }
     // Rows inside long runs: the pieces around the match, and the functions
     // that reach the match through pointers in data.
-    for (found_index, ((row, _, _), found)) in
-        rows[first_inside..].iter_mut().zip(&inside.rows).enumerate()
+    for (found_index, ((row, _, _), found)) in rows[first_inside..]
+        .iter_mut()
+        .zip(&inside.rows)
+        .enumerate()
     {
-        inside.annotate(found_index, row, found, refs.as_ref(), &index, max_references);
+        inside.annotate(
+            found_index,
+            row,
+            found,
+            refs.as_ref(),
+            &index,
+            max_references,
+        );
     }
     for (row, _, _) in &mut rows {
         if let Some(functions) = row["functions"].as_array_mut() {
@@ -4906,7 +4915,12 @@ fn collect_pointer_slot_users(
     total
 }
 
-fn find_match_byte_span(text: &str, needle: &str, ignore_case: bool, wide: bool) -> Option<(u64, u64)> {
+fn find_match_byte_span(
+    text: &str,
+    needle: &str,
+    ignore_case: bool,
+    wide: bool,
+) -> Option<(u64, u64)> {
     if needle.is_empty() {
         return None;
     }
@@ -4918,11 +4932,10 @@ fn find_match_byte_span(text: &str, needle: &str, ignore_case: bool, wide: bool)
         if needle_bytes.len() > hay_bytes.len() {
             return None;
         }
-        (0..=hay_bytes.len() - needle_bytes.len())
-            .find(|&pos| {
-                text.is_char_boundary(pos)
-                    && hay_bytes[pos..pos + needle_bytes.len()].eq_ignore_ascii_case(needle_bytes)
-            })?
+        (0..=hay_bytes.len() - needle_bytes.len()).find(|&pos| {
+            text.is_char_boundary(pos)
+                && hay_bytes[pos..pos + needle_bytes.len()].eq_ignore_ascii_case(needle_bytes)
+        })?
     };
     if wide {
         let prefix = text[..char_start].encode_utf16().count() as u64 * 2;
@@ -4995,15 +5008,12 @@ fn attach_indexed_pointer_users(
             continue;
         }
         if let Some(search) = substring
-            && rows[at].0["functions"]
-                .as_array()
-                .is_none_or(Vec::is_empty)
+            && rows[at].0["functions"].as_array().is_none_or(Vec::is_empty)
             && let Some(text) = rows[at].0["text"].as_str()
         {
             let wide = rows[at].0["encoding"] == json!(strings::Encoding::Utf16le);
-            let (off, len) =
-                find_match_byte_span(text, &search.text, search.ignore_case, wide)
-                    .unwrap_or((0, rows[at].2));
+            let (off, len) = find_match_byte_span(text, &search.text, search.ignore_case, wide)
+                .unwrap_or((0, rows[at].2));
             let match_addr = address.saturating_add(off);
             let match_end = match_addr.saturating_add(len.max(1));
             let run_end = address.saturating_add(rows[at].2.max(1));
@@ -5020,7 +5030,8 @@ fn attach_indexed_pointer_users(
     exact_wanted.dedup();
     let (exact_l1, _) =
         crate::string_runs::pointer_slots(image, &ranges, width, big_endian, &exact_wanted);
-    let spans: Vec<(u64, u64, u64, u64)> = pending_slices.iter().map(|(_, _, span)| *span).collect();
+    let spans: Vec<(u64, u64, u64, u64)> =
+        pending_slices.iter().map(|(_, _, span)| *span).collect();
     let (slice_l1, _) =
         crate::string_runs::covering_slice_slots(image, &ranges, width, big_endian, &spans);
     let mut level1_addrs: Vec<u64> = exact_l1

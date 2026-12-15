@@ -119,7 +119,10 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("frida")
         || lower.contains("anticheat")
     {
-        ("Security_AntiTamper_VMP", "RASP, hooking protection, integrity & VM hardening")
+        (
+            "Security_AntiTamper_VMP",
+            "RASP, hooking protection, integrity & VM hardening",
+        )
     } else if lower.contains("sign")
         || lower.contains("crypto")
         || lower.contains("aes")
@@ -130,7 +133,10 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("oauth")
         || lower.contains("token")
     {
-        ("Crypto_Auth_Signing", "Session identity, cryptographic request signing & key custody")
+        (
+            "Crypto_Auth_Signing",
+            "Session identity, cryptographic request signing & key custody",
+        )
     } else if lower.contains("billing")
         || lower.contains("iap")
         || lower.contains("purchase")
@@ -138,7 +144,10 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("storekit")
         || lower.contains("wallet")
     {
-        ("Billing_IAP", "In-app purchases, receipts & storefront entitlements")
+        (
+            "Billing_IAP",
+            "In-app purchases, receipts & storefront entitlements",
+        )
     } else if lower.contains("http")
         || lower.contains("okhttp")
         || lower.contains("retrofit")
@@ -149,7 +158,10 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("network")
         || lower.contains("dio")
     {
-        ("Network_Protocol", "REST/RPC transport, serialization & API endpoint clients")
+        (
+            "Network_Protocol",
+            "REST/RPC transport, serialization & API endpoint clients",
+        )
     } else if lower.contains("sqlite")
         || lower.contains("room")
         || lower.contains("realm")
@@ -158,7 +170,10 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("database")
         || lower.contains("table")
     {
-        ("Persistence_Database", "Local database tables, caching & persistent storage")
+        (
+            "Persistence_Database",
+            "Local database tables, caching & persistent storage",
+        )
     } else if lower.contains("admob")
         || lower.contains("applovin")
         || lower.contains("ironsource")
@@ -167,7 +182,10 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("appsflyer")
         || lower.contains("ads")
     {
-        ("ThirdParty_Ads_Analytics", "Ad mediation, telemetry & attribution SDKs")
+        (
+            "ThirdParty_Ads_Analytics",
+            "Ad mediation, telemetry & attribution SDKs",
+        )
     } else if lower.contains("activity")
         || lower.contains("fragment")
         || lower.contains("layout")
@@ -178,9 +196,15 @@ fn classify_domain(symbol_or_lib: &str) -> (&'static str, &'static str) {
         || lower.contains("react")
         || lower.contains("vue")
     {
-        ("UI_Presentation", "Screens, scenes, layouts, widgets & view state containers")
+        (
+            "UI_Presentation",
+            "Screens, scenes, layouts, widgets & view state containers",
+        )
     } else {
-        ("Core_Domain_Gameplay", "Primary business logic, game simulation & orchestration")
+        (
+            "Core_Domain_Gameplay",
+            "Primary business logic, game simulation & orchestration",
+        )
     }
 }
 
@@ -309,7 +333,8 @@ fn build_docker_artifacts(input: &ArchSynthesisInput<'_>) -> (String, String) {
     let has_unity = input.unity.is_some();
     let has_web = input.web.is_some();
 
-    let mut dockerfile = String::from("# Auto-generated SAR Multi-Ecosystem Build & Verification Container\n");
+    let mut dockerfile =
+        String::from("# Auto-generated SAR Multi-Ecosystem Build & Verification Container\n");
     if has_web {
         dockerfile.push_str("FROM node:20-bookworm AS web-builder\nWORKDIR /workspace\nCOPY . .\nRUN if [ -f web/package.json ]; then cd web && echo \"Web bundle staged\"; fi\n\n");
     }
@@ -347,8 +372,10 @@ pub fn build_system_architecture(
     let mut containers = Vec::new();
     let mut components = Vec::new();
     let mut bindings = Vec::new();
-    let mut domain_buckets: BTreeMap<(&'static str, &'static str), (BTreeSet<String>, Vec<String>)> =
-        BTreeMap::new();
+    let mut domain_buckets: BTreeMap<
+        (&'static str, &'static str),
+        (BTreeSet<String>, Vec<String>),
+    > = BTreeMap::new();
 
     let mut add_domain_item = |eco: &str, item: &str| {
         let dom = classify_domain(item);
@@ -417,7 +444,10 @@ pub fn build_system_architecture(
                 kind: "AndroidActivityOrFragment".into(),
                 ecosystem: "Android".into(),
                 name: ab.component_class.clone(),
-                container_id: ab.bound_layouts.first().map(|l| format!("android_layout:{l}")),
+                container_id: ab
+                    .bound_layouts
+                    .first()
+                    .map(|l| format!("android_layout:{l}")),
                 metadata: BTreeMap::new(),
             });
             for lay in &ab.bound_layouts {
@@ -509,10 +539,16 @@ pub fn build_system_architecture(
 
     if let Some(pr) = input.protocol {
         for ep in &pr.endpoints {
-            add_domain_item("Protocol", &format!("{} {} {}", ep.framework, ep.method, ep.path));
+            add_domain_item(
+                "Protocol",
+                &format!("{} {} {}", ep.framework, ep.method, ep.path),
+            );
         }
         for sc in &pr.signing_chains {
-            add_domain_item("Security", &format!("Sign:{}->{}", sc.header_or_param, sc.managed_caller));
+            add_domain_item(
+                "Security",
+                &format!("Sign:{}->{}", sc.header_or_param, sc.managed_caller),
+            );
         }
         if pr.sql_tables_recovered > 0 {
             add_domain_item("Database", "sqlite_schema");
@@ -533,7 +569,11 @@ pub fn build_system_architecture(
                 }
             }
             "Core_Domain_Gameplay" => {
-                for tgt in ["Network_Protocol", "Persistence_Database", "Crypto_Auth_Signing"] {
+                for tgt in [
+                    "Network_Protocol",
+                    "Persistence_Database",
+                    "Crypto_Auth_Signing",
+                ] {
                     if present_domains.contains(tgt) {
                         depends_on.push(tgt.to_owned());
                     }
@@ -566,9 +606,21 @@ pub fn build_system_architecture(
     let mut flows = Vec::new();
     let default_ui = input
         .android
-        .and_then(|a| a.activity_bindings.first().map(|b| b.component_class.clone()))
-        .or_else(|| input.unity.and_then(|u| u.hierarchy.first().map(|g| g.name.clone())))
-        .or_else(|| input.web.and_then(|w| w.components.first().map(|c| c.name.clone())))
+        .and_then(|a| {
+            a.activity_bindings
+                .first()
+                .map(|b| b.component_class.clone())
+        })
+        .or_else(|| {
+            input
+                .unity
+                .and_then(|u| u.hierarchy.first().map(|g| g.name.clone()))
+        })
+        .or_else(|| {
+            input
+                .web
+                .and_then(|w| w.components.first().map(|c| c.name.clone()))
+        })
         .unwrap_or_else(|| "AppEntryUI".into());
 
     if let Some(pr) = input.protocol {
@@ -582,7 +634,10 @@ pub fn build_system_architecture(
                 flow_id: format!("flow_sign_{fi}"),
                 ui_trigger: default_ui.clone(),
                 managed_handler: sc.managed_caller.clone(),
-                ffi_bridge: sc.ffi_symbol.clone().unwrap_or_else(|| "DirectManaged".into()),
+                ffi_bridge: sc
+                    .ffi_symbol
+                    .clone()
+                    .unwrap_or_else(|| "DirectManaged".into()),
                 native_target: sc
                     .native_library
                     .clone()
@@ -686,7 +741,10 @@ pub fn build_system_architecture(
         let c4_p = adir.join("c4-model.json");
         let md_p = adir.join("SYSTEM_ARCHITECTURE.md");
         let fl_p = adir.join("cross-boundary-flows.json");
-        fs::write(&cg_p, serde_json::to_string_pretty(&report.component_graph)?)?;
+        fs::write(
+            &cg_p,
+            serde_json::to_string_pretty(&report.component_graph)?,
+        )?;
         fs::write(&c4_p, serde_json::to_string_pretty(&report.subsystems)?)?;
         fs::write(&md_p, &report.architecture_markdown)?;
         fs::write(
@@ -706,7 +764,8 @@ pub fn build_system_architecture(
             let dc_p = out.join("docker-compose.yml");
             fs::write(&df_p, df)?;
             fs::write(&dc_p, dc)?;
-            report.docker_files_emitted = vec![df_p.display().to_string(), dc_p.display().to_string()];
+            report.docker_files_emitted =
+                vec![df_p.display().to_string(), dc_p.display().to_string()];
             written.extend(report.docker_files_emitted.clone());
         }
         report.written_files = written;
@@ -787,7 +846,11 @@ mod tests {
         assert!(rep.c4_subsystems_count >= 3);
         assert_eq!(rep.cross_boundary_flows_count, 1);
         assert!(rep.architecture_markdown.contains("```mermaid"));
-        assert!(dir.path().join("architecture/SYSTEM_ARCHITECTURE.md").is_file());
+        assert!(
+            dir.path()
+                .join("architecture/SYSTEM_ARCHITECTURE.md")
+                .is_file()
+        );
         assert!(dir.path().join("Dockerfile").is_file());
         assert!(dir.path().join("docker-compose.yml").is_file());
     }

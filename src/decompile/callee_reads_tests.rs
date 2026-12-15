@@ -444,17 +444,35 @@ fn elf_aarch64_stored_reads_resolves_pure_float_arity_and_cycles() {
     let mut reads = StoredReads::new(PathBuf::from("unused"), "unused".to_owned());
     reads.use_owned_snapshot(handle.owned_snapshot().expect("capture"));
 
-    assert_eq!(reads.exact_pure_float_arity(0x1000, CallConvention::Aapcs64), Some(2));
-    assert_eq!(reads.float_argument_upper_bound(0x1000, CallConvention::Aapcs64), Some(2));
+    assert_eq!(
+        reads.exact_pure_float_arity(0x1000, CallConvention::Aapcs64),
+        Some(2)
+    );
+    assert_eq!(
+        reads.float_argument_upper_bound(0x1000, CallConvention::Aapcs64),
+        Some(2)
+    );
     assert!(!reads.float_returns_nothing(0x1000, CallConvention::Aapcs64));
 
     // Recursive pure-float function resolves coinductively!
-    assert_eq!(reads.exact_pure_float_arity(0x1010, CallConvention::Aapcs64), Some(2));
-    assert_eq!(reads.float_argument_upper_bound(0x1010, CallConvention::Aapcs64), Some(2));
+    assert_eq!(
+        reads.exact_pure_float_arity(0x1010, CallConvention::Aapcs64),
+        Some(2)
+    );
+    assert_eq!(
+        reads.float_argument_upper_bound(0x1010, CallConvention::Aapcs64),
+        Some(2)
+    );
 
     // Mixed GPR+float and incoming stack-reading functions are NOT pure-float!
-    assert_eq!(reads.exact_pure_float_arity(0x1040, CallConvention::Aapcs64), None);
-    assert_eq!(reads.exact_pure_float_arity(0x1050, CallConvention::Aapcs64), None);
+    assert_eq!(
+        reads.exact_pure_float_arity(0x1040, CallConvention::Aapcs64),
+        None
+    );
+    assert_eq!(
+        reads.exact_pure_float_arity(0x1050, CallConvention::Aapcs64),
+        None
+    );
 
     // Symbol table helpers
     assert_eq!(
@@ -473,6 +491,10 @@ fn elf_aarch64_stored_reads_resolves_pure_float_arity_and_cycles() {
         crate::decompile::xmm_results::symbol_float_info("__android_log_print"),
         (None, true)
     );
-    assert!(crate::decompile::xmm_results::symbol_takes_zero_gpr_args("cosf@GLIBC_2.17"));
-    assert!(!crate::decompile::xmm_results::symbol_takes_zero_gpr_args("malloc"));
+    assert!(crate::decompile::xmm_results::symbol_takes_zero_gpr_args(
+        "cosf@GLIBC_2.17"
+    ));
+    assert!(!crate::decompile::xmm_results::symbol_takes_zero_gpr_args(
+        "malloc"
+    ));
 }

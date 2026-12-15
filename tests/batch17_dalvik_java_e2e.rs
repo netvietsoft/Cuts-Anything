@@ -195,7 +195,10 @@ fn build_synthetic_axml(pkg: &str) -> Vec<u8> {
     push_u32(&mut body, 0);
     push_u32(&mut body, 1);
 
-    let attrs = [(u32::MAX, 3u32, 4u32, 0x03u8, 4u32), (1, 5, u32::MAX, 0x10, 1)];
+    let attrs = [
+        (u32::MAX, 3u32, 4u32, 0x03u8, 4u32),
+        (1, 5, u32::MAX, 0x10, 1),
+    ];
     let chunk_sz = 36 + attrs.len() * 20;
     push_u16(&mut body, 0x0102);
     push_u16(&mut body, 16);
@@ -320,10 +323,54 @@ fn build_aarch64_jni_elf_with_sha256(sym_name: &str, vaddr: u64) -> Vec<u8> {
         buf[base + 40..base + 44].copy_from_slice(&link.to_le_bytes());
         buf[base + 56..base + 64].copy_from_slice(&entsz.to_le_bytes());
     };
-    write_shdr(&mut elf, 1, text_name_off, 1, 6, vaddr, text_off, code.len(), 0, 0);
-    write_shdr(&mut elf, 2, symtab_name_off, 2, 0, 0, symtab_off, symtab.len(), 3, 24);
-    write_shdr(&mut elf, 3, strtab_name_off, 3, 0, 0, strtab_off, strtab.len(), 0, 0);
-    write_shdr(&mut elf, 4, shstrtab_name_off, 3, 0, 0, shstrtab_off, shstrtab.len(), 0, 0);
+    write_shdr(
+        &mut elf,
+        1,
+        text_name_off,
+        1,
+        6,
+        vaddr,
+        text_off,
+        code.len(),
+        0,
+        0,
+    );
+    write_shdr(
+        &mut elf,
+        2,
+        symtab_name_off,
+        2,
+        0,
+        0,
+        symtab_off,
+        symtab.len(),
+        3,
+        24,
+    );
+    write_shdr(
+        &mut elf,
+        3,
+        strtab_name_off,
+        3,
+        0,
+        0,
+        strtab_off,
+        strtab.len(),
+        0,
+        0,
+    );
+    write_shdr(
+        &mut elf,
+        4,
+        shstrtab_name_off,
+        3,
+        0,
+        0,
+        shstrtab_off,
+        shstrtab.len(),
+        0,
+        0,
+    );
     elf
 }
 
@@ -435,7 +482,13 @@ fn build_e2e_dex() -> Vec<u8> {
         dex[at + 4..at + 8].copy_from_slice(&n.to_le_bytes());
     }
 
-    let write_code = |buf: &mut Vec<u8>, at: &mut usize, regs: u16, ins: u16, outs: u16, units: &[u16]| -> usize {
+    let write_code = |buf: &mut Vec<u8>,
+                      at: &mut usize,
+                      regs: u16,
+                      ins: u16,
+                      outs: u16,
+                      units: &[u16]|
+     -> usize {
         while !(*at).is_multiple_of(4) {
             *at += 1;
         }
@@ -473,7 +526,9 @@ fn build_e2e_dex() -> Vec<u8> {
         2,
         1,
         0,
-        &[0x0013, 10, 0x0137, 5, 0x00da, 0x0201, 0x000f, 0x00d8, 0x0301, 0x000f],
+        &[
+            0x0013, 10, 0x0137, 5, 0x00da, 0x0201, 0x000f, 0x00d8, 0x0301, 0x000f,
+        ],
     );
     let greet_off = write_code(
         &mut dex,
@@ -482,8 +537,8 @@ fn build_e2e_dex() -> Vec<u8> {
         1,
         2,
         &[
-            0x0022, 3, 0x1070, 7, 0, 0x011a, 19, 0x206e, 8, 0x0010, 0x206e, 9, 0x0030, 0x106e,
-            10, 0, 0x000c, 0x0011,
+            0x0022, 3, 0x1070, 7, 0, 0x011a, 19, 0x206e, 8, 0x0010, 0x206e, 9, 0x0030, 0x106e, 10,
+            0, 0x000c, 0x0011,
         ],
     );
     let loop_off = write_code(
@@ -492,7 +547,9 @@ fn build_e2e_dex() -> Vec<u8> {
         3,
         1,
         0,
-        &[0x0012, 0x0112, 0x2135, 6, 0x10b0, 0x01d8, 0x0101, 0xfb28, 0x000f],
+        &[
+            0x0012, 0x0112, 0x2135, 6, 0x10b0, 0x01d8, 0x0101, 0xfb28, 0x000f,
+        ],
     );
 
     // Class 0 data (Calc: 5 direct methods 0, 1, 2, 3, 4; 0 virtual)
@@ -621,18 +678,28 @@ fn dex_java_cli_pipeline_jni_crypto_and_javac_roundtrip_work() {
     assert!(calc_src.contains("package demo;"), "{calc_src}");
     assert!(calc_src.contains("new int[]{4, 7, 9}"), "{calc_src}");
     assert!(calc_src.contains("\"tag=\" +"), "{calc_src}");
-    assert!(calc_src.contains("for (") || calc_src.contains("while ("), "{calc_src}");
+    assert!(
+        calc_src.contains("for (") || calc_src.contains("while ("),
+        "{calc_src}"
+    );
     assert!(!calc_src.contains("sget_object"), "{calc_src}");
     assert!(!calc_src.contains("invoke-static"), "{calc_src}");
     assert!(!calc_src.contains("goto L"), "{calc_src}");
 
     let bridge_src = std::fs::read_to_string(java_out.join("demo/JniBridge.java")).unwrap();
     assert!(
-        bridge_src.contains("@cuts_jni_bridge library=\"lib/arm64-v8a/libcrypto_bridge.so\" va=0x4000"),
+        bridge_src
+            .contains("@cuts_jni_bridge library=\"lib/arm64-v8a/libcrypto_bridge.so\" va=0x4000"),
         "{bridge_src}"
     );
-    assert!(bridge_src.contains("@cuts_native_crypto [sha256]"), "{bridge_src}");
-    assert!(bridge_src.contains("public static native int hashMix("), "{bridge_src}");
+    assert!(
+        bridge_src.contains("@cuts_native_crypto [sha256]"),
+        "{bridge_src}"
+    );
+    assert!(
+        bridge_src.contains("public static native int hashMix("),
+        "{bridge_src}"
+    );
 
     // 2. Real `javac` compilation + `java` execution verification on decompiled `demo/Calc.java`
     if let Ok(jc) = Command::new("javac").arg("-version").output()

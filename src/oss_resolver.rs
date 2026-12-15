@@ -238,84 +238,573 @@ macro_rules! sdk {
 
 const CATALOG: &[CatalogEntry] = &[
     // --- JVM / Android (Maven/Gradle) — Ads, Analytics, Vision, Media, UI, Core ---
-    sdk!("google_admob", "Google AdMob / Play Services Ads", OssEcosystem::MavenGradle, "ads", "com.google.android.gms:play-services-ads:23.0.0", &["com.google.android.gms.ads.", "com.google.ads."]),
-    sdk!("firebase_analytics", "Firebase Analytics", OssEcosystem::MavenGradle, "analytics", "com.google.firebase:firebase-analytics:21.5.0", &["com.google.firebase.analytics.", "com.google.android.gms.measurement."]),
-    sdk!("firebase_crashlytics", "Firebase Crashlytics", OssEcosystem::MavenGradle, "analytics", "com.google.firebase:firebase-crashlytics:18.6.2", &["com.google.firebase.crashlytics."]),
-    sdk!("firebase_messaging", "Firebase Cloud Messaging", OssEcosystem::MavenGradle, "analytics", "com.google.firebase:firebase-messaging:23.4.1", &["com.google.firebase.messaging.", "com.google.firebase.iid."]),
-    sdk!("firebase_auth", "Firebase Authentication", OssEcosystem::MavenGradle, "core", "com.google.firebase:firebase-auth:22.3.1", &["com.google.firebase.auth."]),
-    sdk!("firebase_remote_config", "Firebase Remote Config", OssEcosystem::MavenGradle, "core", "com.google.firebase:firebase-config:21.6.3", &["com.google.firebase.remoteconfig."]),
-    sdk!("firebase_core", "Firebase Core SDK", OssEcosystem::MavenGradle, "analytics", "com.google.firebase:firebase-common:20.4.2", &["com.google.firebase."]),
-    sdk!("google_play_services", "Google Play Services", OssEcosystem::MavenGradle, "core", "com.google.android.gms:play-services-base:18.3.0", &["com.google.android.gms.", "com.google.android.play."]),
-    sdk!("applovin", "AppLovin MAX SDK", OssEcosystem::MavenGradle, "ads", "com.applovin:applovin-sdk:12.1.0", &["com.applovin."]),
-    sdk!("ironsource", "Unity LevelPlay / ironSource SDK", OssEcosystem::MavenGradle, "ads", "com.ironsource.sdk:mediationsdk:7.9.0", &["com.ironsource.", "com.unity3d.mediation."]),
-    sdk!("unity_ads", "Unity Ads SDK", OssEcosystem::MavenGradle, "ads", "com.unity3d.ads:unity-ads:4.9.3", &["com.unity3d.ads.", "com.unity3d.services."]),
-    sdk!("vungle", "Liftoff / Vungle Ads SDK", OssEcosystem::MavenGradle, "ads", "com.vungle:vungle-ads:7.3.1", &["com.vungle."]),
-    sdk!("chartboost", "Chartboost Ads SDK", OssEcosystem::MavenGradle, "ads", "com.chartboost:chartboost-sdk:9.7.0", &["com.chartboost."]),
-    sdk!("inmobi", "InMobi Ads SDK", OssEcosystem::MavenGradle, "ads", "com.inmobi.monetization:inmobi-ads:10.6.7", &["com.inmobi."]),
-    sdk!("mintegral", "Mintegral Ads SDK", OssEcosystem::MavenGradle, "ads", "com.mbridge.msdk.oversea:mbbanner:16.6.51", &["com.mbridge."]),
-    sdk!("pangle_bytedance", "Pangle / ByteDance Ads SDK", OssEcosystem::MavenGradle, "ads", "com.pangle.global:ads-sdk:5.8.0.7", &["com.bytedance.sdk."]),
-    sdk!("facebook_ads", "Meta Audience Network Ads", OssEcosystem::MavenGradle, "ads", "com.facebook.android:audience-network-sdk:6.17.0", &["com.facebook.ads."]),
-    sdk!("facebook_sdk", "Meta Facebook Android SDK", OssEcosystem::MavenGradle, "analytics", "com.facebook.android:facebook-android-sdk:17.0.0", &["com.facebook."]),
-    sdk!("appsflyer", "AppsFlyer Attribution SDK", OssEcosystem::MavenGradle, "analytics", "com.appsflyer:af-android-sdk:6.13.1", &["com.appsflyer."]),
-    sdk!("adjust", "Adjust Attribution SDK", OssEcosystem::MavenGradle, "analytics", "com.adjust.sdk:adjust-android:4.38.0", &["com.adjust.sdk."]),
-    sdk!("singular", "Singular Attribution SDK", OssEcosystem::MavenGradle, "analytics", "com.singular.sdk:singular_sdk:12.4.0", &["com.singular.sdk."]),
-    sdk!("branch_io", "Branch Deep Linking SDK", OssEcosystem::MavenGradle, "analytics", "io.branch.sdk.android:library:5.9.0", &["io.branch."]),
-    sdk!("onesignal", "OneSignal Push SDK", OssEcosystem::MavenGradle, "analytics", "com.onesignal:OneSignal:5.1.6", &["com.onesignal."]),
-    sdk!("sentry_android", "Sentry Error Tracking", OssEcosystem::MavenGradle, "analytics", "io.sentry:sentry-android:7.6.0", &["io.sentry."]),
-    sdk!("bugly", "Tencent Bugly SDK", OssEcosystem::MavenGradle, "analytics", "com.tencent.bugly:crashreport:4.1.9.3", &["com.tencent.bugly."]),
-    sdk!("umeng", "Umeng Analytics SDK", OssEcosystem::MavenGradle, "analytics", "com.umeng.umsdk:common:9.6.8", &["com.umeng."]),
-    sdk!("opencv_android", "OpenCV for Android", OssEcosystem::MavenGradle, "vision", "org.opencv:opencv:4.9.0", &["org.opencv."]),
-    sdk!("mlkit_vision", "Google ML Kit Vision", OssEcosystem::MavenGradle, "vision", "com.google.mlkit:vision-common:17.3.0", &["com.google.mlkit."]),
-    sdk!("zxing", "ZXing Barcode Library", OssEcosystem::MavenGradle, "vision", "com.google.zxing:core:3.5.3", &["com.google.zxing."]),
-    sdk!("ffmpeg_kit", "FFmpegKit Android", OssEcosystem::MavenGradle, "media", "com.arthenica:ffmpeg-kit-full:6.0-2", &["com.arthenica.ffmpegkit.", "com.arthenica.mobileffmpeg."]),
-    sdk!("webrtc_android", "WebRTC Android SDK", OssEcosystem::MavenGradle, "media", "io.github.webrtc-sdk:android:114.5735.10", &["org.webrtc."]),
-    sdk!("exoplayer_media3", "AndroidX Media3 / ExoPlayer", OssEcosystem::MavenGradle, "media", "androidx.media3:media3-exoplayer:1.3.0", &["androidx.media3.", "com.google.android.exoplayer2."]),
-    sdk!("lottie_android", "Airbnb Lottie Animations", OssEcosystem::MavenGradle, "ui", "com.airbnb.android:lottie:6.4.0", &["com.airbnb.lottie."]),
-    sdk!("coil", "Coil Kotlin Image Loader", OssEcosystem::MavenGradle, "ui", "io.coil-kt:coil:2.6.0", &["coil."]),
-    sdk!("picasso", "Square Picasso", OssEcosystem::MavenGradle, "ui", "com.squareup.picasso:picasso:2.8", &["com.squareup.picasso."]),
-    sdk!("glide", "Glide Image Loader", OssEcosystem::MavenGradle, "ui", "com.github.bumptech.glide:glide:4.16.0", &["com.bumptech.glide."]),
-    sdk!("billing_client", "Google Play Billing Library", OssEcosystem::MavenGradle, "core", "com.android.billingclient:billing-ktx:6.2.0", &["com.android.billingclient."]),
+    sdk!(
+        "google_admob",
+        "Google AdMob / Play Services Ads",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.google.android.gms:play-services-ads:23.0.0",
+        &["com.google.android.gms.ads.", "com.google.ads."]
+    ),
+    sdk!(
+        "firebase_analytics",
+        "Firebase Analytics",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.google.firebase:firebase-analytics:21.5.0",
+        &[
+            "com.google.firebase.analytics.",
+            "com.google.android.gms.measurement."
+        ]
+    ),
+    sdk!(
+        "firebase_crashlytics",
+        "Firebase Crashlytics",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.google.firebase:firebase-crashlytics:18.6.2",
+        &["com.google.firebase.crashlytics."]
+    ),
+    sdk!(
+        "firebase_messaging",
+        "Firebase Cloud Messaging",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.google.firebase:firebase-messaging:23.4.1",
+        &["com.google.firebase.messaging.", "com.google.firebase.iid."]
+    ),
+    sdk!(
+        "firebase_auth",
+        "Firebase Authentication",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.google.firebase:firebase-auth:22.3.1",
+        &["com.google.firebase.auth."]
+    ),
+    sdk!(
+        "firebase_remote_config",
+        "Firebase Remote Config",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.google.firebase:firebase-config:21.6.3",
+        &["com.google.firebase.remoteconfig."]
+    ),
+    sdk!(
+        "firebase_core",
+        "Firebase Core SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.google.firebase:firebase-common:20.4.2",
+        &["com.google.firebase."]
+    ),
+    sdk!(
+        "google_play_services",
+        "Google Play Services",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.google.android.gms:play-services-base:18.3.0",
+        &["com.google.android.gms.", "com.google.android.play."]
+    ),
+    sdk!(
+        "applovin",
+        "AppLovin MAX SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.applovin:applovin-sdk:12.1.0",
+        &["com.applovin."]
+    ),
+    sdk!(
+        "ironsource",
+        "Unity LevelPlay / ironSource SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.ironsource.sdk:mediationsdk:7.9.0",
+        &["com.ironsource.", "com.unity3d.mediation."]
+    ),
+    sdk!(
+        "unity_ads",
+        "Unity Ads SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.unity3d.ads:unity-ads:4.9.3",
+        &["com.unity3d.ads.", "com.unity3d.services."]
+    ),
+    sdk!(
+        "vungle",
+        "Liftoff / Vungle Ads SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.vungle:vungle-ads:7.3.1",
+        &["com.vungle."]
+    ),
+    sdk!(
+        "chartboost",
+        "Chartboost Ads SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.chartboost:chartboost-sdk:9.7.0",
+        &["com.chartboost."]
+    ),
+    sdk!(
+        "inmobi",
+        "InMobi Ads SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.inmobi.monetization:inmobi-ads:10.6.7",
+        &["com.inmobi."]
+    ),
+    sdk!(
+        "mintegral",
+        "Mintegral Ads SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.mbridge.msdk.oversea:mbbanner:16.6.51",
+        &["com.mbridge."]
+    ),
+    sdk!(
+        "pangle_bytedance",
+        "Pangle / ByteDance Ads SDK",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.pangle.global:ads-sdk:5.8.0.7",
+        &["com.bytedance.sdk."]
+    ),
+    sdk!(
+        "facebook_ads",
+        "Meta Audience Network Ads",
+        OssEcosystem::MavenGradle,
+        "ads",
+        "com.facebook.android:audience-network-sdk:6.17.0",
+        &["com.facebook.ads."]
+    ),
+    sdk!(
+        "facebook_sdk",
+        "Meta Facebook Android SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.facebook.android:facebook-android-sdk:17.0.0",
+        &["com.facebook."]
+    ),
+    sdk!(
+        "appsflyer",
+        "AppsFlyer Attribution SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.appsflyer:af-android-sdk:6.13.1",
+        &["com.appsflyer."]
+    ),
+    sdk!(
+        "adjust",
+        "Adjust Attribution SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.adjust.sdk:adjust-android:4.38.0",
+        &["com.adjust.sdk."]
+    ),
+    sdk!(
+        "singular",
+        "Singular Attribution SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.singular.sdk:singular_sdk:12.4.0",
+        &["com.singular.sdk."]
+    ),
+    sdk!(
+        "branch_io",
+        "Branch Deep Linking SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "io.branch.sdk.android:library:5.9.0",
+        &["io.branch."]
+    ),
+    sdk!(
+        "onesignal",
+        "OneSignal Push SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.onesignal:OneSignal:5.1.6",
+        &["com.onesignal."]
+    ),
+    sdk!(
+        "sentry_android",
+        "Sentry Error Tracking",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "io.sentry:sentry-android:7.6.0",
+        &["io.sentry."]
+    ),
+    sdk!(
+        "bugly",
+        "Tencent Bugly SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.tencent.bugly:crashreport:4.1.9.3",
+        &["com.tencent.bugly."]
+    ),
+    sdk!(
+        "umeng",
+        "Umeng Analytics SDK",
+        OssEcosystem::MavenGradle,
+        "analytics",
+        "com.umeng.umsdk:common:9.6.8",
+        &["com.umeng."]
+    ),
+    sdk!(
+        "opencv_android",
+        "OpenCV for Android",
+        OssEcosystem::MavenGradle,
+        "vision",
+        "org.opencv:opencv:4.9.0",
+        &["org.opencv."]
+    ),
+    sdk!(
+        "mlkit_vision",
+        "Google ML Kit Vision",
+        OssEcosystem::MavenGradle,
+        "vision",
+        "com.google.mlkit:vision-common:17.3.0",
+        &["com.google.mlkit."]
+    ),
+    sdk!(
+        "zxing",
+        "ZXing Barcode Library",
+        OssEcosystem::MavenGradle,
+        "vision",
+        "com.google.zxing:core:3.5.3",
+        &["com.google.zxing."]
+    ),
+    sdk!(
+        "ffmpeg_kit",
+        "FFmpegKit Android",
+        OssEcosystem::MavenGradle,
+        "media",
+        "com.arthenica:ffmpeg-kit-full:6.0-2",
+        &["com.arthenica.ffmpegkit.", "com.arthenica.mobileffmpeg."]
+    ),
+    sdk!(
+        "webrtc_android",
+        "WebRTC Android SDK",
+        OssEcosystem::MavenGradle,
+        "media",
+        "io.github.webrtc-sdk:android:114.5735.10",
+        &["org.webrtc."]
+    ),
+    sdk!(
+        "exoplayer_media3",
+        "AndroidX Media3 / ExoPlayer",
+        OssEcosystem::MavenGradle,
+        "media",
+        "androidx.media3:media3-exoplayer:1.3.0",
+        &["androidx.media3.", "com.google.android.exoplayer2."]
+    ),
+    sdk!(
+        "lottie_android",
+        "Airbnb Lottie Animations",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "com.airbnb.android:lottie:6.4.0",
+        &["com.airbnb.lottie."]
+    ),
+    sdk!(
+        "coil",
+        "Coil Kotlin Image Loader",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "io.coil-kt:coil:2.6.0",
+        &["coil."]
+    ),
+    sdk!(
+        "picasso",
+        "Square Picasso",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "com.squareup.picasso:picasso:2.8",
+        &["com.squareup.picasso."]
+    ),
+    sdk!(
+        "glide",
+        "Glide Image Loader",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "com.github.bumptech.glide:glide:4.16.0",
+        &["com.bumptech.glide."]
+    ),
+    sdk!(
+        "billing_client",
+        "Google Play Billing Library",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.android.billingclient:billing-ktx:6.2.0",
+        &["com.android.billingclient."]
+    ),
     sdk!("androidx_appcompat", "AndroidX AppCompat", OssEcosystem::MavenGradle, "ui", "androidx.appcompat:appcompat:1.6.1", &["androidx.appcompat."], ver: &["appcompat"], crypto: false),
-    sdk!("androidx_core", "AndroidX Core / KTX", OssEcosystem::MavenGradle, "core", "androidx.core:core-ktx:1.12.0", &["androidx.core.", "androidx.annotation.", "androidx.collection."]),
-    sdk!("androidx_fragment", "AndroidX Fragment", OssEcosystem::MavenGradle, "ui", "androidx.fragment:fragment-ktx:1.6.2", &["androidx.fragment.", "androidx.activity."]),
-    sdk!("androidx_lifecycle", "AndroidX Lifecycle", OssEcosystem::MavenGradle, "core", "androidx.lifecycle:lifecycle-runtime-ktx:2.7.0", &["androidx.lifecycle.", "androidx.arch."]),
-    sdk!("androidx_room", "AndroidX Room Persistence", OssEcosystem::MavenGradle, "core", "androidx.room:room-runtime:2.6.1", &["androidx.room.", "androidx.sqlite."]),
-    sdk!("androidx_work", "AndroidX WorkManager", OssEcosystem::MavenGradle, "core", "androidx.work:work-runtime-ktx:2.9.0", &["androidx.work."]),
-    sdk!("androidx_ui_widgets", "AndroidX UI Widgets", OssEcosystem::MavenGradle, "ui", "androidx.recyclerview:recyclerview:1.3.2", &["androidx.recyclerview.", "androidx.constraintlayout.", "androidx.vectordrawable.", "androidx.viewpager"]),
-    sdk!("material_components", "Material Components for Android", OssEcosystem::MavenGradle, "ui", "com.google.android.material:material:1.11.0", &["com.google.android.material."]),
-    sdk!("kotlin_stdlib_coroutines", "Kotlin Stdlib & Coroutines", OssEcosystem::MavenGradle, "core", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3", &["kotlin.", "kotlinx."]),
+    sdk!(
+        "androidx_core",
+        "AndroidX Core / KTX",
+        OssEcosystem::MavenGradle,
+        "core",
+        "androidx.core:core-ktx:1.12.0",
+        &[
+            "androidx.core.",
+            "androidx.annotation.",
+            "androidx.collection."
+        ]
+    ),
+    sdk!(
+        "androidx_fragment",
+        "AndroidX Fragment",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "androidx.fragment:fragment-ktx:1.6.2",
+        &["androidx.fragment.", "androidx.activity."]
+    ),
+    sdk!(
+        "androidx_lifecycle",
+        "AndroidX Lifecycle",
+        OssEcosystem::MavenGradle,
+        "core",
+        "androidx.lifecycle:lifecycle-runtime-ktx:2.7.0",
+        &["androidx.lifecycle.", "androidx.arch."]
+    ),
+    sdk!(
+        "androidx_room",
+        "AndroidX Room Persistence",
+        OssEcosystem::MavenGradle,
+        "core",
+        "androidx.room:room-runtime:2.6.1",
+        &["androidx.room.", "androidx.sqlite."]
+    ),
+    sdk!(
+        "androidx_work",
+        "AndroidX WorkManager",
+        OssEcosystem::MavenGradle,
+        "core",
+        "androidx.work:work-runtime-ktx:2.9.0",
+        &["androidx.work."]
+    ),
+    sdk!(
+        "androidx_ui_widgets",
+        "AndroidX UI Widgets",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "androidx.recyclerview:recyclerview:1.3.2",
+        &[
+            "androidx.recyclerview.",
+            "androidx.constraintlayout.",
+            "androidx.vectordrawable.",
+            "androidx.viewpager"
+        ]
+    ),
+    sdk!(
+        "material_components",
+        "Material Components for Android",
+        OssEcosystem::MavenGradle,
+        "ui",
+        "com.google.android.material:material:1.11.0",
+        &["com.google.android.material."]
+    ),
+    sdk!(
+        "kotlin_stdlib_coroutines",
+        "Kotlin Stdlib & Coroutines",
+        OssEcosystem::MavenGradle,
+        "core",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3",
+        &["kotlin.", "kotlinx."]
+    ),
     sdk!("okhttp3", "Square OkHttp", OssEcosystem::MavenGradle, "network", "com.squareup.okhttp3:okhttp:4.12.0", &["okhttp3.", "okio."], ver: &["okhttp/"], crypto: false),
-    sdk!("retrofit2", "Square Retrofit", OssEcosystem::MavenGradle, "network", "com.squareup.retrofit2:retrofit:2.9.0", &["retrofit2."]),
-    sdk!("grpc_java", "gRPC Java", OssEcosystem::MavenGradle, "network", "io.grpc:grpc-okhttp:1.62.2", &["io.grpc."]),
-    sdk!("gson", "Google Gson", OssEcosystem::MavenGradle, "core", "com.google.code.gson:gson:2.10.1", &["com.google.gson."]),
-    sdk!("jackson", "FasterXML Jackson", OssEcosystem::MavenGradle, "core", "com.fasterxml.jackson.core:jackson-databind:2.16.1", &["com.fasterxml.jackson."]),
-    sdk!("fastjson", "Alibaba Fastjson", OssEcosystem::MavenGradle, "core", "com.alibaba:fastjson:1.2.83", &["com.alibaba.fastjson."]),
-    sdk!("protobuf_java", "Google Protobuf Java", OssEcosystem::MavenGradle, "core", "com.google.protobuf:protobuf-javalite:3.25.3", &["com.google.protobuf."]),
-    sdk!("rxjava", "ReactiveX RxJava", OssEcosystem::MavenGradle, "core", "io.reactivex.rxjava3:rxjava:3.1.8", &["io.reactivex."]),
-    sdk!("dagger_hilt", "Dagger / Hilt DI", OssEcosystem::MavenGradle, "core", "com.google.dagger:hilt-android:2.51", &["dagger."]),
+    sdk!(
+        "retrofit2",
+        "Square Retrofit",
+        OssEcosystem::MavenGradle,
+        "network",
+        "com.squareup.retrofit2:retrofit:2.9.0",
+        &["retrofit2."]
+    ),
+    sdk!(
+        "grpc_java",
+        "gRPC Java",
+        OssEcosystem::MavenGradle,
+        "network",
+        "io.grpc:grpc-okhttp:1.62.2",
+        &["io.grpc."]
+    ),
+    sdk!(
+        "gson",
+        "Google Gson",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.google.code.gson:gson:2.10.1",
+        &["com.google.gson."]
+    ),
+    sdk!(
+        "jackson",
+        "FasterXML Jackson",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.fasterxml.jackson.core:jackson-databind:2.16.1",
+        &["com.fasterxml.jackson."]
+    ),
+    sdk!(
+        "fastjson",
+        "Alibaba Fastjson",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.alibaba:fastjson:1.2.83",
+        &["com.alibaba.fastjson."]
+    ),
+    sdk!(
+        "protobuf_java",
+        "Google Protobuf Java",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.google.protobuf:protobuf-javalite:3.25.3",
+        &["com.google.protobuf."]
+    ),
+    sdk!(
+        "rxjava",
+        "ReactiveX RxJava",
+        OssEcosystem::MavenGradle,
+        "core",
+        "io.reactivex.rxjava3:rxjava:3.1.8",
+        &["io.reactivex."]
+    ),
+    sdk!(
+        "dagger_hilt",
+        "Dagger / Hilt DI",
+        OssEcosystem::MavenGradle,
+        "core",
+        "com.google.dagger:hilt-android:2.51",
+        &["dagger."]
+    ),
     sdk!("bouncycastle", "BouncyCastle Crypto Provider", OssEcosystem::MavenGradle, "crypto", "org.bouncycastle:bcprov-jdk18on:1.77", &["org.bouncycastle."], ver: &["BouncyCastle"], crypto: true),
     sdk!("conscrypt", "Conscrypt Android TLS", OssEcosystem::MavenGradle, "crypto", "org.conscrypt:conscrypt-android:2.5.2", &["org.conscrypt."], ver: &[], crypto: true),
-
     // --- .NET / Unity (NuGet) ---
     sdk!("dotnet_bcl", ".NET Base Class Library", OssEcosystem::NuGet, "core", "NETStandard.Library:2.0.3", &["System.", "Microsoft.", "mscorlib"], ver: &[], crypto: true),
     sdk!("unity_engine", "Unity Engine Runtime Modules", OssEcosystem::NuGet, "engine", "UnityEngine.CoreModule:2022.3.0", &["UnityEngine.", "UnityEditor.", "Unity.", "TMPro."], ver: &["2021.", "2022.", "2023.", "6000."], crypto: false),
     sdk!("newtonsoft_json", "Newtonsoft.Json", OssEcosystem::NuGet, "core", "Newtonsoft.Json:13.0.3", &["Newtonsoft.Json."], ver: &["13.0.", "12.0."], crypto: false),
-    sdk!("google_protobuf_net", "Google.Protobuf (.NET)", OssEcosystem::NuGet, "core", "Google.Protobuf:3.25.1", &["Google.Protobuf."]),
-    sdk!("unitask", "Cysharp UniTask", OssEcosystem::NuGet, "core", "UniTask:2.5.0", &["Cysharp.Threading.Tasks."]),
-    sdk!("dotween", "Demigiant DOTween", OssEcosystem::NuGet, "ui", "DOTween:1.2.745", &["DG.Tweening."]),
-    sdk!("playfab", "Microsoft PlayFab Unity SDK", OssEcosystem::NuGet, "analytics", "PlayFabAllSDK:2.182.240", &["PlayFab."]),
-    sdk!("photon_pun", "Photon PUN2 / Fusion Networking", OssEcosystem::NuGet, "network", "Photon.UnityNetworking:2.45.0", &["Photon."]),
-    sdk!("firebase_unity", "Firebase Unity SDK", OssEcosystem::NuGet, "analytics", "Firebase.Analytics:11.8.0", &["Firebase."]),
-    sdk!("admob_unity", "Google Mobile Ads Unity Plugin", OssEcosystem::NuGet, "ads", "GoogleMobileAds.Unity:8.7.0", &["GoogleMobileAds."]),
-    sdk!("unity_addressables", "Unity Addressables & Scriptable", OssEcosystem::NuGet, "engine", "Unity.Addressables:1.21.19", &["UnityEngine.AddressableAssets.", "UnityEngine.ResourceManagement."]),
-    sdk!("cinemachine", "Unity Cinemachine", OssEcosystem::NuGet, "engine", "Unity.Cinemachine:2.9.7", &["Cinemachine."]),
-    sdk!("zenject", "Extenject / Zenject DI", OssEcosystem::NuGet, "core", "Extenject:9.2.0", &["Zenject."]),
-    sdk!("litjson", "LitJson (.NET)", OssEcosystem::NuGet, "core", "LitJson:0.19.0", &["LitJson."]),
-    sdk!("messagepack_csharp", "MessagePack for C#", OssEcosystem::NuGet, "core", "MessagePack:2.5.140", &["MessagePack."]),
-    sdk!("sqlite_net", "SQLite-net", OssEcosystem::NuGet, "core", "sqlite-net-pcl:1.9.172", &["SQLite."]),
-    sdk!("opencv_sharp", "OpenCvSharp / OpenCV for Unity", OssEcosystem::NuGet, "vision", "OpenCvSharp4:4.9.0", &["OpenCvSharp.", "OpenCVForUnity."]),
-    sdk!("iron_python", "NLua / MoonSharp Scripting", OssEcosystem::NuGet, "engine", "MoonSharp:2.0.0", &["MoonSharp.", "NLua."]),
-
+    sdk!(
+        "google_protobuf_net",
+        "Google.Protobuf (.NET)",
+        OssEcosystem::NuGet,
+        "core",
+        "Google.Protobuf:3.25.1",
+        &["Google.Protobuf."]
+    ),
+    sdk!(
+        "unitask",
+        "Cysharp UniTask",
+        OssEcosystem::NuGet,
+        "core",
+        "UniTask:2.5.0",
+        &["Cysharp.Threading.Tasks."]
+    ),
+    sdk!(
+        "dotween",
+        "Demigiant DOTween",
+        OssEcosystem::NuGet,
+        "ui",
+        "DOTween:1.2.745",
+        &["DG.Tweening."]
+    ),
+    sdk!(
+        "playfab",
+        "Microsoft PlayFab Unity SDK",
+        OssEcosystem::NuGet,
+        "analytics",
+        "PlayFabAllSDK:2.182.240",
+        &["PlayFab."]
+    ),
+    sdk!(
+        "photon_pun",
+        "Photon PUN2 / Fusion Networking",
+        OssEcosystem::NuGet,
+        "network",
+        "Photon.UnityNetworking:2.45.0",
+        &["Photon."]
+    ),
+    sdk!(
+        "firebase_unity",
+        "Firebase Unity SDK",
+        OssEcosystem::NuGet,
+        "analytics",
+        "Firebase.Analytics:11.8.0",
+        &["Firebase."]
+    ),
+    sdk!(
+        "admob_unity",
+        "Google Mobile Ads Unity Plugin",
+        OssEcosystem::NuGet,
+        "ads",
+        "GoogleMobileAds.Unity:8.7.0",
+        &["GoogleMobileAds."]
+    ),
+    sdk!(
+        "unity_addressables",
+        "Unity Addressables & Scriptable",
+        OssEcosystem::NuGet,
+        "engine",
+        "Unity.Addressables:1.21.19",
+        &[
+            "UnityEngine.AddressableAssets.",
+            "UnityEngine.ResourceManagement."
+        ]
+    ),
+    sdk!(
+        "cinemachine",
+        "Unity Cinemachine",
+        OssEcosystem::NuGet,
+        "engine",
+        "Unity.Cinemachine:2.9.7",
+        &["Cinemachine."]
+    ),
+    sdk!(
+        "zenject",
+        "Extenject / Zenject DI",
+        OssEcosystem::NuGet,
+        "core",
+        "Extenject:9.2.0",
+        &["Zenject."]
+    ),
+    sdk!(
+        "litjson",
+        "LitJson (.NET)",
+        OssEcosystem::NuGet,
+        "core",
+        "LitJson:0.19.0",
+        &["LitJson."]
+    ),
+    sdk!(
+        "messagepack_csharp",
+        "MessagePack for C#",
+        OssEcosystem::NuGet,
+        "core",
+        "MessagePack:2.5.140",
+        &["MessagePack."]
+    ),
+    sdk!(
+        "sqlite_net",
+        "SQLite-net",
+        OssEcosystem::NuGet,
+        "core",
+        "sqlite-net-pcl:1.9.172",
+        &["SQLite."]
+    ),
+    sdk!(
+        "opencv_sharp",
+        "OpenCvSharp / OpenCV for Unity",
+        OssEcosystem::NuGet,
+        "vision",
+        "OpenCvSharp4:4.9.0",
+        &["OpenCvSharp.", "OpenCVForUnity."]
+    ),
+    sdk!(
+        "iron_python",
+        "NLua / MoonSharp Scripting",
+        OssEcosystem::NuGet,
+        "engine",
+        "MoonSharp:2.0.0",
+        &["MoonSharp.", "NLua."]
+    ),
     // --- Native C/C++ (CMake) ---
     sdk!("opencv_native", "OpenCV C++ Native", OssEcosystem::CMakeNative, "vision", "OpenCV::OpenCV (4.9.0)", &["cv::", "Java_org_opencv_", "cvCreate", "cvCvtColor"], stems: &["opencv_java", "opencv_world", "opencv"]),
     sdk!("ffmpeg_native", "FFmpeg Native (libavcodec/libavformat)", OssEcosystem::CMakeNative, "media", "FFmpeg::avcodec (6.1)", &["avcodec_", "avformat_", "avutil_", "sws_scale", "av_frame_"], stems: &["avcodec", "avformat", "avutil", "swscale", "ffmpeg"]),
@@ -331,17 +820,70 @@ const CATALOG: &[CatalogEntry] = &[
     sdk!("libsodium", "libsodium Crypto", OssEcosystem::CMakeNative, "crypto", "unofficial-sodium::sodium (1.0.19)", &["crypto_sign_ed25519", "crypto_box_", "sodium_init", "crypto_aead_"], stems: &["sodium"]),
     sdk!("wolfssl", "wolfSSL Embedded TLS", OssEcosystem::CMakeNative, "crypto", "wolfssl::wolfssl (5.7)", &["wolfSSL_", "wc_Aes", "wc_MlKem", "wc_Dilithium"], stems: &["wolfssl"]),
     sdk!("libcurl", "libcurl", OssEcosystem::CMakeNative, "network", "CURL::libcurl (8.5)", &["curl_easy_", "curl_multi_", "curl_global_"], ver: &["libcurl/"], crypto: false),
-    sdk!("grpc_cpp", "gRPC C++", OssEcosystem::CMakeNative, "network", "gRPC::grpc++ (1.62)", &["grpc::ServerBuilder", "grpc::CreateChannel", "grpc_impl::"]),
+    sdk!(
+        "grpc_cpp",
+        "gRPC C++",
+        OssEcosystem::CMakeNative,
+        "network",
+        "gRPC::grpc++ (1.62)",
+        &["grpc::ServerBuilder", "grpc::CreateChannel", "grpc_impl::"]
+    ),
     sdk!("sqlite3", "SQLite 3", OssEcosystem::CMakeNative, "core", "SQLite::SQLite3 (3.45)", &["sqlite3_open", "sqlite3_prepare", "sqlite3_step", "sqlite3_exec"], ver: &["SQLite format 3", "3.4"], crypto: false),
     sdk!("libpng", "libpng", OssEcosystem::CMakeNative, "media", "PNG::PNG (1.6)", &["png_create_read_struct", "png_read_info", "png_set_"], ver: &["libpng version "], crypto: false),
     sdk!("libjpeg_turbo", "libjpeg-turbo", OssEcosystem::CMakeNative, "media", "JPEG::JPEG (3.0)", &["jpeg_CreateDecompress", "jpeg_read_header", "tjInitDecompress"], stems: &["turbojpeg", "jpeg"]),
     sdk!("libwebp", "libwebp Image Codec", OssEcosystem::CMakeNative, "media", "WebP::webp (1.4)", &["WebPDecode", "WebPEncode", "VP8LDecode"], stems: &["webp"]),
-    sdk!("protobuf_cpp", "Google Protobuf C++", OssEcosystem::CMakeNative, "core", "protobuf::libprotobuf (3.25)", &["google::protobuf::"]),
-    sdk!("flatbuffers", "Google FlatBuffers", OssEcosystem::CMakeNative, "core", "flatbuffers::flatbuffers (24.3)", &["flatbuffers::FlatBufferBuilder", "flatbuffers::Table"]),
-    sdk!("rapidjson", "Tencent RapidJSON", OssEcosystem::CMakeNative, "core", "RapidJSON::RapidJSON (1.1)", &["rapidjson::GenericValue", "rapidjson::GenericDocument"]),
-    sdk!("nlohmann_json", "nlohmann/json C++", OssEcosystem::CMakeNative, "core", "nlohmann_json::nlohmann_json (3.11)", &["nlohmann::json", "nlohmann::detail"]),
-    sdk!("abseil_cpp", "Google Abseil C++", OssEcosystem::CMakeNative, "core", "absl::base (20240116)", &["absl::lts_", "absl::base_internal", "absl::strings_internal"]),
-    sdk!("fmtlib", "fmt C++ Formatting Library", OssEcosystem::CMakeNative, "core", "fmt::fmt (10.2)", &["fmt::v", "fmt::detail::"]),
+    sdk!(
+        "protobuf_cpp",
+        "Google Protobuf C++",
+        OssEcosystem::CMakeNative,
+        "core",
+        "protobuf::libprotobuf (3.25)",
+        &["google::protobuf::"]
+    ),
+    sdk!(
+        "flatbuffers",
+        "Google FlatBuffers",
+        OssEcosystem::CMakeNative,
+        "core",
+        "flatbuffers::flatbuffers (24.3)",
+        &["flatbuffers::FlatBufferBuilder", "flatbuffers::Table"]
+    ),
+    sdk!(
+        "rapidjson",
+        "Tencent RapidJSON",
+        OssEcosystem::CMakeNative,
+        "core",
+        "RapidJSON::RapidJSON (1.1)",
+        &["rapidjson::GenericValue", "rapidjson::GenericDocument"]
+    ),
+    sdk!(
+        "nlohmann_json",
+        "nlohmann/json C++",
+        OssEcosystem::CMakeNative,
+        "core",
+        "nlohmann_json::nlohmann_json (3.11)",
+        &["nlohmann::json", "nlohmann::detail"]
+    ),
+    sdk!(
+        "abseil_cpp",
+        "Google Abseil C++",
+        OssEcosystem::CMakeNative,
+        "core",
+        "absl::base (20240116)",
+        &[
+            "absl::lts_",
+            "absl::base_internal",
+            "absl::strings_internal"
+        ]
+    ),
+    sdk!(
+        "fmtlib",
+        "fmt C++ Formatting Library",
+        OssEcosystem::CMakeNative,
+        "core",
+        "fmt::fmt (10.2)",
+        &["fmt::v", "fmt::detail::"]
+    ),
     sdk!("cocos2d", "Cocos2d-x / Axmol Game Engine", OssEcosystem::CMakeNative, "engine", "cocos2d::cocos2d (4.0)", &["cocos2d::", "ax::"], ver: &["cocos2d-x "], crypto: false),
     sdk!("lua_runtime", "Lua / LuaJIT VM", OssEcosystem::CMakeNative, "engine", "Lua::Lua (5.4)", &["luaL_newstate", "lua_pcall", "lua_getglobal", "luaopen_"], ver: &["$LuaVersion:", "LuaJIT "], crypto: false),
     sdk!("v8_js", "Google V8 JavaScript Engine", OssEcosystem::CMakeNative, "engine", "V8::v8 (12.4)", &["v8::Isolate", "v8::Context", "v8::internal::"], stems: &["libv8", "v8"]),
@@ -349,11 +891,44 @@ const CATALOG: &[CatalogEntry] = &[
     sdk!("bytehook", "ByteDance ByteHook (bhook)", OssEcosystem::CMakeNative, "core", "bhook::bytehook (1.0.9)", &["bytehook_", "bh_hook_", "bh_trampo_"], ver: &["bytehook version "], crypto: false),
     sdk!("shadowhook", "ByteDance ShadowHook", OssEcosystem::CMakeNative, "core", "shadowhook::shadowhook (1.0.9)", &["shadowhook_hook_", "shadowhook_init"], stems: &["shadowhook"]),
     sdk!("crashpad_breakpad", "Google Breakpad / Crashpad", OssEcosystem::CMakeNative, "analytics", "Crashpad::crashpad (1.0)", &["google_breakpad::", "crashpad::"], stems: &["breakpad", "crashpad"]),
-    sdk!("zstd", "Zstandard (zstd)", OssEcosystem::CMakeNative, "core", "zstd::libzstd (1.5)", &["ZSTD_decompress", "ZSTD_compress", "ZSTD_createDCtx"]),
-    sdk!("lz4", "LZ4 Compression", OssEcosystem::CMakeNative, "core", "LZ4::lz4 (1.9.4)", &["LZ4_decompress_", "LZ4_compress_"]),
-    sdk!("brotli", "Brotli Compression", OssEcosystem::CMakeNative, "core", "Brotli::brotlidec (1.1)", &["BrotliDecoderDecompress", "BrotliEncoderCompress"]),
-    sdk!("crt_libcxx", "C++ Standard Library / MSVC CRT", OssEcosystem::CMakeNative, "core", "Toolchain::StdCpp", &["std::__1::", "std::__ndk1::", "std::__cxx11::", "__security_check_cookie", "__scrt_"]),
-
+    sdk!(
+        "zstd",
+        "Zstandard (zstd)",
+        OssEcosystem::CMakeNative,
+        "core",
+        "zstd::libzstd (1.5)",
+        &["ZSTD_decompress", "ZSTD_compress", "ZSTD_createDCtx"]
+    ),
+    sdk!(
+        "lz4",
+        "LZ4 Compression",
+        OssEcosystem::CMakeNative,
+        "core",
+        "LZ4::lz4 (1.9.4)",
+        &["LZ4_decompress_", "LZ4_compress_"]
+    ),
+    sdk!(
+        "brotli",
+        "Brotli Compression",
+        OssEcosystem::CMakeNative,
+        "core",
+        "Brotli::brotlidec (1.1)",
+        &["BrotliDecoderDecompress", "BrotliEncoderCompress"]
+    ),
+    sdk!(
+        "crt_libcxx",
+        "C++ Standard Library / MSVC CRT",
+        OssEcosystem::CMakeNative,
+        "core",
+        "Toolchain::StdCpp",
+        &[
+            "std::__1::",
+            "std::__ndk1::",
+            "std::__cxx11::",
+            "__security_check_cookie",
+            "__scrt_"
+        ]
+    ),
     // --- Apple iOS / macOS (SwiftPM / CocoaPods) ---
     sdk!("admob_ios", "Google Mobile Ads (AdMob iOS)", OssEcosystem::SwiftPmCocoaPods, "ads", "Google-Mobile-Ads-SDK:11.2.0", &["GoogleMobileAds", "GADMobileAds", "GADBannerView", "GADInterstitialAd"], stems: &["GoogleMobileAds"]),
     sdk!("firebase_ios_analytics", "Firebase Analytics (iOS)", OssEcosystem::SwiftPmCocoaPods, "analytics", "FirebaseAnalytics:10.24.0", &["FirebaseAnalytics", "FIRAnalytics"], stems: &["FirebaseAnalytics"]),
@@ -377,22 +952,123 @@ const CATALOG: &[CatalogEntry] = &[
     sdk!("flutter_ios", "Flutter iOS Engine", OssEcosystem::SwiftPmCocoaPods, "engine", "Flutter:3.19.0", &["FlutterEngine", "FlutterViewController", "FlutterPlugin"], stems: &["Flutter"]),
     sdk!("unity_ios_framework", "UnityFramework iOS Runtime", OssEcosystem::SwiftPmCocoaPods, "engine", "UnityFramework:2022.3.0", &["UnityFramework", "UnityAppController"], stems: &["UnityFramework"]),
     sdk!("swift_nio", "Apple SwiftNIO", OssEcosystem::SwiftPmCocoaPods, "network", "https://github.com/apple/swift-nio.git:2.64.0", &["NIO.", "NIOCore.", "NIOPosix."], stems: &["NIOCore"]),
-
     // --- Dart / Flutter (Pub) ---
-    sdk!("dart_sdk", "Dart Core SDK", OssEcosystem::DartPub, "core", "sdk: dart", &["dart:"]),
-    sdk!("flutter_framework", "Flutter Framework", OssEcosystem::DartPub, "engine", "flutter: sdk: flutter", &["package:flutter/"]),
-    sdk!("dart_dio", "Dio HTTP Client", OssEcosystem::DartPub, "network", "dio: ^5.4.0", &["package:dio/"]),
-    sdk!("dart_provider", "Flutter Provider", OssEcosystem::DartPub, "ui", "provider: ^6.1.0", &["package:provider/"]),
-    sdk!("dart_shared_preferences", "SharedPreferences Plugin", OssEcosystem::DartPub, "core", "shared_preferences: ^2.2.2", &["package:shared_preferences/"]),
-    sdk!("dart_http", "Dart HTTP Package", OssEcosystem::DartPub, "network", "http: ^1.2.0", &["package:http/"]),
-    sdk!("firebase_core_dart", "FlutterFire Firebase", OssEcosystem::DartPub, "analytics", "firebase_core: ^2.27.0", &["package:firebase_core/", "package:firebase_analytics/", "package:firebase_crashlytics/"]),
-    sdk!("google_mobile_ads_dart", "Flutter Google Mobile Ads", OssEcosystem::DartPub, "ads", "google_mobile_ads: ^5.0.0", &["package:google_mobile_ads/"]),
-    sdk!("riverpod", "Flutter Riverpod", OssEcosystem::DartPub, "ui", "flutter_riverpod: ^2.5.1", &["package:flutter_riverpod/", "package:riverpod/"]),
-    sdk!("bloc", "Flutter BLoC", OssEcosystem::DartPub, "ui", "flutter_bloc: ^8.1.5", &["package:flutter_bloc/", "package:bloc/"]),
-    sdk!("getx", "Flutter GetX", OssEcosystem::DartPub, "ui", "get: ^4.6.6", &["package:get/"]),
-    sdk!("hive", "Hive NoSQL Box", OssEcosystem::DartPub, "core", "hive: ^2.2.3", &["package:hive/", "package:hive_flutter/"]),
-    sdk!("sqflite", "Sqflite SQLite Plugin", OssEcosystem::DartPub, "core", "sqflite: ^2.3.2", &["package:sqflite/"]),
-    sdk!("webview_flutter", "Flutter WebView Plugin", OssEcosystem::DartPub, "ui", "webview_flutter: ^4.7.0", &["package:webview_flutter/"]),
+    sdk!(
+        "dart_sdk",
+        "Dart Core SDK",
+        OssEcosystem::DartPub,
+        "core",
+        "sdk: dart",
+        &["dart:"]
+    ),
+    sdk!(
+        "flutter_framework",
+        "Flutter Framework",
+        OssEcosystem::DartPub,
+        "engine",
+        "flutter: sdk: flutter",
+        &["package:flutter/"]
+    ),
+    sdk!(
+        "dart_dio",
+        "Dio HTTP Client",
+        OssEcosystem::DartPub,
+        "network",
+        "dio: ^5.4.0",
+        &["package:dio/"]
+    ),
+    sdk!(
+        "dart_provider",
+        "Flutter Provider",
+        OssEcosystem::DartPub,
+        "ui",
+        "provider: ^6.1.0",
+        &["package:provider/"]
+    ),
+    sdk!(
+        "dart_shared_preferences",
+        "SharedPreferences Plugin",
+        OssEcosystem::DartPub,
+        "core",
+        "shared_preferences: ^2.2.2",
+        &["package:shared_preferences/"]
+    ),
+    sdk!(
+        "dart_http",
+        "Dart HTTP Package",
+        OssEcosystem::DartPub,
+        "network",
+        "http: ^1.2.0",
+        &["package:http/"]
+    ),
+    sdk!(
+        "firebase_core_dart",
+        "FlutterFire Firebase",
+        OssEcosystem::DartPub,
+        "analytics",
+        "firebase_core: ^2.27.0",
+        &[
+            "package:firebase_core/",
+            "package:firebase_analytics/",
+            "package:firebase_crashlytics/"
+        ]
+    ),
+    sdk!(
+        "google_mobile_ads_dart",
+        "Flutter Google Mobile Ads",
+        OssEcosystem::DartPub,
+        "ads",
+        "google_mobile_ads: ^5.0.0",
+        &["package:google_mobile_ads/"]
+    ),
+    sdk!(
+        "riverpod",
+        "Flutter Riverpod",
+        OssEcosystem::DartPub,
+        "ui",
+        "flutter_riverpod: ^2.5.1",
+        &["package:flutter_riverpod/", "package:riverpod/"]
+    ),
+    sdk!(
+        "bloc",
+        "Flutter BLoC",
+        OssEcosystem::DartPub,
+        "ui",
+        "flutter_bloc: ^8.1.5",
+        &["package:flutter_bloc/", "package:bloc/"]
+    ),
+    sdk!(
+        "getx",
+        "Flutter GetX",
+        OssEcosystem::DartPub,
+        "ui",
+        "get: ^4.6.6",
+        &["package:get/"]
+    ),
+    sdk!(
+        "hive",
+        "Hive NoSQL Box",
+        OssEcosystem::DartPub,
+        "core",
+        "hive: ^2.2.3",
+        &["package:hive/", "package:hive_flutter/"]
+    ),
+    sdk!(
+        "sqflite",
+        "Sqflite SQLite Plugin",
+        OssEcosystem::DartPub,
+        "core",
+        "sqflite: ^2.3.2",
+        &["package:sqflite/"]
+    ),
+    sdk!(
+        "webview_flutter",
+        "Flutter WebView Plugin",
+        OssEcosystem::DartPub,
+        "ui",
+        "webview_flutter: ^4.7.0",
+        &["package:webview_flutter/"]
+    ),
 ];
 
 pub fn normalize_class_dotted(raw: &str) -> String {
@@ -469,7 +1145,9 @@ fn probe_version_after(haystacks: &[String], marker: &str) -> Option<String> {
                 .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
                 .take(24)
                 .collect();
-            let clean = ver.trim_matches(|c| matches!(c, '.' | '-' | '_')).to_owned();
+            let clean = ver
+                .trim_matches(|c| matches!(c, '.' | '-' | '_'))
+                .to_owned();
             if clean.chars().any(|c| c.is_ascii_digit()) {
                 return Some(clean);
             }
@@ -478,7 +1156,11 @@ fn probe_version_after(haystacks: &[String], marker: &str) -> Option<String> {
     None
 }
 
-fn choose_strategy(lib_id: &str, policy: OssPolicy, oss_cache: Option<&Path>) -> OssResolutionStrategy {
+fn choose_strategy(
+    lib_id: &str,
+    policy: OssPolicy,
+    oss_cache: Option<&Path>,
+) -> OssResolutionStrategy {
     match policy {
         OssPolicy::Decompile => OssResolutionStrategy::AstDecompiled,
         OssPolicy::Stub => OssResolutionStrategy::ApiStubEmitted {
@@ -631,7 +1313,10 @@ pub fn detect_heuristic_third_party(
         if app_namespaces.iter().any(|ns| dotted.starts_with(ns)) {
             continue;
         }
-        if already_matched_prefixes.iter().any(|p| dotted.starts_with(p)) {
+        if already_matched_prefixes
+            .iter()
+            .any(|p| dotted.starts_with(p))
+        {
             continue;
         }
         if dotted.starts_with("android.")
@@ -733,7 +1418,10 @@ pub fn detect_jvm_oss(
             if !upstream.is_empty() {
                 for item in &ev {
                     let simple = bare_method_or_symbol(item);
-                    if simple.len() > 2 && !upstream.contains(simple) && !modified_items.contains(item) {
+                    if simple.len() > 2
+                        && !upstream.contains(simple)
+                        && !modified_items.contains(item)
+                    {
                         modified_items.push(item.clone());
                     }
                 }
@@ -797,7 +1485,10 @@ pub fn detect_dotnet_oss(
         if app_namespaces.iter().any(|ns| clean.starts_with(ns)) {
             continue;
         }
-        for entry in CATALOG.iter().filter(|e| e.ecosystem == OssEcosystem::NuGet) {
+        for entry in CATALOG
+            .iter()
+            .filter(|e| e.ecosystem == OssEcosystem::NuGet)
+        {
             if entry
                 .prefixes
                 .iter()
@@ -813,7 +1504,10 @@ pub fn detect_dotnet_oss(
     }
 
     let mut detected = Vec::new();
-    for entry in CATALOG.iter().filter(|e| e.ecosystem == OssEcosystem::NuGet) {
+    for entry in CATALOG
+        .iter()
+        .filter(|e| e.ecosystem == OssEcosystem::NuGet)
+    {
         let Some(ev) = hits.remove(entry.id) else {
             continue;
         };
@@ -932,7 +1626,8 @@ pub fn detect_native_oss_with_filename(
             ev.push(format!("binary_filename:{binary_filename}"));
         }
         for sym in symbols {
-            if entry.prefixes.iter().any(|p| sym.contains(p)) && ev.len() < 16 && !ev.contains(sym) {
+            if entry.prefixes.iter().any(|p| sym.contains(p)) && ev.len() < 16 && !ev.contains(sym)
+            {
                 ev.push(sym.clone());
             }
         }
@@ -963,7 +1658,10 @@ pub fn detect_native_oss_with_filename(
                 for sym in symbols {
                     if entry.prefixes.iter().any(|p| sym.contains(p)) {
                         let bare = bare_method_or_symbol(sym);
-                        if bare.len() > 2 && !upstream.contains(bare) && !modified_items.contains(sym) {
+                        if bare.len() > 2
+                            && !upstream.contains(bare)
+                            && !modified_items.contains(sym)
+                        {
                             modified_items.push(sym.clone());
                         }
                     }
@@ -1022,7 +1720,10 @@ pub fn detect_apple_oss(
     {
         let mut ev = Vec::new();
         for fw in frameworks_and_dylibs {
-            if (entry.native_stems.iter().any(|st| fw.eq_ignore_ascii_case(st))
+            if (entry
+                .native_stems
+                .iter()
+                .any(|st| fw.eq_ignore_ascii_case(st))
                 || entry.prefixes.iter().any(|p| fw.contains(p)))
                 && ev.len() < 16
                 && !ev.contains(fw)
@@ -1031,9 +1732,7 @@ pub fn detect_apple_oss(
             }
         }
         for sym in swift_and_objc_symbols {
-            if entry.prefixes.iter().any(|p| sym.contains(p))
-                && ev.len() < 16
-                && !ev.contains(sym)
+            if entry.prefixes.iter().any(|p| sym.contains(p)) && ev.len() < 16 && !ev.contains(sym)
             {
                 ev.push(sym.clone());
             }
@@ -1081,7 +1780,10 @@ pub fn detect_dart_oss(
     {
         let mut ev = Vec::new();
         for uri in package_uris {
-            if entry.prefixes.iter().any(|p| uri.starts_with(p)) && ev.len() < 16 && !ev.contains(uri) {
+            if entry.prefixes.iter().any(|p| uri.starts_with(p))
+                && ev.len() < 16
+                && !ev.contains(uri)
+            {
                 ev.push(uri.clone());
             }
         }
@@ -1128,8 +1830,14 @@ pub fn detect_custom_catalog_oss(
         let mut ev = Vec::new();
         for h in haystacks {
             let dotted = normalize_class_dotted(h);
-            if (entry.prefixes.iter().any(|p| dotted.starts_with(p) || h.contains(p))
-                || entry.native_stems.iter().any(|s| h.to_ascii_lowercase().contains(&s.to_ascii_lowercase())))
+            if (entry
+                .prefixes
+                .iter()
+                .any(|p| dotted.starts_with(p) || h.contains(p))
+                || entry
+                    .native_stems
+                    .iter()
+                    .any(|s| h.to_ascii_lowercase().contains(&s.to_ascii_lowercase())))
                 && ev.len() < 16
                 && !ev.contains(&dotted)
             {
@@ -1269,7 +1977,10 @@ pub fn classify_symbol_or_class(
             .iter()
             .any(|p| dotted.starts_with(p) || name_or_desc.contains(p));
         if matches_prefix {
-            if matches!(lib.strategy, OssResolutionStrategy::StrippedWithNoopShim { .. }) {
+            if matches!(
+                lib.strategy,
+                OssResolutionStrategy::StrippedWithNoopShim { .. }
+            ) {
                 return ItemDisposition::SkipUnmodifiedOss(lib.id.clone());
             }
             return match policy {
@@ -1298,7 +2009,9 @@ fn lib_matches_strip_token(lib: &DetectedOssLibrary, tok: &str) -> bool {
     if lt == lib.id.to_ascii_lowercase() || lt == lib.category.to_ascii_lowercase() {
         return true;
     }
-    if lt == "admob" && (lib.id.contains("admob") || lib.display_name.to_ascii_lowercase().contains("admob")) {
+    if lt == "admob"
+        && (lib.id.contains("admob") || lib.display_name.to_ascii_lowercase().contains("admob"))
+    {
         return true;
     }
     if lt == "firebase" && lib.id.contains("firebase") {
@@ -1312,7 +2025,10 @@ fn lib_matches_strip_token(lib: &DetectedOssLibrary, tok: &str) -> bool {
     }
     lib.id.to_ascii_lowercase().contains(&lt)
         || lib.display_name.to_ascii_lowercase().contains(&lt)
-        || lib.matched_prefixes.iter().any(|p| p.to_ascii_lowercase().contains(&lt))
+        || lib
+            .matched_prefixes
+            .iter()
+            .any(|p| p.to_ascii_lowercase().contains(&lt))
 }
 
 fn strip_manifest_elements_for_tokens(xml: &str, tokens: &[String]) -> (String, usize) {
@@ -1345,7 +2061,9 @@ fn strip_manifest_elements_for_tokens(xml: &str, tokens: &[String]) -> (String, 
     while let Some(line) = lines.next() {
         let trimmed = line.trim();
         let lower_line = trimmed.to_ascii_lowercase();
-        let matches_target = patterns.iter().any(|p| !p.is_empty() && lower_line.contains(p));
+        let matches_target = patterns
+            .iter()
+            .any(|p| !p.is_empty() && lower_line.contains(p));
         let is_component = trimmed.starts_with("<activity")
             || trimmed.starts_with("<service")
             || trimmed.starts_with("<provider")
@@ -1537,7 +2255,10 @@ pub fn graft_from_oss_cache(
     let mut copied = Vec::new();
     let mut total_bytes = 0usize;
     for lib in &mut report.detected_libraries {
-        if matches!(lib.strategy, OssResolutionStrategy::StrippedWithNoopShim { .. }) {
+        if matches!(
+            lib.strategy,
+            OssResolutionStrategy::StrippedWithNoopShim { .. }
+        ) {
             continue;
         }
         let src_dir = oss_cache.join(&lib.id);
@@ -1612,10 +2333,17 @@ pub fn emit_oss_api_stubs(
             OssEcosystem::CMakeNative => {
                 let mut h = String::new();
                 let _ = writeln!(h, "#pragma once");
-                let _ = writeln!(h, "// Auto-generated Open-Source API stub for {}", lib.display_name);
+                let _ = writeln!(
+                    h,
+                    "// Auto-generated Open-Source API stub for {}",
+                    lib.display_name
+                );
                 for sym in &lib.evidence {
                     let clean = sym.split('(').next().unwrap_or(sym).trim();
-                    if clean.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                    if clean
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    {
                         let _ = writeln!(h, "extern \"C\" int {clean}(void);");
                     }
                 }
@@ -1623,25 +2351,45 @@ pub fn emit_oss_api_stubs(
             }
             OssEcosystem::NuGet => {
                 let mut cs = String::new();
-                let _ = writeln!(cs, "// Auto-generated NuGet API stub for {}", lib.package_coord);
-                let _ = writeln!(cs, "namespace ReconstructedStubs {{ public static class Stub_{} {{}} }}", lib.id);
+                let _ = writeln!(
+                    cs,
+                    "// Auto-generated NuGet API stub for {}",
+                    lib.package_coord
+                );
+                let _ = writeln!(
+                    cs,
+                    "namespace ReconstructedStubs {{ public static class Stub_{} {{}} }}",
+                    lib.id
+                );
                 ("cs", cs)
             }
             OssEcosystem::DartPub => {
                 let mut dt = String::new();
-                let _ = writeln!(dt, "// Auto-generated Dart API stub for {}", lib.package_coord);
+                let _ = writeln!(
+                    dt,
+                    "// Auto-generated Dart API stub for {}",
+                    lib.package_coord
+                );
                 let _ = writeln!(dt, "class Stub_{} {{}}", lib.id);
                 ("dart", dt)
             }
             OssEcosystem::SwiftPmCocoaPods => {
                 let mut sw = String::new();
-                let _ = writeln!(sw, "// Auto-generated SwiftPM API stub for {}", lib.package_coord);
+                let _ = writeln!(
+                    sw,
+                    "// Auto-generated SwiftPM API stub for {}",
+                    lib.package_coord
+                );
                 let _ = writeln!(sw, "public enum Stub_{} {{}}", lib.id);
                 ("swift", sw)
             }
             _ => {
                 let mut j = String::new();
-                let _ = writeln!(j, "// Auto-generated Maven/Gradle API stub for {}", lib.package_coord);
+                let _ = writeln!(
+                    j,
+                    "// Auto-generated Maven/Gradle API stub for {}",
+                    lib.package_coord
+                );
                 let _ = writeln!(j, "package thirdparty.stubs;");
                 let _ = writeln!(j, "public interface Stub_{} {{}}", lib.id);
                 ("java", j)
@@ -1659,7 +2407,11 @@ pub fn emit_oss_api_stubs(
     Ok(emitted)
 }
 
-fn official_package_url(ecosystem: OssEcosystem, coord: &str, ver_override: Option<&str>) -> Option<String> {
+fn official_package_url(
+    ecosystem: OssEcosystem,
+    coord: &str,
+    ver_override: Option<&str>,
+) -> Option<String> {
     match ecosystem {
         OssEcosystem::MavenGradle => {
             let parts: Vec<&str> = coord.split(':').collect();
@@ -1745,11 +2497,16 @@ pub fn resolve_and_fetch_oss_packages(
     let mut entries = Vec::new();
     let mut local_hits = 0usize;
     let mut downloaded_count = 0usize;
-    let mut ps1 = String::from("# Generated by Cuts Anything OSS Fetcher\nNew-Item -ItemType Directory -Force -Path third_party\\cache | Out-Null\n");
+    let mut ps1 = String::from(
+        "# Generated by Cuts Anything OSS Fetcher\nNew-Item -ItemType Directory -Force -Path third_party\\cache | Out-Null\n",
+    );
     let mut sh = String::from("#!/usr/bin/env sh\nset -eu\nmkdir -p third_party/cache\n");
 
     for lib in &report.detected_libraries {
-        if matches!(lib.strategy, OssResolutionStrategy::StrippedWithNoopShim { .. }) {
+        if matches!(
+            lib.strategy,
+            OssResolutionStrategy::StrippedWithNoopShim { .. }
+        ) {
             continue;
         }
         let coord = lib.package_coord.clone();
@@ -1776,10 +2533,22 @@ pub fn resolve_and_fetch_oss_packages(
             let fname = u.rsplit('/').next().unwrap_or("pkg.bin");
             let safe_fname: String = fname
                 .chars()
-                .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '_' })
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
                 .collect();
-            let _ = writeln!(ps1, "curl.exe -fsSL \"{u}\" -o \"third_party\\cache\\{safe_fname}\"");
-            let _ = writeln!(sh, "curl -fsSL \"{u}\" -o \"third_party/cache/{safe_fname}\"");
+            let _ = writeln!(
+                ps1,
+                "curl.exe -fsSL \"{u}\" -o \"third_party\\cache\\{safe_fname}\""
+            );
+            let _ = writeln!(
+                sh,
+                "curl -fsSL \"{u}\" -o \"third_party/cache/{safe_fname}\""
+            );
 
             if do_download && local_cache_hit.is_none() && is_allowed_fetch_host(u) {
                 let dl_root = cache_dir
@@ -1794,7 +2563,9 @@ pub fn resolve_and_fetch_oss_packages(
                 if let Ok(o) = out
                     && o.status.success()
                     && let Ok(bytes) = fs::read(&dest)
-                    && (bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"\x1f\x8b") || bytes.starts_with(b"{"))
+                    && (bytes.starts_with(b"PK\x03\x04")
+                        || bytes.starts_with(b"\x1f\x8b")
+                        || bytes.starts_with(b"{"))
                 {
                     let hex: String = Sha256::digest(&bytes)
                         .iter()
@@ -1835,7 +2606,10 @@ pub fn resolve_and_fetch_oss_packages(
         downloaded_count,
         entries,
         manifest_path: Some(out_manifest.display().to_string()),
-        scripts_emitted: vec![ps1_path.display().to_string(), sh_path.display().to_string()],
+        scripts_emitted: vec![
+            ps1_path.display().to_string(),
+            sh_path.display().to_string(),
+        ],
     };
     fs::write(&out_manifest, serde_json::to_string_pretty(&res)?)?;
     Ok(res)
@@ -1940,9 +2714,7 @@ pub fn emit_build_manifests(
         .detected_libraries
         .iter()
         .filter(|l| {
-            l.ecosystem == OssEcosystem::NuGet
-                && l.id != "dotnet_bcl"
-                && active_not_stripped(l)
+            l.ecosystem == OssEcosystem::NuGet && l.id != "dotnet_bcl" && active_not_stripped(l)
         })
         .collect();
     let has_any_csharp = output_dir.join("csharp").is_dir() || !nuget_libs.is_empty();
@@ -2024,9 +2796,7 @@ pub fn emit_build_manifests(
         .detected_libraries
         .iter()
         .filter(|l| {
-            l.ecosystem == OssEcosystem::DartPub
-                && l.id != "dart_sdk"
-                && active_not_stripped(l)
+            l.ecosystem == OssEcosystem::DartPub && l.id != "dart_sdk" && active_not_stripped(l)
         })
         .collect();
     if !dart_libs.is_empty() || output_dir.join("dart").is_dir() {
@@ -2077,7 +2847,11 @@ mod tests {
             OssPolicy::Auto,
             None,
         );
-        assert!(rep.detected_libraries.iter().any(|l| l.id == "androidx_appcompat"));
+        assert!(
+            rep.detected_libraries
+                .iter()
+                .any(|l| l.id == "androidx_appcompat")
+        );
         let okhttp = rep
             .detected_libraries
             .iter()
@@ -2088,7 +2862,13 @@ mod tests {
         assert_eq!(rep.modified_oss_items, 1);
 
         assert_eq!(
-            classify_symbol_or_class("Lcom/mygame/net/LoginApi;", &rep, OssPolicy::Auto, true, false),
+            classify_symbol_or_class(
+                "Lcom/mygame/net/LoginApi;",
+                &rep,
+                OssPolicy::Auto,
+                true,
+                false
+            ),
             ItemDisposition::AppCode
         );
         assert_eq!(
@@ -2117,7 +2897,8 @@ mod tests {
         );
 
         let dir = create_scoped_temp_dir("oss_resolver_manifest").unwrap();
-        let written = emit_build_manifests(dir.path(), Some("com.mygame"), "mygame", &mut rep).unwrap();
+        let written =
+            emit_build_manifests(dir.path(), Some("com.mygame"), "mygame", &mut rep).unwrap();
         assert!(!written.is_empty());
         let gradle = fs::read_to_string(dir.path().join("build.gradle.kts")).unwrap();
         assert!(gradle.contains("com.squareup.okhttp3:okhttp:4.11.0"));
@@ -2141,7 +2922,13 @@ mod tests {
             "EVP_CustomBackdoorSign".to_owned(),
         ];
         let strings = vec!["OpenSSL 3.1.4".to_owned()];
-        let mut rep = detect_native_oss(&syms, &strings, &["sha256".to_owned()], OssPolicy::Auto, Some(&cache));
+        let mut rep = detect_native_oss(
+            &syms,
+            &strings,
+            &["sha256".to_owned()],
+            OssPolicy::Auto,
+            Some(&cache),
+        );
         let ssl = rep
             .detected_libraries
             .iter()
@@ -2165,8 +2952,16 @@ mod tests {
             "Lcom/internal/corp/ProprietarySdk;".to_owned(),
         ];
         let mut rep = detect_jvm_oss(&descs, &[], &[], Some("com.demo"), OssPolicy::Auto, None);
-        assert!(rep.detected_libraries.iter().any(|l| l.id == "google_admob"));
-        assert!(rep.detected_libraries.iter().any(|l| l.id == "opencv_android"));
+        assert!(
+            rep.detected_libraries
+                .iter()
+                .any(|l| l.id == "google_admob")
+        );
+        assert!(
+            rep.detected_libraries
+                .iter()
+                .any(|l| l.id == "opencv_android")
+        );
 
         let custom = vec![CustomCatalogEntry {
             id: "corp_sdk".into(),
@@ -2194,7 +2989,10 @@ mod tests {
 
         let strip_rep =
             apply_oss_strip_and_emit_shims(dir.path(), &mut rep, &["admob,opencv".into()]).unwrap();
-        assert_eq!(strip_rep.stripped_ids, vec!["google_admob", "opencv_android"]);
+        assert_eq!(
+            strip_rep.stripped_ids,
+            vec!["google_admob", "opencv_android"]
+        );
         assert_eq!(strip_rep.manifest_entries_removed, 1);
         assert!(!strip_rep.shim_files_emitted.is_empty());
         let cleaned_xml = fs::read_to_string(and_dir.join("AndroidManifest.xml")).unwrap();
@@ -2208,6 +3006,10 @@ mod tests {
 
         let fetch_rep = resolve_and_fetch_oss_packages(dir.path(), None, false).unwrap();
         assert!(fetch_rep.entries.iter().any(|e| e.id == "corp_sdk"));
-        assert!(dir.path().join("third_party/oss-fetch-manifest.json").is_file());
+        assert!(
+            dir.path()
+                .join("third_party/oss-fetch-manifest.json")
+                .is_file()
+        );
     }
 }

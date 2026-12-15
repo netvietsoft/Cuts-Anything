@@ -3,13 +3,13 @@
 //! methods of the server; the work is `cuts::onecall::debugger`.
 
 use anyhow::{Result, bail, ensure};
-use rmcp::schemars::{self, JsonSchema};
-use serde::Deserialize;
 use cuts::debugger::Placement;
 use cuts::onecall::debugger::{
     Action, DEFAULT_MEMORY_BYTES, DEFAULT_THREAD_PAGE, Location, parse_hex, parse_slide,
     parse_write_bytes,
 };
+use rmcp::schemars::{self, JsonSchema};
+use serde::Deserialize;
 
 use super::{BinaryRef, security};
 

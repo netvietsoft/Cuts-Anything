@@ -410,7 +410,13 @@ impl Aarch64IntrinsicOp {
             | Self::Absolute { bits }
             | Self::CountOnes { bits }
             | Self::CountTrailingZeros { bits } => u16::from(bits),
-            Self::Interleave3 { quad, .. } => if quad { 128 } else { 64 },
+            Self::Interleave3 { quad, .. } => {
+                if quad {
+                    128
+                } else {
+                    64
+                }
+            }
             _ => 128,
         }
     }
@@ -668,8 +674,9 @@ impl Aarch64IntrinsicOp {
                     && (signed_in || !signed_out)
             }
             Self::AddHighNarrow { lane, .. } => matches!(lane, 8 | 16 | 32),
-            Self::PairwiseExtreme { bits, lane, .. }
-            | Self::CountLeading { bits, lane, .. } => vector_shape(bits, lane) && lane <= 32,
+            Self::PairwiseExtreme { bits, lane, .. } | Self::CountLeading { bits, lane, .. } => {
+                vector_shape(bits, lane) && lane <= 32
+            }
         }
     }
 
@@ -1064,7 +1071,11 @@ impl Aarch64IntrinsicOp {
                 arrangement(bits, lane)
             ),
             Self::CountLeading { signed, bits, lane } => {
-                format!("cl{}_{}", if signed { 's' } else { 'z' }, arrangement(bits, lane))
+                format!(
+                    "cl{}_{}",
+                    if signed { 's' } else { 'z' },
+                    arrangement(bits, lane)
+                )
             }
         }
     }
@@ -1890,11 +1901,7 @@ pub(crate) fn evaluate(op: Aarch64IntrinsicOp, operands: &[u128]) -> Option<u128
         } => {
             let (lane, amount) = (u32::from(lane), u32::from(amount));
             let src = operand(0);
-            let round = if rounding {
-                1i128 << (amount - 1)
-            } else {
-                0
-            };
+            let round = if rounding { 1i128 << (amount - 1) } else { 0 };
             let mut narrow = 0u128;
             for i in 0..64 / lane {
                 let val = (widen(get(src, i, 2 * lane), 2 * lane, signed_in) + round) >> amount;
@@ -1949,7 +1956,11 @@ pub(crate) fn evaluate(op: Aarch64IntrinsicOp, operands: &[u128]) -> Option<u128
             let half = count / 2;
             let mut result = 0u128;
             for i in 0..count {
-                let (src, idx) = if i < half { (a, 2 * i) } else { (b, 2 * (i - half)) };
+                let (src, idx) = if i < half {
+                    (a, 2 * i)
+                } else {
+                    (b, 2 * (i - half))
+                };
                 let (x, y) = (get(src, idx, lane), get(src, idx + 1, lane));
                 let (wx, wy) = (widen(x, lane, signed), widen(y, lane, signed));
                 let keep_x = if minimum { wx <= wy } else { wx >= wy };
@@ -2108,9 +2119,15 @@ mod tests {
             0x0006_fe01
         );
         // SMULL .8h: -1 * 2.
-        assert_eq!(run(mull(true, false, false, false, 8), &[0xff, 0x02]), 0xfffe);
+        assert_eq!(
+            run(mull(true, false, false, false, 8), &[0xff, 0x02]),
+            0xfffe
+        );
         // UMLAL: 1 + 16 * 16; UMLSL: 0 - 1 * 1 wraps in the 16-bit lane.
-        assert_eq!(run(mull(false, true, false, false, 8), &[1, 0x10, 0x10]), 0x0101);
+        assert_eq!(
+            run(mull(false, true, false, false, 8), &[1, 0x10, 0x10]),
+            0x0101
+        );
         assert_eq!(run(mull(false, true, true, false, 8), &[0, 1, 1]), 0xffff);
         // UMULL2 reads the high halves.
         assert_eq!(
@@ -2382,7 +2399,11 @@ mod tests {
                 | (u128::from(vals[2]) << 32)
                 | (u128::from(vals[3]) << 48)
         };
-        let orig = [lanes([0, 1, 2, 3]), lanes([4, 5, 6, 7]), lanes([8, 9, 10, 11])];
+        let orig = [
+            lanes([0, 1, 2, 3]),
+            lanes([4, 5, 6, 7]),
+            lanes([8, 9, 10, 11]),
+        ];
         let deint = [0, 1, 2].map(|index| {
             evaluate(
                 Aarch64IntrinsicOp::Deinterleave3 {

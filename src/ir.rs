@@ -263,8 +263,7 @@ pub(crate) fn lift_aarch64_record(
     // `bl $+0x4` writes the next address into `x30` without calling outside
     // only when execution falls through into the same function at `pc + 4`.
     // A `noreturn` call to an adjacent function at `pc + 4` stays `Effect::Call`.
-    if schema_version >= AARCH64_PE_GAPS_IR_SCHEMA_VERSION
-        && is_in_function_bl_next(graph, record)
+    if schema_version >= AARCH64_PE_GAPS_IR_SCHEMA_VERSION && is_in_function_bl_next(graph, record)
     {
         lifted.status = LiftStatus::Exact;
         lifted.effects = vec![Effect::Write {
@@ -305,10 +304,11 @@ pub(crate) fn lift_aarch64_word(word: u32, address: u64) -> InstructionIr {
         pe_import: None,
         xbe_kernel_import: None,
     };
-    let mut lifted = aarch64_ir::lift_record(&record, true, true, AARCH64_PE_GAPS_IR_SCHEMA_VERSION);
+    let mut lifted =
+        aarch64_ir::lift_record(&record, true, true, AARCH64_PE_GAPS_IR_SCHEMA_VERSION);
     if lifted.status == LiftStatus::Opaque
-        && let Some((status, effects)) = aarch64_system_ir::lift(word, "elf")
-            .or_else(|| aarch64_ir::lift_gaps(word, address))
+        && let Some((status, effects)) =
+            aarch64_system_ir::lift(word, "elf").or_else(|| aarch64_ir::lift_gaps(word, address))
     {
         lifted.status = status;
         lifted.effects = effects;
@@ -2240,7 +2240,9 @@ pub enum Aarch64VectorFloatOp {
     Multiply,
     FusedMultiplyAdd,
     Negate,
-    NarrowConvert { upper: bool },
+    NarrowConvert {
+        upper: bool,
+    },
     ConvertToSignedNearestEven,
     /// FSUB, FDIV, FMLS, FABS, FMAX and FMIN (vector). Lifted from schema 60.
     Subtract,
@@ -2462,11 +2464,23 @@ impl Aarch64VectorFloatOp {
 
     pub(crate) fn operand_count(self) -> usize {
         match self {
-            Self::Add | Self::Multiply | Self::Subtract | Self::Divide | Self::Maximum
-            | Self::Minimum | Self::Equal | Self::GreaterThan | Self::GreaterEqual
-            | Self::MaximumNumber | Self::MinimumNumber | Self::AbsoluteDifference
-            | Self::ReciprocalStep | Self::ReciprocalSqrtStep
-            | Self::PairwiseAdd | Self::AbsoluteGreaterEqual | Self::AbsoluteGreaterThan => 2,
+            Self::Add
+            | Self::Multiply
+            | Self::Subtract
+            | Self::Divide
+            | Self::Maximum
+            | Self::Minimum
+            | Self::Equal
+            | Self::GreaterThan
+            | Self::GreaterEqual
+            | Self::MaximumNumber
+            | Self::MinimumNumber
+            | Self::AbsoluteDifference
+            | Self::ReciprocalStep
+            | Self::ReciprocalSqrtStep
+            | Self::PairwiseAdd
+            | Self::AbsoluteGreaterEqual
+            | Self::AbsoluteGreaterThan => 2,
             Self::MultiplyElement0
             | Self::MultiplyElement1
             | Self::MultiplyElement2
@@ -3612,8 +3626,9 @@ pub fn lift_function(graph: &FunctionGraph) -> FunctionIr {
 }
 
 pub(crate) fn lift_function_for_schema(graph: &FunctionGraph, schema_version: u32) -> FunctionIr {
-    let convention = CallConvention::for_image(&graph.format, &graph.architecture)
-        .filter(|&c| c != CallConvention::Aapcs32 || schema_version >= NATIVE_COVERAGE_IR_SCHEMA_VERSION);
+    let convention = CallConvention::for_image(&graph.format, &graph.architecture).filter(|&c| {
+        c != CallConvention::Aapcs32 || schema_version >= NATIVE_COVERAGE_IR_SCHEMA_VERSION
+    });
     let mut exact_count = 0;
     let mut partial_count = 0;
     let mut opaque_count = 0;
@@ -3811,7 +3826,8 @@ pub(crate) fn lift_function_for_schema(graph: &FunctionGraph, schema_version: u3
                             .then_some(CallConvention::GoStackI386)
                         });
                         if let Some(platform) = platform {
-                            let allow_next_target = schema_version >= AARCH64_PE_GAPS_IR_SCHEMA_VERSION
+                            let allow_next_target = schema_version
+                                >= AARCH64_PE_GAPS_IR_SCHEMA_VERSION
                                 && platform == CallConvention::Aapcs64
                                 && is_external_noreturn_bl_next(graph, record);
                             summarize_call(
@@ -3946,7 +3962,8 @@ fn summarize_call(
     let next = instruction
         .address
         .wrapping_add(u64::from(instruction.size));
-    if !allow_next_target && matches!(target, ControlTarget::Direct { address } if *address == next) {
+    if !allow_next_target && matches!(target, ControlTarget::Direct { address } if *address == next)
+    {
         // A call to the next instruction may be used to acquire the PC.
         return;
     }
@@ -6421,7 +6438,13 @@ mod tests {
         ];
         let convention = |bytes: &[u8], go: &GoCallEvidence, schema: u32| {
             let mut call = lift(bytes);
-            summarize_call(&mut call, CallConvention::SysvAmd64, Some(go), schema, false);
+            summarize_call(
+                &mut call,
+                CallConvention::SysvAmd64,
+                Some(go),
+                schema,
+                false,
+            );
             match call.effects.as_slice() {
                 [Effect::AbiCall { convention, .. }] => *convention,
                 other => panic!("not summarized: {other:?}"),
@@ -6682,7 +6705,10 @@ mod tests {
             call_targets: vec![0x1004],
             warnings: Vec::new(),
         };
-        assert!(graph_has_aarch64_pe_gaps(&graph, AARCH64_SYSTEM_IR_SCHEMA_VERSION));
+        assert!(graph_has_aarch64_pe_gaps(
+            &graph,
+            AARCH64_SYSTEM_IR_SCHEMA_VERSION
+        ));
         let older = lift_function_for_schema(&graph, AARCH64_SYSTEM_IR_SCHEMA_VERSION);
         assert_eq!(older.blocks[0].instructions[0].status, LiftStatus::Partial);
         let newer = lift_function_for_schema(&graph, AARCH64_PE_GAPS_IR_SCHEMA_VERSION);
@@ -6706,7 +6732,10 @@ mod tests {
         );
         graph.blocks[0].instructions[0].bytes = "1f2003d5".to_owned();
         graph.blocks[0].instructions[0].flow = "next".to_owned();
-        assert!(!graph_has_aarch64_pe_gaps(&graph, AARCH64_SYSTEM_IR_SCHEMA_VERSION));
+        assert!(!graph_has_aarch64_pe_gaps(
+            &graph,
+            AARCH64_SYSTEM_IR_SCHEMA_VERSION
+        ));
 
         // Terminal `noreturn` `bl $+0x4` (`successors == []`) calls an adjacent function
         // and must stay an ABI call, not a fallthrough link write.

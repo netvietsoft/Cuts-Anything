@@ -7,7 +7,6 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use sha2::{Digest, Sha256};
 use cuts::decompile::abi::{
     AAPCS32, AAPCS32_VFP, AAPCS64, AAPCS64_DARWIN, AAPCS64_WINDOWS, AbiId, Aggregate, AssignStatus,
     CallShape, Composition, DataModel, DeclaredConvention, GO_INTERNAL_AMD64, GO_INTERNAL_ARM64,
@@ -18,6 +17,7 @@ use cuts::decompile::protos::{
     self, Family, FloatKind, IntKind, MatchBasis, NoReturn, PROTO_DB_DIGEST, PROTO_DB_ROWS,
     Prototype, RowSource, Signedness, TABLE_FORMAT, TypeKind, TypeRef,
 };
+use sha2::{Digest, Sha256};
 
 // ---------------------------------------------------------------------------
 // ABI helpers

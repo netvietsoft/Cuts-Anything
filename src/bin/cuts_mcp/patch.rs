@@ -2,11 +2,11 @@
 //! `cuts::patch`.
 
 use anyhow::{Result, ensure};
+use cuts::annotations::Source;
+use cuts::patch::{EditRequest, OpRequest};
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde_json::Value;
-use cuts::annotations::Source;
-use cuts::patch::{EditRequest, OpRequest};
 
 use super::BinaryRef;
 

@@ -1723,7 +1723,11 @@ fn aarch64_java_export_types_jnienv_calls_and_arguments() {
     )];
     let after = decompile(&ir, &source, profile::current());
     let text = after.decompilation.text();
-    assert_eq!(after.decompilation.status, crate::decompile::DecompilationStatus::Complete, "{text}");
+    assert_eq!(
+        after.decompilation.status,
+        crate::decompile::DecompilationStatus::Complete,
+        "{text}"
+    );
     assert!(text.contains("JNIEnv *"), "{text}");
     assert!(text.contains("jstring"), "{text}");
     assert!(text.contains("env->GetStringUTFChars("), "{text}");
@@ -1764,7 +1768,11 @@ fn aarch64_jni_onload_recovers_getenv_and_registernatives() {
     source.symbols = vec![(ir.entry, "JNI_OnLoad", true)];
     let after = decompile(&ir, &source, profile::current());
     let text = after.decompilation.text();
-    assert_eq!(after.decompilation.status, crate::decompile::DecompilationStatus::Complete, "{text}");
+    assert_eq!(
+        after.decompilation.status,
+        crate::decompile::DecompilationStatus::Complete,
+        "{text}"
+    );
     assert!(text.contains("JavaVM *"), "{text}");
     assert!(text.contains("vm->GetEnv("), "{text}");
     assert!(text.contains("env->FindClass("), "{text}");

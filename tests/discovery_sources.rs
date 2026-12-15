@@ -9,13 +9,13 @@ mod common;
 
 use anyhow::Result;
 use common::{Scratch, corpus};
-use serde_json::json;
 use cuts::analysis::{Limits, analyze_function};
 use cuts::discovery::{self, CandidateEvidence, DiscoveryLimits};
 use cuts::function_index::NameQuery;
 use cuts::image::Image;
 use cuts::onecall::{self, Detail, Session, Subject, Tool};
 use cuts::pe_metadata::PeImportTable;
+use serde_json::json;
 
 const BASE: u64 = 0x1_4000_0000;
 /// `.rdata` is at file offset 0x600 and RVA 0x2000.

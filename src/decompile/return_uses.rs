@@ -537,7 +537,8 @@ impl CallerIndex {
         // Keep `false` before `true` on duplicate addresses so conflicting aliases stay conservative.
         self.no_float_arg_callees.sort_unstable();
         self.no_float_arg_callees.dedup_by_key(|(addr, _)| *addr);
-        self.non_float_return_callers.sort_unstable_by_key(|r| (r.start, r.end));
+        self.non_float_return_callers
+            .sort_unstable_by_key(|r| (r.start, r.end));
         let mut merged: Vec<Range<u64>> = Vec::with_capacity(self.non_float_return_callers.len());
         for range in self.non_float_return_callers.drain(..) {
             if let Some(prev) = merged.last_mut()
@@ -884,7 +885,8 @@ impl CallerIndex {
                             }
                             live = 0;
                         } else {
-                            let target = direct_target.filter(|target| self.code_at(*target).is_some());
+                            let target =
+                                direct_target.filter(|target| self.code_at(*target).is_some());
                             match target {
                                 Some(target) if depth < MAX_AARCH64_CALL_DEPTH => {
                                     // Follow internal bodies up to `MAX_AARCH64_CALL_DEPTH`; unknown
@@ -1046,9 +1048,7 @@ fn step_aarch64(word: u32, address: u64, mut live: u8) -> Option<u8> {
                 zero_extend_upper,
                 ..
             } => {
-                if slice.low_bit == 0
-                    && matches!(slice.root.as_str(), "x0" | "x1")
-                {
+                if slice.low_bit == 0 && matches!(slice.root.as_str(), "x0" | "x1") {
                     slice.bits == 64 || (slice.bits == 32 && *zero_extend_upper)
                 } else if slice.low_bit == 0
                     && matches!(slice.root.as_str(), "v0" | "v1" | "v2" | "v3")
@@ -1275,13 +1275,13 @@ pub(crate) fn writes_float_result_arch(ir: &FunctionIr, aarch64: bool) -> bool {
                 Effect::BoundedOpaque { registers, .. } => {
                     registers.iter().any(|root| root == "v0")
                 }
-                _ => super::ssa_build::effect_access_vars(effect, true).is_none_or(
-                    |(_, writes)| {
+                _ => {
+                    super::ssa_build::effect_access_vars(effect, true).is_none_or(|(_, writes)| {
                         writes
                             .iter()
                             .any(|var| matches!(var, Variable::Register { root } if root == "v0"))
-                    },
-                ),
+                    })
+                }
             })
         })
 }

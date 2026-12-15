@@ -123,8 +123,8 @@ pub fn hex_decode(text: &str) -> Result<Vec<u8>> {
     let mut out = Vec::with_capacity(clean.len() / 2);
     for pair in clean.as_bytes().chunks_exact(2) {
         let s = std::str::from_utf8(pair)?;
-        let byte = u8::from_str_radix(s, 16)
-            .map_err(|_| anyhow::anyhow!("invalid hex byte {s:?}"))?;
+        let byte =
+            u8::from_str_radix(s, 16).map_err(|_| anyhow::anyhow!("invalid hex byte {s:?}"))?;
         out.push(byte);
     }
     Ok(out)
@@ -133,20 +133,21 @@ pub fn hex_decode(text: &str) -> Result<Vec<u8>> {
 /// Computes RFC 1321 MD5 (128-bit).
 pub fn md5(data: &[u8]) -> [u8; 16] {
     const SHIFTS: [u32; 64] = [
-        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5,
+        9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10,
+        15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
     ];
     const K: [u32; 64] = [
-        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
-        0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
-        0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
-        0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
-        0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
-        0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
-        0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
-        0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
+        0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193,
+        0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d,
+        0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
+        0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122,
+        0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa,
+        0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244,
+        0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+        0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
+        0xeb86d391,
     ];
 
     let mut msg = Vec::with_capacity(data.len() + 72);
@@ -289,7 +290,8 @@ pub fn keccak_f1600(state: &mut [u64; 25]) {
         0x8000_0000_8000_8008,
     ];
     const ROT: [u32; 25] = [
-        0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14,
+        0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56,
+        14,
     ];
 
     for &rc in &RC {
@@ -321,12 +323,23 @@ pub fn keccak_f1600(state: &mut [u64; 25]) {
     }
 }
 
-fn keccak_sponge_bits(data: &[u8], rate_bytes: usize, domain_pad: u8, bits: usize) -> Result<Vec<u8>> {
-    ensure!((1..=MAX_XOF_BITS).contains(&bits), "output bits must be 1..={MAX_XOF_BITS}");
+fn keccak_sponge_bits(
+    data: &[u8],
+    rate_bytes: usize,
+    domain_pad: u8,
+    bits: usize,
+) -> Result<Vec<u8>> {
+    ensure!(
+        (1..=MAX_XOF_BITS).contains(&bits),
+        "output bits must be 1..={MAX_XOF_BITS}"
+    );
     let mut state = [0u64; 25];
     let mut offset = 0usize;
     while offset + rate_bytes <= data.len() {
-        for (i, chunk) in data[offset..offset + rate_bytes].chunks_exact(8).enumerate() {
+        for (i, chunk) in data[offset..offset + rate_bytes]
+            .chunks_exact(8)
+            .enumerate()
+        {
             state[i] ^= u64::from_le_bytes(chunk.try_into().expect("8 bytes"));
         }
         keccak_f1600(&mut state);
@@ -508,7 +521,10 @@ pub fn blake2b_keyed(key: &[u8], data: &[u8], out_len: usize) -> Result<Vec<u8>>
         [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3],
     ];
 
-    ensure!((1..=64).contains(&out_len), "BLAKE2b out_len must be 1..=64");
+    ensure!(
+        (1..=64).contains(&out_len),
+        "BLAKE2b out_len must be 1..=64"
+    );
     ensure!(key.len() <= 64, "BLAKE2b key exceeds 64 bytes");
 
     let mut h = IV;
@@ -600,7 +616,10 @@ fn digest_fixed(algo: HashAlgo, data: &[u8]) -> Result<Vec<u8>> {
         HashAlgo::Keccak256 => Ok(keccak256_raw(data).to_vec()),
         HashAlgo::Blake2b512 => Ok(blake2b_512(data).to_vec()),
         HashAlgo::Shake128 | HashAlgo::Shake256 => {
-            bail!("{} is an XOF and does not use block HMAC padding", algo.name())
+            bail!(
+                "{} is an XOF and does not use block HMAC padding",
+                algo.name()
+            )
         }
     }
 }
@@ -767,7 +786,10 @@ pub fn compute_hashes(
             }
         }
         "1024" | "1024b" | "1024-bit" => {
-            ensure!(hmac_key.is_none(), "XOF 1024-bit output does not support --hmac-key");
+            ensure!(
+                hmac_key.is_none(),
+                "XOF 1024-bit output does not support --hmac-key"
+            );
             let bits = custom_bits.unwrap_or(1024);
             push_digest(
                 &mut digests,
@@ -778,7 +800,10 @@ pub fn compute_hashes(
             );
         }
         "1028" | "1028b" | "1028-bit" => {
-            ensure!(hmac_key.is_none(), "XOF 1028-bit output does not support --hmac-key");
+            ensure!(
+                hmac_key.is_none(),
+                "XOF 1028-bit output does not support --hmac-key"
+            );
             let bits = custom_bits.unwrap_or(1028);
             push_digest(
                 &mut digests,
@@ -862,7 +887,13 @@ pub fn compute_hashes(
                 Some(key) => blake2b_keyed(key, data, out_len)?,
                 None => blake2b_var(data, out_len)?,
             };
-            push_digest(&mut digests, format!("blake2b-{bits}"), bits, is_hmac, bytes);
+            push_digest(
+                &mut digests,
+                format!("blake2b-{bits}"),
+                bits,
+                is_hmac,
+                bytes,
+            );
         }
         "shake128" | "shake-128" => {
             ensure!(hmac_key.is_none(), "SHAKE128 does not support --hmac-key");
@@ -997,14 +1028,8 @@ mod tests {
 
     #[test]
     fn rfc_and_fips_vectors_match_exactly() {
-        assert_eq!(
-            hex_encode(&md5(b"")),
-            "d41d8cd98f00b204e9800998ecf8427e"
-        );
-        assert_eq!(
-            hex_encode(&md5(b"abc")),
-            "900150983cd24fb0d6963f7d28e17f72"
-        );
+        assert_eq!(hex_encode(&md5(b"")), "d41d8cd98f00b204e9800998ecf8427e");
+        assert_eq!(hex_encode(&md5(b"abc")), "900150983cd24fb0d6963f7d28e17f72");
         assert_eq!(
             hex_encode(&sha1(b"abc")),
             "a9993e364706816aba3e25717850c26c9cd0d89d"
@@ -1064,7 +1089,11 @@ mod tests {
         assert!(rep.digests.iter().any(|d| d.bits == 128));
         assert!(rep.digests.iter().any(|d| d.bits == 512));
         assert!(rep.digests.iter().any(|d| d.bits == 1024));
-        assert!(rep.digests.iter().any(|d| d.bits == 1028 && d.byte_len == 129));
+        assert!(
+            rep.digests
+                .iter()
+                .any(|d| d.bits == 1028 && d.byte_len == 129)
+        );
     }
 
     #[test]

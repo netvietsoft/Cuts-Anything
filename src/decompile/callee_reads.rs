@@ -550,11 +550,9 @@ impl StoredReads {
         &self,
         address: u64,
     ) -> Option<Arc<super::library_types::jni::JniFunctionSig>> {
-        let map = self.jni_methods.get_or_init(|| {
-            self.image()
-                .map(scan_elf_jni_methods)
-                .unwrap_or_default()
-        });
+        let map = self
+            .jni_methods
+            .get_or_init(|| self.image().map(scan_elf_jni_methods).unwrap_or_default());
         map.get(&address).cloned()
     }
 
@@ -708,11 +706,7 @@ impl StoredReads {
     /// `MAX_DEPTH`) may read before overwriting. `Some(0)` means the callee
     /// and its reachable internal callees never read any floating-point
     /// argument register.
-    pub fn float_argument_upper_bound(
-        &self,
-        entry: u64,
-        convention: CallConvention,
-    ) -> Option<u8> {
+    pub fn float_argument_upper_bound(&self, entry: u64, convention: CallConvention) -> Option<u8> {
         if !matches!(
             convention,
             CallConvention::Aapcs64 | CallConvention::SysvAmd64
@@ -861,10 +855,8 @@ impl StoredReads {
                     chain.pop();
                     return None;
                 };
-                if let Some(&(_, handed_gpr)) = body
-                    .forwarded_gpr
-                    .iter()
-                    .find(|&&(addr, _)| addr == dest)
+                if let Some(&(_, handed_gpr)) =
+                    body.forwarded_gpr.iter().find(|&&(addr, _)| addr == dest)
                 {
                     gpr_mask |= handed_gpr & dest_gpr;
                 }
@@ -880,12 +872,16 @@ impl StoredReads {
             chain.pop();
             Some((gpr_mask, float_mask))
         }
-        let (gpr_mask, float_mask) =
-            visit(self, image, entry, convention, &mut chain, &mut budget, &mut bodies)?;
-        if gpr_mask == 0
-            && float_mask != 0
-            && (float_mask & float_mask.wrapping_add(1)) == 0
-        {
+        let (gpr_mask, float_mask) = visit(
+            self,
+            image,
+            entry,
+            convention,
+            &mut chain,
+            &mut budget,
+            &mut bodies,
+        )?;
+        if gpr_mask == 0 && float_mask != 0 && (float_mask & float_mask.wrapping_add(1)) == 0 {
             Some(float_mask.trailing_ones() as u8)
         } else {
             None
@@ -1036,10 +1032,11 @@ impl StoredReads {
                 }
             }
             chain.push(entry);
-            let ok = summary
-                .forwarded_return_callees
-                .iter()
-                .all(|&target| visit(this, image, target, convention, callers, chain, budget, summaries));
+            let ok = summary.forwarded_return_callees.iter().all(|&target| {
+                visit(
+                    this, image, target, convention, callers, chain, budget, summaries,
+                )
+            });
             chain.pop();
             ok
         }
@@ -1081,7 +1078,9 @@ fn known_symbol_masks(raw_name: &str) -> Option<(u32, u8)> {
         }
     };
     match base {
-        "__errno" | "__cxa_end_catch" | "__cxa_pure_virtual" | "__stack_chk_fail" => return Some((0, 0)),
+        "__errno" | "__cxa_end_catch" | "__cxa_pure_virtual" | "__stack_chk_fail" => {
+            return Some((0, 0));
+        }
         "_ZdlPv"
         | "_ZdaPv"
         | "_Znwm"
@@ -1105,7 +1104,9 @@ fn known_symbol_masks(raw_name: &str) -> Option<(u32, u8)> {
         | "_ZnwmSt11align_val_t"
         | "_ZnamSt11align_val_t"
         | "__system_property_get" => return Some((0b11, 0)),
-        "__cxa_atexit" | "__android_log_write" | "__system_property_read" => return Some((0b111, 0)),
+        "__cxa_atexit" | "__android_log_write" | "__system_property_read" => {
+            return Some((0b111, 0));
+        }
         "__android_log_buf_write" | "__android_log_vprint" => return Some((0b1111, 0)),
         _ => {}
     }
@@ -1193,8 +1194,14 @@ fn reads_incoming_stack_or_unknown(function: &Function, convention: CallConventi
             let next = match &val.op {
                 Op::LiveIn(v) if usize::from(*v) == sp_var => SpState::KnownOffset(0),
                 Op::Bin(BinaryOp::Add, a, b) => {
-                    let sa = states.get(*a as usize).copied().unwrap_or(SpState::Untouched);
-                    let sb = states.get(*b as usize).copied().unwrap_or(SpState::Untouched);
+                    let sa = states
+                        .get(*a as usize)
+                        .copied()
+                        .unwrap_or(SpState::Untouched);
+                    let sb = states
+                        .get(*b as usize)
+                        .copied()
+                        .unwrap_or(SpState::Untouched);
                     match (sa, sb, const_i64(*a), const_i64(*b)) {
                         (SpState::KnownOffset(off), SpState::Untouched, _, Some(c)) => {
                             SpState::KnownOffset(off.wrapping_add(c))
@@ -1207,8 +1214,14 @@ fn reads_incoming_stack_or_unknown(function: &Function, convention: CallConventi
                     }
                 }
                 Op::Bin(BinaryOp::Subtract, a, b) => {
-                    let sa = states.get(*a as usize).copied().unwrap_or(SpState::Untouched);
-                    let sb = states.get(*b as usize).copied().unwrap_or(SpState::Untouched);
+                    let sa = states
+                        .get(*a as usize)
+                        .copied()
+                        .unwrap_or(SpState::Untouched);
+                    let sb = states
+                        .get(*b as usize)
+                        .copied()
+                        .unwrap_or(SpState::Untouched);
                     match (sa, sb, const_i64(*b)) {
                         (SpState::KnownOffset(off), SpState::Untouched, Some(c)) => {
                             SpState::KnownOffset(off.wrapping_sub(c))
@@ -1222,7 +1235,10 @@ fn reads_incoming_stack_or_unknown(function: &Function, convention: CallConventi
                     for &(_, inp) in inputs.iter() {
                         merged = join(
                             merged,
-                            states.get(inp as usize).copied().unwrap_or(SpState::Untouched),
+                            states
+                                .get(inp as usize)
+                                .copied()
+                                .unwrap_or(SpState::Untouched),
                         );
                     }
                     merged
@@ -1251,7 +1267,12 @@ fn reads_incoming_stack_or_unknown(function: &Function, convention: CallConventi
             break;
         }
     }
-    let state_of = |id: ValueId| states.get(id as usize).copied().unwrap_or(SpState::Untouched);
+    let state_of = |id: ValueId| {
+        states
+            .get(id as usize)
+            .copied()
+            .unwrap_or(SpState::Untouched)
+    };
     for val in &function.values {
         match &val.op {
             Op::Load { addr, .. } => match state_of(*addr) {
@@ -1260,7 +1281,8 @@ fn reads_incoming_stack_or_unknown(function: &Function, convention: CallConventi
                 _ => {}
             },
             Op::Store { v, addr, .. } => {
-                if state_of(*v) != SpState::Untouched || state_of(*addr) == SpState::TaintedUnknown {
+                if state_of(*v) != SpState::Untouched || state_of(*addr) == SpState::TaintedUnknown
+                {
                     return true;
                 }
             }
@@ -1303,13 +1325,15 @@ fn summarize_pure_float_body(
     let tail_jumps = super::pipeline::GraphSideInfo::from_graph(&graph).tail_jumps;
     drop(graph);
     let all_clean = ir.blocks.iter().flat_map(|b| &b.instructions).all(|insn| {
-        !insn.effects.iter().any(|e| {
-            matches!(e, Effect::Opaque { .. } | Effect::BoundedOpaque { .. })
-        }) && (insn.status == LiftStatus::Exact
-            || insn
-                .effects
-                .iter()
-                .all(|e| matches!(e, Effect::Call { .. } | Effect::AbiCall { .. })))
+        !insn
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::Opaque { .. } | Effect::BoundedOpaque { .. }))
+            && (insn.status == LiftStatus::Exact
+                || insn
+                    .effects
+                    .iter()
+                    .all(|e| matches!(e, Effect::Call { .. } | Effect::AbiCall { .. })))
     });
     if !all_clean {
         return None;
@@ -1493,8 +1517,10 @@ fn summarize_callee_float(
         None,
     )
     .ok()?;
-    if !matches!(graph.status, AnalysisStatus::Complete | AnalysisStatus::Partial)
-        || graph.blocks.is_empty()
+    if !matches!(
+        graph.status,
+        AnalysisStatus::Complete | AnalysisStatus::Partial
+    ) || graph.blocks.is_empty()
     {
         return None;
     }
@@ -1632,7 +1658,11 @@ fn step_callee_float_block(
     let last_idx = block.instructions.len().checked_sub(1)?;
     state.last_saw_call = false;
     for (ii, insn) in block.instructions.iter().enumerate() {
-        if insn.effects.iter().any(|e| matches!(e, Effect::Opaque { .. })) {
+        if insn
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::Opaque { .. }))
+        {
             return None;
         }
         let ext_tail_jump = ii == last_idx
@@ -1787,7 +1817,11 @@ fn step_callee_float_block(
                 if let Some(a) = acc.as_deref_mut()
                     && state.live != 0
                 {
-                    match a.forwarded_float.iter_mut().find(|(addr, _)| *addr == *address) {
+                    match a
+                        .forwarded_float
+                        .iter_mut()
+                        .find(|(addr, _)| *addr == *address)
+                    {
                         Some((_, m)) => *m |= state.live,
                         None => a.forwarded_float.push((*address, state.live)),
                     }
@@ -2123,7 +2157,10 @@ fn scan_elf_jni_methods(
         }
         // String literals in `.rodata` merged into an RX segment may sit at arbitrary 1-byte offsets.
         if in_any_exec_bytes(addr) {
-            return image.read_code(addr, 1).ok().and_then(|c| c.first().copied());
+            return image
+                .read_code(addr, 1)
+                .ok()
+                .and_then(|c| c.first().copied());
         }
         None
     };
@@ -2155,7 +2192,9 @@ fn scan_elf_jni_methods(
         let raw = if ptr_size == 8 {
             u64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?)
         } else {
-            u64::from(u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?))
+            u64::from(u32::from_le_bytes(
+                bytes.get(off..off + 4)?.try_into().ok()?,
+            ))
         };
         (raw != 0).then_some(raw)
     };
@@ -2165,23 +2204,22 @@ fn scan_elf_jni_methods(
         let mut off = 0usize;
         while off + triple_bytes <= bytes.len() {
             let fn_va = seg_addr.wrapping_add((off + ptr_size * 2) as u64);
-            let Some(raw_fn) = read_ptr_in(bytes, off + ptr_size * 2, fn_va)
-                .filter(|&addr| in_exec_target(addr))
+            let Some(raw_fn) =
+                read_ptr_in(bytes, off + ptr_size * 2, fn_va).filter(|&addr| in_exec_target(addr))
             else {
                 off += ptr_size;
                 continue;
             };
             let fn_ptr = if is_arm32 { raw_fn & !1 } else { raw_fn };
             let sig_va = seg_addr.wrapping_add((off + ptr_size) as u64);
-            let Some(sig_ptr) =
-                read_ptr_in(bytes, off + ptr_size, sig_va).filter(|&addr| first_byte_at(addr) == Some(b'('))
+            let Some(sig_ptr) = read_ptr_in(bytes, off + ptr_size, sig_va)
+                .filter(|&addr| first_byte_at(addr) == Some(b'('))
             else {
                 off += ptr_size;
                 continue;
             };
             let name_va = seg_addr.wrapping_add(off as u64);
-            let Some(name_ptr) =
-                read_ptr_in(bytes, off, name_va).filter(|&addr| addr != sig_ptr)
+            let Some(name_ptr) = read_ptr_in(bytes, off, name_va).filter(|&addr| addr != sig_ptr)
             else {
                 off += ptr_size;
                 continue;
@@ -2195,7 +2233,11 @@ fn scan_elf_jni_methods(
                         slot.insert(Some(Arc::new(parsed)));
                     }
                     std::collections::hash_map::Entry::Occupied(mut slot) => {
-                        if slot.get().as_ref().is_some_and(|prev| prev.as_ref() != &parsed) {
+                        if slot
+                            .get()
+                            .as_ref()
+                            .is_some_and(|prev| prev.as_ref() != &parsed)
+                        {
                             slot.insert(None);
                         }
                     }

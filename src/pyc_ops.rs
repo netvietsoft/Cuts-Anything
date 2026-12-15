@@ -484,7 +484,11 @@ fn lookup_313(opcode: u8, arg: u32) -> OpSpec {
         55 => OpSpec::new("CALL_INTRINSIC_1", OpKind::CallIntrinsic1(arg)),
         56 => OpSpec::new("CALL_INTRINSIC_2", OpKind::CallIntrinsic2(arg)),
         57 => OpSpec::new("CALL_KW", OpKind::CallKw(arg)),
-        58 => OpSpec::new("COMPARE_OP", OpKind::Compare(CmpKind::from_classic(arg >> 5))).cache(1),
+        58 => OpSpec::new(
+            "COMPARE_OP",
+            OpKind::Compare(CmpKind::from_classic(arg >> 5)),
+        )
+        .cache(1),
         59 => OpSpec::new("CONTAINS_OP", OpKind::ContainsOp((arg & 1) != 0)).cache(1),
         60 => OpSpec::new("CONVERT_VALUE", OpKind::ConvertValue(arg)),
         61 => OpSpec::new("COPY", OpKind::Copy(arg)),
@@ -574,10 +578,7 @@ fn lookup_313(opcode: u8, arg: u32) -> OpSpec {
             .cache(1)
             .jump(JumpDir::RelativeForwardWord),
         105 => OpSpec::new("SET_ADD", OpKind::SetAdd(arg)),
-        106 => OpSpec::new(
-            "SET_FUNCTION_ATTRIBUTE",
-            OpKind::SetFunctionAttribute(arg),
-        ),
+        106 => OpSpec::new("SET_FUNCTION_ATTRIBUTE", OpKind::SetFunctionAttribute(arg)),
         107 => OpSpec::new("SET_UPDATE", OpKind::SetUpdate(arg)),
         108 => OpSpec::new("STORE_ATTR", OpKind::StoreAttr(arg)).cache(4),
         109 => OpSpec::new("STORE_DEREF", OpKind::StoreDeref(arg)),
@@ -673,20 +674,18 @@ fn lookup_312(opcode: u8, arg: u32) -> OpSpec {
             },
         )
         .cache(9),
-        107 => {
-            OpSpec::new("COMPARE_OP", OpKind::Compare(CmpKind::from_classic(arg >> 4))).cache(1)
-        }
+        107 => OpSpec::new(
+            "COMPARE_OP",
+            OpKind::Compare(CmpKind::from_classic(arg >> 4)),
+        )
+        .cache(1),
         108 => OpSpec::new("IMPORT_NAME", OpKind::ImportName(arg)),
         109 => OpSpec::new("IMPORT_FROM", OpKind::ImportFrom(arg)),
         110 => OpSpec::new("JUMP_FORWARD", OpKind::Jump(0)).jump(JumpDir::RelativeForwardWord),
-        114 => {
-            OpSpec::new("POP_JUMP_IF_FALSE", OpKind::PopJumpIfFalse(0))
-                .jump(JumpDir::RelativeForwardWord)
-        }
-        115 => {
-            OpSpec::new("POP_JUMP_IF_TRUE", OpKind::PopJumpIfTrue(0))
-                .jump(JumpDir::RelativeForwardWord)
-        }
+        114 => OpSpec::new("POP_JUMP_IF_FALSE", OpKind::PopJumpIfFalse(0))
+            .jump(JumpDir::RelativeForwardWord),
+        115 => OpSpec::new("POP_JUMP_IF_TRUE", OpKind::PopJumpIfTrue(0))
+            .jump(JumpDir::RelativeForwardWord),
         116 => OpSpec::new(
             "LOAD_GLOBAL",
             OpKind::LoadGlobal {
@@ -707,14 +706,10 @@ fn lookup_312(opcode: u8, arg: u32) -> OpSpec {
         124 | 127 | 143 => OpSpec::new("LOAD_FAST", OpKind::LoadFast(arg)),
         125 => OpSpec::new("STORE_FAST", OpKind::StoreFast(arg)),
         126 => OpSpec::new("DELETE_FAST", OpKind::DeleteFast(arg)),
-        128 => {
-            OpSpec::new("POP_JUMP_IF_NOT_NONE", OpKind::PopJumpIfNotNone(0))
-                .jump(JumpDir::RelativeForwardWord)
-        }
-        129 => {
-            OpSpec::new("POP_JUMP_IF_NONE", OpKind::PopJumpIfNone(0))
-                .jump(JumpDir::RelativeForwardWord)
-        }
+        128 => OpSpec::new("POP_JUMP_IF_NOT_NONE", OpKind::PopJumpIfNotNone(0))
+            .jump(JumpDir::RelativeForwardWord),
+        129 => OpSpec::new("POP_JUMP_IF_NONE", OpKind::PopJumpIfNone(0))
+            .jump(JumpDir::RelativeForwardWord),
         130 => OpSpec::new("RAISE_VARARGS", OpKind::RaiseVarargs(arg)),
         131 => OpSpec::new("GET_AWAITABLE", OpKind::GetAwaitable),
         132 => OpSpec::new(
@@ -1176,12 +1171,9 @@ fn format_operand(
         | OpKind::StoreFast(idx)
         | OpKind::DeleteFast(idx)
         | OpKind::MakeCell(idx) => local_name(co, idx),
-        OpKind::LoadFastPair { first, second }
-        | OpKind::StoreFastPair { first, second } => format!(
-            "({}, {})",
-            local_name(co, first),
-            local_name(co, second)
-        ),
+        OpKind::LoadFastPair { first, second } | OpKind::StoreFastPair { first, second } => {
+            format!("({}, {})", local_name(co, first), local_name(co, second))
+        }
         OpKind::StoreFastLoadFast { store, load } => format!(
             "store={}, load={}",
             local_name(co, store),

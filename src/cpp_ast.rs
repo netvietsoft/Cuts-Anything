@@ -9,9 +9,7 @@
 #![allow(dead_code, clippy::too_many_arguments, clippy::type_complexity)]
 
 use crate::classes::{self, ClassModel, SlotTarget};
-use crate::dev_polish::{
-    self, ClassNode, DocStyle, LineageGraph, MethodDocContext, MethodSigNode,
-};
+use crate::dev_polish::{self, ClassNode, DocStyle, LineageGraph, MethodDocContext, MethodSigNode};
 use crate::image::Image;
 use crate::onecall::{Budget, Session};
 use crate::oss_resolver::{self, ItemDisposition, OssPolicy, OssResolutionReport};
@@ -331,14 +329,21 @@ fn parse_cpp_symbol(raw: &str) -> Option<(Option<String>, String, Vec<String>, b
             it.structor,
             Some(classes::demangle::Structor::Constructor(_))
         );
-        let is_dtor = matches!(it.structor, Some(classes::demangle::Structor::Destructor(_)));
+        let is_dtor = matches!(
+            it.structor,
+            Some(classes::demangle::Structor::Destructor(_))
+        );
         let method_name = it
             .qualified
             .rsplit("::")
             .next()
             .unwrap_or(&it.qualified)
             .to_owned();
-        let params: Vec<String> = it.params.into_iter().map(|p| normalize_stl_types(&p)).collect();
+        let params: Vec<String> = it
+            .params
+            .into_iter()
+            .map(|p| normalize_stl_types(&p))
+            .collect();
         let scope = it.scope.map(|s| normalize_stl_types(&s));
         return Some((scope, method_name, params, is_ctor, is_dtor, it.is_const));
     }
@@ -411,11 +416,12 @@ pub fn recover_and_rewrite_this_fields(
                     .find(|c: char| !c.is_ascii_alphanumeric() && c != 'x' && c != 'X')
                     .unwrap_or(num_part.len());
                 let tok = &num_part[..digits_len];
-                let parsed_off = if let Some(h) = tok.strip_prefix("0x").or_else(|| tok.strip_prefix("0X")) {
-                    u64::from_str_radix(h, 16).ok()
-                } else {
-                    tok.parse::<u64>().ok()
-                };
+                let parsed_off =
+                    if let Some(h) = tok.strip_prefix("0x").or_else(|| tok.strip_prefix("0X")) {
+                        u64::from_str_radix(h, 16).ok()
+                    } else {
+                        tok.parse::<u64>().ok()
+                    };
                 if let Some(off) = parsed_off
                     && off < 0x10_000
                 {
@@ -506,7 +512,8 @@ pub fn decompile_cpp_path(
     opts: &CppDecompileOptions,
 ) -> Result<CppAstReport, String> {
     let bytes = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-    let image = Image::open(path).map_err(|e| format!("failed to open {}: {e:#}", path.display()))?;
+    let image =
+        Image::open(path).map_err(|e| format!("failed to open {}: {e:#}", path.display()))?;
     let strings = oss_resolver::extract_ascii_strings_bounded(&bytes, 1024);
     let symbols = collect_exported_or_symbol_names(path);
     let oss_report = oss_resolver::detect_native_oss(
@@ -581,15 +588,17 @@ pub fn decompile_cpp_path(
                     }
                 }
             }
-            let entry = class_map.entry(fqn.clone()).or_insert_with(|| CppClassWork {
-                fqn: fqn.clone(),
-                simple_name: sanitize_cpp_ident(&fqn),
-                bases,
-                vtable_va,
-                fields: BTreeMap::new(),
-                methods: Vec::new(),
-                disposition: ItemDisposition::AppCode,
-            });
+            let entry = class_map
+                .entry(fqn.clone())
+                .or_insert_with(|| CppClassWork {
+                    fqn: fqn.clone(),
+                    simple_name: sanitize_cpp_ident(&fqn),
+                    bases,
+                    vtable_va,
+                    fields: BTreeMap::new(),
+                    methods: Vec::new(),
+                    disposition: ItemDisposition::AppCode,
+                });
             for &(va, _) in &cls.constructors {
                 if va != 0 && assigned_vas.insert(va) {
                     entry.methods.push(CppMethodWork {
@@ -674,15 +683,17 @@ pub fn decompile_cpp_path(
                 continue;
             }
             let fqn = format!("vtable_{:x}", vt.address);
-            let entry = class_map.entry(fqn.clone()).or_insert_with(|| CppClassWork {
-                fqn: fqn.clone(),
-                simple_name: sanitize_cpp_ident(&fqn),
-                bases: Vec::new(),
-                vtable_va: Some(vt.address),
-                fields: BTreeMap::new(),
-                methods: Vec::new(),
-                disposition: ItemDisposition::AppCode,
-            });
+            let entry = class_map
+                .entry(fqn.clone())
+                .or_insert_with(|| CppClassWork {
+                    fqn: fqn.clone(),
+                    simple_name: sanitize_cpp_ident(&fqn),
+                    bases: Vec::new(),
+                    vtable_va: Some(vt.address),
+                    fields: BTreeMap::new(),
+                    methods: Vec::new(),
+                    disposition: ItemDisposition::AppCode,
+                });
             for &store_va in vt.stores.iter().take(4) {
                 if store_va != 0 && assigned_vas.insert(store_va) {
                     entry.methods.push(CppMethodWork {
@@ -731,15 +742,17 @@ pub fn decompile_cpp_path(
             parse_cpp_symbol(raw_name)
         {
             assigned_vas.insert(*va);
-            let cls = class_map.entry(scope.clone()).or_insert_with(|| CppClassWork {
-                fqn: scope.clone(),
-                simple_name: sanitize_cpp_ident(&scope),
-                bases: Vec::new(),
-                vtable_va: None,
-                fields: BTreeMap::new(),
-                methods: Vec::new(),
-                disposition: ItemDisposition::AppCode,
-            });
+            let cls = class_map
+                .entry(scope.clone())
+                .or_insert_with(|| CppClassWork {
+                    fqn: scope.clone(),
+                    simple_name: sanitize_cpp_ident(&scope),
+                    bases: Vec::new(),
+                    vtable_va: None,
+                    fields: BTreeMap::new(),
+                    methods: Vec::new(),
+                    disposition: ItemDisposition::AppCode,
+                });
             cls.methods.push(CppMethodWork {
                 va: *va,
                 name: mname,
@@ -862,7 +875,9 @@ pub fn decompile_cpp_path(
         let c_rel = format!("cpp/src/{stem}.cpp");
 
         // Emit .hpp header
-        let mut hpp = String::from("#pragma once\n#include <cstdint>\n#include <cstddef>\n#include <string>\n#include <vector>\n\n");
+        let mut hpp = String::from(
+            "#pragma once\n#include <cstdint>\n#include <cstddef>\n#include <string>\n#include <vector>\n\n",
+        );
         for b in &cls.bases {
             let _ = writeln!(hpp, "#include \"{}.hpp\"", file_stem_for_class(b));
         }
@@ -904,10 +919,19 @@ pub fn decompile_cpp_path(
                 .map(|(i, p)| format!("{p} a{i}"))
                 .collect();
             let c_suf = if m.is_const { " const" } else { "" };
-            let virt_pre = if m.vtable_slot.is_some() { "virtual " } else { "" };
+            let virt_pre = if m.vtable_slot.is_some() {
+                "virtual "
+            } else {
+                ""
+            };
             let ovr_suf = if ovr.is_some() { " override" } else { "" };
             if m.is_ctor || m.is_dtor {
-                let _ = writeln!(hpp, "    {virt_pre}{}({}){ovr_suf};", m.name, plist.join(", "));
+                let _ = writeln!(
+                    hpp,
+                    "    {virt_pre}{}({}){ovr_suf};",
+                    m.name,
+                    plist.join(", ")
+                );
             } else {
                 let _ = writeln!(
                     hpp,
@@ -1021,8 +1045,13 @@ pub fn decompile_cpp_path(
                 continue;
             }
             budget_left -= 1;
-            let (raw_body, _) =
-                reconstruct::decompile_one_to_clean_c(&active_store, &binary_id, &image, *va, fname);
+            let (raw_body, _) = reconstruct::decompile_one_to_clean_c(
+                &active_store,
+                &binary_id,
+                &image,
+                *va,
+                fname,
+            );
             let body = if opts.normalize_stl {
                 normalize_stl_types(&raw_body)
             } else {
@@ -1033,7 +1062,11 @@ pub fn decompile_cpp_path(
                 .enumerate()
                 .map(|(i, p)| format!("{p} a{i}"))
                 .collect();
-            let _ = writeln!(hpp, "// VA 0x{va:x}\nuint64_t {fname}({});", plist.join(", "));
+            let _ = writeln!(
+                hpp,
+                "// VA 0x{va:x}\nuint64_t {fname}({});",
+                plist.join(", ")
+            );
             let _ = writeln!(cpp, "/// Free native routine @ 0x{va:x}\n{body}\n");
             functions_lifted += 1;
             emitted_free += 1;

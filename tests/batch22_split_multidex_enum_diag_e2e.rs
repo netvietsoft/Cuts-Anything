@@ -79,13 +79,17 @@ fn write_dex_strings_and_header(
     dex[64..68].copy_from_slice(&(tmap.len() as u32).to_le_bytes());
     dex[68..72].copy_from_slice(&(type_off as u32).to_le_bytes());
     dex[72..76].copy_from_slice(&(num_protos as u32).to_le_bytes());
-    dex[76..80].copy_from_slice(&(if num_protos == 0 { 0 } else { proto_off } as u32).to_le_bytes());
+    dex[76..80]
+        .copy_from_slice(&(if num_protos == 0 { 0 } else { proto_off } as u32).to_le_bytes());
     dex[80..84].copy_from_slice(&(num_fields as u32).to_le_bytes());
-    dex[84..88].copy_from_slice(&(if num_fields == 0 { 0 } else { field_off } as u32).to_le_bytes());
+    dex[84..88]
+        .copy_from_slice(&(if num_fields == 0 { 0 } else { field_off } as u32).to_le_bytes());
     dex[88..92].copy_from_slice(&(num_methods as u32).to_le_bytes());
-    dex[92..96].copy_from_slice(&(if num_methods == 0 { 0 } else { meth_off } as u32).to_le_bytes());
+    dex[92..96]
+        .copy_from_slice(&(if num_methods == 0 { 0 } else { meth_off } as u32).to_le_bytes());
     dex[96..100].copy_from_slice(&(num_classes as u32).to_le_bytes());
-    dex[100..104].copy_from_slice(&(if num_classes == 0 { 0 } else { cls_off } as u32).to_le_bytes());
+    dex[100..104]
+        .copy_from_slice(&(if num_classes == 0 { 0 } else { cls_off } as u32).to_le_bytes());
     dex[108..112].copy_from_slice(&(data_start as u32).to_le_bytes());
     data_at
 }
@@ -121,18 +125,7 @@ fn assemble_androidx_stubs_dex() -> Vec<u8> {
     let data_start = data_at;
     let mut dex = vec![0u8; 2048];
     data_at = write_dex_strings_and_header(
-        &mut dex,
-        &str_vals,
-        &tmap,
-        type_off,
-        proto_off,
-        0,
-        proto_off,
-        0,
-        proto_off,
-        0,
-        cls_off,
-        3,
+        &mut dex, &str_vals, &tmap, type_off, proto_off, 0, proto_off, 0, proto_off, 0, cls_off, 3,
         data_at,
     );
     for ci in 0..3usize {
@@ -148,11 +141,11 @@ fn assemble_androidx_stubs_dex() -> Vec<u8> {
 
 fn assemble_core_engine_dex() -> Vec<u8> {
     let str_vals = [
-        "I",                                  // 0
-        "II",                                 // 1
-        "Lcom/acme/platformer/CoreEngine;",   // 2
-        "Ljava/lang/Object;",                 // 3
-        "step",                               // 4
+        "I",                                // 0
+        "II",                               // 1
+        "Lcom/acme/platformer/CoreEngine;", // 2
+        "Ljava/lang/Object;",               // 3
+        "step",                             // 4
     ];
     let tmap = [0u32, 2, 3]; // 0:I, 1:CoreEngine, 2:Object
     let str_off = 0x70usize;
@@ -165,18 +158,7 @@ fn assemble_core_engine_dex() -> Vec<u8> {
     let data_start = data_at;
     let mut dex = vec![0u8; 2048];
     data_at = write_dex_strings_and_header(
-        &mut dex,
-        &str_vals,
-        &tmap,
-        type_off,
-        proto_off,
-        1,
-        proto_off,
-        0,
-        meth_off,
-        1,
-        cls_off,
-        1,
+        &mut dex, &str_vals, &tmap, type_off, proto_off, 1, proto_off, 0, meth_off, 1, cls_off, 1,
         data_at,
     );
     let tl_int = data_at;
@@ -216,16 +198,16 @@ fn assemble_core_engine_dex() -> Vec<u8> {
 
 fn assemble_vm_launcher_dex() -> Vec<u8> {
     let str_vals = [
-        "LLL",                         // 0
-        "Lcom/pairip/StartupLauncher;",// 1
-        "Lcom/pairip/VMRunner;",       // 2
-        "Ljava/lang/Object;",          // 3
-        "Ljava/lang/String;",          // 4
-        "V",                           // 5
-        "[Ljava/lang/Object;",         // 6
-        "ab12cd34ef56gh78",            // 7
-        "invoke",                      // 8
-        "launch",                      // 9
+        "LLL",                          // 0
+        "Lcom/pairip/StartupLauncher;", // 1
+        "Lcom/pairip/VMRunner;",        // 2
+        "Ljava/lang/Object;",           // 3
+        "Ljava/lang/String;",           // 4
+        "V",                            // 5
+        "[Ljava/lang/Object;",          // 6
+        "ab12cd34ef56gh78",             // 7
+        "invoke",                       // 8
+        "launch",                       // 9
     ];
     let tmap = [1u32, 2, 3, 4, 5, 6]; // 0:Launcher, 1:VMRunner, 2:Object, 3:String, 4:V, 5:[Object
     let str_off = 0x70usize;
@@ -238,18 +220,7 @@ fn assemble_vm_launcher_dex() -> Vec<u8> {
     let data_start = data_at;
     let mut dex = vec![0u8; 2048];
     data_at = write_dex_strings_and_header(
-        &mut dex,
-        &str_vals,
-        &tmap,
-        type_off,
-        proto_off,
-        2,
-        proto_off,
-        0,
-        meth_off,
-        2,
-        cls_off,
-        1,
+        &mut dex, &str_vals, &tmap, type_off, proto_off, 2, proto_off, 0, meth_off, 2, cls_off, 1,
         data_at,
     );
 
@@ -280,9 +251,9 @@ fn assemble_vm_launcher_dex() -> Vec<u8> {
     let code_off = data_at;
     let units: [u16; 7] = [
         0x001a, 7,      // const-string v0, "ab12cd34ef56gh78"
-        0x0112,         // const/4 v1, 0
+        0x0112, // const/4 v1, 0
         0x2071, 1, 0x0010, // invoke-static {v0, v1}, VMRunner.invoke
-        0x000e,         // return-void
+        0x000e, // return-void
     ];
     dex[data_at..data_at + 2].copy_from_slice(&2u16.to_le_bytes());
     dex[data_at + 2..data_at + 4].copy_from_slice(&0u16.to_le_bytes());
@@ -316,7 +287,15 @@ fn assemble_vm_launcher_dex() -> Vec<u8> {
     dex
 }
 
-fn push_elf64_sym(symtab: &mut Vec<u8>, strtab: &mut Vec<u8>, name: &str, value: u64, size: u64, shndx: u16, info: u8) {
+fn push_elf64_sym(
+    symtab: &mut Vec<u8>,
+    strtab: &mut Vec<u8>,
+    name: &str,
+    value: u64,
+    size: u64,
+    shndx: u16,
+    info: u8,
+) {
     let name_off = if name.is_empty() {
         0u32
     } else {
@@ -334,7 +313,19 @@ fn push_elf64_sym(symtab: &mut Vec<u8>, strtab: &mut Vec<u8>, name: &str, value:
 }
 
 #[allow(clippy::too_many_arguments)]
-fn push_elf64_shdr(buf: &mut Vec<u8>, sh_name: u32, sh_type: u32, sh_flags: u64, sh_addr: u64, sh_offset: u64, sh_size: u64, sh_link: u32, sh_info: u32, sh_addralign: u64, sh_entsize: u64) {
+fn push_elf64_shdr(
+    buf: &mut Vec<u8>,
+    sh_name: u32,
+    sh_type: u32,
+    sh_flags: u64,
+    sh_addr: u64,
+    sh_offset: u64,
+    sh_size: u64,
+    sh_link: u32,
+    sh_info: u32,
+    sh_addralign: u64,
+    sh_entsize: u64,
+) {
     buf.extend_from_slice(&sh_name.to_le_bytes());
     buf.extend_from_slice(&sh_type.to_le_bytes());
     buf.extend_from_slice(&sh_flags.to_le_bytes());
@@ -393,9 +384,45 @@ fn build_aarch64_jni_elf(sym_name: &str) -> Vec<u8> {
     let mut shdrs = Vec::new();
     push_elf64_shdr(&mut shdrs, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     push_elf64_shdr(&mut shdrs, 1, 1, 6, 0x200, 0x200, 0x20, 0, 0, 4, 0);
-    push_elf64_shdr(&mut shdrs, 7, 2, 0, 0, off_sym as u64, symtab.len() as u64, 3, 1, 8, 24);
-    push_elf64_shdr(&mut shdrs, 15, 3, 0, 0, off_str as u64, strtab.len() as u64, 0, 0, 1, 0);
-    push_elf64_shdr(&mut shdrs, 23, 3, 0, 0, off_shstr as u64, shstrtab.len() as u64, 0, 0, 1, 0);
+    push_elf64_shdr(
+        &mut shdrs,
+        7,
+        2,
+        0,
+        0,
+        off_sym as u64,
+        symtab.len() as u64,
+        3,
+        1,
+        8,
+        24,
+    );
+    push_elf64_shdr(
+        &mut shdrs,
+        15,
+        3,
+        0,
+        0,
+        off_str as u64,
+        strtab.len() as u64,
+        0,
+        0,
+        1,
+        0,
+    );
+    push_elf64_shdr(
+        &mut shdrs,
+        23,
+        3,
+        0,
+        0,
+        off_shstr as u64,
+        shstrtab.len() as u64,
+        0,
+        0,
+        1,
+        0,
+    );
     elf[0x380..0x380 + shdrs.len()].copy_from_slice(&shdrs);
     elf
 }
@@ -441,13 +468,15 @@ fn split_apks_bundle_multidex_app_first_and_jni_stitching() {
         let mut zw = ZipWriter::new(File::create(&split_apk).unwrap());
         zw.start_file("AndroidManifest.xml", zip_opts).unwrap();
         zw.write_all(&split_manifest).unwrap();
-        zw.start_file("lib/arm64-v8a/libengine_demo.so", zip_opts).unwrap();
+        zw.start_file("lib/arm64-v8a/libengine_demo.so", zip_opts)
+            .unwrap();
         zw.write_all(&elf).unwrap();
         zw.finish().unwrap();
     }
     {
         let mut zw = ZipWriter::new(File::create(&bundle_apks).unwrap());
-        zw.start_file("split_config.arm64_v8a.apk", zip_opts).unwrap();
+        zw.start_file("split_config.arm64_v8a.apk", zip_opts)
+            .unwrap();
         zw.write_all(&fs::read(&split_apk).unwrap()).unwrap();
         zw.start_file("base.apk", zip_opts).unwrap();
         zw.write_all(&fs::read(&base_apk).unwrap()).unwrap();
@@ -465,7 +494,10 @@ fn split_apks_bundle_multidex_app_first_and_jni_stitching() {
         rep.lineage_classes
     );
     let core_java = out_dir.join("java/com/acme/platformer/CoreEngine.java");
-    assert!(core_java.is_file(), "App-First scheduler must prioritize CoreEngine.java in classes2.dex over androidx in classes.dex");
+    assert!(
+        core_java.is_file(),
+        "App-First scheduler must prioritize CoreEngine.java in classes2.dex over androidx in classes.dex"
+    );
     let core_src = fs::read_to_string(&core_java).unwrap();
     assert!(core_src.contains("libengine_demo.so"), "{core_src}");
 
@@ -514,7 +546,8 @@ fn split_missing_abi_pairip_vm_and_encrypted_asset_diagnostics() {
         zw.write_all(&launcher_dex).unwrap();
         zw.start_file("assets/ab12cd34ef56gh78", zip_opts).unwrap();
         zw.write_all(&iap_blob).unwrap();
-        zw.start_file("assets/payload_release.bin", zip_opts).unwrap();
+        zw.start_file("assets/payload_release.bin", zip_opts)
+            .unwrap();
         zw.write_all(&enc_b64).unwrap();
         zw.start_file("assets/pubk.bin", zip_opts).unwrap();
         zw.write_all(&der_pub).unwrap();
@@ -561,11 +594,9 @@ fn split_missing_abi_pairip_vm_and_encrypted_asset_diagnostics() {
         diag.files
     );
     assert!(
-        diag.files
-            .iter()
-            .any(|f| f.path == "assets/pubk.bin"
-                && f.detected_format == "ASN.1/DER"
-                && f.category == FileIssueKind::Healthy),
+        diag.files.iter().any(|f| f.path == "assets/pubk.bin"
+            && f.detected_format == "ASN.1/DER"
+            && f.category == FileIssueKind::Healthy),
         "{:?}",
         diag.files
     );

@@ -18,8 +18,6 @@ use std::{
     process::Command,
 };
 
-use dyld_builder::*;
-use serde_json::Value;
 use cuts::{
     dyld_cli::{self, DyldAction, DyldQuery},
     dyld_code, dyld_objc, dyld_query,
@@ -27,6 +25,8 @@ use cuts::{
     dyld_slide::{PointerKind, SlideInfo, SlideStatus},
     dyld_symbols::{ExportKind, NameSource},
 };
+use dyld_builder::*;
+use serde_json::Value;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

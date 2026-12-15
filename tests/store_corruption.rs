@@ -30,7 +30,6 @@ use std::{
 
 use anyhow::{Context, Result};
 use common::{Rng, base_seed, corpus, files_under, guarded, make_writable, remove_tree, scale};
-use serde_json::Value;
 use cuts::{
     cil_store, decomp_store, dex_store,
     discovery::DiscoveryLimits,
@@ -38,6 +37,7 @@ use cuts::{
     sweep::{self, SweepKind},
     wasm_store,
 };
+use serde_json::Value;
 
 /// How a reader may answer when the store was damaged.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

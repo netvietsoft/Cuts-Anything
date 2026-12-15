@@ -11,7 +11,12 @@
 //!   recovers namespaces/classes/fields/methods, lifts bounded native methods with
 //!   `this.<field>` rewriting, and emits XML-documented `.cs` scripts.
 
-#![allow(dead_code, clippy::too_many_arguments, clippy::type_complexity, clippy::collapsible_if)]
+#![allow(
+    dead_code,
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::collapsible_if
+)]
 
 use crate::dev_polish::{
     self, ClassNode, DocStyle, LineageGraph, MethodDocContext, MethodSigNode, SymbolSuggestion,
@@ -247,50 +252,56 @@ impl<'a> CliHeaps<'a> {
         };
         let mdor = coded(1, &[6, 10]);
         let widths: [usize; 44] = [
-            2 + str_w + 3 * guid_w,                             // 0x00 Module
-            coded(2, &[0, 26, 35, 1]) + 2 * str_w,              // 0x01 TypeRef
+            2 + str_w + 3 * guid_w,                                // 0x00 Module
+            coded(2, &[0, 26, 35, 1]) + 2 * str_w,                 // 0x01 TypeRef
             4 + 2 * str_w + coded(2, &[2, 1, 27]) + ix(4) + ix(6), // 0x02 TypeDef
-            ix(4),                                              // 0x03 FieldPtr
-            2 + str_w + blob_w,                                 // 0x04 Field
-            ix(6),                                              // 0x05 MethodPtr
-            8 + str_w + blob_w + ix(8),                         // 0x06 MethodDef
-            ix(8),                                              // 0x07 ParamPtr
-            4 + str_w,                                          // 0x08 Param
-            ix(2) + coded(2, &[2, 1, 27]),                      // 0x09 InterfaceImpl
-            coded(3, &[2, 1, 26, 6, 27]) + str_w + blob_w,      // 0x0A MemberRef
-            2 + coded(2, &[4, 8, 23]) + blob_w,                 // 0x0B Constant
-            coded(5, &[6, 4, 1, 2, 8, 9, 10, 0, 14, 23, 20, 17, 26, 27, 32, 35, 38, 39, 40, 42, 44, 43]) + coded(3, &[6, 10]) + blob_w, // 0x0C CustomAttribute
-            coded(1, &[4, 8]) + blob_w,                         // 0x0D FieldMarshal
-            2 + coded(2, &[2, 6, 32]) + blob_w,                 // 0x0E DeclSecurity
-            6 + ix(2),                                          // 0x0F ClassLayout
-            4 + ix(4),                                          // 0x10 FieldLayout
-            blob_w,                                             // 0x11 StandAloneSig
-            ix(2) + ix(20),                                     // 0x12 EventMap
-            ix(20),                                             // 0x13 EventPtr
-            2 + str_w + coded(2, &[2, 1, 27]),                  // 0x14 Event
-            ix(2) + ix(23),                                     // 0x15 PropertyMap
-            ix(23),                                             // 0x16 PropertyPtr
-            2 + str_w + blob_w,                                 // 0x17 Property
-            2 + ix(6) + coded(1, &[20, 23]),                    // 0x18 MethodSemantics
-            ix(2) + 2 * mdor,                                   // 0x19 MethodImpl
-            str_w,                                              // 0x1A ModuleRef
-            blob_w,                                             // 0x1B TypeSpec
-            2 + coded(1, &[4, 6]) + str_w + ix(26),             // 0x1C ImplMap
-            4 + ix(4),                                          // 0x1D FieldRVA
-            8,                                                  // 0x1E EncLog
-            4,                                                  // 0x1F EncMap
-            16 + blob_w + 2 * str_w,                            // 0x20 Assembly
-            4,                                                  // 0x21 AssemblyProcessor
-            12,                                                 // 0x22 AssemblyOS
-            12 + 2 * blob_w + 2 * str_w,                        // 0x23 AssemblyRef
-            4 + ix(35),                                         // 0x24
-            12 + ix(35),                                        // 0x25
-            4 + str_w + blob_w,                                 // 0x26 File
-            8 + 2 * str_w + coded(2, &[38, 35, 39]),            // 0x27 ExportedType
-            8 + str_w + coded(2, &[38, 35, 39]),                // 0x28 ManifestResource
-            2 * ix(2),                                          // 0x29 NestedClass
-            4 + coded(1, &[2, 6]) + str_w,                      // 0x2A GenericParam
-            mdor + blob_w,                                      // 0x2B MethodSpec
+            ix(4),                                                 // 0x03 FieldPtr
+            2 + str_w + blob_w,                                    // 0x04 Field
+            ix(6),                                                 // 0x05 MethodPtr
+            8 + str_w + blob_w + ix(8),                            // 0x06 MethodDef
+            ix(8),                                                 // 0x07 ParamPtr
+            4 + str_w,                                             // 0x08 Param
+            ix(2) + coded(2, &[2, 1, 27]),                         // 0x09 InterfaceImpl
+            coded(3, &[2, 1, 26, 6, 27]) + str_w + blob_w,         // 0x0A MemberRef
+            2 + coded(2, &[4, 8, 23]) + blob_w,                    // 0x0B Constant
+            coded(
+                5,
+                &[
+                    6, 4, 1, 2, 8, 9, 10, 0, 14, 23, 20, 17, 26, 27, 32, 35, 38, 39, 40, 42, 44, 43,
+                ],
+            ) + coded(3, &[6, 10])
+                + blob_w, // 0x0C CustomAttribute
+            coded(1, &[4, 8]) + blob_w,                            // 0x0D FieldMarshal
+            2 + coded(2, &[2, 6, 32]) + blob_w,                    // 0x0E DeclSecurity
+            6 + ix(2),                                             // 0x0F ClassLayout
+            4 + ix(4),                                             // 0x10 FieldLayout
+            blob_w,                                                // 0x11 StandAloneSig
+            ix(2) + ix(20),                                        // 0x12 EventMap
+            ix(20),                                                // 0x13 EventPtr
+            2 + str_w + coded(2, &[2, 1, 27]),                     // 0x14 Event
+            ix(2) + ix(23),                                        // 0x15 PropertyMap
+            ix(23),                                                // 0x16 PropertyPtr
+            2 + str_w + blob_w,                                    // 0x17 Property
+            2 + ix(6) + coded(1, &[20, 23]),                       // 0x18 MethodSemantics
+            ix(2) + 2 * mdor,                                      // 0x19 MethodImpl
+            str_w,                                                 // 0x1A ModuleRef
+            blob_w,                                                // 0x1B TypeSpec
+            2 + coded(1, &[4, 6]) + str_w + ix(26),                // 0x1C ImplMap
+            4 + ix(4),                                             // 0x1D FieldRVA
+            8,                                                     // 0x1E EncLog
+            4,                                                     // 0x1F EncMap
+            16 + blob_w + 2 * str_w,                               // 0x20 Assembly
+            4,                                                     // 0x21 AssemblyProcessor
+            12,                                                    // 0x22 AssemblyOS
+            12 + 2 * blob_w + 2 * str_w,                           // 0x23 AssemblyRef
+            4 + ix(35),                                            // 0x24
+            12 + ix(35),                                           // 0x25
+            4 + str_w + blob_w,                                    // 0x26 File
+            8 + 2 * str_w + coded(2, &[38, 35, 39]),               // 0x27 ExportedType
+            8 + str_w + coded(2, &[38, 35, 39]),                   // 0x28 ManifestResource
+            2 * ix(2),                                             // 0x29 NestedClass
+            4 + coded(1, &[2, 6]) + str_w,                         // 0x2A GenericParam
+            mdor + blob_w,                                         // 0x2B MethodSpec
         ];
         // Note: adjust TypeDef and MethodDef if Ptr tables exist (`max`)
         let mut table_widths = [0usize; 64];
@@ -394,7 +405,11 @@ impl<'a> CliHeaps<'a> {
                 };
                 let n = self.read_str(self.col_u32(rb, 4, self.str_w));
                 let ns = self.read_str(self.col_u32(rb, 4 + self.str_w, self.str_w));
-                if ns.is_empty() { n } else { format!("{ns}.{n}") }
+                if ns.is_empty() {
+                    n
+                } else {
+                    format!("{ns}.{n}")
+                }
             }
             1 => {
                 let Some(rb) = self.row_bytes(1, row) else {
@@ -403,14 +418,21 @@ impl<'a> CliHeaps<'a> {
                 let scope_w = self.coded_width(2, &[0, 26, 35, 1]);
                 let n = self.read_str(self.col_u32(rb, scope_w, self.str_w));
                 let ns = self.read_str(self.col_u32(rb, scope_w + self.str_w, self.str_w));
-                if ns.is_empty() { n } else { format!("{ns}.{n}") }
+                if ns.is_empty() {
+                    n
+                } else {
+                    format!("{ns}.{n}")
+                }
             }
             _ => "Object".into(),
         }
     }
 
     fn coded_width(&self, bits: usize, targets: &[usize]) -> usize {
-        if targets.iter().all(|&t| self.rows[t] < (1usize << (16 - bits))) {
+        if targets
+            .iter()
+            .all(|&t| self.rows[t] < (1usize << (16 - bits)))
+        {
             2
         } else {
             4
@@ -568,7 +590,13 @@ impl<'a> CliHeaps<'a> {
         match tbl {
             0x06 => {
                 let Some(rb) = self.row_bytes(6, row) else {
-                    return ("object".into(), "Method".into(), "void".into(), Vec::new(), false);
+                    return (
+                        "object".into(),
+                        "Method".into(),
+                        "void".into(),
+                        Vec::new(),
+                        false,
+                    );
                 };
                 let name = self.read_str(self.col_u32(rb, 8, self.str_w));
                 let sig = self.col_u32(rb, 8 + self.str_w, self.blob_w);
@@ -578,15 +606,22 @@ impl<'a> CliHeaps<'a> {
             }
             0x0a => {
                 let Some(rb) = self.row_bytes(0x0a, row) else {
-                    return ("object".into(), "Member".into(), "void".into(), Vec::new(), false);
+                    return (
+                        "object".into(),
+                        "Member".into(),
+                        "void".into(),
+                        Vec::new(),
+                        false,
+                    );
                 };
                 let cw = self.coded_width(3, &[2, 1, 26, 6, 27]);
                 let cls_coded = self.col_u32(rb, 0, cw);
-                let owner = if let Some((ot, or)) = Self::coded_target(cls_coded, 3, &[2, 1, 26, 6, 27]) {
-                    self.type_name_by_table_row(ot, or)
-                } else {
-                    "object".into()
-                };
+                let owner =
+                    if let Some((ot, or)) = Self::coded_target(cls_coded, 3, &[2, 1, 26, 6, 27]) {
+                        self.type_name_by_table_row(ot, or)
+                    } else {
+                        "object".into()
+                    };
                 let name = self.read_str(self.col_u32(rb, cw, self.str_w));
                 let sig = self.col_u32(rb, cw + self.str_w, self.blob_w);
                 let sbytes = self.read_blob(sig);
@@ -599,13 +634,31 @@ impl<'a> CliHeaps<'a> {
             }
             0x04 => {
                 let Some(rb) = self.row_bytes(4, row) else {
-                    return ("this".into(), "field".into(), "object".into(), Vec::new(), true);
+                    return (
+                        "this".into(),
+                        "field".into(),
+                        "object".into(),
+                        Vec::new(),
+                        true,
+                    );
                 };
                 let name = self.read_str(self.col_u32(rb, 2, self.str_w));
                 let sig = self.col_u32(rb, 2 + self.str_w, self.blob_w);
-                ("this".into(), name, self.decode_field_sig(sig), Vec::new(), true)
+                (
+                    "this".into(),
+                    name,
+                    self.decode_field_sig(sig),
+                    Vec::new(),
+                    true,
+                )
             }
-            _ => ("object".into(), "member".into(), "void".into(), Vec::new(), false),
+            _ => (
+                "object".into(),
+                "member".into(),
+                "void".into(),
+                Vec::new(),
+                false,
+            ),
         }
     }
 
@@ -706,18 +759,17 @@ fn sanitize_cs_ident(raw: &str) -> String {
         format!("id_{clean}")
     } else {
         match clean.as_str() {
-            "abstract" | "as" | "base" | "bool" | "break" | "byte" | "case" | "catch"
-            | "char" | "checked" | "class" | "const" | "continue" | "decimal" | "default"
-            | "delegate" | "do" | "double" | "else" | "enum" | "event" | "explicit"
-            | "extern" | "false" | "finally" | "fixed" | "float" | "for" | "foreach"
-            | "goto" | "if" | "implicit" | "in" | "int" | "interface" | "internal"
-            | "is" | "lock" | "long" | "namespace" | "new" | "null" | "object"
-            | "operator" | "out" | "override" | "params" | "private" | "protected"
-            | "public" | "readonly" | "ref" | "return" | "sbyte" | "sealed" | "short"
-            | "sizeof" | "stackalloc" | "static" | "string" | "struct" | "switch"
-            | "this" | "throw" | "true" | "try" | "typeof" | "uint" | "ulong"
-            | "unchecked" | "unsafe" | "ushort" | "using" | "virtual" | "void"
-            | "volatile" | "while" => format!("@{clean}"),
+            "abstract" | "as" | "base" | "bool" | "break" | "byte" | "case" | "catch" | "char"
+            | "checked" | "class" | "const" | "continue" | "decimal" | "default" | "delegate"
+            | "do" | "double" | "else" | "enum" | "event" | "explicit" | "extern" | "false"
+            | "finally" | "fixed" | "float" | "for" | "foreach" | "goto" | "if" | "implicit"
+            | "in" | "int" | "interface" | "internal" | "is" | "lock" | "long" | "namespace"
+            | "new" | "null" | "object" | "operator" | "out" | "override" | "params"
+            | "private" | "protected" | "public" | "readonly" | "ref" | "return" | "sbyte"
+            | "sealed" | "short" | "sizeof" | "stackalloc" | "static" | "string" | "struct"
+            | "switch" | "this" | "throw" | "true" | "try" | "typeof" | "uint" | "ulong"
+            | "unchecked" | "unsafe" | "ushort" | "using" | "virtual" | "void" | "volatile"
+            | "while" => format!("@{clean}"),
             _ => clean,
         }
     }
@@ -801,8 +853,20 @@ fn decode_cil_ops(code: &[u8]) -> Vec<CilOp> {
                 }
                 CilArg::Switch(targets)
             }
-            0x28 | 0x29 | 0x6f | 0x72 | 0x73 | 0x74 | 0x75 | 0x7b..=0x81 | 0x8c | 0x8d
-            | 0xa5 | 0xc6 | 0xd0 | 0xfe06 => {
+            0x28
+            | 0x29
+            | 0x6f
+            | 0x72
+            | 0x73
+            | 0x74
+            | 0x75
+            | 0x7b..=0x81
+            | 0x8c
+            | 0x8d
+            | 0xa5
+            | 0xc6
+            | 0xd0
+            | 0xfe06 => {
                 next += 4;
                 CilArg::Token(r32(code, pc + hdr_len).unwrap_or(0))
             }
@@ -849,11 +913,7 @@ fn is_likely_bool_expr(expr: &str, bool_names: &BTreeSet<String>) -> bool {
         return true;
     }
     let inner = t.trim_start_matches('(').trim_end_matches(')');
-    if inner == "true"
-        || inner == "false"
-        || inner.starts_with('!')
-        || bool_names.contains(inner)
-    {
+    if inner == "true" || inner == "false" || inner.starts_with('!') || bool_names.contains(inner) {
         return true;
     }
     t.contains(" == ")
@@ -886,7 +946,7 @@ fn cil_cond(opcode: u16, stack: &mut Vec<String>) -> String {
     let pop1 = |s: &mut Vec<String>| s.pop().unwrap_or_else(|| "0".into());
     match opcode {
         0x2c | 0x39 => format!("({} == 0 || {} == null)", pop1(stack), "false"), // brfalse
-        0x2d | 0x3a => format!("({} != 0)", pop1(stack)), // brtrue
+        0x2d | 0x3a => format!("({} != 0)", pop1(stack)),                        // brtrue
         0x2e..=0x37 | 0x3b..=0x44 => {
             let b = pop1(stack);
             let a = pop1(stack);
@@ -913,18 +973,10 @@ fn cil_cond_bool(opcode: u16, stack: &mut Vec<String>, invert: bool) -> String {
         let v = format_cs_bool_val(stack.pop().unwrap_or_else(|| "false".into()));
         let is_brfalse = matches!(opcode, 0x2c | 0x39);
         let want_true = is_brfalse ^ !invert;
-        if want_true {
-            v
-        } else {
-            simplify_cs_not(&v)
-        }
+        if want_true { v } else { simplify_cs_not(&v) }
     } else {
         let c = cil_cond(opcode, stack);
-        if invert {
-            simplify_cs_not(&c)
-        } else {
-            c
-        }
+        if invert { simplify_cs_not(&c) } else { c }
     }
 }
 
@@ -1155,7 +1207,9 @@ fn lift_cil_range(
                 if in_loop {
                     out_lines.push(format!("{pad}if ({cond}) {{ break; }}"));
                 } else {
-                    out_lines.push(format!("{pad}if ({cond}) {{ /* back-branch 0x{target_pc:x} */ }}"));
+                    out_lines.push(format!(
+                        "{pad}if ({cond}) {{ /* back-branch 0x{target_pc:x} */ }}"
+                    ));
                 }
                 idx += 1;
                 continue;
@@ -1180,7 +1234,11 @@ fn lift_cil_range(
                     for k in keys {
                         out_lines.push(format!("{pad}    case {k}:"));
                     }
-                    let next_end = starts.get(pos_s + 1).copied().unwrap_or(end_idx).min(end_idx);
+                    let next_end = starts
+                        .get(pos_s + 1)
+                        .copied()
+                        .unwrap_or(end_idx)
+                        .min(end_idx);
                     lift_cil_range(
                         heaps,
                         ops,
@@ -1305,7 +1363,8 @@ fn lift_cil_range(
             }
             0x28 | 0x6f => {
                 if let CilArg::Token(tok) = op.arg {
-                    let (owner, name, ret, params, callee_has_this) = heaps.resolve_member_token(tok);
+                    let (owner, name, ret, params, callee_has_this) =
+                        heaps.resolve_member_token(tok);
                     let mut args = Vec::with_capacity(params.len());
                     for _ in 0..params.len() {
                         args.push(stack.pop().unwrap_or_else(|| "default".into()));
@@ -1367,9 +1426,7 @@ fn lift_cil_range(
                         out_lines.push(format!("{pad}return;"));
                     }
                 } else {
-                    let v = stack
-                        .pop()
-                        .unwrap_or_else(|| cs_default_for_type(ret_type));
+                    let v = stack.pop().unwrap_or_else(|| cs_default_for_type(ret_type));
                     let formatted = if ret_type == "bool" {
                         format_cs_bool_val(v)
                     } else {
@@ -1427,7 +1484,11 @@ fn lift_cil_range(
                         args.push(stack.pop().unwrap_or_else(|| "default".into()));
                     }
                     args.reverse();
-                    stack.push(format!("new {}({})", shorten_cs_type(&owner), args.join(", ")));
+                    stack.push(format!(
+                        "new {}({})",
+                        shorten_cs_type(&owner),
+                        args.join(", ")
+                    ));
                 }
             }
             0x74 | 0x75 => {
@@ -1442,7 +1503,9 @@ fn lift_cil_range(
                 }
             }
             0x7a => {
-                let ex = stack.pop().unwrap_or_else(|| "new System.Exception()".into());
+                let ex = stack
+                    .pop()
+                    .unwrap_or_else(|| "new System.Exception()".into());
                 out_lines.push(format!("{pad}throw {ex};"));
             }
             0x7b => {
@@ -1458,17 +1521,30 @@ fn lift_cil_range(
                     let recv = stack.pop().unwrap_or_else(|| "this".into());
                     let (_, name, ty, _, _) = heaps.resolve_member_token(tok);
                     let fval = if ty == "bool" {
-                        if val == "1" { "true".into() } else if val == "0" { "false".into() } else { val }
+                        if val == "1" {
+                            "true".into()
+                        } else if val == "0" {
+                            "false".into()
+                        } else {
+                            val
+                        }
                     } else {
                         val
                     };
-                    out_lines.push(format!("{pad}{recv}.{} = {fval};", sanitize_cs_ident(&name)));
+                    out_lines.push(format!(
+                        "{pad}{recv}.{} = {fval};",
+                        sanitize_cs_ident(&name)
+                    ));
                 }
             }
             0x7e => {
                 if let CilArg::Token(tok) = op.arg {
                     let (owner, name, _, _, _) = heaps.resolve_member_token(tok);
-                    stack.push(format!("{}.{}", shorten_cs_type(&owner), sanitize_cs_ident(&name)));
+                    stack.push(format!(
+                        "{}.{}",
+                        shorten_cs_type(&owner),
+                        sanitize_cs_ident(&name)
+                    ));
                 }
             }
             0x80 => {
@@ -1559,7 +1635,10 @@ fn decode_method_il_body(bytes: &[u8]) -> Option<(&[u8], u32)> {
             let hdr_bytes = usize::from((flags_hdr >> 12) & 0x0f) * 4;
             let code_sz = r32(bytes, 4)? as usize;
             let local_tok = r32(bytes, 8)?;
-            Some((bytes.get(hdr_bytes..hdr_bytes.checked_add(code_sz)?)?, local_tok))
+            Some((
+                bytes.get(hdr_bytes..hdr_bytes.checked_add(code_sz)?)?,
+                local_tok,
+            ))
         }
         _ => None,
     }
@@ -1570,7 +1649,8 @@ fn decompile_dotnet_pe(
     opts: &CSharpDecompileOptions,
 ) -> Result<CSharpAstReport, String> {
     let pe = PeMap::parse(bytes).ok_or_else(|| "not a valid PE file".to_owned())?;
-    let heaps = CliHeaps::parse(&pe).ok_or_else(|| "PE does not contain valid .NET CLI metadata".to_owned())?;
+    let heaps = CliHeaps::parse(&pe)
+        .ok_or_else(|| "PE does not contain valid .NET CLI metadata".to_owned())?;
 
     // Collect assembly references for oss_resolver
     let mut assembly_refs = Vec::new();
@@ -1672,8 +1752,13 @@ fn decompile_dotnet_pe(
             all_fqns.push(nm);
         }
     }
-    let oss_report =
-        oss_resolver::detect_dotnet_oss(&all_fqns, &assembly_refs, Vec::new(), opts.oss_policy, opts.oss_cache.as_deref());
+    let oss_report = oss_resolver::detect_dotnet_oss(
+        &all_fqns,
+        &assembly_refs,
+        Vec::new(),
+        opts.oss_policy,
+        opts.oss_cache.as_deref(),
+    );
     let has_app_or_mod = all_fqns.iter().any(|f| {
         oss_report
             .detected_libraries
@@ -1684,14 +1769,20 @@ fn decompile_dotnet_pe(
     let mut lineage = LineageGraph::new();
     let mut suggestions = Vec::new();
     for td in 1..=heaps.rows[2] {
-        let Some(rb) = heaps.row_bytes(2, td) else { continue };
+        let Some(rb) = heaps.row_bytes(2, td) else {
+            continue;
+        };
         let _flags = r32(rb, 0).unwrap_or(0);
         let name = heaps.read_str(heaps.col_u32(rb, 4, heaps.str_w));
         let ns = heaps.read_str(heaps.col_u32(rb, 4 + heaps.str_w, heaps.str_w));
         if name == "<Module>" || name.starts_with('<') {
             continue;
         }
-        let fqn = if ns.is_empty() { name.clone() } else { format!("{ns}.{name}") };
+        let fqn = if ns.is_empty() {
+            name.clone()
+        } else {
+            format!("{ns}.{name}")
+        };
         let ext_coded = heaps.col_u32(rb, 4 + 2 * heaps.str_w, ext_w);
         let base_raw = heaps.type_def_or_ref_name(ext_coded);
         let super_fqn = (!base_raw.is_empty() && base_raw != "System.Object").then_some(base_raw);
@@ -1734,14 +1825,9 @@ fn decompile_dotnet_pe(
             oss_deps: Vec::new(),
         });
         let ifaces = type_ifaces.get(&td).cloned().unwrap_or_default();
-        if let Some(sug) = dev_polish::suggest_obfuscated_role(
-            &fqn,
-            super_fqn.as_deref(),
-            &ifaces,
-            &[],
-            &[],
-            &[],
-        ) {
+        if let Some(sug) =
+            dev_polish::suggest_obfuscated_role(&fqn, super_fqn.as_deref(), &ifaces, &[], &[], &[])
+        {
             suggestions.push(sug);
         }
     }
@@ -1756,7 +1842,9 @@ fn decompile_dotnet_pe(
         {
             break;
         }
-        let Some(rb) = heaps.row_bytes(2, td) else { continue };
+        let Some(rb) = heaps.row_bytes(2, td) else {
+            continue;
+        };
         let tflags = r32(rb, 0).unwrap_or(0);
         let raw_name = heaps.read_str(heaps.col_u32(rb, 4, heaps.str_w));
         let ns = heaps.read_str(heaps.col_u32(rb, 4 + heaps.str_w, heaps.str_w));
@@ -1838,7 +1926,10 @@ fn decompile_dotnet_pe(
         };
         let mut bases_list = Vec::new();
         if !base_raw.is_empty()
-            && !matches!(base_raw.as_str(), "System.Object" | "System.ValueType" | "System.Enum")
+            && !matches!(
+                base_raw.as_str(),
+                "System.Object" | "System.ValueType" | "System.Enum"
+            )
         {
             bases_list.push(shorten_cs_type(&base_raw));
         }
@@ -1867,7 +1958,10 @@ fn decompile_dotnet_pe(
             ""
         };
         let simple_cls = sanitize_cs_ident(&raw_name);
-        let _ = writeln!(src, "{pad_cls}{cls_vis}{cls_abs}{kind_kw} {simple_cls}{inherit_clause}");
+        let _ = writeln!(
+            src,
+            "{pad_cls}{cls_vis}{cls_abs}{kind_kw} {simple_cls}{inherit_clause}"
+        );
         let _ = writeln!(src, "{pad_cls}{{");
 
         // Emit fields (skip compiler backing fields collapsed into auto-properties)
@@ -1894,7 +1988,8 @@ fn decompile_dotnet_pe(
                     let _ = writeln!(src, "{pad_mem}{},", sanitize_cs_ident(&fname));
                     continue;
                 }
-                let ftype = heaps.decode_field_sig(heaps.col_u32(frb, 2 + heaps.str_w, heaps.blob_w));
+                let ftype =
+                    heaps.decode_field_sig(heaps.col_u32(frb, 2 + heaps.str_w, heaps.blob_w));
                 let vis = match fflags & 0x0007 {
                     6 => "public ",
                     4 => "protected ",
@@ -1902,8 +1997,16 @@ fn decompile_dotnet_pe(
                     _ => "private ",
                 };
                 let st = if fflags & 0x0010 != 0 { "static " } else { "" };
-                let ro = if fflags & 0x0020 != 0 { "readonly " } else { "" };
-                let _ = writeln!(src, "{pad_mem}{vis}{st}{ro}{ftype} {};", sanitize_cs_ident(&fname));
+                let ro = if fflags & 0x0020 != 0 {
+                    "readonly "
+                } else {
+                    ""
+                };
+                let _ = writeln!(
+                    src,
+                    "{pad_mem}{vis}{st}{ro}{ftype} {};",
+                    sanitize_cs_ident(&fname)
+                );
             }
         }
 
@@ -1920,8 +2023,16 @@ fn decompile_dotnet_pe(
                         cur = cur.get(n..).unwrap_or(&[]);
                     }
                     let ptype = heaps.decode_sig_type(&mut cur, 0);
-                    let get_s = if prop_getters.contains_key(&prow) { "get; " } else { "" };
-                    let set_s = if prop_setters.contains_key(&prow) { "set; " } else { "" };
+                    let get_s = if prop_getters.contains_key(&prow) {
+                        "get; "
+                    } else {
+                        ""
+                    };
+                    let set_s = if prop_setters.contains_key(&prow) {
+                        "set; "
+                    } else {
+                        ""
+                    };
                     let _ = writeln!(
                         src,
                         "{pad_mem}public {ptype} {} {{ {get_s}{set_s}}}",
@@ -1943,7 +2054,9 @@ fn decompile_dotnet_pe(
                 // Skip compiler-synthesized property accessors already rendered as `{ get; set; }`.
                 continue;
             }
-            let Some(mrb) = heaps.row_bytes(6, mrow) else { continue };
+            let Some(mrb) = heaps.row_bytes(6, mrow) else {
+                continue;
+            };
             let rva = r32(mrb, 0).unwrap_or(0);
             let mflags = r16(mrb, 6).unwrap_or(0);
             let mname = heaps.read_str(heaps.col_u32(mrb, 8, heaps.str_w));
@@ -2256,8 +2369,11 @@ fn decompile_unity_il2cpp(
             let td = oss_resolver::create_scoped_temp_dir("csharp_thin_macho")
                 .map_err(|e| format!("tempdir error: {e}"))?;
             let p = td.path().join("thin_unity_macho");
-            fs::write(&p, crate::apple_bundle::extract_preferred_macho_slice(&raw_head))
-                .map_err(|e| format!("write error: {e}"))?;
+            fs::write(
+                &p,
+                crate::apple_bundle::extract_preferred_macho_slice(&raw_head),
+            )
+            .map_err(|e| format!("write error: {e}"))?;
             _thin_native_guard = Some(td);
             p
         } else {
@@ -2265,7 +2381,12 @@ fn decompile_unity_il2cpp(
             bin_path.to_path_buf()
         };
         let img = Image::open(&actual_path).ok();
-        let snap = store::snapshot_input(&actual_path, &active_store, store::default_max_input_bytes()).ok();
+        let snap = store::snapshot_input(
+            &actual_path,
+            &active_store,
+            store::default_max_input_bytes(),
+        )
+        .ok();
         img.zip(snap)
     } else {
         _thin_native_guard = None;
@@ -2293,8 +2414,13 @@ fn decompile_unity_il2cpp(
         })
         .collect();
     let img_names: Vec<String> = parsed.images.iter().map(|i| i.name.clone()).collect();
-    let oss_report =
-        oss_resolver::detect_dotnet_oss(&type_names, &img_names, Vec::new(), opts.oss_policy, opts.oss_cache.as_deref());
+    let oss_report = oss_resolver::detect_dotnet_oss(
+        &type_names,
+        &img_names,
+        Vec::new(),
+        opts.oss_policy,
+        opts.oss_cache.as_deref(),
+    );
     let has_app_or_mod = type_names.iter().any(|t| {
         oss_report
             .detected_libraries
@@ -2399,7 +2525,10 @@ fn decompile_unity_il2cpp(
             continue;
         }
 
-        let mut cs = format!("// Unity IL2CPP Assembly: {}\nusing System;\n\n", ty.image_name);
+        let mut cs = format!(
+            "// Unity IL2CPP Assembly: {}\nusing System;\n\n",
+            ty.image_name
+        );
         let indent = if ty.namespace.is_empty() { 0 } else { 1 };
         let pad_cls = "    ".repeat(indent);
         let pad_mem = "    ".repeat(indent + 1);
@@ -2422,7 +2551,10 @@ fn decompile_unity_il2cpp(
             .map(|s| format!(" : {s}"))
             .unwrap_or_default();
         let simple_cls = sanitize_cs_ident(&ty.name);
-        let _ = writeln!(cs, "{pad_cls}public class {simple_cls}{base_s}\n{pad_cls}{{");
+        let _ = writeln!(
+            cs,
+            "{pad_cls}public class {simple_cls}{base_s}\n{pad_cls}{{"
+        );
 
         for f in &ty.fields {
             if f.name.is_empty() {
@@ -2439,7 +2571,8 @@ fn decompile_unity_il2cpp(
         let type_ms = methods_by_type.get(&fqn).cloned().unwrap_or_default();
         let mut lifted_here = 0usize;
         for m in type_ms {
-            let va_info = m.va.map(|v| format!("Native VA: 0x{v:x}, token 0x{:08x}", m.token));
+            let va_info =
+                m.va.map(|v| format!("Native VA: 0x{v:x}, token 0x{:08x}", m.token));
             cs.push_str(&dev_polish::render_method_doc(
                 DocStyle::CSharpXml,
                 indent + 1,
@@ -2462,35 +2595,35 @@ fn decompile_unity_il2cpp(
                 .iter()
                 .map(|pn| format!("object {}", sanitize_cs_ident(pn)))
                 .collect();
-            let (lifted_lines, returns_value) =
-                if let (Some(va), Some((img, snap))) = (m.va, &native_ctx)
-                    && native_budget > 0
-                {
-                    native_budget -= 1;
-                    let (c_body, _) = reconstruct::decompile_one_to_clean_c(
-                        &active_store,
-                        &snap.binary_id,
-                        img,
-                        va,
-                        &m.c_symbol_name(),
-                    );
-                    translate_il2cpp_c_to_csharp_body(
-                        &c_body,
-                        &ty.fields,
-                        &va_to_cs_method,
-                        &parsed.string_literal_va_map,
-                        &m.param_names,
-                    )
-                } else {
-                    (
-                        vec![format!(
-                            "// Metadata-recovered method token 0x{:08x} ({} params)",
-                            m.token,
-                            m.param_names.len()
-                        )],
-                        false,
-                    )
-                };
+            let (lifted_lines, returns_value) = if let (Some(va), Some((img, snap))) =
+                (m.va, &native_ctx)
+                && native_budget > 0
+            {
+                native_budget -= 1;
+                let (c_body, _) = reconstruct::decompile_one_to_clean_c(
+                    &active_store,
+                    &snap.binary_id,
+                    img,
+                    va,
+                    &m.c_symbol_name(),
+                );
+                translate_il2cpp_c_to_csharp_body(
+                    &c_body,
+                    &ty.fields,
+                    &va_to_cs_method,
+                    &parsed.string_literal_va_map,
+                    &m.param_names,
+                )
+            } else {
+                (
+                    vec![format!(
+                        "// Metadata-recovered method token 0x{:08x} ({} params)",
+                        m.token,
+                        m.param_names.len()
+                    )],
+                    false,
+                )
+            };
             let ret_ty = if returns_value { "long" } else { "void" };
             let _ = writeln!(
                 cs,
@@ -2511,7 +2644,10 @@ fn decompile_unity_il2cpp(
         let rel_path = if ty.namespace.is_empty() {
             format!("unity/Scripts/{simple_cls}.cs")
         } else {
-            format!("unity/Scripts/{}/{simple_cls}.cs", ty.namespace.replace('.', "/"))
+            format!(
+                "unity/Scripts/{}/{simple_cls}.cs",
+                ty.namespace.replace('.', "/")
+            )
         };
         methods_lifted += lifted_here;
         files.push(DecompiledCSharpFile {
@@ -2592,7 +2728,10 @@ fn translate_il2cpp_c_to_csharp_body(
             let off = (fi as u64 + 2) * 8;
             let fnm = sanitize_cs_ident(&fld.name);
             for this_reg in ["arg0", "x0", "rdi", "rcx"] {
-                s = s.replace(&format!("*({this_reg} + 0x{off:x})"), &format!("this.{fnm}"));
+                s = s.replace(
+                    &format!("*({this_reg} + 0x{off:x})"),
+                    &format!("this.{fnm}"),
+                );
                 s = s.replace(&format!("{this_reg} + 0x{off:x}"), &format!("this.{fnm}"));
             }
         }
@@ -2617,7 +2756,12 @@ fn translate_il2cpp_c_to_csharp_body(
         }
         // Strip C-only scalar pointer casts & normalize C scalar decls to valid C# types
         for cast in [
-            "(int64_t)", "(uint64_t)", "(int32_t)", "(uint32_t)", "(uintptr_t)", "(void*)",
+            "(int64_t)",
+            "(uint64_t)",
+            "(int32_t)",
+            "(uint32_t)",
+            "(uintptr_t)",
+            "(void*)",
         ] {
             s = s.replace(cast, "");
         }
@@ -2714,8 +2858,16 @@ mod tests {
         assert_eq!(report.mode, CSharpMode::UnityIl2Cpp);
         assert_eq!(report.files.len(), 1);
         assert!(report.files[0].csharp_source.contains("namespace Game"));
-        assert!(report.files[0].csharp_source.contains("public class PlayerController"));
-        assert!(report.files[0].csharp_source.contains("public void TakeDamage(object amount)"));
+        assert!(
+            report.files[0]
+                .csharp_source
+                .contains("public class PlayerController")
+        );
+        assert!(
+            report.files[0]
+                .csharp_source
+                .contains("public void TakeDamage(object amount)")
+        );
         assert!(report.files[0].csharp_source.contains("/// <summary>"));
     }
 }

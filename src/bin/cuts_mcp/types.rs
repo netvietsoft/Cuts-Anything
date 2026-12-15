@@ -1,9 +1,9 @@
 //! Requests of the type tools (batch 10, types track). The logic is in
 //! `cuts::types`.
 
+use cuts::annotations::{Source, tools::Writer};
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
-use cuts::annotations::{Source, tools::Writer};
 
 use super::BinaryRef;
 

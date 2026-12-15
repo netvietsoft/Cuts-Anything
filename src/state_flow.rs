@@ -277,7 +277,10 @@ pub fn unfold_kotlin_coroutines(kt_source: &str) -> (String, usize) {
         unfolded = 1;
     }
 
-    (out_lines.join("\n") + if kt_source.ends_with('\n') { "\n" } else { "" }, unfolded)
+    (
+        out_lines.join("\n") + if kt_source.ends_with('\n') { "\n" } else { "" },
+        unfolded,
+    )
 }
 
 /// Unfolds C# compiler `IAsyncStateMachine.MoveNext()` / `<>1__state` / `<>2__current` iterator
@@ -358,7 +361,10 @@ pub fn unfold_csharp_move_next(cs_source: &str) -> (String, usize) {
             && !t.contains("async ")
             && (t.starts_with("public ") || t.starts_with("private ") || t.starts_with("internal "))
         {
-            out_lines.push(format!("{indent}{}", t.replacen(" Task ", " async Task ", 1)));
+            out_lines.push(format!(
+                "{indent}{}",
+                t.replacen(" Task ", " async Task ", 1)
+            ));
             unfolded += 1;
             continue;
         }
@@ -366,7 +372,10 @@ pub fn unfold_csharp_move_next(cs_source: &str) -> (String, usize) {
         out_lines.push(raw.to_owned());
     }
 
-    (out_lines.join("\n") + if cs_source.ends_with('\n') { "\n" } else { "" }, unfolded)
+    (
+        out_lines.join("\n") + if cs_source.ends_with('\n') { "\n" } else { "" },
+        unfolded,
+    )
 }
 
 /// Folds C# compiler `<MethodName>d__N` async/iterator state-machine types back into their
@@ -380,7 +389,9 @@ pub fn fold_csharp_state_machine_classes(
 
     for (idx, (fqn, cls, src)) in files.iter().enumerate() {
         let is_sm_name = (cls.contains("d__") || fqn.contains("d__"))
-            && (src.contains("MoveNext") || src.contains("<>1__state") || src.contains("IAsyncStateMachine"));
+            && (src.contains("MoveNext")
+                || src.contains("<>1__state")
+                || src.contains("IAsyncStateMachine"));
         if is_sm_name {
             let (clean_sm, _) = unfold_csharp_move_next(src);
             // Extract target method name before `d__`
@@ -392,7 +403,10 @@ pub fn fold_csharp_state_machine_classes(
                 .trim_matches('<')
                 .trim_matches('>');
             if !method_stem.is_empty() {
-                let parent_prefix = fqn.rsplit_once(['+', '.', '/']).map(|(p, _)| p).unwrap_or("");
+                let parent_prefix = fqn
+                    .rsplit_once(['+', '.', '/'])
+                    .map(|(p, _)| p)
+                    .unwrap_or("");
                 let key = if parent_prefix.is_empty() {
                     method_stem.to_owned()
                 } else {
@@ -441,7 +455,10 @@ pub fn fold_csharp_state_machine_classes(
                     if let Some(pos) = src.find(&format!("{method_nm}("))
                         && let Some(brace) = src[pos..].find('{').map(|r| pos + r + 1)
                     {
-                        let injected = format!("\n        // [unfolded IAsyncStateMachine: {method_nm}]\n        {}\n", body_lines.join("\n        "));
+                        let injected = format!(
+                            "\n        // [unfolded IAsyncStateMachine: {method_nm}]\n        {}\n",
+                            body_lines.join("\n        ")
+                        );
                         src.insert_str(brace, &injected);
                         folded += 1;
                     }
@@ -533,7 +550,9 @@ pub fn analyze_workspace_flows(
                     trigger: t.chars().take(96).collect(),
                     mechanism: "FlutterNavigator".into(),
                 });
-            } else if (t.contains("navigate(") || t.contains("router.push(") || t.contains("<Route"))
+            } else if (t.contains("navigate(")
+                || t.contains("router.push(")
+                || t.contains("<Route"))
                 && let Some(route) = extract_quoted_arg(t)
                 && seen_edges.insert((owner.clone(), route.clone(), "WebRouter".into()))
             {
@@ -641,7 +660,10 @@ pub fn analyze_workspace_flows(
         fs::create_dir_all(&fdir)?;
         let nav_p = fdir.join("navigation-graph.json");
         let sm_p = fdir.join("state-machines.json");
-        fs::write(&nav_p, serde_json::to_string_pretty(&report.navigation_edges)?)?;
+        fs::write(
+            &nav_p,
+            serde_json::to_string_pretty(&report.navigation_edges)?,
+        )?;
         fs::write(&sm_p, serde_json::to_string_pretty(&report.state_machines)?)?;
         report.written_files = vec![nav_p.display().to_string(), sm_p.display().to_string()];
     }

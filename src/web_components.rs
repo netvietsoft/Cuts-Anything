@@ -199,7 +199,10 @@ fn convert_create_element_args(args_str: &str) -> Option<String> {
         || (raw_tag.starts_with('\'') && raw_tag.ends_with('\''))
     {
         &raw_tag[1..raw_tag.len() - 1]
-    } else if raw_tag.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.')) {
+    } else if raw_tag
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+    {
         raw_tag
     } else {
         return None;
@@ -238,7 +241,8 @@ fn convert_create_element_args(args_str: &str) -> Option<String> {
         let mut children = String::new();
         for ch in &parts[2..] {
             let c = ch.trim();
-            if ((c.starts_with('"') && c.ends_with('"')) || (c.starts_with('\'') && c.ends_with('\'')))
+            if ((c.starts_with('"') && c.ends_with('"'))
+                || (c.starts_with('\'') && c.ends_with('\'')))
                 && c.len() >= 2
             {
                 children.push_str(&c[1..c.len() - 1]);
@@ -407,7 +411,11 @@ fn classify_and_lift_web_module(raw_id: &str, raw_js: &str) -> WebComponentRecor
         }
     }
     let mut ipc_channels = Vec::new();
-    for marker in ["ipcRenderer.invoke(", "ipcRenderer.send(", "ipcMain.handle("] {
+    for marker in [
+        "ipcRenderer.invoke(",
+        "ipcRenderer.send(",
+        "ipcMain.handle(",
+    ] {
         let mut c = 0usize;
         while let Some(rel) = raw_js[c..].find(marker) {
             let s = c + rel + marker.len();
@@ -454,13 +462,19 @@ fn classify_and_lift_web_module(raw_id: &str, raw_js: &str) -> WebComponentRecor
     }
 
     let (kind, folder, ext) = if is_vue {
-        let base_vue = format!("<template>\n  <!-- Reconstructed Vue SFC from {raw_id} -->\n  <div class=\"sfc-root\" />\n</template>\n\n<script>\n{lifted}\n</script>\n");
+        let base_vue = format!(
+            "<template>\n  <!-- Reconstructed Vue SFC from {raw_id} -->\n  <div class=\"sfc-root\" />\n</template>\n\n<script>\n{lifted}\n</script>\n"
+        );
         lifted = base_vue;
         (WebComponentKind::VueSfc, "web/src/components", "vue")
     } else if is_store {
         (WebComponentKind::StateStore, "web/src/containers", "ts")
     } else if is_react {
-        (WebComponentKind::ReactComponent, "web/src/components", "tsx")
+        (
+            WebComponentKind::ReactComponent,
+            "web/src/components",
+            "tsx",
+        )
     } else {
         (WebComponentKind::Module, "web/src/modules", "js")
     };
@@ -470,10 +484,7 @@ fn classify_and_lift_web_module(raw_id: &str, raw_js: &str) -> WebComponentRecor
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "mod".into());
-    let name = if base_stem
-        .chars()
-        .all(|c| c.is_ascii_digit())
-    {
+    let name = if base_stem.chars().all(|c| c.is_ascii_digit()) {
         match kind {
             WebComponentKind::StateStore => format!("StoreContainer_{base_stem}"),
             WebComponentKind::ReactComponent => format!("Component_{base_stem}"),
@@ -504,7 +515,8 @@ pub fn unbundle_web_artifacts(
 
     if input.is_file() {
         let head = {
-            let mut f = File::open(input).with_context(|| format!("opening {}", input.display()))?;
+            let mut f =
+                File::open(input).with_context(|| format!("opening {}", input.display()))?;
             let mut h = [0u8; 16];
             let n = std::io::Read::read(&mut f, &mut h)?;
             h[..n].to_vec()
@@ -523,10 +535,19 @@ pub fn unbundle_web_artifacts(
                     && entry.size <= MAX_BUNDLE_SCAN_BYTES as u64
                 {
                     let mut buf = Vec::new();
-                    if asar::extract_entry(&mut f, len, &entry.path, MAX_BUNDLE_SCAN_BYTES as u64, &mut buf)
-                        .is_ok()
+                    if asar::extract_entry(
+                        &mut f,
+                        len,
+                        &entry.path,
+                        MAX_BUNDLE_SCAN_BYTES as u64,
+                        &mut buf,
+                    )
+                    .is_ok()
                     {
-                        js_blobs.push((entry.path.clone(), String::from_utf8_lossy(&buf).into_owned()));
+                        js_blobs.push((
+                            entry.path.clone(),
+                            String::from_utf8_lossy(&buf).into_owned(),
+                        ));
                     }
                 }
             }

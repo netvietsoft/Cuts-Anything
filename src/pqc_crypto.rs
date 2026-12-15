@@ -746,7 +746,11 @@ fn dsa_rej_bounded_poly(seed: &[u8; 64], nonce: u16, eta: i64) -> [i64; 256] {
 }
 
 fn dsa_expand_mask(rho_p: &[u8; 64], mu: u16, l: usize, gamma1: i64) -> Vec<[i64; 256]> {
-    let bit_width = if gamma1 == (1 << 17) { 18usize } else { 20usize };
+    let bit_width = if gamma1 == (1 << 17) {
+        18usize
+    } else {
+        20usize
+    };
     let mut y = Vec::with_capacity(l);
     let mut raw = vec![0u8; 32 * bit_width];
     for r in 0..l {
@@ -828,9 +832,7 @@ fn dsa_bitunpack_u(bytes: &[u8], count: usize, bits: usize, offset: i64) -> Vec<
 }
 
 fn dsa_bitpack_unsigned(polys: &[[i64; 256]], bits: usize) -> Vec<u8> {
-    dsa_bitpack_u(polys, bits, 0)
-        .into_iter()
-        .collect()
+    dsa_bitpack_u(polys, bits, 0).into_iter().collect()
 }
 
 fn dsa_pack_unsigned_pos(polys: &[[i64; 256]], bits: usize) -> Vec<u8> {
@@ -994,7 +996,10 @@ pub fn ml_dsa_sign(param: MlDsaParam, sk: &[u8], msg: &[u8], rnd32: &[u8; 32]) -
     let s1_len = 32 * eta_bits * l;
     let s2_len = 32 * eta_bits * k;
     let t0_len = 32 * 13 * k;
-    ensure!(sk.len() == 128 + s1_len + s2_len + t0_len, "invalid ML-DSA sk length");
+    ensure!(
+        sk.len() == 128 + s1_len + s2_len + t0_len,
+        "invalid ML-DSA sk length"
+    );
 
     let rho: [u8; 32] = sk[..32].try_into().unwrap();
     let key_k: [u8; 32] = sk[32..64].try_into().unwrap();
@@ -1006,7 +1011,11 @@ pub fn ml_dsa_sign(param: MlDsaParam, sk: &[u8], msg: &[u8], rnd32: &[u8; 32]) -
     let mut s1_hat = s1.clone();
     let mut s2_hat = s2.clone();
     let mut t0_hat = t0.clone();
-    for p in s1_hat.iter_mut().chain(s2_hat.iter_mut()).chain(t0_hat.iter_mut()) {
+    for p in s1_hat
+        .iter_mut()
+        .chain(s2_hat.iter_mut())
+        .chain(t0_hat.iter_mut())
+    {
         dsa_ntt(p);
     }
 
@@ -1141,7 +1150,12 @@ pub fn ml_dsa_verify(param: MlDsaParam, pk: &[u8], msg: &[u8], sig: &[u8]) -> bo
     let rho: [u8; 32] = pk[..32].try_into().unwrap();
     let t1 = dsa_unpack_unsigned_pos(&pk[32..], k, 10);
     let c_tilde = &sig[..ctilde_bytes];
-    let z = dsa_bitunpack_u(&sig[ctilde_bytes..ctilde_bytes + z_bytes], l, z_bits, gamma1);
+    let z = dsa_bitunpack_u(
+        &sig[ctilde_bytes..ctilde_bytes + z_bytes],
+        l,
+        z_bits,
+        gamma1,
+    );
     let Some(h) = dsa_unpack_hints(&sig[ctilde_bytes + z_bytes..], k, omega) else {
         return false;
     };
@@ -1200,9 +1214,16 @@ pub fn ml_dsa_verify(param: MlDsaParam, pk: &[u8], msg: &[u8], sig: &[u8]) -> bo
     c_tilde_prime == c_tilde
 }
 
-pub fn hash_ml_dsa_sign_sha512(param: MlDsaParam, sk: &[u8], msg: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
+pub fn hash_ml_dsa_sign_sha512(
+    param: MlDsaParam,
+    sk: &[u8],
+    msg: &[u8],
+    rnd32: &[u8; 32],
+) -> Result<Vec<u8>> {
     // FIPS 204 HashML-DSA SHA-512 OID: 2.16.840.1.101.3.4.2.3
-    const SHA512_OID: &[u8] = &[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03];
+    const SHA512_OID: &[u8] = &[
+        0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03,
+    ];
     let mut pre = Vec::with_capacity(SHA512_OID.len() + 64);
     pre.extend_from_slice(SHA512_OID);
     pre.extend_from_slice(&sha512(msg));
@@ -1210,7 +1231,9 @@ pub fn hash_ml_dsa_sign_sha512(param: MlDsaParam, sk: &[u8], msg: &[u8], rnd32: 
 }
 
 pub fn hash_ml_dsa_verify_sha512(param: MlDsaParam, pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
-    const SHA512_OID: &[u8] = &[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03];
+    const SHA512_OID: &[u8] = &[
+        0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03,
+    ];
     let mut pre = Vec::with_capacity(SHA512_OID.len() + 64);
     pre.extend_from_slice(SHA512_OID);
     pre.extend_from_slice(&sha512(msg));
@@ -1272,18 +1295,138 @@ impl SlhDsaParam {
 
     const fn spec(self) -> SlhSpec {
         match self {
-            Self::Sha2_128s => SlhSpec { name: "SLH-DSA-SHA2-128s", use_shake: false, n: 16, h: 63, d: 7, hp: 9, a: 12, k: 14, m: 30 },
-            Self::Sha2_128f => SlhSpec { name: "SLH-DSA-SHA2-128f", use_shake: false, n: 16, h: 66, d: 22, hp: 3, a: 6, k: 33, m: 34 },
-            Self::Sha2_192s => SlhSpec { name: "SLH-DSA-SHA2-192s", use_shake: false, n: 24, h: 63, d: 7, hp: 9, a: 14, k: 17, m: 39 },
-            Self::Sha2_192f => SlhSpec { name: "SLH-DSA-SHA2-192f", use_shake: false, n: 24, h: 66, d: 22, hp: 3, a: 8, k: 33, m: 42 },
-            Self::Sha2_256s => SlhSpec { name: "SLH-DSA-SHA2-256s", use_shake: false, n: 32, h: 64, d: 8, hp: 8, a: 14, k: 22, m: 47 },
-            Self::Sha2_256f => SlhSpec { name: "SLH-DSA-SHA2-256f", use_shake: false, n: 32, h: 68, d: 17, hp: 4, a: 9, k: 35, m: 49 },
-            Self::Shake128s => SlhSpec { name: "SLH-DSA-SHAKE-128s", use_shake: true, n: 16, h: 63, d: 7, hp: 9, a: 12, k: 14, m: 30 },
-            Self::Shake128f => SlhSpec { name: "SLH-DSA-SHAKE-128f", use_shake: true, n: 16, h: 66, d: 22, hp: 3, a: 6, k: 33, m: 34 },
-            Self::Shake192s => SlhSpec { name: "SLH-DSA-SHAKE-192s", use_shake: true, n: 24, h: 63, d: 7, hp: 9, a: 14, k: 17, m: 39 },
-            Self::Shake192f => SlhSpec { name: "SLH-DSA-SHAKE-192f", use_shake: true, n: 24, h: 66, d: 22, hp: 3, a: 8, k: 33, m: 42 },
-            Self::Shake256s => SlhSpec { name: "SLH-DSA-SHAKE-256s", use_shake: true, n: 32, h: 64, d: 8, hp: 8, a: 14, k: 22, m: 47 },
-            Self::Shake256f => SlhSpec { name: "SLH-DSA-SHAKE-256f", use_shake: true, n: 32, h: 68, d: 17, hp: 4, a: 9, k: 35, m: 49 },
+            Self::Sha2_128s => SlhSpec {
+                name: "SLH-DSA-SHA2-128s",
+                use_shake: false,
+                n: 16,
+                h: 63,
+                d: 7,
+                hp: 9,
+                a: 12,
+                k: 14,
+                m: 30,
+            },
+            Self::Sha2_128f => SlhSpec {
+                name: "SLH-DSA-SHA2-128f",
+                use_shake: false,
+                n: 16,
+                h: 66,
+                d: 22,
+                hp: 3,
+                a: 6,
+                k: 33,
+                m: 34,
+            },
+            Self::Sha2_192s => SlhSpec {
+                name: "SLH-DSA-SHA2-192s",
+                use_shake: false,
+                n: 24,
+                h: 63,
+                d: 7,
+                hp: 9,
+                a: 14,
+                k: 17,
+                m: 39,
+            },
+            Self::Sha2_192f => SlhSpec {
+                name: "SLH-DSA-SHA2-192f",
+                use_shake: false,
+                n: 24,
+                h: 66,
+                d: 22,
+                hp: 3,
+                a: 8,
+                k: 33,
+                m: 42,
+            },
+            Self::Sha2_256s => SlhSpec {
+                name: "SLH-DSA-SHA2-256s",
+                use_shake: false,
+                n: 32,
+                h: 64,
+                d: 8,
+                hp: 8,
+                a: 14,
+                k: 22,
+                m: 47,
+            },
+            Self::Sha2_256f => SlhSpec {
+                name: "SLH-DSA-SHA2-256f",
+                use_shake: false,
+                n: 32,
+                h: 68,
+                d: 17,
+                hp: 4,
+                a: 9,
+                k: 35,
+                m: 49,
+            },
+            Self::Shake128s => SlhSpec {
+                name: "SLH-DSA-SHAKE-128s",
+                use_shake: true,
+                n: 16,
+                h: 63,
+                d: 7,
+                hp: 9,
+                a: 12,
+                k: 14,
+                m: 30,
+            },
+            Self::Shake128f => SlhSpec {
+                name: "SLH-DSA-SHAKE-128f",
+                use_shake: true,
+                n: 16,
+                h: 66,
+                d: 22,
+                hp: 3,
+                a: 6,
+                k: 33,
+                m: 34,
+            },
+            Self::Shake192s => SlhSpec {
+                name: "SLH-DSA-SHAKE-192s",
+                use_shake: true,
+                n: 24,
+                h: 63,
+                d: 7,
+                hp: 9,
+                a: 14,
+                k: 17,
+                m: 39,
+            },
+            Self::Shake192f => SlhSpec {
+                name: "SLH-DSA-SHAKE-192f",
+                use_shake: true,
+                n: 24,
+                h: 66,
+                d: 22,
+                hp: 3,
+                a: 8,
+                k: 33,
+                m: 42,
+            },
+            Self::Shake256s => SlhSpec {
+                name: "SLH-DSA-SHAKE-256s",
+                use_shake: true,
+                n: 32,
+                h: 64,
+                d: 8,
+                hp: 8,
+                a: 14,
+                k: 22,
+                m: 47,
+            },
+            Self::Shake256f => SlhSpec {
+                name: "SLH-DSA-SHAKE-256f",
+                use_shake: true,
+                n: 32,
+                h: 68,
+                d: 17,
+                hp: 4,
+                a: 9,
+                k: 35,
+                m: 49,
+            },
         }
     }
 }
@@ -1292,8 +1435,12 @@ impl SlhDsaParam {
 struct SlhAdrs([u8; 32]);
 
 impl SlhAdrs {
-    fn new() -> Self { Self([0u8; 32]) }
-    fn set_layer(&mut self, l: u32) { self.0[0..4].copy_from_slice(&l.to_be_bytes()); }
+    fn new() -> Self {
+        Self([0u8; 32])
+    }
+    fn set_layer(&mut self, l: u32) {
+        self.0[0..4].copy_from_slice(&l.to_be_bytes());
+    }
     fn set_tree(&mut self, t: u64) {
         self.0[4..8].fill(0);
         self.0[8..16].copy_from_slice(&t.to_be_bytes());
@@ -1302,11 +1449,21 @@ impl SlhAdrs {
         self.0[16..20].copy_from_slice(&ty.to_be_bytes());
         self.0[20..32].fill(0);
     }
-    fn set_keypair(&mut self, kp: u32) { self.0[20..24].copy_from_slice(&kp.to_be_bytes()); }
-    fn set_chain(&mut self, c: u32) { self.0[24..28].copy_from_slice(&c.to_be_bytes()); }
-    fn set_hash(&mut self, h: u32) { self.0[28..32].copy_from_slice(&h.to_be_bytes()); }
-    fn set_tree_height(&mut self, th: u32) { self.0[24..28].copy_from_slice(&th.to_be_bytes()); }
-    fn set_tree_index(&mut self, ti: u32) { self.0[28..32].copy_from_slice(&ti.to_be_bytes()); }
+    fn set_keypair(&mut self, kp: u32) {
+        self.0[20..24].copy_from_slice(&kp.to_be_bytes());
+    }
+    fn set_chain(&mut self, c: u32) {
+        self.0[24..28].copy_from_slice(&c.to_be_bytes());
+    }
+    fn set_hash(&mut self, h: u32) {
+        self.0[28..32].copy_from_slice(&h.to_be_bytes());
+    }
+    fn set_tree_height(&mut self, th: u32) {
+        self.0[24..28].copy_from_slice(&th.to_be_bytes());
+    }
+    fn set_tree_index(&mut self, ti: u32) {
+        self.0[28..32].copy_from_slice(&ti.to_be_bytes());
+    }
     fn compressed_22(&self) -> [u8; 22] {
         let mut c = [0u8; 22];
         c[0] = self.0[3];
@@ -1370,7 +1527,14 @@ fn slh_f(spec: SlhSpec, pk_seed: &[u8], adrs: &SlhAdrs, m: &[u8]) -> Vec<u8> {
     }
 }
 
-fn slh_chain(spec: SlhSpec, mut x: Vec<u8>, start: u32, steps: u32, pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn slh_chain(
+    spec: SlhSpec,
+    mut x: Vec<u8>,
+    start: u32,
+    steps: u32,
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     for i in start..(start + steps) {
         adrs.set_hash(i);
         x = slh_f(spec, pk_seed, adrs, &x);
@@ -1439,7 +1603,13 @@ fn wots_sign(spec: SlhSpec, msg: &[u8], sk_seed: &[u8], pk_seed: &[u8], adrs: &S
     sig
 }
 
-fn wots_pk_from_sig(spec: SlhSpec, sig: &[u8], msg: &[u8], pk_seed: &[u8], adrs: &SlhAdrs) -> Vec<u8> {
+fn wots_pk_from_sig(
+    spec: SlhSpec,
+    sig: &[u8],
+    msg: &[u8],
+    pk_seed: &[u8],
+    adrs: &SlhAdrs,
+) -> Vec<u8> {
     let digits = wots_digits(msg, spec.n);
     let mut c_adrs = *adrs;
     let mut tmp = Vec::with_capacity(digits.len() * spec.n);
@@ -1454,7 +1624,14 @@ fn wots_pk_from_sig(spec: SlhSpec, sig: &[u8], msg: &[u8], pk_seed: &[u8], adrs:
     slh_t_multi(spec, pk_seed, &pk_adrs, &[&tmp])
 }
 
-fn xmss_node(spec: SlhSpec, sk_seed: &[u8], i: u32, z: u32, pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn xmss_node(
+    spec: SlhSpec,
+    sk_seed: &[u8],
+    i: u32,
+    z: u32,
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     if z == 0 {
         adrs.set_type_clear(0);
         adrs.set_keypair(i);
@@ -1469,7 +1646,14 @@ fn xmss_node(spec: SlhSpec, sk_seed: &[u8], i: u32, z: u32, pk_seed: &[u8], adrs
     }
 }
 
-fn xmss_sign(spec: SlhSpec, msg: &[u8], sk_seed: &[u8], idx: u32, pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn xmss_sign(
+    spec: SlhSpec,
+    msg: &[u8],
+    sk_seed: &[u8],
+    idx: u32,
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     let mut auth = Vec::with_capacity(spec.hp * spec.n);
     for j in 0..spec.hp {
         let k = (idx >> j) ^ 1;
@@ -1482,7 +1666,14 @@ fn xmss_sign(spec: SlhSpec, msg: &[u8], sk_seed: &[u8], idx: u32, pk_seed: &[u8]
     sig
 }
 
-fn xmss_pk_from_sig(spec: SlhSpec, idx: u32, sig_xmss: &[u8], msg: &[u8], pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn xmss_pk_from_sig(
+    spec: SlhSpec,
+    idx: u32,
+    sig_xmss: &[u8],
+    msg: &[u8],
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     let wots_len = (2 * spec.n + 3) * spec.n;
     adrs.set_type_clear(0);
     adrs.set_keypair(idx);
@@ -1503,7 +1694,14 @@ fn xmss_pk_from_sig(spec: SlhSpec, idx: u32, sig_xmss: &[u8], msg: &[u8], pk_see
     node
 }
 
-fn fors_node(spec: SlhSpec, sk_seed: &[u8], i: u32, z: u32, pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn fors_node(
+    spec: SlhSpec,
+    sk_seed: &[u8],
+    i: u32,
+    z: u32,
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     if z == 0 {
         let mut sk_adrs = *adrs;
         sk_adrs.set_type_clear(6);
@@ -1539,7 +1737,13 @@ fn fors_indices(md: &[u8], k: usize, a: usize) -> Vec<u32> {
     out
 }
 
-fn fors_sign(spec: SlhSpec, md: &[u8], sk_seed: &[u8], pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn fors_sign(
+    spec: SlhSpec,
+    md: &[u8],
+    sk_seed: &[u8],
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     let idxs = fors_indices(md, spec.k, spec.a);
     let mut sig = Vec::new();
     let kp = u32::from_be_bytes(adrs.0[20..24].try_into().unwrap());
@@ -1552,13 +1756,26 @@ fn fors_sign(spec: SlhSpec, md: &[u8], sk_seed: &[u8], pk_seed: &[u8], adrs: &mu
         sig.extend_from_slice(&slh_prf(spec, pk_seed, sk_seed, &sk_adrs));
         for j in 0..spec.a {
             let s = (idx >> j) ^ 1;
-            sig.extend_from_slice(&fors_node(spec, sk_seed, (i as u32) * (treesz >> j) + s, j as u32, pk_seed, adrs));
+            sig.extend_from_slice(&fors_node(
+                spec,
+                sk_seed,
+                (i as u32) * (treesz >> j) + s,
+                j as u32,
+                pk_seed,
+                adrs,
+            ));
         }
     }
     sig
 }
 
-fn fors_pk_from_sig(spec: SlhSpec, sig_fors: &[u8], md: &[u8], pk_seed: &[u8], adrs: &mut SlhAdrs) -> Vec<u8> {
+fn fors_pk_from_sig(
+    spec: SlhSpec,
+    sig_fors: &[u8],
+    md: &[u8],
+    pk_seed: &[u8],
+    adrs: &mut SlhAdrs,
+) -> Vec<u8> {
     let idxs = fors_indices(md, spec.k, spec.a);
     let treesz = 1u32 << spec.a;
     let entry_len = (1 + spec.a) * spec.n;
@@ -1602,7 +1819,8 @@ fn slh_h_msg(spec: SlhSpec, r: &[u8], pk_seed: &[u8], pk_root: &[u8], msg: &[u8]
         sp.squeeze(&mut out);
         out
     } else {
-        let mut seed_in = Vec::with_capacity(r.len() + pk_seed.len() + pk_root.len() + 2 + msg.len());
+        let mut seed_in =
+            Vec::with_capacity(r.len() + pk_seed.len() + pk_root.len() + 2 + msg.len());
         seed_in.extend_from_slice(r);
         seed_in.extend_from_slice(pk_seed);
         seed_in.extend_from_slice(pk_root);
@@ -1647,7 +1865,12 @@ fn slh_split_digest(spec: SlhSpec, digest: &[u8]) -> (Vec<u8>, u64, u32) {
     (md, t, l)
 }
 
-pub fn slh_dsa_keygen(param: SlhDsaParam, sk_seed: &[u8], sk_prf: &[u8], pk_seed: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
+pub fn slh_dsa_keygen(
+    param: SlhDsaParam,
+    sk_seed: &[u8],
+    sk_prf: &[u8],
+    pk_seed: &[u8],
+) -> Result<(Vec<u8>, Vec<u8>)> {
     let spec = param.spec();
     ensure!(
         sk_seed.len() >= spec.n && sk_prf.len() >= spec.n && pk_seed.len() >= spec.n,
@@ -1825,7 +2048,13 @@ fn fn_poly_mul_mod_q(a: &[i32], b: &[i32], n: usize) -> Vec<i32> {
         .collect()
 }
 
-pub fn fn_dsa_verify(param: FnDsaParam, pk_h: &[i32], nonce40: &[u8; 40], msg: &[u8], s2: &[i32]) -> bool {
+pub fn fn_dsa_verify(
+    param: FnDsaParam,
+    pk_h: &[i32],
+    nonce40: &[u8; 40],
+    msg: &[u8],
+    s2: &[i32],
+) -> bool {
     let n = param.n();
     if pk_h.len() != n || s2.len() != n {
         return false;
@@ -1848,7 +2077,11 @@ pub fn fn_dsa_verify(param: FnDsaParam, pk_h: &[i32], nonce40: &[u8; 40], msg: &
 /// Generates a deterministic short-trapdoor FN-DSA keypair (`f=1, g=96, F=-128, G=1` where `fG - gF = 12289`)
 /// and signs `msg` via integer Babai rounding `(t1, t2) = (round(-c*F/q), round(c*f/q))` so FIPS 206
 /// signature norm and `c == s1 + s2*h mod q` pass unmodified full verification!
-pub fn fn_dsa_sign_test_vector(param: FnDsaParam, msg: &[u8], nonce40: &[u8; 40]) -> (Vec<i32>, Vec<i32>) {
+pub fn fn_dsa_sign_test_vector(
+    param: FnDsaParam,
+    msg: &[u8],
+    nonce40: &[u8; 40],
+) -> (Vec<i32>, Vec<i32>) {
     let n = param.n();
     // f=1, g=96, F=-128, G=1 => f*G - g*F = 1 + 12288 = 12289 = q; public key h = g * f^{-1} = 96 mod q
     let mut pk_h = vec![0i32; n];
@@ -1857,7 +2090,11 @@ pub fn fn_dsa_sign_test_vector(param: FnDsaParam, msg: &[u8], nonce40: &[u8; 40]
     let c = fn_hash_to_point(nonce40, msg, n);
     let mut s2 = vec![0i32; n];
     let round_div = |num: i64, den: i64| -> i64 {
-        if num >= 0 { (num + den / 2) / den } else { (num - den / 2) / den }
+        if num >= 0 {
+            (num + den / 2) / den
+        } else {
+            (num - den / 2) / den
+        }
     };
     for i in 0..n {
         let k1 = round_div(i64::from(c[i]) * 128, i64::from(FN_Q));
@@ -2114,7 +2351,13 @@ pub fn hqc128_decaps(sk: &[u8], ct: &[u8]) -> Result<[u8; 32]> {
 
 const LMOTS_P: usize = 34; // SHA256_N32_W8 -> 32 hash bytes + 2 checksum bytes
 
-pub fn lmots_sign_w8(seed32: &[u8; 32], iid16: &[u8; 16], q: u32, msg: &[u8], c32: &[u8; 32]) -> Vec<u8> {
+pub fn lmots_sign_w8(
+    seed32: &[u8; 32],
+    iid16: &[u8; 16],
+    q: u32,
+    msg: &[u8],
+    c32: &[u8; 32],
+) -> Vec<u8> {
     let mut d_mesg = Vec::with_capacity(22 + 32 + msg.len());
     d_mesg.extend_from_slice(iid16);
     d_mesg.extend_from_slice(&q.to_be_bytes());
@@ -2206,7 +2449,13 @@ fn lms_tree_node(seed32: &[u8; 32], iid16: &[u8; 16], h: usize, r: usize) -> [u8
     }
 }
 
-pub fn lms_sign_h4(seed32: &[u8; 32], iid16: &[u8; 16], q: u32, msg: &[u8], c32: &[u8; 32]) -> (Vec<u8>, Vec<u8>) {
+pub fn lms_sign_h4(
+    seed32: &[u8; 32],
+    iid16: &[u8; 16],
+    q: u32,
+    msg: &[u8],
+    c32: &[u8; 32],
+) -> (Vec<u8>, Vec<u8>) {
     let h = 4usize;
     let root = lms_tree_node(seed32, iid16, h, 1);
     let mut pk = Vec::with_capacity(48);
@@ -2325,7 +2574,10 @@ pub fn hybrid_x25519_mlkem768_encaps(
     x25519_eph_sk: &[u8; 32],
 ) -> Result<([u8; 32], Vec<u8>)> {
     let ek_len = MlKemParam::MlKem768.ek_bytes();
-    ensure!(comb_pk.len() == ek_len + 32, "invalid X25519MLKEM768 pk len");
+    ensure!(
+        comb_pk.len() == ek_len + 32,
+        "invalid X25519MLKEM768 pk len"
+    );
     let ek = &comb_pk[..ek_len];
     let peer_x_pk: [u8; 32] = comb_pk[ek_len..].try_into().unwrap();
     let (ss_pq, ct_pq) = ml_kem_encaps(MlKemParam::MlKem768, ek, mlkem_m)?;
@@ -2483,25 +2735,57 @@ pub fn scan_modern_and_pqc_bytes(bytes: &[u8], disasm_lines: &[String]) -> PqcBi
         .filter(|(_, w)| *w == 121_665u32.to_le_bytes() || *w == 121_665u32.to_be_bytes())
         .take(4)
     {
-        push_hit("X25519", "ECC-Montgomery", false, "a24=121665", format!("0x{pos:x}"));
+        push_hit(
+            "X25519",
+            "ECC-Montgomery",
+            false,
+            "a24=121665",
+            format!("0x{pos:x}"),
+        );
     }
     // Ed25519 L low/high bytes (`2^252 + 0x14def9de...`) or DER OID 1.3.101.112 (`06 03 2b 65 70`)
     for (pos, w) in bytes.windows(5).enumerate() {
         if w == [0x06, 0x03, 0x2b, 0x65, 0x70] {
-            push_hit("Ed25519", "ECC-TwistedEdwards", false, "DER_OID_1.3.101.112", format!("0x{pos:x}"));
+            push_hit(
+                "Ed25519",
+                "ECC-TwistedEdwards",
+                false,
+                "DER_OID_1.3.101.112",
+                format!("0x{pos:x}"),
+            );
         } else if w == [0x06, 0x03, 0x2b, 0x65, 0x6e] {
-            push_hit("X25519", "ECC-Montgomery", false, "DER_OID_1.3.101.110", format!("0x{pos:x}"));
+            push_hit(
+                "X25519",
+                "ECC-Montgomery",
+                false,
+                "DER_OID_1.3.101.110",
+                format!("0x{pos:x}"),
+            );
         }
     }
     // AES-GCM GHASH reduction polynomial 0xe1000000... (8 bytes)
     let ghash_be = [0xe1u8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
     if let Some(pos) = bytes.windows(8).position(|w| w == ghash_be) {
-        push_hit("AES-256-GCM", "AEAD-GHASH", true, "GHASH_poly_0xe1", format!("0x{pos:x}"));
+        push_hit(
+            "AES-256-GCM",
+            "AEAD-GHASH",
+            true,
+            "GHASH_poly_0xe1",
+            format!("0x{pos:x}"),
+        );
     }
     // RSA PKCS#1 OID `1.2.840.113549.1.1.1`
-    let rsa_oid = [0x06u8, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
+    let rsa_oid = [
+        0x06u8, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01,
+    ];
     if let Some(pos) = bytes.windows(rsa_oid.len()).position(|w| w == rsa_oid) {
-        push_hit("RSA", "IntegerFactorization", false, "DER_OID_rsaEncryption", format!("0x{pos:x}"));
+        push_hit(
+            "RSA",
+            "IntegerFactorization",
+            false,
+            "DER_OID_rsaEncryption",
+            format!("0x{pos:x}"),
+        );
     }
 
     // 2. NIST PQC NTT Constant Tables (signature fingerprint Ghidra/IDA miss completely)
@@ -2509,26 +2793,86 @@ pub fn scan_modern_and_pqc_bytes(bytes: &[u8], disasm_lines: &[String]) -> PqcBi
         .iter()
         .flat_map(|&z| (z as i16).to_le_bytes())
         .collect();
-    if let Some(pos) = bytes.windows(mlkem_zeta_le.len()).position(|w| w == mlkem_zeta_le.as_slice()) {
-        push_hit("ML-KEM", "FIPS-203", true, "ntt_zetas_q3329_i16", format!("0x{pos:x}"));
+    if let Some(pos) = bytes
+        .windows(mlkem_zeta_le.len())
+        .position(|w| w == mlkem_zeta_le.as_slice())
+    {
+        push_hit(
+            "ML-KEM",
+            "FIPS-203",
+            true,
+            "ntt_zetas_q3329_i16",
+            format!("0x{pos:x}"),
+        );
     }
     let mldsa_zeta_le: Vec<u8> = DSA_ZETAS[1..5]
         .iter()
         .flat_map(|&z| (z as i32).to_le_bytes())
         .collect();
-    if let Some(pos) = bytes.windows(mldsa_zeta_le.len()).position(|w| w == mldsa_zeta_le.as_slice()) {
-        push_hit("ML-DSA", "FIPS-204", true, "ntt_zetas_q8380417_i32", format!("0x{pos:x}"));
+    if let Some(pos) = bytes
+        .windows(mldsa_zeta_le.len())
+        .position(|w| w == mldsa_zeta_le.as_slice())
+    {
+        push_hit(
+            "ML-DSA",
+            "FIPS-204",
+            true,
+            "ntt_zetas_q8380417_i32",
+            format!("0x{pos:x}"),
+        );
     }
 
     // 3. NIST PQC ASN.1 DER OIDs (`2.16.840.1.101.3.4.*`) & TLS Hybrid NamedGroups
     let oids: &[(&[u8], &str, &str)] = &[
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x01], "ML-KEM-512", "FIPS-203"),
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02], "ML-KEM-768", "FIPS-203"),
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x03], "ML-KEM-1024", "FIPS-203"),
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11], "ML-DSA-44", "FIPS-204"),
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12], "ML-DSA-65", "FIPS-204"),
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13], "ML-DSA-87", "FIPS-204"),
-        (&[0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x14], "SLH-DSA", "FIPS-205"),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x01,
+            ],
+            "ML-KEM-512",
+            "FIPS-203",
+        ),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02,
+            ],
+            "ML-KEM-768",
+            "FIPS-203",
+        ),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x03,
+            ],
+            "ML-KEM-1024",
+            "FIPS-203",
+        ),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11,
+            ],
+            "ML-DSA-44",
+            "FIPS-204",
+        ),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12,
+            ],
+            "ML-DSA-65",
+            "FIPS-204",
+        ),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13,
+            ],
+            "ML-DSA-87",
+            "FIPS-204",
+        ),
+        (
+            &[
+                0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x14,
+            ],
+            "SLH-DSA",
+            "FIPS-205",
+        ),
     ];
     for &(oid, name, fam) in oids {
         if let Some(pos) = bytes.windows(oid.len()).position(|w| w == oid) {
@@ -2538,10 +2882,26 @@ pub fn scan_modern_and_pqc_bytes(bytes: &[u8], disasm_lines: &[String]) -> PqcBi
 
     // ASCII / TLS / OpenSSH / FIPS-206 markers
     for &(marker, name, fam) in &[
-        (b"X25519MLKEM768".as_slice(), "X25519+ML-KEM-768", "IETF-Hybrid-TLS-0x11EC"),
-        (b"SecP256r1MLKEM768".as_slice(), "SecP256r1+ML-KEM-768", "IETF-Hybrid-TLS-0x11EB"),
-        (b"X25519Kyber768Draft00".as_slice(), "X25519Kyber768Draft00", "BoringSSL-Draft-0x6399"),
-        (b"sntrup761x25519".as_slice(), "sntrup761+X25519", "OpenSSH-Hybrid-PQC"),
+        (
+            b"X25519MLKEM768".as_slice(),
+            "X25519+ML-KEM-768",
+            "IETF-Hybrid-TLS-0x11EC",
+        ),
+        (
+            b"SecP256r1MLKEM768".as_slice(),
+            "SecP256r1+ML-KEM-768",
+            "IETF-Hybrid-TLS-0x11EB",
+        ),
+        (
+            b"X25519Kyber768Draft00".as_slice(),
+            "X25519Kyber768Draft00",
+            "BoringSSL-Draft-0x6399",
+        ),
+        (
+            b"sntrup761x25519".as_slice(),
+            "sntrup761+X25519",
+            "OpenSSH-Hybrid-PQC",
+        ),
         (b"ML-KEM-768".as_slice(), "ML-KEM-768", "FIPS-203"),
         (b"ML-KEM-1024".as_slice(), "ML-KEM-1024", "FIPS-203"),
         (b"ML-DSA-65".as_slice(), "ML-DSA-65", "FIPS-204"),
@@ -2552,20 +2912,51 @@ pub fn scan_modern_and_pqc_bytes(bytes: &[u8], disasm_lines: &[String]) -> PqcBi
         (b"LMS_SHA256".as_slice(), "LMS/HSS", "SP-800-208"),
     ] {
         if let Some(pos) = bytes.windows(marker.len()).position(|w| w == marker) {
-            push_hit(name, fam, true, "protocol_ascii_marker", format!("0x{pos:x}"));
+            push_hit(
+                name,
+                fam,
+                true,
+                "protocol_ascii_marker",
+                format!("0x{pos:x}"),
+            );
         }
     }
 
     // 4. Hardware ISA Crypto Instructions without lookup tables
     for line in disasm_lines {
         let lower = line.to_ascii_lowercase();
-        if lower.contains("aese") || lower.contains("aesmc") || lower.contains("aesenc") || lower.contains("aesdec") {
-            push_hit("AES-HW-ISA", "Symmetric-BlockCipher", true, line.trim(), "isa".into());
+        if lower.contains("aese")
+            || lower.contains("aesmc")
+            || lower.contains("aesenc")
+            || lower.contains("aesdec")
+        {
+            push_hit(
+                "AES-HW-ISA",
+                "Symmetric-BlockCipher",
+                true,
+                line.trim(),
+                "isa".into(),
+            );
         } else if lower.contains("pmull") || lower.contains("pclmulqdq") {
-            push_hit("AES-GCM-GHASH-HW", "AEAD-GHASH", true, line.trim(), "isa".into());
+            push_hit(
+                "AES-GCM-GHASH-HW",
+                "AEAD-GHASH",
+                true,
+                line.trim(),
+                "isa".into(),
+            );
         } else if lower.contains("eor3") || lower.contains("rax1") || lower.contains("bcax") {
-            push_hit("SHA3-Keccak-HW-ISA", "PQC-Sponge-ISA", true, line.trim(), "isa".into());
-        } else if lower.contains("sha256h") || lower.contains("sha512h") || lower.contains("sha256rnds2") {
+            push_hit(
+                "SHA3-Keccak-HW-ISA",
+                "PQC-Sponge-ISA",
+                true,
+                line.trim(),
+                "isa".into(),
+            );
+        } else if lower.contains("sha256h")
+            || lower.contains("sha512h")
+            || lower.contains("sha256rnds2")
+        {
             push_hit("SHA2-HW-ISA", "Hash-ISA", true, line.trim(), "isa".into());
         }
     }
@@ -2578,10 +2969,15 @@ pub fn scan_modern_and_pqc_bytes(bytes: &[u8], disasm_lines: &[String]) -> PqcBi
     {
         shor_est.push(format!("RSA-2048: {} logical qubits", est.logical_qubits));
     }
-    if vuln_vec.iter().any(|v| matches!(v.as_str(), "X25519" | "Ed25519"))
+    if vuln_vec
+        .iter()
+        .any(|v| matches!(v.as_str(), "X25519" | "Ed25519"))
         && let Ok(est) = shor_algebra::estimate_shor_resources("ecc", 256)
     {
-        shor_est.push(format!("Curve25519-256: {} logical qubits", est.logical_qubits));
+        shor_est.push(format!(
+            "Curve25519-256: {} logical qubits",
+            est.logical_qubits
+        ));
     }
 
     let cnsa2_status = match (!safe_vec.is_empty(), !vuln_vec.is_empty()) {
@@ -2639,7 +3035,11 @@ mod tests {
         let d = [0x12u8; 32];
         let z = [0x34u8; 32];
         let m = [0x56u8; 32];
-        for param in [MlKemParam::MlKem512, MlKemParam::MlKem768, MlKemParam::MlKem1024] {
+        for param in [
+            MlKemParam::MlKem512,
+            MlKemParam::MlKem768,
+            MlKemParam::MlKem1024,
+        ] {
             let (ek, dk) = ml_kem_keygen(param, &d, &z);
             assert_eq!(ek.len(), param.ek_bytes());
             assert_eq!(dk.len(), param.dk_bytes());
@@ -2667,15 +3067,28 @@ mod tests {
         let seed = [0x7bu8; 32];
         let msg = b"cuts_anything_fips_204_payload";
         let rnd = [0x01u8; 32];
-        for param in [MlDsaParam::MlDsa44, MlDsaParam::MlDsa65, MlDsaParam::MlDsa87] {
+        for param in [
+            MlDsaParam::MlDsa44,
+            MlDsaParam::MlDsa65,
+            MlDsaParam::MlDsa87,
+        ] {
             let (pk, sk) = ml_dsa_keygen(param, &seed).unwrap();
             let sig = ml_dsa_sign(param, &sk, msg, &rnd).unwrap();
-            assert!(ml_dsa_verify(param, &pk, msg, &sig), "failed verify {}", param.name());
+            assert!(
+                ml_dsa_verify(param, &pk, msg, &sig),
+                "failed verify {}",
+                param.name()
+            );
             assert!(!ml_dsa_verify(param, &pk, b"tampered", &sig));
         }
         let (pk65, sk65) = ml_dsa_keygen(MlDsaParam::MlDsa65, &seed).unwrap();
         let hsig = hash_ml_dsa_sign_sha512(MlDsaParam::MlDsa65, &sk65, msg, &rnd).unwrap();
-        assert!(hash_ml_dsa_verify_sha512(MlDsaParam::MlDsa65, &pk65, msg, &hsig));
+        assert!(hash_ml_dsa_verify_sha512(
+            MlDsaParam::MlDsa65,
+            &pk65,
+            msg,
+            &hsig
+        ));
     }
 
     #[test]
@@ -2692,8 +3105,20 @@ mod tests {
         // FIPS 206 FN-DSA-512
         let nonce40 = [0x55u8; 40];
         let (fn_pk, fn_s2) = fn_dsa_sign_test_vector(FnDsaParam::FnDsa512, msg, &nonce40);
-        assert!(fn_dsa_verify(FnDsaParam::FnDsa512, &fn_pk, &nonce40, msg, &fn_s2));
-        assert!(!fn_dsa_verify(FnDsaParam::FnDsa512, &fn_pk, &nonce40, b"bad", &fn_s2));
+        assert!(fn_dsa_verify(
+            FnDsaParam::FnDsa512,
+            &fn_pk,
+            &nonce40,
+            msg,
+            &fn_s2
+        ));
+        assert!(!fn_dsa_verify(
+            FnDsaParam::FnDsa512,
+            &fn_pk,
+            &nonce40,
+            b"bad",
+            &fn_s2
+        ));
 
         // HQC-128
         let (h_pk, h_sk) = hqc128_keygen(&[0x66u8; 32]);
@@ -2707,16 +3132,25 @@ mod tests {
         assert!(!lms_verify_h4(&lms_pk, b"bad", &lms_sig));
 
         // Hybrid X25519+ML-KEM-768, SecP256r1+ML-KEM-768 & Composite ML-DSA-65+Ed25519
-        let (comb_pk, comb_dk) = hybrid_x25519_mlkem768_keygen(&[0x1a; 32], &[0x2b; 32], &[0x3c; 32]);
-        let (ss_a, comb_ct) = hybrid_x25519_mlkem768_encaps(&comb_pk, &[0x4d; 32], &[0x5e; 32]).unwrap();
+        let (comb_pk, comb_dk) =
+            hybrid_x25519_mlkem768_keygen(&[0x1a; 32], &[0x2b; 32], &[0x3c; 32]);
+        let (ss_a, comb_ct) =
+            hybrid_x25519_mlkem768_encaps(&comb_pk, &[0x4d; 32], &[0x5e; 32]).unwrap();
         let ss_b = hybrid_x25519_mlkem768_decaps(&comb_dk, &comb_ct).unwrap();
         assert_eq!(ss_a, ss_b);
 
-        let (p_ss1, p_ss2) =
-            hybrid_secp256r1_mlkem768_roundtrip(&[0x1a; 32], &[0x2b; 32], &[0x4d; 32], &[0x6f; 32], &[0x71; 32]).unwrap();
+        let (p_ss1, p_ss2) = hybrid_secp256r1_mlkem768_roundtrip(
+            &[0x1a; 32],
+            &[0x2b; 32],
+            &[0x4d; 32],
+            &[0x6f; 32],
+            &[0x71; 32],
+        )
+        .unwrap();
         assert_eq!(p_ss1, p_ss2);
 
-        let (_csig, cok) = composite_mldsa65_ed25519_sign_and_verify(&[0x21; 32], &[0x32; 32], msg).unwrap();
+        let (_csig, cok) =
+            composite_mldsa65_ed25519_sign_and_verify(&[0x21; 32], &[0x32; 32], msg).unwrap();
         assert!(cok);
     }
 
@@ -2730,12 +3164,35 @@ mod tests {
         blob.extend_from_slice(&[0x06, 0x03, 0x2b, 0x65, 0x70]); // Ed25519 OID
         let rep = scan_modern_and_pqc_bytes(
             &blob,
-            &["aese v0.16b, v1.16b".into(), "pmull v2.1q, v3.1d, v4.1d".into()],
+            &[
+                "aese v0.16b, v1.16b".into(),
+                "pmull v2.1q, v3.1d, v4.1d".into(),
+            ],
         );
-        assert!(rep.quantum_readiness.quantum_safe_algorithms.iter().any(|s| s == "ML-KEM"));
-        assert!(rep.quantum_readiness.quantum_safe_algorithms.iter().any(|s| s.contains("X25519+ML-KEM-768")));
-        assert!(rep.quantum_readiness.quantum_safe_algorithms.iter().any(|s| s == "AES-HW-ISA"));
-        assert!(rep.quantum_readiness.quantum_vulnerable_algorithms.iter().any(|s| s == "Ed25519"));
+        assert!(
+            rep.quantum_readiness
+                .quantum_safe_algorithms
+                .iter()
+                .any(|s| s == "ML-KEM")
+        );
+        assert!(
+            rep.quantum_readiness
+                .quantum_safe_algorithms
+                .iter()
+                .any(|s| s.contains("X25519+ML-KEM-768"))
+        );
+        assert!(
+            rep.quantum_readiness
+                .quantum_safe_algorithms
+                .iter()
+                .any(|s| s == "AES-HW-ISA")
+        );
+        assert!(
+            rep.quantum_readiness
+                .quantum_vulnerable_algorithms
+                .iter()
+                .any(|s| s == "Ed25519")
+        );
         assert_eq!(rep.quantum_readiness.cnsa2_status, "HYBRID_TRANSITION");
     }
 }

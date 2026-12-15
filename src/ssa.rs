@@ -12,12 +12,12 @@ use crate::ir::{
     AARCH64_ARITHMETIC_IR_SCHEMA_VERSION, AARCH64_PACKED_FP_IR_SCHEMA_VERSION,
     AARCH64_PE_GAPS_IR_SCHEMA_VERSION, AARCH64_ROUNDING_IR_SCHEMA_VERSION,
     AARCH64_SCALAR_FP_IR_SCHEMA_VERSION, AARCH64_VECTOR_IR_SCHEMA_VERSION,
-    ARM32_TRANSFERS_IR_SCHEMA_VERSION,
-    ARM32_WIDE_IR_SCHEMA_VERSION, Aarch64Condition, Aarch64FloatOp, Aarch64RoundingMode,
-    Aarch64VectorFloatOp, Arm32Condition, BinaryOp, CallConvention, ControlTarget, Effect,
-    EffectiveAddress, FlagRule, FunctionIr, LEGACY_IR_SCHEMA_VERSION, LiftStatus, Location,
-    RegisterSlice, SelectCondition, Value, X86_CORE_IR_SCHEMA_VERSION, X86Flag, X86Repeat,
-    X86StringOp, X86SystemOp, aarch64_vector_index, r5900_gpr_slice, supports_schema,
+    ARM32_TRANSFERS_IR_SCHEMA_VERSION, ARM32_WIDE_IR_SCHEMA_VERSION, Aarch64Condition,
+    Aarch64FloatOp, Aarch64RoundingMode, Aarch64VectorFloatOp, Arm32Condition, BinaryOp,
+    CallConvention, ControlTarget, Effect, EffectiveAddress, FlagRule, FunctionIr,
+    LEGACY_IR_SCHEMA_VERSION, LiftStatus, Location, RegisterSlice, SelectCondition, Value,
+    X86_CORE_IR_SCHEMA_VERSION, X86Flag, X86Repeat, X86StringOp, X86SystemOp, aarch64_vector_index,
+    r5900_gpr_slice, supports_schema,
 };
 
 pub const SSA_SCHEMA_VERSION: u32 = 8;
@@ -1055,9 +1055,7 @@ fn effect_access(
                 | Aarch64FloatOp::MinimumNumber => {
                     schema_version >= AARCH64_PACKED_FP_IR_SCHEMA_VERSION && scalar_bits_ok(*bits)
                 }
-                Aarch64FloatOp::AbsoluteDifference => {
-                    lane_allowed && matches!(bits, 32 | 64)
-                }
+                Aarch64FloatOp::AbsoluteDifference => lane_allowed && matches!(bits, 32 | 64),
                 Aarch64FloatOp::ConditionalCompare { code, fallback, .. } => {
                     lane_allowed && scalar_bits_ok(*bits) && *code < 16 && *fallback < 16
                 }
@@ -1141,7 +1139,8 @@ fn effect_access(
                     (
                         128,
                         *upper,
-                        *bits == result_bits && (*lane_bits == 32 || (fp16_allowed && *lane_bits == 16)),
+                        *bits == result_bits
+                            && (*lane_bits == 32 || (fp16_allowed && *lane_bits == 16)),
                     )
                 }
                 _ if op.widens() => (
@@ -1246,8 +1245,7 @@ fn effect_access(
                 (source_register.is_some_and(|slice| {
                     aarch64_fixed_register(slice, *integer_bits)
                         || (vreg_scalar && aarch64_fp_register(slice, *integer_bits))
-                })
-                    || matches!(source.as_ref(), Value::Constant { value: 0, bits } if bits == integer_bits))
+                }) || matches!(source.as_ref(), Value::Constant { value: 0, bits } if bits == integer_bits))
                     && destination
                         .as_ref()
                         .is_some_and(|slice| aarch64_fp_register(slice, 128))

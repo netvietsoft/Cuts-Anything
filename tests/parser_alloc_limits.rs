@@ -16,9 +16,9 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dyld_builder::*;
 use cuts::dyld_slide::{SlideInfo, SlideStatus};
 use cuts::{dyld_objc, dyld_reader::DyldFiles, dyld_symbols};
+use dyld_builder::*;
 
 struct Counting;
 

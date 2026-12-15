@@ -901,9 +901,7 @@ impl<'a> DalvikReferences<'a> {
 
     pub(crate) fn class_fields(&self, cls: &DexClass) -> Vec<DalvikFieldDef> {
         let mut out = Vec::new();
-        if cls.class_data_offset == 0
-            || self.0.data(cls.class_data_offset, 1, 1).is_err()
-        {
+        if cls.class_data_offset == 0 || self.0.data(cls.class_data_offset, 1, 1).is_err() {
             return out;
         }
         let mut cursor = Cursor {
@@ -929,7 +927,9 @@ impl<'a> DalvikReferences<'a> {
             let Ok(delta) = cursor.uleb() else {
                 return out;
             };
-            let Ok(field_index) = delta_index(prev, delta, ordinal == 0, at).map_err(|(_, i)| i.message) else {
+            let Ok(field_index) =
+                delta_index(prev, delta, ordinal == 0, at).map_err(|(_, i)| i.message)
+            else {
                 return out;
             };
             prev = field_index;
@@ -954,7 +954,9 @@ impl<'a> DalvikReferences<'a> {
             let Ok(delta) = cursor.uleb() else {
                 return out;
             };
-            let Ok(field_index) = delta_index(prev, delta, ordinal == 0, at).map_err(|(_, i)| i.message) else {
+            let Ok(field_index) =
+                delta_index(prev, delta, ordinal == 0, at).map_err(|(_, i)| i.message)
+            else {
                 return out;
             };
             prev = field_index;
@@ -973,9 +975,7 @@ impl<'a> DalvikReferences<'a> {
             }
         }
 
-        if cls.static_values_offset != 0
-            && self.0.data(cls.static_values_offset, 1, 1).is_ok()
-        {
+        if cls.static_values_offset != 0 && self.0.data(cls.static_values_offset, 1, 1).is_ok() {
             let mut vc = Cursor {
                 bytes: &self.0.bytes[..self.0.data_end],
                 at: cls.static_values_offset,
@@ -1044,12 +1044,24 @@ impl<'a> DalvikReferences<'a> {
         };
         match vtype {
             0x00 => Some(DalvikEncodedConst::Byte(read_signed_le(cursor, 1)? as i8)),
-            0x02 => Some(DalvikEncodedConst::Short(read_signed_le(cursor, varg + 1)? as i16)),
-            0x03 => Some(DalvikEncodedConst::Char(read_unsigned_le(cursor, varg + 1)? as u16)),
-            0x04 => Some(DalvikEncodedConst::Int(read_signed_le(cursor, varg + 1)? as i32)),
+            0x02 => Some(DalvikEncodedConst::Short(
+                read_signed_le(cursor, varg + 1)? as i16
+            )),
+            0x03 => Some(DalvikEncodedConst::Char(
+                read_unsigned_le(cursor, varg + 1)? as u16,
+            )),
+            0x04 => Some(DalvikEncodedConst::Int(
+                read_signed_le(cursor, varg + 1)? as i32
+            )),
             0x06 => Some(DalvikEncodedConst::Long(read_signed_le(cursor, varg + 1)?)),
-            0x10 => Some(DalvikEncodedConst::Float(read_right_zero_4(cursor, varg + 1)?)),
-            0x11 => Some(DalvikEncodedConst::Double(read_right_zero_8(cursor, varg + 1)?)),
+            0x10 => Some(DalvikEncodedConst::Float(read_right_zero_4(
+                cursor,
+                varg + 1,
+            )?)),
+            0x11 => Some(DalvikEncodedConst::Double(read_right_zero_8(
+                cursor,
+                varg + 1,
+            )?)),
             0x17 => {
                 let idx = u32::try_from(read_unsigned_le(cursor, varg + 1)?).ok()?;
                 let s = self.string(idx, at).ok()?;
@@ -1071,9 +1083,7 @@ impl<'a> DalvikReferences<'a> {
         cls: &DexClass,
     ) -> (Option<String>, std::collections::BTreeMap<u32, String>) {
         let mut method_sigs = std::collections::BTreeMap::new();
-        if cls.annotations_offset == 0
-            || self.0.data(cls.annotations_offset, 16, 4).is_err()
-        {
+        if cls.annotations_offset == 0 || self.0.data(cls.annotations_offset, 16, 4).is_err() {
             return (None, method_sigs);
         }
         let off = cls.annotations_offset;
@@ -1284,9 +1294,7 @@ impl<'a> DalvikReferences<'a> {
     ) -> (Vec<Option<String>>, std::collections::BTreeMap<u16, String>) {
         let mut params = Vec::new();
         let mut locals = std::collections::BTreeMap::new();
-        if item.debug_info_offset == 0
-            || self.0.data(item.debug_info_offset, 1, 1).is_err()
-        {
+        if item.debug_info_offset == 0 || self.0.data(item.debug_info_offset, 1, 1).is_err() {
             return (params, locals);
         }
         let mut c = Cursor {

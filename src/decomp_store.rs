@@ -3596,7 +3596,10 @@ mod callee_log {
                 );
                 let raw_names = if flags & 1 != 0 {
                     let map = read_keyed(input, entry, Reader::string)?;
-                    ensure!(!map.is_empty(), "callee answers have an empty raw names section");
+                    ensure!(
+                        !map.is_empty(),
+                        "callee answers have an empty raw names section"
+                    );
                     map
                 } else {
                     BTreeMap::new()
@@ -5315,7 +5318,10 @@ mod callee_log_tests {
             recording.exact_pure_float_arity(0x2050, CallConvention::Aapcs64),
             Some(3)
         );
-        assert_eq!(recording.jni_registered_method(0x2060).as_deref(), Some(&*sig));
+        assert_eq!(
+            recording.jni_registered_method(0x2060).as_deref(),
+            Some(&*sig)
+        );
 
         let log = recording.into_log();
         let bytes = log.encode(0x1000)?;
@@ -5326,7 +5332,10 @@ mod callee_log_tests {
             Some("_ZN7MMCodec11AudioStream8setSpeedEf")
         );
         assert_eq!(replay.raw_name(0x2010).as_deref(), Some("plain_c_fn"));
-        assert_eq!(replay.raw_slot_name(0x8000).as_deref(), Some("_ZN3Foo3barEf"));
+        assert_eq!(
+            replay.raw_slot_name(0x8000).as_deref(),
+            Some("_ZN3Foo3barEf")
+        );
         assert_eq!(
             replay.float_argument_upper_bound(0x2020, CallConvention::Aapcs64),
             Some(2)
@@ -5348,11 +5357,15 @@ mod callee_log_tests {
         let baseline_bytes = baseline_only.into_log().encode(0)?;
         assert_eq!(
             empty.into_log().encode(0)?,
-            vec![4, 1, 0x80, 64, 4, b'm', b'a', b'i', b'n', 0, 0, 0, 0, 0, 0, 0, 0]
+            vec![
+                4, 1, 0x80, 64, 4, b'm', b'a', b'i', b'n', 0, 0, 0, 0, 0, 0, 0, 0
+            ]
         );
         assert_eq!(
             baseline_bytes,
-            vec![4, 1, 0x80, 64, 4, b'm', b'a', b'i', b'n', 0, 0, 0, 0, 0, 0, 0, 0]
+            vec![
+                4, 1, 0x80, 64, 4, b'm', b'a', b'i', b'n', 0, 0, 0, 0, 0, 0, 0, 0
+            ]
         );
         Ok(())
     }

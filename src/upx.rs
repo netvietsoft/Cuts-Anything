@@ -266,7 +266,10 @@ impl<'a> BitReader<'a> {
 }
 
 pub fn nrv2b_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<Vec<u8>> {
-    ensure!(expected_len <= MAX_UNPACKED_BYTES, "NRV2B output limit exceeded");
+    ensure!(
+        expected_len <= MAX_UNPACKED_BYTES,
+        "NRV2B output limit exceeded"
+    );
     let mut br = BitReader::new(src, le32);
     let mut dst = Vec::with_capacity(expected_len);
     let mut last_m_off = 0u32;
@@ -324,7 +327,10 @@ pub fn nrv2b_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<V
 }
 
 pub fn nrv2d_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<Vec<u8>> {
-    ensure!(expected_len <= MAX_UNPACKED_BYTES, "NRV2D output limit exceeded");
+    ensure!(
+        expected_len <= MAX_UNPACKED_BYTES,
+        "NRV2D output limit exceeded"
+    );
     let mut br = BitReader::new(src, le32);
     let mut dst = Vec::with_capacity(expected_len);
     let mut last_m_off = 0u32;
@@ -388,7 +394,10 @@ pub fn nrv2d_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<V
 }
 
 pub fn nrv2e_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<Vec<u8>> {
-    ensure!(expected_len <= MAX_UNPACKED_BYTES, "NRV2E output limit exceeded");
+    ensure!(
+        expected_len <= MAX_UNPACKED_BYTES,
+        "NRV2E output limit exceeded"
+    );
     let mut br = BitReader::new(src, le32);
     let mut dst = Vec::with_capacity(expected_len);
     let mut last_m_off = 0u32;
@@ -466,9 +475,18 @@ pub fn upx_lzma_decompress(src: &[u8], expected_len: usize) -> Result<Vec<u8>> {
 }
 
 fn copy_lookbehind(dst: &mut Vec<u8>, m_off: usize, count: usize) -> Result<()> {
-    ensure!(m_off > 0 && m_off <= dst.len(), "UCL lookbehind offset out of range");
-    let new_len = dst.len().checked_add(count).context("UCL length overflow")?;
-    ensure!(new_len <= MAX_UNPACKED_BYTES, "UCL decompressed size exceeds limit");
+    ensure!(
+        m_off > 0 && m_off <= dst.len(),
+        "UCL lookbehind offset out of range"
+    );
+    let new_len = dst
+        .len()
+        .checked_add(count)
+        .context("UCL length overflow")?;
+    ensure!(
+        new_len <= MAX_UNPACKED_BYTES,
+        "UCL decompressed size exceeds limit"
+    );
     for _ in 0..count {
         let idx = dst.len() - m_off;
         let b = dst[idx];
@@ -528,7 +546,10 @@ pub fn unfilter_ct(buf: &mut [u8], filter: u8, cto: u8, addvalue: u32) {
 
 /// Unpack a UPX-packed ELF or PE binary purely statically into its original executable bytes.
 pub fn unpack_binary(bytes: &[u8]) -> Result<(Vec<u8>, UpxUnpackSummary)> {
-    ensure!(bytes.len() <= MAX_UPX_BYTES, "UPX binary exceeds 128 MiB limit");
+    ensure!(
+        bytes.len() <= MAX_UPX_BYTES,
+        "UPX binary exceeds 128 MiB limit"
+    );
     if bytes.starts_with(b"\x7fELF") {
         return unpack_upx_elf(bytes);
     }

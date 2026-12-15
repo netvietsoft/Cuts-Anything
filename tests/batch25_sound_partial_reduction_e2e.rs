@@ -336,7 +336,9 @@ fn aarch64_batch25_sound_cases_sweep_complete() {
             .unwrap_or_else(|| panic!("missing row for {addr} in TSV:\n{tsv}"));
         assert_eq!(status, "complete", "{addr} was {status}:\n{code}");
         assert!(
-            !code.contains("unknown_") && !code.contains("undefined_") && !code.contains("__result_v"),
+            !code.contains("unknown_")
+                && !code.contains("undefined_")
+                && !code.contains("__result_v"),
             "{addr} contains unknown/undefined/__result_v placeholder:\n{code}"
         );
     }

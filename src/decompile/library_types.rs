@@ -338,7 +338,9 @@ pub fn from_known(ty: &K) -> LibType {
     match *ty {
         K::U(name, bytes) => LibType::integer(name, bytes, false),
         K::S(name, bytes) => LibType::integer(name, bytes, true),
-        K::F(name, bytes) => LibType::other(name, if bytes == 4 { "float" } else { "double" }, bytes),
+        K::F(name, bytes) => {
+            LibType::other(name, if bytes == 4 { "float" } else { "double" }, bytes)
+        }
         K::P(name, to) => match to {
             To::Opaque("") => LibType::pointer(name, 8, Pointee::Opaque, "void", "void"),
             To::Opaque(tag) => LibType::pointer(
@@ -807,10 +809,7 @@ struct Pass<'a> {
     /// Whether the image is an ELF binary (`format == "elf"`).
     elf: bool,
     /// Indirect calls through `JNIEnv *` / `JavaVM *` tables on 64-bit ELF.
-    jni_indirect: IdMap<
-        super::origin::InsnIx,
-        (jni::JniHandleKind, &'static FnSig),
-    >,
+    jni_indirect: IdMap<super::origin::InsnIx, (jni::JniHandleKind, &'static FnSig)>,
 }
 
 /// The width of the integer type `ty` points at, if it is a pointer to one.
@@ -1239,11 +1238,7 @@ impl<'a> Pass<'a> {
                 } else {
                     Mapping::ByPlace
                 };
-                return Some((
-                    CallSig::Jni(Arc::new(sig)),
-                    mapping,
-                    ProtoSource::Symbol,
-                ));
+                return Some((CallSig::Jni(Arc::new(sig)), mapping, ProtoSource::Symbol));
             }
         }
         None
@@ -1523,7 +1518,10 @@ impl<'a> Pass<'a> {
     }
 
     /// The parameter and result types of a signature.
-    fn types(&self, signature: &CallSig) -> (Vec<(Option<String>, LibType)>, Option<LibType>, bool) {
+    fn types(
+        &self,
+        signature: &CallSig,
+    ) -> (Vec<(Option<String>, LibType)>, Option<LibType>, bool) {
         match signature {
             CallSig::Proto(row) => {
                 let params = row

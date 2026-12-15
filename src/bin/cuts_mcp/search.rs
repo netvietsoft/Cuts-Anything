@@ -2,10 +2,10 @@
 //! search_constants). The tools themselves are methods of the server.
 
 use anyhow::Result;
+use cuts::search;
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use cuts::search;
 
 use super::BinaryRef;
 

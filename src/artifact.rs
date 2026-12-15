@@ -33,9 +33,7 @@ use crate::ps_tim;
 use crate::ps_vag;
 use crate::psx;
 use crate::pyc::{self, PycInstructionPage, PycReport};
-use crate::pyinstaller::{
-    self, MaterializedPyInstallerMember, PyInstallerReport, PyzReport,
-};
+use crate::pyinstaller::{self, MaterializedPyInstallerMember, PyInstallerReport, PyzReport};
 use crate::slb2::{self, Slb2Info};
 use crate::wasm::{self, WasmModulePage};
 use crate::{xbe, xdvdfs};
@@ -1258,7 +1256,12 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         None
     };
     let pyz = if kind == ArtifactKind::Pyz {
-        Some(pyinstaller::inspect_pyz(&mut File::open(path)?, file_len, offset, limit)?)
+        Some(pyinstaller::inspect_pyz(
+            &mut File::open(path)?,
+            file_len,
+            offset,
+            limit,
+        )?)
     } else {
         None
     };
@@ -1464,7 +1467,10 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
                 Err(error) => return Err(error.into()),
             },
         )
-    } else if matches!(kind, ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO) {
+    } else if matches!(
+        kind,
+        ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO
+    ) {
         crate::dart_aot::probe_flutter_image(path)
             .ok()
             .flatten()
@@ -1513,7 +1519,10 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
-    let upx = if matches!(kind, ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO) {
+    let upx = if matches!(
+        kind,
+        ArtifactKind::Elf | ArtifactKind::Pe | ArtifactKind::MachO
+    ) {
         crate::upx::probe_image(path)
             .ok()
             .flatten()
@@ -2119,7 +2128,13 @@ pub fn materialize_upx_unpacked(
     source_path: &Path,
     output_dir: &Path,
     max_bytes: u64,
-) -> Result<(ArtifactKind, PathBuf, u64, String, crate::upx::UpxUnpackSummary)> {
+) -> Result<(
+    ArtifactKind,
+    PathBuf,
+    u64,
+    String,
+    crate::upx::UpxUnpackSummary,
+)> {
     let raw = read_bounded(
         source_path,
         crate::upx::MAX_UPX_BYTES as u64,
@@ -2431,12 +2446,7 @@ pub fn materialize_entry(
                 );
             }
             if classified_kind == ArtifactKind::Komprese {
-                return materialize_komprese_member(
-                    archive_path,
-                    index,
-                    output_dir,
-                    max_bytes,
-                );
+                return materialize_komprese_member(archive_path, index, output_dir, max_bytes);
             }
             if classified_kind == ArtifactKind::UnityFs {
                 probe.seek(SeekFrom::Start(0))?;
@@ -2613,7 +2623,10 @@ impl<R: Seek> Seek for SliceReader<R> {
             io::Error::new(io::ErrorKind::InvalidInput, "slice seek offset overflow")
         })?;
         let physical = self.base.checked_add(next_u64).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, "physical slice offset overflow")
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "physical slice offset overflow",
+            )
         })?;
         self.inner.seek(SeekFrom::Start(physical))?;
         self.pos = next_u64;
@@ -2814,9 +2827,8 @@ fn materialize_komprese_member(
         crate::komprese::MAX_UNCOMPRESSED_BYTES as u64,
         "Komprese input exceeds limit",
     )?;
-    let decompress_limit = usize::try_from(
-        max_bytes.min(crate::komprese::MAX_UNCOMPRESSED_BYTES as u64),
-    )?;
+    let decompress_limit =
+        usize::try_from(max_bytes.min(crate::komprese::MAX_UNCOMPRESSED_BYTES as u64))?;
     let decompressed = crate::komprese::decompress(&compressed, decompress_limit)?;
     let fname = archive_path
         .file_name()
@@ -5155,12 +5167,7 @@ mod tests {
             let mat = materialize_entry(&path, 0, &out_dir, 4096)?;
             assert_eq!(mat.entry_name, "app/payload.txt");
             assert_eq!(fs::read(&mat.path)?, b"overlay payload bytes");
-            assert!(
-                mat.source
-                    .context("zip source")?
-                    .stored_offset
-                    >= overlay_base
-            );
+            assert!(mat.source.context("zip source")?.stored_offset >= overlay_base);
             Ok(())
         })();
         fs::remove_dir_all(dir)?;

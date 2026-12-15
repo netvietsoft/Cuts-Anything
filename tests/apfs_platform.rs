@@ -10,9 +10,9 @@
 use std::collections::BTreeMap;
 use std::io::{Cursor, Write};
 
-use sha2::{Digest, Sha256};
 use cuts::apfs::ApfsStatus;
 use cuts::apfs_file::{self, ApfsTarget};
+use sha2::{Digest, Sha256};
 
 const BS: usize = 4096;
 /// Two decmpfs chunks: a full 64 KiB chunk and a 3,000-byte tail (LZVN-encodable).

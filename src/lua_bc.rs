@@ -560,10 +560,7 @@ impl<'a> Cursor<'a> {
         let mut x: usize = 0;
         for _ in 0..10 {
             let b = self.read_u8()?;
-            x = x
-                .checked_shl(7)
-                .context("Lua 5.4 varint overflow")?
-                | usize::from(b & 0x7f);
+            x = x.checked_shl(7).context("Lua 5.4 varint overflow")? | usize::from(b & 0x7f);
             if (b & 0x80) != 0 {
                 return Ok(x);
             }
@@ -899,11 +896,7 @@ fn decode_lua_insn(pc: usize, raw: u32, dialect: LuaDialect) -> DecodedInsn {
 }
 
 fn rk_as_51_53(val: i32) -> i32 {
-    if val >= 256 {
-        -(val - 256) - 1
-    } else {
-        val
-    }
+    if val >= 256 { -(val - 256) - 1 } else { val }
 }
 
 fn parse_standard_lua(bytes: &[u8], container: Option<String>) -> Result<ParsedModule> {
@@ -926,7 +919,10 @@ fn parse_standard_lua(bytes: &[u8], container: Option<String>) -> Result<ParsedM
             cur.int_size = usize::from(cur.read_u8()?);
             cur.size_t_size = usize::from(cur.read_u8()?);
             let insn_size = usize::from(cur.read_u8()?);
-            ensure!(insn_size == 4, "unsupported Lua 5.1 instruction size {insn_size}");
+            ensure!(
+                insn_size == 4,
+                "unsupported Lua 5.1 instruction size {insn_size}"
+            );
             cur.number_size = usize::from(cur.read_u8()?);
             let _integral = cur.read_u8()?;
         }
@@ -935,7 +931,10 @@ fn parse_standard_lua(bytes: &[u8], container: Option<String>) -> Result<ParsedM
             cur.int_size = usize::from(cur.read_u8()?);
             cur.size_t_size = usize::from(cur.read_u8()?);
             let insn_size = usize::from(cur.read_u8()?);
-            ensure!(insn_size == 4, "unsupported Lua 5.2 instruction size {insn_size}");
+            ensure!(
+                insn_size == 4,
+                "unsupported Lua 5.2 instruction size {insn_size}"
+            );
             cur.number_size = usize::from(cur.read_u8()?);
             let _integral = cur.read_u8()?;
             let tail = cur.read_bytes(6)?;
@@ -947,7 +946,10 @@ fn parse_standard_lua(bytes: &[u8], container: Option<String>) -> Result<ParsedM
             cur.int_size = usize::from(cur.read_u8()?);
             cur.size_t_size = usize::from(cur.read_u8()?);
             let insn_size = usize::from(cur.read_u8()?);
-            ensure!(insn_size == 4, "unsupported Lua 5.3 instruction size {insn_size}");
+            ensure!(
+                insn_size == 4,
+                "unsupported Lua 5.3 instruction size {insn_size}"
+            );
             cur.integer_size = usize::from(cur.read_u8()?);
             cur.number_size = usize::from(cur.read_u8()?);
             let luac_int = cur.read_bytes(cur.integer_size)?;
@@ -968,7 +970,10 @@ fn parse_standard_lua(bytes: &[u8], container: Option<String>) -> Result<ParsedM
             let tail = cur.read_bytes(6)?;
             ensure!(tail == b"\x19\x93\r\n\x1a\n", "invalid Lua 5.4 LUAC_DATA");
             let insn_size = usize::from(cur.read_u8()?);
-            ensure!(insn_size == 4, "unsupported Lua 5.4 instruction size {insn_size}");
+            ensure!(
+                insn_size == 4,
+                "unsupported Lua 5.4 instruction size {insn_size}"
+            );
             cur.integer_size = usize::from(cur.read_u8()?);
             cur.number_size = usize::from(cur.read_u8()?);
             let luac_int = cur.read_bytes(cur.integer_size)?;
@@ -1070,7 +1075,10 @@ fn parse_std_proto(
     }
 
     let const_len = read_count(cur, dialect)?;
-    ensure!(const_len <= MAX_CONSTANTS, "Lua constant count exceeds limit");
+    ensure!(
+        const_len <= MAX_CONSTANTS,
+        "Lua constant count exceeds limit"
+    );
     let mut constants = Vec::with_capacity(const_len);
     for _ in 0..const_len {
         let tag = cur.read_u8()?;
@@ -1125,7 +1133,10 @@ fn parse_std_proto(
             }
         }
         let child_len = read_count(cur, dialect)?;
-        ensure!(child_len <= MAX_PROTOS, "Lua child proto count exceeds limit");
+        ensure!(
+            child_len <= MAX_PROTOS,
+            "Lua child proto count exceeds limit"
+        );
         for _ in 0..child_len {
             let cid = parse_std_proto(cur, dialect, Some(index), source.as_deref(), protos)?;
             children.push(cid);
@@ -1137,7 +1148,10 @@ fn parse_std_proto(
         }
     } else {
         let child_len = read_count(cur, dialect)?;
-        ensure!(child_len <= MAX_PROTOS, "Lua child proto count exceeds limit");
+        ensure!(
+            child_len <= MAX_PROTOS,
+            "Lua child proto count exceeds limit"
+        );
         for _ in 0..child_len {
             let cid = parse_std_proto(cur, dialect, Some(index), source.as_deref(), protos)?;
             children.push(cid);
@@ -1180,7 +1194,9 @@ fn parse_std_proto(
     ensure!(loc_len <= 4096, "Lua locvars count exceeds limit");
     let mut locvars = Vec::with_capacity(loc_len);
     for _ in 0..loc_len {
-        let name = cur.read_lua_string(dialect)?.unwrap_or_else(|| "var".to_owned());
+        let name = cur
+            .read_lua_string(dialect)?
+            .unwrap_or_else(|| "var".to_owned());
         let start_pc = read_count(cur, dialect)? as u32;
         let end_pc = read_count(cur, dialect)? as u32;
         locvars.push(LocVar {
@@ -1225,7 +1241,10 @@ fn decode_lj_op(op_byte: u8, v21: bool) -> (LuaOp, &'static str) {
     // LuaJIT 2.1 inserted ISTYPE (16) and ISNUM (17), shifting >= 16 by +2.
     let norm = if v21 {
         if op_byte == 16 || op_byte == 17 {
-            return (LuaOp::LjNoOp, if op_byte == 16 { "ISTYPE" } else { "ISNUM" });
+            return (
+                LuaOp::LjNoOp,
+                if op_byte == 16 { "ISTYPE" } else { "ISNUM" },
+            );
         } else if op_byte > 17 {
             op_byte - 2
         } else {
@@ -1335,7 +1354,10 @@ fn decode_lj_exact(norm: u8) -> (LuaOp, &'static str) {
 
 fn parse_luajit(bytes: &[u8], container: Option<String>) -> Result<ParsedModule> {
     let mut cur = Cursor::new(bytes);
-    ensure!(cur.read_bytes(3)? == LUAJIT_MAGIC_PREFIX, "missing LuaJIT magic");
+    ensure!(
+        cur.read_bytes(3)? == LUAJIT_MAGIC_PREFIX,
+        "missing LuaJIT magic"
+    );
     let ver = cur.read_u8()?;
     let dialect = match ver {
         1 => LuaDialect::LuaJit20,
@@ -1384,10 +1406,7 @@ fn parse_luajit(bytes: &[u8], container: Option<String>) -> Result<ParsedModule>
         let (first_line, num_line) = if !stripped {
             let sizedbg = usize::try_from(pc_cur.read_uleb128()?)?;
             if sizedbg > 0 {
-                (
-                    pc_cur.read_uleb128()? as u32,
-                    pc_cur.read_uleb128()? as u32,
-                )
+                (pc_cur.read_uleb128()? as u32, pc_cur.read_uleb128()? as u32)
             } else {
                 (0, 0)
             }
@@ -1395,7 +1414,10 @@ fn parse_luajit(bytes: &[u8], container: Option<String>) -> Result<ParsedModule>
             (0, 0)
         };
 
-        ensure!(sizebc <= MAX_INSTRUCTIONS, "LuaJIT bytecode length overflow");
+        ensure!(
+            sizebc <= MAX_INSTRUCTIONS,
+            "LuaJIT bytecode length overflow"
+        );
         let mut code = Vec::with_capacity(sizebc);
         for pc in 0..sizebc {
             let raw = pc_cur.read_u32()?;
@@ -1760,9 +1782,28 @@ fn is_valid_ident(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
         && !matches!(
             s,
-            "and" | "break" | "do" | "else" | "elseif" | "end" | "false" | "for" | "function"
-                | "goto" | "if" | "in" | "local" | "nil" | "not" | "or" | "repeat" | "return"
-                | "then" | "true" | "until" | "while"
+            "and"
+                | "break"
+                | "do"
+                | "else"
+                | "elseif"
+                | "end"
+                | "false"
+                | "for"
+                | "function"
+                | "goto"
+                | "if"
+                | "in"
+                | "local"
+                | "nil"
+                | "not"
+                | "or"
+                | "repeat"
+                | "return"
+                | "then"
+                | "true"
+                | "until"
+                | "while"
         )
 }
 
@@ -1793,10 +1834,10 @@ impl<'a> LiftEnv<'a> {
         let mut regs = BTreeMap::new();
         let mut declared_locals = BTreeSet::new();
         for i in 0..proto.num_params {
-            let name = proto.locvars.get(usize::from(i)).map_or_else(
-                || format!("arg{i}"),
-                |lv| lv.name.clone(),
-            );
+            let name = proto
+                .locvars
+                .get(usize::from(i))
+                .map_or_else(|| format!("arg{i}"), |lv| lv.name.clone());
             regs.insert(i, name.clone());
             declared_locals.insert(name);
         }
@@ -1842,14 +1883,19 @@ impl<'a> LiftEnv<'a> {
         // When the target register holds a named user local starting near `pc` (or `pc + 1` in luac),
         // bind an explicit `local <name> = <expr>` statement instead of silently dropping it.
         if r >= self.proto.num_params {
-            if let Some(local_name) = self.named_slot(r, pc).or_else(|| self.named_slot(r, pc + 1)) {
+            if let Some(local_name) = self
+                .named_slot(r, pc)
+                .or_else(|| self.named_slot(r, pc + 1))
+            {
                 if !self.declared_locals.contains(&local_name) {
                     self.declared_locals.insert(local_name.clone());
                     self.emit(format!("local {local_name} = {expr}"));
                     self.regs.insert(r, local_name);
                     self.reg_str_lit.insert(r, str_lit);
                     return;
-                } else if self.regs.get(&r).is_some_and(|cur| cur == &local_name) && expr != local_name {
+                } else if self.regs.get(&r).is_some_and(|cur| cur == &local_name)
+                    && expr != local_name
+                {
                     self.emit(format!("{local_name} = {expr}"));
                     return;
                 }
@@ -1861,7 +1907,11 @@ impl<'a> LiftEnv<'a> {
 
     fn rk_std(&self, idx: i32, force_const: bool) -> (String, Option<String>) {
         if force_const || idx < 0 {
-            let k_idx = if idx < 0 { (-idx - 1) as usize } else { idx as usize };
+            let k_idx = if idx < 0 {
+                (-idx - 1) as usize
+            } else {
+                idx as usize
+            };
             if let Some(c) = self.proto.constants.get(k_idx) {
                 let s_lit = match c {
                     LuaConst::Str(s) => Some(s.clone()),
@@ -1917,10 +1967,10 @@ fn render_proto_tree(
 
     let mut params = Vec::new();
     for i in 0..proto.num_params {
-        let name = proto.locvars.get(usize::from(i)).map_or_else(
-            || format!("arg{i}"),
-            |lv| lv.name.clone(),
-        );
+        let name = proto
+            .locvars
+            .get(usize::from(i))
+            .map_or_else(|| format!("arg{i}"), |lv| lv.name.clone());
         params.push(name);
     }
     if proto.is_vararg {
@@ -1930,7 +1980,10 @@ fn render_proto_tree(
     if !is_chunk {
         out.push_str(&format!("{}function({})", pad, params.join(", ")));
         if proto.line_defined > 0 {
-            out.push_str(&format!(" -- lines {}..{}", proto.line_defined, proto.last_line_defined));
+            out.push_str(&format!(
+                " -- lines {}..{}",
+                proto.line_defined, proto.last_line_defined
+            ));
         }
         out.push('\n');
     }
@@ -1986,7 +2039,9 @@ fn jump_target(proto: &Proto, pc: usize) -> Option<usize> {
         }
     };
     let dest = (pc as isize + 1) + offset as isize;
-    usize::try_from(dest).ok().filter(|&d| d <= proto.code.len())
+    usize::try_from(dest)
+        .ok()
+        .filter(|&d| d <= proto.code.len())
 }
 
 fn test_condition_expr(env: &mut LiftEnv<'_>, pc: usize) -> (String, bool) {
@@ -2021,7 +2076,12 @@ fn test_condition_expr(env: &mut LiftEnv<'_>, pc: usize) -> (String, bool) {
             };
             let (r, _) = if env.proto.is_luajit {
                 (env.reg(ins.c as u8), None)
-            } else if ins.mnemonic == "EQ" && env.proto.constants.len() < 256 && ins.b < 256 && ins.c < 256 && env.proto.code.get(pc).is_some_and(|x| x.sj != x.sbx) {
+            } else if ins.mnemonic == "EQ"
+                && env.proto.constants.len() < 256
+                && ins.b < 256
+                && ins.c < 256
+                && env.proto.code.get(pc).is_some_and(|x| x.sj != x.sbx)
+            {
                 // Lua 5.4 EQ compares R[A] == R[B]
                 (env.reg(ins.b as u8), None)
             } else {
@@ -2063,7 +2123,12 @@ fn test_condition_expr(env: &mut LiftEnv<'_>, pc: usize) -> (String, bool) {
         LuaOp::Lt => {
             if ins.sj != ins.sbx {
                 // Lua 5.4: LT A, B, k: skip if (R[A] < R[B]) != k
-                let cond = format!("({} {} {})", env.reg(ins.a), if ins.k { "<" } else { ">=" }, env.reg(ins.b as u8));
+                let cond = format!(
+                    "({} {} {})",
+                    env.reg(ins.a),
+                    if ins.k { "<" } else { ">=" },
+                    env.reg(ins.b as u8)
+                );
                 return (cond, false);
             }
             let (l, _) = env.rk_std(rk_as_51_53(ins.b), false);
@@ -2077,7 +2142,12 @@ fn test_condition_expr(env: &mut LiftEnv<'_>, pc: usize) -> (String, bool) {
         }
         LuaOp::Le => {
             if ins.sj != ins.sbx {
-                let cond = format!("({} {} {})", env.reg(ins.a), if ins.k { "<=" } else { ">" }, env.reg(ins.b as u8));
+                let cond = format!(
+                    "({} {} {})",
+                    env.reg(ins.a),
+                    if ins.k { "<=" } else { ">" },
+                    env.reg(ins.b as u8)
+                );
                 return (cond, false);
             }
             let (l, _) = env.rk_std(rk_as_51_53(ins.b), false);
@@ -2209,7 +2279,9 @@ fn lift_range(env: &mut LiftEnv<'_>, start_pc: usize, end_pc: usize) {
                     } else {
                         format!(", {step_e}")
                     };
-                    env.emit(format!("for {var_name} = {init_e}, {limit_e}{step_part} do"));
+                    env.emit(format!(
+                        "for {var_name} = {init_e}, {limit_e}{step_part} do"
+                    ));
                     env.indent += 1;
                     lift_range(env, pc + 1, loop_pc);
                     env.indent -= 1;
@@ -2311,8 +2383,7 @@ fn lift_range(env: &mut LiftEnv<'_>, start_pc: usize, end_pc: usize) {
 fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut usize) {
     let pc = ins.pc;
     *pc_cursor += 1;
-    let is_54 = env.proto.constants.get(0).is_some()
-        && ins.sj != ins.sbx; // True when decoded under Lua 5.4 iABC/iABx layout where sj != sbx on Jmp, check ins width via mnemonic/op instead
+    let is_54 = env.proto.constants.get(0).is_some() && ins.sj != ins.sbx; // True when decoded under Lua 5.4 iABC/iABx layout where sj != sbx on Jmp, check ins width via mnemonic/op instead
 
     match ins.op {
         LuaOp::Move => {
@@ -2373,7 +2444,11 @@ fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut us
             }
         }
         LuaOp::GetUpval => {
-            let uv = env.upval(if env.proto.is_luajit { ins.bx as u8 } else { ins.b as u8 });
+            let uv = env.upval(if env.proto.is_luajit {
+                ins.bx as u8
+            } else {
+                ins.b as u8
+            });
             env.set_reg(ins.a, pc, uv, None);
         }
         LuaOp::SetUpval => {
@@ -2521,8 +2596,16 @@ fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut us
             let sym = if ins.op == LuaOp::ShrI { ">>" } else { "<<" };
             env.set_reg(ins.a, pc, format!("({l} {sym} {})", ins.c), None);
         }
-        LuaOp::AddK | LuaOp::SubK | LuaOp::MulK | LuaOp::ModK | LuaOp::PowK | LuaOp::DivK
-        | LuaOp::IDivK | LuaOp::BAndK | LuaOp::BOrK | LuaOp::BXorK => {
+        LuaOp::AddK
+        | LuaOp::SubK
+        | LuaOp::MulK
+        | LuaOp::ModK
+        | LuaOp::PowK
+        | LuaOp::DivK
+        | LuaOp::IDivK
+        | LuaOp::BAndK
+        | LuaOp::BOrK
+        | LuaOp::BXorK => {
             let sym = match ins.op {
                 LuaOp::AddK => "+",
                 LuaOp::SubK => "-",
@@ -2540,8 +2623,18 @@ fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut us
             let r = env.const_formatted(ins.c as usize);
             env.set_reg(ins.a, pc, format!("({l} {sym} {r})"), None);
         }
-        LuaOp::Add | LuaOp::Sub | LuaOp::Mul | LuaOp::Mod | LuaOp::Pow | LuaOp::Div
-        | LuaOp::IDiv | LuaOp::BAnd | LuaOp::BOr | LuaOp::BXor | LuaOp::Shl | LuaOp::Shr => {
+        LuaOp::Add
+        | LuaOp::Sub
+        | LuaOp::Mul
+        | LuaOp::Mod
+        | LuaOp::Pow
+        | LuaOp::Div
+        | LuaOp::IDiv
+        | LuaOp::BAnd
+        | LuaOp::BOr
+        | LuaOp::BXor
+        | LuaOp::Shl
+        | LuaOp::Shr => {
             let sym = match ins.op {
                 LuaOp::Add => "+",
                 LuaOp::Sub => "-",
@@ -2565,7 +2658,12 @@ fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut us
                 } else {
                     (env.reg(ins.b as u8), env.reg(ins.c as u8))
                 }
-            } else if ins.raw & 0x7f >= 34 && ins.raw & 0x7f <= 45 && !env.proto.constants.is_empty() && ins.mnemonic.len() <= 4 && is_54 {
+            } else if ins.raw & 0x7f >= 34
+                && ins.raw & 0x7f <= 45
+                && !env.proto.constants.is_empty()
+                && ins.mnemonic.len() <= 4
+                && is_54
+            {
                 (env.reg(ins.b as u8), env.reg(ins.c as u8))
             } else {
                 (
@@ -2658,7 +2756,10 @@ fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut us
                     usize::MAX
                 }
             } else {
-                *env.proto.children.get(ins.bx as usize).unwrap_or(&usize::MAX)
+                *env.proto
+                    .children
+                    .get(ins.bx as usize)
+                    .unwrap_or(&usize::MAX)
             };
             if cid < env.protos.len() {
                 let mut fn_buf = String::new();
@@ -2666,12 +2767,23 @@ fn lift_single_insn(env: &mut LiftEnv<'_>, ins: &DecodedInsn, pc_cursor: &mut us
                 let trimmed = fn_buf.trim().to_owned();
                 env.set_reg(ins.a, pc, trimmed, None);
             } else {
-                env.set_reg(ins.a, pc, format!("function() /* proto {} */ end", ins.bx), None);
+                env.set_reg(
+                    ins.a,
+                    pc,
+                    format!("function() /* proto {} */ end", ins.bx),
+                    None,
+                );
             }
         }
         LuaOp::VarArg => env.set_reg(ins.a, pc, "...".to_owned(), None),
-        LuaOp::VarArgPrep | LuaOp::Close | LuaOp::Tbc | LuaOp::MmBin | LuaOp::MmBinI
-        | LuaOp::MmBinK | LuaOp::ExtraArg | LuaOp::LjNoOp => {}
+        LuaOp::VarArgPrep
+        | LuaOp::Close
+        | LuaOp::Tbc
+        | LuaOp::MmBin
+        | LuaOp::MmBinI
+        | LuaOp::MmBinK
+        | LuaOp::ExtraArg
+        | LuaOp::LjNoOp => {}
         LuaOp::SetList => {
             let n = ins.b.max(0) as u8;
             let items: Vec<String> = (1..=n).map(|i| env.reg(ins.a + i)).collect();
@@ -2821,14 +2933,14 @@ mod tests {
         out.push(0); // vararg
         out.push(12); // maxstack
         let child_code = [
-            abc54(1, 2, 0, 0, false),          // 0: LOADI r2, 0  (acc = 0)
-            abc54(1, 3, 1, 0, false),          // 1: LOADI r3, 1  (init = 1)
-            abc54(0, 4, 0, 0, false),          // 2: MOVE r4, r0  (limit = n)
-            abc54(1, 5, 1, 0, false),          // 3: LOADI r5, 1  (step = 1)
-            abx54(74, 3, 4),                   // 4: FORPREP r3 -> pc 4+1+4 = 9 (Wait: FORPREP target)
-            abc54(43, 7, 6, 1, false),         // 5: BXOR r7 = r6 ~ r1 (i ~ key)
-            abc54(22, 2, 2, 7, false),         // 6: wait ADD is 34!
-            sj54(56, 1),                       // dummy adjusted below
+            abc54(1, 2, 0, 0, false),  // 0: LOADI r2, 0  (acc = 0)
+            abc54(1, 3, 1, 0, false),  // 1: LOADI r3, 1  (init = 1)
+            abc54(0, 4, 0, 0, false),  // 2: MOVE r4, r0  (limit = n)
+            abc54(1, 5, 1, 0, false),  // 3: LOADI r5, 1  (step = 1)
+            abx54(74, 3, 4),           // 4: FORPREP r3 -> pc 4+1+4 = 9 (Wait: FORPREP target)
+            abc54(43, 7, 6, 1, false), // 5: BXOR r7 = r6 ~ r1 (i ~ key)
+            abc54(22, 2, 2, 7, false), // 6: wait ADD is 34!
+            sj54(56, 1),               // dummy adjusted below
             abc54(34, 2, 2, 6, false),
             abx54(73, 3, 5),
             abc54(72, 2, 0, 0, false),
@@ -2851,19 +2963,19 @@ mod tests {
         // pc 11: FORLOOP r3, Bx=6 -> backward to pc 11 + 1 - 6 = 6!
         // pc 12: RETURN1 r2
         let clean_child = [
-            abx54(1, 2, 65535),                 // 0: LOADI r2, 0 (sbx=0 => bx=65535)
-            abx54(1, 3, 65535 + 1),             // 1: LOADI r3, 1
-            abc54(0, 4, 0, 0, false),           // 2: MOVE r4, r0
-            abx54(1, 5, 65535 + 1),             // 3: LOADI r5, 1
-            abx54(74, 3, 5),                    // 4: FORPREP r3 -> loop_pc = 11
-            abc54(25, 7, 6, 0, false),          // 5: MODK r7 = r6 % K[0] (2)
-            abc54(61, 7, 128, 0, true),         // 6: EQI r7 == 0 (sB = 128 => 0, k=true)
-            sj54(56, 2),                        // 7: JMP -> 10
-            abc54(43, 8, 6, 1, false),          // 8: BXOR r8 = r6 ~ r1
-            abc54(34, 2, 2, 8, false),          // 9: ADD r2 = r2 + r8
-            abc54(34, 2, 2, 6, false),          // 10: ADD r2 = r2 + r6
-            abx54(73, 3, 6),                    // 11: FORLOOP r3 -> loop body pc 5..11
-            abc54(72, 2, 0, 0, false),          // 12: RETURN1 r2
+            abx54(1, 2, 65535),         // 0: LOADI r2, 0 (sbx=0 => bx=65535)
+            abx54(1, 3, 65535 + 1),     // 1: LOADI r3, 1
+            abc54(0, 4, 0, 0, false),   // 2: MOVE r4, r0
+            abx54(1, 5, 65535 + 1),     // 3: LOADI r5, 1
+            abx54(74, 3, 5),            // 4: FORPREP r3 -> loop_pc = 11
+            abc54(25, 7, 6, 0, false),  // 5: MODK r7 = r6 % K[0] (2)
+            abc54(61, 7, 128, 0, true), // 6: EQI r7 == 0 (sB = 128 => 0, k=true)
+            sj54(56, 2),                // 7: JMP -> 10
+            abc54(43, 8, 6, 1, false),  // 8: BXOR r8 = r6 ~ r1
+            abc54(34, 2, 2, 8, false),  // 9: ADD r2 = r2 + r8
+            abc54(34, 2, 2, 6, false),  // 10: ADD r2 = r2 + r6
+            abx54(73, 3, 6),            // 11: FORLOOP r3 -> loop body pc 5..11
+            abc54(72, 2, 0, 0, false),  // 12: RETURN1 r2
         ];
         varint54(clean_child.len(), &mut out);
         for w in clean_child {

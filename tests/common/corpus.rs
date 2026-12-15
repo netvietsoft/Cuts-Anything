@@ -2563,7 +2563,9 @@ fn py313_raw_code() -> Vec<u8> {
 }
 
 pub fn pyc_module_313() -> Vec<u8> {
-    let mut out = cuts::pyc::magic_for_version(3, 13).expect("3.13 magic").to_vec();
+    let mut out = cuts::pyc::magic_for_version(3, 13)
+        .expect("3.13 magic")
+        .to_vec();
     out.extend_from_slice(&0_u32.to_le_bytes());
     out.extend_from_slice(&0_u32.to_le_bytes());
     out.extend_from_slice(&0_u32.to_le_bytes());
@@ -2572,7 +2574,9 @@ pub fn pyc_module_313() -> Vec<u8> {
 }
 
 pub fn pyc_module_38() -> Vec<u8> {
-    let mut out = cuts::pyc::magic_for_version(3, 8).expect("3.8 magic").to_vec();
+    let mut out = cuts::pyc::magic_for_version(3, 8)
+        .expect("3.8 magic")
+        .to_vec();
     out.resize(16, 0);
     out.push(b'c');
     out.extend_from_slice(&0_u32.to_le_bytes()); // argcount
@@ -2615,7 +2619,15 @@ pub fn pyc_seeds() -> Vec<Seed> {
     ]
 }
 
-fn push_pyi_toc(toc: &mut Vec<u8>, dpos: u32, dlen: u32, ulen: u32, comp: u8, typecd: u8, name: &str) {
+fn push_pyi_toc(
+    toc: &mut Vec<u8>,
+    dpos: u32,
+    dlen: u32,
+    ulen: u32,
+    comp: u8,
+    typecd: u8,
+    name: &str,
+) {
     let raw_len = 18 + name.len() + 1;
     let padded_len = (raw_len + 15) & !15;
     toc.extend_from_slice(&(padded_len as u32).to_be_bytes());
@@ -2683,7 +2695,15 @@ pub fn pyinstaller_archive_and_pyz() -> (Vec<u8>, Vec<u8>) {
         b's',
         "main_app",
     );
-    push_pyi_toc(&mut toc, pyz_off, pyz.len() as u32, pyz.len() as u32, 0, b'z', "PYZ-00.pyz");
+    push_pyi_toc(
+        &mut toc,
+        pyz_off,
+        pyz.len() as u32,
+        pyz.len() as u32,
+        0,
+        b'z',
+        "PYZ-00.pyz",
+    );
     let toc_len = toc.len() as u32;
     pkg.extend_from_slice(&toc);
 
@@ -2711,8 +2731,11 @@ pub fn pyinstaller_seeds() -> Vec<Seed> {
     vec![
         Seed::new("pyz", pyz).cuts(&[4, 8, 12, 16, pyz_len]),
         Seed::new("pyinstaller-pkg", pkg).cuts(&[pkg_len.saturating_sub(88), pkg_len]),
-        Seed::new("pyinstaller-pe", exe_with_carchive)
-            .cuts(&[exe_split, exe_len.saturating_sub(88), exe_len]),
+        Seed::new("pyinstaller-pe", exe_with_carchive).cuts(&[
+            exe_split,
+            exe_len.saturating_sub(88),
+            exe_len,
+        ]),
     ]
 }
 
@@ -2915,12 +2938,12 @@ pub fn spirv_seeds() -> Vec<Seed> {
         words.extend_from_slice(ops);
     };
     push(15, &[4, 4, u32::from_le_bytes(*b"main"), 0]); // OpEntryPoint Fragment %4 "main"
-    push(19, &[2]);                                   // OpTypeVoid %2
-    push(33, &[3, 2]);                                // OpTypeFunction %3 %2
-    push(54, &[2, 4, 0, 3]);                          // OpFunction %4
-    push(248, &[5]);                                  // OpLabel %5
-    push(253, &[]);                                   // OpReturn
-    push(56, &[]);                                    // OpFunctionEnd
+    push(19, &[2]); // OpTypeVoid %2
+    push(33, &[3, 2]); // OpTypeFunction %3 %2
+    push(54, &[2, 4, 0, 3]); // OpFunction %4
+    push(248, &[5]); // OpLabel %5
+    push(253, &[]); // OpReturn
+    push(56, &[]); // OpFunctionEnd
     let bytes: Vec<u8> = words.into_iter().flat_map(|w| w.to_le_bytes()).collect();
     let len = bytes.len();
     vec![Seed::new("spirv-1.0", bytes).cuts(&[20, len])]

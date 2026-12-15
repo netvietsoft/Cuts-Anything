@@ -631,9 +631,7 @@ fn firmware_seeds() -> Vec<common::Seed> {
 }
 
 fn check_firmware(bytes: &[u8]) -> common::Verdict {
-    use cuts::{
-        build_manifest_plist, devicetree, im4m, img4_crypt, raw_firmware, sep, trustcache,
-    };
+    use cuts::{build_manifest_plist, devicetree, im4m, img4_crypt, raw_firmware, sep, trustcache};
     let inspect = raw_firmware::inspect(bytes.to_vec(), &raw_firmware::InspectOptions::default());
     let symbols = raw_firmware::iboot_symbol_page(
         bytes.to_vec(),
@@ -912,8 +910,8 @@ mod objc_builder;
 /// carries a state, and no allocation above the shared bound.
 #[test]
 fn objc_and_swift_metadata_survive_random_sections() {
-    use objc_builder::*;
     use cuts::macho_meta::{MachoMeta, PlainPointers};
+    use objc_builder::*;
     let mut state = 0x9e37_79b9_7f4a_7c15_u64;
     let mut next = move || {
         state ^= state << 13;
@@ -1187,8 +1185,9 @@ fn macho_chained_fixups_survive_hostile_mutation() {
             return Err("more code pointers than fixups".to_owned());
         }
         Ok(match table.status {
-            cuts::macho_fixups::FixupStatus::Complete
-            | cuts::macho_fixups::FixupStatus::Absent => common::Outcome::Accepted,
+            cuts::macho_fixups::FixupStatus::Complete | cuts::macho_fixups::FixupStatus::Absent => {
+                common::Outcome::Accepted
+            }
             _ => common::Outcome::Rejected,
         })
     });
@@ -1202,8 +1201,8 @@ mod dyld_builder;
 /// agent query: no panic, bounded answers, bounded allocation.
 #[test]
 fn dyld_cache_reader_survives_hostile_mutation() {
-    use dyld_builder as fixture;
     use cuts::dyld_cli::{DyldAction, DyldQuery};
+    use dyld_builder as fixture;
     let mut seeds = Vec::new();
     for (name, spec) in [
         (

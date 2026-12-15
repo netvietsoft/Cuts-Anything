@@ -68,7 +68,15 @@ pub(super) fn lift_record(
     });
     let extended = thumb_it.or_else(|| {
         if enable_transfers {
-            lift_transfers(mode, record, bytes, &decoded, None, enable_wide, enable_native)
+            lift_transfers(
+                mode,
+                record,
+                bytes,
+                &decoded,
+                None,
+                enable_wide,
+                enable_native,
+            )
         } else {
             None
         }
@@ -87,11 +95,9 @@ pub(super) fn lift_record(
         }
     });
     let upgraded = upgraded.or_else(|| {
-        (enable_native
-            && mode == ArmMode::Thumb
-            && decoded.flow() == Some(FlowControl::Return))
-        .then(|| lift_thumb_ldr_pc_return(bytes))
-        .flatten()
+        (enable_native && mode == ArmMode::Thumb && decoded.flow() == Some(FlowControl::Return))
+            .then(|| lift_thumb_ldr_pc_return(bytes))
+            .flatten()
     });
     let upgraded = upgraded.or_else(|| {
         (schema_version >= ARM32_CONTROL_IR_SCHEMA_VERSION)
@@ -342,7 +348,11 @@ fn lift_thumb_it(
                 ));
                 inserted_lr = true;
             }
-            guarded.push(guard_write(dest.clone(), value.clone(), u16::from(slice.bits)));
+            guarded.push(guard_write(
+                dest.clone(),
+                value.clone(),
+                u16::from(slice.bits),
+            ));
         }
         if ok {
             if !inserted_lr {
@@ -1702,7 +1712,12 @@ mod tests {
         ));
 
         for (mode, bytes) in [(ArmMode::Thumb, "9847"), (ArmMode::Arm, "33ff2fe1")] {
-            let rec = it_record(bytes, "indirect_call", vec![0x1000 + (bytes.len() as u64 / 2)], None);
+            let rec = it_record(
+                bytes,
+                "indirect_call",
+                vec![0x1000 + (bytes.len() as u64 / 2)],
+                None,
+            );
             let lifted = lift_record(&rec, mode, NATIVE_COVERAGE_IR_SCHEMA_VERSION);
             assert_eq!(lifted.status, LiftStatus::Partial);
             assert!(matches!(

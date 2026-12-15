@@ -8,9 +8,9 @@
 #[path = "objc_builder.rs"]
 mod objc_builder;
 
-use objc_builder::*;
 use cuts::macho_meta::{MachoMeta, MetaStatus, PlainPointers};
 use cuts::swift;
+use objc_builder::*;
 
 fn a(offset: u64) -> u64 {
     BASE + offset

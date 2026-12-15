@@ -279,7 +279,10 @@ fn resolve_safe_workspace_path(
             Component::Normal(_) => {}
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err((StatusCode::FORBIDDEN, "forbidden: traversal or absolute path"));
+                return Err((
+                    StatusCode::FORBIDDEN,
+                    "forbidden: traversal or absolute path",
+                ));
             }
         }
     }
@@ -287,7 +290,10 @@ fn resolve_safe_workspace_path(
     let canon = fs::canonicalize(&joined)
         .map_err(|_| (StatusCode::NOT_FOUND, "file not found in workspace"))?;
     if !canon.starts_with(canonical_root) || !canon.is_file() {
-        return Err((StatusCode::FORBIDDEN, "forbidden: path escapes workspace root"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "forbidden: path escapes workspace root",
+        ));
     }
     Ok(canon)
 }
@@ -412,8 +418,12 @@ async fn crypto_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
 }
 
 pub fn build_studio_router(workspace_dir: &Path) -> Result<Router> {
-    let canonical_root = fs::canonicalize(workspace_dir)
-        .with_context(|| format!("canonicalizing studio workspace {}", workspace_dir.display()))?;
+    let canonical_root = fs::canonicalize(workspace_dir).with_context(|| {
+        format!(
+            "canonicalizing studio workspace {}",
+            workspace_dir.display()
+        )
+    })?;
     let state = Arc::new(StudioState {
         workspace_dir: workspace_dir.to_path_buf(),
         canonical_root,
@@ -431,7 +441,10 @@ pub fn build_studio_router(workspace_dir: &Path) -> Result<Router> {
     if let Ok(raw) = fs::read_to_string(&routes_p)
         && let Ok(spec) = serde_json::from_str::<crate::behavioral_twin::MockServerSpec>(&raw)
     {
-        router = router.nest("/twin", crate::behavioral_twin::build_mock_axum_router(&spec));
+        router = router.nest(
+            "/twin",
+            crate::behavioral_twin::build_mock_axum_router(&spec),
+        );
     }
     Ok(router)
 }
@@ -528,10 +541,16 @@ mod tests {
             assert!(!traversal.contains("top_secret_outside"));
 
             let twin = http_get(addr, "/twin/__cuts_routes").await;
-            assert!(twin.contains("200 OK") && twin.contains("/api/ping"), "{twin}");
+            assert!(
+                twin.contains("200 OK") && twin.contains("/api/ping"),
+                "{twin}"
+            );
 
             let cstat = http_get(addr, "/twin/__cuts_crypto_status").await;
-            assert!(cstat.contains("200 OK") && cstat.contains("ML-DSA-65"), "{cstat}");
+            assert!(
+                cstat.contains("200 OK") && cstat.contains("ML-DSA-65"),
+                "{cstat}"
+            );
         });
     }
 }

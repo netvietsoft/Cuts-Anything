@@ -107,8 +107,16 @@ fn unity_serialized_scene_monobehaviour_guid_and_unityfs_repack_e2e() {
     push_unity_str(&mut ms, "Assembly-CSharp.dll");
     let ggm_assets = build_unity_v22_asset(&[(115, -1)], &[(3008, 0, ms)], &[]);
     let half = ggm_assets.len() / 2;
-    fs::write(data_dir.join("globalgamemanagers.assets.split0"), &ggm_assets[..half]).unwrap();
-    fs::write(data_dir.join("globalgamemanagers.assets.split1"), &ggm_assets[half..]).unwrap();
+    fs::write(
+        data_dir.join("globalgamemanagers.assets.split0"),
+        &ggm_assets[..half],
+    )
+    .unwrap();
+    fs::write(
+        data_dir.join("globalgamemanagers.assets.split1"),
+        &ggm_assets[half..],
+    )
+    .unwrap();
 
     // Scene `level0` references MonoScript pathID=3008 inside external[0] ("globalgamemanagers.assets")
     let mut go1 = Vec::new();
@@ -155,11 +163,14 @@ fn unity_serialized_scene_monobehaviour_guid_and_unityfs_repack_e2e() {
     assert_eq!(rep.monobehaviours_linked, 1);
     assert_eq!(rep.meta_guids_emitted, 1);
 
-    let expected_guid = unity_scene::deterministic_script_guid("Assembly-CSharp.dll", "Game.Boss.BossAiController");
+    let expected_guid =
+        unity_scene::deterministic_script_guid("Assembly-CSharp.dll", "Game.Boss.BossAiController");
     let scene_yaml = fs::read_to_string(out_dir.join("unity/Assets/Scenes/level0.unity")).unwrap();
     assert!(scene_yaml.contains("m_Name: BossCarrier"));
     assert!(scene_yaml.contains(&expected_guid));
-    let meta_txt = fs::read_to_string(out_dir.join("unity/Assets/Scripts/Game/Boss/BossAiController.cs.meta")).unwrap();
+    let meta_txt =
+        fs::read_to_string(out_dir.join("unity/Assets/Scripts/Game/Boss/BossAiController.cs.meta"))
+            .unwrap();
     assert!(meta_txt.contains(&expected_guid));
 
     let repacked_bundle = unity_scene::repack_unityfs_lz4(
@@ -240,9 +251,11 @@ fn android_layout_di_axml_encode_and_apk_repack_e2e() {
         let defl = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         zw.start_file("AndroidManifest.xml", defl).unwrap();
         zw.write_all(&manifest_axml).unwrap();
-        zw.start_file("res/layout/activity_login.xml", defl).unwrap();
+        zw.start_file("res/layout/activity_login.xml", defl)
+            .unwrap();
         zw.write_all(&layout_axml).unwrap();
-        zw.start_file("lib/arm64-v8a/libcrypto_sar.so", stored).unwrap();
+        zw.start_file("lib/arm64-v8a/libcrypto_sar.so", stored)
+            .unwrap();
         zw.write_all(&elf_bytes).unwrap();
         zw.finish().unwrap();
     }
@@ -259,16 +272,28 @@ fn android_layout_di_axml_encode_and_apk_repack_e2e() {
     assert!(rep.stage5_reconstruct.c4_subsystems_count >= 1);
     assert!(rep.stage5_reconstruct.equivalence_vectors_count >= 1);
 
-    assert!(out_dir.join("android/res/layout/activity_login.xml").is_file());
+    assert!(
+        out_dir
+            .join("android/res/layout/activity_login.xml")
+            .is_file()
+    );
     assert!(out_dir.join("android/ui-containers.json").is_file());
     assert!(out_dir.join("schemas/schema.sql").is_file());
     assert!(out_dir.join("api/openapi.yaml").is_file());
-    assert!(out_dir.join("architecture/SYSTEM_ARCHITECTURE.md").is_file());
+    assert!(
+        out_dir
+            .join("architecture/SYSTEM_ARCHITECTURE.md")
+            .is_file()
+    );
     assert!(out_dir.join("architecture/component-graph.json").is_file());
     assert!(out_dir.join("Dockerfile").is_file());
     assert!(out_dir.join("docker-compose.yml").is_file());
     assert!(out_dir.join("mock_server/server.py").is_file());
-    assert!(out_dir.join("verification/equivalence-vectors.json").is_file());
+    assert!(
+        out_dir
+            .join("verification/equivalence-vectors.json")
+            .is_file()
+    );
 
     // Modify decoded layout XML on disk and run 2-way `rebuild` -> aligned APK repack
     fs::write(
@@ -288,7 +313,10 @@ fn android_layout_di_axml_encode_and_apk_repack_e2e() {
         .read_to_end(&mut updated_layout)
         .unwrap();
     assert!(android_axml::has_magic(&updated_layout));
-    let dec_xml = android_axml::decode(&updated_layout, true).unwrap().xml.unwrap();
+    let dec_xml = android_axml::decode(&updated_layout, true)
+        .unwrap()
+        .xml
+        .unwrap();
     assert!(dec_xml.contains("<LinearLayout"));
     let so_entry = rz.by_name("lib/arm64-v8a/libcrypto_sar.so").unwrap();
     assert_eq!(so_entry.data_start().expect("stored data_start") % 4, 0);
@@ -316,7 +344,9 @@ var __webpack_modules__ = {
     fdp.extend_from_slice(b"events.proto");
     fdp.extend_from_slice(&[0x12, 7]);
     fdp.extend_from_slice(b"web.api");
-    fdp.extend_from_slice(&[0x22, 13, 0x0a, 4, b'P', b'i', b'n', b'g', 0x12, 5, 0x0a, 2, b'i', b'd', 0x18, 1]);
+    fdp.extend_from_slice(&[
+        0x22, 13, 0x0a, 4, b'P', b'i', b'n', b'g', 0x12, 5, 0x0a, 2, b'i', b'd', 0x18, 1,
+    ]);
     // Put protobuf field type (5 = INT32) into FieldDescriptorProto safely
     let fdp_clean: Vec<u8> = {
         let mut fld = vec![0x0a, 2, b'i', b'd', 0x18, 1, 0x28, 5];
@@ -350,29 +380,29 @@ var __webpack_modules__ = {
         f.write_all(&4u32.to_le_bytes()).unwrap();
         f.write_all(&(total_hdr as u32).to_le_bytes()).unwrap();
         f.write_all(&(inner as u32).to_le_bytes()).unwrap();
-        f.write_all(&(header_json.len() as u32).to_le_bytes()).unwrap();
+        f.write_all(&(header_json.len() as u32).to_le_bytes())
+            .unwrap();
         f.write_all(&header_json).unwrap();
         f.write_all(&vec![0u8; pad]).unwrap();
         f.write_all(&asar_data).unwrap();
     }
 
-    let wrep = web_components::unbundle_web_artifacts(&asar_path, Some(&dir.path().join("web_out")))
-        .expect("unbundle web asar");
+    let wrep =
+        web_components::unbundle_web_artifacts(&asar_path, Some(&dir.path().join("web_out")))
+            .expect("unbundle web asar");
     assert_eq!(wrep.react_components, 1);
     assert_eq!(wrep.state_containers, 1);
-    assert!(wrep
-        .components
-        .iter()
-        .any(|c| c.kind == WebComponentKind::ReactComponent && c.source.contains("<HealthBar")));
+    assert!(
+        wrep.components
+            .iter()
+            .any(|c| c.kind == WebComponentKind::ReactComponent && c.source.contains("<HealthBar"))
+    );
 
     let bin_proto = dir.path().join("proto_blob.bin");
     fs::write(&bin_proto, &fdp_clean).unwrap();
     let prep = cuts::protocol_schema::extract_protocol_and_schemas(
         &bin_proto,
-        &[(
-            "WebClient".into(),
-            "fetch(\"/api/v2/ping\");".into(),
-        )],
+        &[("WebClient".into(), "fetch(\"/api/v2/ping\");".into())],
         &[],
         &[],
         Some(&dir.path().join("proto_out")),
@@ -399,7 +429,13 @@ var __webpack_modules__ = {
     assert!(state_flow::fold_csharp_state_machine_classes(&mut cs_files) >= 1);
     assert!(cs_files[0].2.contains("await client.PingAsync()"));
 
-    let twin = behavioral_twin::generate_behavioral_twin("WebApp", Some(&prep), &[], Some(&dir.path().join("mock_out"))).unwrap();
+    let twin = behavioral_twin::generate_behavioral_twin(
+        "WebApp",
+        Some(&prep),
+        &[],
+        Some(&dir.path().join("mock_out")),
+    )
+    .unwrap();
     assert!(twin.mock_routes_count >= 1);
     let spec: MockServerSpec = serde_json::from_str(
         &fs::read_to_string(dir.path().join("mock_out/mock_server/routes.json")).unwrap(),
@@ -415,9 +451,11 @@ var __webpack_modules__ = {
         });
         let mut sock = tokio::net::TcpStream::connect(addr).await.unwrap();
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        sock.write_all(b"GET /__cuts_routes HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-            .await
-            .unwrap();
+        sock.write_all(
+            b"GET /__cuts_routes HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        )
+        .await
+        .unwrap();
         let mut resp = Vec::new();
         sock.read_to_end(&mut resp).await.unwrap();
         let txt = String::from_utf8_lossy(&resp);

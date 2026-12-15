@@ -5,10 +5,18 @@
 //! modifiers with lifted method bodies from `dalvik_java` or `jvm_java_ast`, strips Kotlin compiler
 //! intrinsics boilerplate, and renders `KDoc`-annotated `.kt` source files.
 
-#![allow(dead_code, clippy::too_many_arguments, clippy::type_complexity, clippy::collapsible_if, clippy::collapsible_match)]
+#![allow(
+    dead_code,
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::collapsible_if,
+    clippy::collapsible_match
+)]
 
 use crate::dalvik_java::{self, DecompiledJavaClass, JavaDecompileOptions, JavaLinkContext};
-use crate::dev_polish::{self, ClassNode, DocStyle, LineageGraph, MethodDocContext, SymbolSuggestion};
+use crate::dev_polish::{
+    self, ClassNode, DocStyle, LineageGraph, MethodDocContext, SymbolSuggestion,
+};
 use crate::dex::{DalvikReferences, DexKotlinMetadata};
 use crate::jvm_java_ast::{self, JvmJavaDecompileOptions};
 use crate::oss_resolver::{self, ItemDisposition, OssPolicy, OssResolutionReport};
@@ -612,14 +620,19 @@ fn parse_string_table_types(bytes: &[u8], d2: &[String]) -> Vec<String> {
             if rec.substring_indices.len() >= 2 {
                 let start = usize::try_from(rec.substring_indices[0]).unwrap_or(0);
                 let end = usize::try_from(rec.substring_indices[1]).unwrap_or(s.len());
-                if start <= end && end <= s.len() && s.is_char_boundary(start) && s.is_char_boundary(end) {
+                if start <= end
+                    && end <= s.len()
+                    && s.is_char_boundary(start)
+                    && s.is_char_boundary(end)
+                {
                     s = s[start..end].to_owned();
                 }
             }
             for pair in rec.replace_chars.chunks_exact(2) {
-                if let (Some(from_c), Some(to_c)) =
-                    (char::from_u32(pair[0] as u32), char::from_u32(pair[1] as u32))
-                {
+                if let (Some(from_c), Some(to_c)) = (
+                    char::from_u32(pair[0] as u32),
+                    char::from_u32(pair[1] as u32),
+                ) {
                     let mut buf_t = [0u8; 4];
                     s = s.replace(from_c, to_c.encode_utf8(&mut buf_t));
                 }
@@ -1036,7 +1049,10 @@ pub fn extract_jvm_kotlin_metadata(class_bytes: &[u8]) -> Option<(String, DexKot
         Some(())
     }
 
-    let mut r = R { b: class_bytes, p: 0 };
+    let mut r = R {
+        b: class_bytes,
+        p: 0,
+    };
     if r.u32()? != 0xCAFE_BABE {
         return None;
     }
@@ -1279,18 +1295,29 @@ fn translate_java_stmt_to_kotlin(line: &str) -> Option<String> {
         if let Some((lhs, rhs)) = rest.split_once(" = ") {
             let parts: Vec<&str> = lhs.split_whitespace().collect();
             if parts.len() == 2 {
-                s = format!("val {}: {} = {rhs}", parts[1], java_type_to_kotlin(parts[0]));
+                s = format!(
+                    "val {}: {} = {rhs}",
+                    parts[1],
+                    java_type_to_kotlin(parts[0])
+                );
             }
         }
     } else if let Some((lhs, rhs)) = s.split_once(" = ") {
         let parts: Vec<&str> = lhs.split_whitespace().collect();
         if parts.len() == 2
-            && !matches!(parts[0], "return" | "throw" | "if" | "while" | "for" | "else")
+            && !matches!(
+                parts[0],
+                "return" | "throw" | "if" | "while" | "for" | "else"
+            )
             && !parts[0].contains('(')
             && !parts[1].contains('.')
             && !parts[1].contains('[')
         {
-            s = format!("var {}: {} = {rhs}", parts[1], java_type_to_kotlin(parts[0]));
+            s = format!(
+                "var {}: {} = {rhs}",
+                parts[1],
+                java_type_to_kotlin(parts[0])
+            );
         }
     }
 
@@ -1320,7 +1347,12 @@ struct MethodExtract {
     body_lines: Vec<String>,
 }
 
-fn extract_methods_from_java_source(java_src: &str) -> (Vec<(bool, String, String, Option<String>)>, Vec<MethodExtract>) {
+fn extract_methods_from_java_source(
+    java_src: &str,
+) -> (
+    Vec<(bool, String, String, Option<String>)>,
+    Vec<MethodExtract>,
+) {
     let lines: Vec<&str> = java_src.lines().collect();
     let mut fields = Vec::new();
     let mut methods = Vec::new();
@@ -1362,7 +1394,12 @@ fn extract_methods_from_java_source(java_src: &str) -> (Vec<(bool, String, Strin
                 None => (clean.trim(), None),
             };
             if let Some((ty, name)) = decl.rsplit_once(' ') {
-                fields.push((is_val, java_type_to_kotlin(ty), name.trim().to_owned(), init));
+                fields.push((
+                    is_val,
+                    java_type_to_kotlin(ty),
+                    name.trim().to_owned(),
+                    init,
+                ));
             }
             i += 1;
             continue;
@@ -1393,7 +1430,11 @@ fn extract_methods_from_java_source(java_src: &str) -> (Vec<(bool, String, Strin
                 .replace("native ", "");
             let parts: Vec<&str> = before_paren.split_whitespace().collect();
             let (ret_ty, mname, is_ctor) = if parts.len() >= 2 {
-                (java_type_to_kotlin(parts[parts.len() - 2]), parts[parts.len() - 1].to_owned(), false)
+                (
+                    java_type_to_kotlin(parts[parts.len() - 2]),
+                    parts[parts.len() - 1].to_owned(),
+                    false,
+                )
             } else if parts.len() == 1 {
                 ("Unit".into(), parts[0].to_owned(), true)
             } else {
@@ -1585,7 +1626,9 @@ fn render_kotlin_source(
         let kt_prop = kt_prop_map.get(fname.as_str());
         let is_var = kt_prop.map(|p| p.is_var()).unwrap_or(!*is_final);
         let ty = kt_prop
-            .and_then(|p| proto.and_then(|pr| pr.resolve_type(p.return_type.as_ref(), p.return_type_id)))
+            .and_then(|p| {
+                proto.and_then(|pr| pr.resolve_type(p.return_type.as_ref(), p.return_type_id))
+            })
             .and_then(|t| proto.map(|pr| pr.format_type(&t, 0)))
             .unwrap_or_else(|| jty.clone());
         let kw_p = if is_var { "var" } else { "val" };
@@ -1607,14 +1650,13 @@ fn render_kotlin_source(
             if decl_kind == KotlinDeclKind::DataClass {
                 continue;
             }
-            if m.params.iter().any(|(t, _)| t.contains("DefaultConstructorMarker")) {
+            if m.params
+                .iter()
+                .any(|(t, _)| t.contains("DefaultConstructorMarker"))
+            {
                 continue;
             }
-            let ps: Vec<String> = m
-                .params
-                .iter()
-                .map(|(t, n)| format!("{n}: {t}"))
-                .collect();
+            let ps: Vec<String> = m.params.iter().map(|(t, n)| format!("{n}: {t}")).collect();
             let _ = writeln!(out, "{indent}constructor({}) {{", ps.join(", "));
             for bl in &m.body_lines {
                 if let Some(kl) = translate_java_stmt_to_kotlin(bl) {
@@ -1644,7 +1686,10 @@ fn render_kotlin_source(
             && fields.iter().any(|(_, _, fnm, _)| {
                 let cap = format!(
                     "{}{}",
-                    fnm.chars().next().map(|c| c.to_ascii_uppercase()).unwrap_or('_'),
+                    fnm.chars()
+                        .next()
+                        .map(|c| c.to_ascii_uppercase())
+                        .unwrap_or('_'),
                     &fnm.get(1..).unwrap_or("")
                 );
                 m.name == format!("get{cap}") || m.name == format!("set{cap}")
@@ -1800,11 +1845,20 @@ pub fn decompile_dex_kotlin_bytes(
     external_lineage: Option<&LineageGraph>,
 ) -> Result<KotlinAstReport, &'static str> {
     let dex = DalvikReferences::parse(bytes)?;
-    let mut kotlin_metas: BTreeMap<String, (DexKotlinMetadata, Option<KtClassOrPackage>, Option<String>, Vec<String>)> =
-        BTreeMap::new();
+    let mut kotlin_metas: BTreeMap<
+        String,
+        (
+            DexKotlinMetadata,
+            Option<KtClassOrPackage>,
+            Option<String>,
+            Vec<String>,
+        ),
+    > = BTreeMap::new();
 
     for idx in 0..dex.class_count() {
-        let Ok(cls) = dex.class_def(idx) else { continue };
+        let Ok(cls) = dex.class_def(idx) else {
+            continue;
+        };
         if let Some(km) = dex.kotlin_class_metadata(&cls) {
             let fqn = cls
                 .descriptor
@@ -1824,7 +1878,11 @@ pub fn decompile_dex_kotlin_bytes(
             let ifaces: Vec<String> = dex
                 .class_interfaces(&cls)
                 .into_iter()
-                .map(|d| d.trim_start_matches('L').trim_end_matches(';').replace('/', "."))
+                .map(|d| {
+                    d.trim_start_matches('L')
+                        .trim_end_matches(';')
+                        .replace('/', ".")
+                })
                 .collect();
             let decoded_proto = decode_kotlin_metadata_proto(&km);
             kotlin_metas.insert(fqn, (km, decoded_proto, super_fqn, ifaces));
@@ -1969,7 +2027,10 @@ pub fn decompile_kotlin_path(
             }
         }
     } else {
-        return Err(format!("unsupported Kotlin container format: {}", path.display()));
+        return Err(format!(
+            "unsupported Kotlin container format: {}",
+            path.display()
+        ));
     }
 
     if !dex_blobs.is_empty() {
@@ -2189,18 +2250,17 @@ mod tests {
             kind: 1,
             mv: vec![2, 0, 0],
             d1: vec![d1_chars],
-            d2: vec![
-                "com/cuts/User".into(),
-                "id".into(),
-                "kotlin/Int".into(),
-            ],
+            d2: vec!["com/cuts/User".into(), "id".into(), "kotlin/Int".into()],
             xs: None,
             pn: None,
             xi: 0,
         };
         let parsed = decode_kotlin_metadata_proto(&meta).expect("decode proto");
         assert_eq!(parsed.class_kind(), KotlinDeclKind::DataClass);
-        assert_eq!(parsed.get_string(parsed.fq_name_idx.unwrap()), "com/cuts/User");
+        assert_eq!(
+            parsed.get_string(parsed.fq_name_idx.unwrap()),
+            "com/cuts/User"
+        );
         assert_eq!(parsed.properties.len(), 1);
         let p = &parsed.properties[0];
         assert_eq!(parsed.get_string(p.name_idx), "id");

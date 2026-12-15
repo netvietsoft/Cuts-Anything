@@ -281,10 +281,7 @@ impl MarshalValue {
                     format!("frozenset([{}])", rendered.join(", "))
                 }
             }
-            Self::Code(code) => format!(
-                "<code object {} line {}>",
-                code.name, code.firstlineno
-            ),
+            Self::Code(code) => format!("<code object {} line {}>", code.name, code.firstlineno),
         }
     }
 
@@ -1439,6 +1436,8 @@ mod tests {
     #[test]
     fn rejects_arbitrary_short_or_coff_like_buffers() {
         assert!(!has_magic(&[]));
-        assert!(!has_magic(&[0x4c, 0x01, 0x0d, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, b'c']));
+        assert!(!has_magic(&[
+            0x4c, 0x01, 0x0d, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, b'c'
+        ]));
     }
 }

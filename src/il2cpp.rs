@@ -184,7 +184,9 @@ fn read_pool_cstr(bytes: &[u8], pool_off: usize, pool_size: usize, idx: u32) -> 
 }
 
 fn check_table_bounds(bytes: &[u8], off: usize, size: usize) -> Result<()> {
-    let end = off.checked_add(size).context("IL2CPP table offset overflow")?;
+    let end = off
+        .checked_add(size)
+        .context("IL2CPP table offset overflow")?;
     ensure!(
         end <= bytes.len(),
         "IL2CPP table at 0x{off:x} (+{size}) exceeds file size {}",
@@ -307,13 +309,8 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
         };
         let (method_start, type_method_count) =
             extract_type_method_span(bytes, rec, type_stride, version, method_count as u32);
-        let (field_start, field_count) = extract_type_field_span(
-            bytes,
-            rec,
-            type_stride,
-            version,
-            parsed_fields.len() as u32,
-        );
+        let (field_start, field_count) =
+            extract_type_field_span(bytes, rec, type_stride, version, parsed_fields.len() as u32);
         let f_start = field_start as usize;
         let f_end = f_start
             .saturating_add(usize::from(field_count))
@@ -359,7 +356,11 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
                     .unwrap_or_else(|| "Assembly-CSharp.dll".to_owned()),
             )
         } else {
-            ("Global".to_owned(), String::new(), "Assembly-CSharp.dll".to_owned())
+            (
+                "Global".to_owned(),
+                String::new(),
+                "Assembly-CSharp.dll".to_owned(),
+            )
         };
 
         let (param_start, token, pcount) =
@@ -458,7 +459,8 @@ fn pick_method_stride(
             } else {
                 r_u32(bytes, rec + (stride - 12).max(16)).is_ok_and(|t| (t >> 24) == 0x06)
             };
-            let (_, _, pc) = extract_method_tail(bytes, rec, stride, version, param_count_total as u32);
+            let (_, _, pc) =
+                extract_method_tail(bytes, rec, stride, version, param_count_total as u32);
             let ps_ok = pc == 0 || param_count_total == 0 || {
                 let (ps, _, _) =
                     extract_method_tail(bytes, rec, stride, version, param_count_total as u32);
@@ -475,9 +477,8 @@ fn pick_method_stride(
             continue;
         }
         let count = (size / stride).min(8);
-        let valid = (0..count).all(|i| {
-            r_u32(bytes, off + i * stride).is_ok_and(|ni| (ni as usize) < str_size)
-        });
+        let valid = (0..count)
+            .all(|i| r_u32(bytes, off + i * stride).is_ok_and(|ni| (ni as usize) < str_size));
         if valid {
             return Ok(stride);
         }
@@ -520,7 +521,11 @@ fn extract_type_method_span(
     }
     // Standard TypeDefinition puts `methodStart` at +0x24 (v29+ / 88B) or +0x28 (v24..v28),
     // and `method_count: u16` at `stride - 24` (8 trailing u16 counts + bitfield + token).
-    let primary_off = if version >= 29 || stride == 88 { 0x24 } else { 0x28 };
+    let primary_off = if version >= 29 || stride == 88 {
+        0x24
+    } else {
+        0x28
+    };
     let secondary_off = if primary_off == 0x24 { 0x28 } else { 0x24 };
     let ms = r_u32(bytes, rec + primary_off)
         .ok()
@@ -545,7 +550,11 @@ fn extract_type_field_span(
     if stride <= 32 || total_fields == 0 {
         return (0, 0);
     }
-    let primary_off = if version >= 29 || stride == 88 { 0x20 } else { 0x24 };
+    let primary_off = if version >= 29 || stride == 88 {
+        0x20
+    } else {
+        0x24
+    };
     let secondary_off = if primary_off == 0x20 { 0x24 } else { 0x20 };
     let fs = r_u32(bytes, rec + primary_off)
         .ok()
@@ -583,7 +592,11 @@ fn extract_method_tail(
         return (ps, tok16, pc);
     }
     // v31 (stride 36) inserts `returnParameterToken` at +0x0C, shifting `parameterStart` to +0x10 (16).
-    let ps_off = if stride == 36 || version >= 31 || version < 27 { 16 } else { 12 };
+    let ps_off = if stride == 36 || version >= 31 || version < 27 {
+        16
+    } else {
+        12
+    };
     let ps = r_u32(bytes, rec + ps_off)
         .ok()
         .filter(|&v| v <= total_params)
@@ -621,7 +634,10 @@ fn find_and_parse_images(
             }
             let first_name_idx = r_u32(bytes, img_off).unwrap_or(u32::MAX);
             let first_name = read_pool_cstr(bytes, str_off, str_size, first_name_idx);
-            if !(first_name.ends_with(".dll") || first_name.ends_with(".exe") || first_name.contains('.')) {
+            if !(first_name.ends_with(".dll")
+                || first_name.ends_with(".exe")
+                || first_name.contains('.'))
+            {
                 continue;
             }
             let mut out = Vec::with_capacity(cnt);
@@ -630,7 +646,9 @@ fn find_and_parse_images(
                 let ni = r_u32(bytes, rec).unwrap_or(0);
                 let name = read_pool_cstr(bytes, str_off, str_size, ni);
                 let t_start = r_u32(bytes, rec + 8).unwrap_or(0).min(type_count);
-                let t_cnt = r_u32(bytes, rec + 12).unwrap_or(0).min(type_count.saturating_sub(t_start));
+                let t_cnt = r_u32(bytes, rec + 12)
+                    .unwrap_or(0)
+                    .min(type_count.saturating_sub(t_start));
                 let token = r_u32(bytes, rec + stride - 4).unwrap_or(0);
                 out.push(Il2CppImageInfo {
                     index: i,
@@ -675,11 +693,7 @@ pub fn inspect_metadata(bytes: &[u8], offset: usize, limit: usize) -> Il2CppMeta
                 status: "complete",
                 version: parsed.version,
                 string_literal_count: parsed.string_literals.len(),
-                type_count: parsed
-                    .images
-                    .iter()
-                    .map(|i| i.type_count as usize)
-                    .sum(),
+                type_count: parsed.images.iter().map(|i| i.type_count as usize).sum(),
                 method_count: total,
                 image_count: parsed.images.len(),
                 sample_strings: parsed
@@ -734,11 +748,9 @@ fn read_cstr_at_va(image: &Image, va: u64, max_len: usize) -> Option<String> {
 fn is_exec_addr(image: &Image, addr: u64) -> bool {
     let clean = addr & !1;
     clean != 0
-        && image
-            .info
-            .segments
-            .iter()
-            .any(|s| s.executable && clean >= s.address && clean < s.address.saturating_add(s.memory_size))
+        && image.info.segments.iter().any(|s| {
+            s.executable && clean >= s.address && clean < s.address.saturating_add(s.memory_size)
+        })
 }
 
 fn read_codegen_module_at(
@@ -788,14 +800,20 @@ fn assign_module_methods(meta: &mut ParsedMetadata, module_methods: &BTreeMap<St
 /// `GameAssembly.dll` / Fat Mach-O `UnityFramework` via `Il2CppCodeRegistration`
 /// (`codeGenModulesCount` -> `codeGenModules`), `Il2CppCodeGenModule` structs matching image
 /// names from `global-metadata.dat` (v24.2..v31 including Unity 6), or legacy flat arrays.
-pub fn recover_method_addresses(binary_path: &Path, metadata_bytes: &[u8]) -> Result<ParsedMetadata> {
+pub fn recover_method_addresses(
+    binary_path: &Path,
+    metadata_bytes: &[u8],
+) -> Result<ParsedMetadata> {
     let mut meta = parse_metadata(metadata_bytes)?;
     let raw_head = std::fs::read(binary_path).unwrap_or_default();
     let _thin_guard;
     let open_path = if crate::apple_bundle::is_fat_macho(&raw_head) {
         let td = crate::oss_resolver::create_scoped_temp_dir("il2cpp_thin_macho")?;
         let p = td.path().join("thin_unity_macho");
-        std::fs::write(&p, crate::apple_bundle::extract_preferred_macho_slice(&raw_head))?;
+        std::fs::write(
+            &p,
+            crate::apple_bundle::extract_preferred_macho_slice(&raw_head),
+        )?;
         _thin_guard = Some(td);
         p
     } else {
@@ -843,12 +861,15 @@ pub fn recover_method_addresses(binary_path: &Path, metadata_bytes: &[u8]) -> Re
                     let arr_va = if ptr_size == 8 {
                         u64::from_le_bytes(data[off + 8..off + 16].try_into().unwrap())
                     } else {
-                        u64::from(u32::from_le_bytes(data[off + 4..off + 8].try_into().unwrap()))
+                        u64::from(u32::from_le_bytes(
+                            data[off + 4..off + 8].try_into().unwrap(),
+                        ))
                     };
                     if arr_va != 0
                         && let Some(first_mod_va) = read_ptr_at_va(&image, arr_va, ptr_size)
                         && first_mod_va != 0
-                        && read_codegen_module_at(&image, first_mod_va, ptr_size, is_arm32).is_some()
+                        && read_codegen_module_at(&image, first_mod_va, ptr_size, is_arm32)
+                            .is_some()
                     {
                         for mi in 0..cnt {
                             if let Some(mva) =
@@ -923,14 +944,20 @@ pub fn recover_method_addresses(binary_path: &Path, metadata_bytes: &[u8]) -> Re
                     };
                     if let Some(mod_name) = name_vas.get(&ptr) {
                         let cnt = if ptr_size == 8 {
-                            u64::from(u32::from_le_bytes(data[off + 8..off + 12].try_into().unwrap()))
+                            u64::from(u32::from_le_bytes(
+                                data[off + 8..off + 12].try_into().unwrap(),
+                            ))
                         } else {
-                            u64::from(u32::from_le_bytes(data[off + 4..off + 8].try_into().unwrap()))
+                            u64::from(u32::from_le_bytes(
+                                data[off + 4..off + 8].try_into().unwrap(),
+                            ))
                         };
                         let ptrs_va = if ptr_size == 8 {
                             u64::from_le_bytes(data[off + 16..off + 24].try_into().unwrap())
                         } else {
-                            u64::from(u32::from_le_bytes(data[off + 8..off + 12].try_into().unwrap()))
+                            u64::from(u32::from_le_bytes(
+                                data[off + 8..off + 12].try_into().unwrap(),
+                            ))
                         };
                         if (1..=500_000).contains(&cnt)
                             && ptrs_va != 0
@@ -977,7 +1004,9 @@ pub fn recover_method_addresses(binary_path: &Path, metadata_bytes: &[u8]) -> Re
                     let ptrs_va = if ptr_size == 8 {
                         u64::from_le_bytes(data[off + 8..off + 16].try_into().unwrap())
                     } else {
-                        u64::from(u32::from_le_bytes(data[off + 4..off + 8].try_into().unwrap()))
+                        u64::from(u32::from_le_bytes(
+                            data[off + 4..off + 8].try_into().unwrap(),
+                        ))
                     };
                     if let Some(first_fn) = read_ptr_at_va(&image, ptrs_va, ptr_size)
                         && (first_fn == 0 || is_exec_addr(&image, first_fn))
@@ -1091,9 +1120,11 @@ pub fn decompile_method(
     let binary_id = store::snapshot_input(binary_path, store_root, 512 * 1024 * 1024)?.binary_id;
     let applied = apply_to_store(store_root, &binary_id, &meta)?;
 
-    let target_va = if let Some(hex) = query.strip_prefix("0x").or_else(|| query.strip_prefix("0X")) {
-        u64::from_str_radix(hex, 16)
-            .with_context(|| format!("invalid hex VA '{query}'"))?
+    let target_va = if let Some(hex) = query
+        .strip_prefix("0x")
+        .or_else(|| query.strip_prefix("0X"))
+    {
+        u64::from_str_radix(hex, 16).with_context(|| format!("invalid hex VA '{query}'"))?
     } else {
         let matched = meta
             .methods
@@ -1114,7 +1145,11 @@ pub fn decompile_method(
         matched.va.unwrap()
     };
 
-    let matched_info = meta.methods.iter().find(|m| m.va == Some(target_va)).cloned();
+    let matched_info = meta
+        .methods
+        .iter()
+        .find(|m| m.va == Some(target_va))
+        .cloned();
     let open = || {
         let p = store::open_snapshot(store_root, &binary_id)?;
         let opened = crate::lookup::open_image_in_store(store_root, &binary_id)?;

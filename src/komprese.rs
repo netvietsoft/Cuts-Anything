@@ -229,9 +229,7 @@ pub fn decompress(bytes: &[u8], max_out: usize) -> Result<Vec<u8>> {
     let out_len = usize::try_from(report.uncompressed_size)
         .map_err(|_| anyhow::anyhow!("komprese uncompressed size overflows usize"))?;
     if out_len > max_out {
-        bail!(
-            "komprese uncompressed size {out_len} exceeds limit {max_out}"
-        );
+        bail!("komprese uncompressed size {out_len} exceeds limit {max_out}");
     }
     let scratch_len = usize::try_from(report.scratch_size)
         .map_err(|_| anyhow::anyhow!("komprese scratch size overflows usize"))?;
@@ -267,7 +265,11 @@ fn rans_decode_cdf(state: &mut u32, cdf: &mut [u16; 16], src: &[u8], ip: &mut us
     }
     let sym = 15 - gt_count;
     let lo = u32::from(cdf[sym]);
-    let hi = if sym == 15 { 0x4000 } else { u32::from(cdf[sym + 1]) };
+    let hi = if sym == 15 {
+        0x4000
+    } else {
+        u32::from(cdf[sym + 1])
+    };
     let freq = (hi.wrapping_sub(lo)) & 0x3fff;
     let mut new_s = (s & 0x3fff).wrapping_sub(lo).wrapping_add((s >> 14) * freq);
     if new_s < 0x8000 {
@@ -322,7 +324,11 @@ impl<'a> RansPair<'a> {
             rem -= 15;
         }
         let rem_u32 = rem as u32;
-        let mask = if rem == 0 { 0u32 } else { (1u32 << rem_u32) - 1 };
+        let mask = if rem == 0 {
+            0u32
+        } else {
+            (1u32 << rem_u32) - 1
+        };
         let cur = self.s0;
         let low = u64::from(cur & mask);
         let shifted = if rem == 0 { cur } else { cur >> rem_u32 };
@@ -346,18 +352,18 @@ impl<'a> RansPair<'a> {
 }
 
 struct BitknitState {
-    lit_run: [[u16; 16]; 16],          // 0x000..0x200
-    lit_ext: [u16; 16],                // 0x200..0x220
-    cmd: [[u16; 16]; 16],              // 0x220..0x420
-    offset_hi_base: [[u16; 16]; 8],    // 0x420..0x520
-    offset_lo_zero: [u16; 16],         // 0x520..0x540
-    offset_lo_nz: [u16; 16],           // 0x540..0x560
-    match_len_base: [[[u16; 16]; 16]; 9], // 0x560..0x1760 (9 * 0x200)
-    match_len_ext1_zero: [[u16; 16]; 16], // 0x1760..0x1960
-    match_len_ext1_nz: [[u16; 16]; 16],   // 0x1960..0x1b60
-    match_len_ext2: [[u16; 16]; 16],      // 0x1b60..0x1d60
-    match_len_ext3_zero: [u16; 16],       // 0x1d60..0x1d80
-    match_len_ext3_nz: [u16; 16],         // 0x1d80..0x1da0
+    lit_run: [[u16; 16]; 16],              // 0x000..0x200
+    lit_ext: [u16; 16],                    // 0x200..0x220
+    cmd: [[u16; 16]; 16],                  // 0x220..0x420
+    offset_hi_base: [[u16; 16]; 8],        // 0x420..0x520
+    offset_lo_zero: [u16; 16],             // 0x520..0x540
+    offset_lo_nz: [u16; 16],               // 0x540..0x560
+    match_len_base: [[[u16; 16]; 16]; 9],  // 0x560..0x1760 (9 * 0x200)
+    match_len_ext1_zero: [[u16; 16]; 16],  // 0x1760..0x1960
+    match_len_ext1_nz: [[u16; 16]; 16],    // 0x1960..0x1b60
+    match_len_ext2: [[u16; 16]; 16],       // 0x1b60..0x1d60
+    match_len_ext3_zero: [u16; 16],        // 0x1d60..0x1d80
+    match_len_ext3_nz: [u16; 16],          // 0x1d80..0x1da0
     lit_models: Vec<[[[u16; 16]; 64]; 1]>, // dynamically indexed [ctx][sub], 0x1da0..0x801da0 -> 4096 * 64 models
 }
 
@@ -413,10 +419,7 @@ impl BitknitState {
 fn bitknit2_decompress(src: &[u8], out_len: usize) -> Result<Vec<u8>> {
     if out_len <= 64 {
         if src.len() < out_len {
-            bail!(
-                "bitknit2 short payload {} < {out_len}",
-                src.len()
-            );
+            bail!("bitknit2 short payload {} < {out_len}", src.len());
         }
         return Ok(src[..out_len].to_vec());
     }
@@ -509,9 +512,7 @@ fn bitknit2_decompress(src: &[u8], out_len: usize) -> Result<Vec<u8>> {
             let lit_len = if lit_sym == 15 {
                 let ext_sym = rans.decode(&mut state.lit_ext);
                 let extra = rans.read_bits(ext_sym)?;
-                let len_u64 = extra
-                    .wrapping_add(1u64 << ext_sym)
-                    .wrapping_add(14);
+                let len_u64 = extra.wrapping_add(1u64 << ext_sym).wrapping_add(14);
                 usize::try_from(len_u64)
                     .map_err(|_| anyhow::anyhow!("bitknit2 lit_len overflow"))?
             } else {
@@ -528,7 +529,8 @@ fn bitknit2_decompress(src: &[u8], out_len: usize) -> Result<Vec<u8>> {
                 let mut prev_byte = out[op - 1];
                 for lit_idx in 0..lit_len {
                     let cur_pos_mask = (op + lit_idx) & boundary_mask;
-                    let ctx_idx = (((cur_pos_mask << 8) | usize::from(prev_byte)) >> ctx_shift) & 0xfff;
+                    let ctx_idx =
+                        (((cur_pos_mask << 8) | usize::from(prev_byte)) >> ctx_shift) & 0xfff;
                     let match_byte = out[op + lit_idx - last_dist];
                     let match_hi = usize::from(match_byte >> 4);
                     let hi = rans.decode(&mut state.lit_models[ctx_idx][0][match_hi]);
@@ -774,8 +776,7 @@ fn apply_filter_18_thumb_bl_blx(group_base: u32, slice: &mut [u8]) {
                 let ni1 = ((delta >> 23) & 1) ^ ns;
                 let ni2 = ((delta >> 22) & 1) ^ ns;
                 let new_hw1 = (0xf000 | (ns << 10) | ((delta >> 12) & 0x3ff)) as u16;
-                let new_hw2 =
-                    (((delta >> 1) & 0x7ff) | (ni1 << 13) | (ni2 << 11)) as u16 ^ 0xf800;
+                let new_hw2 = (((delta >> 1) & 0x7ff) | (ni1 << 13) | (ni2 << 11)) as u16 ^ 0xf800;
                 slice[off..off + 2].copy_from_slice(&new_hw1.to_le_bytes());
                 slice[off + 2..off + 4].copy_from_slice(&new_hw2.to_le_bytes());
                 off += 4;
@@ -802,7 +803,8 @@ fn apply_filter_18_thumb_bl_blx(group_base: u32, slice: &mut [u8]) {
                 let ni2 = ((delta >> 22) & 1) ^ ns;
                 let new_hw1 = (0xf000 | (ns << 10) | ((delta >> 12) & 0x3ff)) as u16;
                 let new_hw2 =
-                    (((delta >> 1) & 0x7fe) | (ni1 << 13) | (ni2 << 11) | u32::from(hw2 & 1)) as u16
+                    (((delta >> 1) & 0x7fe) | (ni1 << 13) | (ni2 << 11) | u32::from(hw2 & 1))
+                        as u16
                         ^ 0xe800;
                 slice[off..off + 2].copy_from_slice(&new_hw1.to_le_bytes());
                 slice[off + 2..off + 4].copy_from_slice(&new_hw2.to_le_bytes());
@@ -819,10 +821,24 @@ fn apply_filter_20_aarch64_plt(group_base: u64, slice: &mut [u8]) {
     let mut last_target: Option<u64> = None;
     while off + 16 <= slice.len() {
         let w0 = u32::from_le_bytes([slice[off], slice[off + 1], slice[off + 2], slice[off + 3]]);
-        let w1 = u32::from_le_bytes([slice[off + 4], slice[off + 5], slice[off + 6], slice[off + 7]]);
-        let w2 = u32::from_le_bytes([slice[off + 8], slice[off + 9], slice[off + 10], slice[off + 11]]);
-        let w3 =
-            u32::from_le_bytes([slice[off + 12], slice[off + 13], slice[off + 14], slice[off + 15]]);
+        let w1 = u32::from_le_bytes([
+            slice[off + 4],
+            slice[off + 5],
+            slice[off + 6],
+            slice[off + 7],
+        ]);
+        let w2 = u32::from_le_bytes([
+            slice[off + 8],
+            slice[off + 9],
+            slice[off + 10],
+            slice[off + 11],
+        ]);
+        let w3 = u32::from_le_bytes([
+            slice[off + 12],
+            slice[off + 13],
+            slice[off + 14],
+            slice[off + 15],
+        ]);
         if (w0 & 0x9f00_001f) == 0x9000_0010
             && (w1 & 0xffc0_03ff) == 0xf940_0211
             && (w2 & 0xffc0_03ff) == 0x9100_0210
@@ -949,7 +965,10 @@ mod tests {
         let rep = inspect(&small_blob).expect("inspect small");
         assert_eq!(rep.uncompressed_size, small.len() as u64);
         assert!(rep.header_crc_valid && rep.metadata_crc_valid);
-        assert_eq!(decompress(&small_blob, MAX_UNCOMPRESSED_BYTES).unwrap(), small);
+        assert_eq!(
+            decompress(&small_blob, MAX_UNCOMPRESSED_BYTES).unwrap(),
+            small
+        );
 
         let mut large = vec![0u8; 70_000];
         for (i, b) in large.iter_mut().enumerate() {
@@ -997,10 +1016,13 @@ mod tests {
             assert!(has_magic(&raw), "{member} missing komprese magic");
             let out = decompress(&raw, MAX_UNCOMPRESSED_BYTES)
                 .unwrap_or_else(|e| panic!("failed decompressing {member}: {e:#}"));
-            assert_eq!(out.len(), expected_size, "{member} decompressed size mismatch");
+            assert_eq!(
+                out.len(),
+                expected_size,
+                "{member} decompressed size mismatch"
+            );
             assert_eq!(&out[0..4], b"\x7fELF", "{member} did not produce ELF");
-            object::File::parse(&*out)
-                .unwrap_or_else(|e| panic!("{member} ELF parse failed: {e}"));
+            object::File::parse(&*out).unwrap_or_else(|e| panic!("{member} ELF parse failed: {e}"));
         }
     }
 }

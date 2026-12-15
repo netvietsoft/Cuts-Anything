@@ -95,7 +95,10 @@ fn align4(pos: usize) -> usize {
 }
 
 fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
-    ensure!(bytes.len() <= MAX_HERMES_BYTES, "Hermes input exceeds limit");
+    ensure!(
+        bytes.len() <= MAX_HERMES_BYTES,
+        "Hermes input exceeds limit"
+    );
     ensure!(bytes.len() >= 128, "Hermes header truncated (< 128 bytes)");
     let magic = u64::from_le_bytes(bytes[..8].try_into().unwrap());
     ensure!(magic == HERMES_MAGIC, "invalid Hermes bytecode magic");
@@ -149,7 +152,9 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
     let small_str_bytes = (string_count as usize)
         .checked_mul(4)
         .context("small string table overflow")?;
-    cursor = cursor.checked_add(small_str_bytes).context("cursor overflow")?;
+    cursor = cursor
+        .checked_add(small_str_bytes)
+        .context("cursor overflow")?;
 
     cursor = align4(cursor);
     let overflow_str_offset = cursor;
@@ -181,7 +186,10 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
             let ov = overflow_str_offset
                 .checked_add((off as usize) * 8)
                 .context("overflow string index out of bounds")?;
-            (read_u32(bytes, ov)? as usize, read_u32(bytes, ov + 4)? as usize)
+            (
+                read_u32(bytes, ov)? as usize,
+                read_u32(bytes, ov + 4)? as usize,
+            )
         } else {
             (off as usize, len as usize)
         };
@@ -295,8 +303,11 @@ pub fn inspect(bytes: &[u8], offset: usize, limit: usize) -> HermesReport {
             let total = parsed.functions.len();
             let capped = limit.max(1).min(500);
             let end = offset.saturating_add(capped).min(total);
-            let total_bytecode_bytes: u64 =
-                parsed.functions.iter().map(|f| u64::from(f.bytecode_size)).sum();
+            let total_bytecode_bytes: u64 = parsed
+                .functions
+                .iter()
+                .map(|f| u64::from(f.bytecode_size))
+                .sum();
             let sample_strings = parsed
                 .strings
                 .iter()
@@ -379,8 +390,14 @@ fn hbc_opcode_spec(op: u8) -> (&'static str, &'static [HbcOperand]) {
     use HbcOperand::*;
     match op {
         0 => ("Unreachable", &[]),
-        1 => ("NewObjectWithBuffer", &[Reg8, UInt16, UInt16, UInt16, UInt16]),
-        2 => ("NewObjectWithBufferLong", &[Reg8, UInt16, UInt16, UInt32, UInt32]),
+        1 => (
+            "NewObjectWithBuffer",
+            &[Reg8, UInt16, UInt16, UInt16, UInt16],
+        ),
+        2 => (
+            "NewObjectWithBufferLong",
+            &[Reg8, UInt16, UInt16, UInt32, UInt32],
+        ),
         3 => ("NewObject", &[Reg8]),
         4 => ("NewObjectWithParent", &[Reg8, Reg8]),
         5 => ("NewArrayWithBuffer", &[Reg8, UInt16, UInt16, UInt16]),
@@ -670,7 +687,12 @@ impl<'a> JsLift<'a> {
     }
 }
 
-fn lift_hbc_range(ctx: &mut JsLift<'_>, insns: &[DecodedHbcInsn], start_idx: usize, end_idx: usize) {
+fn lift_hbc_range(
+    ctx: &mut JsLift<'_>,
+    insns: &[DecodedHbcInsn],
+    start_idx: usize,
+    end_idx: usize,
+) {
     let mut by_off = BTreeMap::new();
     for (idx, i) in insns.iter().enumerate() {
         by_off.insert(i.offset, idx);
@@ -682,7 +704,9 @@ fn lift_hbc_range(ctx: &mut JsLift<'_>, insns: &[DecodedHbcInsn], start_idx: usi
         let dest_idx = ins.ops.first().and_then(|v| match v {
             HbcVal::Addr(rel) => {
                 let target_off = isize::try_from(ins.offset).ok()? + (*rel as isize);
-                usize::try_from(target_off).ok().and_then(|o| by_off.get(&o).copied())
+                usize::try_from(target_off)
+                    .ok()
+                    .and_then(|o| by_off.get(&o).copied())
             }
             _ => None,
         });
@@ -697,7 +721,9 @@ fn lift_hbc_range(ctx: &mut JsLift<'_>, insns: &[DecodedHbcInsn], start_idx: usi
                         let tail_target = insns[tail].ops.first().and_then(|v| match v {
                             HbcVal::Addr(rel) => {
                                 let o = insns[tail].offset as isize + (*rel as isize);
-                                usize::try_from(o).ok().and_then(|uo| by_off.get(&uo).copied())
+                                usize::try_from(o)
+                                    .ok()
+                                    .and_then(|uo| by_off.get(&uo).copied())
                             }
                             _ => None,
                         });
@@ -747,9 +773,10 @@ fn branch_condition(ctx: &JsLift<'_>, ins: &DecodedHbcInsn) -> Option<String> {
     match op {
         "JmpTrue" | "JmpTrueLong" => Some(format!("!({})", ctx.get_reg(reg_idx(ins.ops.get(1))))),
         "JmpFalse" | "JmpFalseLong" => Some(ctx.get_reg(reg_idx(ins.ops.get(1)))),
-        "JmpUndefined" | "JmpUndefinedLong" => {
-            Some(format!("({} !== undefined)", ctx.get_reg(reg_idx(ins.ops.get(1)))))
-        }
+        "JmpUndefined" | "JmpUndefinedLong" => Some(format!(
+            "({} !== undefined)",
+            ctx.get_reg(reg_idx(ins.ops.get(1)))
+        )),
         // Notice: `JLess dest, a, b` jumps to `dest` when a < b (so fallthrough THEN condition is `!(a < b)` = `a >= b`!).
         "JLess" | "JLessLong" | "JLessN" => Some(format!(
             "({} >= {})",
@@ -869,10 +896,14 @@ fn lift_hbc_single(ctx: &mut JsLift<'_>, ins: &DecodedHbcInsn) {
         | "PutNewOwnById" | "PutNewOwnByIdLong" => {
             let obj = ctx.get_reg(reg_idx(ins.ops.first()));
             let val = ctx.get_reg(reg_idx(ins.ops.get(1)));
-            let prop_idx = ins.ops.last().and_then(|v| match v {
-                HbcVal::UInt(u) => Some(*u as usize),
-                _ => None,
-            }).unwrap_or(0);
+            let prop_idx = ins
+                .ops
+                .last()
+                .and_then(|v| match v {
+                    HbcVal::UInt(u) => Some(*u as usize),
+                    _ => None,
+                })
+                .unwrap_or(0);
             let prop = ctx.str_at(prop_idx);
             let target = if obj == "globalThis" {
                 prop
@@ -895,9 +926,18 @@ fn lift_hbc_single(ctx: &mut JsLift<'_>, ins: &DecodedHbcInsn) {
         "Negate" => ctx.set_reg(dst, format!("-({})", ctx.get_reg(reg_idx(ins.ops.get(1))))),
         "Not" => ctx.set_reg(dst, format!("!({})", ctx.get_reg(reg_idx(ins.ops.get(1))))),
         "BitNot" => ctx.set_reg(dst, format!("~({})", ctx.get_reg(reg_idx(ins.ops.get(1))))),
-        "TypeOf" => ctx.set_reg(dst, format!("typeof {}", ctx.get_reg(reg_idx(ins.ops.get(1))))),
-        "Inc" => ctx.set_reg(dst, format!("({} + 1)", ctx.get_reg(reg_idx(ins.ops.get(1))))),
-        "Dec" => ctx.set_reg(dst, format!("({} - 1)", ctx.get_reg(reg_idx(ins.ops.get(1))))),
+        "TypeOf" => ctx.set_reg(
+            dst,
+            format!("typeof {}", ctx.get_reg(reg_idx(ins.ops.get(1)))),
+        ),
+        "Inc" => ctx.set_reg(
+            dst,
+            format!("({} + 1)", ctx.get_reg(reg_idx(ins.ops.get(1)))),
+        ),
+        "Dec" => ctx.set_reg(
+            dst,
+            format!("({} - 1)", ctx.get_reg(reg_idx(ins.ops.get(1)))),
+        ),
         "Add" | "AddN" | "Sub" | "SubN" | "Mul" | "MulN" | "Div" | "DivN" | "Mod" | "BitAnd"
         | "BitOr" | "BitXor" | "LShift" | "RShift" | "URshift" | "Eq" | "StrictEq" | "Neq"
         | "StrictNeq" | "Less" | "LessEq" | "Greater" | "GreaterEq" | "InstanceOf" => {
@@ -931,7 +971,9 @@ fn lift_hbc_single(ctx: &mut JsLift<'_>, ins: &DecodedHbcInsn) {
         "CreateEnvironment" => {
             ctx.set_reg(dst, "env".to_owned());
         }
-        "StoreToEnvironment" | "StoreToEnvironmentL" | "StoreNPToEnvironment"
+        "StoreToEnvironment"
+        | "StoreToEnvironmentL"
+        | "StoreNPToEnvironment"
         | "StoreNPToEnvironmentL" => {
             let slot = uint_val(ins.ops.get(1));
             let val = ctx.get_reg(reg_idx(ins.ops.get(2)));
@@ -971,10 +1013,12 @@ fn lift_hbc_single(ctx: &mut JsLift<'_>, ins: &DecodedHbcInsn) {
             let callee = ctx.get_reg(reg_idx(ins.ops.get(1)));
             let args: Vec<String> = ins.ops[3..]
                 .iter()
-                .map(|v| ctx.get_reg(match v {
-                    HbcVal::Reg(r) => *r,
-                    _ => 0,
-                }))
+                .map(|v| {
+                    ctx.get_reg(match v {
+                        HbcVal::Reg(r) => *r,
+                        _ => 0,
+                    })
+                })
                 .collect();
             let expr = format!("{callee}({})", args.join(", "));
             let tmp = format!("t_{dst}");
@@ -1160,20 +1204,22 @@ mod tests {
         let bc = vec![
             104, 0, 1, // LoadParam r0, 1 (off 0)
             104, 1, 2, // LoadParam r1, 2 (off 3)
-            137, 8, 0, 1, // JLess +8 -> off 6 + 8 = 14 (off 6, len 4 -> target else at off 14!)
+            137, 8, 0,
+            1, // JLess +8 -> off 6 + 8 = 14 (off 6, len 4 -> target else at off 14!)
             29, 2, 0, 1, // Sub r2, r0, r1 (off 10, len 4 -> next off 14!)
-            92, 2,       // wait let's put Ret at off 14 and Jmp after? Or direct JLess -> else off 16!
+            92,
+            2, // wait let's put Ret at off 14 and Jmp after? Or direct JLess -> else off 16!
         ];
         let _ = bc;
         let code = vec![
-            104, 0, 1,    // 0: LoadParam r0, 1
-            104, 1, 2,    // 3: LoadParam r1, 2
+            104, 0, 1, // 0: LoadParam r0, 1
+            104, 1, 2, // 3: LoadParam r1, 2
             137, 10, 0, 1, // 6: JLess +10 -> 16
-            29, 2, 0, 1,  // 10: Sub r2, r0, r1
-            92, 2,        // 14: Ret r2
-            106, 3, 10,   // 16: LoadConstUInt8 r3, 10
-            22, 2, 1, 3,  // 19: Add r2, r1, r3
-            92, 2,        // 23: Ret r2
+            29, 2, 0, 1, // 10: Sub r2, r0, r1
+            92, 2, // 14: Ret r2
+            106, 3, 10, // 16: LoadConstUInt8 r3, 10
+            22, 2, 1, 3, // 19: Add r2, r1, r3
+            92, 2, // 23: Ret r2
         ];
         let hbc = build_sample_hbc("diffOrBoost", &code, 3);
         let dec = decompile(&hbc, Some(0)).unwrap();

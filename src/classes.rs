@@ -836,8 +836,7 @@ fn elf_symbol_relocations(
             let resolved = names.entry(symbol).or_insert_with(|| {
                 let row = symbols.checked_add(symbol.checked_mul(sym_row_bytes)?)?;
                 let read = image.read_mapped_bytes(row, sym_row_bytes as usize).ok()?;
-                let offset =
-                    u64::from(u32::from_le_bytes(read.bytes.get(..4)?.try_into().ok()?));
+                let offset = u64::from(u32::from_le_bytes(read.bytes.get(..4)?.try_into().ok()?));
                 let (section, value) = if is_64 {
                     let sec = u16::from_le_bytes(read.bytes.get(6..8)?.try_into().ok()?);
                     let val = u64::from_le_bytes(read.bytes.get(8..16)?.try_into().ok()?);

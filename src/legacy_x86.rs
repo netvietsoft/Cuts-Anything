@@ -5,7 +5,9 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, bail, ensure};
-use iced_x86::{Decoder, DecoderOptions, Formatter, Instruction, MasmFormatter, Mnemonic, OpKind, Register};
+use iced_x86::{
+    Decoder, DecoderOptions, Formatter, Instruction, MasmFormatter, Mnemonic, OpKind, Register,
+};
 use serde::Serialize;
 
 pub const MAX_LEGACY_BYTES: usize = 32 * 1024 * 1024;
@@ -104,7 +106,11 @@ fn load_ne(bytes: &[u8], lfanew: usize) -> Result<LoadedLegacy> {
 
     let align_shift = {
         let raw = r16(ne, 0x32).unwrap_or(9);
-        if raw == 0 { 9u32 } else { u32::from(raw).min(16) }
+        if raw == 0 {
+            9u32
+        } else {
+            u32::from(raw).min(16)
+        }
     };
     let csip_ip = u64::from(r16(ne, 0x14).unwrap_or(0));
     let csip_cs = r16(ne, 0x16).unwrap_or(0);
@@ -161,7 +167,9 @@ fn load_ne(bytes: &[u8], lfanew: usize) -> Result<LoadedLegacy> {
         parse_name_table(start, (start + 4096).min(bytes.len()), true);
     }
     if nrestab_abs > 0 && nrestab_abs < bytes.len() {
-        let end = nrestab_abs.saturating_add(nrestab_len.max(4096)).min(bytes.len());
+        let end = nrestab_abs
+            .saturating_add(nrestab_len.max(4096))
+            .min(bytes.len());
         parse_name_table(nrestab_abs, end, false);
     }
 
@@ -238,7 +246,11 @@ fn load_ne(bytes: &[u8], lfanew: usize) -> Result<LoadedLegacy> {
         if (flags & 0x0001) != 0 || sector == 0 {
             continue; // skip DATA or empty segments
         }
-        let seg_len = if len_raw == 0 { 65536usize } else { usize::from(len_raw) };
+        let seg_len = if len_raw == 0 {
+            65536usize
+        } else {
+            usize::from(len_raw)
+        };
         let file_off = (usize::from(sector)) << align_shift;
         if file_off + seg_len > bytes.len() {
             continue;
@@ -257,7 +269,8 @@ fn load_ne(bytes: &[u8], lfanew: usize) -> Result<LoadedLegacy> {
                     }
                     let _src_type = bytes[r_off];
                     let rel_type = bytes[r_off + 1];
-                    let target_off = usize::from(u16::from_le_bytes([bytes[r_off + 2], bytes[r_off + 3]]));
+                    let target_off =
+                        usize::from(u16::from_le_bytes([bytes[r_off + 2], bytes[r_off + 3]]));
                     let mod_idx = u16::from_le_bytes([bytes[r_off + 4], bytes[r_off + 5]]);
                     let proc_ord = u16::from_le_bytes([bytes[r_off + 6], bytes[r_off + 7]]);
                     let resolved = match rel_type & 0x03 {
@@ -362,7 +375,9 @@ fn load_le_lx(bytes: &[u8], lfanew: usize, is_lx: bool) -> Result<LoadedLegacy> 
                 }
             } else {
                 let file_p = data_pages_off + map_idx * page_size;
-                let take = (vsize as usize).saturating_sub(obj_bytes.len()).min(page_size);
+                let take = (vsize as usize)
+                    .saturating_sub(obj_bytes.len())
+                    .min(page_size);
                 if file_p + take <= bytes.len() {
                     obj_bytes.extend_from_slice(&bytes[file_p..file_p + take]);
                 }
@@ -510,7 +525,10 @@ impl<'a> LegacyCtx<'a> {
                             8i64
                         };
                         if disp >= first_arg {
-                            return format!("arg_{}", (disp - first_arg) / if self.bitness == 16 { 2 } else { 4 });
+                            return format!(
+                                "arg_{}",
+                                (disp - first_arg) / if self.bitness == 16 { 2 } else { 4 }
+                            );
                         }
                     } else if disp < 0 {
                         return format!("local_{}", -disp);
@@ -518,12 +536,25 @@ impl<'a> LegacyCtx<'a> {
                 }
                 if base != Register::None {
                     if disp >= 0 {
-                        format!("*(uint{}_t *)({} + 0x{disp:x})", self.bitness, self.reg_expr(base))
+                        format!(
+                            "*(uint{}_t *)({} + 0x{disp:x})",
+                            self.bitness,
+                            self.reg_expr(base)
+                        )
                     } else {
-                        format!("*(uint{}_t *)({} - 0x{:x})", self.bitness, self.reg_expr(base), -disp)
+                        format!(
+                            "*(uint{}_t *)({} - 0x{:x})",
+                            self.bitness,
+                            self.reg_expr(base),
+                            -disp
+                        )
                     }
                 } else {
-                    format!("*(uint{}_t *)0x{:x}", self.bitness, insn.memory_displacement64())
+                    format!(
+                        "*(uint{}_t *)0x{:x}",
+                        self.bitness,
+                        insn.memory_displacement64()
+                    )
                 }
             }
             _ => "0".to_owned(),
@@ -578,11 +609,7 @@ fn resolve_branch_va(bitness: u32, seg_base: u64, insn: &Instruction) -> u64 {
     }
 }
 
-fn decompile_legacy_function(
-    seg: &CodeSegment,
-    entry_va: u64,
-    name: &str,
-) -> (usize, String) {
+fn decompile_legacy_function(seg: &CodeSegment, entry_va: u64, name: &str) -> (usize, String) {
     let start_off = entry_va.saturating_sub(seg.base_va) as usize;
     let slice = &seg.bytes[start_off.min(seg.bytes.len())..];
     let mut dec = Decoder::with_ip(seg.bitness, slice, entry_va, DecoderOptions::NONE);
@@ -603,9 +630,9 @@ fn decompile_legacy_function(
         insns.push(insn);
         // Stop only once past all discovered forward jump targets
         if stop
-            && !insns
-                .iter()
-                .any(|x| resolve_branch_va(seg.bitness, seg.base_va, x) > insns.last().unwrap().ip())
+            && !insns.iter().any(|x| {
+                resolve_branch_va(seg.bitness, seg.base_va, x) > insns.last().unwrap().ip()
+            })
         {
             break;
         }
@@ -624,7 +651,11 @@ fn decompile_legacy_function(
         }
     }
 
-    let ret_ty = if seg.bitness == 32 { "uint32_t" } else { "uint16_t" };
+    let ret_ty = if seg.bitness == 32 {
+        "uint32_t"
+    } else {
+        "uint16_t"
+    };
     let mut out = format!("{ret_ty} {name}(void) {{\n");
     for l in ctx.lines {
         out.push_str(&l);
@@ -663,7 +694,10 @@ fn lift_legacy_range(
             if let Some(&t_idx) = ip_to_idx.get(&target_ip) {
                 if t_idx > i + 1 && t_idx <= end {
                     // Check if end of fallthrough block jumps over else (`JMP after_else`).
-                    if insns.get(t_idx - 1).is_some_and(|x| x.mnemonic() == Mnemonic::Jmp) {
+                    if insns
+                        .get(t_idx - 1)
+                        .is_some_and(|x| x.mnemonic() == Mnemonic::Jmp)
+                    {
                         let jmp_target =
                             resolve_branch_va(ctx.bitness, ctx.seg_base, &insns[t_idx - 1]);
                         if let Some(&e_idx) = ip_to_idx.get(&jmp_target) {
@@ -707,7 +741,10 @@ fn lift_legacy_range(
         match m {
             Mnemonic::Push => {
                 let op0 = insn.op0_register();
-                if !matches!(op0, Register::BP | Register::EBP | Register::DS | Register::ES) {
+                if !matches!(
+                    op0,
+                    Register::BP | Register::EBP | Register::DS | Register::ES
+                ) {
                     ctx.arg_stack.push(ctx.op_expr(insn, 0));
                 }
             }
@@ -725,8 +762,15 @@ fn lift_legacy_range(
                     ctx.emit(format!("{lhs} = {rhs};"));
                 }
             }
-            Mnemonic::Add | Mnemonic::Sub | Mnemonic::And | Mnemonic::Or | Mnemonic::Xor
-            | Mnemonic::Shl | Mnemonic::Shr | Mnemonic::Sar | Mnemonic::Imul => {
+            Mnemonic::Add
+            | Mnemonic::Sub
+            | Mnemonic::And
+            | Mnemonic::Or
+            | Mnemonic::Xor
+            | Mnemonic::Shl
+            | Mnemonic::Shr
+            | Mnemonic::Sar
+            | Mnemonic::Imul => {
                 if m == Mnemonic::Xor
                     && insn.op0_kind() == OpKind::Register
                     && insn.op1_kind() == OpKind::Register
@@ -835,10 +879,18 @@ fn lift_legacy_range(
 }
 
 pub fn decompile_bytes(bytes: &[u8], selector: Option<&str>) -> Result<LegacyDecompileReport> {
-    ensure!(bytes.len() <= MAX_LEGACY_BYTES, "legacy executable exceeds 32 MiB limit");
-    ensure!(bytes.len() >= 64 && &bytes[0..2] == b"MZ", "missing MZ DOS stub");
+    ensure!(
+        bytes.len() <= MAX_LEGACY_BYTES,
+        "legacy executable exceeds 32 MiB limit"
+    );
+    ensure!(
+        bytes.len() >= 64 && &bytes[0..2] == b"MZ",
+        "missing MZ DOS stub"
+    );
     let lfanew = u32::from_le_bytes(bytes[0x3c..0x40].try_into().unwrap()) as usize;
-    let sig = bytes.get(lfanew..lfanew + 2).context("e_lfanew out of bounds")?;
+    let sig = bytes
+        .get(lfanew..lfanew + 2)
+        .context("e_lfanew out of bounds")?;
 
     let mut loaded = match sig {
         b"NE" => load_ne(bytes, lfanew)?,
@@ -861,7 +913,9 @@ pub fn decompile_bytes(bytes: &[u8], selector: Option<&str>) -> Result<LegacyDec
     }
     if loaded.entries.is_empty() {
         let seg = &loaded.segments[0];
-        loaded.entries.push((seg.base_va, "entry_0".to_owned(), None));
+        loaded
+            .entries
+            .push((seg.base_va, "entry_0".to_owned(), None));
     }
 
     let mut functions = Vec::new();
@@ -900,7 +954,10 @@ pub fn decompile_bytes(bytes: &[u8], selector: Option<&str>) -> Result<LegacyDec
         c_code.push('\n');
     }
 
-    ensure!(!functions.is_empty(), "no matching legacy functions decoded");
+    ensure!(
+        !functions.is_empty(),
+        "no matching legacy functions decoded"
+    );
     Ok(LegacyDecompileReport {
         status: "complete",
         format: loaded.format.to_owned(),
@@ -917,15 +974,16 @@ pub fn decompile_bytes(bytes: &[u8], selector: Option<&str>) -> Result<LegacyDec
 pub(crate) fn build_sample_ne_dll() -> Vec<u8> {
     // 16-bit NE DLL "CALCDLL" exporting ordinal #1 "COMPUTE" (push bp; mov bp,sp; mov ax,[bp+6]; add ax,[bp+8]; cmp ax, 100; jle ok; push 1; call far USER.1; ok: pop bp; retf 4)
     let code: Vec<u8> = vec![
-        0x55,             // push bp
-        0x8b, 0xec,       // mov bp, sp
+        0x55, // push bp
+        0x8b, 0xec, // mov bp, sp
         0x8b, 0x46, 0x06, // mov ax, [bp+6]  -> arg_0
         0x03, 0x46, 0x08, // add ax, [bp+8]  -> arg_1
         0x3d, 0x64, 0x00, // cmp ax, 100
-        0x7e, 0x08,       // jle +8 -> pop bp
-        0x6a, 0x01,       // push 1
-        0x9a, 0x00, 0x00, 0x00, 0x00, // call far 0000:0000 (reloc @ 0x10 -> USER.1 MessageBox)
-        0x5d,             // pop bp
+        0x7e, 0x08, // jle +8 -> pop bp
+        0x6a, 0x01, // push 1
+        0x9a, 0x00, 0x00, 0x00,
+        0x00, // call far 0000:0000 (reloc @ 0x10 -> USER.1 MessageBox)
+        0x5d, // pop bp
         0xca, 0x04, 0x00, // retf 4
     ];
     let lfanew = 0x80usize;

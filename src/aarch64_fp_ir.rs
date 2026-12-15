@@ -214,7 +214,12 @@ pub(super) fn lift_scalar_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
         let bits = if double { 64 } else { 32 };
         let element = read_vector_lane(rm, index, bits);
         return Some(match kind {
-            0 => fp(Multiply, bits, vec![read_vector(rn, bits), element], Some((rd, rn))),
+            0 => fp(
+                Multiply,
+                bits,
+                vec![read_vector(rn, bits), element],
+                Some((rd, rn)),
+            ),
             1 => fp(
                 FusedMultiplyAdd,
                 bits,
@@ -272,10 +277,30 @@ pub(super) fn lift_scalar_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
         0x7e21_d800 => Some((FromUnsigned, false)),
         0x5e21_a800 => Some((ToSigned { round: NearestEven }, true)),
         0x7e21_a800 => Some((ToUnsigned { round: NearestEven }, true)),
-        0x5ea1_a800 => Some((ToSigned { round: PositiveInfinity }, true)),
-        0x7ea1_a800 => Some((ToUnsigned { round: PositiveInfinity }, true)),
-        0x5e21_b800 => Some((ToSigned { round: NegativeInfinity }, true)),
-        0x7e21_b800 => Some((ToUnsigned { round: NegativeInfinity }, true)),
+        0x5ea1_a800 => Some((
+            ToSigned {
+                round: PositiveInfinity,
+            },
+            true,
+        )),
+        0x7ea1_a800 => Some((
+            ToUnsigned {
+                round: PositiveInfinity,
+            },
+            true,
+        )),
+        0x5e21_b800 => Some((
+            ToSigned {
+                round: NegativeInfinity,
+            },
+            true,
+        )),
+        0x7e21_b800 => Some((
+            ToUnsigned {
+                round: NegativeInfinity,
+            },
+            true,
+        )),
         0x5ea1_b800 => Some((ToSigned { round: TowardZero }, true)),
         0x7ea1_b800 => Some((ToUnsigned { round: TowardZero }, true)),
         0x5e21_c800 => Some((ToSigned { round: NearestAway }, true)),
@@ -1013,7 +1038,11 @@ mod tests {
                 .unwrap_or_default()
         };
         // fmul s0, s0, v1.s[1]
-        assert!(text(0x5fa1_9000).starts_with("fmul "), "{}", text(0x5fa1_9000));
+        assert!(
+            text(0x5fa1_9000).starts_with("fmul "),
+            "{}",
+            text(0x5fa1_9000)
+        );
         assert_eq!(
             lift_scalar_gaps(0x5fa1_9000),
             Some(fp(
@@ -1024,7 +1053,11 @@ mod tests {
             ))
         );
         // fmla d2, d1, v3.d[1]
-        assert!(text(0x5fc3_1822).starts_with("fmla "), "{}", text(0x5fc3_1822));
+        assert!(
+            text(0x5fc3_1822).starts_with("fmla "),
+            "{}",
+            text(0x5fc3_1822)
+        );
         assert_eq!(
             lift_scalar_gaps(0x5fc3_1822),
             Some(fp(
@@ -1039,7 +1072,11 @@ mod tests {
             ))
         );
         // fmls s4, s5, v6.s[3]
-        assert!(text(0x5fa6_58a4).starts_with("fmls "), "{}", text(0x5fa6_58a4));
+        assert!(
+            text(0x5fa6_58a4).starts_with("fmls "),
+            "{}",
+            text(0x5fa6_58a4)
+        );
         assert_eq!(
             lift_scalar_gaps(0x5fa6_58a4),
             Some(fp(
@@ -1054,7 +1091,11 @@ mod tests {
             ))
         );
         // fabd s0, s0, s1; faddp d3, v3.2d; fccmp s5, s2, #0x4, mi
-        assert!(text(0x7ea1_d400).starts_with("fabd "), "{}", text(0x7ea1_d400));
+        assert!(
+            text(0x7ea1_d400).starts_with("fabd "),
+            "{}",
+            text(0x7ea1_d400)
+        );
         assert_eq!(
             lift_scalar_gaps(0x7ea1_d400),
             Some(fp(
@@ -1064,7 +1105,11 @@ mod tests {
                 Some((0, 0)),
             ))
         );
-        assert!(text(0x7e70_d863).starts_with("faddp "), "{}", text(0x7e70_d863));
+        assert!(
+            text(0x7e70_d863).starts_with("faddp "),
+            "{}",
+            text(0x7e70_d863)
+        );
         assert_eq!(
             lift_scalar_gaps(0x7e70_d863),
             Some(fp(
@@ -1074,7 +1119,11 @@ mod tests {
                 Some((3, 3)),
             ))
         );
-        assert!(text(0x1e22_44a4).starts_with("fccmp "), "{}", text(0x1e22_44a4));
+        assert!(
+            text(0x1e22_44a4).starts_with("fccmp "),
+            "{}",
+            text(0x1e22_44a4)
+        );
         assert_eq!(
             lift_scalar_gaps(0x1e22_44a4),
             Some(fp(
@@ -1089,7 +1138,11 @@ mod tests {
             ))
         );
         // fccmpe d1, d2, #0x1, eq
-        assert!(text(0x1e62_0431).starts_with("fccmpe "), "{}", text(0x1e62_0431));
+        assert!(
+            text(0x1e62_0431).starts_with("fccmpe "),
+            "{}",
+            text(0x1e62_0431)
+        );
         assert_eq!(
             lift_scalar_gaps(0x1e62_0431),
             Some(fp(
@@ -1107,10 +1160,28 @@ mod tests {
         for (word, mnemonic, op, fbits, frac, has_merge) in [
             (0x5e21_d800_u32, "scvtf ", FromSigned, 32_u16, 0_u8, true),
             (0x7e61_d841, "ucvtf ", FromUnsigned, 64, 0, true),
-            (0x5ea1_b801, "fcvtzs ", ToSigned { round: TowardZero }, 32, 0, false),
-            (0x7f48_fc20, "fcvtzu ", ToUnsigned { round: TowardZero }, 64, 56, false),
+            (
+                0x5ea1_b801,
+                "fcvtzs ",
+                ToSigned { round: TowardZero },
+                32,
+                0,
+                false,
+            ),
+            (
+                0x7f48_fc20,
+                "fcvtzu ",
+                ToUnsigned { round: TowardZero },
+                64,
+                56,
+                false,
+            ),
         ] {
-            assert!(text(word).starts_with(mnemonic), "{word:#x} -> {}", text(word));
+            assert!(
+                text(word).starts_with(mnemonic),
+                "{word:#x} -> {}",
+                text(word)
+            );
             let rd = word & 31;
             let rn = (word >> 5) & 31;
             assert_eq!(
@@ -1135,7 +1206,11 @@ mod tests {
             assert_eq!(lift_scalar_gaps(bad), None, "{bad:#x}");
         }
         // Scalar FP16 fccmp h5, h2, #0x0, mi now lifts.
-        assert!(text(0x1ee2_44a0).starts_with("fccmp "), "{}", text(0x1ee2_44a0));
+        assert!(
+            text(0x1ee2_44a0).starts_with("fccmp "),
+            "{}",
+            text(0x1ee2_44a0)
+        );
         assert_eq!(
             lift_scalar_gaps(0x1ee2_44a0),
             Some(fp(
@@ -1156,7 +1231,11 @@ mod tests {
             (0x1ee2_40a4, 16, 32),           // fcvt s4, h5
             (0x1ee2_c0e6, 16, 64),           // fcvt d6, h7
         ] {
-            assert!(text(word).starts_with("fcvt "), "{word:#x} -> {}", text(word));
+            assert!(
+                text(word).starts_with("fcvt "),
+                "{word:#x} -> {}",
+                text(word)
+            );
             let rd = word & 31;
             let rn = (word >> 5) & 31;
             assert_eq!(

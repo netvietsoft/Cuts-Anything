@@ -1723,8 +1723,7 @@ mod sparse_tests {
 
     #[test]
     fn sparse_missing_stub_bytes_cannot_resolve_as_absent_stub() {
-        let dir =
-            std::env::temp_dir().join(format!("cuts-sparse-stub-gap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cuts-sparse-stub-gap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let built = builder::build(&Spec::new(Arch::Arm64, Slide::V2));

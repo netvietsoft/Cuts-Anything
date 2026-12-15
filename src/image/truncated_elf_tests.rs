@@ -76,8 +76,15 @@ fn a_truncated_elf_keeps_the_bytes_it_has_and_says_so() {
     assert!(notes[1].contains("LOAD segment 1") && notes[1].contains("0 of 256"));
     // The code that is there can be read, and nothing past the cut.
     let code = image.read_code(0x100, 4).unwrap();
-    assert_eq!(u32::from_le_bytes(code[..4].try_into().unwrap()), 0xd65f_03c0);
-    assert!(image.read_code(0x400, 4).map_or(true, |bytes| bytes.is_empty()));
+    assert_eq!(
+        u32::from_le_bytes(code[..4].try_into().unwrap()),
+        0xd65f_03c0
+    );
+    assert!(
+        image
+            .read_code(0x400, 4)
+            .map_or(true, |bytes| bytes.is_empty())
+    );
 }
 
 #[test]

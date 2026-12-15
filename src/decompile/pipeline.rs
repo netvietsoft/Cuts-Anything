@@ -1067,7 +1067,9 @@ fn aapcs64_symbol_parameter_order(
         if let Some(register) = super::xmm_results::argument_register(convention, &param.name) {
             fprs.push(register);
         } else {
-            gprs.push(super::xmm_results::aarch64_gpr_argument_register(&param.name)?);
+            gprs.push(super::xmm_results::aarch64_gpr_argument_register(
+                &param.name,
+            )?);
         }
     }
     let order = super::itanium_sig::entry_register_order(symbol, &gprs, &fprs)?;
@@ -1102,16 +1104,12 @@ fn zero_aarch64_va_save_unknowns(
     let mut store_indices = Vec::new();
     for (id, value) in function.values.iter().enumerate() {
         if let hir::Op::Store { v, .. } = value.op
-            && function
-                .origins
-                .members(value.origin)
-                .iter()
-                .any(|&ix| {
-                    function
-                        .insns
-                        .get(ix as usize)
-                        .is_some_and(|insn| va_stores.contains(&insn.address))
-                })
+            && function.origins.members(value.origin).iter().any(|&ix| {
+                function
+                    .insns
+                    .get(ix as usize)
+                    .is_some_and(|insn| va_stores.contains(&insn.address))
+            })
             && value_reaches_unknown(function, v)
         {
             store_indices.push((id, v, value.origin));

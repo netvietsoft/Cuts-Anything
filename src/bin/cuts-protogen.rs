@@ -28,15 +28,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, anyhow, bail};
-use object::{Object, ObjectSymbol};
-use cuts::decompile::abi::{
-    AbiId, AssignStatus, CallShape, DataModel, DeclaredConvention, assign,
-};
+use cuts::decompile::abi::{AbiId, AssignStatus, CallShape, DataModel, DeclaredConvention, assign};
 use cuts::decompile::protos::{
     self as db, FLAG_ALIAS, FLAG_MANUAL, FLAG_NORETURN, FLAG_NORETURN_AUDITED,
     FLAG_NORETURN_CONDITIONAL, FLAG_UNPROTOTYPED, FLAG_VARIADIC, Family, FloatKind, IntKind,
     RawParam, RawRow, RawSig, RawType,
 };
+use object::{Object, ObjectSymbol};
 
 // ---------------------------------------------------------------------------
 // Inputs: translation units, export lists, manual rows, noreturn audit

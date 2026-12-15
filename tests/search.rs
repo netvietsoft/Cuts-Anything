@@ -5,7 +5,6 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use serde_json::Value;
 use cuts::{
     lookup::{self, OpenedImage},
     native_view::ImageSource,
@@ -13,6 +12,7 @@ use cuts::{
     search::{self, ByteSearch, ConstSearch, InsnSearch, Paging, Scope},
     store,
 };
+use serde_json::Value;
 
 #[path = "common/native_fixtures.rs"]
 mod fixtures;

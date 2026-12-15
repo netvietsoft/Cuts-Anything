@@ -71,7 +71,10 @@ fn pyinstaller_exe_inspect_materialize_and_pyc_dump_end_to_end() {
         String::from_utf8_lossy(&dump_out.stderr)
     );
     let text = String::from_utf8_lossy(&dump_out.stdout);
-    assert!(text.contains("Module: main_app (carchive_script)"), "{text}");
+    assert!(
+        text.contains("Module: main_app (carchive_script)"),
+        "{text}"
+    );
     assert!(text.contains("Module: hello_mod (carchive_pyz)"), "{text}");
     assert!(text.contains("def f(a, b):"), "{text}");
     assert!(text.contains("x = a + b"), "{text}");
@@ -84,7 +87,11 @@ fn pyinstaller_exe_inspect_materialize_and_pyc_dump_end_to_end() {
         .arg(&store_dir)
         .output()
         .unwrap();
-    assert!(prep.status.success(), "{}", String::from_utf8_lossy(&prep.stderr));
+    assert!(
+        prep.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prep.stderr)
+    );
     let prep_json: serde_json::Value = serde_json::from_slice(&prep.stdout).unwrap();
     let sweep_id = prep_json["sweep_id"].as_str().unwrap();
 
@@ -94,13 +101,22 @@ fn pyinstaller_exe_inspect_materialize_and_pyc_dump_end_to_end() {
         .args(["--max-methods", "16"])
         .output()
         .unwrap();
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let run_json: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
     assert_eq!(run_json["pending"], 0, "{run_json}");
     assert_eq!(run_json["complete"], 2, "{run_json}");
 
     let mods = Command::new(env!("CARGO_BIN_EXE_cuts"))
-        .args(["pyc-sweep-modules", &imported.binary_id, sweep_id, "--store"])
+        .args([
+            "pyc-sweep-modules",
+            &imported.binary_id,
+            sweep_id,
+            "--store",
+        ])
         .arg(&store_dir)
         .output()
         .unwrap();
@@ -124,7 +140,11 @@ fn pyinstaller_exe_inspect_materialize_and_pyc_dump_end_to_end() {
         .arg(&store_dir)
         .output()
         .unwrap();
-    assert!(read_back.status.success(), "{}", String::from_utf8_lossy(&read_back.stderr));
+    assert!(
+        read_back.status.success(),
+        "{}",
+        String::from_utf8_lossy(&read_back.stderr)
+    );
     let read_json: serde_json::Value = serde_json::from_slice(&read_back.stdout).unwrap();
     assert!(!read_json["lines"].as_array().unwrap().is_empty());
 }

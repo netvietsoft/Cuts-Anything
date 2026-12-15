@@ -479,7 +479,8 @@ fn row(
 }
 
 pub(crate) fn infer_config_from_store(root: &Path, binary_id: &str) -> Option<(Abi, Platform)> {
-    let OpenedImage::Image(image) = crate::lookup::open_image_in_store(root, binary_id).ok()? else {
+    let OpenedImage::Image(image) = crate::lookup::open_image_in_store(root, binary_id).ok()?
+    else {
         return None;
     };
     store::abi_for(&image.info.format, &image.info.architecture)

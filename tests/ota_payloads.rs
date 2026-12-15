@@ -7,8 +7,8 @@ use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use sha2::{Digest, Sha256};
 use cuts::{aea, apple_archive, cryptex, cryptex_agent, pbzx, pbzx_xz};
+use sha2::{Digest, Sha256};
 
 fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/apple_platform")

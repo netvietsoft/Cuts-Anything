@@ -2932,9 +2932,11 @@ pub(super) fn effect_access_vars(
     if matches!(effect, Effect::Opaque { .. } | Effect::BoundedOpaque { .. }) {
         return None;
     }
-    effect_access_with(effect, narrow_fp_reads).ok().or_else(|| {
-        crate::ssa::effect_variables(effect, crate::ir::AARCH64_PE_GAPS_IR_SCHEMA_VERSION)
-    })
+    effect_access_with(effect, narrow_fp_reads)
+        .ok()
+        .or_else(|| {
+            crate::ssa::effect_variables(effect, crate::ir::AARCH64_PE_GAPS_IR_SCHEMA_VERSION)
+        })
 }
 
 fn effect_access(effect: &Effect) -> Result<(BTreeSet<Variable>, Vec<Variable>), Stop> {
@@ -3102,7 +3104,10 @@ fn effect_access_with(
                         Location::Register { slice } => aarch64_fp_lane(slice, *bits),
                         _ => false,
                     },
-                    Value::Constant { value: 0, bits: cbits } => {
+                    Value::Constant {
+                        value: 0,
+                        bits: cbits,
+                    } => {
                         index == 1
                             && matches!(
                                 op,
@@ -3121,9 +3126,7 @@ fn effect_access_with(
                 reads.insert(Variable::Nzcv);
             }
             reads.insert(register("fpcr"));
-            if !narrow_fp_reads
-                && let Some(source) = merge_from
-            {
+            if !narrow_fp_reads && let Some(source) = merge_from {
                 reads.insert(register(&source.root));
             }
             writes.push(
@@ -3238,8 +3241,7 @@ fn effect_access_with(
                 (source_register.is_some_and(|slice| {
                     aarch64_fixed_register(slice, *integer_bits)
                         || (vreg_scalar && aarch64_fp_register(slice, *integer_bits))
-                })
-                    || matches!(source.as_ref(), Value::Constant { value: 0, bits } if bits == integer_bits))
+                }) || matches!(source.as_ref(), Value::Constant { value: 0, bits } if bits == integer_bits))
                     && destination
                         .as_ref()
                         .is_some_and(|slice| aarch64_fp_register(slice, 128))
@@ -3251,9 +3253,7 @@ fn effect_access_with(
             value_reads([source.as_ref()], &mut reads)?;
             reads.insert(register("fpcr"));
             reads.insert(register("fpsr"));
-            if !narrow_fp_reads
-                && let Some(slice) = merge_from
-            {
+            if !narrow_fp_reads && let Some(slice) = merge_from {
                 reads.insert(register(&slice.root));
             }
             if let Some(slice) = destination {

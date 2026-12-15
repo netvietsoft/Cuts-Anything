@@ -164,7 +164,12 @@ pub fn inspect_embedded(
     Ok(Some(inspect_cookie(file, cookie, offset, clamped)?))
 }
 
-pub fn inspect_pyz(file: &mut File, file_len: u64, offset: usize, limit: usize) -> Result<PyzReport> {
+pub fn inspect_pyz(
+    file: &mut File,
+    file_len: u64,
+    offset: usize,
+    limit: usize,
+) -> Result<PyzReport> {
     let clamped = limit.min(MAX_PYINSTALLER_PAGE);
     match parse_pyz(file, file_len) {
         Ok(parsed) => {
@@ -244,7 +249,10 @@ pub fn extract_pyz_member(
         if e.to_string().contains("deflate") || e.to_string().contains("corrupt") {
             anyhow::Error::new(io::Error::new(
                 io::ErrorKind::Unsupported,
-                format!("PYZ module '{}' zlib decode failed (possibly encrypted): {e:#}", entry.name),
+                format!(
+                    "PYZ module '{}' zlib decode failed (possibly encrypted): {e:#}",
+                    entry.name
+                ),
             ))
         } else {
             e
@@ -398,7 +406,9 @@ pub(crate) fn parse_pyz_from_slice(bytes: &[u8]) -> Result<ParsedPyz> {
             format!("unsupported Python magic {magic_num} inside PYZ"),
         )
     })?;
-    let toc_offset = u64::from(u32::from_be_bytes(bytes[8..12].try_into().expect("4 bytes")));
+    let toc_offset = u64::from(u32::from_be_bytes(
+        bytes[8..12].try_into().expect("4 bytes"),
+    ));
     ensure!(
         toc_offset >= 12 && toc_offset < bytes.len() as u64,
         "PYZ TOC offset {toc_offset} out of range (file size {})",
@@ -409,7 +419,13 @@ pub(crate) fn parse_pyz_from_slice(bytes: &[u8]) -> Result<ParsedPyz> {
         toc_slice.len() as u64 <= MAX_PYZ_TOC_BYTES,
         "PYZ TOC exceeds budget"
     );
-    parse_pyz_toc_bytes(pyc_magic, (major, minor), toc_offset, bytes.len() as u64, toc_slice)
+    parse_pyz_toc_bytes(
+        pyc_magic,
+        (major, minor),
+        toc_offset,
+        bytes.len() as u64,
+        toc_slice,
+    )
 }
 
 pub(crate) fn extract_pyz_member_from_slice(
@@ -554,7 +570,9 @@ fn push_pyz_toc_item(
     let end = pos
         .checked_add(len)
         .filter(|&end| end <= total_len)
-        .with_context(|| format!("PYZ entry '{name}' ({pos}+{len}) exceeds archive ({total_len})"))?;
+        .with_context(|| {
+            format!("PYZ entry '{name}' ({pos}+{len}) exceeds archive ({total_len})")
+        })?;
     let _ = end;
     out.push(PyzEntry {
         index: out.len(),
@@ -584,7 +602,9 @@ fn find_cookie(file: &mut File, file_len: u64) -> Result<Option<CookieMatch>> {
     let scan_start = file_len.saturating_sub(MAX_TAIL_SCAN_BYTES);
     let mut chunk_end = file_len;
     while chunk_end > scan_start {
-        let raw_start = chunk_end.saturating_sub(SCAN_WINDOW_BYTES as u64).max(scan_start);
+        let raw_start = chunk_end
+            .saturating_sub(SCAN_WINDOW_BYTES as u64)
+            .max(scan_start);
         let read_start = raw_start;
         let read_end = (chunk_end + COOKIE_V3_LEN as u64).min(file_len);
         let len = (read_end - read_start) as usize;
@@ -628,7 +648,10 @@ fn validate_cookie_at(tail: &[u8], cookie_abs: u64, file_len: u64) -> Option<Coo
         }
         let python_libname = if cookie_size == COOKIE_V3_LEN {
             let raw_lib = &tail[24..88];
-            let nul_pos = raw_lib.iter().position(|&b| b == 0).unwrap_or(raw_lib.len());
+            let nul_pos = raw_lib
+                .iter()
+                .position(|&b| b == 0)
+                .unwrap_or(raw_lib.len());
             if nul_pos == 0 || !raw_lib[..nul_pos].iter().all(|b| (0x20..=0x7e).contains(b)) {
                 continue;
             }
@@ -753,7 +776,10 @@ fn parse_toc(file: &mut File, cookie: &CookieMatch) -> Result<Vec<PyInstallerEnt
         let ulen = u32::from_be_bytes(buf[pos + 12..pos + 16].try_into().expect("4"));
         let comp_flag = buf[pos + 16];
         let type_byte = buf[pos + 17];
-        ensure!(comp_flag <= 1, "invalid compression flag {comp_flag} in PyInstaller TOC");
+        ensure!(
+            comp_flag <= 1,
+            "invalid compression flag {comp_flag} in PyInstaller TOC"
+        );
 
         let data_end = u64::from(dpos)
             .checked_add(u64::from(dlen))
@@ -764,7 +790,10 @@ fn parse_toc(file: &mut File, cookie: &CookieMatch) -> Result<Vec<PyInstallerEnt
             cookie.pkg_size
         );
         let name_raw = &buf[pos + TOC_HEADER_LEN..pos + entry_len];
-        let name_end = name_raw.iter().position(|&b| b == 0).unwrap_or(name_raw.len());
+        let name_end = name_raw
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(name_raw.len());
         ensure!(
             name_end <= MAX_MEMBER_NAME_BYTES,
             "PyInstaller member name exceeds limit"
@@ -991,7 +1020,8 @@ mod tests {
         assert_eq!(parsed_pyz.entries.len(), 1);
         assert_eq!(parsed_pyz.entries[0].name, "hello_mod");
         let extracted_mod =
-            extract_pyz_member_from_slice(&pyz, &parsed_pyz, 0, MAX_EXTRACTED_MEMBER_BYTES).unwrap();
+            extract_pyz_member_from_slice(&pyz, &parsed_pyz, 0, MAX_EXTRACTED_MEMBER_BYTES)
+                .unwrap();
         let mod_report = pyc::inspect_pyc(&extracted_mod, 0, 16);
         assert_eq!(mod_report.status, pyc::PycStatus::Complete);
         assert_eq!(mod_report.codes[0].name, "f");
@@ -1009,7 +1039,10 @@ mod tests {
 
         let script = extract_carchive_member(&mut f, len, 0, MAX_EXTRACTED_MEMBER_BYTES).unwrap();
         assert!(script.meta.synthesized_pyc_header);
-        assert_eq!(pyc::inspect_pyc(&script.bytes, 0, 8).status, pyc::PycStatus::Complete);
+        assert_eq!(
+            pyc::inspect_pyc(&script.bytes, 0, 8).status,
+            pyc::PycStatus::Complete
+        );
         let _ = std::fs::remove_file(&dir);
     }
 

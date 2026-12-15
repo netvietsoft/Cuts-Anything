@@ -174,7 +174,11 @@ fn an_aarch64_jump_with_the_entry_link_register_is_a_tail_call() {
 #[test]
 fn an_aarch64_register_jump_without_memory_writes_is_a_tail_call_under_current_profile() {
     // `x16 = x0; br x16`: touches no memory, leaves X30 and SP unchanged.
-    let ir = function(vec![block(0, &[], vec![write("x16", read("x0")), jump_to("x16")])]);
+    let ir = function(vec![block(
+        0,
+        &[],
+        vec![write("x16", read("x0")), jump_to("x16")],
+    )]);
     let output = crate::decompile::emit::tests::run_profile(
         &ir,
         Some(side("elf", "aarch64")),
@@ -342,7 +346,11 @@ fn vtable_tail_call_through_phi_object_or_constant_slot_becomes_a_tail_call() {
     let ir_phi = function(vec![
         block(0, &[1, 2], vec![cond_nz("x1", 1), jump(2)]),
         block(1, &[3], vec![write("x0", load(based("x0", 0))), jump(3)]),
-        block(2, &[3], vec![call(CallConvention::Aapcs64, Some(0)), jump(3)]),
+        block(
+            2,
+            &[3],
+            vec![call(CallConvention::Aapcs64, Some(0)), jump(3)],
+        ),
         block(
             3,
             &[],

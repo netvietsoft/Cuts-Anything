@@ -134,7 +134,10 @@ fn parse_asar_directory(file: &mut File, file_len: u64) -> Result<ParsedAsar> {
         vec![(String::new(), files_obj, 0)];
 
     while let Some((dir_prefix, map, depth)) = stack.pop() {
-        ensure!(depth <= MAX_ASAR_DEPTH, "ASAR directory nesting exceeds limit");
+        ensure!(
+            depth <= MAX_ASAR_DEPTH,
+            "ASAR directory nesting exceeds limit"
+        );
         let ordered: BTreeMap<&String, &Value> = map.iter().collect();
         // Push children in reverse when popping to preserve lexicographical tree order.
         let mut child_dirs = Vec::new();

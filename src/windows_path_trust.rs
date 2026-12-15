@@ -2055,11 +2055,10 @@ pub mod windows_profile {
             let stamp = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_nanos();
-            let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
-                .join(format!(
-                    "cuts-confidential-directory-{}-{stamp}",
-                    std::process::id()
-                ));
+            let root =
+                PathBuf::from(std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?).join(
+                    format!("cuts-confidential-directory-{}-{stamp}", std::process::id()),
+                );
             fs::create_dir(&root)?;
             let grant = std::process::Command::new("icacls")
                 .arg(&root)

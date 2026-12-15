@@ -64,7 +64,11 @@ pub(super) fn lift(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
 pub(super) fn lift_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
     use Aarch64VectorFloatOp::*;
 
-    let bits = if word & (1 << 30) != 0 { VECTOR_BITS } else { 64 };
+    let bits = if word & (1 << 30) != 0 {
+        VECTOR_BITS
+    } else {
+        64
+    };
     let rd = word & 31;
     let rn = (word >> 5) & 31;
     let rm = (word >> 16) & 31;
@@ -250,7 +254,11 @@ pub(super) fn lift_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
 fn lift_fp16_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
     use Aarch64VectorFloatOp::*;
 
-    let bits = if word & (1 << 30) != 0 { VECTOR_BITS } else { 64 };
+    let bits = if word & (1 << 30) != 0 {
+        VECTOR_BITS
+    } else {
+        64
+    };
     let rd = word & 31;
     let rn = (word >> 5) & 31;
     let rm = (word >> 16) & 31;
@@ -363,7 +371,9 @@ fn lift_fp16_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
         | AbsoluteGreaterThan | AbsoluteDifference | ReciprocalStep | ReciprocalSqrtStep => {
             vec![source, vector(rm, bits)]
         }
-        FusedMultiplyAdd | FusedMultiplySubtract => vec![vector(rd, bits), source, vector(rm, bits)],
+        FusedMultiplyAdd | FusedMultiplySubtract => {
+            vec![vector(rd, bits), source, vector(rm, bits)]
+        }
         _ => vec![source],
     };
     Some(vector_float(op, bits, 16, operands, rd))
@@ -480,7 +490,14 @@ mod tests {
     #[test]
     fn schema_60_forms_lift_each_arrangement_and_read_old_accumulator() {
         for (word, op, bits, lane_bits, rd, sources) in [
-            (0x4ea2_d420_u32, Subtract, 128_u8, 32_u8, 0_u32, &[1_u32, 2][..]),
+            (
+                0x4ea2_d420_u32,
+                Subtract,
+                128_u8,
+                32_u8,
+                0_u32,
+                &[1_u32, 2][..],
+            ),
             (0x4ee2_d420, Subtract, 128, 64, 0, &[1, 2][..]),
             (0x0ea2_d420, Subtract, 64, 32, 0, &[1, 2][..]),
             (0x6e22_fc20, Divide, 128, 32, 0, &[1, 2][..]),
@@ -488,8 +505,22 @@ mod tests {
             (0x4e22_f420, Maximum, 128, 32, 0, &[1, 2][..]),
             (0x4ea2_f420, Minimum, 128, 32, 0, &[1, 2][..]),
             // FMLS accumulates: its first operand is the old destination.
-            (0x4ea2_cc05, FusedMultiplySubtract, 128, 32, 5, &[5, 0, 2][..]),
-            (0x4ee3_cc06, FusedMultiplySubtract, 128, 64, 6, &[6, 0, 3][..]),
+            (
+                0x4ea2_cc05,
+                FusedMultiplySubtract,
+                128,
+                32,
+                5,
+                &[5, 0, 2][..],
+            ),
+            (
+                0x4ee3_cc06,
+                FusedMultiplySubtract,
+                128,
+                64,
+                6,
+                &[6, 0, 3][..],
+            ),
             (0x4ea0_f820, Abs, 128, 32, 0, &[1][..]),
             (0x4ee0_fbdf, Abs, 128, 64, 31, &[30][..]),
             (0x4e22_e420, Equal, 128, 32, 0, &[1, 2][..]),
@@ -516,14 +547,35 @@ mod tests {
             (0x4e61_7841, WidenConvertUpper, 128, 64, 1, &[2][..]),
             // By element: fmla v31.4s, v28.4s, v19.s[0];
             // fmul v1.4s, v2.4s, v3.s[3]; fmla v0.2d, v1.2d, v2.d[1].
-            (0x4f93_139f, FusedMultiplyAddElement0, 128, 32, 31, &[31, 28, 19][..]),
+            (
+                0x4f93_139f,
+                FusedMultiplyAddElement0,
+                128,
+                32,
+                31,
+                &[31, 28, 19][..],
+            ),
             (0x4fa3_9841, MultiplyElement3, 128, 32, 1, &[2, 3][..]),
-            (0x4fc2_1820, FusedMultiplyAddElement1, 128, 64, 0, &[0, 1, 2][..]),
+            (
+                0x4fc2_1820,
+                FusedMultiplyAddElement1,
+                128,
+                64,
+                0,
+                &[0, 1, 2][..],
+            ),
             (0x4e21_d820, ConvertFromSigned, 128, 32, 0, &[1][..]),
             (0x0e21_d820, ConvertFromSigned, 64, 32, 0, &[1][..]),
             (0x6e61_d820, ConvertFromUnsigned, 128, 64, 0, &[1][..]),
             (0x4ea1_b820, ConvertToSignedTowardZero, 128, 32, 0, &[1][..]),
-            (0x6ee1_b820, ConvertToUnsignedTowardZero, 128, 64, 0, &[1][..]),
+            (
+                0x6ee1_b820,
+                ConvertToUnsignedTowardZero,
+                128,
+                64,
+                0,
+                &[1][..],
+            ),
         ] {
             let (status, effects) =
                 lift_gaps(word).unwrap_or_else(|| panic!("missing lift for {word:08x}"));
@@ -617,12 +669,37 @@ mod tests {
         for (word, mnemonic, op, bits, lane_bits) in [
             (0x0e21_7820_u32, "fcvtl ", WidenConvert, 128_u16, 32_u16),
             (0x4e21_7820, "fcvtl2 ", WidenConvertUpper, 128, 32),
-            (0x0e21_6820, "fcvtn ", NarrowConvert { upper: false }, 64, 16),
-            (0x4e21_6820, "fcvtn2 ", NarrowConvert { upper: true }, 128, 16),
+            (
+                0x0e21_6820,
+                "fcvtn ",
+                NarrowConvert { upper: false },
+                64,
+                16,
+            ),
+            (
+                0x4e21_6820,
+                "fcvtn2 ",
+                NarrowConvert { upper: true },
+                128,
+                16,
+            ),
         ] {
-            assert!(text(word).starts_with(mnemonic), "{word:#x} -> {}", text(word));
+            assert!(
+                text(word).starts_with(mnemonic),
+                "{word:#x} -> {}",
+                text(word)
+            );
             let (_, effects) = lift_gaps(word).unwrap();
-            let [Effect::Aarch64VectorFloat { op: got_op, bits: got_bits, lane_bits: got_lane, operands, .. }] = effects.as_slice() else {
+            let [
+                Effect::Aarch64VectorFloat {
+                    op: got_op,
+                    bits: got_bits,
+                    lane_bits: got_lane,
+                    operands,
+                    ..
+                },
+            ] = effects.as_slice()
+            else {
                 panic!("{effects:?}");
             };
             assert_eq!((*got_op, *got_bits, *got_lane), (op, bits, lane_bits));
@@ -631,35 +708,185 @@ mod tests {
 
         // Across-lanes, 3-same f32/f64, 2-reg f32/f64, and FP16 forms.
         for (word, mnemonic, op, bits, lane_bits, expected_ops) in [
-            (0x6e30_c820_u32, "fmaxnmv ", MaxNumberAcross, 128_u16, 32_u16, vec![vector(1, 128)]),
-            (0x6eb0_c820, "fminnmv ", MinNumberAcross, 128, 32, vec![vector(1, 128)]),
-            (0x6e30_f820, "fmaxv ", MaxAcross, 128, 32, vec![vector(1, 128)]),
-            (0x6eb0_f820, "fminv ", MinAcross, 128, 32, vec![vector(1, 128)]),
-            (0x0e30_f820, "fmaxv ", MaxAcross, 64, 16, vec![vector(1, 64)]),
-            (0x4eb0_c820, "fminnmv ", MinNumberAcross, 128, 16, vec![vector(1, 128)]),
-            (0x6e22_d420, "faddp ", PairwiseAdd, 128, 32, vec![vector(1, 128), vector(2, 128)]),
-            (0x6ee2_ec20, "facgt ", AbsoluteGreaterThan, 128, 64, vec![vector(1, 128), vector(2, 128)]),
-            (0x6ea1_f820, "fsqrt ", SquareRoot, 128, 32, vec![vector(1, 128)]),
-            (0x4e21_b820, "fcvtms ", ConvertToSignedNegative, 128, 32, vec![vector(1, 128)]),
-            (0x6e21_a820, "fcvtnu ", ConvertToUnsignedNearestEven, 128, 32, vec![vector(1, 128)]),
-            (0x0e5d_17df, "fadd ", Add, 64, 16, vec![vector(30, 64), vector(29, 64)]),
-            (0x0ec2_1420, "fsub ", Subtract, 64, 16, vec![vector(1, 64), vector(2, 64)]),
-            (0x6e42_1c20, "fmul ", Multiply, 128, 16, vec![vector(1, 128), vector(2, 128)]),
-            (0x4e42_0c20, "fmla ", FusedMultiplyAdd, 128, 16, vec![vector(0, 128), vector(1, 128), vector(2, 128)]),
+            (
+                0x6e30_c820_u32,
+                "fmaxnmv ",
+                MaxNumberAcross,
+                128_u16,
+                32_u16,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x6eb0_c820,
+                "fminnmv ",
+                MinNumberAcross,
+                128,
+                32,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x6e30_f820,
+                "fmaxv ",
+                MaxAcross,
+                128,
+                32,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x6eb0_f820,
+                "fminv ",
+                MinAcross,
+                128,
+                32,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x0e30_f820,
+                "fmaxv ",
+                MaxAcross,
+                64,
+                16,
+                vec![vector(1, 64)],
+            ),
+            (
+                0x4eb0_c820,
+                "fminnmv ",
+                MinNumberAcross,
+                128,
+                16,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x6e22_d420,
+                "faddp ",
+                PairwiseAdd,
+                128,
+                32,
+                vec![vector(1, 128), vector(2, 128)],
+            ),
+            (
+                0x6ee2_ec20,
+                "facgt ",
+                AbsoluteGreaterThan,
+                128,
+                64,
+                vec![vector(1, 128), vector(2, 128)],
+            ),
+            (
+                0x6ea1_f820,
+                "fsqrt ",
+                SquareRoot,
+                128,
+                32,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x4e21_b820,
+                "fcvtms ",
+                ConvertToSignedNegative,
+                128,
+                32,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x6e21_a820,
+                "fcvtnu ",
+                ConvertToUnsignedNearestEven,
+                128,
+                32,
+                vec![vector(1, 128)],
+            ),
+            (
+                0x0e5d_17df,
+                "fadd ",
+                Add,
+                64,
+                16,
+                vec![vector(30, 64), vector(29, 64)],
+            ),
+            (
+                0x0ec2_1420,
+                "fsub ",
+                Subtract,
+                64,
+                16,
+                vec![vector(1, 64), vector(2, 64)],
+            ),
+            (
+                0x6e42_1c20,
+                "fmul ",
+                Multiply,
+                128,
+                16,
+                vec![vector(1, 128), vector(2, 128)],
+            ),
+            (
+                0x4e42_0c20,
+                "fmla ",
+                FusedMultiplyAdd,
+                128,
+                16,
+                vec![vector(0, 128), vector(1, 128), vector(2, 128)],
+            ),
             (0x2ef8_fbdf, "fneg ", Negate, 64, 16, vec![vector(30, 64)]),
-            (0x0e79_abfe, "fcvtns ", ConvertToSignedNearestEven, 64, 16, vec![vector(31, 64)]),
-            (0x4f22_9820, "fmul ", MultiplyElement6, 128, 16, vec![vector(1, 128), vector(2, 128)]),
-            (0x0f35_1841, "fmla ", FusedMultiplyAddElement7, 64, 16, vec![vector(1, 64), vector(2, 64), vector(5, 128)]),
-            (0x4f0f_5020, "fmls ", FusedMultiplySubtractElement0, 128, 16, vec![vector(0, 128), vector(1, 128), vector(15, 128)]),
+            (
+                0x0e79_abfe,
+                "fcvtns ",
+                ConvertToSignedNearestEven,
+                64,
+                16,
+                vec![vector(31, 64)],
+            ),
+            (
+                0x4f22_9820,
+                "fmul ",
+                MultiplyElement6,
+                128,
+                16,
+                vec![vector(1, 128), vector(2, 128)],
+            ),
+            (
+                0x0f35_1841,
+                "fmla ",
+                FusedMultiplyAddElement7,
+                64,
+                16,
+                vec![vector(1, 64), vector(2, 64), vector(5, 128)],
+            ),
+            (
+                0x4f0f_5020,
+                "fmls ",
+                FusedMultiplySubtractElement0,
+                128,
+                16,
+                vec![vector(0, 128), vector(1, 128), vector(15, 128)],
+            ),
         ] {
-            assert!(text(word).starts_with(mnemonic), "{word:#x} -> {}", text(word));
+            assert!(
+                text(word).starts_with(mnemonic),
+                "{word:#x} -> {}",
+                text(word)
+            );
             let (status, effects) =
                 lift_gaps(word).unwrap_or_else(|| panic!("missing lift for {word:08x}"));
             assert_eq!(status, LiftStatus::Exact, "{word:08x}");
-            let [Effect::Aarch64VectorFloat { op: got_op, bits: got_bits, lane_bits: got_lane, operands, .. }] = effects.as_slice() else {
+            let [
+                Effect::Aarch64VectorFloat {
+                    op: got_op,
+                    bits: got_bits,
+                    lane_bits: got_lane,
+                    operands,
+                    ..
+                },
+            ] = effects.as_slice()
+            else {
                 panic!("{effects:?}");
             };
-            assert_eq!((*got_op, *got_bits, *got_lane), (op, bits, lane_bits), "{word:08x}");
+            assert_eq!(
+                (*got_op, *got_bits, *got_lane),
+                (op, bits, lane_bits),
+                "{word:08x}"
+            );
             assert_eq!(operands, &expected_ops, "{word:08x}");
             assert_eq!(operands.len(), op.operand_count(), "{word:08x}");
         }

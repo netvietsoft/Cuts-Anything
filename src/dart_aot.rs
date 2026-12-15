@@ -71,8 +71,14 @@ fn snapshot_kind_name(kind: u64) -> &'static str {
 }
 
 pub fn parse_snapshot_header(label: &str, bytes: &[u8]) -> Result<DartSnapshotHeader> {
-    ensure!(bytes.len() >= 56, "Dart snapshot header truncated (< 56 bytes)");
-    ensure!(bytes[..4] == DART_SNAPSHOT_MAGIC, "invalid Dart snapshot magic");
+    ensure!(
+        bytes.len() >= 56,
+        "Dart snapshot header truncated (< 56 bytes)"
+    );
+    ensure!(
+        bytes[..4] == DART_SNAPSHOT_MAGIC,
+        "invalid Dart snapshot magic"
+    );
     let size = u64::from_le_bytes(bytes[4..12].try_into().unwrap());
     let kind_raw = u64::from_le_bytes(bytes[12..20].try_into().unwrap());
     let ver_slice = &bytes[20..52];
@@ -217,7 +223,12 @@ pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
     }))
 }
 
-fn scan_dart_functions(code: &[u8], base_va: u64, arch: &str, max_funcs: usize) -> Vec<DartFunctionHint> {
+fn scan_dart_functions(
+    code: &[u8],
+    base_va: u64,
+    arch: &str,
+    max_funcs: usize,
+) -> Vec<DartFunctionHint> {
     let mut starts = Vec::new();
     match arch {
         "aarch64" => {
@@ -246,7 +257,11 @@ fn scan_dart_functions(code: &[u8], base_va: u64, arch: &str, max_funcs: usize) 
 
     let mut out = Vec::with_capacity(starts.len());
     for (idx, &start_off) in starts.iter().enumerate() {
-        let next_off = starts.get(idx + 1).copied().unwrap_or(code.len()).min(start_off + 4096);
+        let next_off = starts
+            .get(idx + 1)
+            .copied()
+            .unwrap_or(code.len())
+            .min(start_off + 4096);
         let body = &code[start_off..next_off];
         let mut pool_offsets = Vec::new();
         if arch == "aarch64" {
@@ -314,7 +329,11 @@ pub fn decompile_dart_function(
             ));
         }
         if !f.pool_offsets.is_empty() {
-            let pp_desc: Vec<String> = f.pool_offsets.iter().map(|o| format!("[PP+0x{o:x}]")).collect();
+            let pp_desc: Vec<String> = f
+                .pool_offsets
+                .iter()
+                .map(|o| format!("[PP+0x{o:x}]"))
+                .collect();
             edits.push(annotations::Edit::set(
                 annotations::FUNCTION_COMMENT,
                 f.address.clone(),
@@ -335,7 +354,10 @@ pub fn decompile_dart_function(
         )?;
     }
 
-    let va = if let Some(hex) = target.strip_prefix("0x").or_else(|| target.strip_prefix("0X")) {
+    let va = if let Some(hex) = target
+        .strip_prefix("0x")
+        .or_else(|| target.strip_prefix("0X"))
+    {
         u64::from_str_radix(hex, 16)?
     } else if let Some(f) = report
         .functions

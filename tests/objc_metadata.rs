@@ -7,9 +7,9 @@
 #[path = "objc_builder.rs"]
 mod objc_builder;
 
-use objc_builder::*;
 use cuts::macho_meta::{MachoMeta, MetaStatus, PlainPointers, pointer_source};
 use cuts::objc::{self, ClassTarget};
+use objc_builder::*;
 
 const CODE: u32 = S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS;
 
@@ -624,8 +624,8 @@ fn query(
 
 #[test]
 fn class_method_samples_continue_into_category_methods() {
-    use serde_json::json;
     use cuts::macho_meta_query::{ImageMetadata, Request, answer};
+    use serde_json::json;
 
     let (meta, objc) = parsed(&fixture(CPU_TYPE_ARM64));
     let md = ImageMetadata {

@@ -356,8 +356,16 @@ fn structures(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
     let lane = shape.lane;
     // Bytes the instruction transfers.
     let bytes = i64::from(shape.count) * if shape.quad { 16 } else { 8 };
-    let stride = if shape.count == 3 && !shape.quad { 8 } else { 16 };
-    let mem_bits = if shape.count == 3 && !shape.quad { 64 } else { 128 };
+    let stride = if shape.count == 3 && !shape.quad {
+        8
+    } else {
+        16
+    };
+    let mem_bits = if shape.count == 3 && !shape.quad {
+        64
+    } else {
+        128
+    };
     let memory = |index: i64| Value::ReadMemoryLanes {
         address: memory_address(base, index * stride),
         bits: mem_bits,

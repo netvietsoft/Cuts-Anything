@@ -94,8 +94,18 @@ pub fn families() -> Vec<Family> {
         family("jvm_class", corpus::jvm_seeds, check_jvm_class, 20_000),
         family("wasm", corpus::wasm_seeds, check_wasm, 1_500),
         family("pyc", corpus::pyc_seeds, check_pyc, 4_000),
-        family("pyinstaller", corpus::pyinstaller_seeds, check_pyinstaller, 1_500),
-        family("lua_bytecode", corpus::lua_bytecode_seeds, check_lua_bytecode, 8_000),
+        family(
+            "pyinstaller",
+            corpus::pyinstaller_seeds,
+            check_pyinstaller,
+            1_500,
+        ),
+        family(
+            "lua_bytecode",
+            corpus::lua_bytecode_seeds,
+            check_lua_bytecode,
+            8_000,
+        ),
         family("asar", corpus::asar_seeds, check_asar, 4_000),
         family("hermes", corpus::hermes_seeds, check_hermes, 8_000),
         family(
@@ -104,7 +114,12 @@ pub fn families() -> Vec<Family> {
             check_il2cpp_metadata,
             8_000,
         ),
-        family("unreal_pak", corpus::unreal_pak_seeds, check_unreal_pak, 4_000),
+        family(
+            "unreal_pak",
+            corpus::unreal_pak_seeds,
+            check_unreal_pak,
+            4_000,
+        ),
         family("spirv", corpus::spirv_seeds, check_spirv, 8_000),
         Family {
             // The magic strings of the two derived descriptor kinds are not

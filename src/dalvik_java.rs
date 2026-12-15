@@ -308,7 +308,13 @@ pub(crate) fn build_dex_lineage_and_oss(
     );
     let has_app_or_modified = descriptors.iter().any(|d| {
         !matches!(
-            oss_resolver::classify_symbol_or_class(d, &oss_report, link_ctx.oss_policy, true, false),
+            oss_resolver::classify_symbol_or_class(
+                d,
+                &oss_report,
+                link_ctx.oss_policy,
+                true,
+                false
+            ),
             ItemDisposition::SkipUnmodifiedOss(_)
         )
     });
@@ -393,7 +399,8 @@ pub fn decompile_dex_bytes(
 
     for (cls, _) in &selected {
         let caller_cls_fqn = descriptor_to_java_fqn(cls.descriptor.value.as_str());
-        if let Some(mp) = dex::class_methods(dex_bytes, cls.index, 0, max_methods.min(128)).methods {
+        if let Some(mp) = dex::class_methods(dex_bytes, cls.index, 0, max_methods.min(128)).methods
+        {
             for m in mp.items {
                 if m.code_item_offset.is_none() {
                     continue;
@@ -558,7 +565,9 @@ fn ingest_apk_zip_bytes(
             }
         } else if allow_nested_apks && lower.ends_with(".apk") {
             let mut raw = Vec::new();
-            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() && raw.starts_with(b"PK\x03\x04") {
+            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
+                && raw.starts_with(b"PK\x03\x04")
+            {
                 let _ = ingest_apk_zip_bytes(
                     &raw,
                     &label,
@@ -659,7 +668,9 @@ pub fn decompile_dex_or_apk_path(
                         .map(|s| s.to_string_lossy().into_owned())
                         .unwrap_or(fname);
                     native_blobs.push((label, raw));
-                } else if (fname.ends_with(".apk") || fname.ends_with(".apks") || fname.ends_with(".xapk"))
+                } else if (fname.ends_with(".apk")
+                    || fname.ends_with(".apks")
+                    || fname.ends_with(".xapk"))
                     && let Ok(meta) = fs::metadata(&p)
                     && meta.len() <= 256 * 1024 * 1024
                     && let Ok(raw) = fs::read(&p)
@@ -924,9 +935,7 @@ impl ResourceNameIndex {
     }
 
     fn lookup(&self, id: u32) -> Option<(&str, &str)> {
-        self.entries
-            .get(&id)
-            .map(|(t, n)| (t.as_str(), n.as_str()))
+        self.entries.get(&id).map(|(t, n)| (t.as_str(), n.as_str()))
     }
 }
 
@@ -1176,10 +1185,14 @@ impl JavaType {
         match (a, b) {
             (Self::Unknown, other) | (other, Self::Unknown) => other.clone(),
             (Self::Null, other) | (other, Self::Null) if other.is_reference() => other.clone(),
-            (Self::Null, Self::Int) | (Self::Int, Self::Null) => Self::Class("java/lang/Object".to_owned()),
+            (Self::Null, Self::Int) | (Self::Int, Self::Null) => {
+                Self::Class("java/lang/Object".to_owned())
+            }
             (Self::Boolean, Self::Int | Self::Byte | Self::Short | Self::Char)
             | (Self::Int | Self::Byte | Self::Short | Self::Char, Self::Boolean) => Self::Int,
-            (Self::Byte, Self::Short | Self::Int) | (Self::Short | Self::Int, Self::Byte) => Self::Int,
+            (Self::Byte, Self::Short | Self::Int) | (Self::Short | Self::Int, Self::Byte) => {
+                Self::Int
+            }
             (Self::Short, Self::Int) | (Self::Int, Self::Short) => Self::Int,
             (Self::Char, Self::Int) | (Self::Int, Self::Char) => Self::Int,
             (Self::Array(ia), Self::Array(ib)) => Self::Array(Box::new(Self::join(ia, ib))),
@@ -1281,7 +1294,10 @@ impl ImportTable {
             .filter(|s| !s.is_empty())
             .map(sanitize_java_ident)
             .collect();
-        let top_simple = parts.first().cloned().unwrap_or_else(|| "Object".to_owned());
+        let top_simple = parts
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "Object".to_owned());
         let joined = parts.join(".");
 
         if pkg_java == self.current_pkg_java {
@@ -1762,11 +1778,7 @@ enum CallKind {
 
 #[derive(Debug, Clone)]
 enum CondExpr {
-    Cmp {
-        op: CondOp,
-        lhs: Expr,
-        rhs: Expr,
-    },
+    Cmp { op: CondOp, lhs: Expr, rhs: Expr },
     Not(Box<CondExpr>),
     And(Box<CondExpr>, Box<CondExpr>),
     Or(Box<CondExpr>, Box<CondExpr>),
@@ -1873,13 +1885,17 @@ impl BasicBlock {
         let mut s = Vec::new();
         match &self.term {
             BlockTerm::Fall(t) | BlockTerm::Goto(t) => s.push(*t),
-            BlockTerm::Cond { true_bb, false_bb, .. } => {
+            BlockTerm::Cond {
+                true_bb, false_bb, ..
+            } => {
                 s.push(*true_bb);
                 if false_bb != true_bb {
                     s.push(*false_bb);
                 }
             }
-            BlockTerm::Switch { cases, default_bb, .. } => {
+            BlockTerm::Switch {
+                cases, default_bb, ..
+            } => {
                 for (_, t) in cases {
                     if !s.contains(t) {
                         s.push(*t);
@@ -2088,9 +2104,15 @@ fn extract_fill_array_elems(
     rows: &[DexInstruction],
     target_unit: usize,
 ) -> Option<(u16, Vec<u64>)> {
-    let idx = rows.binary_search_by_key(&target_unit, |r| r.unit_offset).ok()?;
+    let idx = rows
+        .binary_search_by_key(&target_unit, |r| r.unit_offset)
+        .ok()?;
     let payload = rows.get(idx)?;
-    let Some(DexPayload::ArrayData { element_width, size }) = payload.payload.as_ref() else {
+    let Some(DexPayload::ArrayData {
+        element_width,
+        size,
+    }) = payload.payload.as_ref()
+    else {
         return None;
     };
     let width = usize::from(*element_width);
@@ -2206,7 +2228,11 @@ fn lift_method_rows(
                     stmt = RawStmt::Assign {
                         dest: aa,
                         rhs: prod.expr,
-                        def_ty: if prod.ret_ty == JavaType::Unknown { ty } else { prod.ret_ty },
+                        def_ty: if prod.ret_ty == JavaType::Unknown {
+                            ty
+                        } else {
+                            prod.ret_ty
+                        },
                     };
                 } else {
                     stmt = RawStmt::Assign {
@@ -2251,7 +2277,10 @@ fn lift_method_rows(
                 };
                 stmt = RawStmt::Assign {
                     dest,
-                    rhs: Expr::IntLit { val, ty: ty.clone() },
+                    rhs: Expr::IntLit {
+                        val,
+                        ty: ty.clone(),
+                    },
                     def_ty: ty,
                 };
             }
@@ -2337,7 +2366,10 @@ fn lift_method_rows(
                     .type_descriptor(u32::from(second), operand_file_off)
                     .map(|n| n.value)
                     .unwrap_or_else(|_| "Ljava/lang/Object;".to_owned());
-                let internal = desc.trim_start_matches('L').trim_end_matches(';').to_owned();
+                let internal = desc
+                    .trim_start_matches('L')
+                    .trim_end_matches(';')
+                    .to_owned();
                 let ty = JavaType::Class(internal.clone());
                 stmt = RawStmt::Assign {
                     dest: aa,
@@ -2393,7 +2425,8 @@ fn lift_method_rows(
             }
             0x26 if len >= 6 => {
                 if let Some(ref target) = row.target
-                    && let Some((w, elems)) = extract_fill_array_elems(code, rows, target.unit_offset)
+                    && let Some((w, elems)) =
+                        extract_fill_array_elems(code, rows, target.unit_offset)
                 {
                     stmt = RawStmt::FillArrayData {
                         arr_reg: aa,
@@ -2404,7 +2437,11 @@ fn lift_method_rows(
             }
             0x27 => term = RawTerm::Throw(aa),
             0x28..=0x2a => {
-                if let ControlFlow::Branch { target, fallthrough: None } = transfer {
+                if let ControlFlow::Branch {
+                    target,
+                    fallthrough: None,
+                } = transfer
+                {
                     term = RawTerm::Goto(*target);
                 } else {
                     term = RawTerm::OpaqueStop("unresolved goto".to_owned());
@@ -2461,11 +2498,7 @@ fn lift_method_rows(
                     CondOp::Gt,
                     CondOp::Le,
                 ][usize::from((op - 0x32) % 6)];
-                let (lhs, rhs) = if op < 0x38 {
-                    (a, Some(b))
-                } else {
-                    (aa, None)
-                };
+                let (lhs, rhs) = if op < 0x38 { (a, Some(b)) } else { (aa, None) };
                 if let ControlFlow::Branch {
                     target,
                     fallthrough: Some(next),
@@ -2709,34 +2742,155 @@ fn lift_method_rows(
 }
 
 fn decode_unary_op(op: u8, src: u16) -> (Expr, JavaType) {
-    let mk_in = |ty: JavaType| {
-        Box::new(Expr::RegRead {
-            reg: src,
-            ty,
-        })
-    };
+    let mk_in = |ty: JavaType| Box::new(Expr::RegRead { reg: src, ty });
     match op {
-        0x7b => (Expr::UnaryNeg { inner: mk_in(JavaType::Int), ty: JavaType::Int }, JavaType::Int),
-        0x7c => (Expr::BitNot { inner: mk_in(JavaType::Int), ty: JavaType::Int }, JavaType::Int),
-        0x7d => (Expr::UnaryNeg { inner: mk_in(JavaType::Long), ty: JavaType::Long }, JavaType::Long),
-        0x7e => (Expr::BitNot { inner: mk_in(JavaType::Long), ty: JavaType::Long }, JavaType::Long),
-        0x7f => (Expr::UnaryNeg { inner: mk_in(JavaType::Float), ty: JavaType::Float }, JavaType::Float),
-        0x80 => (Expr::UnaryNeg { inner: mk_in(JavaType::Double), ty: JavaType::Double }, JavaType::Double),
-        0x81 => (Expr::Cast { target: JavaType::Long, inner: mk_in(JavaType::Int) }, JavaType::Long),
-        0x82 => (Expr::Cast { target: JavaType::Float, inner: mk_in(JavaType::Int) }, JavaType::Float),
-        0x83 => (Expr::Cast { target: JavaType::Double, inner: mk_in(JavaType::Int) }, JavaType::Double),
-        0x84 => (Expr::Cast { target: JavaType::Int, inner: mk_in(JavaType::Long) }, JavaType::Int),
-        0x85 => (Expr::Cast { target: JavaType::Float, inner: mk_in(JavaType::Long) }, JavaType::Float),
-        0x86 => (Expr::Cast { target: JavaType::Double, inner: mk_in(JavaType::Long) }, JavaType::Double),
-        0x87 => (Expr::Cast { target: JavaType::Int, inner: mk_in(JavaType::Float) }, JavaType::Int),
-        0x88 => (Expr::Cast { target: JavaType::Long, inner: mk_in(JavaType::Float) }, JavaType::Long),
-        0x89 => (Expr::Cast { target: JavaType::Double, inner: mk_in(JavaType::Float) }, JavaType::Double),
-        0x8a => (Expr::Cast { target: JavaType::Int, inner: mk_in(JavaType::Double) }, JavaType::Int),
-        0x8b => (Expr::Cast { target: JavaType::Long, inner: mk_in(JavaType::Double) }, JavaType::Long),
-        0x8c => (Expr::Cast { target: JavaType::Float, inner: mk_in(JavaType::Double) }, JavaType::Float),
-        0x8d => (Expr::Cast { target: JavaType::Byte, inner: mk_in(JavaType::Int) }, JavaType::Byte),
-        0x8e => (Expr::Cast { target: JavaType::Char, inner: mk_in(JavaType::Int) }, JavaType::Char),
-        _ => (Expr::Cast { target: JavaType::Short, inner: mk_in(JavaType::Int) }, JavaType::Short),
+        0x7b => (
+            Expr::UnaryNeg {
+                inner: mk_in(JavaType::Int),
+                ty: JavaType::Int,
+            },
+            JavaType::Int,
+        ),
+        0x7c => (
+            Expr::BitNot {
+                inner: mk_in(JavaType::Int),
+                ty: JavaType::Int,
+            },
+            JavaType::Int,
+        ),
+        0x7d => (
+            Expr::UnaryNeg {
+                inner: mk_in(JavaType::Long),
+                ty: JavaType::Long,
+            },
+            JavaType::Long,
+        ),
+        0x7e => (
+            Expr::BitNot {
+                inner: mk_in(JavaType::Long),
+                ty: JavaType::Long,
+            },
+            JavaType::Long,
+        ),
+        0x7f => (
+            Expr::UnaryNeg {
+                inner: mk_in(JavaType::Float),
+                ty: JavaType::Float,
+            },
+            JavaType::Float,
+        ),
+        0x80 => (
+            Expr::UnaryNeg {
+                inner: mk_in(JavaType::Double),
+                ty: JavaType::Double,
+            },
+            JavaType::Double,
+        ),
+        0x81 => (
+            Expr::Cast {
+                target: JavaType::Long,
+                inner: mk_in(JavaType::Int),
+            },
+            JavaType::Long,
+        ),
+        0x82 => (
+            Expr::Cast {
+                target: JavaType::Float,
+                inner: mk_in(JavaType::Int),
+            },
+            JavaType::Float,
+        ),
+        0x83 => (
+            Expr::Cast {
+                target: JavaType::Double,
+                inner: mk_in(JavaType::Int),
+            },
+            JavaType::Double,
+        ),
+        0x84 => (
+            Expr::Cast {
+                target: JavaType::Int,
+                inner: mk_in(JavaType::Long),
+            },
+            JavaType::Int,
+        ),
+        0x85 => (
+            Expr::Cast {
+                target: JavaType::Float,
+                inner: mk_in(JavaType::Long),
+            },
+            JavaType::Float,
+        ),
+        0x86 => (
+            Expr::Cast {
+                target: JavaType::Double,
+                inner: mk_in(JavaType::Long),
+            },
+            JavaType::Double,
+        ),
+        0x87 => (
+            Expr::Cast {
+                target: JavaType::Int,
+                inner: mk_in(JavaType::Float),
+            },
+            JavaType::Int,
+        ),
+        0x88 => (
+            Expr::Cast {
+                target: JavaType::Long,
+                inner: mk_in(JavaType::Float),
+            },
+            JavaType::Long,
+        ),
+        0x89 => (
+            Expr::Cast {
+                target: JavaType::Double,
+                inner: mk_in(JavaType::Float),
+            },
+            JavaType::Double,
+        ),
+        0x8a => (
+            Expr::Cast {
+                target: JavaType::Int,
+                inner: mk_in(JavaType::Double),
+            },
+            JavaType::Int,
+        ),
+        0x8b => (
+            Expr::Cast {
+                target: JavaType::Long,
+                inner: mk_in(JavaType::Double),
+            },
+            JavaType::Long,
+        ),
+        0x8c => (
+            Expr::Cast {
+                target: JavaType::Float,
+                inner: mk_in(JavaType::Double),
+            },
+            JavaType::Float,
+        ),
+        0x8d => (
+            Expr::Cast {
+                target: JavaType::Byte,
+                inner: mk_in(JavaType::Int),
+            },
+            JavaType::Byte,
+        ),
+        0x8e => (
+            Expr::Cast {
+                target: JavaType::Char,
+                inner: mk_in(JavaType::Int),
+            },
+            JavaType::Char,
+        ),
+        _ => (
+            Expr::Cast {
+                target: JavaType::Short,
+                inner: mk_in(JavaType::Int),
+            },
+            JavaType::Short,
+        ),
     }
 }
 
@@ -2855,12 +3009,20 @@ fn build_cfg(
                 leaders.insert(*t);
                 need_split_next = true;
             }
-            RawTerm::Cond { true_unit, false_unit, .. } => {
+            RawTerm::Cond {
+                true_unit,
+                false_unit,
+                ..
+            } => {
                 leaders.insert(*true_unit);
                 leaders.insert(*false_unit);
                 need_split_next = true;
             }
-            RawTerm::Switch { cases, default_unit, .. } => {
+            RawTerm::Switch {
+                cases,
+                default_unit,
+                ..
+            } => {
                 leaders.insert(*default_unit);
                 for &(_, tu) in cases {
                     leaders.insert(tu);
@@ -3110,10 +3272,8 @@ fn build_cfg(
                             grouped.entry(tbb).or_default().push(val);
                         }
                     }
-                    let arm_list: Vec<(Vec<i32>, usize)> = grouped
-                        .into_iter()
-                        .map(|(tbb, vals)| (vals, tbb))
-                        .collect();
+                    let arm_list: Vec<(Vec<i32>, usize)> =
+                        grouped.into_iter().map(|(tbb, vals)| (vals, tbb)).collect();
                     Some(match resolve_bb(*default_unit) {
                         Some(dbb) => BlockTerm::Switch {
                             scrutinee: Expr::RegRead {
@@ -3186,7 +3346,9 @@ fn expr_effect(e: &Expr) -> EffectKind {
             .iter()
             .fold(EffectKind::Pure, |acc, el| merge_eff(acc, expr_effect(el))),
         Expr::Call { .. } | Expr::NewObj { .. } => EffectKind::HasEffects,
-        Expr::Ternary { cond, t_val, f_val, .. } => merge_eff(
+        Expr::Ternary {
+            cond, t_val, f_val, ..
+        } => merge_eff(
             cond_effect(cond),
             merge_eff(expr_effect(t_val), expr_effect(f_val)),
         ),
@@ -3268,7 +3430,9 @@ fn rewrite_expr_regs<F: FnMut(u16, &JavaType) -> Expr>(e: &mut Expr, f: &mut F) 
             rewrite_expr_regs(lhs, f);
             rewrite_expr_regs(rhs, f);
         }
-        Expr::Ternary { cond, t_val, f_val, .. } => {
+        Expr::Ternary {
+            cond, t_val, f_val, ..
+        } => {
             rewrite_cond_regs(cond, f);
             rewrite_expr_regs(t_val, f);
             rewrite_expr_regs(f_val, f);
@@ -3325,7 +3489,9 @@ fn count_ssa_uses_expr(e: &Expr, counts: &mut BTreeMap<usize, usize>) {
             count_ssa_uses_expr(lhs, counts);
             count_ssa_uses_expr(rhs, counts);
         }
-        Expr::Ternary { cond, t_val, f_val, .. } => {
+        Expr::Ternary {
+            cond, t_val, f_val, ..
+        } => {
             count_ssa_uses_cond(cond, counts);
             count_ssa_uses_expr(t_val, counts);
             count_ssa_uses_expr(f_val, counts);
@@ -3392,7 +3558,9 @@ fn substitute_ssa_in_expr(e: &mut Expr, target_id: usize, repl: &Expr) -> bool {
             substitute_ssa_in_expr(lhs, target_id, repl)
                 || substitute_ssa_in_expr(rhs, target_id, repl)
         }
-        Expr::Ternary { cond, t_val, f_val, .. } => {
+        Expr::Ternary {
+            cond, t_val, f_val, ..
+        } => {
             substitute_ssa_in_cond(cond, target_id, repl)
                 || substitute_ssa_in_expr(t_val, target_id, repl)
                 || substitute_ssa_in_expr(f_val, target_id, repl)
@@ -3409,8 +3577,7 @@ fn substitute_ssa_in_cond(c: &mut CondExpr, target_id: usize, repl: &Expr) -> bo
         }
         CondExpr::Not(inner) => substitute_ssa_in_cond(inner, target_id, repl),
         CondExpr::And(a, b) | CondExpr::Or(a, b) => {
-            substitute_ssa_in_cond(a, target_id, repl)
-                || substitute_ssa_in_cond(b, target_id, repl)
+            substitute_ssa_in_cond(a, target_id, repl) || substitute_ssa_in_cond(b, target_id, repl)
         }
     }
 }
@@ -3470,7 +3637,9 @@ fn collect_reg_reads(e: &Expr, out: &mut BTreeSet<u16>) {
             collect_reg_reads(lhs, out);
             collect_reg_reads(rhs, out);
         }
-        Expr::Ternary { cond, t_val, f_val, .. } => {
+        Expr::Ternary {
+            cond, t_val, f_val, ..
+        } => {
             collect_reg_reads_cond(cond, out);
             collect_reg_reads(t_val, out);
             collect_reg_reads(f_val, out);
@@ -3524,7 +3693,9 @@ fn fold_and_inline_blocks(blocks: &mut [BasicBlock]) {
         match &blk.term {
             BlockTerm::Cond { cond, .. } => collect_reg_reads_cond(cond, &mut term_reads),
             BlockTerm::Switch { scrutinee, .. } => collect_reg_reads(scrutinee, &mut term_reads),
-            BlockTerm::Return(Some(e)) | BlockTerm::Throw(e) => collect_reg_reads(e, &mut term_reads),
+            BlockTerm::Return(Some(e)) | BlockTerm::Throw(e) => {
+                collect_reg_reads(e, &mut term_reads)
+            }
             _ => {}
         }
         for r in term_reads {
@@ -3580,26 +3751,31 @@ fn fold_and_inline_blocks(blocks: &mut [BasicBlock]) {
         let mut cur_ssa: BTreeMap<u16, (usize, JavaType)> = BTreeMap::new();
         let mut rewritten: Vec<BlockOp> = Vec::with_capacity(blk.ops.len());
 
-        let map_read = |reg: u16, expected_ty: &JavaType, cur: &BTreeMap<u16, (usize, JavaType)>| {
-            if let Some((sid, def_ty)) = cur.get(&reg) {
-                let ty = if *expected_ty != JavaType::Unknown {
-                    expected_ty.clone()
+        let map_read =
+            |reg: u16, expected_ty: &JavaType, cur: &BTreeMap<u16, (usize, JavaType)>| {
+                if let Some((sid, def_ty)) = cur.get(&reg) {
+                    let ty = if *expected_ty != JavaType::Unknown {
+                        expected_ty.clone()
+                    } else {
+                        def_ty.clone()
+                    };
+                    Expr::SsaRead { id: *sid, ty }
                 } else {
-                    def_ty.clone()
-                };
-                Expr::SsaRead { id: *sid, ty }
-            } else {
-                Expr::RegRead {
-                    reg,
-                    ty: expected_ty.clone(),
+                    Expr::RegRead {
+                        reg,
+                        ty: expected_ty.clone(),
+                    }
                 }
-            }
-        };
+            };
 
         for op in blk.ops.drain(..) {
             match op {
                 BlockOp::Nop | BlockOp::AssignSsa { .. } => {}
-                BlockOp::AssignReg { reg, mut rhs, def_ty } => {
+                BlockOp::AssignReg {
+                    reg,
+                    mut rhs,
+                    def_ty,
+                } => {
                     rewrite_expr_regs(&mut rhs, &mut |r, t| map_read(r, t, &cur_ssa));
                     // Propagate move alias directly if RHS is pure SsaRead and doesn't lose type cast.
                     let ssa_id = next_ssa_id;
@@ -3725,9 +3901,9 @@ fn fold_and_inline_blocks(blocks: &mut [BasicBlock]) {
             };
             let sid = *ssa_id;
             let orig_reg = *reg;
-            let next_write = (i + 1..rewritten.len()).find(|&j| {
-                matches!(&rewritten[j], BlockOp::AssignSsa { reg: r2, .. } if *r2 == orig_reg)
-            });
+            let next_write = (i + 1..rewritten.len()).find(
+                |&j| matches!(&rewritten[j], BlockOp::AssignSsa { reg: r2, .. } if *r2 == orig_reg),
+            );
             let mut clobbered_before_last_use = false;
             if let Some(jw) = next_write {
                 let mut later_uses = BTreeMap::new();
@@ -3828,10 +4004,7 @@ fn rewrite_ssa_reads_expr<F: Fn(usize, &JavaType) -> Option<Expr>>(e: &mut Expr,
             rewrite_ssa_reads_expr(rhs, f);
         }
         Expr::Ternary {
-            cond,
-            t_val,
-            f_val,
-            ..
+            cond, t_val, f_val, ..
         } => {
             rewrite_ssa_reads_cond(cond, f);
             rewrite_ssa_reads_expr(t_val, f);
@@ -3923,11 +4096,7 @@ fn infer_expr_type(e: &Expr, fallback: &JavaType) -> JavaType {
     }
 }
 
-fn fold_block_idioms(
-    ops: &mut [BlockOp],
-    term: &mut BlockTerm,
-    live_out_ssas: &BTreeSet<usize>,
-) {
+fn fold_block_idioms(ops: &mut [BlockOp], term: &mut BlockTerm, live_out_ssas: &BTreeSet<usize>) {
     // 1. Fold Ssa copy aliases inside `AllocUninit` -> `invoke-direct <init>`.
     let mut alias_origin: BTreeMap<usize, usize> = BTreeMap::new();
     let mut alias_op_info: BTreeMap<usize, (usize, u16, usize)> = BTreeMap::new();
@@ -3973,7 +4142,15 @@ fn fold_block_idioms(
                     if let Some((ai, internal, alloc_reg)) = alloc_idx.get(&origin_id).cloned()
                         && owner_internal == &internal
                     {
-                        Some((ai, internal, alloc_reg, origin_id, *recv_id, param_descs.clone(), args.clone()))
+                        Some((
+                            ai,
+                            internal,
+                            alloc_reg,
+                            origin_id,
+                            *recv_id,
+                            param_descs.clone(),
+                            args.clone(),
+                        ))
                     } else {
                         None
                     }
@@ -4032,13 +4209,14 @@ fn fold_block_idioms(
                 }
             }
             if chain_ok {
-                let (keep_ssa, keep_reg) = if recv_id == origin_id || live_out_ssas.contains(&origin_id) {
-                    (origin_id, alloc_reg)
-                } else if let Some(&(_, r_reg, _)) = alias_op_info.get(&recv_id) {
-                    (recv_id, r_reg)
-                } else {
-                    (origin_id, alloc_reg)
-                };
+                let (keep_ssa, keep_reg) =
+                    if recv_id == origin_id || live_out_ssas.contains(&origin_id) {
+                        (origin_id, alloc_reg)
+                    } else if let Some(&(_, r_reg, _)) = alias_op_info.get(&recv_id) {
+                        (recv_id, r_reg)
+                    } else {
+                        (origin_id, alloc_reg)
+                    };
                 // If an unselected chain/origin SSA is live_out, skip clearing to stay conservative.
                 let dropped_live = (keep_ssa != origin_id && live_out_ssas.contains(&origin_id))
                     || chain_ssas
@@ -4147,12 +4325,7 @@ fn fold_block_idioms(
         match &ops[i] {
             BlockOp::AssignSsa {
                 ssa_id,
-                rhs:
-                    Expr::NewObj {
-                        internal,
-                        args,
-                        ..
-                    },
+                rhs: Expr::NewObj { internal, args, .. },
                 ..
             } if internal == "java/lang/StringBuilder" && args.len() <= 1 => {
                 let mut parts = Vec::new();
@@ -4182,7 +4355,10 @@ fn fold_block_idioms(
                         ..
                     },
                 ..
-            } if owner_internal == "java/lang/StringBuilder" && name == "append" && args.len() == 1 => {
+            } if owner_internal == "java/lang/StringBuilder"
+                && name == "append"
+                && args.len() == 1 =>
+            {
                 if let Expr::SsaRead { id: r_id, .. } = recv.as_ref()
                     && let Some(mut ch) = sb_chains.remove(r_id)
                 {
@@ -4202,7 +4378,10 @@ fn fold_block_idioms(
                 receiver: Some(recv),
                 args,
                 ..
-            }) if owner_internal == "java/lang/StringBuilder" && name == "append" && args.len() == 1 => {
+            }) if owner_internal == "java/lang/StringBuilder"
+                && name == "append"
+                && args.len() == 1 =>
+            {
                 if let Expr::SsaRead { id: r_id, .. } = recv.as_ref()
                     && let Some(ch) = sb_chains.get_mut(r_id)
                 {
@@ -4222,7 +4401,10 @@ fn fold_block_idioms(
                         ..
                     },
                 ..
-            } if owner_internal == "java/lang/StringBuilder" && name == "toString" && args.is_empty() => {
+            } if owner_internal == "java/lang/StringBuilder"
+                && name == "toString"
+                && args.is_empty() =>
+            {
                 if let Expr::SsaRead { id: r_id, .. } = recv.as_ref()
                     && let Some(ch) = sb_chains
                         .remove(r_id)
@@ -4292,7 +4474,10 @@ fn fold_block_idioms(
             let between_eff = ops[pos + 1..].iter().any(op_has_side_effect);
             if !between_eff
                 && let BlockOp::AssignSsa {
-                    rhs: Expr::Cmp { lhs: cl, rhs: cr, .. },
+                    rhs:
+                        Expr::Cmp {
+                            lhs: cl, rhs: cr, ..
+                        },
                     ..
                 } = &ops[pos]
             {
@@ -4480,9 +4665,9 @@ fn inline_single_use_ssas(
             if eff != EffectKind::Pure && intervening_side_effect {
                 continue;
             }
-            let reg_clobbered = ops[i + 1..end_k].iter().any(|op| {
-                matches!(op, BlockOp::AssignSsa { reg, .. } if rhs_reads.contains(reg))
-            });
+            let reg_clobbered = ops[i + 1..end_k]
+                .iter()
+                .any(|op| matches!(op, BlockOp::AssignSsa { reg, .. } if rhs_reads.contains(reg)));
             if reg_clobbered {
                 continue;
             }
@@ -4633,10 +4818,7 @@ fn collect_reg_read_types_expr(e: &Expr, out: &mut BTreeMap<u16, JavaType>) {
             collect_reg_read_types_expr(rhs, out);
         }
         Expr::Ternary {
-            cond,
-            t_val,
-            f_val,
-            ..
+            cond, t_val, f_val, ..
         } => {
             collect_reg_read_types_cond(cond, out);
             collect_reg_read_types_expr(t_val, out);
@@ -4690,7 +4872,8 @@ fn suggest_var_name(
             JavaType::Class(c) => c.as_str(),
             JavaType::Null | JavaType::Void => "Object",
         };
-        let role = if matches!(ty, JavaType::Class(c) if c.ends_with("Throwable") || c.ends_with("Exception")) {
+        let role = if matches!(ty, JavaType::Class(c) if c.ends_with("Throwable") || c.ends_with("Exception"))
+        {
             VarRole::CaughtEx
         } else {
             VarRole::Local
@@ -4743,13 +4926,9 @@ fn extract_rhs_producer_hint(rhs: &Expr) -> Option<String> {
     match rhs {
         Expr::Call { name, .. } if name != "<init>" => Some(name.clone()),
         Expr::FieldGet { name, .. } | Expr::StaticGet { name, .. } => Some(name.clone()),
-        Expr::NewObj { internal, .. } => Some(
-            internal
-                .rsplit('/')
-                .next()
-                .unwrap_or(internal)
-                .to_owned(),
-        ),
+        Expr::NewObj { internal, .. } => {
+            Some(internal.rsplit('/').next().unwrap_or(internal).to_owned())
+        }
         _ => None,
     }
 }
@@ -5265,7 +5444,8 @@ impl<'a> PrintCtx<'a> {
                         .insert(format!("R.{rt_s}.{rn_s}"));
                     return self.imp.render_r_type_access(&rt_s, &rn_s);
                 }
-                if val.abs() >= 0x10000 && val >= i64::from(i32::MIN) && val <= i64::from(i32::MAX) {
+                if val.abs() >= 0x10000 && val >= i64::from(i32::MIN) && val <= i64::from(i32::MAX)
+                {
                     format!("0x{:x}", val as u32 as i32)
                 } else {
                     format!("{val}")
@@ -5316,7 +5496,10 @@ impl<'a> PrintCtx<'a> {
             } => {
                 let o = self.render_expr(obj, &JavaType::Class(owner_internal.clone()), 15);
                 let fname = sanitize_java_ident(name);
-                if o == "this" && !self.local_var_names.contains(&fname) && owner_internal == self.current_internal {
+                if o == "this"
+                    && !self.local_var_names.contains(&fname)
+                    && owner_internal == self.current_internal
+                {
                     (fname, 16)
                 } else {
                     (format!("{o}.{fname}"), 15)
@@ -5328,7 +5511,8 @@ impl<'a> PrintCtx<'a> {
                 ..
             } => {
                 let fname = sanitize_java_ident(name);
-                if owner_internal == self.current_internal && !self.local_var_names.contains(&fname) {
+                if owner_internal == self.current_internal && !self.local_var_names.contains(&fname)
+                {
                     (fname, 16)
                 } else {
                     let cls_ref = self.imp.render_internal_class(owner_internal);
@@ -5346,9 +5530,9 @@ impl<'a> PrintCtx<'a> {
             } => {
                 let rendered_args = self.render_arg_list(args, param_descs);
                 if name == "<init>" {
-                    let recv_rendered = receiver
-                        .as_ref()
-                        .map(|recv| self.render_expr(recv, &JavaType::Class(owner_internal.clone()), 15));
+                    let recv_rendered = receiver.as_ref().map(|recv| {
+                        self.render_expr(recv, &JavaType::Class(owner_internal.clone()), 15)
+                    });
                     if recv_rendered.as_deref() == Some("this") || recv_rendered.is_none() {
                         let prefix = if owner_internal == self.current_internal {
                             "this"
@@ -5377,7 +5561,8 @@ impl<'a> PrintCtx<'a> {
                     } else if *kind == CallKind::Super {
                         (format!("super.{mname}({rendered_args})"), 15)
                     } else if let Some(recv) = receiver {
-                        let r = self.render_expr(recv, &JavaType::Class(owner_internal.clone()), 15);
+                        let r =
+                            self.render_expr(recv, &JavaType::Class(owner_internal.clone()), 15);
                         if r == "this" && owner_internal == self.current_internal {
                             (format!("{mname}({rendered_args})"), 15)
                         } else {
@@ -5422,7 +5607,10 @@ impl<'a> PrintCtx<'a> {
                 for el in elems {
                     rendered_elems.push(self.render_expr(el, &ety, 0));
                 }
-                (format!("new {tname}[]{{{}}}", rendered_elems.join(", ")), 14)
+                (
+                    format!("new {tname}[]{{{}}}", rendered_elems.join(", ")),
+                    14,
+                )
             }
             Expr::StringConcat { parts } => {
                 let mut chunks = Vec::new();
@@ -5474,7 +5662,12 @@ impl<'a> PrintCtx<'a> {
                 (format!("Double.compare({l}, {r}) /* {op_name} */"), 15)
             }
             Expr::CaughtException { .. } => ("ex".to_owned(), 16),
-            Expr::Ternary { cond, t_val, f_val, ty } => {
+            Expr::Ternary {
+                cond,
+                t_val,
+                f_val,
+                ty,
+            } => {
                 let cs = self.render_cond(cond, 3);
                 let ts = self.render_expr(t_val, ty, 2);
                 let fs = self.render_expr(f_val, ty, 2);
@@ -5541,7 +5734,9 @@ impl<'a> PrintCtx<'a> {
                             _ => format!("{inner} {} false", op.sym()),
                         };
                     }
-                    if lt.is_reference() || (lt == JavaType::Unknown && matches!(lhs, Expr::RegRead { .. })) {
+                    if lt.is_reference()
+                        || (lt == JavaType::Unknown && matches!(lhs, Expr::RegRead { .. }))
+                    {
                         let ls = self.render_expr(lhs, &lt, 9);
                         return format!("{ls} {} null", op.sym());
                     }
@@ -5623,12 +5818,7 @@ fn analyze_cfg(blocks: &[BasicBlock]) -> CfgAnalysis {
 
     let mut visited = vec![false; n];
     let mut postorder = Vec::new();
-    fn dfs_rpo(
-        u: usize,
-        blocks: &[BasicBlock],
-        visited: &mut [bool],
-        postorder: &mut Vec<usize>,
-    ) {
+    fn dfs_rpo(u: usize, blocks: &[BasicBlock], visited: &mut [bool], postorder: &mut Vec<usize>) {
         visited[u] = true;
         for s in blocks[u].succs() {
             if !visited[s] {
@@ -5741,7 +5931,9 @@ fn analyze_cfg(blocks: &[BasicBlock]) -> CfgAnalysis {
                 .collect();
             if latches.len() == 1 {
                 let l = latches[0];
-                if let BlockTerm::Cond { true_bb, false_bb, .. } = blocks[l].term
+                if let BlockTerm::Cond {
+                    true_bb, false_bb, ..
+                } = blocks[l].term
                     && (true_bb == h || false_bb == h)
                     && (!body.contains(&true_bb) || !body.contains(&false_bb))
                 {
@@ -5899,7 +6091,12 @@ impl<'a, 'b> Structurer<'a, 'b> {
                         out.push(JavaStmt::ExprStmt(format!("v{reg} = {rhs_s}")));
                     }
                 }
-                BlockOp::ArrayPut { arr, idx, val, elem_ty } => {
+                BlockOp::ArrayPut {
+                    arr,
+                    idx,
+                    val,
+                    elem_ty,
+                } => {
                     let a = self.pctx.render_expr(arr, &JavaType::Unknown, 15);
                     let i = self.pctx.render_expr(idx, &JavaType::Int, 0);
                     let v = self.pctx.render_expr(val, elem_ty, 0);
@@ -5907,7 +6104,8 @@ impl<'a, 'b> Structurer<'a, 'b> {
                 }
                 BlockOp::FillArrayData { arr, elems, .. } => {
                     let a = self.pctx.render_expr(arr, &JavaType::Unknown, 15);
-                    let vals: Vec<String> = elems.iter().map(|e| format!("{}", *e as i64)).collect();
+                    let vals: Vec<String> =
+                        elems.iter().map(|e| format!("{}", *e as i64)).collect();
                     out.push(JavaStmt::ExprStmt(format!(
                         "{a} = new int[]{{{}}}",
                         vals.join(", ")
@@ -5920,9 +6118,9 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     desc,
                     val,
                 } => {
-                    let o = self
-                        .pctx
-                        .render_expr(obj, &JavaType::Class(owner_internal.clone()), 15);
+                    let o =
+                        self.pctx
+                            .render_expr(obj, &JavaType::Class(owner_internal.clone()), 15);
                     let fty = JavaType::from_descriptor(desc);
                     let v = self.pctx.render_expr(val, &fty, 0);
                     let fname = sanitize_java_ident(name);
@@ -6226,7 +6424,12 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     if let Some(nh) = next_after_hdr
                         && nh != latch
                     {
-                        body.extend(self.structurize_region(nh, &latch_stops, inner_lctx, depth + 1));
+                        body.extend(self.structurize_region(
+                            nh,
+                            &latch_stops,
+                            inner_lctx,
+                            depth + 1,
+                        ));
                     }
                     body.extend(self.emit_block_ops(latch));
                     out.push(JavaStmt::DoWhile {
@@ -6253,7 +6456,8 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     };
                     let mut body =
                         self.structurize_region(body_entry, &loop_stops, inner_lctx, depth + 1);
-                    if let Some(for_stmt) = try_upgrade_while_to_for(&mut out, &cond_str, &mut body) {
+                    if let Some(for_stmt) = try_upgrade_while_to_for(&mut out, &cond_str, &mut body)
+                    {
                         out.push(for_stmt);
                     } else {
                         out.push(JavaStmt::While {
@@ -6282,9 +6486,17 @@ impl<'a, 'b> Structurer<'a, 'b> {
                         }
                     }
                     BlockTerm::Cond { .. } => {
-                        if let Some((c_str, t_bb, f_bb)) = self.coalesce_cond_chain(bb, &loop_stops) {
-                            let cond_stmt =
-                                self.build_branch_stmt(bb, &c_str, t_bb, f_bb, &loop_stops, inner_lctx, depth + 1);
+                        if let Some((c_str, t_bb, f_bb)) = self.coalesce_cond_chain(bb, &loop_stops)
+                        {
+                            let cond_stmt = self.build_branch_stmt(
+                                bb,
+                                &c_str,
+                                t_bb,
+                                f_bb,
+                                &loop_stops,
+                                inner_lctx,
+                                depth + 1,
+                            );
                             body.extend(cond_stmt.0);
                             if let Some(rest) = cond_stmt.1
                                 && rest != bb
@@ -6357,7 +6569,8 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     };
                     let mut arms = Vec::new();
                     for (vals, arm_bb) in cases {
-                        let mut arm_body = if sw_stops.contains(arm_bb) || Some(*arm_bb) == exit_bb {
+                        let mut arm_body = if sw_stops.contains(arm_bb) || Some(*arm_bb) == exit_bb
+                        {
                             Vec::new()
                         } else {
                             self.structurize_region(*arm_bb, &sw_stops, sw_lctx, depth + 1)
@@ -6367,7 +6580,8 @@ impl<'a, 'b> Structurer<'a, 'b> {
                         }
                         arms.push((vals.clone(), arm_body));
                     }
-                    let def_body = if sw_stops.contains(default_bb) || Some(*default_bb) == exit_bb {
+                    let def_body = if sw_stops.contains(default_bb) || Some(*default_bb) == exit_bb
+                    {
                         None
                     } else {
                         let mut d =
@@ -6563,7 +6777,11 @@ impl<'a, 'b> Structurer<'a, 'b> {
 
 fn extract_caught_ex_var_name(stmt: &JavaStmt) -> Option<String> {
     match stmt {
-        JavaStmt::VarDecl { name, init: Some(init), .. } if init == "ex" => Some(name.clone()),
+        JavaStmt::VarDecl {
+            name,
+            init: Some(init),
+            ..
+        } if init == "ex" => Some(name.clone()),
         JavaStmt::ExprStmt(s) => s
             .strip_suffix(" = ex")
             .map(|lhs| lhs.trim().to_owned())
@@ -6575,12 +6793,7 @@ fn extract_caught_ex_var_name(stmt: &JavaStmt) -> Option<String> {
 fn arm_ends_with_jump(stmts: &[JavaStmt]) -> bool {
     matches!(
         stmts.last(),
-        Some(
-            JavaStmt::Return(_)
-                | JavaStmt::Throw(_)
-                | JavaStmt::Break(_)
-                | JavaStmt::Continue(_)
-        )
+        Some(JavaStmt::Return(_) | JavaStmt::Throw(_) | JavaStmt::Break(_) | JavaStmt::Continue(_))
     )
 }
 
@@ -6602,7 +6815,9 @@ fn stmts_have_outer_continue(stmts: &[JavaStmt]) -> bool {
                     return true;
                 }
             }
-            JavaStmt::Switch { arms, default_body, .. } => {
+            JavaStmt::Switch {
+                arms, default_body, ..
+            } => {
                 if arms.iter().any(|(_, b)| stmts_have_outer_continue(b))
                     || default_body
                         .as_deref()
@@ -6675,7 +6890,11 @@ fn try_upgrade_while_to_for(
     };
 
     let init = match preceding.last()? {
-        JavaStmt::VarDecl { ty, name, init: Some(iv) } if name == var => {
+        JavaStmt::VarDecl {
+            ty,
+            name,
+            init: Some(iv),
+        } if name == var => {
             format!("{ty} {name} = {iv}")
         }
         JavaStmt::ExprStmt(s) if s.starts_with(&format!("{var} = ")) => s.clone(),
@@ -6788,7 +7007,13 @@ fn substitute_java_idents(expr: &str, map: &BTreeMap<String, String>) -> String 
                 && let Some(rep) = map.get(tok)
             {
                 out.push_str(rep);
-                if let Some(last) = rep.as_bytes().iter().rev().copied().find(|b| !b.is_ascii_whitespace()) {
+                if let Some(last) = rep
+                    .as_bytes()
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|b| !b.is_ascii_whitespace())
+                {
                     last_non_ws = Some(last);
                 }
             } else {
@@ -7123,9 +7348,7 @@ fn rewrite_return_exprs<F: Fn(&str) -> String>(stmts: &mut [JavaStmt], f: &F) {
                 rewrite_return_exprs(body, f);
             }
             JavaStmt::Switch {
-                arms,
-                default_body,
-                ..
+                arms, default_body, ..
             } => {
                 for (_, body) in arms {
                     rewrite_return_exprs(body, f);
@@ -7223,7 +7446,9 @@ fn collect_bool_and_const_int_vars(
             JavaStmt::VarDecl { ty, name, init } => {
                 if ty == "boolean" {
                     bool_vars.insert(name.clone());
-                } else if ty == "int" && let Some(rhs) = init {
+                } else if ty == "int"
+                    && let Some(rhs) = init
+                {
                     let ent = int_writes.entry(name.clone()).or_insert_with(|| (0, None));
                     ent.0 += 1;
                     ent.1 = Some(rhs.trim().to_owned());
@@ -7245,19 +7470,14 @@ fn collect_bool_and_const_int_vars(
                 collect_bool_and_const_int_vars(body, bool_vars, int_writes, mutated_vars);
             }
             JavaStmt::For {
-                init,
-                step,
-                body,
-                ..
+                init, step, body, ..
             } => {
                 mark_if_assignment(init, int_writes, mutated_vars);
                 mark_if_assignment(step, int_writes, mutated_vars);
                 collect_bool_and_const_int_vars(body, bool_vars, int_writes, mutated_vars);
             }
             JavaStmt::Switch {
-                arms,
-                default_body,
-                ..
+                arms, default_body, ..
             } => {
                 for (_, body) in arms {
                     collect_bool_and_const_int_vars(body, bool_vars, int_writes, mutated_vars);
@@ -7337,7 +7557,22 @@ fn rewrite_bool_assignments_in_stmts(
                     let lhs = s[..eq].trim();
                     let rhs = s[eq + 1..].trim();
                     let is_plain_assign = !rhs.starts_with('=')
-                        && !matches!(lhs.chars().next_back(), Some('!' | '=' | '<' | '>' | '+' | '-' | '*' | '/' | '%' | '&' | '|' | '^'));
+                        && !matches!(
+                            lhs.chars().next_back(),
+                            Some(
+                                '!' | '='
+                                    | '<'
+                                    | '>'
+                                    | '+'
+                                    | '-'
+                                    | '*'
+                                    | '/'
+                                    | '%'
+                                    | '&'
+                                    | '|'
+                                    | '^'
+                            )
+                        );
                     if is_plain_assign
                         && bool_vars.contains(lhs)
                         && (find_top_level_char(rhs, '?').is_some()
@@ -7368,9 +7603,7 @@ fn rewrite_bool_assignments_in_stmts(
                 rewrite_bool_assignments_in_stmts(body, bool_vars, const_bool_vars);
             }
             JavaStmt::Switch {
-                arms,
-                default_body,
-                ..
+                arms, default_body, ..
             } => {
                 for (_, body) in arms {
                     rewrite_bool_assignments_in_stmts(body, bool_vars, const_bool_vars);
@@ -7404,14 +7637,18 @@ fn rewrite_bool_assignments_in_stmts(
 
 fn collect_const_bool_int_map(
     stmts: &[JavaStmt],
-) -> (BTreeSet<String>, std::collections::BTreeMap<String, &'static str>) {
+) -> (
+    BTreeSet<String>,
+    std::collections::BTreeMap<String, &'static str>,
+) {
     let mut bool_vars = BTreeSet::new();
     let mut int_writes = std::collections::BTreeMap::new();
     let mut mutated_vars = BTreeSet::new();
     collect_bool_and_const_int_vars(stmts, &mut bool_vars, &mut int_writes, &mut mutated_vars);
     let mut const_bool = std::collections::BTreeMap::new();
     for (name, (count, rhs_opt)) in int_writes {
-        if count == 1 && !mutated_vars.contains(&name)
+        if count == 1
+            && !mutated_vars.contains(&name)
             && let Some(rhs) = rhs_opt
         {
             if rhs == "0" {
@@ -7454,9 +7691,7 @@ fn collect_all_catch_names(stmts: &[JavaStmt], out: &mut BTreeSet<String>) {
                 collect_all_catch_names(else_body, out);
             }
             JavaStmt::Switch {
-                arms,
-                default_body,
-                ..
+                arms, default_body, ..
             } => {
                 for (_, b) in arms {
                     collect_all_catch_names(b, out);
@@ -7498,9 +7733,9 @@ fn stmts_reference_ident_outside_own_catch(stmts: &[JavaStmt], ident: &str) -> b
     for st in stmts {
         let hit = match st {
             JavaStmt::Block(b) => stmts_reference_ident_outside_own_catch(b, ident),
-            JavaStmt::VarDecl { init, .. } => {
-                init.as_deref().is_some_and(|s| contains_java_ident(s, ident))
-            }
+            JavaStmt::VarDecl { init, .. } => init
+                .as_deref()
+                .is_some_and(|s| contains_java_ident(s, ident)),
             JavaStmt::ExprStmt(e) | JavaStmt::Throw(e) => contains_java_ident(e, ident),
             JavaStmt::Return(Some(e)) => contains_java_ident(e, ident),
             JavaStmt::Return(None) | JavaStmt::Break(_) | JavaStmt::Continue(_) => false,
@@ -7716,9 +7951,7 @@ fn dedup_stmts_in_scope(
                 i += 1;
             }
             JavaStmt::Switch {
-                arms,
-                default_body,
-                ..
+                arms, default_body, ..
             } => {
                 for (_, b) in arms {
                     let mut asub = scope.clone();
@@ -7760,7 +7993,10 @@ fn dedup_stmts_in_scope(
                         rename_ident_in_stmts(cbody, &rename_map);
                         if let Some(hty) = hoisted_types.get(&old_name)
                             && (hty == "Throwable" || hty == "Object" || hty == cty)
-                            && !matches!(cbody.last(), Some(JavaStmt::Return(_) | JavaStmt::Throw(_)))
+                            && !matches!(
+                                cbody.last(),
+                                Some(JavaStmt::Return(_) | JavaStmt::Throw(_))
+                            )
                         {
                             cbody.insert(0, JavaStmt::ExprStmt(format!("{old_name} = {fresh}")));
                         }
@@ -7907,10 +8143,7 @@ fn parse_new_enum_call(expr: &str) -> Option<(String, Vec<String>)> {
         return None;
     }
     let raw_name = &name_arg[1..name_arg.len() - 1];
-    let extra = args[2..]
-        .iter()
-        .map(|s| s.trim().to_owned())
-        .collect();
+    let extra = args[2..].iter().map(|s| s.trim().to_owned()).collect();
     Some((sanitize_java_ident(raw_name), extra))
 }
 
@@ -8152,7 +8385,11 @@ fn format_stmts(stmts: &[JavaStmt], indent: usize, out: &mut String) {
 // Single Class Reconstruction & Rendering
 // ---------------------------------------------------------------------------
 
-fn format_encoded_const(c: &DalvikEncodedConst, expected: &JavaType, imp: &mut ImportTable) -> String {
+fn format_encoded_const(
+    c: &DalvikEncodedConst,
+    expected: &JavaType,
+    imp: &mut ImportTable,
+) -> String {
     match c {
         DalvikEncodedConst::Bool(b) => if *b { "true" } else { "false" }.to_owned(),
         DalvikEncodedConst::Byte(v) => format!("{v}"),
@@ -8300,7 +8537,10 @@ fn scan_jca_crypto_in_method(blocks: &[BasicBlock]) -> Vec<&'static str> {
                     out.insert("HMAC");
                 }
             }
-            Expr::ArrayGet { arr, idx, .. } | Expr::Bin { lhs: arr, rhs: idx, .. } => {
+            Expr::ArrayGet { arr, idx, .. }
+            | Expr::Bin {
+                lhs: arr, rhs: idx, ..
+            } => {
                 visit_e(arr, out);
                 visit_e(idx, out);
             }
@@ -8537,17 +8777,16 @@ fn decompile_single_class(
         let pdescs = refs.full_parameter_descriptors(m.method.parameters_offset);
         if is_enum {
             let is_static_m = (m.access_flags & 0x0008) != 0;
-            let is_synth_values = (is_static_m
-                && m.method.name.value == "values"
-                && pdescs.is_empty())
-                || (is_static_m
-                    && m.method.name.value == "valueOf"
-                    && pdescs.len() == 1
-                    && pdescs[0] == "Ljava/lang/String;")
-                || m.method.name.value == "$values"
-                || ((m.access_flags & 0x1000) != 0
-                    && m.method.name.value.contains("values")
-                    && pdescs.is_empty());
+            let is_synth_values =
+                (is_static_m && m.method.name.value == "values" && pdescs.is_empty())
+                    || (is_static_m
+                        && m.method.name.value == "valueOf"
+                        && pdescs.len() == 1
+                        && pdescs[0] == "Ljava/lang/String;")
+                    || m.method.name.value == "$values"
+                    || ((m.access_flags & 0x1000) != 0
+                        && m.method.name.value.contains("values")
+                        && pdescs.is_empty());
             if is_synth_values {
                 continue;
             }
@@ -8562,10 +8801,7 @@ fn decompile_single_class(
         let overload_jni = format!(
             "{}__{}",
             short_jni,
-            pdescs
-                .iter()
-                .map(|d| jni_mangle(d))
-                .collect::<String>()
+            pdescs.iter().map(|d| jni_mangle(d)).collect::<String>()
         );
         let jni_hit = link_ctx
             .jni_targets
@@ -8577,17 +8813,12 @@ fn decompile_single_class(
         let mut decoded_code_item: Option<DexCodeItem> = None;
         let mut fully_decoded = false;
         if m.code_item_offset.is_some() {
-            let locator_page = dex::visit_method(
-                dex_bytes,
-                cls.index,
-                m.method.index,
-                MAX_METHOD_ROWS,
-                |r| {
+            let locator_page =
+                dex::visit_method(dex_bytes, cls.index, m.method.index, MAX_METHOD_ROWS, |r| {
                     raw_rows.push(r);
                     Ok::<(), ()>(())
-                },
-            )
-            .ok();
+                })
+                .ok();
             if let Some((ip, _)) = locator_page {
                 decoded_code_item = ip.code_item;
                 fully_decoded = ip.issue.is_none();
@@ -8616,7 +8847,9 @@ fn decompile_single_class(
         } else {
             None
         };
-        let canon_params = ov_prov.as_ref().map(|ov| ov.canonical_param_names.as_slice());
+        let canon_params = ov_prov
+            .as_ref()
+            .map(|ov| ov.canonical_param_names.as_slice());
 
         if let Some(ref ci) = decoded_code_item
             && !raw_rows.is_empty()
@@ -8633,15 +8866,8 @@ fn decompile_single_class(
                     fully_decoded,
                     refs,
                 );
-                let lifted = lift_method_rows(
-                    code_slice,
-                    ci,
-                    &m,
-                    &raw_rows,
-                    &flow,
-                    Some(&ex),
-                    refs,
-                );
+                let lifted =
+                    lift_method_rows(code_slice, ci, &m, &raw_rows, &flow, Some(&ex), refs);
                 let mut blocks = build_cfg(&lifted, Some(&ex), &raw_rows, refs);
                 fold_and_inline_blocks(&mut blocks);
                 body_jca_crypto = scan_jca_crypto_in_method(&blocks);
@@ -8737,11 +8963,8 @@ fn decompile_single_class(
             };
             resource_refs_resolved += pctx.resource_refs_resolved;
             method_res_names = pctx.resolved_resource_names.into_iter().collect();
-            let param_names_set: BTreeSet<String> = vinfo
-                .param_regs
-                .values()
-                .map(|(n, _)| n.clone())
-                .collect();
+            let param_names_set: BTreeSet<String> =
+                vinfo.param_regs.values().map(|(n, _)| n.clone()).collect();
             cleanup_method_stmts(
                 &mut body_stmts,
                 is_ctor,
@@ -8757,12 +8980,18 @@ fn decompile_single_class(
             }
             normalize_boolean_locals(&mut body_stmts, &hoisted_decls);
             dedup_scoped_variables(&mut body_stmts, &param_names_set, &mut hoisted_decls);
-            if is_enum && is_ctor && pdescs.len() >= 2 && pdescs[0] == "Ljava/lang/String;" && pdescs[1] == "I" {
+            if is_enum
+                && is_ctor
+                && pdescs.len() >= 2
+                && pdescs[0] == "Ljava/lang/String;"
+                && pdescs[1] == "I"
+            {
                 enum_ctor_extra_descs.push(pdescs[2..].to_vec());
                 if param_decl_list.len() >= 2 {
                     param_decl_list.drain(..2);
                 }
-                if matches!(body_stmts.first(), Some(JavaStmt::ExprStmt(s)) if s.starts_with("super(")) {
+                if matches!(body_stmts.first(), Some(JavaStmt::ExprStmt(s)) if s.starts_with("super("))
+                {
                     body_stmts.remove(0);
                 }
             }
@@ -8812,14 +9041,20 @@ fn decompile_single_class(
                     .get(pi)
                     .and_then(|o| o.as_deref())
                     .or_else(|| canon_params.and_then(|c| c.get(pi).map(String::as_str)));
-                let pname = suggest_var_name(&pty, pi + 1, &mut used_param_names, dbg, None, semantic);
+                let pname =
+                    suggest_var_name(&pty, pi + 1, &mut used_param_names, dbg, None, semantic);
                 let pty_str = sig_param_types
                     .as_ref()
                     .and_then(|v| v.get(pi).cloned())
                     .unwrap_or_else(|| imp.render_local_decl_type(&pty));
                 param_decl_list.push(format!("{pty_str} {pname}"));
             }
-            if is_enum && is_ctor && pdescs.len() >= 2 && pdescs[0] == "Ljava/lang/String;" && pdescs[1] == "I" {
+            if is_enum
+                && is_ctor
+                && pdescs.len() >= 2
+                && pdescs[0] == "Ljava/lang/String;"
+                && pdescs[1] == "I"
+            {
                 enum_ctor_extra_descs.push(pdescs[2..].to_vec());
                 if param_decl_list.len() >= 2 {
                     param_decl_list.drain(..2);
@@ -8900,7 +9135,11 @@ fn decompile_single_class(
                 methods_buf.push_str("    }\n\n");
             }
         } else {
-            let mut mods = access_modifiers(m.access_flags & !(0x0040 | 0x0080 | 0x1000), false, is_interface);
+            let mut mods = access_modifiers(
+                m.access_flags & !(0x0040 | 0x0080 | 0x1000),
+                false,
+                is_interface,
+            );
             if is_ctor {
                 mods = if is_enum {
                     "private".to_owned()
@@ -8970,7 +9209,8 @@ fn decompile_single_class(
         if ordered_consts.is_empty() {
             enum_consts_buf.push_str("    ;\n\n");
         } else {
-            let fallback_extra_args: Option<Vec<&'static str>> = if !enum_ctor_extra_descs.is_empty()
+            let fallback_extra_args: Option<Vec<&'static str>> = if !enum_ctor_extra_descs
+                .is_empty()
                 && enum_ctor_extra_descs.iter().all(|v| !v.is_empty())
             {
                 enum_ctor_extra_descs
@@ -9057,7 +9297,10 @@ fn decompile_single_class(
     let cls_node_ref = if let Some(node) = lineage.classes.get(&java_name) {
         node
     } else {
-        let ifaces_fqn: Vec<String> = iface_descs.iter().map(|d| descriptor_to_java_fqn(d)).collect();
+        let ifaces_fqn: Vec<String> = iface_descs
+            .iter()
+            .map(|d| descriptor_to_java_fqn(d))
+            .collect();
         cls_node_owned = ClassNode {
             fqn: java_name.clone(),
             simple_name: simple_cls_name.clone(),
@@ -9084,12 +9327,8 @@ fn decompile_single_class(
         &[],
         &all_class_crypto,
     );
-    let cls_jdoc = dev_polish::render_class_doc(
-        DocStyle::Javadoc,
-        cls_node_ref,
-        lineage,
-        cls_sug.as_ref(),
-    );
+    let cls_jdoc =
+        dev_polish::render_class_doc(DocStyle::Javadoc, cls_node_ref, lineage, cls_sug.as_ref());
     if let Some(sug) = cls_sug {
         suggestions.push(sug);
     }
@@ -9243,27 +9482,27 @@ mod tests {
 
     fn assemble_test_dex() -> Vec<u8> {
         let str_vals = [
-            "<clinit>",                 // 0
-            "<init>",                   // 1
-            "I",                        // 2
-            "II",                       // 3
-            "Ljava/lang/Object;",       // 4
-            "Ljava/lang/String;",       // 5
-            "Ljava/lang/StringBuilder;",// 6
-            "Ldemo/App;",               // 7
-            "Ldemo/Helper;",            // 8
-            "LI",                       // 9
-            "LL",                       // 10
-            "V",                        // 11
-            "append",                   // 12
-            "compute",                  // 13
-            "cached",                   // 14
-            "L",                        // 15
-            "nativeSign",               // 16
-            "tag=",                     // 17
-            "toString",                 // 18
-            "transform",                // 19
-            "seed",                     // 20
+            "<clinit>",                  // 0
+            "<init>",                    // 1
+            "I",                         // 2
+            "II",                        // 3
+            "Ljava/lang/Object;",        // 4
+            "Ljava/lang/String;",        // 5
+            "Ljava/lang/StringBuilder;", // 6
+            "Ldemo/App;",                // 7
+            "Ldemo/Helper;",             // 8
+            "LI",                        // 9
+            "LL",                        // 10
+            "V",                         // 11
+            "append",                    // 12
+            "compute",                   // 13
+            "cached",                    // 14
+            "L",                         // 15
+            "nativeSign",                // 16
+            "tag=",                      // 17
+            "toString",                  // 18
+            "transform",                 // 19
+            "seed",                      // 20
         ];
         let mut dex = vec![0u8; 4096];
         dex[..8].copy_from_slice(b"dex\n039\0");
@@ -9357,7 +9596,13 @@ mod tests {
         }
 
         // Helper to emit a code_item at aligned data_at
-        let write_code = |buf: &mut Vec<u8>, at: &mut usize, regs: u16, ins: u16, outs: u16, units: &[u16]| -> usize {
+        let write_code = |buf: &mut Vec<u8>,
+                          at: &mut usize,
+                          regs: u16,
+                          ins: u16,
+                          outs: u16,
+                          units: &[u16]|
+         -> usize {
             while !(*at).is_multiple_of(4) {
                 *at += 1;
             }
@@ -9392,14 +9637,7 @@ mod tests {
         );
 
         // Method 1: App.<init>()V: Object.<init>(this); return;
-        let init_off = write_code(
-            &mut dex,
-            &mut data_at,
-            1,
-            1,
-            1,
-            &[0x1070, 5, 0, 0x000e],
-        );
+        let init_off = write_code(&mut dex, &mut data_at, 1, 1, 1, &[0x1070, 5, 0, 0x000e]);
 
         // Method 2: App.compute(int n):
         // regs=4, ins=1 (v3 = n), outs=2
@@ -9432,36 +9670,9 @@ mod tests {
             1,
             2,
             &[
-                0x0012,
-                0x0112,
-                0x3135,
-                6,
-                0x10b0,
-                0x01d8,
-                0x0101,
-                0xfb28,
-                0x0114,
-                0x0001,
-                0x7f08,
-                0x10b0,
-                0x0122,
-                3,
-                0x1070,
-                6,
-                1,
-                0x021a,
-                17,
-                0x206e,
-                7,
-                0x0021,
-                0x206e,
-                8,
-                0x0001,
-                0x106e,
-                9,
-                1,
-                0x000c,
-                0x0011,
+                0x0012, 0x0112, 0x3135, 6, 0x10b0, 0x01d8, 0x0101, 0xfb28, 0x0114, 0x0001, 0x7f08,
+                0x10b0, 0x0122, 3, 0x1070, 6, 1, 0x021a, 17, 0x206e, 7, 0x0021, 0x206e, 8, 0x0001,
+                0x106e, 9, 1, 0x000c, 0x0011,
             ],
         );
 
@@ -9555,7 +9766,10 @@ mod tests {
         let src = &cls.source;
         assert!(src.contains("package demo;"), "{src}");
         assert!(src.contains("public static String cached;"), "{src}");
-        assert!(src.contains("cached = Helper.transform(Helper.seed);"), "{src}");
+        assert!(
+            src.contains("cached = Helper.transform(Helper.seed);"),
+            "{src}"
+        );
         assert!(src.contains("R.id.magic_salt"), "{src}");
         assert!(src.contains("for (") || src.contains("while ("), "{src}");
         assert!(src.contains("\"tag=\" +"), "{src}");
@@ -9564,7 +9778,10 @@ mod tests {
             "{src}"
         );
         assert!(src.contains("@cuts_native_crypto [sha256]"), "{src}");
-        assert!(src.contains("public static native int nativeSign("), "{src}");
+        assert!(
+            src.contains("public static native int nativeSign("),
+            "{src}"
+        );
         assert!(!src.contains("sget_object"), "{src}");
         assert!(!src.contains("invoke-static"), "{src}");
         assert!(!src.contains("goto L"), "{src}");
@@ -9588,31 +9805,34 @@ mod tests {
         assert_eq!(ifaces, vec!["Serializable"]);
         assert!(imp.all_imports().contains(&"java.util.HashMap".to_owned()));
         assert!(imp.all_imports().contains(&"java.util.List".to_owned()));
-        assert!(imp.all_imports().contains(&"java.io.Serializable".to_owned()));
+        assert!(
+            imp.all_imports()
+                .contains(&"java.io.Serializable".to_owned())
+        );
     }
 
     fn assemble_enum_test_dex() -> Vec<u8> {
         let str_vals = [
-            "$VALUES",                      // 0
-            "<clinit>",                     // 1
-            "<init>",                       // 2
-            "EDITION_2023",                 // 3
-            "EDITION_UNKNOWN",              // 4
-            "I",                            // 5
-            "Lcom/acme/ProtoEdition;",      // 6
-            "Ljava/lang/Enum;",             // 7
-            "Ljava/lang/String;",           // 8
-            "LI",                           // 9
-            "LL",                           // 10
-            "UNKNOWN_VALUE",                // 11
-            "V",                            // 12
-            "VLII",                         // 13
-            "VLI",                          // 14
-            "[Lcom/acme/ProtoEdition;",     // 15
-            "forNumber",                    // 16
-            "value",                        // 17
-            "valueOf",                      // 18
-            "values",                       // 19
+            "$VALUES",                  // 0
+            "<clinit>",                 // 1
+            "<init>",                   // 2
+            "EDITION_2023",             // 3
+            "EDITION_UNKNOWN",          // 4
+            "I",                        // 5
+            "Lcom/acme/ProtoEdition;",  // 6
+            "Ljava/lang/Enum;",         // 7
+            "Ljava/lang/String;",       // 8
+            "LI",                       // 9
+            "LL",                       // 10
+            "UNKNOWN_VALUE",            // 11
+            "V",                        // 12
+            "VLII",                     // 13
+            "VLI",                      // 14
+            "[Lcom/acme/ProtoEdition;", // 15
+            "forNumber",                // 16
+            "value",                    // 17
+            "valueOf",                  // 18
+            "values",                   // 19
         ];
         let mut dex = vec![0u8; 4096];
         dex[..8].copy_from_slice(b"dex\n039\0");
@@ -9735,7 +9955,13 @@ mod tests {
             dex[at + 4..at + 8].copy_from_slice(&n.to_le_bytes());
         }
 
-        let write_code = |buf: &mut Vec<u8>, at: &mut usize, regs: u16, ins: u16, outs: u16, units: &[u16]| -> usize {
+        let write_code = |buf: &mut Vec<u8>,
+                          at: &mut usize,
+                          regs: u16,
+                          ins: u16,
+                          outs: u16,
+                          units: &[u16]|
+         -> usize {
             while !(*at).is_multiple_of(4) {
                 *at += 1;
             }
@@ -9762,28 +9988,28 @@ mod tests {
             0,
             4,
             &[
-                0x0022, 1,        // new-instance v0, ProtoEdition
-                0x011a, 4,        // const-string v1, "EDITION_UNKNOWN"
-                0x0212,           // const/4 v2, 0
-                0x0312,           // const/4 v3, 0
-                0x4070, 1, 0x3210,// invoke-direct {v0, v1, v2, v3}, ProtoEdition.<init>
-                0x0069, 2,        // sput-object v0, EDITION_UNKNOWN
-                0x0022, 1,        // new-instance v0, ProtoEdition
-                0x011a, 3,        // const-string v1, "EDITION_2023"
-                0x1212,           // const/4 v2, 1
-                0x0313, 1000,     // const/16 v3, 1000
-                0x4070, 1, 0x3210,// invoke-direct {v0, v1, v2, v3}, ProtoEdition.<init>
-                0x0069, 1,        // sput-object v0, EDITION_2023
-                0x2112,           // const/4 v1, 2
-                0x1123, 5,        // new-array v1, v1, [ProtoEdition
-                0x0212,           // const/4 v2, 0
-                0x0362, 2,        // sget-object v3, EDITION_UNKNOWN
-                0x034d, 0x0201,   // aput-object v3, v1, v2
-                0x1212,           // const/4 v2, 1
-                0x0362, 1,        // sget-object v3, EDITION_2023
-                0x034d, 0x0201,   // aput-object v3, v1, v2
-                0x0169, 0,        // sput-object v1, $VALUES
-                0x000e,           // return-void
+                0x0022, 1, // new-instance v0, ProtoEdition
+                0x011a, 4,      // const-string v1, "EDITION_UNKNOWN"
+                0x0212, // const/4 v2, 0
+                0x0312, // const/4 v3, 0
+                0x4070, 1, 0x3210, // invoke-direct {v0, v1, v2, v3}, ProtoEdition.<init>
+                0x0069, 2, // sput-object v0, EDITION_UNKNOWN
+                0x0022, 1, // new-instance v0, ProtoEdition
+                0x011a, 3,      // const-string v1, "EDITION_2023"
+                0x1212, // const/4 v2, 1
+                0x0313, 1000, // const/16 v3, 1000
+                0x4070, 1, 0x3210, // invoke-direct {v0, v1, v2, v3}, ProtoEdition.<init>
+                0x0069, 1,      // sput-object v0, EDITION_2023
+                0x2112, // const/4 v1, 2
+                0x1123, 5,      // new-array v1, v1, [ProtoEdition
+                0x0212, // const/4 v2, 0
+                0x0362, 2, // sget-object v3, EDITION_UNKNOWN
+                0x034d, 0x0201, // aput-object v3, v1, v2
+                0x1212, // const/4 v2, 1
+                0x0362, 1, // sget-object v3, EDITION_2023
+                0x034d, 0x0201, // aput-object v3, v1, v2
+                0x0169, 0,      // sput-object v1, $VALUES
+                0x000e, // return-void
             ],
         );
         // Method 1 (<init>(String, int, int)V): regs=4, ins=4, outs=3
@@ -9794,9 +10020,9 @@ mod tests {
             4,
             3,
             &[
-                0x3070, 5, 0x0210,// invoke-direct {v0, v1, v2}, Enum.<init>
-                0x0359, 4,        // iput v3, v0, value
-                0x000e,           // return-void
+                0x3070, 5, 0x0210, // invoke-direct {v0, v1, v2}, Enum.<init>
+                0x0359, 4,      // iput v3, v0, value
+                0x000e, // return-void
             ],
         );
         // Method 2 (forNumber(int)ProtoEdition):
@@ -9807,11 +10033,11 @@ mod tests {
             1,
             0,
             &[
-                0x0139, 5,        // if-nez v1, +5
-                0x0062, 2,        // sget-object v0, EDITION_UNKNOWN
-                0x0011,           // return-object v0
-                0x0012,           // const/4 v0, 0
-                0x0011,           // return-object v0
+                0x0139, 5, // if-nez v1, +5
+                0x0062, 2,      // sget-object v0, EDITION_UNKNOWN
+                0x0011, // return-object v0
+                0x0012, // const/4 v0, 0
+                0x0011, // return-object v0
             ],
         );
         // Method 3 (valueOf(String)): dummy null return
@@ -9825,16 +10051,31 @@ mod tests {
         push_uleb(&mut cd, 1); // 1 instance field (4)
         push_uleb(&mut cd, 5); // 5 direct methods (0..4)
         push_uleb(&mut cd, 0); // 0 virtual methods
-        push_uleb(&mut cd, 0); push_uleb(&mut cd, 0x101a); // $VALUES
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x4019); // EDITION_2023
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x4019); // EDITION_UNKNOWN
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0019); // UNKNOWN_VALUE
-        push_uleb(&mut cd, 4); push_uleb(&mut cd, 0x0012); // value (delta from 0 in instance)
-        push_uleb(&mut cd, 0); push_uleb(&mut cd, 0x0008); push_uleb(&mut cd, clinit_off as u32);
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0002); push_uleb(&mut cd, init_off as u32);
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0009); push_uleb(&mut cd, for_num_off as u32);
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0009); push_uleb(&mut cd, val_of_off as u32);
-        push_uleb(&mut cd, 1); push_uleb(&mut cd, 0x0009); push_uleb(&mut cd, values_off as u32);
+        push_uleb(&mut cd, 0);
+        push_uleb(&mut cd, 0x101a); // $VALUES
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x4019); // EDITION_2023
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x4019); // EDITION_UNKNOWN
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x0019); // UNKNOWN_VALUE
+        push_uleb(&mut cd, 4);
+        push_uleb(&mut cd, 0x0012); // value (delta from 0 in instance)
+        push_uleb(&mut cd, 0);
+        push_uleb(&mut cd, 0x0008);
+        push_uleb(&mut cd, clinit_off as u32);
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x0002);
+        push_uleb(&mut cd, init_off as u32);
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x0009);
+        push_uleb(&mut cd, for_num_off as u32);
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x0009);
+        push_uleb(&mut cd, val_of_off as u32);
+        push_uleb(&mut cd, 1);
+        push_uleb(&mut cd, 0x0009);
+        push_uleb(&mut cd, values_off as u32);
         dex[data_at..data_at + cd.len()].copy_from_slice(&cd);
         data_at += cd.len();
         while !data_at.is_multiple_of(4) {
@@ -9886,7 +10127,10 @@ mod tests {
         assert!(src.contains("EDITION_UNKNOWN(0),"), "{src}");
         assert!(src.contains("EDITION_2023(1000);"), "{src}");
         assert!(src.contains("UNKNOWN_VALUE = 0;"), "{src}");
-        assert!(src.contains("return null;") || src.contains("? null :"), "{src}");
+        assert!(
+            src.contains("return null;") || src.contains("? null :"),
+            "{src}"
+        );
         assert!(!src.contains("? 0 :"), "{src}");
         assert!(!src.contains("$VALUES"), "{src}");
         assert!(!src.contains("super("), "{src}");
@@ -9898,7 +10142,11 @@ mod tests {
         fs::write(&jpath, src).unwrap();
         let vrep = crate::verify_build::verify_workspace_build(ws_dir.path()).unwrap();
         assert_eq!(vrep.status, "ok", "{vrep:?}");
-        if std::process::Command::new("javac").arg("-version").output().is_ok_and(|o| o.status.success()) {
+        if std::process::Command::new("javac")
+            .arg("-version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
             assert_eq!(vrep.toolchain_status, "compiler_verified", "{vrep:?}");
         }
     }
@@ -9929,7 +10177,10 @@ mod tests {
         let mut out_ctor = String::new();
         format_stmts(&default_ctor, 1, &mut out_ctor);
         assert!(out_ctor.contains("factory.make()"), "{out_ctor}");
-        assert!(out_ctor.contains("Intrinsics.checkNotNullParameter(tag, \"tag\")"), "{out_ctor}");
+        assert!(
+            out_ctor.contains("Intrinsics.checkNotNullParameter(tag, \"tag\")"),
+            "{out_ctor}"
+        );
 
         // 1B: Pre-`super()` Intrinsics check removes bare `super()` everywhere
         let mut simple_ctor = vec![
@@ -9984,12 +10235,24 @@ mod tests {
             },
         ];
         dedup_scoped_variables(&mut try_stmts, &BTreeSet::new(), &mut hoisted);
-        assert!(!hoisted.iter().any(|(n, _)| n == "ex"), "catch-only `ex` should be pruned: {hoisted:?}");
-        assert!(hoisted.iter().any(|(n, _)| n == "exShared"), "`exShared` referenced in try_body must stay hoisted: {hoisted:?}");
+        assert!(
+            !hoisted.iter().any(|(n, _)| n == "ex"),
+            "catch-only `ex` should be pruned: {hoisted:?}"
+        );
+        assert!(
+            hoisted.iter().any(|(n, _)| n == "exShared"),
+            "`exShared` referenced in try_body must stay hoisted: {hoisted:?}"
+        );
         let mut out_try = String::new();
         format_stmts(&try_stmts, 1, &mut out_try);
-        assert!(out_try.contains("catch (SecurityException ex_c1)"), "{out_try}");
-        assert!(out_try.contains("catch (Exception exShared_c2)"), "{out_try}");
+        assert!(
+            out_try.contains("catch (SecurityException ex_c1)"),
+            "{out_try}"
+        );
+        assert!(
+            out_try.contains("catch (Exception exShared_c2)"),
+            "{out_try}"
+        );
 
         // 3: Nested right-associative boolean ternary normalization with hoisted `boolean` local
         let hoisted_bool = vec![("flag".to_owned(), "boolean".to_owned())];

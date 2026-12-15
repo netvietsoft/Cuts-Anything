@@ -22,6 +22,12 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
+use cuts::isolation::{
+    self,
+    os_limits::Limits,
+    pool::{Call, Class, Deadlines, Outcome, Pool, PoolConfig, Route},
+    worker::{self, TEST_HOOK_TOOL},
+};
 use rmcp::{
     ServerHandler,
     model::{CallToolRequestParams, CallToolResponse, CallToolResult},
@@ -29,14 +35,8 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use cuts::isolation::{
-    self,
-    os_limits::Limits,
-    pool::{Call, Class, Deadlines, Outcome, Pool, PoolConfig, Route},
-    worker::{self, TEST_HOOK_TOOL},
-};
 
-use super::{Cli, State, Cuts, busy};
+use super::{Cli, Cuts, State, busy};
 
 /// Blocking threads of a worker's runtime. Each reserves a full stack.
 const WORKER_BLOCKING_THREADS: usize = 64;

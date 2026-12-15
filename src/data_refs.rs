@@ -785,8 +785,18 @@ fn elf_loader(
 
     // 1. DT_RELA, DT_REL, and DT_JMPREL
     for (addr_tag, size_tag, is_rela, valid_type) in [
-        (crate::elf_relocs::DT_RELA, crate::elf_relocs::DT_RELASZ, true, true),
-        (crate::elf_relocs::DT_REL, crate::elf_relocs::DT_RELSZ, false, true),
+        (
+            crate::elf_relocs::DT_RELA,
+            crate::elf_relocs::DT_RELASZ,
+            true,
+            true,
+        ),
+        (
+            crate::elf_relocs::DT_REL,
+            crate::elf_relocs::DT_RELSZ,
+            false,
+            true,
+        ),
         (
             crate::elf_relocs::DT_JMPREL,
             crate::elf_relocs::DT_PLTRELSZ,
@@ -801,11 +811,17 @@ fn elf_loader(
             continue;
         };
         if !valid_type {
-            loader.notes.push("DT_JMPREL has unsupported DT_PLTREL".into());
+            loader
+                .notes
+                .push("DT_JMPREL has unsupported DT_PLTREL".into());
             complete = false;
             continue;
         }
-        let row_bytes = if is_rela { rela_row_bytes } else { rel_row_bytes };
+        let row_bytes = if is_rela {
+            rela_row_bytes
+        } else {
+            rel_row_bytes
+        };
         let rows = size / row_bytes;
         if rows > rows_left {
             complete = false;
@@ -874,7 +890,9 @@ fn elf_loader(
                             apply_reloc_slice(&decoded, &mut loader, &mut symbol, &mut complete);
                         }
                         Err(error) => {
-                            loader.notes.push(format!("Android packed relocations: {error:#}"));
+                            loader
+                                .notes
+                                .push(format!("Android packed relocations: {error:#}"));
                             complete = false;
                         }
                     }

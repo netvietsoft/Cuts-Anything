@@ -2626,9 +2626,8 @@ impl Image {
             .map_err(|_| anyhow!("file lock poisoned"))?;
         let cache = object::read::ReadCache::new(file.try_clone()?);
         let bounded = BoundedObjectRead::new(&cache, None);
-        let object = object::File::parse(&bounded).map_err(|error| {
-            anyhow!(error).context("reading ELF dynamic symbol table")
-        })?;
+        let object = object::File::parse(&bounded)
+            .map_err(|error| anyhow!(error).context("reading ELF dynamic symbol table"))?;
         for symbol in object.dynamic_symbols() {
             if symbol.is_definition() && symbol.address() != 0 {
                 if addresses.len() == limit {
@@ -3997,14 +3996,12 @@ impl Image {
             return true;
         }
         facts.ranges.as_ref().is_some_and(|ranges| {
-            self.info.format == "elf"
-                && self.info.architecture == "aarch64"
-                && {
-                    // The rows are in address order (`facts_for` gives no
-                    // ranges otherwise).
-                    let after = ranges.partition_point(|&(start, _)| start <= target);
-                    after == 0 || ranges[after - 1].1 <= target
-                }
+            self.info.format == "elf" && self.info.architecture == "aarch64" && {
+                // The rows are in address order (`facts_for` gives no
+                // ranges otherwise).
+                let after = ranges.partition_point(|&(start, _)| start <= target);
+                after == 0 || ranges[after - 1].1 <= target
+            }
         })
     }
 
@@ -4169,7 +4166,8 @@ impl Image {
             check_addr != 0
                 && u64::is_multiple_of(check_addr, alignment)
                 && self.info.segments.iter().any(|segment| {
-                    segment.executable && segment_file_offset(segment, check_addr, alignment).is_some()
+                    segment.executable
+                        && segment_file_offset(segment, check_addr, alignment).is_some()
                 })
         };
         let mut tags = BTreeMap::new();
@@ -4394,9 +4392,11 @@ impl Image {
                 match rel.kind {
                     crate::elf_relocs::RelocKind::None => {}
                     crate::elf_relocs::RelocKind::Copy => {
-                        first_copy = Some(first_copy.map_or(rel.offset, |first: u64| first.min(rel.offset)));
+                        first_copy =
+                            Some(first_copy.map_or(rel.offset, |first: u64| first.min(rel.offset)));
                     }
-                    crate::elf_relocs::RelocKind::Relative | crate::elf_relocs::RelocKind::Symbol => {
+                    crate::elf_relocs::RelocKind::Relative
+                    | crate::elf_relocs::RelocKind::Symbol => {
                         let last_address = if rel.kind == crate::elf_relocs::RelocKind::Relative {
                             rel.offset.saturating_add(span)
                         } else {
@@ -9660,8 +9660,9 @@ fn parse_elf(file: &mut ImageInput) -> Result<(ImageInfo, ElfMetadata)> {
         linked_sections: matches!(file_type, elf::ET_EXEC | elf::ET_DYN)
             && section_offset != 0
             && section_offset < length,
-        lifecycle_file_type: (matches!(class, 1 | 2) && matches!(file_type, elf::ET_EXEC | elf::ET_DYN))
-            .then_some(file_type),
+        lifecycle_file_type: (matches!(class, 1 | 2)
+            && matches!(file_type, elf::ET_EXEC | elf::ET_DYN))
+        .then_some(file_type),
         little_endian_elf64: class == 2 && endian == 1,
         elf_little_endian: endian == 1,
         sectionless_prospero: class == 2

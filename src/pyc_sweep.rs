@@ -317,7 +317,8 @@ fn build_inventory(
             let file = checked_file(path, OpenOptions::new().read(true))?;
             let file_len = file.metadata()?.len();
             let mut pyz_bytes = Vec::with_capacity(file_len.min(8 * 1024 * 1024) as usize);
-            file.take(MAX_EXPANDED_PYC_BYTES).read_to_end(&mut pyz_bytes)?;
+            file.take(MAX_EXPANDED_PYC_BYTES)
+                .read_to_end(&mut pyz_bytes)?;
             let parsed = parse_pyz_from_slice(&pyz_bytes)?;
             let mut modules = Vec::new();
             let mut total_expanded = 0u64;
@@ -334,12 +335,8 @@ fn build_inventory(
                     code_object_count: 0,
                     issue: None,
                 };
-                match extract_pyz_member_from_slice(
-                    &pyz_bytes,
-                    &parsed,
-                    entry.index,
-                    MAX_PYC_BYTES,
-                ) {
+                match extract_pyz_member_from_slice(&pyz_bytes, &parsed, entry.index, MAX_PYC_BYTES)
+                {
                     Ok(bytes) => {
                         total_expanded = total_expanded.saturating_add(bytes.len() as u64);
                         if total_expanded > MAX_EXPANDED_PYC_BYTES {
@@ -360,7 +357,10 @@ fn build_inventory(
             }
             Ok(modules)
         }
-        ArtifactKind::PyInstallerPkg | ArtifactKind::Pe | ArtifactKind::Elf | ArtifactKind::MachO => {
+        ArtifactKind::PyInstallerPkg
+        | ArtifactKind::Pe
+        | ArtifactKind::Elf
+        | ArtifactKind::MachO => {
             let mut file = checked_file(path, OpenOptions::new().read(true))?;
             let file_len = file.metadata()?.len();
             let archive = parse_carchive(&mut file, file_len).map_err(|_| {
@@ -422,24 +422,27 @@ fn build_inventory(
                 if modules.len() >= MAX_MODULES {
                     break;
                 }
-                let pyz_bytes =
-                    match extract_raw_carchive_entry(&mut file, entry, MAX_EXTRACTED_MEMBER_BYTES) {
-                        Ok(b) => b,
-                        Err(error) => {
-                            let mut member = PycModuleMember {
-                                source_kind: "carchive_pyz".to_owned(),
-                                entry_index: Some(entry.index),
-                                pyz_entry_index: None,
-                                module_name: entry.name.clone(),
-                                binary_id: None,
-                                code_object_count: 0,
-                                issue: None,
-                            };
-                            record_issue(&mut member, error);
-                            modules.push(member);
-                            continue;
-                        }
-                    };
+                let pyz_bytes = match extract_raw_carchive_entry(
+                    &mut file,
+                    entry,
+                    MAX_EXTRACTED_MEMBER_BYTES,
+                ) {
+                    Ok(b) => b,
+                    Err(error) => {
+                        let mut member = PycModuleMember {
+                            source_kind: "carchive_pyz".to_owned(),
+                            entry_index: Some(entry.index),
+                            pyz_entry_index: None,
+                            module_name: entry.name.clone(),
+                            binary_id: None,
+                            code_object_count: 0,
+                            issue: None,
+                        };
+                        record_issue(&mut member, error);
+                        modules.push(member);
+                        continue;
+                    }
+                };
                 let parsed = match parse_pyz_from_slice(&pyz_bytes) {
                     Ok(p) => p,
                     Err(error) => {

@@ -260,7 +260,18 @@ fn build_minimal_aarch64_elf(code: &[u8], sym_name: &str, vaddr: u64) -> Vec<u8>
         buf[base + 56..base + 64].copy_from_slice(&entsz.to_le_bytes());
     };
 
-    write_shdr(&mut elf, 1, text_name_off, 1, 6, vaddr, text_off, code.len(), 0, 0);
+    write_shdr(
+        &mut elf,
+        1,
+        text_name_off,
+        1,
+        6,
+        vaddr,
+        text_off,
+        code.len(),
+        0,
+        0,
+    );
     write_shdr(
         &mut elf,
         2,
@@ -273,7 +284,18 @@ fn build_minimal_aarch64_elf(code: &[u8], sym_name: &str, vaddr: u64) -> Vec<u8>
         3,
         24,
     );
-    write_shdr(&mut elf, 3, strtab_name_off, 3, 0, 0, strtab_off, strtab.len(), 0, 0);
+    write_shdr(
+        &mut elf,
+        3,
+        strtab_name_off,
+        3,
+        0,
+        0,
+        strtab_off,
+        strtab.len(),
+        0,
+        0,
+    );
     write_shdr(
         &mut elf,
         4,
@@ -387,7 +409,11 @@ fn build_synthetic_axml(pkg: &str) -> Vec<u8> {
         push_u32(buf, tag_idx);
     };
 
-    push_start(&mut body, 2, &[(u32::MAX, 3, 4, 0x03, 4), (1, 5, u32::MAX, 0x10, 77)]);
+    push_start(
+        &mut body,
+        2,
+        &[(u32::MAX, 3, 4, 0x03, 4), (1, 5, u32::MAX, 0x10, 77)],
+    );
     push_start(&mut body, 6, &[(1, 7, 8, 0x03, 8)]);
     push_end(&mut body, 6);
     push_end(&mut body, 2);
@@ -522,7 +548,10 @@ fn komprese_deobfuscate_and_types_apply_work_end_to_end() {
         ],
     );
     let deobf: serde_json::Value = serde_json::from_str(&deobf_json).expect("parse deobf");
-    assert!(matches!(deobf["status"].as_str(), Some("complete" | "partial")));
+    assert!(matches!(
+        deobf["status"].as_str(),
+        Some("complete" | "partial")
+    ));
     assert!(deobf["clean_c"].as_str().is_some_and(|c| !c.is_empty()));
 
     let apply_json = run_cuts_ok(
@@ -539,7 +568,10 @@ fn komprese_deobfuscate_and_types_apply_work_end_to_end() {
         ],
     );
     let applied: serde_json::Value = serde_json::from_str(&apply_json).expect("parse types-apply");
-    assert!(matches!(applied["status"].as_str(), Some("applied" | "partial" | "unchanged")));
+    assert!(matches!(
+        applied["status"].as_str(),
+        Some("applied" | "partial" | "unchanged")
+    ));
     assert_eq!(applied["abi"], "aapcs64");
 }
 
@@ -552,12 +584,17 @@ fn android_axml_arsc_unityfs_and_pe_sfx_overlay_work_end_to_end() {
     let axml_path = dir.path().join("AndroidManifest.xml");
     std::fs::write(&axml_path, &axml).expect("write axml");
 
-    let insp_axml: serde_json::Value =
-        serde_json::from_str(&run_cuts_ok(dir.path(), &["inspect", axml_path.to_str().unwrap()]))
-            .expect("inspect axml");
+    let insp_axml: serde_json::Value = serde_json::from_str(&run_cuts_ok(
+        dir.path(),
+        &["inspect", axml_path.to_str().unwrap()],
+    ))
+    .expect("inspect axml");
     assert_eq!(insp_axml["kind"], "android_axml");
     assert_eq!(insp_axml["android_axml"]["status"], "complete");
-    assert_eq!(insp_axml["android_axml"]["manifest"]["package"], "com.cuts.e2etest");
+    assert_eq!(
+        insp_axml["android_axml"]["manifest"]["package"],
+        "com.cuts.e2etest"
+    );
     assert_eq!(insp_axml["android_axml"]["manifest"]["version_code"], "77");
 
     let dump_xml = run_cuts_ok(dir.path(), &["axml-dump", axml_path.to_str().unwrap()]);
@@ -591,9 +628,11 @@ fn android_axml_arsc_unityfs_and_pe_sfx_overlay_work_end_to_end() {
     arsc.extend_from_slice(&pool);
     let arsc_path = dir.path().join("resources.arsc");
     std::fs::write(&arsc_path, &arsc).expect("write arsc");
-    let insp_arsc: serde_json::Value =
-        serde_json::from_str(&run_cuts_ok(dir.path(), &["inspect", arsc_path.to_str().unwrap()]))
-            .expect("inspect arsc");
+    let insp_arsc: serde_json::Value = serde_json::from_str(&run_cuts_ok(
+        dir.path(),
+        &["inspect", arsc_path.to_str().unwrap()],
+    ))
+    .expect("inspect arsc");
     assert_eq!(insp_arsc["kind"], "android_arsc");
     assert_eq!(insp_arsc["android_arsc"]["status"], "complete");
     assert_eq!(insp_arsc["android_arsc"]["summary"]["string_count"], 2);

@@ -302,7 +302,9 @@ fn looks_like_serialized_file(bytes: &[u8]) -> bool {
             bytes[32], bytes[33], bytes[34], bytes[35], bytes[36], bytes[37], bytes[38], bytes[39],
         ])
     } else {
-        u64::from(u32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]))
+        u64::from(u32::from_be_bytes([
+            bytes[12], bytes[13], bytes[14], bytes[15],
+        ]))
     };
     data_offset >= 48 && data_offset <= bytes.len() as u64
 }
@@ -499,7 +501,13 @@ fn parse_typetree_blob(
     Some(fields)
 }
 
-fn decode_monoscript(payload: &[u8], source_asset: &str, path_id: i64, version: u32, be: bool) -> Option<MonoScriptInfo> {
+fn decode_monoscript(
+    payload: &[u8],
+    source_asset: &str,
+    path_id: i64,
+    version: u32,
+    be: bool,
+) -> Option<MonoScriptInfo> {
     let mut off = 0usize;
     let name = r_aligned_str(payload, &mut off, be)?;
     let _exec_order = r_i32(payload, &mut off, be)?;
@@ -551,7 +559,13 @@ fn decode_monoscript(payload: &[u8], source_asset: &str, path_id: i64, version: 
     })
 }
 
-fn decode_game_object(payload: &[u8], source_asset: &str, path_id: i64, version: u32, be: bool) -> Option<GameObjectNode> {
+fn decode_game_object(
+    payload: &[u8],
+    source_asset: &str,
+    path_id: i64,
+    version: u32,
+    be: bool,
+) -> Option<GameObjectNode> {
     let mut off = 0usize;
     let count = r_i32(payload, &mut off, be)?;
     if !(0..=1024).contains(&count) {
@@ -579,7 +593,13 @@ fn decode_game_object(payload: &[u8], source_asset: &str, path_id: i64, version:
     })
 }
 
-fn decode_transform(payload: &[u8], path_id: i64, version: u32, be: bool, is_rect: bool) -> Option<ParsedTransform> {
+fn decode_transform(
+    payload: &[u8],
+    path_id: i64,
+    version: u32,
+    be: bool,
+    is_rect: bool,
+) -> Option<ParsedTransform> {
     let mut off = 0usize;
     let game_object = r_pptr(payload, &mut off, version, be)?;
     let rot = [
@@ -724,7 +744,10 @@ fn decode_inspector_fields(
         })
     {
         for (fi, f) in trec.fields.iter().take(12).enumerate() {
-            fields.insert(format!("il2cpp_field_{fi}_{}", f.name), json!(format!("token:0x{:x}", f.token)));
+            fields.insert(
+                format!("il2cpp_field_{fi}_{}", f.name),
+                json!(format!("token:0x{:x}", f.token)),
+            );
         }
     }
 
@@ -754,7 +777,11 @@ fn decode_inspector_fields(
     fields
 }
 
-fn parse_serialized_asset(name: &str, is_scene: bool, bytes: &[u8]) -> Result<ParsedSerializedAsset> {
+fn parse_serialized_asset(
+    name: &str,
+    is_scene: bool,
+    bytes: &[u8],
+) -> Result<ParsedSerializedAsset> {
     ensure!(bytes.len() >= 48, "SerializedFile {name} too small");
     let mut hpos = 0usize;
     let meta_sz_v1 = r_u32(bytes, &mut hpos, true).context("header meta")?;
@@ -960,7 +987,9 @@ fn parse_serialized_asset(name: &str, is_scene: bool, bytes: &[u8]) -> Result<Pa
                 }
             }
             114 => {
-                if let Some(mb) = decode_monobehaviour(payload, obj.path_id, obj.type_index, version, be) {
+                if let Some(mb) =
+                    decode_monobehaviour(payload, obj.path_id, obj.type_index, version, be)
+                {
                     monobehaviours.push(mb);
                 }
             }
@@ -998,9 +1027,7 @@ fn parse_serialized_asset(name: &str, is_scene: bool, bytes: &[u8]) -> Result<Pa
     })
 }
 
-fn collect_split_ordered_zip(
-    zip: &mut ZipArchive<File>,
-) -> Result<Vec<UnityAssetBlob>> {
+fn collect_split_ordered_zip(zip: &mut ZipArchive<File>) -> Result<Vec<UnityAssetBlob>> {
     let mut split_groups: BTreeMap<String, Vec<(usize, String)>> = BTreeMap::new();
     let mut standalone: Vec<String> = Vec::new();
     for i in 0..zip.len() {
@@ -1018,7 +1045,10 @@ fn collect_split_ordered_zip(
         if let Some((prefix, idx_s)) = lower.rsplit_once(".split")
             && let Ok(split_num) = idx_s.parse::<usize>()
         {
-            split_groups.entry(prefix.to_owned()).or_default().push((split_num, ename));
+            split_groups
+                .entry(prefix.to_owned())
+                .or_default()
+                .push((split_num, ename));
             continue;
         }
         let fname = Path::new(&lower)
@@ -1104,15 +1134,14 @@ fn collect_from_raw_blob(name: &str, bytes: Vec<u8>, out: &mut Vec<UnityAssetBlo
                         .file_name()
                         .and_then(|s| s.to_str())
                         .unwrap_or(&nl);
-                    let prio = if nbase == "globalgamemanagers"
-                        || nbase == "globalgamemanagers.assets"
-                    {
-                        0u8
-                    } else if is_unity_scene_name(nbase) {
-                        1u8
-                    } else {
-                        2u8
-                    };
+                    let prio =
+                        if nbase == "globalgamemanagers" || nbase == "globalgamemanagers.assets" {
+                            0u8
+                        } else if is_unity_scene_name(nbase) {
+                            1u8
+                        } else {
+                            2u8
+                        };
                     Some((prio, node.path))
                 })
                 .collect();
@@ -1159,7 +1188,8 @@ pub fn collect_unity_serialized_blobs(input: &Path) -> Result<Vec<UnityAssetBlob
             .to_ascii_lowercase();
         if ext == "apk" || ext == "zip" {
             let f = File::open(input).with_context(|| format!("opening {}", input.display()))?;
-            let mut zip = ZipArchive::new(f).with_context(|| format!("reading zip {}", input.display()))?;
+            let mut zip =
+                ZipArchive::new(f).with_context(|| format!("reading zip {}", input.display()))?;
             return collect_split_ordered_zip(&mut zip);
         }
         let bytes = fs::read(input).with_context(|| format!("reading {}", input.display()))?;
@@ -1190,7 +1220,10 @@ pub fn collect_unity_serialized_blobs(input: &Path) -> Result<Vec<UnityAssetBlob
             if let Some((prefix, idx_s)) = lower.rsplit_once(".split")
                 && let Ok(num) = idx_s.parse::<usize>()
             {
-                split_groups.entry(prefix.to_owned()).or_default().push((num, p));
+                split_groups
+                    .entry(prefix.to_owned())
+                    .or_default()
+                    .push((num, p));
                 continue;
             }
             let fname = p
@@ -1265,7 +1298,11 @@ fn render_unity_scene_yaml(
             children_yaml.insert(0, '\n');
         }
         let tag = if tr.is_rect { 224 } else { 4 };
-        let label = if tr.is_rect { "RectTransform" } else { "Transform" };
+        let label = if tr.is_rect {
+            "RectTransform"
+        } else {
+            "Transform"
+        };
         let _ = write!(
             yaml,
             "--- !u!{tag} &{id}\n{label}:\n  m_GameObject: {{fileID: {go}}}\n  m_LocalRotation: {{x: {}, y: {}, z: {}, w: {}}}\n  m_LocalPosition: {{x: {}, y: {}, z: {}}}\n  m_LocalScale: {{x: {}, y: {}, z: {}}}\n  m_Children:{children_yaml}  m_Father: {{fileID: {father}}}\n",
@@ -1304,7 +1341,10 @@ fn render_unity_scene_yaml(
         );
         for comp in &go.components {
             if comp.class_id == 114 {
-                let guid = comp.script_guid.as_deref().unwrap_or("00000000000000000000000000000000");
+                let guid = comp
+                    .script_guid
+                    .as_deref()
+                    .unwrap_or("00000000000000000000000000000000");
                 let fqn = comp.script_fqn.as_deref().unwrap_or("MonoBehaviour");
                 let _ = write!(
                     yaml,
@@ -1514,10 +1554,16 @@ pub fn reconstruct_unity_project(
             let yaml = render_unity_scene_yaml(&asset.name, asset, &go_refs);
             let (kind, rel) = if asset.is_scene {
                 scenes_emitted += 1;
-                ("unity_scene".to_owned(), format!("unity/Assets/Scenes/{safe}.unity"))
+                (
+                    "unity_scene".to_owned(),
+                    format!("unity/Assets/Scenes/{safe}.unity"),
+                )
             } else {
                 prefabs_emitted += 1;
-                ("unity_prefab".to_owned(), format!("unity/Assets/Prefabs/{safe}.prefab"))
+                (
+                    "unity_prefab".to_owned(),
+                    format!("unity/Assets/Prefabs/{safe}.prefab"),
+                )
             };
             files.push(EmittedUnityFile {
                 kind,
@@ -1565,8 +1611,7 @@ pub fn reconstruct_unity_project(
             relative_path: "unity/Packages/manifest.json".into(),
             object_count: 1,
             guid: None,
-            content: "{\n  \"dependencies\": {\n    \"com.unity.ugui\": \"1.0.0\"\n  }\n}\n"
-                .into(),
+            content: "{\n  \"dependencies\": {\n    \"com.unity.ugui\": \"1.0.0\"\n  }\n}\n".into(),
         });
     }
 
@@ -1856,10 +1901,21 @@ mod tests {
         assert_eq!(rep.game_objects_recovered, 2);
         assert_eq!(rep.monobehaviours_linked, 1);
         assert_eq!(rep.meta_guids_emitted, 1);
-        let root_go = rep.hierarchy.iter().find(|g| g.name == "PlayerRoot").unwrap();
+        let root_go = rep
+            .hierarchy
+            .iter()
+            .find(|g| g.name == "PlayerRoot")
+            .unwrap();
         assert_eq!(root_go.children_go_path_ids, vec![2]);
-        let mb_comp = root_go.components.iter().find(|c| c.kind == "MonoBehaviour").unwrap();
-        assert_eq!(mb_comp.script_fqn.as_deref(), Some("Game.Combat.PlayerShip"));
+        let mb_comp = root_go
+            .components
+            .iter()
+            .find(|c| c.kind == "MonoBehaviour")
+            .unwrap();
+        assert_eq!(
+            mb_comp.script_fqn.as_deref(),
+            Some("Game.Combat.PlayerShip")
+        );
         assert!(
             mb_comp
                 .fields
@@ -1867,7 +1923,11 @@ mod tests {
                 .any(|v| v.as_str() == Some("LaserMk2"))
         );
 
-        let unityfs = repack_unityfs_lz4(&[("CAB-test/level0".into(), asset.clone())], "5.x.x", "6000.0.1f1");
+        let unityfs = repack_unityfs_lz4(
+            &[("CAB-test/level0".into(), asset.clone())],
+            "5.x.x",
+            "6000.0.1f1",
+        );
         let len = unityfs.len() as u64;
         let mut cur = Cursor::new(unityfs);
         let urep = unity_fs::inspect_reader(&mut cur, len, 0, 16);

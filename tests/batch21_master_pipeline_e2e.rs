@@ -138,8 +138,7 @@ fn build_synthetic_fat_arm64_macho() -> Vec<u8> {
     let ent_xml = "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>com.apple.developer.associated-domains</key><array/></dict></plist>";
     let cs_off = 0x1400usize;
     macho[cs_off..cs_off + 4].copy_from_slice(&0xfade_0cc0u32.to_be_bytes());
-    macho[cs_off + 4..cs_off + 8]
-        .copy_from_slice(&((20 + 8 + ent_xml.len()) as u32).to_be_bytes());
+    macho[cs_off + 4..cs_off + 8].copy_from_slice(&((20 + 8 + ent_xml.len()) as u32).to_be_bytes());
     macho[cs_off + 8..cs_off + 12].copy_from_slice(&1u32.to_be_bytes());
     macho[cs_off + 12..cs_off + 16].copy_from_slice(&5u32.to_be_bytes());
     macho[cs_off + 16..cs_off + 20].copy_from_slice(&20u32.to_be_bytes());
@@ -241,12 +240,14 @@ fn stage1_2_4_apple_ipa_bplist_swift_objc_strip_repack_and_fairplay_alert() {
     {
         let mut zw = ZipWriter::new(File::create(&ipa_in).unwrap());
         let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-        zw.start_file("Payload/DemoIosApp.app/Info.plist", opts).unwrap();
+        zw.start_file("Payload/DemoIosApp.app/Info.plist", opts)
+            .unwrap();
         zw.write_all(&info_bp).unwrap();
         zw.start_file("Payload/DemoIosApp.app/Base.lproj/Main.nib", opts)
             .unwrap();
         zw.write_all(&sb_bp).unwrap();
-        zw.start_file("Payload/DemoIosApp.app/DemoIosApp", opts).unwrap();
+        zw.start_file("Payload/DemoIosApp.app/DemoIosApp", opts)
+            .unwrap();
         zw.write_all(&fat_bin).unwrap();
         zw.start_file(
             "Payload/DemoIosApp.app/Frameworks/GoogleMobileAds.framework/GoogleMobileAds",
@@ -272,10 +273,12 @@ fn stage1_2_4_apple_ipa_bplist_swift_objc_strip_repack_and_fairplay_alert() {
             .unwrap();
     assert_eq!(ab_json.bundle_id.as_deref(), Some("com.cuts.demoios"));
     assert!(!ab_json.fairplay_encrypted);
-    assert!(ab_json
-        .entitlements
-        .iter()
-        .any(|k| k == "com.apple.developer.associated-domains"));
+    assert!(
+        ab_json
+            .entitlements
+            .iter()
+            .any(|k| k == "com.apple.developer.associated-domains")
+    );
     let clean_plist = fs::read_to_string(out_dir.join("apple/Info.plist")).unwrap();
     assert!(!clean_plist.contains("GADApplicationIdentifier"));
     assert!(out_dir.join("apple/swift/VaultService.swift").is_file());
@@ -368,8 +371,7 @@ fn build_elf64_aarch64_jni_onload() -> Vec<u8> {
     //   movk w0, #1, lsl #16    ; 0x72a0_0020
     //   ret                     ; 0xd65f_03c0
     let adr_imm: u32 = 0x2000 - 0x1024;
-    let adr_enc: u32 =
-        0x1000_0002 | ((adr_imm & 3) << 29) | (((adr_imm >> 2) & 0x7_ffff) << 5);
+    let adr_enc: u32 = 0x1000_0002 | ((adr_imm & 3) << 29) | (((adr_imm >> 2) & 0x7_ffff) << 5);
     let insns: &[u32] = &[
         0xd100_43ff, // +0x00: sub sp, sp, #16
         0xf940_0008, // +0x04: ldr x8, [x0]
@@ -421,7 +423,14 @@ fn build_elf64_aarch64_jni_onload() -> Vec<u8> {
     elf[0x2600..0x2600 + shstr.len()].copy_from_slice(shstr);
 
     // 4 Section headers @ 0x2800
-    let write_sh = |buf: &mut [u8], idx: usize, name: u32, ty: u32, off: u64, sz: u64, link: u32, entsz: u64| {
+    let write_sh = |buf: &mut [u8],
+                    idx: usize,
+                    name: u32,
+                    ty: u32,
+                    off: u64,
+                    sz: u64,
+                    link: u32,
+                    entsz: u64| {
         let s = 0x2800 + idx * 64;
         buf[s..s + 4].copy_from_slice(&name.to_le_bytes());
         buf[s + 4..s + 8].copy_from_slice(&ty.to_le_bytes());
@@ -444,7 +453,11 @@ fn stage3_4_smart_jni_dex_vmp_register_natives_and_il2cpp_csharp_body_lifter() {
 
     let img = Image::open(&so_path).expect("open AArch64 ELF");
     let bindings = deobfuscate::recover_dex_vmp_bindings(&img, &so_path);
-    assert_eq!(bindings.len(), 1, "expected 1 dynamically registered method");
+    assert_eq!(
+        bindings.len(),
+        1,
+        "expected 1 dynamically registered method"
+    );
     assert_eq!(bindings[0].java_method, "vmpRun");
     assert_eq!(bindings[0].signature, "([B)[B");
     assert_eq!(bindings[0].native_va, "0x2200");
@@ -455,8 +468,10 @@ fn stage5_modern_classical_and_nist_pqc_crypto_suite_and_scanner() {
     // 1. AES-256-GCM + Nonce Reuse GHASH Key Recovery
     let key = [0x33u8; 32];
     let nonce = [0x77u8; 12];
-    let (c1, t1) = modern_crypto::aes_gcm_encrypt(&key, &nonce, b"secret_payload_1", b"hdr").unwrap();
-    let (c2, t2) = modern_crypto::aes_gcm_encrypt(&key, &nonce, b"secret_payload_2", b"hdr").unwrap();
+    let (c1, t1) =
+        modern_crypto::aes_gcm_encrypt(&key, &nonce, b"secret_payload_1", b"hdr").unwrap();
+    let (c2, t2) =
+        modern_crypto::aes_gcm_encrypt(&key, &nonce, b"secret_payload_2", b"hdr").unwrap();
     assert_eq!(
         modern_crypto::aes_gcm_decrypt(&key, &nonce, &c1, &t1, b"hdr").unwrap(),
         b"secret_payload_1"
@@ -466,7 +481,8 @@ fn stage5_modern_classical_and_nist_pqc_crypto_suite_and_scanner() {
     assert!(gcm_audit.recovered_ghash_h_hex.is_some());
 
     // 2. ChaCha20-Poly1305 & X25519 & Ed25519
-    let (cc_ct, cc_tag) = modern_crypto::chacha20_poly1305_encrypt(&key, &nonce, b"hello-chacha", b"ad");
+    let (cc_ct, cc_tag) =
+        modern_crypto::chacha20_poly1305_encrypt(&key, &nonce, b"hello-chacha", b"ad");
     assert_eq!(
         modern_crypto::chacha20_poly1305_decrypt(&key, &nonce, &cc_ct, &cc_tag, b"ad").unwrap(),
         b"hello-chacha"
@@ -475,34 +491,68 @@ fn stage5_modern_classical_and_nist_pqc_crypto_suite_and_scanner() {
     let sk_b = [0x22u8; 32];
     let pk_a = modern_crypto::x25519_public_from_private(&sk_a);
     let pk_b = modern_crypto::x25519_public_from_private(&sk_b);
-    assert_eq!(modern_crypto::x25519(&sk_a, &pk_b), modern_crypto::x25519(&sk_b, &pk_a));
+    assert_eq!(
+        modern_crypto::x25519(&sk_a, &pk_b),
+        modern_crypto::x25519(&sk_b, &pk_a)
+    );
 
     let ed_pk = modern_crypto::ed25519_public_key(&sk_a);
     let ed_sig = modern_crypto::ed25519_sign(&sk_a, b"ed-msg");
     assert!(modern_crypto::ed25519_verify(&ed_pk, b"ed-msg", &ed_sig));
 
     // 3. FIPS 203 ML-KEM-768 + invalid modulus check, FIPS 204 ML-DSA-65, FIPS 205 SLH-DSA, HQC-128, LMS & Hybrids
-    let (ek, dk) = pqc_crypto::ml_kem_keygen(pqc_crypto::MlKemParam::MlKem768, &[0x12; 32], &[0x34; 32]);
-    let (ss_e, ct) = pqc_crypto::ml_kem_encaps(pqc_crypto::MlKemParam::MlKem768, &ek, &[0x56; 32]).unwrap();
+    let (ek, dk) =
+        pqc_crypto::ml_kem_keygen(pqc_crypto::MlKemParam::MlKem768, &[0x12; 32], &[0x34; 32]);
+    let (ss_e, ct) =
+        pqc_crypto::ml_kem_encaps(pqc_crypto::MlKemParam::MlKem768, &ek, &[0x56; 32]).unwrap();
     let ss_d = pqc_crypto::ml_kem_decaps(pqc_crypto::MlKemParam::MlKem768, &dk, &ct).unwrap();
     assert_eq!(ss_e, ss_d);
 
-    let (dsa_pk, dsa_sk) = pqc_crypto::ml_dsa_keygen(pqc_crypto::MlDsaParam::MlDsa65, &[0x7b; 32]).unwrap();
-    let dsa_sig = pqc_crypto::ml_dsa_sign(pqc_crypto::MlDsaParam::MlDsa65, &dsa_sk, b"pqc-doc", &[0x01; 32]).unwrap();
-    assert!(pqc_crypto::ml_dsa_verify(pqc_crypto::MlDsaParam::MlDsa65, &dsa_pk, b"pqc-doc", &dsa_sig));
+    let (dsa_pk, dsa_sk) =
+        pqc_crypto::ml_dsa_keygen(pqc_crypto::MlDsaParam::MlDsa65, &[0x7b; 32]).unwrap();
+    let dsa_sig = pqc_crypto::ml_dsa_sign(
+        pqc_crypto::MlDsaParam::MlDsa65,
+        &dsa_sk,
+        b"pqc-doc",
+        &[0x01; 32],
+    )
+    .unwrap();
+    assert!(pqc_crypto::ml_dsa_verify(
+        pqc_crypto::MlDsaParam::MlDsa65,
+        &dsa_pk,
+        b"pqc-doc",
+        &dsa_sig
+    ));
 
-    let (slh_pk, slh_sk) =
-        pqc_crypto::slh_dsa_keygen(pqc_crypto::SlhDsaParam::Shake128f, &[1; 16], &[2; 16], &[3; 16]).unwrap();
-    let slh_sig = pqc_crypto::slh_dsa_sign(pqc_crypto::SlhDsaParam::Shake128f, &slh_sk, b"fw", &[4; 16]).unwrap();
-    assert!(pqc_crypto::slh_dsa_verify(pqc_crypto::SlhDsaParam::Shake128f, &slh_pk, b"fw", &slh_sig));
+    let (slh_pk, slh_sk) = pqc_crypto::slh_dsa_keygen(
+        pqc_crypto::SlhDsaParam::Shake128f,
+        &[1; 16],
+        &[2; 16],
+        &[3; 16],
+    )
+    .unwrap();
+    let slh_sig =
+        pqc_crypto::slh_dsa_sign(pqc_crypto::SlhDsaParam::Shake128f, &slh_sk, b"fw", &[4; 16])
+            .unwrap();
+    assert!(pqc_crypto::slh_dsa_verify(
+        pqc_crypto::SlhDsaParam::Shake128f,
+        &slh_pk,
+        b"fw",
+        &slh_sig
+    ));
 
     let (h_pk, h_sk) = pqc_crypto::hqc128_keygen(&[0x66; 32]);
     let (h_ss1, h_ct) = pqc_crypto::hqc128_encaps(&h_pk, b"cuts_hqc_16bytes");
     assert_eq!(h_ss1, pqc_crypto::hqc128_decaps(&h_sk, &h_ct).unwrap());
 
-    let (cpk, cdk) = pqc_crypto::hybrid_x25519_mlkem768_keygen(&[0x1a; 32], &[0x2b; 32], &[0x3c; 32]);
-    let (css1, cct) = pqc_crypto::hybrid_x25519_mlkem768_encaps(&cpk, &[0x4d; 32], &[0x5e; 32]).unwrap();
-    assert_eq!(css1, pqc_crypto::hybrid_x25519_mlkem768_decaps(&cdk, &cct).unwrap());
+    let (cpk, cdk) =
+        pqc_crypto::hybrid_x25519_mlkem768_keygen(&[0x1a; 32], &[0x2b; 32], &[0x3c; 32]);
+    let (css1, cct) =
+        pqc_crypto::hybrid_x25519_mlkem768_encaps(&cpk, &[0x4d; 32], &[0x5e; 32]).unwrap();
+    assert_eq!(
+        css1,
+        pqc_crypto::hybrid_x25519_mlkem768_decaps(&cdk, &cct).unwrap()
+    );
 
     // 4. Scanner + CNSA 2.0 Matrix
     let scan = pqc_crypto::scan_modern_and_pqc_bytes(
@@ -510,7 +560,12 @@ fn stage5_modern_classical_and_nist_pqc_crypto_suite_and_scanner() {
         &["aese v0.16b, v1.16b".into()],
     );
     assert_eq!(scan.quantum_readiness.cnsa2_status, "HYBRID_TRANSITION");
-    assert!(scan.quantum_readiness.quantum_safe_algorithms.iter().any(|s| s == "ML-DSA-65"));
+    assert!(
+        scan.quantum_readiness
+            .quantum_safe_algorithms
+            .iter()
+            .any(|s| s == "ML-DSA-65")
+    );
 }
 
 fn build_minimal_dex_with_strings(strings: &[&str]) -> Vec<u8> {
@@ -588,7 +643,8 @@ fn stage6_7_8_exact_dex_url_tiering_clean_unpacked_offline_diagnose_verify_build
         zw.write_all(&axml).unwrap();
         zw.start_file("classes.dex", opts).unwrap();
         zw.write_all(&dex_bytes).unwrap();
-        zw.start_file("lib/arm64-v8a/libvmp_native.so", opts).unwrap();
+        zw.start_file("lib/arm64-v8a/libvmp_native.so", opts)
+            .unwrap();
         zw.write_all(&elf_bytes).unwrap();
         zw.finish().unwrap();
     }
@@ -599,24 +655,39 @@ fn stage6_7_8_exact_dex_url_tiering_clean_unpacked_offline_diagnose_verify_build
     ropts.oss_fetch = true;
     ropts.clean_unpacked = true;
 
-    let rep = reconstruct::reconstruct_project(&ropts).expect("reconstruct APK with Batch 21 flags");
+    let rep =
+        reconstruct::reconstruct_project(&ropts).expect("reconstruct APK with Batch 21 flags");
     assert_eq!(rep.status, "complete");
-    assert!(rep.dex_vmp_bindings_recovered >= 1, "expected DEX-VMP binding");
-    assert!(rep.oss_packages_fetched >= 1 || out_dir.join("third_party/oss-fetch-manifest.json").is_file());
-    assert!(!out_dir.join("unpacked").exists(), "unpacked/ must be removed when clean_unpacked=true");
+    assert!(
+        rep.dex_vmp_bindings_recovered >= 1,
+        "expected DEX-VMP binding"
+    );
+    assert!(
+        rep.oss_packages_fetched >= 1
+            || out_dir
+                .join("third_party/oss-fetch-manifest.json")
+                .is_file()
+    );
+    assert!(
+        !out_dir.join("unpacked").exists(),
+        "unpacked/ must be removed when clean_unpacked=true"
+    );
 
     // Stage 6: OpenAPI primary tiering & cleaned XML schema / ad URL noise
     let openapi = fs::read_to_string(out_dir.join("api/openapi.yaml")).unwrap();
     assert!(openapi.contains("api.example-corp.io"), "{openapi}");
     assert!(openapi.contains("/v1/orders"), "{openapi}");
     assert!(!openapi.contains("schemas.android.com"), "{openapi}");
-    let proto_rep: protocol_schema::ProtocolSchemaReport =
-        serde_json::from_str(&fs::read_to_string(out_dir.join("protocol/protocol-report.json")).unwrap())
-            .unwrap();
-    assert!(proto_rep
-        .sdk_telemetry_servers
-        .iter()
-        .any(|s| s.contains("doubleclick.net")));
+    let proto_rep: protocol_schema::ProtocolSchemaReport = serde_json::from_str(
+        &fs::read_to_string(out_dir.join("protocol/protocol-report.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        proto_rep
+            .sdk_telemetry_servers
+            .iter()
+            .any(|s| s.contains("doubleclick.net"))
+    );
 
     // Stage 7: Offline diagnose reloads persisted reports even after `unpacked/` deletion
     let diag = sar_diagnostics::diagnose_path_or_workspace(&out_dir, None, 16).unwrap();
@@ -631,8 +702,16 @@ fn stage6_7_8_exact_dex_url_tiering_clean_unpacked_offline_diagnose_verify_build
     )
     .unwrap();
     let vrep = verify_build::verify_workspace_build(&out_dir).unwrap();
-    assert!(out_dir.join("third_party/sdk_stubs/java/android/app/Activity.java").is_file());
-    assert!(out_dir.join("verification/build-verification.json").is_file());
+    assert!(
+        out_dir
+            .join("third_party/sdk_stubs/java/android/app/Activity.java")
+            .is_file()
+    );
+    assert!(
+        out_dir
+            .join("verification/build-verification.json")
+            .is_file()
+    );
     assert_eq!(vrep.status, "ok");
 
     // Stage 8: Live Studio Server HTTP endpoints + 403 Path-Jail + /twin proxy
@@ -650,7 +729,8 @@ fn stage6_7_8_exact_dex_url_tiering_clean_unpacked_offline_diagnose_verify_build
             let p = p.to_owned();
             async move {
                 let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
-                let req = format!("GET {p} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+                let req =
+                    format!("GET {p} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
                 s.write_all(req.as_bytes()).await.unwrap();
                 let mut buf = Vec::new();
                 s.read_to_end(&mut buf).await.unwrap();
@@ -671,6 +751,9 @@ fn stage6_7_8_exact_dex_url_tiering_clean_unpacked_offline_diagnose_verify_build
         assert!(escape.contains("403 Forbidden"), "{escape}");
 
         let twin = get("/twin/__cuts_routes").await;
-        assert!(twin.contains("200 OK") && twin.contains("/v1/orders"), "{twin}");
+        assert!(
+            twin.contains("200 OK") && twin.contains("/v1/orders"),
+            "{twin}"
+        );
     });
 }

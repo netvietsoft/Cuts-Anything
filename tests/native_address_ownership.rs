@@ -2,12 +2,12 @@
 
 use std::{path::Path, process::Command};
 
-use serde_json::Value;
 use cuts::{
     lookup, native_view,
     onecall::{self, DecompileOptions, FunctionListing, Session, Subject},
     store,
 };
+use serde_json::Value;
 
 #[path = "common/native_fixtures.rs"]
 mod fixtures;

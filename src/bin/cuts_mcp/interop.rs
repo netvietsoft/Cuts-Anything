@@ -1,12 +1,12 @@
 //! Requests of the IDA and Ghidra interchange tools (batch 10, track
 //! interop). The logic is in `cuts::interop`.
 
-use rmcp::schemars::{self, JsonSchema};
-use serde::Deserialize;
 use cuts::{
     annotations::{Source, tools::Writer},
     interop::{ImportOptions, cli::parse_base, model::Format},
 };
+use rmcp::schemars::{self, JsonSchema};
+use serde::Deserialize;
 
 use super::BinaryRef;
 

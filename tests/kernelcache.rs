@@ -7,11 +7,11 @@ mod kernel_fixture;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use kernel_fixture::*;
 use cuts::kernel_query::{self, QueryOptions, View};
 use cuts::kernel_symbols::{self, Confidence, NameSource};
 use cuts::kernelcache::{Kernelcache, Layout, PointerProvenance, Status};
 use cuts::store;
+use kernel_fixture::*;
 
 struct Scratch(PathBuf);
 

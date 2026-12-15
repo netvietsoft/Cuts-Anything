@@ -496,7 +496,8 @@ fn preserves_gpr(record: &InstructionRecord, word: u32, reg: usize) -> bool {
         || word & 0x1f00_0000 == 0x1000_0000 // ADR / ADRP
         || word & 0x3f00_0000 == 0x1800_0000 // LDR literal
         || word & 0xffc0_0000 == 0xb980_0000 // LDRSW (unsigned offset)
-        || (word & 0x3fa0_0c00 == 0x3800_0000 && (word >> 22) & 3 != 0) // LDUR*
+        || (word & 0x3fa0_0c00 == 0x3800_0000 && (word >> 22) & 3 != 0)
+    // LDUR*
     {
         return (word & 31) as usize != reg;
     }
@@ -504,8 +505,8 @@ fn preserves_gpr(record: &InstructionRecord, word: u32, reg: usize) -> bool {
         let writeback = ((word >> 23) & 3) != 2;
         let load = word & (1 << 22) != 0;
         let base_ok = !writeback || ((word >> 5) & 31) as usize != reg;
-        let target_ok = !load
-            || (((word & 31) as usize != reg) && (((word >> 10) & 31) as usize != reg));
+        let target_ok =
+            !load || (((word & 31) as usize != reg) && (((word >> 10) & 31) as usize != reg));
         return base_ok && target_ok;
     }
     if word & 0x3e00_0000 == 0x2c00_0000
@@ -665,8 +666,7 @@ fn seed_dominating_bases(
             if let Some((dst, val, next_idx)) = candidate {
                 if dst != selector {
                     let preserved_in_dom = insns[next_idx..].iter().all(|later| {
-                        word(later, later.address)
-                            .is_some_and(|lw| preserves_gpr(later, lw, dst))
+                        word(later, later.address).is_some_and(|lw| preserves_gpr(later, lw, dst))
                     });
                     let preserved_between = preserved_in_dom
                         && between.iter().enumerate().all(|(b_idx, &in_set)| {
@@ -820,16 +820,15 @@ fn infer_general(
                     && register(w) == Some(selector))
             })
         })
-        .any(|rec| {
-            word(rec, rec.address).is_none_or(|w| !preserves_gpr(rec, w, selector))
-        });
-    registers[selector] =
-        if wide || upper_half_is_zero(graph, guard_block_start, before, selector) || self_zero_ext
-        {
-            Value::Selector64
-        } else {
-            Value::Selector
-        };
+        .any(|rec| word(rec, rec.address).is_none_or(|w| !preserves_gpr(rec, w, selector)));
+    registers[selector] = if wide
+        || upper_half_is_zero(graph, guard_block_start, before, selector)
+        || self_zero_ext
+    {
+        Value::Selector64
+    } else {
+        Value::Selector
+    };
     for (r, &is_zext) in zero_ext.iter().enumerate() {
         if is_zext && r != selector {
             registers[r] = Value::ZeroExtendedSelector;
@@ -891,11 +890,14 @@ fn infer_general(
         // until an instruction below writes it.
         if instruction & 0x9f00_0000 == 0x9000_0000
             && (table_setup
-                || instructions.peek().and_then(|next| word(next, address)).is_none_or(|second| {
-                    second & 0xffc0_0000 != 0x9100_0000
-                        || register(second >> 5) != register(instruction)
-                        || register(second) != register(instruction)
-                }))
+                || instructions
+                    .peek()
+                    .and_then(|next| word(next, address))
+                    .is_none_or(|second| {
+                        second & 0xffc0_0000 != 0x9100_0000
+                            || register(second >> 5) != register(instruction)
+                            || register(second) != register(instruction)
+                    }))
         {
             let destination = register(instruction)?;
             if destination == selector {
@@ -1695,10 +1697,8 @@ mod hoisted_and_scheduled_tests {
         for &(addr, data) in rodata {
             put(addr as usize, data);
         }
-        let path = std::env::temp_dir().join(format!(
-            "cuts-a64-jt-{}-{name}.so",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("cuts-a64-jt-{}-{name}.so", std::process::id()));
         std::fs::write(&path, &bytes).unwrap();
         let image = Image::open(&path).unwrap();
         let _ = std::fs::remove_file(&path);
@@ -2044,7 +2044,11 @@ mod hoisted_and_scheduled_tests {
                 .enumerate()
                 .map(|(index, word)| (0x1000 + 4 * index as u64, *word))
                 .collect();
-            code_words.extend([(0x1060, 0xd65f_03c0), (0x1100, 0xd65f_03c0), (0x1120, 0xd65f_03c0)]);
+            code_words.extend([
+                (0x1060, 0xd65f_03c0),
+                (0x1100, 0xd65f_03c0),
+                (0x1120, 0xd65f_03c0),
+            ]);
             let image = arm64_elf(&code_words, &[(0x2000, &table)], "separated-page");
             let record = |index: usize| {
                 let address = 0x1000 + 4 * index as u64;

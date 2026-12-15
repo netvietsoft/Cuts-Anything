@@ -1174,7 +1174,9 @@ fn discover_core(
                 if image.info.format == "elf"
                     && !state.candidates.is_empty()
                     && range.start == 0
-                    && image.read_code(0, 4).is_ok_and(|b| b.as_slice() == b"\x7fELF")
+                    && image
+                        .read_code(0, 4)
+                        .is_ok_and(|b| b.as_slice() == b"\x7fELF")
                 {
                     continue;
                 }
