@@ -704,51 +704,59 @@ fn sweep_rows_in_an_encrypted_range_are_unsupported_with_the_reason() -> Result<
 }
 
 /// A chain of calls that ends in a UD2. Each caller is one CALL, directly
-/// followed by a function that returns, and a symbol declares every one:
+/// followed by a function that returns, and a symbol declares every one.
+/// Eight links stand between `f` and the UD2, and `g` calls the last link:
 ///
 /// ```text
-/// 0x00 f:  call a      0x05 r1: ret
-/// 0x08 a:  call b      0x0d r2: ret
-/// 0x10 b:  call c      0x15 r3: ret
-/// 0x18 c:  ud2
-/// 0x20 g:  call b      0x25 r4: ret
+/// 0x00 f:  call l1     0x05 r0: ret
+/// 0x08 l1: call l2     0x0d r1: ret
+/// ...
+/// 0x40 l8: call c      0x45 r8: ret
+/// 0x48 c:  ud2
+/// 0x50 g:  call l8     0x55 r9: ret
 /// ```
 ///
 /// The proof that a callee has no return path looks a bounded number of
-/// calls deep, and its answers are remembered for the image. A remembered
-/// answer must be the one a fresh image gives, or a function's graph (and
-/// with it the identity of every artifact derived from it) would depend on
-/// which other functions were analyzed first: looking from `f`, `b` is
-/// examined too shallowly to see that `c` is a UD2, and that answer must not
-/// be the one `g` gets.
+/// calls deep (eight), and its answers are remembered for the image. A
+/// remembered answer must be the one a fresh image gives, or a function's
+/// graph (and with it the identity of every artifact derived from it) would
+/// depend on which other functions were analyzed first: looking from `f`,
+/// `l8` is examined too shallowly to see that `c` is a UD2, and that answer
+/// must not be the one `g` gets.
 #[test]
 fn noreturn_evidence_does_not_depend_on_analysis_order() -> Result<()> {
-    let mut code = vec![0xcc_u8; 0x30];
-    for (offset, target) in [
-        (0x00_i32, 0x08_i32),
-        (0x08, 0x10),
-        (0x10, 0x18),
-        (0x20, 0x10),
-    ] {
+    const LINKS: i32 = 8;
+    let trap = 8 * (LINKS + 1);
+    let last = 8 * LINKS;
+    let g = trap + 8;
+    let mut code = vec![0xcc_u8; g as usize + 0x10];
+    let mut calls: Vec<(i32, i32)> = (0..=LINKS).map(|link| (8 * link, 8 * link + 8)).collect();
+    calls.push((g, last));
+    for (offset, target) in calls {
         let at = offset as usize;
         code[at] = 0xe8;
         code[at + 1..at + 5].copy_from_slice(&(target - (offset + 5)).to_le_bytes());
         code[at + 5] = 0xc3;
     }
-    code[0x18..0x1a].copy_from_slice(&[0x0f, 0x0b]);
-    let symbols = [
-        ("f", 0x00, 5),
-        ("r1", 0x05, 1),
-        ("a", 0x08, 5),
-        ("r2", 0x0d, 1),
-        ("b", 0x10, 5),
-        ("r3", 0x15, 1),
-        ("c", 0x18, 2),
-        ("g", 0x20, 5),
-        ("r4", 0x25, 1),
-    ];
+    code[trap as usize..trap as usize + 2].copy_from_slice(&[0x0f, 0x0b]);
+    let names: Vec<(String, u64, u64)> = (0..=LINKS)
+        .flat_map(|link| {
+            let at = 8 * link as u64;
+            [(format!("l{link}"), at, 5), (format!("r{link}"), at + 5, 1)]
+        })
+        .chain([
+            ("c".to_owned(), trap as u64, 2),
+            ("g".to_owned(), g as u64, 5),
+            ("rg".to_owned(), g as u64 + 5, 1),
+        ])
+        .collect();
+    let symbols: Vec<(&str, u64, u64)> = names
+        .iter()
+        .map(|(name, at, size)| (name.as_str(), *at, *size))
+        .collect();
     let scratch = Scratch::new("noreturn-order");
-    let entries = [0x00_u64, 0x08, 0x10, 0x18, 0x20];
+    let (f, first, last, trap, g) = (0_u64, 8_u64, last as u64, trap as u64, g as u64);
+    let entries = [f, first, last, trap, g];
     let analyze_in = |order: &[u64]| -> Result<Vec<(u64, Vec<u64>, Vec<String>)>> {
         // A fresh image per order: nothing is remembered from another one.
         let (image, _) = image(&scratch, &code, &symbols, Vec::new())?;
@@ -762,19 +770,20 @@ fn noreturn_evidence_does_not_depend_on_analysis_order() -> Result<()> {
     };
     let forward = analyze_in(&entries)?;
     let graph = |entry: u64| &forward.iter().find(|graph| graph.0 == entry).unwrap().1;
-    // `c` is a UD2, so `b` never returns, and a declared function starts
-    // right after the call in `g`: that call ends its path.
-    assert_eq!(graph(0x20), &[0x20], "{forward:?}");
-    assert_eq!(graph(0x10), &[0x10]);
-    assert_eq!(graph(0x08), &[0x08]);
-    // From `f` the proof would have to look three calls deep. It does not,
-    // so `f` runs on into `r1`, whichever function was analyzed first.
-    assert_eq!(graph(0x00), &[0x00, 0x05]);
+    // `c` is a UD2, so the last link never returns, and a declared function
+    // starts right after the call in `g`: that call ends its path.
+    assert_eq!(graph(g), &[g], "{forward:?}");
+    assert_eq!(graph(last), &[last]);
+    assert_eq!(graph(first), &[first]);
+    // From `f` the proof would have to look nine calls deep. It does not,
+    // so `f` runs on into the function after it, whichever function was
+    // analyzed first.
+    assert_eq!(graph(f), &[f, f + 5]);
     for order in [
-        [0x20, 0x18, 0x10, 0x08, 0x00],
-        [0x08, 0x20, 0x00, 0x10, 0x18],
-        [0x00, 0x20, 0x08, 0x18, 0x10],
-        [0x10, 0x00, 0x20, 0x18, 0x08],
+        [g, trap, last, first, f],
+        [first, g, f, last, trap],
+        [f, g, first, trap, last],
+        [last, f, g, trap, first],
     ] {
         assert_eq!(analyze_in(&order)?, forward, "order {order:x?}");
     }
