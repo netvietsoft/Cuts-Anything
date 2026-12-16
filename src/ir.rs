@@ -23,6 +23,8 @@ mod r5900_ir;
 pub(crate) mod aarch64_intrinsic;
 #[path = "aarch64_ir.rs"]
 mod aarch64_ir;
+/// The bit mask an A64 logical-immediate instruction encodes, at `bits`.
+pub(crate) use aarch64_ir::logical_immediate as aarch64_logical_immediate;
 #[path = "aarch64_system_ir.rs"]
 mod aarch64_system_ir;
 pub use aarch64_intrinsic::{

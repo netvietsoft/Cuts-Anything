@@ -6,11 +6,12 @@ use crate::decompile::emit_text::case_labels;
 use crate::decompile::eval::{self, Exit, Machine, V};
 use crate::decompile::pipeline::{GraphSideInfo, Output};
 use crate::decompile::ssa_build::tests::{
-    add, based, block, branch, compare, constant, function, read, slice, store, write,
+    absolute, add, based, block, branch, compare, constant, function, memory, read, read_bits,
+    slice, store, write,
 };
 use crate::ir::{
-    BinaryOp, ControlTarget, Effect, EffectiveAddress, EffectiveAddressParts, FunctionIr, IrBlock,
-    Location, Value,
+    BinaryOp, ControlTarget, Effect, EffectiveAddress, EffectiveAddressParts, FlagRule, FunctionIr,
+    IrBlock, Location, Value,
 };
 use crate::jump_table::{IndexRemapEvidence, JumpTableEntry, JumpTableEvidence, SelectorProof};
 use crate::ssa::Variable;
@@ -28,6 +29,11 @@ fn and(left: Value, right: Value) -> Value {
 
 /// `jmp [TABLE + index * 8]`.
 fn dispatch(index: &str) -> Effect {
+    dispatch_through(None, index, TABLE as i64)
+}
+
+/// `jmp [base + index * 8 + displacement]`.
+fn dispatch_through(base: Option<&str>, index: &str, displacement: i64) -> Effect {
     Effect::Branch {
         target: ControlTarget::Indirect {
             value: Value::Read {
@@ -35,11 +41,11 @@ fn dispatch(index: &str) -> Effect {
                     address: EffectiveAddress::from(EffectiveAddressParts {
                         segment: None,
                         linear_bits: None,
-                        base: None,
+                        base: base.map(|base| slice(base, 0, 64)),
                         index: Some(slice(index, 0, 64)),
                         index_signed: false,
                         scale: 8,
-                        displacement: TABLE as i64,
+                        displacement,
                         address_bits: 64,
                         absolute: None,
                     }),
@@ -364,6 +370,176 @@ fn a_table_whose_bytes_disagree_with_its_destinations_stays_an_indirect_jump() {
     table.entries[3].bytes = "1000000000000000".to_owned();
     let output = run(&ir, Some(pe_side(3, table)));
     let text = text(&output);
+    assert!(!text.contains("switch ("), "{text}");
+    assert!(text.contains("__jump_indirect"), "{text}");
+}
+
+/// The guard bounds `rcx - 1` and the dispatch indexes with `rcx`, one row
+/// below the table: what `sub x8, x22, #1; cmp x8, #6; ...; ldrb w13, [x11,
+/// x8]` reads once the subtraction is folded into the row address.
+///
+/// ```text
+/// 0x00: rdx = rcx - 1; if (rdx > 3) goto 0x100
+/// 0x03: jmp [0x5000 - 8 + rcx * 8]        rdx 0 -> 0x10, 1 -> 0x20, 2 -> 0x10, 3 -> 0x30
+/// ```
+#[test]
+fn a_dispatch_that_indexes_with_what_the_guard_offsets_is_a_switch() {
+    let offset = |op: BinaryOp, by: u64, displacement: i64| {
+        let mut ir = table_dispatch();
+        ir.blocks[0] = block(
+            0,
+            &[0x100, 3],
+            vec![
+                write(
+                    "rdx",
+                    Value::Binary {
+                        op,
+                        left: Box::new(read("rcx")),
+                        right: Box::new(constant(by)),
+                        bits: 64,
+                    },
+                ),
+                compare(read("rdx"), constant(3)),
+                branch(0x100, Some("a")),
+            ],
+        );
+        ir.blocks[1] = block(
+            3,
+            &[0x10, 0x20, 0x30],
+            vec![dispatch_through(None, "rcx", displacement)],
+        );
+        ir
+    };
+    // `rdx = rcx - 1` and `rdx = rcx + 2`: `rcx` is `rdx + 1` and `rdx - 2`.
+    for (op, by, displacement) in [
+        (BinaryOp::Subtract, 1, TABLE as i64 - 8),
+        (BinaryOp::Add, 2, TABLE as i64 + 16),
+    ] {
+        let ir = offset(op, by, displacement);
+        let output = run(&ir, Some(table_side()));
+        let text = text(&output);
+        assert!(text.contains("switch ("), "{text}");
+        assert!(text.contains("case 0: case 2:"), "{text}");
+        assert!(!text.contains("__jump_indirect"), "{text}");
+        traces(&ir, &output);
+    }
+    // One row off the other way: the bytes the dispatch reads are not the
+    // table's destinations in order.
+    let ir = offset(BinaryOp::Subtract, 1, TABLE as i64);
+    let text = text(&run(&ir, Some(table_side())));
+    assert!(!text.contains("switch ("), "{text}");
+}
+
+/// The table's address in a register that a block before the loop set and
+/// the loop leaves alone: the dispatch reads a phi of that value and of
+/// itself.
+#[test]
+fn a_dispatch_through_a_register_the_loop_keeps_is_a_switch() {
+    let looped = |step: Option<u64>| {
+        let mut ir = looped_dispatch();
+        ir.blocks[0] = block(
+            0,
+            &[0x10],
+            vec![
+                write("rax", constant(0)),
+                write("r8", constant(TABLE)),
+                branch(0x10, None),
+            ],
+        );
+        let at = |ir: &FunctionIr, start: u64| {
+            ir.blocks
+                .iter()
+                .position(|block| block.start == start)
+                .unwrap()
+        };
+        let dispatch_block = at(&ir, 0x14);
+        ir.blocks[dispatch_block] = block(
+            0x14,
+            &[0x20, 0x30],
+            vec![dispatch_through(Some("r8"), "rcx", 0)],
+        );
+        if let Some(step) = step {
+            let body = at(&ir, 0x20);
+            ir.blocks[body] = block(
+                0x20,
+                &[0x10],
+                vec![
+                    write("r8", add(read("r8"), constant(step))),
+                    write("rax", add(read("rax"), constant(1))),
+                    store(
+                        EffectiveAddress::from(EffectiveAddressParts {
+                            absolute: Some(0x7000),
+                            ..based("rcx", 0).into_parts()
+                        }),
+                        read("rax"),
+                    ),
+                    branch(0x10, None),
+                ],
+            );
+        }
+        ir
+    };
+    let ir = looped(None);
+    let output = run(&ir, Some(pe_side(0x14, evidence(&[0x20, 0x30]))));
+    let kept = text(&output);
+    assert!(kept.contains("switch ("), "{kept}");
+    assert!(!kept.contains("__jump_indirect"), "{kept}");
+    traces(&ir, &output);
+    // A loop that moves the register on: the second time round the table
+    // is elsewhere.
+    let ir = looped(Some(8));
+    let moved = text(&run(&ir, Some(pe_side(0x14, evidence(&[0x20, 0x30])))));
+    assert!(!moved.contains("switch ("), "{moved}");
+    assert!(moved.contains("__jump_indirect"), "{moved}");
+}
+
+/// A byte the guard compares at 32 bits and the dispatch indexes with at 64:
+///
+/// ```text
+/// 0x00: rcx = zext([0x7000]:8); if (ecx > 3) goto 0x100
+/// 0x03: jmp [0x5000 + rcx * 8]
+/// ```
+#[test]
+fn a_dispatch_that_indexes_with_a_wider_extension_of_the_compared_byte_is_a_switch() {
+    let guarded = |selector: Value| {
+        let mut ir = table_dispatch();
+        ir.blocks[0] = block(
+            0,
+            &[0x100, 3],
+            vec![
+                write("rcx", selector),
+                Effect::Flags {
+                    op: BinaryOp::Subtract,
+                    rule: FlagRule::X86Subtract,
+                    left: read_bits("rcx", 32),
+                    right: Value::Constant { value: 3, bits: 32 },
+                    bits: 32,
+                },
+                branch(0x100, Some("a")),
+            ],
+        );
+        ir
+    };
+    let byte = || Value::Read {
+        location: Box::new(memory(absolute(0x7000), 8)),
+    };
+    for signed in [false, true] {
+        let ir = guarded(Value::Extend {
+            value: Box::new(byte()),
+            bits: 64,
+            signed,
+        });
+        let output = run(&ir, Some(table_side()));
+        let text = text(&output);
+        assert!(text.contains("switch ("), "{text}");
+        assert!(text.contains("case 0: case 2:"), "{text}");
+        assert!(!text.contains("__jump_indirect"), "{text}");
+        traces(&ir, &output);
+    }
+    // The guard bounds the low half of a register whose high half nothing
+    // fixes: the dispatch may read any row.
+    let ir = guarded(read("rdx"));
+    let text = text(&run(&ir, Some(table_side())));
     assert!(!text.contains("switch ("), "{text}");
     assert!(text.contains("__jump_indirect"), "{text}");
 }

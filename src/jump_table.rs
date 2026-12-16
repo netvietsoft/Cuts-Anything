@@ -120,6 +120,12 @@ pub(crate) struct Dispatch {
     /// Address of the instruction establishing the bound. Control may fall from it into the
     /// protected range, and from nowhere else outside that range.
     pub compare_address: u64,
+    /// A guard whose taken branch, not its fall-through, enters the dispatch
+    /// (AArch64 `cmp w8, #5; b.ls dispatch`). The instructions after the
+    /// comparison up to this guard are protected too, entered only by
+    /// falling from the comparison, and the guard's branch to
+    /// `protected_start` is the one way into the rest of the range.
+    pub taken_guard: Option<u64>,
     pub evidence: JumpTableEvidence,
 }
 
@@ -430,6 +436,7 @@ fn infer_guarded(
         jump_address: jump.ip(),
         protected_start: guarded_start.checked_add(1)?,
         compare_address,
+        taken_guard: None,
         evidence: JumpTableEvidence {
             encoding: "x86_64_rip_relative_i32".to_owned(),
             selector: format!("{selector:?}").to_ascii_lowercase(),

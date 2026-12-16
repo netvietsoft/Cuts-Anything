@@ -507,7 +507,7 @@ fn logical_operation(opcode: u32) -> BinaryOp {
     }
 }
 
-fn logical_immediate(word: u32, bits: u8) -> Option<u64> {
+pub(crate) fn logical_immediate(word: u32, bits: u8) -> Option<u64> {
     let n = (word >> 22) & 1;
     let immr = (word >> 16) & 63;
     let imms = (word >> 10) & 63;

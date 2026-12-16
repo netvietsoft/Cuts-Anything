@@ -93,6 +93,23 @@ const SPILLS: u64 = 0x300;
 /// stored, and leaves X8 to its caller.
 const LOADS_SLOT: u64 = 0x320;
 
+const SAVES: u64 = 0x340;
+/// `stp x20, x19, [sp, #-0x20]!`: a prologue shared between functions. It
+/// saves two registers a function preserves below the stack pointer, and
+/// leaves the stack pointer there for its caller's frame.
+const PROLOGUE: u64 = 0x370;
+/// `ldp x20, x19, [sp], #0x20`: the epilogue that restores them and gives
+/// the bytes back.
+const EPILOGUE: u64 = 0x378;
+const RESERVING: u64 = 0x380;
+/// `sub sp, sp, #0x10`: it moves the stack pointer, and does nothing else.
+const RESERVE: u64 = 0x3a0;
+
+/// `mov x9, x30`: the link kept over the call of a prologue or epilogue.
+const KEEP_LINK: u32 = 0xaa1e_03e9;
+/// `mov x30, x9`
+const RESTORE_LINK: u32 = 0xaa09_03fe;
+
 /// `BL` from `from` to `to`.
 fn bl(from: u64, to: u64) -> u32 {
     0x9400_0000 | (((to as i64 - from as i64) >> 2) as u32 & 0x03ff_ffff)
@@ -282,6 +299,34 @@ fn image(scratch: &Scratch) -> Result<Image> {
         (LOADS_SLOT + 0x0c, 0xaa00_03e8), // mov x8, x0
         (LOADS_SLOT + 0x10, POP_LINK),
         (LOADS_SLOT + 0x14, RET),
+        // saves(p, q): field(p) + q, with `q` kept in X19 over the call.
+        // The frame is made and given back by routines the function shares.
+        (SAVES, KEEP_LINK),
+        (SAVES + 0x04, bl(SAVES + 0x04, PROLOGUE)),
+        (SAVES + 0x08, RESTORE_LINK),
+        (SAVES + 0x0c, 0xa901_7bfd), // stp x29, x30, [sp, #0x10]
+        (SAVES + 0x10, 0xaa01_03f3), // mov x19, x1
+        (SAVES + 0x14, bl(SAVES + 0x14, FIELD)),
+        (SAVES + 0x18, 0x8b13_0000), // add x0, x0, x19
+        (SAVES + 0x1c, 0xa941_7bfd), // ldp x29, x30, [sp, #0x10]
+        (SAVES + 0x20, KEEP_LINK),
+        (SAVES + 0x24, bl(SAVES + 0x24, EPILOGUE)),
+        (SAVES + 0x28, RESTORE_LINK),
+        (SAVES + 0x2c, RET),
+        (PROLOGUE, 0xa9be_4ff4), // stp x20, x19, [sp, #-0x20]!
+        (PROLOGUE + 4, RET),
+        (EPILOGUE, 0xa8c2_4ff4), // ldp x20, x19, [sp], #0x20
+        (EPILOGUE + 4, RET),
+        // reserving(p): p, by way of a slot a routine makes room for.
+        (RESERVING, KEEP_LINK),
+        (RESERVING + 0x04, bl(RESERVING + 0x04, RESERVE)),
+        (RESERVING + 0x08, RESTORE_LINK),
+        (RESERVING + 0x0c, 0xf900_07e0), // str x0, [sp, #8]
+        (RESERVING + 0x10, 0xf940_07e0), // ldr x0, [sp, #8]
+        (RESERVING + 0x14, 0x9100_43ff), // add sp, sp, #0x10
+        (RESERVING + 0x18, RET),
+        (RESERVE, 0xd100_43ff), // sub sp, sp, #0x10
+        (RESERVE + 4, RET),
     ];
     let mut code = vec![0_u8; 0x400];
     for (offset, word) in words {
@@ -305,6 +350,8 @@ fn image(scratch: &Scratch) -> Result<Image> {
         ("wraps_and_goes", WRAPS_AND_GOES, 0x1c),
         ("wraps_dies", WRAPS_DIES, 0x1c),
         ("spills", SPILLS, 0x18),
+        ("saves", SAVES, 0x30),
+        ("reserving", RESERVING, 0x1c),
     ]
     .iter()
     .map(|&(name, offset, size)| (name.to_owned(), offset, size))
@@ -830,5 +877,390 @@ fn an_outlined_write_of_a_preserved_register_reaches_the_caller() -> Result<()> 
     has(&text, "return 5;");
     let (_, earlier) = decompile(&image, &without_records(&graph));
     eprintln!("keeps, as a call:\n{earlier}");
+    Ok(())
+}
+
+#[test]
+fn a_shared_prologue_and_epilogue_move_the_stack_pointer_of_their_caller() -> Result<()> {
+    let scratch = Scratch::new("a64-outlined-prologue");
+    let image = image(&scratch)?;
+    let graph = analysis::analyze_function(&image, TEXT + SAVES, LIMITS)?;
+    assert_eq!(graph.status, AnalysisStatus::Complete);
+    // Each moves the stack pointer; the prologue also reads the caller's
+    // X19 and X20, and the epilogue writes them.
+    assert_eq!(
+        records(&graph),
+        [format!(
+            "0x{:x} f44fbea9; 0x{:x} f44fc2a8",
+            TEXT + PROLOGUE,
+            TEXT + EPILOGUE
+        )]
+    );
+    // Read in place, the frame record goes 0x10 bytes below the entry stack
+    // pointer, the saves of X19 and X20 below it, and every one is undone
+    // before the return.
+    let (status, text) = decompile(&image, &graph);
+    eprintln!("saves:\n{text}");
+    assert_eq!(status, DecompilationStatus::Complete, "{text}");
+    assert!(!text.contains("unknown"), "{text}");
+    for routine in [PROLOGUE, EPILOGUE] {
+        assert!(
+            !text.contains(&format!("sub_{:x}(", TEXT + routine)),
+            "{text}"
+        );
+    }
+    assert!(!text.contains("sp + 0x"), "{text}");
+    // The saves the prologue makes are those of the function's own frame.
+    assert!(
+        text.contains("saves of x20, x19, x29, x30 not shown"),
+        "{text}"
+    );
+    has(&text, &format!("return sub_{:x}(?) + x1;", TEXT + FIELD));
+    // Read as calls of functions of the convention, they are calls, and
+    // what they do to X19, X20 and the stack pointer is not seen.
+    let (_, earlier) = decompile(&image, &without_records(&graph));
+    eprintln!("saves, as calls:\n{earlier}");
+    for routine in [PROLOGUE, EPILOGUE] {
+        assert!(
+            earlier.contains(&format!("sub_{:x}(", TEXT + routine)),
+            "{earlier}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_routine_that_only_moves_the_stack_pointer_is_recorded_and_read_in_place() -> Result<()> {
+    let scratch = Scratch::new("a64-outlined-reserve");
+    let image = image(&scratch)?;
+    let graph = analysis::analyze_function(&image, TEXT + RESERVING, LIMITS)?;
+    assert_eq!(graph.status, AnalysisStatus::Complete);
+    // It reads and leaves nothing a function of the convention would not:
+    // the stack pointer it moves is the evidence.
+    assert_eq!(
+        records(&graph),
+        [format!("0x{:x} ff4300d1", TEXT + RESERVE)]
+    );
+    let (status, text) = decompile(&image, &graph);
+    eprintln!("reserving:\n{text}");
+    assert_eq!(status, DecompilationStatus::Complete, "{text}");
+    assert!(!text.contains("unknown"), "{text}");
+    assert!(
+        !text.contains(&format!("sub_{:x}(", TEXT + RESERVE)),
+        "{text}"
+    );
+    assert!(!text.contains("sp + 8"), "{text}");
+    has(&text, "return x0;");
+    let (_, earlier) = decompile(&image, &without_records(&graph));
+    eprintln!("reserving, as a call:\n{earlier}");
+    assert!(
+        earlier.contains(&format!("sub_{:x}(", TEXT + RESERVE)),
+        "{earlier}"
+    );
+    Ok(())
+}
+
+/// picks(k): a switch on `k - 0x58` over 0 to 3, whose bound a routine
+/// compares (`bl BOUND; b.hi`). It has an image of its own, with the table
+/// in `.rodata`.
+const PICKS: u64 = 0x00;
+/// `sub w9, w0, #0x58`; `cmp w9, #3`: it leaves W9 and the flags to its
+/// caller, which indexes the table with the one and bounds it with the other.
+const BOUND: u64 = 0x40;
+const SUB_W9: u32 = 0x5101_6009;
+const CMP_W9: u32 = 0x7100_0d3f;
+/// picks2(k): the same switch, with the subtraction and the comparison its
+/// own and a call of [`MOVES`] between them. Its cases stand where those of
+/// `picks` do from the dispatch, so both read the same table.
+const PICKS2: u64 = 0x50;
+/// `mov x13, x1`: it leaves X13 to its caller and keeps W9.
+const MOVES: u64 = 0x98;
+/// picks3(k): `bl BOUND; b.ls dispatch`, the default after the `b.ls`.
+const PICKS3: u64 = 0xa0;
+/// picks4(k, p): as `picks3`, but `cbz x1` enters the dispatch without the
+/// guard, so nothing bounds the row it reads.
+const PICKS4: u64 = 0xe0;
+
+/// `ADRP X<register>` at `from` for the page of `to`.
+fn adrp(from: u64, to: u64, register: u32) -> u32 {
+    let pages = ((to >> 12) as i64 - (from >> 12) as i64) as u32;
+    0x9000_0000 | ((pages & 3) << 29) | (((pages >> 2) & 0x7_ffff) << 5) | register
+}
+
+/// The image of `picks` with its table at `table`. Where the table goes
+/// does not depend on `table`, so a first layout gives the address.
+fn switch_layout(table: u64) -> corpus::ElfLayout {
+    let words = [
+        (PICKS, bl(PICKS, BOUND)),
+        (PICKS + 0x04, 0x5400_01a8), // b.hi PICKS + 0x38
+        (PICKS + 0x08, adrp(TEXT + PICKS + 0x08, table, 10)),
+        // add x10, x10, #:lo12:table
+        (PICKS + 0x0c, 0x9100_014a | (((table & 0xfff) as u32) << 10)),
+        (PICKS + 0x10, 0x1000_008b), // adr x11, PICKS + 0x20
+        (PICKS + 0x14, 0x3869_694c), // ldrb w12, [x10, x9]
+        (PICKS + 0x18, 0x8b0c_096b), // add x11, x11, x12, lsl #2
+        (PICKS + 0x1c, 0xd61f_0160), // br x11
+        (PICKS + 0x20, 0x5280_0140), // mov w0, #10
+        (PICKS + 0x24, RET),
+        (PICKS + 0x28, 0x5280_0280), // mov w0, #20
+        (PICKS + 0x2c, RET),
+        (PICKS + 0x30, 0x5280_03c0), // mov w0, #30
+        (PICKS + 0x34, RET),
+        (PICKS + 0x38, 0x5280_0000), // mov w0, #0
+        (PICKS + 0x3c, RET),
+        (BOUND, SUB_W9),
+        (BOUND + 4, CMP_W9),
+        (BOUND + 8, RET),
+        (PICKS2, SUB_W9),
+        (PICKS2 + 0x04, bl(PICKS2 + 0x04, MOVES)),
+        (PICKS2 + 0x08, CMP_W9),
+        (PICKS2 + 0x0c, 0x5400_01a8), // b.hi PICKS2 + 0x40
+        (PICKS2 + 0x10, adrp(TEXT + PICKS2 + 0x10, table, 10)),
+        (
+            PICKS2 + 0x14,
+            0x9100_014a | (((table & 0xfff) as u32) << 10),
+        ),
+        (PICKS2 + 0x18, 0x1000_008b), // adr x11, PICKS2 + 0x28
+        (PICKS2 + 0x1c, 0x3869_694c), // ldrb w12, [x10, x9]
+        (PICKS2 + 0x20, 0x8b0c_096b), // add x11, x11, x12, lsl #2
+        (PICKS2 + 0x24, 0xd61f_0160), // br x11
+        (PICKS2 + 0x28, 0x5280_0140), // mov w0, #10
+        (PICKS2 + 0x2c, RET),
+        (PICKS2 + 0x30, 0x5280_0280), // mov w0, #20
+        (PICKS2 + 0x34, RET),
+        (PICKS2 + 0x38, 0x5280_03c0), // mov w0, #30
+        (PICKS2 + 0x3c, RET),
+        (PICKS2 + 0x40, 0x5280_0000), // mov w0, #0
+        (PICKS2 + 0x44, RET),
+        (MOVES, 0xaa01_03ed), // mov x13, x1
+        (MOVES + 4, RET),
+        (PICKS3, bl(PICKS3, BOUND)),
+        (PICKS3 + 0x04, 0x5400_0069), // b.ls PICKS3 + 0x10
+        (PICKS3 + 0x08, 0x5280_0000), // mov w0, #0
+        (PICKS3 + 0x0c, RET),
+        (PICKS3 + 0x10, adrp(TEXT + PICKS3 + 0x10, table, 10)),
+        (
+            PICKS3 + 0x14,
+            0x9100_014a | (((table & 0xfff) as u32) << 10),
+        ),
+        (PICKS3 + 0x18, 0x1000_008b), // adr x11, PICKS3 + 0x28
+        (PICKS3 + 0x1c, 0x3869_694c), // ldrb w12, [x10, x9]
+        (PICKS3 + 0x20, 0x8b0c_096b), // add x11, x11, x12, lsl #2
+        (PICKS3 + 0x24, 0xd61f_0160), // br x11
+        (PICKS3 + 0x28, 0x5280_0140), // mov w0, #10
+        (PICKS3 + 0x2c, RET),
+        (PICKS3 + 0x30, 0x5280_0280), // mov w0, #20
+        (PICKS3 + 0x34, RET),
+        (PICKS3 + 0x38, 0x5280_03c0), // mov w0, #30
+        (PICKS3 + 0x3c, RET),
+        (PICKS4, 0xb400_0081), // cbz x1, PICKS4 + 0x10
+        (PICKS4 + 0x04, bl(PICKS4 + 0x04, BOUND)),
+        (PICKS4 + 0x08, 0x5400_0049), // b.ls PICKS4 + 0x10
+        (PICKS4 + 0x0c, RET),
+        (PICKS4 + 0x10, adrp(TEXT + PICKS4 + 0x10, table, 10)),
+        (
+            PICKS4 + 0x14,
+            0x9100_014a | (((table & 0xfff) as u32) << 10),
+        ),
+        (PICKS4 + 0x18, 0x1000_008b), // adr x11, PICKS4 + 0x28
+        (PICKS4 + 0x1c, 0x3869_694c), // ldrb w12, [x10, x9]
+        (PICKS4 + 0x20, 0x8b0c_096b), // add x11, x11, x12, lsl #2
+        (PICKS4 + 0x24, 0xd61f_0160), // br x11
+        (PICKS4 + 0x28, 0x5280_0140), // mov w0, #10
+        (PICKS4 + 0x2c, RET),
+        (PICKS4 + 0x30, 0x5280_0280), // mov w0, #20
+        (PICKS4 + 0x34, RET),
+        (PICKS4 + 0x38, 0x5280_03c0), // mov w0, #30
+        (PICKS4 + 0x3c, RET),
+    ];
+    let mut code = vec![0_u8; 0x120];
+    for (offset, word) in words {
+        code[offset as usize..offset as usize + 4].copy_from_slice(&word.to_le_bytes());
+    }
+    // Rows count instructions from PICKS + 0x20: cases 0, 1, 2 and 3.
+    let rows = corpus::ElfSection {
+        name: ".rodata",
+        kind: 1,  // SHT_PROGBITS
+        flags: 2, // SHF_ALLOC
+        data: vec![0, 2, 4, 4],
+    };
+    corpus::elf64(
+        183,
+        &code,
+        &[
+            ("picks".to_owned(), PICKS, 0x40),
+            ("picks2".to_owned(), PICKS2, 0x48),
+            ("picks3".to_owned(), PICKS3, 0x40),
+            ("picks4".to_owned(), PICKS4, 0x40),
+        ],
+        vec![rows],
+        false,
+    )
+}
+
+/// The table of the dispatch whose `br` is at `jump`, checked against the
+/// rows of [`switch_layout`], whose cases start 4 bytes after the `br`.
+fn check_switch_table(graph: &FunctionGraph, jump: u64, guard: u64, default: u64, table: u64) {
+    let jump = graph
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .find(|record| record.address == jump)
+        .expect("the dispatch is analyzed");
+    let evidence = jump.jump_table.as_ref().expect("the table is recovered");
+    let case = |at: u64| jump.address + 4 + at;
+    assert_eq!(evidence.guard_address, guard);
+    assert_eq!(evidence.default_address, Some(default));
+    assert_eq!(evidence.table_address, table);
+    assert_eq!(evidence.selector, "w9");
+    assert_eq!(
+        evidence
+            .entries
+            .iter()
+            .map(|entry| entry.target_address)
+            .collect::<Vec<_>>(),
+        [0x00, 0x08, 0x10, 0x10].map(case)
+    );
+}
+
+#[test]
+fn a_switch_whose_bound_a_routine_compares_is_recovered() -> Result<()> {
+    let scratch = Scratch::new("a64-outlined-switch");
+    let table = corpus::ELF_BASE + switch_layout(0).extra[0].0 as u64;
+    let layout = switch_layout(table);
+    assert_eq!(corpus::ELF_BASE + layout.extra[0].0 as u64, table);
+    let image = Image::open(&scratch.file("switch.elf", &layout.bytes))?;
+    let graph = analysis::analyze_function(&image, TEXT + PICKS, LIMITS)?;
+    assert_eq!(
+        graph.status,
+        AnalysisStatus::Complete,
+        "{:?}",
+        graph.warnings
+    );
+    assert_eq!(
+        records(&graph),
+        [format!("0x{:x} {}", TEXT + BOUND, hex(&[SUB_W9, CMP_W9]))]
+    );
+    // The routine's comparison bounds W9, which indexes the table.
+    check_switch_table(
+        &graph,
+        TEXT + PICKS + 0x1c,
+        TEXT + PICKS + 0x04,
+        TEXT + PICKS + 0x38,
+        table,
+    );
+    let (status, text) = decompile(&image, &graph);
+    eprintln!("picks:\n{text}");
+    assert_eq!(status, DecompilationStatus::Complete, "{text}");
+    assert!(!text.contains("unknown"), "{text}");
+    assert!(text.contains("switch"), "{text}");
+    assert!(
+        !text.contains(&format!("sub_{:x}(", TEXT + BOUND)),
+        "{text}"
+    );
+    // Read as a call, the routine hands the flags back as a result of its
+    // own: the bound is not seen, and the jump is no switch.
+    let as_call = without_records(&graph);
+    let (status, earlier) = decompile(&image, &as_call);
+    eprintln!("picks, as a call:\n{earlier}");
+    eprintln!("{:?}", reasons(&image, &as_call));
+    assert_eq!(status, DecompilationStatus::Partial, "{earlier}");
+    assert!(!earlier.contains("switch"), "{earlier}");
+    Ok(())
+}
+
+#[test]
+fn a_switch_whose_selector_a_routine_keeps_is_recovered() -> Result<()> {
+    let scratch = Scratch::new("a64-outlined-switch-kept");
+    let table = corpus::ELF_BASE + switch_layout(0).extra[0].0 as u64;
+    let layout = switch_layout(table);
+    assert_eq!(corpus::ELF_BASE + layout.extra[0].0 as u64, table);
+    let image = Image::open(&scratch.file("switch.elf", &layout.bytes))?;
+    let graph = analysis::analyze_function(&image, TEXT + PICKS2, LIMITS)?;
+    assert_eq!(
+        graph.status,
+        AnalysisStatus::Complete,
+        "{:?}",
+        graph.warnings
+    );
+    assert_eq!(
+        records(&graph),
+        [format!("0x{:x} {}", TEXT + MOVES, hex(&[0xaa01_03ed]))]
+    );
+    // The table indexes with all of X9, whose upper half the 32-bit `sub`
+    // cleared: the routine's instructions leave it so, where a call of the
+    // convention would not.
+    check_switch_table(
+        &graph,
+        TEXT + PICKS2 + 0x24,
+        TEXT + PICKS2 + 0x0c,
+        TEXT + PICKS2 + 0x40,
+        table,
+    );
+    let (status, text) = decompile(&image, &graph);
+    eprintln!("picks2:\n{text}");
+    assert_eq!(status, DecompilationStatus::Complete, "{text}");
+    assert!(!text.contains("unknown"), "{text}");
+    assert!(text.contains("switch"), "{text}");
+    assert!(
+        !text.contains(&format!("sub_{:x}(", TEXT + MOVES)),
+        "{text}"
+    );
+    // Read as a call, the call stays; what the routine's code shows it
+    // keeps (`callee preserves:`) still carries W9 over it.
+    let (_, earlier) = decompile(&image, &without_records(&graph));
+    eprintln!("picks2, as a call:\n{earlier}");
+    assert!(
+        earlier.contains(&format!("sub_{:x}(", TEXT + MOVES)),
+        "{earlier}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_switch_its_guard_branches_to_is_recovered_when_nothing_else_enters_it() -> Result<()> {
+    let scratch = Scratch::new("a64-outlined-switch-taken");
+    let table = corpus::ELF_BASE + switch_layout(0).extra[0].0 as u64;
+    let layout = switch_layout(table);
+    assert_eq!(corpus::ELF_BASE + layout.extra[0].0 as u64, table);
+    let image = Image::open(&scratch.file("switch.elf", &layout.bytes))?;
+    let graph = analysis::analyze_function(&image, TEXT + PICKS3, LIMITS)?;
+    assert_eq!(
+        graph.status,
+        AnalysisStatus::Complete,
+        "{:?}",
+        graph.warnings
+    );
+    assert_eq!(
+        records(&graph),
+        [format!("0x{:x} {}", TEXT + BOUND, hex(&[SUB_W9, CMP_W9]))]
+    );
+    // The `b.ls` goes to the dispatch; the default is what follows it.
+    check_switch_table(
+        &graph,
+        TEXT + PICKS3 + 0x24,
+        TEXT + PICKS3 + 0x04,
+        TEXT + PICKS3 + 0x08,
+        table,
+    );
+    let (status, text) = decompile(&image, &graph);
+    eprintln!("picks3:\n{text}");
+    assert_eq!(status, DecompilationStatus::Complete, "{text}");
+    assert!(!text.contains("unknown"), "{text}");
+    assert!(text.contains("switch"), "{text}");
+
+    // `cbz x1` reaches the dispatch with any W9: the table is not kept, and
+    // the jump stays unresolved.
+    let graph = analysis::analyze_function(&image, TEXT + PICKS4, LIMITS)?;
+    assert_eq!(graph.status, AnalysisStatus::Partial);
+    assert!(
+        graph
+            .blocks
+            .iter()
+            .flat_map(|block| &block.instructions)
+            .all(|record| record.jump_table.is_none())
+    );
+    let unresolved = format!("unresolved indirect branch at 0x{:x}", TEXT + PICKS4 + 0x24);
+    assert!(graph.warnings.contains(&unresolved), "{:?}", graph.warnings);
     Ok(())
 }

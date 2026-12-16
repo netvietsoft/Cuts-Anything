@@ -537,8 +537,6 @@ fn only_instructions_that_run_in_place_make_a_routine() {
         0xaa1e_03e0, // mov x0, x30
         0xf900_07fe, // str x30, [sp, #8]
         0xd280_001e, // mov x30, #0
-        0xd100_43ff, // sub sp, sp, #0x10
-        0x9100_03bf, // mov sp, x29
         PUSH_FRAME,
         POP_FRAME,
         0x5400_0040, // b.eq +8
@@ -564,6 +562,145 @@ fn only_instructions_that_run_in_place_make_a_routine() {
         Some(MAX_BODY_INSTRUCTIONS)
     );
     assert!(lifted(&[NOP; MAX_BODY_INSTRUCTIONS + 1]).is_none());
+    // A write of the stack pointer is the caller's as well: neither the
+    // `bl` nor the `ret` reads or writes it (the last word: `mov sp, x29`).
+    for word in [RESERVE, RELEASE, MOV_SP_X0, 0x9100_03bf] {
+        assert!(lifted(&[word]).is_some(), "{word:08x}");
+        assert!(lifted(&[CMP_X0_X1, word]).is_some(), "{word:08x}");
+    }
+    assert!(lifted(&SAVES).is_some());
+    assert!(lifted(&RESTORES).is_some());
+}
+
+/// `sub sp, sp, #0x10`
+const RESERVE: u32 = 0xd100_43ff;
+/// `add sp, sp, #0x10`
+const RELEASE: u32 = 0x9100_43ff;
+/// `mov sp, x0`
+const MOV_SP_X0: u32 = 0x9100_001f;
+/// `str x0, [sp]`
+const STORE_AT_SP: u32 = 0xf900_03e0;
+/// A prologue shared between functions: `stp x20, x19, [sp, #-0x20]!`;
+/// `stp x22, x21, [sp, #0x10]`. It saves registers a function preserves
+/// below the stack pointer, and leaves the stack pointer there.
+const SAVES: [u32; 2] = [0xa9be_4ff4, 0xa901_57f6];
+/// The epilogue that goes with it: `ldp x22, x21, [sp, #0x10]`; `ldp x20,
+/// x19, [sp], #0x20`.
+const RESTORES: [u32; 2] = [0xa941_57f6, 0xa8c2_4ff4];
+/// `mov x9, x30`: the caller keeps its link over the call of a prologue.
+const MOV_X9_X30: u32 = 0xaa1e_03e9;
+/// `mov x30, x9`
+const MOV_X30_X9: u32 = 0xaa09_03fe;
+
+#[test]
+fn what_a_routine_adds_to_the_stack_pointer_is_read_from_its_writes() {
+    let change = |words: &[u32]| {
+        let lifted =
+            lifted(words).unwrap_or_else(|| panic!("{words:08x?} does not lift to run in place"));
+        stack_change(&lifted)
+    };
+    // A writeback of an address on the stack pointer, before the access
+    // and after it.
+    assert_eq!(change(&SAVES), Some(-0x20));
+    assert_eq!(change(&RESTORES), Some(0x20));
+    // `sub` and `add` of a constant, and the two together.
+    assert_eq!(change(&[RESERVE]), Some(-0x10));
+    assert_eq!(change(&[RELEASE]), Some(0x10));
+    assert_eq!(change(&[RESERVE, STORE_AT_SP, RELEASE]), Some(0));
+    assert_eq!(change(&[CMP_X0_X1]), Some(0));
+    // The frame of a routine with calls of its own gives back what it
+    // takes; its call is taken to leave the stack pointer as it was.
+    assert_eq!(change(&framed(&[bl(ROUTINE + 4, 0x3000)])), Some(0));
+    // A stack pointer set from another register.
+    assert_eq!(change(&[MOV_SP_X0]), None);
+    assert_eq!(change(&[RESERVE, MOV_SP_X0, RELEASE]), None);
+    assert_eq!(change(&[0x9100_03bf]), None); // mov sp, x29
+}
+
+#[test]
+fn a_routine_that_leaves_the_stack_pointer_moved_shows_itself() {
+    // Nothing else of these is evidence: the stack pointer is no register
+    // a function preserves by the rules of the others.
+    assert!(breaks(&[RESERVE]));
+    assert!(breaks(&[RELEASE]));
+    assert!(breaks(&[MOV_SP_X0]));
+    assert!(breaks_before_a_jump(&[RESERVE]));
+    // A routine that gives back what it takes is held to the other rules.
+    assert!(!breaks(&[RESERVE, RELEASE]));
+    assert!(!breaks(&[RESERVE, STORE_AT_SP, RELEASE]));
+    assert!(!breaks_before_a_jump(&[RESERVE, RELEASE]));
+    assert!(breaks(&[RESERVE, CMP_X0_X1, RELEASE]));
+    // The shared prologue and epilogue: each moves the stack pointer, the
+    // one reads X19 to X22 as the caller left them, and the other writes
+    // them.
+    assert!(breaks(&SAVES));
+    assert!(breaks(&RESTORES));
+}
+
+#[test]
+fn the_call_of_a_shared_prologue_becomes_its_saves_and_the_stack_pointer_it_leaves() {
+    let graph = caller(
+        &[
+            MOV_X9_X30,
+            bl(ENTRY + 4, ROUTINE),
+            MOV_X30_X9,
+            RESTORES[0],
+            RESTORES[1],
+            RET,
+        ],
+        &[warning(&[(ROUTINE, &SAVES)])],
+    );
+    let before = lift_function_for_schema(&graph, SCHEMA);
+    assert_eq!(counts(&before), (5, 1, 0));
+    let mut ir = before.clone();
+    assert_eq!(inline(&graph, &mut ir), 1);
+    assert_eq!(
+        addresses(&ir),
+        [
+            ENTRY,
+            ENTRY + 4,
+            ROUTINE,
+            ROUTINE + 4,
+            ENTRY + 8,
+            ENTRY + 12,
+            ENTRY + 16,
+            ENTRY + 20
+        ]
+    );
+    // The saves stand as the lifter gives them, the writeback of the stack
+    // pointer with them.
+    let instructions = &ir.blocks[0].instructions;
+    for (after, index) in [(2, 0), (3, 1)] {
+        let address = ROUTINE + 4 * index as u64;
+        let own = crate::ir::lift_aarch64_record(&graph, &record(address, SAVES[index]), SCHEMA);
+        assert_eq!(instructions[after].status, LiftStatus::Exact);
+        assert_eq!(instructions[after].effects, own.effects);
+    }
+    assert!(instructions[2].effects.iter().any(|effect| matches!(
+        effect,
+        Effect::Write { destination: Location::Register { slice }, value, .. }
+            if slice.root.as_str() == "sp" && stack_step(value) == Some(-0x20)
+    )));
+    assert_eq!(counts(&ir), (8, 0, 0));
+    assert_eq!(ir.status, AnalysisStatus::Complete);
+
+    // Its epilogue, called the same way, is read in place as well.
+    let graph = caller(
+        &[
+            MOV_X9_X30,
+            bl(ENTRY + 4, ROUTINE),
+            MOV_X30_X9,
+            MOV_X9_X30,
+            bl(ENTRY + 16, ROUTINE + 0x100),
+            MOV_X30_X9,
+            RET,
+        ],
+        &[warning(&[(ROUTINE, &SAVES), (ROUTINE + 0x100, &RESTORES)])],
+    );
+    let mut ir = lift_function_for_schema(&graph, SCHEMA);
+    assert_eq!(inline(&graph, &mut ir), 2);
+    assert_eq!(counts(&ir), (11, 0, 0));
+    assert_eq!(ir.status, AnalysisStatus::Complete);
 }
 
 #[test]
@@ -1209,6 +1346,12 @@ fn a_routine_whose_call_hides_a_write_is_known_by_its_own_code() {
         (at(10), vec![0xaa1e_03e0]), // mov x0, x30
         // 11: it loads from the frame of its caller.
         (at(11), GUARD_COMPARE.to_vec()),
+        // 12: it leaves the stack pointer lower, and writes nothing else.
+        (at(12), vec![RESERVE]),
+        // 13: it gives back what it takes.
+        (at(13), vec![RESERVE, RELEASE]),
+        // 14: it goes on in the one that leaves the stack pointer lower.
+        (at(14), vec![CMP_X0_X1, b(at(14) + 4, at(12))]),
     ];
     let records: Vec<(u64, &[u32])> = routines
         .iter()
@@ -1217,7 +1360,7 @@ fn a_routine_whose_call_hides_a_write_is_known_by_its_own_code() {
     let graph = caller(&[RET], &[warning(&records)]);
     assert_eq!(
         unseen_writers(&graph, SCHEMA),
-        [1, 2, 3, 5, 6, 8, 9, 10].map(at)
+        [1, 2, 3, 5, 6, 8, 9, 10, 12, 14].map(at)
     );
     let mut other = graph.clone();
     other.architecture = "x86_64".to_owned();
@@ -1274,4 +1417,33 @@ fn a_call_left_to_a_routine_that_writes_is_an_issue_of_the_function() {
     let mut function = build(&ir);
     report_kept(&ir, &writers, &mut function);
     assert!(kept(&function).is_empty());
+}
+
+#[test]
+fn the_general_registers_an_instruction_writes_are_those_of_its_exact_lifting() {
+    let writes = |word: u32| {
+        written(word, 0x1000).map(|written| (written.general, written.upper_clear, written.flags))
+    };
+    // `fadd s0, s8, s10` writes a vector register only.
+    assert_eq!(writes(0x1e2a_2900), Some((0, 0, false)));
+    // `mul x0, x1, x2` and `mul x23, x1, x2` write all 64 bits; `lsl w10,
+    // w24, w8` writes W10, which clears the upper half of X10.
+    assert_eq!(writes(0x9b02_7c20), Some((1, 0, false)));
+    assert_eq!(writes(0x9b02_7c37), Some((1 << 23, 0, false)));
+    assert_eq!(writes(0x1ac8_230a), Some((1 << 10, 1 << 10, false)));
+    // `ldp x0, x1, [sp], #0x10` writes both, and the stack pointer, which
+    // is no general register.
+    assert_eq!(writes(0xa8c1_07e0), Some((0b11, 0, false)));
+    // `and x9, x8, #0x7` and `mov x8, #0x5` leave the upper half clear,
+    // `movk x8, #0x5, lsl #16` keeps what it held.
+    assert_eq!(writes(0x9240_0909), Some((1 << 9, 1 << 9, false)));
+    assert_eq!(writes(0xd280_00a8), Some((1 << 8, 1 << 8, false)));
+    assert_eq!(writes(0xf2a0_00a8), Some((1 << 8, 0, false)));
+    // `adds w0, w0, #1` and `fcmp s0, s1` write the flags.
+    assert_eq!(writes(0x3100_0400), Some((1, 1, true)));
+    assert_eq!(writes(0x1e21_2000), Some((0, 0, true)));
+    // `bl`, `b`, `ret` and `brk #1` do not continue at the next instruction.
+    for word in [0x9400_0010, 0x1400_0010, 0xd65f_03c0, 0xd420_0020] {
+        assert_eq!(writes(word), None, "{word:#x}");
+    }
 }

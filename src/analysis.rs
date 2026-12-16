@@ -3635,6 +3635,7 @@ fn same_dispatch(a: &crate::jump_table::Dispatch, b: &crate::jump_table::Dispatc
     a.jump_address == b.jump_address
         && a.protected_start == b.protected_start
         && a.compare_address == b.compare_address
+        && a.taken_guard == b.taken_guard
         && x.encoding == y.encoding
         && x.guard_address == y.guard_address
         && x.alternate_guard_address == y.alternate_guard_address
@@ -4480,6 +4481,30 @@ fn verified_dispatch(
         .find(|record| record.address == dispatch.jump_address && record.jump_table.is_some())?;
     let end = jump.address.checked_add(u64::from(jump.size))?;
     let protected = dispatch.protected_start..end;
+    // A guard whose taken branch enters the dispatch also protects the
+    // instructions after the comparison up to itself, which lie apart from
+    // the dispatch; its branch is the one way into the dispatch.
+    let guarded = match dispatch.taken_guard {
+        Some(guard) => {
+            let range = dispatch.compare_address.checked_add(4)?..guard.checked_add(4)?;
+            // Where the guard falls when it is not taken (the default) is no
+            // instruction of the dispatch either.
+            if range.is_empty()
+                || (range.start < end && protected.start < range.end)
+                || protected.contains(&range.end)
+            {
+                return None;
+            }
+            Some(range)
+        }
+        None => None,
+    };
+    let inside = |address: &u64| {
+        protected.contains(address)
+            || guarded
+                .as_ref()
+                .is_some_and(|range| range.contains(address))
+    };
     let alternate_entry = dispatch
         .evidence
         .alternate_guard_address
@@ -4494,11 +4519,7 @@ fn verified_dispatch(
                 .checked_add(u64::from(primary_guard.size))?;
             Some((alternate, fallthrough))
         });
-    if graph
-        .call_targets
-        .iter()
-        .any(|target| protected.contains(target))
-    {
+    if graph.call_targets.iter().any(inside) {
         return None;
     }
     let mut reentries = Vec::new();
@@ -4509,16 +4530,19 @@ fn verified_dispatch(
         }
         for record in &block.instructions {
             for &target in &record.successors {
-                if !protected.contains(&target)
+                let falls = record.address.checked_add(u64::from(record.size)) == Some(target);
+                if !inside(&target)
                     || alternate_entry == Some((record.address, target))
-                    || ((record.address == graph.entry
-                        || record.address == dispatch.compare_address
-                        || protected.contains(&record.address))
-                        && record.address.checked_add(u64::from(record.size)) == Some(target))
+                    || (dispatch.taken_guard == Some(record.address)
+                        && target == dispatch.protected_start)
+                    || (falls
+                        && ((record.address == graph.entry && guarded.is_none())
+                            || record.address == dispatch.compare_address
+                            || inside(&record.address)))
                 {
                     continue;
                 }
-                if reentries.len() == MAX_FUNCTION_TABLES {
+                if reentries.len() == MAX_FUNCTION_TABLES || guarded.is_some() {
                     return None;
                 }
                 let image = reentry_image?;
@@ -7040,6 +7064,7 @@ mod tests {
             jump_address: 0x1001,
             protected_start: 0x1001,
             compare_address: 0x1000,
+            taken_guard: None,
             evidence: JumpTableEvidence {
                 encoding: "x86_64_rip_relative_i32".to_owned(),
                 selector: "edi".to_owned(),

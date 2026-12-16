@@ -175,24 +175,212 @@ fn insert_bytes(
     Some(())
 }
 
+/// Most values [`invariant`] reads for one value.
+const MAX_INVARIANT_NODES: usize = 256;
+
+/// `a op b` at `bits`, before the result is masked to them.
+fn binary(op: &BinaryOp, a: u128, b: u128, bits: u16) -> Option<u128> {
+    Some(match op {
+        BinaryOp::Add => a.wrapping_add(b),
+        BinaryOp::Subtract => a.wrapping_sub(b),
+        BinaryOp::Multiply => a.wrapping_mul(b),
+        BinaryOp::Xor => a ^ b,
+        BinaryOp::And => a & b,
+        BinaryOp::Or => a | b,
+        BinaryOp::ShiftLeft => {
+            if b >= u128::from(bits) {
+                0
+            } else {
+                a << b
+            }
+        }
+        BinaryOp::ShiftRight => {
+            if b >= u128::from(bits) {
+                0
+            } else {
+                a >> b
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// `operand` of `from` bits extended, with its sign bit when `signed`.
+fn extend(operand: u128, from: u16, signed: bool) -> u128 {
+    if signed && from > 0 && from < 128 && (operand >> (from - 1)) & 1 == 1 {
+        operand | !mask(from)
+    } else {
+        operand
+    }
+}
+
+/// The one value `id` holds on every run, when constants alone compute it.
+/// A phi holds it when every value the phi merges, through the phis it
+/// merges, is that one value: a loop that leaves alone a register an
+/// earlier block set (the table's address) merges the register's value with
+/// itself. Each phi input is defined before the end of its predecessor, so
+/// the first value any of those phis takes is one of the others.
+fn invariant(function: &Function, id: ValueId, budget: &mut usize) -> Option<u128> {
+    *budget = budget.checked_sub(1)?;
+    let value = function.values.get(id as usize)?;
+    let bits = value.bits;
+    if bits == 0 || bits > 64 {
+        return None;
+    }
+    let result = match &value.op {
+        Op::Const(constant) => constant.get(),
+        Op::Bin(op, a, b) => {
+            let (a, b) = (
+                invariant(function, *a, budget)?,
+                invariant(function, *b, budget)?,
+            );
+            binary(op, a, b, bits)?
+        }
+        Op::Not(a) => !invariant(function, *a, budget)?,
+        Op::Neg(a) => invariant(function, *a, budget)?.wrapping_neg(),
+        Op::Ext { signed, v } => extend(
+            invariant(function, *v, budget)?,
+            function.value(*v).bits,
+            *signed,
+        ),
+        Op::Extract { lo, v } => invariant(function, *v, budget)?.checked_shr(u32::from(*lo))?,
+        Op::Phi { .. } => {
+            let mut seen = std::collections::HashSet::new();
+            let mut merged = vec![id];
+            let mut only = None;
+            while let Some(next) = merged.pop() {
+                if !seen.insert(next) {
+                    continue;
+                }
+                match &function.values.get(next as usize)?.op {
+                    Op::Phi { inputs, .. } => {
+                        *budget = budget.checked_sub(inputs.len())?;
+                        merged.extend(inputs.iter().map(|&(_, input)| input));
+                    }
+                    _ => {
+                        let one = invariant(function, next, budget)? & mask(bits);
+                        if only.is_some_and(|only| only != one) {
+                            return None;
+                        }
+                        only = Some(one);
+                    }
+                }
+            }
+            only?
+        }
+        _ => return None,
+    };
+    Some(result & mask(bits))
+}
+
+/// Most values [`determined`] follows down from the selector.
+const MAX_DETERMINED: usize = 8;
+
+/// How a value in [`determined`] follows from the one before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Link {
+    /// The value before is this value plus or minus a constant, at one
+    /// width: this value is the one before plus the constant given here.
+    Add(u128),
+    /// The value before extends this value, with its sign bit when
+    /// `signed`: this value is the low bits of the one before, which
+    /// extending them must give back.
+    Narrow { signed: bool },
+}
+
+/// The values the selector's value fixes, each with how it follows from the
+/// one before it, the selector first. `sel = x - c` or `sel = x + c` at one
+/// width gives `x = sel + c` or `x = sel - c`, and `sel = ext(x)` gives `x`
+/// as the low bits of `sel`. The target expression may read these in place
+/// of the selector: folding the subtraction into an address leaves `x` there
+/// (`sub x8, x22, #1; cmp x8, #6` bounds X8, and the row address
+/// `x8 + table` becomes `x22 + (table - 1)`), and a byte the guard compares
+/// at 32 bits is a byte the address extends to 64.
+fn determined(function: &Function, sel: ValueId) -> Vec<(ValueId, Link)> {
+    let constant = |id: ValueId| match function.values.get(id as usize)?.op {
+        Op::Const(constant) => Some(constant.get()),
+        _ => None,
+    };
+    let mut chain = Vec::new();
+    let mut at = sel;
+    while chain.len() < MAX_DETERMINED {
+        let Some(value) = function.values.get(at as usize) else {
+            break;
+        };
+        let (next, link) = match &value.op {
+            Op::Bin(BinaryOp::Subtract, a, b) if constant(*a).is_none() => match constant(*b) {
+                Some(c) => (*a, Link::Add(c)),
+                None => break,
+            },
+            Op::Bin(BinaryOp::Add, a, b) => match (constant(*a), constant(*b)) {
+                (None, Some(c)) => (*a, Link::Add(c.wrapping_neg())),
+                (Some(c), None) => (*b, Link::Add(c.wrapping_neg())),
+                _ => break,
+            },
+            Op::Ext { signed, v } => (*v, Link::Narrow { signed: *signed }),
+            _ => break,
+        };
+        let Some(bits) = function.values.get(next as usize).map(|next| next.bits) else {
+            break;
+        };
+        let fits = match link {
+            Link::Add(_) => bits == value.bits,
+            Link::Narrow { .. } => bits > 0 && bits < value.bits,
+        };
+        if !fits || next == sel {
+            break;
+        }
+        chain.push((next, link));
+        at = next;
+    }
+    chain
+}
+
+/// The value of each of the selector's [`determined`] values on a run where
+/// the selector is `value`, the selector first; `None` when no run gives the
+/// selector that value.
+fn fixed(
+    function: &Function,
+    sel: ValueId,
+    chain: &[(ValueId, Link)],
+    value: u64,
+) -> Option<IdMap<ValueId, u128>> {
+    let mut bits = function.value(sel).bits;
+    let mut known = u128::from(value) & mask(bits);
+    let mut fixed = IdMap::default();
+    fixed.insert(sel, known);
+    for &(next, link) in chain {
+        let next_bits = function.value(next).bits;
+        known = match link {
+            Link::Add(c) => known.wrapping_add(c) & mask(next_bits),
+            Link::Narrow { signed } => {
+                let low = known & mask(next_bits);
+                if extend(low, next_bits, signed) & mask(bits) != known {
+                    return None;
+                }
+                low
+            }
+        };
+        fixed.insert(next, known);
+        bits = next_bits;
+    }
+    Some(fixed)
+}
+
 /// Evaluates a target expression with the selector fixed and loads served
 /// from the table.
 struct Evaluate<'a> {
     function: &'a Function,
-    sel: ValueId,
-    value: u128,
     table: &'a HashMap<u64, u8>,
     /// The table bytes read so far, by address.
     read: BTreeMap<u64, u8>,
     nodes: usize,
+    /// Values known so far, the selector's [`fixed`] ones first.
     memo: IdMap<ValueId, u128>,
 }
 
 impl Evaluate<'_> {
     fn eval(&mut self, id: ValueId) -> Option<u128> {
-        if id == self.sel {
-            return Some(self.value & mask(self.function.value(id).bits));
-        }
         if let Some(&known) = self.memo.get(&id) {
             return Some(known);
         }
@@ -209,42 +397,19 @@ impl Evaluate<'_> {
             Op::Const(constant) => constant.get(),
             Op::Bin(op, a, b) => {
                 let (a, b) = (self.eval(*a)?, self.eval(*b)?);
-                match op {
-                    BinaryOp::Add => a.wrapping_add(b),
-                    BinaryOp::Subtract => a.wrapping_sub(b),
-                    BinaryOp::Multiply => a.wrapping_mul(b),
-                    BinaryOp::Xor => a ^ b,
-                    BinaryOp::And => a & b,
-                    BinaryOp::Or => a | b,
-                    BinaryOp::ShiftLeft => {
-                        if b >= u128::from(bits) {
-                            0
-                        } else {
-                            a << b
-                        }
-                    }
-                    BinaryOp::ShiftRight => {
-                        if b >= u128::from(bits) {
-                            0
-                        } else {
-                            a >> b
-                        }
-                    }
-                    _ => return None,
-                }
+                binary(op, a, b, bits)?
             }
             Op::Not(a) => !self.eval(*a)?,
             Op::Neg(a) => self.eval(*a)?.wrapping_neg(),
             Op::Ext { signed, v } => {
                 let from = self.function.value(*v).bits;
-                let operand = self.eval(*v)?;
-                if *signed && from > 0 && from < 128 && (operand >> (from - 1)) & 1 == 1 {
-                    operand | !mask(from)
-                } else {
-                    operand
-                }
+                extend(self.eval(*v)?, from, *signed)
             }
             Op::Extract { lo, v } => self.eval(*v)?.checked_shr(u32::from(*lo))?,
+            Op::Phi { .. } => {
+                let mut budget = MAX_INVARIANT_NODES;
+                invariant(self.function, id, &mut budget)?
+            }
             Op::Load { addr, .. } => {
                 let address = u64::try_from(self.eval(*addr)?).ok()?;
                 let size = u64::from(bits / 8);
@@ -315,6 +480,7 @@ fn recover_one(
         .map(|entry| (u64::from(entry.index), entry.target_address))
         .collect();
     let table = table_bytes(evidence)?;
+    let chain = determined(function, sel);
     let mut read = BTreeMap::new();
     let mut cases = Vec::new();
     for value in 0..=high {
@@ -327,12 +493,10 @@ fn recover_one(
         let expected = *destination.get(&row)?;
         let mut evaluate = Evaluate {
             function,
-            sel,
-            value: u128::from(value),
             table: &table,
             read: std::mem::take(&mut read),
             nodes: 0,
-            memo: Default::default(),
+            memo: fixed(function, sel, &chain, value)?,
         };
         let address = evaluate.eval(*target)?;
         read = evaluate.read;

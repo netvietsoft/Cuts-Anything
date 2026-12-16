@@ -11,19 +11,23 @@
 //! it does to the caller's frame and preserved registers is not seen.
 //!
 //! A routine that is one run of instructions without a branch, a call or a
-//! trap up to its `ret`, and that neither names the link register nor
-//! writes the stack pointer, does in its caller exactly what its
-//! instructions would do standing in place of the `bl`: the `bl` leaves the
-//! address after it in X30, the instructions run, and `ret` continues at
-//! that address. Nothing is assumed, so [`inline`] replaces such a call by
-//! the write of X30 and the instructions the call runs, each lifted at its
-//! own address.
+//! trap up to its `ret`, and that names the link register nowhere, does in
+//! its caller exactly what its instructions would do standing in place of
+//! the `bl`: the `bl` leaves the address after it in X30, the instructions
+//! run, and `ret` continues at that address. Nothing is assumed, so
+//! [`inline`] replaces such a call by the write of X30 and the instructions
+//! the call runs, each lifted at its own address. That holds as well for a
+//! run that moves the stack pointer (neither the `bl` nor the `ret` reads
+//! or writes it): a prologue shared between functions that saves the
+//! registers the convention preserves below the stack pointer and leaves it
+//! there for the caller's frame, or the epilogue that restores them and
+//! gives the frame back.
 //!
 //! The outliner also moves a sequence that ends in a call: the routine then
 //! ends in a `b` to that call's function. Its run of instructions does in
 //! the caller what it would do in place of the `bl`, as above, and the `b`
-//! enters the function with the link the `bl` wrote and the caller's stack
-//! pointer: what a `bl` to that function standing at the same address does.
+//! enters the function with the link the `bl` wrote and the stack pointer
+//! the run left: what a `bl` to that function standing after the run does.
 //! [`inline`] puts the routine's instructions before the call and has the
 //! call go to that function. The call is the assumption any `bl` is; what
 //! the routine does before it is no longer part of it. The function a
@@ -64,8 +68,10 @@
 //! that sets an argument and jumps on) has the same shape, and stays a
 //! call: the call says more about the program than its body does. The
 //! analysis records a routine ([`survey`]) only when its own code shows
-//! that it is no such function, in one of three ways:
+//! that it is no such function, in one of four ways:
 //!
+//! - it returns, or jumps on, with the stack pointer moved, or set to what
+//!   the instructions do not show to be the one it was entered with;
 //! - it reads, before it writes it, a general register in which the
 //!   convention passes nothing (X9 to X17, X19 to X29) or the flags: what it
 //!   reads there is its caller's own state. After a call of its own, which
@@ -260,8 +266,9 @@ fn accesses(instruction: &InstructionIr) -> Option<(BTreeSet<Variable>, BTreeSet
 }
 
 /// Whether the instruction, lifted exactly, does in a caller what it does
-/// in the routine: it continues at the next instruction, names the link
-/// register nowhere and leaves the stack pointer as it is.
+/// in the routine: it continues at the next instruction and names the link
+/// register nowhere. A write of the stack pointer is one of the caller's:
+/// neither the `bl` nor the `ret` reads or writes it.
 fn runs_in_place(instruction: &InstructionIr) -> Option<(BTreeSet<Variable>, BTreeSet<Variable>)> {
     if instruction.status != LiftStatus::Exact {
         return None;
@@ -271,8 +278,83 @@ fn runs_in_place(instruction: &InstructionIr) -> Option<(BTreeSet<Variable>, BTr
         .iter()
         .chain(&writes)
         .any(|variable| is_register(variable, "x30"));
-    let stack = writes.iter().any(|variable| is_register(variable, "sp"));
-    (!link && !stack).then_some((reads, writes))
+    (!link).then_some((reads, writes))
+}
+
+/// Whether `value` reads the whole stack pointer.
+fn reads_stack_pointer(value: &Value) -> bool {
+    matches!(value, Value::Read { location } if matches!(
+        location.as_ref(),
+        Location::Register { slice }
+            if slice.root.as_str() == "sp" && slice.low_bit == 0 && slice.bits == 64
+    ))
+}
+
+/// What a write of `value` to the stack pointer adds to it, when it adds a
+/// constant: a writeback of an address on the stack pointer (`stp x28, x27,
+/// [sp, #-0x60]!`), or `add`/`sub sp, sp, #imm`.
+fn stack_step(value: &Value) -> Option<i64> {
+    match value {
+        Value::Address { address, bits: 64 }
+            if address.segment.is_none()
+                && address.linear_bits.is_none()
+                && address.index.is_none()
+                && address.absolute.is_none()
+                && address.address_bits == 64
+                && address.base.as_ref().is_some_and(|base| {
+                    base.root.as_str() == "sp" && base.low_bit == 0 && base.bits == 64
+                }) =>
+        {
+            Some(address.displacement)
+        }
+        Value::Binary {
+            op: op @ (BinaryOp::Add | BinaryOp::Subtract),
+            left,
+            right,
+            bits: 64,
+        } if reads_stack_pointer(left) => {
+            let Value::Constant { value, bits: 64 } = right.as_ref() else {
+                return None;
+            };
+            let amount = i64::try_from(*value).ok()?;
+            Some(if matches!(op, BinaryOp::Add) {
+                amount
+            } else {
+                -amount
+            })
+        }
+        _ => None,
+    }
+}
+
+/// What the instructions add to the stack pointer, when every write of it
+/// adds a constant ([`stack_step`]); none when one sets it otherwise. A call
+/// among them leaves it as it found it, as any call is taken to.
+fn stack_change(lifted: &[Step]) -> Option<i64> {
+    let mut change: i64 = 0;
+    for (instruction, _, writes) in lifted {
+        if !writes.iter().any(|variable| is_register(variable, "sp")) {
+            continue;
+        }
+        for effect in &instruction.effects {
+            let Effect::Write {
+                destination: Location::Register { slice },
+                value,
+                ..
+            } = effect
+            else {
+                continue;
+            };
+            if slice.root.as_str() != "sp" {
+                continue;
+            }
+            if slice.low_bit != 0 || slice.bits != 64 {
+                return None;
+            }
+            change = change.checked_add(stack_step(value)?)?;
+        }
+    }
+    Some(change)
 }
 
 fn record(address: u64, word: u32) -> InstructionRecord {
@@ -485,6 +567,100 @@ fn general(root: &str) -> Option<u8> {
         .filter(|number| *number < 31)
 }
 
+/// What an A64 instruction that continues at the next one writes, as
+/// [`written`] reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Written {
+    /// The general registers X0 to X30 it writes, one bit each.
+    pub general: u32,
+    /// Those of them that every write leaves with bits 63:32 clear: a write
+    /// of the W register (which clears them), or of a value whose upper
+    /// half is clear (`and x9, x8, #0x7`, `mov x8, #0x5`).
+    pub upper_clear: u32,
+    /// Whether it writes NZCV.
+    pub flags: bool,
+}
+
+/// What the A64 instruction `word` at `address` writes: what [`accesses`]
+/// finds in it lifted exactly, for an instruction that continues at the
+/// next one. `None` for any other: a branch, a call, or an instruction
+/// lifted in part. The jump-table analysis asks it of the instructions its
+/// own decoding does not know.
+pub(crate) fn written(word: u32, address: u64) -> Option<Written> {
+    if !falls_through(word) {
+        return None;
+    }
+    let lifted = crate::ir::lift_aarch64_word(word, address);
+    if lifted.status != LiftStatus::Exact {
+        return None;
+    }
+    let (_, writes) = accesses(&lifted)?;
+    let mut result = Written {
+        general: 0,
+        upper_clear: 0,
+        flags: false,
+    };
+    for variable in &writes {
+        match variable {
+            Variable::Register { root } => {
+                if let Some(number) = general(root) {
+                    result.general |= 1 << number;
+                }
+            }
+            Variable::Nzcv | Variable::Flags => result.flags = true,
+            _ => {}
+        }
+    }
+    result.upper_clear = result.general;
+    for effect in &lifted.effects {
+        let (_, written) = super::ssa_build::effect_access_vars(effect, true)
+            .or_else(|| super::ssa_build::write_access_vars(effect))?;
+        for variable in &written {
+            if let Variable::Register { root } = variable
+                && let Some(number) = general(root)
+                && !clears_upper(effect, root)
+            {
+                result.upper_clear &= !(1 << number);
+            }
+        }
+    }
+    Some(result)
+}
+
+/// Whether `effect`, which writes the general register `root`, leaves its
+/// bits 63:32 clear.
+fn clears_upper(effect: &Effect, root: &str) -> bool {
+    match effect {
+        Effect::Write {
+            destination: Location::Register { slice },
+            value,
+            zero_extend_upper,
+        } if slice.root.as_str() == root && slice.low_bit == 0 => {
+            (slice.bits == 32 && *zero_extend_upper)
+                || (slice.bits == 64 && upper_half_clear(value))
+        }
+        // A 32-bit division writes the W register.
+        Effect::Aarch64Divide { destination, .. } if destination.root.as_str() == root => {
+            destination.low_bit == 0 && destination.bits == 32
+        }
+        _ => false,
+    }
+}
+
+/// Whether bits 63:32 of `value` are clear on every run.
+fn upper_half_clear(value: &Value) -> bool {
+    match value {
+        Value::Constant { value, .. } => value >> 32 == 0,
+        Value::Binary {
+            op: BinaryOp::And,
+            left,
+            right,
+            ..
+        } => upper_half_clear(left) || upper_half_clear(right),
+        _ => false,
+    }
+}
+
 /// Whether the convention passes nothing in the variable: a read of it
 /// before the routine writes it reads the caller's own state. The vector
 /// registers are left out: a write of part of one counts as a read of it.
@@ -542,6 +718,11 @@ fn carries_nothing(variable: &Variable) -> bool {
 /// calling convention (see the module documentation). `continues` says
 /// that it ends in a `b` to a function, not in a `ret`.
 fn breaks_convention(lifted: &[Step], continues: bool) -> bool {
+    // A function returns, and jumps on, with the stack pointer it was
+    // entered with.
+    if stack_change(lifted) != Some(0) {
+        return true;
+    }
     // By variable the routine wrote: whether an instruction after the last
     // write read it.
     let mut written: BTreeMap<&Variable, bool> = BTreeMap::new();
@@ -1004,11 +1185,12 @@ fn read_in_place(
 
 /// The routines `graph` records whose call, where it stays a call, hides a
 /// write from the function: one whose own instructions, lifted as an IR of
-/// `schema_version` is, store to memory or write a register the convention
-/// preserves (X19 to X29, V8 to V15), and one that calls or goes on in such
-/// a routine. A call under the convention leaves those registers and the
-/// function's own frame as they were. The push of a routine with calls of
-/// its own is no such store: it writes below the function's frame. A
+/// `schema_version` is, store to memory, write a register the convention
+/// preserves (X19 to X29, V8 to V15) or leave the stack pointer moved
+/// ([`stack_change`]), and one that calls or goes on in such a routine. A
+/// call under the convention leaves those registers, the stack pointer and
+/// the function's own frame as they were. The push of a routine with calls
+/// of its own is no such store: it writes below the function's frame. A
 /// routine that does not lift is counted: nothing says what it writes.
 /// Sorted by address.
 pub(crate) fn unseen_writers(graph: &FunctionGraph, schema_version: u32) -> Vec<u64> {
@@ -1039,7 +1221,10 @@ pub(crate) fn unseen_writers(graph: &FunctionGraph, schema_version: u32) -> Vec<
                     .iter()
                     .any(|variable| *variable == Variable::Memory || preserved(variable))
             });
-        writes.insert(target, own);
+        // A call under the convention also leaves the stack pointer as it
+        // was, and what the function addresses on it after the call.
+        let moves = stack_change(&lifted) != Some(0);
+        writes.insert(target, own || moves);
         reaches.insert(
             target,
             lifted

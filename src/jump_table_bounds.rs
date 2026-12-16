@@ -265,6 +265,7 @@ fn finish(
         compare_address: setup.compare.ip(),
         protected_start: protected.start,
         jump_address: setup.jump.ip(),
+        taken_guard: None,
         evidence: JumpTableEvidence {
             encoding: "x86_64_pe_rounded_rva_u32".to_owned(),
             selector: register_name(setup.index),

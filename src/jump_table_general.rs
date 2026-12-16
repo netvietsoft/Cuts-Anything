@@ -737,6 +737,7 @@ pub(super) fn infer(
         jump_address: jump.ip(),
         protected_start: guarded_start.checked_add(1)?,
         compare_address: guarded_start,
+        taken_guard: None,
         evidence: JumpTableEvidence {
             encoding: encoding.to_owned(),
             selector: selector_name,
