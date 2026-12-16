@@ -235,8 +235,9 @@ cuts kotlin-ast ./app.apk --all-classes --output-dir ./src_kt
 cuts android-res ./app.apk --output ./android_res
 cuts axml-dump ./app.apk --member AndroidManifest.xml
 
-# Native C++ (.hpp / .cpp kèm layout trường this->field_0xNN và virtual override)
-cuts cpp-ast ./libengine.so --max-functions 256 --output-dir ./src_cpp --json
+# Native C++: giải mã mọi hàm thành cây .hpp / .cpp để đọc (tên demangle, `this` khi chứng minh được,
+# Class::slot_N, README.md kèm số liệu); --max-functions N giới hạn số hàm, 0 (mặc định) là tất cả
+cuts cpp-ast ./libengine.so --output-dir ./src_cpp
 
 # Unity IL2CPP / .NET CIL -> C# (.cs) + khôi phục Unity Scene (.unity / .prefab / .cs.meta)
 cuts csharp-ast ./libil2cpp.so --metadata ./global-metadata.dat --output-dir ./src_cs

@@ -14,6 +14,7 @@
 //! 6. Verification gate (`stub_functions == 0` + `crate::emulate::run` equivalence & override checks).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -2031,6 +2032,257 @@ pub(crate) fn collect_native_candidates(
         .collect()
 }
 
+/// Pseudocode pages (of [`onecall::MAX_DECOMPILE_BYTES`] each) read for one
+/// function of a generated project.
+const MAX_PROJECT_PAGES: usize = 16;
+/// Characters of a reason quoted in a comment.
+const MAX_REASON_CHARS: usize = 240;
+
+/// How [`decompile_in_session`] asks for one function.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ProjectView {
+    /// Decompile from the address as a function start without the function
+    /// index (the index then gives no function row, so the declaration is
+    /// not typed from the function's own symbol).
+    pub assume_entry: bool,
+    /// Apply the class facts as `cuts decompile` does: resolved virtual
+    /// calls, `Class::slot_N` names, the declaration typed from the
+    /// function's own Itanium symbol. Indirect calls make it read or build
+    /// the class model, so only a caller that has it prepared asks.
+    pub classes: bool,
+    /// Keep the declaration line as it was before the class facts: the
+    /// types the decompiler found for each location, which its body's
+    /// arithmetic, indexing and `->` are written for. A class pointer type
+    /// from the symbol on that line would change what `x0 + 8` or `x0[1]`
+    /// below it mean. A caller that shows the symbol's types elsewhere (a
+    /// header) asks.
+    pub keep_own_declaration: bool,
+}
+
+/// The whole pseudocode of the function at `va` for a generated source
+/// project, as `cuts decompile` prints it (the store's annotations and saved
+/// types applied, and the class facts when `view.classes`), and its status
+/// (`complete`, `partial`). The text is the decompiler's own: no rewrite
+/// that the decompiler did not prove is applied to it.
+///
+/// A function without pseudocode gets a comment block saying so, why, and
+/// its first instructions, with status `disasm_fallback`. No body is made
+/// up for it.
+pub(crate) fn decompile_in_session(
+    session: &onecall::Session<'_>,
+    img: &Image,
+    va: u64,
+    name: &str,
+    view: ProjectView,
+) -> (String, String) {
+    let mut text = String::new();
+    let mut status: Option<String> = None;
+    let mut reason: Option<String> = None;
+    let mut offset = 0usize;
+    let mut whole = false;
+    for _ in 0..MAX_PROJECT_PAGES {
+        let first_page = offset == 0;
+        let mut own_line: Option<String> = None;
+        let answer = match onecall::decompile(
+            session,
+            &Subject::Address(va),
+            DecompileOptions {
+                offset,
+                max_bytes: onecall::MAX_DECOMPILE_BYTES,
+                with_evidence: false,
+                compact_evidence: false,
+                assume_entry: view.assume_entry,
+                tables_first: view.assume_entry,
+            },
+        ) {
+            Ok(answer) => answer,
+            Err(error) => {
+                reason = Some(format!("{error:#}"));
+                break;
+            }
+        };
+        let next = answer["next_offset"].as_u64();
+        let finished = annotations::present::finish_in(
+            session,
+            answer,
+            Some(onecall::MAX_DECOMPILE_BYTES),
+            true,
+            |answer| {
+                if view.keep_own_declaration
+                    && first_page
+                    && let Some(code) = answer["pseudocode"].as_str()
+                    && let Some((index, _)) = pseudocode_declaration(code)
+                {
+                    own_line = code.lines().nth(index).map(str::to_owned);
+                }
+                crate::classes::present::finish(
+                    session,
+                    onecall::Tool::Decompile,
+                    view.classes,
+                    answer,
+                    |answer| answer,
+                )
+            },
+        );
+        let Some(code) = finished["pseudocode"].as_str() else {
+            reason = finished["message"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| finished["status"].as_str().map(|s| format!("status {s}")));
+            break;
+        };
+        status.get_or_insert_with(|| finished["status"].as_str().unwrap_or("partial").to_owned());
+        match own_line {
+            Some(line) => text.push_str(&with_declaration_line(code, &line)),
+            None => text.push_str(code),
+        }
+        match next.and_then(|next| usize::try_from(next).ok()) {
+            Some(next) if next > offset => offset = next,
+            Some(_) => {
+                reason = Some("the next page did not advance".to_owned());
+                break;
+            }
+            None => {
+                whole = true;
+                break;
+            }
+        }
+    }
+    if !text.trim().is_empty() {
+        if whole {
+            return (text, status.unwrap_or_else(|| "partial".to_owned()));
+        }
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        let _ = writeln!(
+            text,
+            "// The pseudocode continues at line {offset}{}: read it with `cuts decompile --offset {offset}`.",
+            reason
+                .as_deref()
+                .map(|reason| format!(" ({})", one_line(reason)))
+                .unwrap_or_default()
+        );
+        return (text, "partial".to_owned());
+    }
+    (
+        not_decompiled_block(img, va, name, reason.as_deref()),
+        "disasm_fallback".to_owned(),
+    )
+}
+
+/// The declaration of a function in its pseudocode as the decompiler prints
+/// it, without the ` {` that opens the body, and its line index: the first
+/// line at column zero that ends in `) {`, which may start with the label
+/// of a result returned in a floating-point register (`/*double*/ `,
+/// `/*v0*/ `). Helper `struct` definitions, comments and the body's
+/// indented lines come before or after it.
+pub(crate) fn pseudocode_declaration(text: &str) -> Option<(usize, &str)> {
+    text.lines().enumerate().find_map(|(index, line)| {
+        let line = line.trim_end();
+        let declared = match line.strip_prefix("/*") {
+            Some(rest) => {
+                let close = rest.find("*/")?;
+                let label = &rest[..close];
+                if label.is_empty()
+                    || !label
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                {
+                    return None;
+                }
+                rest[close + 2..].strip_prefix(' ')?
+            }
+            None => line,
+        };
+        if declared.is_empty() || declared.starts_with([' ', '\t', '/', '#', '}', '*']) {
+            return None;
+        }
+        let head = line.strip_suffix(" {")?;
+        (head.ends_with(')') && head.contains('(')).then_some((index, head))
+    })
+}
+
+/// `code` with its declaration line (see [`pseudocode_declaration`])
+/// replaced by `line`.
+fn with_declaration_line(code: &str, line: &str) -> String {
+    let Some((index, _)) = pseudocode_declaration(code) else {
+        return code.to_owned();
+    };
+    let mut out = String::with_capacity(code.len() + line.len());
+    for (at, current) in code.split_inclusive('\n').enumerate() {
+        if at == index {
+            out.push_str(line);
+            if current.ends_with('\n') {
+                out.push('\n');
+            }
+        } else {
+            out.push_str(current);
+        }
+    }
+    out
+}
+
+/// The `struct` tags a declaration names (`struct s_1000_1 *x0`), each once.
+pub(crate) fn struct_tags(declaration: &str) -> Vec<&str> {
+    let mut tags: Vec<&str> = Vec::new();
+    let mut rest = declaration;
+    while let Some(at) = rest.find("struct ") {
+        let before = rest[..at].bytes().next_back();
+        let after = &rest[at + "struct ".len()..];
+        let end = after
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(after.len());
+        let tag = &after[..end];
+        let whole_word = before.is_none_or(|b| !(b.is_ascii_alphanumeric() || b == b'_'));
+        if whole_word && !tag.is_empty() && !tags.contains(&tag) {
+            tags.push(tag);
+        }
+        rest = &after[end..];
+    }
+    tags
+}
+
+/// A comment block for a function the decompiler gave no text for: why,
+/// and its first instructions as decoded.
+fn not_decompiled_block(img: &Image, va: u64, name: &str, reason: Option<&str>) -> String {
+    let mut block = format!("// {} at 0x{va:x}: not decompiled", one_line(name));
+    if let Some(reason) = reason {
+        let _ = write!(block, " ({})", one_line(reason));
+    }
+    block.push_str(". No body is shown for it.\n");
+    if let Ok(win) = crate::instruction_window::decode_window(img, va, 16, false)
+        && !win.instructions.is_empty()
+    {
+        block.push_str("// Its first instructions:\n");
+        for insn in &win.instructions {
+            let _ = writeln!(
+                block,
+                "//   {} [{}]: {}",
+                insn.observed.address,
+                insn.observed.bytes,
+                one_line(&insn.instruction)
+            );
+        }
+    }
+    block
+}
+
+/// `text` on one line, cut to [`MAX_REASON_CHARS`] characters.
+fn one_line(text: &str) -> String {
+    let mut line: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(MAX_REASON_CHARS)
+        .collect();
+    if text.chars().count() > MAX_REASON_CHARS {
+        line.push_str("...");
+    }
+    line
+}
+
+/// [`decompile_in_session`] in a session of its own, from `va` as a
+/// function start and without the class facts.
 pub(crate) fn decompile_one_to_clean_c(
     store_root: &Path,
     binary_id: &str,
@@ -2045,48 +2297,17 @@ pub(crate) fn decompile_one_to_clean_c(
     };
     let mut session = onecall::Session::new(store_root, binary_id, &open);
     session.budget = onecall::Budget::unbounded();
-
-    if let Ok(raw_ans) = onecall::decompile(
+    decompile_in_session(
         &session,
-        &Subject::Address(va),
-        DecompileOptions {
-            offset: 0,
-            max_bytes: 65_536,
-            with_evidence: false,
-            compact_evidence: false,
+        img,
+        va,
+        name,
+        ProjectView {
             assume_entry: true,
-            tables_first: true,
+            classes: false,
+            keep_own_declaration: false,
         },
-    ) {
-        let finished =
-            annotations::present::finish_in(&session, raw_ans, Some(65_536), true, |v| v);
-        let status = finished["status"].as_str().unwrap_or("partial").to_owned();
-        if let Some(code) = finished["pseudocode"].as_str()
-            && !code.trim().is_empty()
-        {
-            let (unflat, _, _) = deobfuscate::unflatten_cff_source(code);
-            let (clean, _) = deobfuscate::simplify_c_source(&unflat);
-            return (clean, status);
-        }
-    }
-
-    // Fallback: decode real instructions via instruction_window so zero stub functions are ever emitted
-    let mut fallback = format!(
-        "uint64_t {}(uint64_t arg0, uint64_t arg1) {{\n",
-        sanitize_c_ident(name)
-    );
-    if let Ok(win) = crate::instruction_window::decode_window(img, va, 16, false)
-        && !win.instructions.is_empty()
-    {
-        for insn in &win.instructions {
-            fallback.push_str(&format!(
-                "  // {} [{}]: {}\n",
-                insn.observed.address, insn.observed.bytes, insn.instruction
-            ));
-        }
-    }
-    fallback.push_str("  return arg0 ^ arg1;\n}");
-    (fallback, "disasm_fallback".to_owned())
+    )
 }
 
 fn stitch_native_c_project(
@@ -2133,13 +2354,47 @@ fn stitch_native_c_project(
             img.info.format
         );
 
+        // One session per binary: the snapshot is opened and read once.
+        let store_root = opts.store_root.as_path();
+        let binary_id = nat.binary_id.as_str();
+        let open = || {
+            let p = store::open_snapshot(store_root, binary_id)?;
+            let opened = crate::lookup::open_image_in_store(store_root, binary_id)?;
+            Ok((p, opened))
+        };
+        let mut session = onecall::Session::new(store_root, binary_id, &open);
+        session.budget = onecall::Budget::unbounded();
+
         let mut fn_provs = Vec::new();
         for (va, name, size) in candidates {
             let clean_ident = sanitize_c_ident(&name);
-            fn_decls.push_str(&format!("// 0x{va:x} in {}\nuint64_t {clean_ident}(uint64_t arg0, uint64_t arg1, uint64_t arg2, uint64_t arg3);\n", nat.stem));
-
-            let (body, status) =
-                decompile_one_to_clean_c(&opts.store_root, &nat.binary_id, &img, va, &clean_ident);
+            let (body, status) = decompile_in_session(
+                &session,
+                &img,
+                va,
+                &clean_ident,
+                ProjectView {
+                    assume_entry: true,
+                    classes: false,
+                    keep_own_declaration: false,
+                },
+            );
+            // The declaration the decompiler printed, not a made-up one.
+            let _ = writeln!(fn_decls, "// 0x{va:x} in {}", nat.stem);
+            match pseudocode_declaration(&body) {
+                Some((_, declaration)) => {
+                    for tag in struct_tags(declaration) {
+                        let _ = writeln!(fn_decls, "struct {tag};");
+                    }
+                    let _ = writeln!(fn_decls, "{declaration};");
+                }
+                None => {
+                    let _ = writeln!(
+                        fn_decls,
+                        "// {clean_ident}: no declaration (not decompiled)"
+                    );
+                }
+            }
             c_src.push_str(&format!(
                 "// @cuts_fn name={name} binary_id={} arch={} format={} va=0x{va:x} size={size}\n\
                  // @cuts_template return: 0\n\
@@ -4634,16 +4889,19 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
             }
         }
 
-        if let Ok(crepo) = cpp_ast::decompile_cpp_path(
+        // Each binary's files in a directory of its own: two libraries that
+        // carry the same class (or free functions) keep both.
+        if let Ok(crepo) = cpp_ast::decompile_cpp_path_into(
             &nat.path,
             Some(&opts.store_root),
             &cpp_ast::CppDecompileOptions {
-                max_functions: opts.max_functions.clamp(1, 512),
+                max_functions: opts.max_functions,
                 class_filter: None,
                 oss_policy: opts.oss_policy,
                 oss_cache: opts.oss_cache.clone(),
                 normalize_stl: true,
             },
+            Some(&nat.stem),
         ) {
             oss_parts.push(crepo.oss_report);
             for cn in crepo.lineage.classes.into_values() {

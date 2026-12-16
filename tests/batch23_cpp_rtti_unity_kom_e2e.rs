@@ -259,7 +259,10 @@ fn cpp_ast_truncates_long_template_stems_and_balances_struct_preamble_braces() {
         },
     )
     .expect("cpp_ast must succeed on >300-char template symbol");
-    assert!(rep.classes_recovered >= 1);
+    // `ns_00::...::ns_13::work()` names a scope, but nothing says it is a
+    // class (no RTTI, constructor, `const` member or template arguments).
+    assert!(rep.scopes_recovered >= 1);
+    assert_eq!(rep.functions_total, 1);
     for f in rep.headers.iter().chain(rep.sources.iter()) {
         let fname = Path::new(&f.relative_path)
             .file_stem()

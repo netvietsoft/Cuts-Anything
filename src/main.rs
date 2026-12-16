@@ -2740,7 +2740,8 @@ enum Command {
         path: PathBuf,
         #[arg(long = "class")]
         class_filter: Option<String>,
-        #[arg(long, default_value_t = 128)]
+        /// Functions to decompile at most; 0 (the default) decompiles every function.
+        #[arg(long, default_value_t = 0)]
         max_functions: usize,
         #[arg(long, default_value = "auto")]
         oss_policy: String,
@@ -7747,9 +7748,15 @@ fn run_cpp_ast_cli(
                 "status": rep.status,
                 "abi": rep.abi,
                 "classes_recovered": rep.classes_recovered,
+                "scopes_recovered": rep.scopes_recovered,
                 "fields_inferred": rep.fields_inferred,
                 "vtable_overrides_resolved": rep.vtable_overrides_resolved,
+                "functions_total": rep.functions_total,
                 "functions_lifted": rep.functions_lifted,
+                "functions_complete": rep.functions_complete,
+                "functions_partial": rep.functions_partial,
+                "functions_not_decompiled": rep.functions_not_decompiled,
+                "functions_over_budget": rep.functions_over_budget,
                 "written_files": written,
             }))?
         );

@@ -291,6 +291,17 @@ fn tokenize_expr(s: &str) -> Option<Vec<Tok>> {
             return None;
         }
     }
+    // `(uint64_t)&g`, `(int32_t)-x`, `(uint8_t)*p`: a parenthesized name is
+    // a cast as often as a variable, and the text does not say which. Read
+    // as a variable, the cast's operand would become the right side of `&`,
+    // `-` or `*`; a cast also changes the width the identities assume. The
+    // expression is left as it is.
+    if toks
+        .windows(3)
+        .any(|w| matches!(w, [Tok::LParen, Tok::Ident(_), Tok::RParen]))
+    {
+        return None;
+    }
     Some(toks)
 }
 
@@ -1599,6 +1610,17 @@ uint64_t f(uint64_t x, uint64_t y, uint64_t k) {
         assert_eq!(count, 2);
         assert!(simp.contains("uint64_t s = x + y;"));
         assert!(simp.contains("uint64_t op = 0;"));
+    }
+
+    #[test]
+    fn a_cast_is_not_read_as_a_variable() {
+        // Read as variables, these casts became `uint64_t & g_1000`,
+        // `int32_t - v3` and `uint8_t * v5`.
+        let c = "  v1 = (uint64_t)&g_1000;\n  v2 = (int32_t)-v3;\n  v4 = (uint8_t)*v5;\n  return (uint64_t)&g_2000;\n";
+        assert!(parse_mba_expr("(uint64_t)&g_1000").is_none());
+        let (simp, count) = simplify_c_source(c);
+        assert_eq!(count, 0);
+        assert_eq!(simp, c);
     }
 
     #[test]
