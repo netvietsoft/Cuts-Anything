@@ -395,6 +395,76 @@ fn vtable_tail_call_through_phi_object_or_constant_slot_becomes_a_tail_call() {
     assert!(!txt_const.contains("__jump_indirect"), "{txt_const}");
 }
 
+/// `x9 = 0; loop { if (x9 != 0) break; body; x9 = 1; } x16 = *x1; br x16`
+/// on AArch64: the stack pointer at the jump is the join at the loop's head
+/// of its entry value and of what `body` leaves.
+fn loop_then_jump(body: Vec<Effect>) -> FunctionIr {
+    use crate::decompile::ssa_build::tests::{based, branch, load};
+    use crate::ir::Aarch64Condition;
+
+    let jump = |target: u64| branch(target, None);
+    let leave = Effect::Aarch64Branch {
+        target: 0x30,
+        condition: Aarch64Condition::Zero {
+            value: read("x9"),
+            negate: true,
+        },
+    };
+    let mut turn = body;
+    turn.extend([write("x9", constant(1)), jump(0x10)]);
+    function(vec![
+        block(0x00, &[0x10], vec![write("x9", constant(0)), jump(0x10)]),
+        block(0x10, &[0x30, 0x20], vec![leave, jump(0x20)]),
+        block(0x20, &[0x10], turn),
+        block(
+            0x30,
+            &[],
+            vec![write("x16", load(based("x1", 0))), jump_to("x16")],
+        ),
+    ])
+}
+
+#[test]
+fn an_aarch64_jump_after_a_loop_that_pushes_and_pops_is_a_tail_call_under_use_types() {
+    use crate::decompile::emit::tests::run_profile;
+    use crate::decompile::profile::{current, without_use_types};
+    use crate::decompile::ssa_build::tests::{based, load, store};
+
+    // The push of the link register and its pop, as a routine read in
+    // place of its call (`outlined`) makes them.
+    let push_and_pop = loop_then_jump(vec![
+        write("sp", add(read("sp"), constant(u64::MAX - 15))),
+        store(based("sp", 0), read("x30")),
+        write("x30", load(based("sp", 0))),
+        write("sp", add(read("sp"), constant(16))),
+    ]);
+    let output = run_profile(&push_and_pop, Some(side("elf", "aarch64")), current());
+    let joined = text(&output);
+    assert!(joined.contains("/* tail call */"), "{joined}");
+    assert!(!joined.contains("__jump_indirect"), "{joined}");
+    // Without the use-types layer the join is not followed.
+    let output = run_profile(
+        &push_and_pop,
+        Some(side("elf", "aarch64")),
+        without_use_types(current()),
+    );
+    let before = text(&output);
+    assert!(before.contains("__jump_indirect"), "{before}");
+
+    // A turn of the loop that leaves the stack pointer lower, or as a value
+    // it loaded: at the jump it is no longer the caller's.
+    for body in [
+        vec![write("sp", add(read("sp"), constant(u64::MAX - 15)))],
+        vec![write("sp", load(based("x2", 0)))],
+    ] {
+        let ir = loop_then_jump(body);
+        let output = run_profile(&ir, Some(side("elf", "aarch64")), current());
+        let left = text(&output);
+        assert!(left.contains("__jump_indirect"), "{left}");
+        assert!(!left.contains("tail call"), "{left}");
+    }
+}
+
 #[test]
 fn a_resolver_thunk_whose_slots_may_change_stays_an_indirect_jump() {
     use crate::decompile::ssa_build::tests::{based, store};

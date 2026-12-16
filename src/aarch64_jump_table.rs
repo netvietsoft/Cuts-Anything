@@ -537,7 +537,7 @@ fn is_plain_store(word: u32) -> bool {
 
 /// Whether executing `word` (`record`) preserves physical GPR `reg`
 /// (`0..31`, not SP/ZR).
-fn preserves_gpr(record: &InstructionRecord, word: u32, reg: usize) -> bool {
+pub(crate) fn preserves_gpr(record: &InstructionRecord, word: u32, reg: usize) -> bool {
     if reg >= 31 {
         return false;
     }

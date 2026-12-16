@@ -2837,6 +2837,17 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
     if !has_aarch64_vr_offs_marker(ir) {
         return Vec::new();
     }
+    // The stores of a segment are named by their addresses. An instruction
+    // read in place of a call (`outlined::inline`) may stand more than once
+    // in the function: a store whose address does is no save store.
+    let mut seen = BTreeSet::new();
+    let repeated: BTreeSet<u64> = ir
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .filter(|insn| !seen.insert(insn.address))
+        .map(|insn| insn.address)
+        .collect();
     let mut segments = Vec::new();
     for block in &ir.blocks {
         let mut saw_call = false;
@@ -2944,7 +2955,9 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
                 }
                 continue;
             }
-            if let Some(stores) = extract_aarch64_save_stores(insn, &aliases) {
+            if !repeated.contains(&insn.address)
+                && let Some(stores) = extract_aarch64_save_stores(insn, &aliases)
+            {
                 run.extend(stores);
             }
             update_frame_aliases(&mut aliases, &insn.effects, ir.schema_version);

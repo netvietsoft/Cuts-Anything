@@ -296,3 +296,137 @@ Sau bản vá 9.6 còn 14,101 hàm `partial`, trong đó 3,053 hàm có nhánh g
 - **Địa chỉ bảng được tính ngoài khối dispatch** ở chỗ `seed_dominating_bases` chưa lần tới.
 - **`match` của Rust không có guard:** chỉ số là discriminant của enum, không có `cmp`; không có biên nào trong mã máy để chứng minh kích thước bảng.
 - **Bảng đã suy ra nhưng pseudocode vẫn in `__jump_indirect`** (18/283 vị trí): cần xem tầng IR/SSA.
+
+---
+
+## 10. Batch 27 — Lời gọi không trả về (tiếp) và mã bị machine outliner tách ra (bộ CupCut, bản 0.2.2)
+
+Batch 27 đi tiếp từ mục 9.5 trên cùng 155 thư viện. Có hai nhóm nguyên nhân: chứng minh "không trả về" còn dừng sớm (10.1), và đoạn mã mà machine outliner của LLVM tách ra khỏi hàm (10.2–10.5, 10.8–10.11). Đoạn mã đó được gọi bằng `bl` nhưng không phải là hàm của quy ước gọi: nó chạy trong khung của hàm gọi, đọc và ghi đúng những thanh ghi, cờ và ô stack mà các lệnh bị dời đi vốn dùng. Đọc nó như một lời gọi AAPCS64 thì vừa mất giá trị (`unknown_x9_*`, `__result_nzcv()`), vừa che mất những gì nó làm với thanh ghi của hàm gọi.
+
+| Mốc | Tổng số hàm | `complete` | `partial` | `failed` |
+| --- | ---: | ---: | ---: | ---: |
+| Batch 26 (bản 0.2.1) | 165,710 | 151,609 (91.49%) | 14,101 (8.51%) | 0 |
+| Thêm 10.1 (không trả về) | 165,710 | 152,738 (92.17%) | 12,972 (7.83%) | 0 |
+| Thêm 10.2 (đoạn kết thúc bằng `ret`) | 165,710 | 155,103 (93.60%) | 10,607 (6.40%) | 0 |
+| Thêm 10.3–10.5 (đoạn kết thúc bằng `b`, tail call, tên thanh ghi) | 165,710 | 155,218 (93.67%) | 10,492 (6.33%) | 0 |
+| Thêm 10.8 (lệnh Advanced SIMD trong đoạn) | 165,710 | 155,486 (93.83%) | 10,224 (6.17%) | 0 |
+| Thêm 10.9–10.10 (đoạn có khung, lời gọi còn lại) | 165,710 | 155,702 (93.96%) | 10,008 (6.04%) | 0 |
+| **Thêm 10.11 (SP qua phép hợp sau vòng lặp)** | **165,710** | **155,712 (93.97%)** | **9,998 (6.03%)** | **0** |
+
+So từng hàm với Batch 26: 4,663 hàm cải thiện và **560 hàm chuyển từ `complete` sang `partial`**; số hàm không đổi. Đây là lần đầu một batch có hàm đổi chiều như vậy, và là có chủ đích: xem 10.6.
+
+Cả ứng dụng, gồm thêm 14 thư viện trên 3 MB và `libcapcut_inner.so` (bản cuối Batch 27 so với Batch 26):
+
+| Phần | Tổng số hàm | `complete` Batch 26 | `complete` Batch 27 | `partial` Batch 27 | `failed` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 155 thư viện | 165,710 | 151,609 (91.49%) | 155,712 (93.97%) | 9,998 | 0 |
+| 14 thư viện lớn | 567,748 | 507,475 (89.38%) | 537,715 (94.71%) | 30,033 | 0 |
+| `libcapcut_inner.so` | 22,531 | 21,444 (95.18%) | 21,494 (95.40%) | 1,037 | 0 |
+| **Tổng** | **755,989** | **680,528 (90.02%)** | **714,921 (94.57%)** | **41,068** | **0** |
+
+Ở 14 thư viện lớn: 32,489 hàm cải thiện, 2,249 hàm đổi chiều (`libcccreator` 16,331 / 1,722, `libmiddle-bridge` 10,343 / 133); ở `libcapcut_inner.so`: 50 / 0. Lý do của 2,249 hàm đổi chiều thuộc cùng các nhóm ở 10.6: 1,955 hàm có lý do hiển thị dấu phẩy động hoặc thứ tự tham số, 302 hàm đọc giá trị `unknown`, 110 hàm có lời gọi còn lại tới đoạn outlined (10.10). 13 hàm còn lại ở `libcccreator` là các "hàm" chỉ gồm vài lệnh `mov` rồi `b` vào giữa mã dùng chung (`0x8744b4`, `0x90f030`, `0xd1d024`), nơi có một bảng nhảy chưa chứng minh được biên (`indirect jump may continue outside its inferred destinations`). Ví dụ `0x1654c54` (`mov w0, wzr; mov x2, x21; b 0x8744b4`): chỉ số bảng nay được đọc đúng từ một byte toàn cục, còn bản 0.2.1 coi nó là kết quả của một lời gọi tới đoạn khác.
+
+### 10.1. Chứng minh "không trả về" (`src/analysis.rs`, `src/image.rs`)
+- **Giới hạn duyệt callee:** `NORETURN_PROOF_LIMITS` từ 256 lệnh / 64 khối lên 512 / 128. `std::panicking::rust_panic_with_hook`, nơi mọi panic của Rust kết thúc, dài 398 lệnh trong 87 khối ở thư viện AArch64 đã strip; giới hạn cũ dừng giữa chừng nên không hàm panic nào được chứng minh.
+- **Nhảy vào stub import:** outliner để lại `mov w0, #1; b exit@plt`. `noreturn_stub_tail` nhận khối là trọn stub PLT (`adrp x16; ldr x17; add x16; br x17`, có thể có `bti`) của một import có tên không trả về; cú nhảy vào đó kết thúc đường đi như một lời gọi hàm ấy.
+- **Tên `noreturn`:** thêm thành viên `const` của libc++ (`_ZNKSt…__throw_…`, ví dụ `__vector_base_common<true>::__throw_length_error() const`), `std::rethrow_exception`, và họ `Py_FatalError` của CPython (`_Py_NO_RETURN`). `elf_noreturn_slots` đọc tên import tới 128 byte; ở 64 byte các tên dài nhất trong số này (66 byte) bị cắt nên không khớp.
+- **Epilogue `eh_return`:** `_Unwind_Resume` được link tĩnh không có tên. `aarch64_exception_return` nhận khối trả về có `add sp, sp, Xm` với `Xm` nạp từ bộ nhớ trong chính khối đó và sau đó chỉ còn cộng hằng vào `sp` (dạng GCC sinh cho `__builtin_eh_return`): hàm không trở về khung của hàm gọi. Chứng minh này mang cờ `exception_return` và không bao giờ đứng một mình; nó chỉ cắt fallthrough ở nơi chính vị trí gọi cho thấy không có gì chạy tiếp sau lời gọi.
+- **Đo:** `14,101 -> 12,972` hàm `partial`; 1,129 hàm cải thiện, 0 hàm đổi chiều.
+- **Test:** `tests/aarch64_noreturn.rs` (ba test), và các tên mới trong test `is_noreturn_name` của `analysis.rs`.
+
+### 10.2. Đoạn outlined kết thúc bằng `ret` (`src/decompile/outlined.rs`, `src/decompile/pipeline.rs`)
+- **Điều không cần giả định:** một đoạn chỉ gồm các lệnh chạy thẳng tới `ret`, không lệnh nào nhắc tới X30 và không lệnh nào ghi SP, thì làm trong hàm gọi đúng điều các lệnh đó làm nếu đứng thay chỗ `bl`: `bl` ghi địa chỉ kế tiếp vào X30, các lệnh chạy, `ret` quay về địa chỉ đó. `outlined::inline` vì thế thay lời gọi bằng phép ghi `x30 := A+4` và các lệnh của đoạn, mỗi lệnh lift tại địa chỉ của chính nó (để `adr`/`adrp` tính đúng). Phép thay này chính xác với mọi đoạn có dạng trên, kể cả khi nó là một hàm thật.
+- **Khi nào thay:** một getter, setter hay wrapper lá cũng có dạng trên, và lời gọi nói về chương trình nhiều hơn thân của nó. Phân tích chỉ ghi nhận một đoạn (cảnh báo đồ thị `outlined callee: 0x<địa chỉ> <hex các lệnh>`) khi chính mã của đoạn cho thấy nó không phải hàm của quy ước, theo một trong ba cách: (1) đọc trước khi ghi một thanh ghi quy ước không truyền gì (X9–X17, X19–X29) hoặc cờ NZCV; (2) ghi một thanh ghi callee-saved (X19–X29, V8–V15) mà không có khung để khôi phục; (3) để lại, không đọc lại, một giá trị ở nơi quy ước không trả về gì (X4–X17, V4–V7, V16–V31, NZCV).
+- **Phạm vi:** chỉ ELF AArch64 (Mach-O có thể chứa mã Swift, quy ước của nó truyền giá trị trong thanh ghi mà AAPCS64 bảo toàn); phía decompiler đặt sau `profile.has_use_types()`. Bản ghi là bằng chứng, không làm hàm nào `partial`. Tối đa 48 lệnh mỗi đoạn, 256 callee được xét mỗi hàm.
+- **Đo:** `12,972 -> 10,607` hàm `partial`.
+
+### 10.3. Đoạn outlined kết thúc bằng `b` tới một hàm (`src/decompile/outlined.rs`)
+- Outliner cũng dời cả chuỗi lệnh kết thúc bằng một lời gọi: đoạn khi đó kết thúc bằng `b G`. Các lệnh trước `b` chạy như ở 10.2, còn `b G` vào `G` với link mà `bl` đã ghi và SP của hàm gọi — đúng như một `bl G` đứng tại địa chỉ của `bl` ban đầu.
+- **Vá:** các lệnh của đoạn được chèn **trước** lời gọi; lệnh gọi giữ nguyên địa chỉ, byte và link của nó, chỉ đổi đích sang `G`. Lệnh gọi phải ở nguyên địa chỉ vì dữ liệu theo từng vị trí gọi (ví dụ `float_sites`) được khóa theo địa chỉ lệnh gọi. `G` có thể lại là một đoạn đã ghi nhận: đọc nối tiếp tối đa 8 đoạn (`MAX_CHAIN`).
+- **Bằng chứng (3) cho dạng này hẹp hơn:** trước một `b`, thanh ghi đối số là của hàm để đặt, X8 truyền địa chỉ kết quả, X16/X17 là của veneer; nên chỉ tính giá trị để lại ở X9–X15, V16–V31 hoặc cờ.
+
+### 10.4. `callee preserves:` biết tới các đoạn (`src/analysis.rs`)
+- Tóm tắt "callee giữ nguyên thanh ghi nào" chỉ xét các thanh ghi mà lệnh của chính hàm nhắc tới. Khi hai đoạn outlined giữ một giá trị trong X9 qua một lời gọi thật ở giữa, không lệnh nào của hàm nhắc tới X9, nên lời gọi đó làm X9 thành `unknown`.
+- **Vá:** `outlined::survey` trả về, cùng các bản ghi, mặt nạ thanh ghi mà lệnh của các đoạn nhắc tới (cộng vào `named`) và các hàm `G` mà đoạn nhảy tiếp tới (được tóm tắt như callee). Ví dụ `libbdhm_native` `0x5c6c8`: bốn `unknown_x8..x11_*` thành các hằng khởi tạo SipHash (`x0 ^ 0x736f6d6570736575`, …).
+
+### 10.5. Tail call gián tiếp cạnh một tail call trực tiếp (`src/decompile/structure_tail.rs`)
+- Sau khi đọc đoạn outlined tại chỗ, có hàm không còn lệnh nào nhắc tới SP. `calls::prepare` cấp cho cú nhảy trực tiếp tới hàm khác giá trị lúc vào của mọi thanh ghi đầu vào chưa được nhắc tới, trong đó có SP, nên SP thành biến **sau khi** hàm đã dựng xong. `indirect_tail_calls` thấy SP là biến nhưng không nằm trong các giá trị mà `br` quan sát, và từ chối (`block continuation is unresolved`; `libAGFX` `0x6f400`, `0x6f830`, `0x72074`, `0x744e8`).
+- **Vá:** khi `br` không quan sát SP và không có lời gọi hay hiệu ứng chưa mô hình nào trên đường tới nó (`calls::unnamed_may_change`), SP là của hàm gọi. Lý do đủ: lối ra gián tiếp quan sát mọi thanh ghi hàm có lúc dựng, và một quan sát chỉ bị bỏ khi giá trị là `unknown`, mà `unknown` chỉ sinh ra từ lời gọi hoặc lệnh chưa mô hình. Cùng cách lập luận đã dùng cho bộ nhớ ngay phía trên trong hàm đó.
+
+### 10.8. Lệnh Advanced SIMD trong đoạn outlined (`src/decompile/ssa_build.rs`, `src/decompile/outlined.rs`)
+- Bằng chứng ở 10.2 cần biết mỗi lệnh của đoạn đọc và ghi gì. Quy tắc dùng chung (`effect_access_vars`) không trả lời cho phép ghi có giá trị là `Value::Aarch64Intrinsic` (IR schema 47; SSA cũ không đọc giá trị này), nên đoạn nào có một lệnh NEON không bao giờ được ghi nhận và vẫn là lời gọi: phép đếm bit `cnt v0.8b, v0.8b; uaddlv h0, v0.8b` mà libc++ dùng để biết số bucket có là lũy thừa của 2, hay phép dò nhóm `cmgt` với mặt nạ `0x8080808080808080` của bảng băm SwissTable trong Rust.
+- **Vá:** `ssa_build::write_access_vars` đọc phép ghi đó theo quy tắc của chính bộ dựng SSA (`value_reads`), với đích theo `ssa::simple_effect_variables`: ghi một phần thanh ghi thì đọc thanh ghi, store thì đọc và ghi bộ nhớ. `outlined` dùng nó khi quy tắc chung không trả lời. Ví dụ `libAGFX` `0x36920` (`unordered_map::find`) nay `complete` với `(uint32_t)__aarch64_uaddlv_8b((uint64_t)__aarch64_cnt_8b(x1)) <= 1` ngay trong thân hàm.
+- **Đo:** `10,492 -> 10,224` hàm `partial`; 287 hàm cải thiện, 19 hàm đổi chiều. Cả 19 hàm ở `libtt_c2pa_sdk`, cùng lý do `floating-point return value is not rendered`: đoạn NEON ghi V0, nên khi đọc tại chỗ, V0 lúc hàm trả về là giá trị do chính các lệnh đó tính và có thể là kết quả dấu phẩy động. Đó là trạng thái mà cùng mã ấy có khi không bị tách ra; trước đó lời gọi che V0.
+
+### 10.9. Đoạn outlined có khung và lời gọi bên trong (`src/decompile/outlined.rs`, `src/analysis.rs`)
+- Dạng còn lại của 10.7 (bản trước): `str x30, [sp, #-0x10]!; …; bl F; …; ldr x30, [sp], #0x10` rồi `ret` hoặc `b G`. Trên bộ CupCut có 915 đoạn như vậy ở 34 thư viện, 3,699 vị trí gọi trong 1,360 hàm; 756 đoạn kết thúc bằng `ret`, 159 bằng `b`.
+- **Điều không cần giả định:** đoạn cất link mà `bl` của hàm gọi vừa ghi vào 16 byte ngay dưới SP và lấy lại đúng chỗ đó trước khi rời đi. Mọi lệnh ở giữa phải chừa 16 byte ấy (`spares_frame`): SP chỉ được làm base với độ dời từ 16 trở lên và không có index, hoặc `add xN, sp, #imm` với `imm` từ 16. Khi đó, với hàm gọi, đoạn là các lệnh ở giữa chạy trong khung của nó, chỉ khác là SP thấp hơn 16 byte trong lúc chạy; cả lệnh đọc ô stack của hàm gọi phía trên khung (`ldr x0, [sp, #0x20]`) cũng đúng khi đọc tại chỗ.
+- `bl F` bên trong là một lời gọi AAPCS64 trực tiếp, trả về lệnh kế nó. `F` phải nằm ngoài đoạn, và đoạn có lời gọi được chứng minh là không trả về thì không được ghi nhận (lời gọi đó đã kết thúc đường đi theo 10.1). `b G` sau phép pop được đọc tại địa chỉ của chính nó như lời gọi `G` trả về `A+4`. Đoạn đã ghi nhận mà đoạn này gọi tới được đọc lồng bên trong.
+- **Giới hạn:** đoạn có lời gọi chỉ được đọc tại chỗ ở hàm tới nó một lần (10.10).
+
+### 10.10. Lời gọi còn lại tới đoạn outlined (`src/decompile/outlined.rs`, `src/decompile/xmm_results.rs`, `src/decompile/pipeline.rs`)
+- **Bất biến:** pipeline gọi tên một lời gọi bằng địa chỉ lệnh gọi (`xmm_results::Sites`, `call_at`, phần gỡ các vấn đề dấu phẩy động đã che). Đọc một đoạn có lời gọi ở hai chỗ trong cùng hàm sẽ tạo hai lời gọi cùng địa chỉ, và dữ liệu của lời gọi này có thể bị dùng cho lời gọi kia. Vì vậy đoạn có lời gọi riêng (`Routine::once`) chỉ được đọc tại chỗ ở hàm tới nó đúng một lần, và không được đọc tại chỗ ở hàm mà nó nằm chồng lên địa chỉ. Đoạn lá vẫn được đọc ở mọi nơi: phép store duy nhất được gọi tên bằng địa chỉ là phép cất thanh ghi của hàm variadic, và `aarch64_va_segments` không nhận store nào có địa chỉ xuất hiện hai lần trong IR.
+- **Lý do mới `call of an outlined routine is not read in place`** (`IssueKind::OutlinedCallKept`, dưới tầng use-types): lời gọi vẫn là lời gọi tới một đoạn đã ghi nhận, và mã của đoạn (hoặc của đoạn mà nó gọi hay nhảy tiếp tới) ghi bộ nhớ hoặc ghi X19–X29/V8–V15 ngoài phép push/pop của khung, hoặc không lift được (`outlined::unseen_writers`, `outlined::report_kept`). Văn bản khi đó cho thấy lời gọi mà không cho thấy phép ghi, nên không thể `complete`. Lời gọi không trả về thì không tính, vì không có gì chạy sau nó. Đoạn chỉ để lại giá trị ở thanh ghi tạm thì không cần lý do này: quy ước không giữ các thanh ghi đó qua lời gọi, nên hàm nào đọc lại chúng đã gặp giá trị `unknown`.
+- Ví dụ `libAGFX` `0x372d0` tới đoạn `0x76a98` (`str x30, [sp, #-0x10]!; bl 0x393b4; mov x19, x0; ldr x30, [sp], #0x10; b 0x39510`) ở cả `0x37408` và `0x37444`. Đoạn gán X19, còn văn bản `complete` trước đây đọc X19 sau lời gọi như thể vẫn là giá trị của hàm.
+- **Đo (10.9 và 10.10 cùng nhau):** `10,224 -> 10,008` hàm `partial`; 321 hàm cải thiện, 105 hàm đổi chiều: 104 vì lý do mới ở trên (văn bản `complete` của chúng sai như ví dụ), 1 vì `block continuation is unresolved` (`libAGFX` `0x528dc`, vá ở 10.11).
+- **Test:** `tests/aarch64_outlined.rs` (đoạn có khung tới một lần, hai lần, đoạn gọi rồi nhảy tiếp, đoạn đọc ô stack của hàm gọi, đoạn có lời gọi không trả về) và các test trong `src/decompile/outlined_tests.rs`.
+
+### 10.11. SP qua phép hợp sau vòng lặp (`src/decompile/structure_tail.rs`)
+- `libAGFX` `0x528dc` tới một đoạn có khung từ trong vòng lặp. Đọc tại chỗ, push và pop của đoạn đứng trong thân vòng; SP sau vòng là phi của giá trị lúc vào và giá trị sau một vòng (lại là giá trị lúc vào). `entry_offset` không đi qua phi, nên `br x16` cuối hàm không còn được nhận là tail call (`block continuation is unresolved`). Văn bản `complete` trước 10.9 ở đây cũng sai: nó in `x25` thay cho kết quả của đoạn.
+- **Vá:** `joined_entry_offset` lan truyền lạc quan độ lệch của SP so với lúc vào qua phi và qua `Add`/`Sub` với hằng (⊥ / `At(k)` / ⊤, tối đa 256 giá trị). SP là "như lúc vào" khi mọi đường vào mỗi phép hợp mang đúng giá trị lúc vào; đó là nghiệm lớn nhất của các phương trình SSA, nên đúng với mọi lần chạy. Chỉ dùng dưới tầng use-types, nơi đoạn được đọc tại chỗ; các tầng khác giữ `entry_offset`.
+- **Test:** `an_aarch64_jump_after_a_loop_that_pushes_and_pops_is_a_tail_call_under_use_types` (push/pop trong vòng: tail call; lệch 16 byte mỗi vòng hoặc SP nạp từ bộ nhớ: vẫn `__jump_indirect`).
+
+### 10.6. Vì sao 560 hàm chuyển từ `complete` sang `partial`
+Cả 560 hàm đều gọi một đoạn outlined. Bản 0.2.1 đọc đoạn đó như hàm của quy ước, và văn bản `complete` của chúng **sai hoặc thiếu mà không báo**. Ví dụ `libtt_c2pa_sdk` `0x1b63d4`, gọi đoạn `ldr x8, [x1]; mov x19, x0; ret`:
+
+```c
+// 0.2.1, complete: ghi qua x19 "của hàm gọi", trong khi đoạn outlined vừa gán x19 = x0
+*(uint64_t*)x19 = v3;
+// 0.2.2, partial: đúng với mã máy
+*x0 = v1;
+```
+
+(Chỉ trích hai dòng: thư viện là đầu vào độc quyền, và tài liệu không chép listing từ năm dòng trở lên của đầu vào như vậy; xem `benchmarks/results/RIGHTS-AUDIT.md`.) Bản 0.2.1 còn đọc X8 sau lời gọi như một kết quả (`__result_x8()`), trong khi chính đoạn outlined đã nạp X8 từ `[x1]`.
+
+Văn bản mới `partial` vì hàm hóa ra không trả về số nguyên, nên V0 mà `sub_fb8ac` để lại có thể là kết quả dấu phẩy động được chuyển tiếp — câu hỏi mà văn bản cũ không đặt ra vì nó tin vào một `return v1` không có thật. Tương tự, `libAGFX` `0x347bc` (`partial` ở cả hai bản, vì lý do khác) trước in `sub_76b28(v28, v29)` và lặng lẽ bỏ năm đối số; nay in lời gọi thật `AmazingEngine::g_aeLogT(…)` với bảy đối số, một trong số đó chưa tính được.
+
+Lý do `partial` của 560 hàm này ở bản 0.2.2 (so với 0.2.1, sau cả 10.1–10.11):
+
+| Lý do | Số hàm |
+| --- | ---: |
+| `floating-point return value is not rendered` | 156 |
+| thứ tự tham số nguyên / dấu phẩy động | 104 |
+| `floating-point call argument is not rendered` | 93 |
+| `call of an outlined routine is not read in place` | 87 |
+| `N unknown values are read` | 74 |
+| từ hai lý do trở lên | 46 |
+
+Ba nhóm đầu thuộc đúng các nhóm A1/A2 ở mục 5 và thứ tự tham số: các lệnh trên thanh ghi V trước đây nằm khuất trong "lời gọi", nay lộ ra và gặp giới hạn hiển thị dấu phẩy động sẵn có. Nhóm thứ tư là lời gọi còn lại ở 10.10. Trong 93 hàm có `N unknown values are read` (riêng hoặc cùng lý do khác):
+- 56 hàm đọc X10 sau một lời gọi thật. Ví dụ `libtt_c2pa_sdk` `0x10a0bc`: trên nhánh `x8 == 0x800000000000000f`, `x21 == 0`, đoạn `0x2970c0` (`…; stp x8, x10, [x19, #0x10]`) ghi X10 vào kết quả, mà không lệnh nào đặt X10 sau lời gọi `0x2971cc` → `0x24f610`. Mã máy thật sự ghi một giá trị mà quy ước để không xác định; bản 0.2.1 giấu cả phép đọc lẫn phép ghi đó trong "lời gọi" tới đoạn.
+- 19 hàm đọc V8–V13 sau một lời gọi, trong khi AAPCS64 chỉ giữ 64 bit thấp của V8–V15. Ví dụ `libanimax` `0x45298` ghép 64 bit vào phần còn lại của V8 (`__insert64_into128_at0(unknown_v8_91a90, …)`) rồi chỉ dùng nửa thấp (10.7).
+- 18 hàm đọc X4–X8 hoặc V0–V7 mà một lời gọi trước đó để không xác định.
+
+### 10.7. Việc còn lại trên bộ CupCut sau Batch 27
+Lý do của 9,998 hàm `partial` còn lại (một hàm có thể mang nhiều lý do; 2,227 hàm mang từ hai lý do trở lên):
+
+| Lý do | Số hàm có lý do này | Số hàm chỉ vì lý do này |
+| --- | ---: | ---: |
+| `block continuation is unresolved` | 2,910 | 2,163 |
+| `floating-point return value is not rendered` | 2,828 | 2,224 |
+| `floating-point call argument is not rendered` | 2,294 | 1,265 |
+| `N unknown values are read` | 2,153 | 930 |
+| thứ tự tham số nguyên / dấu phẩy động | 1,741 | 932 |
+| `source IR coverage is partial` | 322 | 5 |
+| `instruction is not modeled; its results are unknown` | 311 | 0 |
+| `indirect jump may continue outside its inferred destinations` | 188 | 139 |
+| `call of an outlined routine is not read in place` | 163 | 112 |
+| `an edge leaves the recovered blocks` | 3 | 0 |
+| `instruction writes the same state twice` | 1 | 1 |
+
+- **Helper prologue/epilogue dùng chung làm SP lệch (có từ trước Batch 27, chưa vá; ưu tiên cao vì văn bản `complete` sai):** hàm gọi `mov x1, x30; bl H; mov x30, x1`, với `H` = `stp x28, x27, [sp, #-0x60]!; stp x26, x25, [sp, #0x10]; …; stp x20, x19, [sp, #0x40]; ret`, rồi kết thúc bằng `b H'` tới `ldp x20, x19, [sp, #0x40]; …; ldp x28, x27, [sp], #0x60; ret` (hoặc `mov x4, x30; bl H''; mov x30, x4; br x3`). Lời gọi `H` được đọc theo AAPCS64, tức là giữ nguyên SP, nên mọi ô stack sau nó lệch 0x60 so với thật: `libAGFX` `0x528dc` in `*(uint64_t*)(sp + 0x58) = x30` cho lệnh `stp x29, x30, [sp, #0x50]`, trong khi ô thật là `sp - 8`. Văn bản vẫn `complete` vì AAPCS64 là giả định được ghi ở dòng `// assumes:`, nhưng chính mã của `H` cho thấy giả định đó sai. Trên 155 thư viện có 336 vị trí gọi 24 helper như vậy, trong 335 hàm của 12 thư viện (271 hàm `complete`; đếm theo mẫu byte `mov xN, x30; bl H; mov x30, xN` với `H` bắt đầu bằng `stp …, [sp, #-imm]!`, nên các dạng khác chưa được tính). Hướng vá: cho đoạn lá ghi SP được đọc tại chỗ (vẫn chính xác như 10.2, vì SP không chạm tới X30 hay đích của `ret`), và đọc `b H'` tới một đoạn lá như phần kết của chính hàm.
+- **Đoạn có lời gọi mà hàm tới hai lần trở lên:** vẫn là lời gọi (10.10); 112 hàm `partial` chỉ vì vậy. Muốn đọc tại chỗ, pipeline phải gọi tên một lời gọi bằng địa chỉ cùng lần đọc, không chỉ địa chỉ: `xmm_results::Sites`, `call_at`, phần gỡ vấn đề dấu phẩy động, dữ liệu `float_sites`.
+- **Đoạn lá không có bằng chứng phía callee:** ví dụ `mov x1, sp; add x2, sp, #0x10; str x8, [sp]; strb wzr, [sp, #0x10]; b …` (`libtt_c2pa_sdk` `0x29eeb0`). Bằng chứng có ở phía hàm gọi: sau `bl`, hàm gọi đọc một thanh ghi mà quy ước để không xác định. Cần quy tắc ghi nhận theo vị trí gọi.
+- **Phần không dùng của V8–V15 sau lời gọi:** AAPCS64 chỉ giữ 64 bit thấp, nên `mov v8.d[0], x…` sau một lời gọi tạo giá trị có nửa cao `unknown` dù hàm chỉ dùng nửa thấp (10.6). Cần phân tích bit được dùng (demanded bits) trước khi đếm giá trị `unknown`.
+- **Hiển thị dấu phẩy động (A1, A2) và thứ tự tham số (B1):** vẫn là ba trong năm lý do lớn nhất, nay thêm các hàm ở 10.6.
+- **`block continuation is unresolved`:** tập trung ở `libtt_c2pa_sdk` (566 hàm có lý do này; các nguyên nhân ở 9.5), `libmetasec_ov` (325) và `libkrypton` (189). Ở `libmetasec_ov`, 522 trong 526 vị trí là `br` tới địa chỉ tính từ link của một lời gọi vào giữa chính hàm: `bl $+0xc; add x1, x0, #0x34; br x1`, với callee `sub sp, sp, #0x10; stp x29, x30, [sp]; ldr x0, [sp, #0x8]; ldp x29, x30, [sp]; add sp, sp, #0x10; ret` trả về đúng link của nó trong X0 (mã bị làm rối). Đọc callee đó tại chỗ như ở 10.2 sẽ cho X0 là hằng `A+4` và `br` thành cú nhảy trực tiếp; điều kiện hiện tại (không nhắc tới X30, không ghi SP) loại nó, nên cần mở rộng cho cặp lưu và khôi phục X30 cân bằng mà giữa đó chỉ đọc ô đã lưu.
+- **`std::terminate` link tĩnh không tên**, và **cú nhảy trực tiếp thứ hai tới hàm khác** trong `calls::prepare` (chỉ cú đầu được nhận là tail call khi SP thành biến muộn): chưa vá.

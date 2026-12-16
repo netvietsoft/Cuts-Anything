@@ -1859,12 +1859,15 @@ impl Image {
 
     /// GOT slots of an ELF64 image whose dynamic relocation binds a symbol
     /// with a well-known noreturn name. Reads are bounded: at most 65,536
-    /// relocations, one symbol row and at most 64 name bytes for each.
+    /// relocations, one symbol row and at most 128 name bytes for each. The
+    /// longest such names are mangled members of the C++ library, 66 bytes
+    /// with their terminator for
+    /// `std::__ndk1::__basic_string_common<true>::__throw_length_error() const`.
     fn elf_noreturn_slots(&self) -> Result<BTreeMap<u64, String>> {
         const RELA_BYTES: u64 = 24;
         const SYMBOL_BYTES: u64 = 24;
         const MAX_RELOCATIONS: u64 = 65_536;
-        const MAX_NAME_BYTES: u64 = 64;
+        const MAX_NAME_BYTES: u64 = 128;
         let mut slots = BTreeMap::new();
         if !self.elf_metadata.little_endian_elf64 {
             for bound in self.elf32_relocated_slots(MAX_RELOCATIONS, MAX_NAME_BYTES, true)? {

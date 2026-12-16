@@ -17,6 +17,8 @@
 //! observed as at a return to the caller. A jump into the function's own
 //! blocks, or one with inferred destinations, is left as it is.
 
+use std::collections::HashMap;
+
 use crate::ir::{BinaryOp, CallConvention};
 use crate::ssa::Variable;
 
@@ -133,6 +135,111 @@ fn entry_offset(function: &Function, id: ValueId, sp: VarId, depth: u32) -> Opti
         ),
         _ => None,
     }
+}
+
+/// Values of the stack pointer [`joined_entry_offset`] follows.
+const MAX_JOINED_VALUES: usize = 256;
+
+/// The value as the entry value of `sp` plus a constant offset, through
+/// additions and subtractions of constants and through joins: a phi has the
+/// offset every input of it that runs has. The offsets are found as
+/// constant propagation finds constants over a loop: an input that only
+/// comes back around a loop has no offset of its own until the way into the
+/// loop gives one, and a join whose inputs then disagree has none. (A
+/// value with no offset at the end is computed from no entry value at all,
+/// and never runs.) A routine read in place of a call (`outlined`) pushes
+/// and pops within one turn of a loop, which makes the stack pointer at the
+/// loop's head a join.
+fn joined_entry_offset(function: &Function, id: ValueId, sp: VarId) -> Option<i128> {
+    // The values the offset is computed from, `id` first.
+    let mut values: Vec<ValueId> = Vec::new();
+    let mut position: HashMap<ValueId, usize> = HashMap::new();
+    // The value an addition or subtraction of a constant starts from, the
+    // constant, and whether it is subtracted.
+    let base = |op: &Op| match op {
+        Op::Bin(BinaryOp::Add, a, b) => match constant(function, *b, 0) {
+            Some(amount) => Some((*a, amount, false)),
+            None => constant(function, *a, 0).map(|amount| (*b, amount, false)),
+        },
+        Op::Bin(BinaryOp::Subtract, a, b) => {
+            constant(function, *b, 0).map(|amount| (*a, amount, true))
+        }
+        _ => None,
+    };
+    let mut work = vec![id];
+    while let Some(value) = work.pop() {
+        if position.contains_key(&value) {
+            continue;
+        }
+        if values.len() >= MAX_JOINED_VALUES {
+            return None;
+        }
+        position.insert(value, values.len());
+        values.push(value);
+        let op = &function.values.get(value as usize)?.op;
+        if let Op::Phi { inputs, .. } = op {
+            work.extend(inputs.iter().map(|&(_, input)| input));
+        } else if let Some((from, _, _)) = base(op) {
+            work.push(from);
+        }
+    }
+    // By value: not known yet (`None`), its offset (`Some(Some(_))`), or
+    // none (`Some(None)`). Each changes at most twice, so the passes end.
+    let mut state: Vec<Option<Option<i128>>> = vec![None; values.len()];
+    let signed = |constant: u128| constant as u64 as i64 as i128;
+    loop {
+        let mut changed = false;
+        for index in 0..values.len() {
+            let of = |input: ValueId| position.get(&input).map_or(Some(None), |&at| state[at]);
+            let value = &function.values[values[index] as usize];
+            let next = if value.bits != 64 {
+                Some(None)
+            } else {
+                match &value.op {
+                    Op::LiveIn(var) if *var == sp => Some(Some(0)),
+                    Op::Phi { inputs, .. } => {
+                        let mut joined = None;
+                        for &(_, input) in inputs.iter() {
+                            match (of(input), joined) {
+                                (None, _) => {}
+                                (Some(None), _) => {
+                                    joined = Some(None);
+                                    break;
+                                }
+                                (Some(Some(offset)), None) => joined = Some(Some(offset)),
+                                (Some(Some(offset)), Some(Some(known))) if offset == known => {}
+                                (Some(Some(_)), Some(_)) => {
+                                    joined = Some(None);
+                                    break;
+                                }
+                            }
+                        }
+                        joined
+                    }
+                    op => match base(op) {
+                        Some((from, amount, subtract)) => of(from).map(|offset| {
+                            offset.map(|offset| {
+                                if subtract {
+                                    offset - signed(amount)
+                                } else {
+                                    offset + signed(amount)
+                                }
+                            })
+                        }),
+                        None => Some(None),
+                    },
+                }
+            };
+            if next != state[index] {
+                state[index] = next;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    state[0].flatten()
 }
 
 /// Whether the computation of a value scales a variable index, as the
@@ -512,11 +619,29 @@ pub fn indirect_tail_calls(
         };
         // The frame is the caller's again.
         if let Some(sp) = sp {
-            let Some(&(_, stack)) = values.iter().find(|(loc, _)| loc.var() == sp) else {
-                continue;
-            };
-            if entry_offset(function, stack, sp, 0) != Some(0) {
-                continue;
+            match values.iter().find(|(loc, _)| loc.var() == sp) {
+                Some(&(_, stack)) => {
+                    // The use-types layer reads routines in place, whose
+                    // push and pop may stand in a loop.
+                    let offset = if resolvers {
+                        joined_entry_offset(function, stack, sp)
+                    } else {
+                        entry_offset(function, stack, sp, 0)
+                    };
+                    if offset != Some(0) {
+                        continue;
+                    }
+                }
+                // The jump does not observe the stack pointer although it
+                // observes every register the function was built with, and
+                // nothing on a path to it leaves a register unknown: the
+                // stack pointer became a variable after the function was
+                // built (`calls::prepare` gives a direct tail jump the entry
+                // value of an input register no instruction names). No
+                // instruction names it, so it is as it was (the use-types
+                // layer).
+                None if resolvers && !super::calls::unnamed_may_change(function, index) => {}
+                None => continue,
             }
         }
         if !link_is_the_callers(function, &values, convention) {

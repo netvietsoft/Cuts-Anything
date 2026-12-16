@@ -2939,6 +2939,43 @@ pub(super) fn effect_access_vars(
         })
 }
 
+/// The variables an `Effect::Write` reads and writes, with its value read by
+/// this builder's own rules (`value_reads`). They read what the rules
+/// behind [`effect_access_vars`] refuse: a `Value::Aarch64Intrinsic`, which
+/// IR schema 47 brought and the legacy SSA never reads. The destination
+/// follows `ssa::simple_effect_variables`: a write of part of a register
+/// reads the register, and a store reads and writes memory.
+pub(super) fn write_access_vars(effect: &Effect) -> Option<(BTreeSet<Variable>, Vec<Variable>)> {
+    let Effect::Write {
+        destination,
+        value,
+        zero_extend_upper,
+    } = effect
+    else {
+        return None;
+    };
+    let mut reads = BTreeSet::new();
+    value_reads([value], &mut reads).ok()?;
+    let written = match destination {
+        Location::Register { slice } => {
+            let root_bits = slice.root_bits();
+            let whole = slice.low_bit == 0
+                && (slice.bits == root_bits || (*zero_extend_upper && slice.bits < root_bits));
+            let root = register(&slice.root);
+            if !whole {
+                reads.insert(root.clone());
+            }
+            root
+        }
+        Location::Memory { address, .. } => {
+            address_reads(address, &mut reads);
+            reads.insert(Variable::Memory);
+            Variable::Memory
+        }
+    };
+    Some((reads, vec![written]))
+}
+
 fn effect_access(effect: &Effect) -> Result<(BTreeSet<Variable>, Vec<Variable>), Stop> {
     effect_access_with(effect, false)
 }

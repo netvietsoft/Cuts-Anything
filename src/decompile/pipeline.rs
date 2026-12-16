@@ -91,6 +91,11 @@ pub struct GraphSideInfo {
     /// belongs to, by jump address (see `analysis::fragment_exits`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fragment_exits: Vec<u64>,
+    /// The outlined routines the graph records whose own code writes memory
+    /// or a register the convention preserves: a call of one that is not
+    /// read in place does not show that write (`outlined::unseen_writers`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outlined_writers: Vec<u64>,
     /// Where the function needs a floating-point value its text would not
     /// show (semantic row 74). Derived from the IR by `xmm_results::sites`
     /// for the build at hand, and not stored.
@@ -108,7 +113,7 @@ pub struct GraphSideInfo {
 /// is a tail call, or an unrecovered continuation where the decompiler
 /// cannot show it as one. Each is reported, or assumed and counted, where
 /// it occurs, so none of them makes the whole function partial.
-const ACCOUNTED_GRAPH_WARNINGS: [&str; 11] = [
+const ACCOUNTED_GRAPH_WARNINGS: [&str; 12] = [
     "unresolved indirect call at ",
     "unresolved indirect branch at ",
     "interrupt or exception at ",
@@ -120,6 +125,7 @@ const ACCOUNTED_GRAPH_WARNINGS: [&str; 11] = [
     crate::callee_effects::CALLEE_WRITES_WARNING_PREFIX,
     crate::callee_effects::CALLEE_OVERWRITES_PRESERVED_WARNING_PREFIX,
     crate::x86_32_abi::CALLEE_STACK_WARNING_PREFIX,
+    super::outlined::OUTLINED_CALLEE_WARNING_PREFIX,
     // Evidence about the function's language handler, not a gap.
     crate::analysis::HANDLER_PROVENANCE_PREFIX,
 ];
@@ -213,6 +219,7 @@ impl GraphSideInfo {
                     )
                 })
                 .collect(),
+            outlined_writers: Vec::new(),
             float_sites: Default::default(),
         }
     }
@@ -224,6 +231,11 @@ impl GraphSideInfo {
     ) -> Option<Self> {
         (!profile.is_legacy()).then(|| {
             let mut side = Self::from_graph(graph);
+            if profile.has_use_types() {
+                // The layer that reads outlined routines in place
+                // (`lift_for_profile`) reports the calls it leaves.
+                side.outlined_writers = super::outlined::unseen_writers(graph, profile.ir_schema);
+            }
             if profile::has_darwin_stack_check(profile.id) {
                 side.darwin_stack_checks =
                     super::darwin_stack_check::verified_calls(graph, callees);
@@ -527,6 +539,17 @@ impl Output {
     }
 }
 
+/// The IR of `graph` at the profile's schema. Under the use-types layer the
+/// calls of an AArch64 function to the outlined routines its graph records
+/// are replaced by the instructions they run (`outlined::inline`).
+fn lift_for_profile(graph: &FunctionGraph, profile: &SemanticProfile) -> FunctionIr {
+    let mut ir = lift_function_for_schema(graph, profile.ir_schema);
+    if profile.has_use_types() {
+        super::outlined::inline(graph, &mut ir);
+    }
+    ir
+}
+
 /// Run the pipeline the profile selects. The graph is only read while
 /// lifting.
 pub fn run(graph: &FunctionGraph, context: &Context) -> Output {
@@ -543,7 +566,7 @@ pub fn run_with(graph: &FunctionGraph, context: &Context, callees: &dyn CalleeSo
             Some(thunks) => thunks,
             None => callees,
         };
-        let ir = lift_function_for_schema(graph, profile.ir_schema);
+        let ir = lift_for_profile(graph, profile);
         let side = GraphSideInfo::for_semantics(graph, profile, callees);
         let expected =
             profile::has_go_recovery_profile(profile.id) && profile::graph_has_go_recovery(graph);
@@ -588,7 +611,7 @@ pub fn run_owned_with(
             Some(thunks) => thunks,
             None => callees,
         };
-        let ir = lift_function_for_schema(&graph, profile.ir_schema);
+        let ir = lift_for_profile(&graph, profile);
         let side = GraphSideInfo::for_semantics(&graph, profile, callees);
         let expected =
             profile::has_go_recovery_profile(profile.id) && profile::graph_has_go_recovery(&graph);
@@ -705,7 +728,7 @@ fn with_exception_continuations(
                 continue;
             }
         };
-        let ir = lift_function_for_schema(&graph, profile.ir_schema);
+        let ir = lift_for_profile(&graph, profile);
         let side = GraphSideInfo::for_semantics(&graph, profile, callees);
         drop(graph);
         let routine = run_lifted(ir, side, profile, callees);
@@ -1466,6 +1489,13 @@ pub(crate) fn native(
             // function partial, with the instruction that left it.
             if float_convention.is_some() {
                 super::xmm_results::report_from(&float_hidden, &mut function);
+            }
+            // A call left to an outlined routine that writes what a call
+            // does not show makes the function partial, with the call.
+            if let Some(side) = side.as_ref()
+                && !side.outlined_writers.is_empty()
+            {
+                super::outlined::report_kept(&ir, &side.outlined_writers, &mut function);
             }
             if profile.has_use_types()
                 && float_convention == Some(super::xmm_results::FloatConvention::Aapcs64)

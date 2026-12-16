@@ -23,15 +23,22 @@ const MAX_INSTRUCTIONS_PER_BLOCK: usize = 256;
 const HARD_MAX_INSTRUCTIONS: usize = 250_000;
 const HARD_MAX_BLOCKS: usize = 20_000;
 const MAX_WARNINGS: usize = 128;
+/// Warnings of [`MAX_WARNINGS`] that the records of outlined callees
+/// (`decompile::outlined`) leave to everything recorded after them.
+const OUTLINED_WARNING_RESERVE: usize = 32;
 /// Prefix of the warning that records why a call has no fallthrough edge.
 pub const NORETURN_WARNING_PREFIX: &str = "noreturn: ";
 /// Prefix of the warning that records why a direct jump's target is not
 /// traversed: it is the start of another function.
 pub const TAIL_JUMP_WARNING_PREFIX: &str = "tail jump: ";
-/// Bounds of the traversal that looks for a return path in a callee.
+/// Bounds of the traversal that looks for a return path in a callee. The
+/// routine every Rust panic ends in, `std::panicking::rust_panic_with_hook`,
+/// is 398 instructions in 87 blocks in a stripped AArch64 library: half
+/// these bounds stopped inside it, and no caller of a panic helper that
+/// reaches it was shown to stop there.
 const NORETURN_PROOF_LIMITS: Limits = Limits {
-    max_instructions: 256,
-    max_blocks: 64,
+    max_instructions: 512,
+    max_blocks: 128,
 };
 /// Callees examined below the analyzed function for a return path. A Rust
 /// panic passes through a chain of standard-library functions
@@ -159,6 +166,8 @@ pub(crate) fn is_noreturn_name(name: &str, defined: bool) -> bool {
         "_Unwind_Resume",
         "_ZSt9terminatev",
         "_ZSt10unexpectedv",
+        // std::rethrow_exception(std::exception_ptr), `[[noreturn]]`
+        "_ZSt17rethrow_exceptionSt13exception_ptr",
         "?terminate@@YAXXZ",
         "terminate",
         "__std_terminate",
@@ -169,6 +178,16 @@ pub(crate) fn is_noreturn_name(name: &str, defined: bool) -> bool {
         "objc_exception_throw",
         "objc_exception_rethrow",
         "objc_terminate",
+        // CPython (declared `_Py_NO_RETURN` in `pyerrors.h`,
+        // `pylifecycle.h`, `cpython/object.h` and
+        // `internal/pycore_pystate.h`)
+        "Py_FatalError",
+        "_Py_FatalErrorFunc",
+        "_Py_FatalErrorFormat",
+        "_Py_FatalError_TstateNULL",
+        "_PyObject_AssertFailed",
+        "Py_Exit",
+        "Py_ExitStatusException",
         // Windows
         "ExitProcess",
         "ExitThread",
@@ -203,8 +222,10 @@ pub(crate) fn is_noreturn_name(name: &str, defined: bool) -> bool {
     ];
     EXACT.contains(&name)
         // libstdc++ and libc++ throw / abort helpers, such as std::__throw_bad_alloc()
-        // and std::__ndk1::__libcpp_verbose_abort(...).
-        || ((name.starts_with("_ZSt") || name.starts_with("_ZNSt"))
+        // and std::__ndk1::__libcpp_verbose_abort(...), and the const
+        // members libc++ declares `_LIBCPP_NORETURN`, such as
+        // std::__ndk1::__vector_base_common<true>::__throw_length_error() const.
+        || ((name.starts_with("_ZSt") || name.starts_with("_ZNSt") || name.starts_with("_ZNKSt"))
             && (name.contains("__throw_") || name.contains("22__libcpp_verbose_abort")))
         // core::panicking::* and std::process::{abort, exit}, legacy and v0
         // mangling. `<core::panicking::AssertKind as Debug>::fmt` returns.
@@ -2007,6 +2028,9 @@ fn analyze_function_as(
         AnalysisProfile::Current | AnalysisProfile::PreMachoTypedLsda
     );
     let recover_typed_lsda = matches!(profile, AnalysisProfile::Current);
+    // The outlined routines among an AArch64 function's direct callees are
+    // recorded with their code (`decompile::outlined`).
+    let outlined_callees = matches!(profile, AnalysisProfile::Current);
     let profile = if matches!(
         profile,
         AnalysisProfile::PreGoPanicRecovery | AnalysisProfile::PreMachoTypedLsda
@@ -2282,8 +2306,32 @@ fn analyze_function_as(
     if function_bounds && let Some(go) = go {
         annotate_go_abi(&mut graph, go, isa);
     }
+    // The routines an ELF image's AArch64 compiler outlined, among this
+    // function's callees. The evidence that tells one from a function is
+    // the ELF convention's: a Mach-O image may hold Swift code, whose
+    // convention passes values in registers this one preserves.
+    let outlined = if function_bounds
+        && outlined_callees
+        && isa == InstructionSet::Aarch64
+        && graph.format == "elf"
+    {
+        crate::decompile::outlined::survey(image, &graph, &|target| {
+            noreturn_target(image, target, isa, MAX_NORETURN_DEPTH).is_some()
+        })
+    } else {
+        Default::default()
+    };
     if function_bounds {
-        annotate_callee_preserves(image, &mut graph, isa, record_preserved_writes);
+        annotate_callee_preserves(image, &mut graph, isa, record_preserved_writes, &outlined);
+    }
+    // Evidence that finds no room is left out, and the calls it describes
+    // stay calls: it must not push out the warnings that say why a graph is
+    // partial, or those the passes below add.
+    for warning in outlined.warnings() {
+        if graph.warnings.len() + OUTLINED_WARNING_RESERVE >= MAX_WARNINGS {
+            break;
+        }
+        graph.warnings.push(warning);
     }
     if matches!(
         analysis_profile,
@@ -2396,11 +2444,17 @@ fn append_go_panic_recovery(image: &Image, graph: &mut FunctionGraph, index: &Go
 /// each direct callee hands back unchanged (see [`crate::callee_effects`]),
 /// for the registers this function's own instructions name. The summary is
 /// one warning; it marks nothing partial.
+///
+/// `outlined` are the outlined routines among the callees: where their
+/// instructions are read in place of the calls, the function names the
+/// registers those instructions name and calls the functions the routines
+/// go on in, so both count here.
 fn annotate_callee_preserves(
     image: &Image,
     graph: &mut FunctionGraph,
     isa: InstructionSet,
     record_preserved_writes: bool,
+    outlined: &crate::decompile::outlined::Survey,
 ) {
     if !matches!(isa, InstructionSet::X86 | InstructionSet::Aarch64) {
         return;
@@ -2426,6 +2480,13 @@ fn annotate_callee_preserves(
     if targets.is_empty() {
         return;
     }
+    targets.extend(
+        outlined
+            .continuations
+            .iter()
+            .copied()
+            .filter(|target| image.is_executable_address(*target)),
+    );
 
     // Only registers named by the caller can be read after a call. Flags
     // are implicit; they count even when no instruction spells their names.
@@ -2441,7 +2502,7 @@ fn annotate_callee_preserves(
         "aarch64" => (
             words()
                 .filter_map(aarch64_callee_register)
-                .fold(0_u32, |named, register| named | (1 << register)),
+                .fold(outlined.named, |named, register| named | (1 << register)),
             BTreeSet::new(),
         ),
         "x86_64" => {
@@ -3729,7 +3790,13 @@ fn noreturn_target(
         return None;
     }
     proves_no_return(image, target, isa, depth - 1).map(|proof| {
-        let reason = if !proof.call_free && proof.grounded {
+        let reason = if proof.exception_return {
+            format!(
+                "none of the {} instructions reachable from it returns to its caller's frame: \
+                 each return first adds a register it loads to the stack pointer",
+                proof.instructions
+            )
+        } else if !proof.call_free && proof.grounded {
             format!(
                 "every path of the {} instructions reachable from it ends in a call that does not return",
                 proof.instructions
@@ -3775,6 +3842,15 @@ pub(crate) struct NoReturnProof {
     /// function that itself never returns (GNU `xalloc_die`: `error`,
     /// then `abort`).
     pub grounded: bool,
+    /// A path of the traversed code ends in a return that leaves through
+    /// an exception-return epilogue ([`aarch64_exception_return`]): the
+    /// routine resumes somewhere it computes, in a frame it computes, as
+    /// the unwinder's `_Unwind_Resume` does when it is linked into the
+    /// image without a name. Where that is, the code does not say, so the
+    /// proof never stands alone: like one that only found no return path,
+    /// it removes a fallthrough only where the call site shows that
+    /// nothing was meant to run after the call.
+    pub exception_return: bool,
 }
 
 impl NoReturnProof {
@@ -4000,7 +4076,10 @@ fn stub_slot(image: &Image, target: u64, isa: InstructionSet) -> Option<u64> {
 
 /// Traverse the function at `target` within small bounds and report its
 /// instruction count when nothing reachable from it returns: every path ends
-/// in a call that does not return or in an instruction that always faults.
+/// in a call that does not return, in a jump into the import stub of a
+/// function that does not return, in an instruction that always faults, or
+/// (AArch64) in a return through an exception-return epilogue, which the
+/// proof then says and which keeps it from standing alone.
 /// `depth` is how many calls below `target` may be examined in turn. The
 /// answer depends only on the image, `target` and `depth`, and is remembered
 /// under all three: a traversal that could look less deep must not answer
@@ -4052,61 +4131,85 @@ fn proves_no_return(
         if !noreturn.is_empty() {
             graph = analyze(&noreturn).ok()?;
         }
+        // Blocks that are the import stub of a function that does not
+        // return. A direct jump into one ends its path as a call of that
+        // function would: `MOV w0, #1; B exit@plt`, as the machine outliner
+        // leaves it.
+        let stub_tails: BTreeMap<u64, StubTail> = graph
+            .blocks
+            .iter()
+            .filter_map(|block| noreturn_stub_tail(image, block, isa))
+            .collect();
         let explained = graph.warnings.iter().all(|warning| {
             warning.starts_with(NORETURN_WARNING_PREFIX)
                 || warning.starts_with("unresolved indirect call at")
                 || warning.starts_with("interrupt or exception at")
+                || stub_tails.values().any(|tail| {
+                    *warning == format!("unresolved indirect branch at 0x{:x}", tail.jump)
+                })
         });
+        let mut exception_return = false;
         let closed = graph.blocks.iter().all(|block| {
             block.successors.iter().all(|successor| {
                 graph
                     .blocks
                     .binary_search_by_key(successor, |block| block.start)
                     .is_ok()
-            }) && block.instructions.iter().all(|record| {
-                match record.flow.as_str() {
-                    "next" | "call" | "indirect_call" | "conditional_branch" | "branch" => true,
-                    // UD2 and INT 29h (__fastfail) on x86; UDF and BRK #1 on
-                    // AArch64. A breakpoint can be continued and proves nothing.
-                    "trap" => match isa {
-                        InstructionSet::X86 | InstructionSet::X86_32 => {
-                            matches!(record.bytes.as_str(), "0f0b" | "cd29")
+            }) && (stub_tails.contains_key(&block.start)
+                || block.instructions.iter().all(|record| {
+                    match record.flow.as_str() {
+                        "next" | "call" | "indirect_call" | "conditional_branch" | "branch" => true,
+                        // A return through an exception-return epilogue does
+                        // not go back to the caller's frame.
+                        "return"
+                            if isa == InstructionSet::Aarch64
+                                && aarch64_exception_return(block) =>
+                        {
+                            exception_return = true;
+                            true
                         }
-                        InstructionSet::Aarch64 => {
-                            record.bytes == "200020d4" || record.bytes.ends_with("0000")
-                        }
-                        // A MIPS `break` can be continued by its handler.
-                        InstructionSet::Arm32(_)
-                        | InstructionSet::MipsI
-                        | InstructionSet::R5900
-                        | InstructionSet::Cell(_)
-                        | InstructionSet::Sparc(_) => false,
-                        // `break` stops the core only under a debugger.
-                        InstructionSet::Avr => false,
-                        // `ill` and `ill.n` (illegal by definition).
-                        InstructionSet::Xtensa => {
-                            matches!(record.bytes.as_str(), "000000" | "6df0")
-                        }
-                        InstructionSet::Mips(_) => false,
-                        // UNIMP (C.UNIMP, or CSRRW zero, cycle, zero) is
-                        // illegal by definition; EBREAK can be continued.
-                        InstructionSet::Riscv(_) => {
-                            matches!(record.bytes.as_str(), "0000" | "731000c0")
-                        }
-                        // `trap` (tw 31,0,0) in either byte order.
-                        InstructionSet::Power(_) => {
-                            matches!(record.bytes.as_str(), "7fe00008" | "0800e07f")
-                        }
-                    },
-                    _ => false,
-                }
-            })
+                        // UD2 and INT 29h (__fastfail) on x86; UDF and BRK #1 on
+                        // AArch64. A breakpoint can be continued and proves nothing.
+                        "trap" => match isa {
+                            InstructionSet::X86 | InstructionSet::X86_32 => {
+                                matches!(record.bytes.as_str(), "0f0b" | "cd29")
+                            }
+                            InstructionSet::Aarch64 => {
+                                record.bytes == "200020d4" || record.bytes.ends_with("0000")
+                            }
+                            // A MIPS `break` can be continued by its handler.
+                            InstructionSet::Arm32(_)
+                            | InstructionSet::MipsI
+                            | InstructionSet::R5900
+                            | InstructionSet::Cell(_)
+                            | InstructionSet::Sparc(_) => false,
+                            // `break` stops the core only under a debugger.
+                            InstructionSet::Avr => false,
+                            // `ill` and `ill.n` (illegal by definition).
+                            InstructionSet::Xtensa => {
+                                matches!(record.bytes.as_str(), "000000" | "6df0")
+                            }
+                            InstructionSet::Mips(_) => false,
+                            // UNIMP (C.UNIMP, or CSRRW zero, cycle, zero) is
+                            // illegal by definition; EBREAK can be continued.
+                            InstructionSet::Riscv(_) => {
+                                matches!(record.bytes.as_str(), "0000" | "731000c0")
+                            }
+                            // `trap` (tw 31,0,0) in either byte order.
+                            InstructionSet::Power(_) => {
+                                matches!(record.bytes.as_str(), "7fe00008" | "0800e07f")
+                            }
+                        },
+                        _ => false,
+                    }
+                }))
         });
-        let call_free = graph
-            .blocks
-            .iter()
-            .flat_map(|block| &block.instructions)
-            .all(|record| !matches!(record.flow.as_str(), "call" | "indirect_call"));
+        let call_free = !exception_return
+            && graph
+                .blocks
+                .iter()
+                .flat_map(|block| &block.instructions)
+                .all(|record| !matches!(record.flow.as_str(), "call" | "indirect_call"));
         // Grounded: every path ends in a call with evidence of its own; no
         // trap and no indirect branch is reachable. (A call on the way may
         // return or not; either way the path ends in one that does not.)
@@ -4115,14 +4218,18 @@ fn proves_no_return(
         // area): a function with a landing pad or an exception filter may
         // catch what a call on its way raises and return, and a Go function
         // that defers a recovering function returns after a panic through
-        // its own deferred return. None of that is in the graph.
+        // its own deferred return. None of that is in the graph. A jump
+        // into the import stub of a function that does not return ends a
+        // path as a call of it does, and its own jump is the stub's.
         let grounded = all_strong
-            && !noreturn.is_empty()
+            && stub_tails.values().all(|tail| tail.strong)
+            && (!noreturn.is_empty() || !stub_tails.is_empty())
             && image.go_call_index().is_none()
             && image.no_handler_covers(target)
             && graph
                 .blocks
                 .iter()
+                .filter(|block| !stub_tails.contains_key(&block.start))
                 .flat_map(|block| &block.instructions)
                 .all(|record| {
                     matches!(
@@ -4134,10 +4241,125 @@ fn proves_no_return(
             instructions: graph.instruction_count,
             call_free,
             grounded,
+            exception_return,
         })
     })();
     image.record_noreturn_proof(target, key, proof);
     proof
+}
+
+/// The jump of an import stub that a traversed block is, see
+/// [`noreturn_stub_tail`].
+struct StubTail {
+    /// Address of the stub's own indirect jump.
+    jump: u64,
+    /// The name is evidence that stands for a function that jumps to the
+    /// stub: it does not when the routine raises something a handler may
+    /// catch (see [`raises_catchable`]).
+    strong: bool,
+}
+
+/// `block`, keyed by its start, when it is the whole import stub of a
+/// function whose name says it does not return. AArch64 ELF: an optional
+/// BTI landing pad, `ADRP x16`, `LDR x17, [x16, #offset]`,
+/// `ADD x16, x16, #offset` and `BR x17`, with no successor. The first two
+/// are what [`stub_slot`] reads at the same address.
+fn noreturn_stub_tail(
+    image: &Image,
+    block: &Block,
+    isa: InstructionSet,
+) -> Option<(u64, StubTail)> {
+    if isa != InstructionSet::Aarch64 || !block.successors.is_empty() {
+        return None;
+    }
+    let (slot, name) = import_stub(image, block.start, isa)?;
+    let words = block
+        .instructions
+        .iter()
+        .map(aarch64_record_word)
+        .collect::<Option<Vec<u32>>>()?;
+    let body = match words.as_slice() {
+        [landing, rest @ ..] if landing & 0xffff_ff3f == 0xd503_241f => rest,
+        all => all,
+    };
+    let [_, _, add, jump] = body else {
+        return None;
+    };
+    if add & 0xffc0_03ff != 0x9100_0210 || *jump != 0xd61f_0220 {
+        return None;
+    }
+    let jump = block.instructions.last()?.address;
+    let strong = !raises_catchable(&noreturn_import_reason(slot, &name));
+    Some((block.start, StubTail { jump, strong }))
+}
+
+/// The instruction word of an AArch64 record.
+fn aarch64_record_word(record: &InstructionRecord) -> Option<u32> {
+    (record.size == 4 && record.bytes.len() == 8)
+        .then(|| u32::from_str_radix(&record.bytes, 16).ok())
+        .flatten()
+        .map(u32::swap_bytes)
+}
+
+/// Whether `block` ends in a return that leaves through an
+/// exception-return epilogue: before `RET` it adds a general register to
+/// the stack pointer (`ADD sp, sp, Xm`), that register is loaded from
+/// memory earlier in the block and kept until then, and after the addition
+/// only constants are added to the stack pointer.
+///
+/// A function returns to its caller with the stack pointer it was entered
+/// with (AAPCS64 §6.4.5). One that moves the stack pointer by a value it
+/// reads from memory after it has reloaded its saved registers leaves for
+/// another frame: GCC emits exactly this for `__builtin_eh_return`
+/// (`EH_RETURN_STACKADJ_RTX`, x4), which the unwinder's `_Unwind_Resume`
+/// ends in. A frame too large for an immediate is released by a register
+/// that a move sets to a constant, which is not a load and does not match;
+/// neither does a block that takes the register from a predecessor
+/// (`_Unwind_RaiseException` shares its epilogue with the path that
+/// returns an error code, the register set to zero).
+fn aarch64_exception_return(block: &Block) -> bool {
+    let Some(words) = block
+        .instructions
+        .iter()
+        .map(aarch64_record_word)
+        .collect::<Option<Vec<u32>>>()
+    else {
+        return false;
+    };
+    let Some((&0xd65f_03c0, body)) = words.split_last() else {
+        return false;
+    };
+    // ADD sp, sp, Xm (extended register, UXTX, no shift).
+    let Some(adjust) = body
+        .iter()
+        .rposition(|word| word & 0xffe0_ffff == 0x8b20_63ff)
+    else {
+        return false;
+    };
+    let register = (body[adjust] >> 16) & 31;
+    if register == 31 {
+        return false;
+    }
+    // ADD sp, sp, #imm.
+    if !body[adjust + 1..]
+        .iter()
+        .all(|word| word & 0xff80_03ff == 0x9100_03ff)
+    {
+        return false;
+    }
+    // LDR Xm, [Xn, #offset].
+    let Some(load) = body[..adjust]
+        .iter()
+        .rposition(|word| word & 0xffc0_001f == 0xf940_0000 | register)
+    else {
+        return false;
+    };
+    block.instructions[load + 1..adjust]
+        .iter()
+        .zip(&body[load + 1..adjust])
+        .all(|(record, &word)| {
+            crate::aarch64_jump_table::preserves_gpr(record, word, register as usize)
+        })
 }
 
 /// Classify the function's boundary from the image's own tables. `verified`
@@ -6507,8 +6729,27 @@ mod tests {
             "__android_log_assert",
             "_ZNSt6__ndk122__libcpp_verbose_abortEPKcz",
             "_ZNSt6__ndk120__throw_length_errorEPKc",
+            // The const members libc++ declares `_LIBCPP_NORETURN`.
+            "_ZNKSt6__ndk120__vector_base_commonILb1EE20__throw_length_errorEv",
+            "_ZNKSt6__ndk121__basic_string_commonILb1EE20__throw_out_of_rangeEv",
+            "_ZSt17rethrow_exceptionSt13exception_ptr",
+            // CPython's `_Py_NO_RETURN` functions.
+            "Py_FatalError",
+            "_Py_FatalErrorFunc",
+            "_Py_FatalError_TstateNULL",
+            "_PyObject_AssertFailed",
+            "Py_Exit",
         ] {
             assert!(is_noreturn_name(name, true), "{name}");
+        }
+        // A const member of a standard class that throws nothing, and
+        // CPython functions that return.
+        for name in [
+            "_ZNKSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE4sizeEv",
+            "Py_Finalize",
+            "PyErr_SetString",
+        ] {
+            assert!(!is_noreturn_name(name, true), "{name}");
         }
         // core::panicking::panic_fmt does not return; the Debug
         // implementation of core::panicking::AssertKind does.

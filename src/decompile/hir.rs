@@ -151,6 +151,11 @@ pub enum IssueKind {
     /// reaches a call or a jump out of the function and the pseudocode does
     /// not show it (`xmm_results`).
     FloatCallArgumentNotRendered,
+    /// The call at the address reaches an outlined routine that is not read
+    /// in place, and the routine's own code writes memory or a register the
+    /// convention preserves: the text shows the call and not that write
+    /// (`outlined`).
+    OutlinedCallKept,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

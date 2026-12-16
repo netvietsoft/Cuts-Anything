@@ -78,6 +78,7 @@ pub mod objc_messages;
 #[cfg(test)]
 mod objc_messages_tests;
 pub mod origin;
+pub(crate) mod outlined;
 pub mod pac;
 #[cfg(test)]
 mod partial_causes_tests;

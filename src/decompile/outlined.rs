@@ -1,0 +1,1116 @@
+//! Calls to code the compiler moved out of its functions (AArch64).
+//!
+//! LLVM's machine outliner finds an instruction sequence that repeats in a
+//! program, moves it into a routine of its own and puts a `bl` to that
+//! routine wherever the sequence stood. Such a routine is no function of
+//! the calling convention. It runs in its caller's frame; it reads and
+//! writes whatever registers, flags and stack slots the moved instructions
+//! did, the registers the convention preserves among them; and its caller
+//! goes on to read registers and flags that a call under the convention
+//! leaves undefined. Read as a call it leaves those reads unknown, and what
+//! it does to the caller's frame and preserved registers is not seen.
+//!
+//! A routine that is one run of instructions without a branch, a call or a
+//! trap up to its `ret`, and that neither names the link register nor
+//! writes the stack pointer, does in its caller exactly what its
+//! instructions would do standing in place of the `bl`: the `bl` leaves the
+//! address after it in X30, the instructions run, and `ret` continues at
+//! that address. Nothing is assumed, so [`inline`] replaces such a call by
+//! the write of X30 and the instructions the call runs, each lifted at its
+//! own address.
+//!
+//! The outliner also moves a sequence that ends in a call: the routine then
+//! ends in a `b` to that call's function. Its run of instructions does in
+//! the caller what it would do in place of the `bl`, as above, and the `b`
+//! enters the function with the link the `bl` wrote and the caller's stack
+//! pointer: what a `bl` to that function standing at the same address does.
+//! [`inline`] puts the routine's instructions before the call and has the
+//! call go to that function. The call is the assumption any `bl` is; what
+//! the routine does before it is no longer part of it. The function a
+//! routine goes on in may be another routine, read the same way.
+//!
+//! A moved sequence with a call in its middle needs the link register over
+//! that call, and the outliner gives the routine a frame for it: `str x30,
+//! [sp, #-0x10]!` first, the sequence with its `bl`s, `ldr x30, [sp], #0x10`
+//! last, then the `ret` or the `b`. The push and the pop do in the caller
+//! what they do in the routine, and each `bl` between them is the call it
+//! would be standing in the caller, sixteen bytes further down the stack.
+//! What is assumed is what is assumed of any function that keeps its link
+//! on the stack: that the pop finds what the push left. The instructions
+//! between them are held to it: they name the stack pointer only as the
+//! base of an operand sixteen bytes or more above it, or to take the
+//! address of such a slot (a slot of the caller's frame), and a `bl` leaves
+//! the routine for code that evidence does not say never returns. [`inline`]
+//! reads such a routine like the others, with its calls as calls; a `b` it
+//! ends in is read at its own address as the call of its function that
+//! returns to the caller.
+//!
+//! The pipeline names a call by the address of its instruction (which
+//! registers the call passes, what it hands back). A routine with a call of
+//! its own is therefore read in place only in a function that reaches it
+//! once: each of its calls then still stands once in the function. Where a
+//! function reaches the routine more often, each of its calls stays a call.
+//! (A store is named by its address only as one of a variadic function's
+//! register saves, and that analysis takes no store whose address stands
+//! twice: `xmm_results::aarch64_va_segments`.)
+//!
+//! A call that stays one shows nothing of what the routine does to its
+//! caller. Where the routine's own code, or that of a routine it calls or
+//! goes on in, writes memory or a register the convention preserves, what
+//! the text shows after the call may be what the routine overwrote: the
+//! function is partial for that call ([`unseen_writers`], [`report_kept`]).
+//!
+//! A leaf function that keeps the convention (a getter, a setter, a wrapper
+//! that sets an argument and jumps on) has the same shape, and stays a
+//! call: the call says more about the program than its body does. The
+//! analysis records a routine ([`survey`]) only when its own code shows
+//! that it is no such function, in one of three ways:
+//!
+//! - it reads, before it writes it, a general register in which the
+//!   convention passes nothing (X9 to X17, X19 to X29) or the flags: what it
+//!   reads there is its caller's own state. After a call of its own, which
+//!   leaves the others undefined, that is X19 to X29;
+//! - it writes a register the convention has it preserve (X19 to X29, V8 to
+//!   V15), and it has no frame to restore it from;
+//! - it leaves, without reading it again, a value in a register or in the
+//!   flags where the convention returns nothing (X4 to X17, V4 to V7, V16 to
+//!   V31, NZCV): a function has no use for such a value, and only a caller
+//!   that reads it there has. Before a `b` the registers that pass arguments
+//!   are a function's to set, and X16 and X17 a veneer's: there the value is
+//!   one left in X9 to X15, V16 to V31 or the flags. What the routine wrote
+//!   before a call of its own was that call's to read.
+//!
+//! The record is evidence, not a gap: it marks nothing partial. A routine
+//! that is recorded and whose instructions do not all lift exactly at the
+//! decompiling profile's schema keeps its call.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+
+use iced_x86::FlowControl;
+
+use super::hir::{Function, Issue, IssueKind, MAX_ISSUES};
+use crate::analysis::{AnalysisStatus, FunctionGraph, InstructionRecord};
+use crate::image::Image;
+use crate::ir::{
+    BinaryOp, CallConvention, ControlTarget, Effect, FunctionIr, InstructionIr, LiftStatus,
+    Location, RegisterSlice, Value,
+};
+use crate::ssa::Variable;
+
+/// Prefix of the graph warning that lists, per callee that is an outlined
+/// routine, the bytes of its instructions: those before its `ret`, or those
+/// up to and with the `b` it ends in.
+pub const OUTLINED_CALLEE_WARNING_PREFIX: &str = "outlined callee: ";
+
+/// Instructions of one routine before its `ret` or `b`. The outliner's
+/// routines are short (two instructions are the most common); the bound
+/// keeps one routine within one warning
+/// (`callee_effects::MAX_SUMMARY_WARNING_BYTES`).
+pub(crate) const MAX_BODY_INSTRUCTIONS: usize = 48;
+
+/// Distinct callees examined per function: the direct ones in address
+/// order, then the functions the recorded routines call or go on in.
+const MAX_CALLEES: usize = 256;
+
+/// Routines read one after another at one call: each goes on in the next.
+const MAX_CHAIN: usize = 8;
+
+/// `ret` through X30.
+const RET: u32 = 0xd65f_03c0;
+
+/// `str x30, [sp, #-0x10]!`: the first instruction of a routine with calls
+/// of its own.
+const PUSH_LINK: u32 = 0xf81f_0ffe;
+
+/// `ldr x30, [sp], #0x10`: the last instruction of such a routine before
+/// its `ret` or `b`.
+const POP_LINK: u32 = 0xf841_07fe;
+
+/// Bytes [`PUSH_LINK`] takes from the stack pointer.
+const FRAME_BYTES: u64 = 16;
+
+/// Whether the analysis records `word` as an instruction that continues at
+/// the next one and nowhere else: the decoder knows it, and it is no branch,
+/// call, return or trap.
+fn falls_through(word: u32) -> bool {
+    crate::aarch64::decode(&word.to_le_bytes())
+        .is_ok_and(|instruction| crate::aarch64::flow(&instruction) == Some(FlowControl::Next))
+}
+
+/// The destination of `word` at `address`, when it is `b`.
+fn jump_destination(address: u64, word: u32) -> Option<u64> {
+    if word & 0xfc00_0000 != 0x1400_0000 {
+        return None;
+    }
+    let displacement = i64::from((word << 6) as i32 >> 4);
+    Some(address.wrapping_add_signed(displacement))
+}
+
+/// The destination of `word` at `address`, when it is `bl`.
+fn call_destination(address: u64, word: u32) -> Option<u64> {
+    if word & 0xfc00_0000 != 0x9400_0000 {
+        return None;
+    }
+    let displacement = i64::from((word << 6) as i32 >> 4);
+    Some(address.wrapping_add_signed(displacement))
+}
+
+/// A record's words as the routine at `target` runs them: the instructions
+/// that run in place, and the function it goes on in when the last word is
+/// a `b`.
+fn parts(target: u64, words: &[u32]) -> Option<(&[u32], Option<u64>)> {
+    let (&last, run) = words.split_last()?;
+    let address = target.checked_add(4 * run.len() as u64)?;
+    Some(match jump_destination(address, last) {
+        Some(destination) => (run, Some(destination)),
+        None => (words, None),
+    })
+}
+
+/// The words that record the routine at `target`: the instructions up to a
+/// `ret`, or up to and with a `b` that leaves them for code of the image,
+/// when each instruction before that [`falls_through`] and they are at
+/// least one and at most [`MAX_BODY_INSTRUCTIONS`]. A routine that starts
+/// with [`PUSH_LINK`] may also hold `bl`s to code of the image, up to the
+/// [`POP_LINK`] that comes before its `ret` or `b`.
+fn read(image: &Image, target: u64) -> Option<Vec<u32>> {
+    if !target.is_multiple_of(4) {
+        return None;
+    }
+    let bytes = image
+        .read_code(target, 4 * (MAX_BODY_INSTRUCTIONS + 1))
+        .ok()?;
+    let mut words: Vec<u32> = Vec::new();
+    for chunk in bytes.as_chunks::<4>().0 {
+        let word = u32::from_le_bytes(*chunk);
+        // The link register is on the stack from the push to the pop, and
+        // the routine ends right after the pop.
+        let pushed = words.first() == Some(&PUSH_LINK);
+        let popped = pushed && words.len() > 1 && words.last() == Some(&POP_LINK);
+        if word == RET {
+            return (!words.is_empty() && pushed == popped).then_some(words);
+        }
+        let address = target.checked_add(4 * words.len() as u64)?;
+        if let Some(destination) = jump_destination(address, word) {
+            // A jump back into the run never leaves it.
+            let leaves = destination < target || destination > address;
+            if words.is_empty()
+                || pushed != popped
+                || !leaves
+                || !image.is_executable_address(destination)
+            {
+                return None;
+            }
+            words.push(word);
+            return Some(words);
+        }
+        if popped {
+            return None;
+        }
+        match call_destination(address, word) {
+            Some(callee) if pushed && image.is_executable_address(callee) => {}
+            _ if falls_through(word) => {}
+            _ => return None,
+        }
+        words.push(word);
+    }
+    None
+}
+
+fn is_register(variable: &Variable, name: &str) -> bool {
+    matches!(variable, Variable::Register { root } if root == name)
+}
+
+/// The variables the instruction reads and those it writes, when every
+/// effect is one whose whole meaning is in the state it reads and writes.
+fn accesses(instruction: &InstructionIr) -> Option<(BTreeSet<Variable>, BTreeSet<Variable>)> {
+    let mut reads = BTreeSet::new();
+    let mut writes = BTreeSet::new();
+    for effect in &instruction.effects {
+        if !matches!(
+            effect,
+            Effect::Write { .. }
+                | Effect::StorePair { .. }
+                | Effect::StoreMemoryLanes { .. }
+                | Effect::DiscardLoad { .. }
+                | Effect::Aarch64Float { .. }
+                | Effect::Aarch64VectorFloat { .. }
+                | Effect::Aarch64FloatFixed { .. }
+                | Effect::Aarch64Bti { .. }
+                | Effect::Flags { .. }
+                | Effect::Nop
+                | Effect::Aarch64Divide { .. }
+                | Effect::Aarch64ConditionalCompare { .. }
+                | Effect::Aarch64CompareAndSwap { .. }
+                | Effect::Aarch64StoreExclusive { .. }
+                | Effect::Aarch64ReverseBits { .. }
+        ) && !matches!(effect, Effect::Aarch64System { op, .. } if !op.is_call())
+        {
+            return None;
+        }
+        // A scalar floating-point write does not count as a read of the
+        // register it merges into. A write of an Advanced SIMD intrinsic
+        // has no answer by those rules, and one by the builder's own.
+        let (read, written) = super::ssa_build::effect_access_vars(effect, true)
+            .or_else(|| super::ssa_build::write_access_vars(effect))?;
+        reads.extend(read);
+        writes.extend(written);
+    }
+    Some((reads, writes))
+}
+
+/// Whether the instruction, lifted exactly, does in a caller what it does
+/// in the routine: it continues at the next instruction, names the link
+/// register nowhere and leaves the stack pointer as it is.
+fn runs_in_place(instruction: &InstructionIr) -> Option<(BTreeSet<Variable>, BTreeSet<Variable>)> {
+    if instruction.status != LiftStatus::Exact {
+        return None;
+    }
+    let (reads, writes) = accesses(instruction)?;
+    let link = reads
+        .iter()
+        .chain(&writes)
+        .any(|variable| is_register(variable, "x30"));
+    let stack = writes.iter().any(|variable| is_register(variable, "sp"));
+    (!link && !stack).then_some((reads, writes))
+}
+
+fn record(address: u64, word: u32) -> InstructionRecord {
+    let bytes = word.to_le_bytes();
+    InstructionRecord {
+        address,
+        size: 4,
+        bytes: format!(
+            "{:02x}{:02x}{:02x}{:02x}",
+            bytes[0], bytes[1], bytes[2], bytes[3]
+        ),
+        text: String::new(),
+        flow: "next".to_owned(),
+        successors: Vec::new(),
+        thumb_it: None,
+        jump_table: None,
+        go_call: None,
+        pe_import: None,
+        xbe_kernel_import: None,
+    }
+}
+
+/// The `bl` or `b` of a routine at `address`, read as the call of `callee`
+/// that leaves `link` in X30: what a `bl` is in a function of the
+/// convention (`ir::lift_function_for_schema`).
+fn call(address: u64, word: u32, callee: u64, link: u64) -> InstructionIr {
+    InstructionIr {
+        address,
+        size: 4,
+        bytes: record(address, word).bytes.as_str().into(),
+        status: LiftStatus::Partial,
+        effects: vec![Effect::AbiCall {
+            target: ControlTarget::Direct { address: callee },
+            convention: CallConvention::Aapcs64,
+            link_address: Some(link),
+            go_evidence: None,
+        }],
+        pe_import: None,
+    }
+}
+
+/// The function a routine's instruction calls, when it is a call of the
+/// routine's own ([`call`]).
+fn callee(instruction: &InstructionIr) -> Option<u64> {
+    match instruction.effects.as_slice() {
+        [
+            Effect::AbiCall {
+                target: ControlTarget::Direct { address },
+                ..
+            },
+        ] => Some(*address),
+        _ => None,
+    }
+}
+
+/// Counts, in the serialized form of an instruction's effects, the register
+/// slices that name the stack pointer (`named`) and, of those, the bases of
+/// operands [`FRAME_BYTES`] or more above it without an index (`above`).
+fn count_stack_names(value: &serde_json::Value, named: &mut usize, above: &mut usize) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.get("root").and_then(serde_json::Value::as_str) == Some("sp") {
+                *named += 1;
+            }
+            if let (Some(base), Some(displacement)) = (
+                map.get("base"),
+                map.get("displacement").and_then(serde_json::Value::as_i64),
+            ) {
+                let on_stack = base.get("root").and_then(serde_json::Value::as_str) == Some("sp");
+                let indexed = map.get("index").is_some_and(|index| !index.is_null());
+                if on_stack && !indexed && displacement >= FRAME_BYTES as i64 {
+                    *above += 1;
+                }
+            }
+            for value in map.values() {
+                count_stack_names(value, named, above);
+            }
+        }
+        serde_json::Value::Array(values) => {
+            for value in values {
+                count_stack_names(value, named, above);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `add xN, sp, #imm` with [`FRAME_BYTES`] or more: the address of a slot
+/// of the caller's frame.
+fn takes_caller_slot(instruction: &InstructionIr) -> bool {
+    let [
+        Effect::Write {
+            destination: Location::Register { .. },
+            value:
+                Value::Binary {
+                    op: BinaryOp::Add,
+                    left,
+                    right,
+                    ..
+                },
+            ..
+        },
+    ] = instruction.effects.as_slice()
+    else {
+        return false;
+    };
+    let stack_pointer = matches!(
+        left.as_ref(),
+        Value::Read { location } if matches!(
+            location.as_ref(),
+            Location::Register { slice }
+                if slice.root.as_str() == "sp" && slice.low_bit == 0 && slice.bits == 64
+        )
+    );
+    stack_pointer
+        && matches!(
+            right.as_ref(),
+            Value::Constant { value, .. } if (FRAME_BYTES..1 << 63).contains(value)
+        )
+}
+
+/// Whether an instruction between the push and the pop, which reads
+/// `reads`, keeps away from the bytes the push took: it names the stack
+/// pointer only as the base of an operand [`FRAME_BYTES`] or more above it,
+/// or to take the address of such a slot.
+fn spares_frame(instruction: &InstructionIr, reads: &BTreeSet<Variable>) -> bool {
+    let Ok(effects) = serde_json::to_value(&instruction.effects) else {
+        return false;
+    };
+    let (mut named, mut above) = (0, 0);
+    count_stack_names(&effects, &mut named, &mut above);
+    if named == 0 {
+        // No effect spells the stack pointer: none may read it unspelled.
+        return !reads.iter().any(|variable| is_register(variable, "sp"));
+    }
+    named == above || (named == 1 && takes_caller_slot(instruction))
+}
+
+/// An instruction of a routine, lifted at its own address, with the
+/// variables it reads and those it writes.
+type Step = (InstructionIr, BTreeSet<Variable>, BTreeSet<Variable>);
+
+/// The instructions of the routine at `target`, each lifted at its own
+/// address as an instruction of `graph` is at `schema_version`, with what
+/// each reads and writes; none when one of them does not [`runs_in_place`].
+///
+/// In a routine that starts with [`PUSH_LINK`] and ends with [`POP_LINK`]
+/// those two are lifted as they stand, a `bl` between them to code outside
+/// the routine is the [`call`] it makes (with nothing read or written
+/// here), and every other instruction between them also [`spares_frame`].
+fn lift(
+    graph: &FunctionGraph,
+    target: u64,
+    words: &[u32],
+    schema_version: u32,
+) -> Option<Vec<Step>> {
+    if words.is_empty() || words.len() > MAX_BODY_INSTRUCTIONS {
+        return None;
+    }
+    let end = target.checked_add(4 * words.len() as u64)?;
+    let framed = words[0] == PUSH_LINK;
+    if framed && (words.len() < 3 || words[words.len() - 1] != POP_LINK) {
+        return None;
+    }
+    words
+        .iter()
+        .enumerate()
+        .map(|(index, &word)| {
+            let address = target.checked_add(4 * index as u64)?;
+            let between = framed && index > 0 && index + 1 < words.len();
+            if between && let Some(callee) = call_destination(address, word) {
+                // A `bl` to the next instruction reads the program counter,
+                // and one into the routine does not leave it.
+                return (callee < target || callee > end).then(|| {
+                    (
+                        call(address, word, callee, address + 4),
+                        BTreeSet::new(),
+                        BTreeSet::new(),
+                    )
+                });
+            }
+            // The record below says what the analysis says of an
+            // instruction that does.
+            if !falls_through(word) {
+                return None;
+            }
+            let lifted =
+                crate::ir::lift_aarch64_record(graph, &record(address, word), schema_version);
+            if framed && !between {
+                if lifted.status != LiftStatus::Exact {
+                    return None;
+                }
+                let (reads, writes) = accesses(&lifted)?;
+                return Some((lifted, reads, writes));
+            }
+            let (reads, writes) = runs_in_place(&lifted)?;
+            if between && !spares_frame(&lifted, &reads) {
+                return None;
+            }
+            Some((lifted, reads, writes))
+        })
+        .collect()
+}
+
+/// A general register by number, from its root.
+fn general(root: &str) -> Option<u8> {
+    root.strip_prefix('x')?
+        .parse::<u8>()
+        .ok()
+        .filter(|number| *number < 31)
+}
+
+/// Whether the convention passes nothing in the variable: a read of it
+/// before the routine writes it reads the caller's own state. The vector
+/// registers are left out: a write of part of one counts as a read of it.
+fn passes_nothing(variable: &Variable) -> bool {
+    match variable {
+        Variable::Nzcv => true,
+        Variable::Register { root } => {
+            general(root).is_some_and(|number| matches!(number, 9..=17 | 19..=29))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the convention has a function hand the variable back as it
+/// received it.
+fn preserved(variable: &Variable) -> bool {
+    matches!(variable, Variable::Register { root }
+        if general(root).is_some_and(|number| matches!(number, 19..=29))
+            || crate::ir::aarch64_vector_index(root).is_some_and(|number| matches!(number, 8..=15)))
+}
+
+/// Whether the convention returns nothing in the variable. X0 to X3 and V0
+/// to V3 may hold a result (AAPCS64 returns in X0 and X1 and in V0 to V3;
+/// Swift's convention also in X2 and X3). X8 passes the address of a
+/// result to a function, and returns nothing from it.
+fn returns_nothing(variable: &Variable) -> bool {
+    match variable {
+        Variable::Nzcv => true,
+        Variable::Register { root } => {
+            general(root).is_some_and(|number| matches!(number, 4..=17))
+                || crate::ir::aarch64_vector_index(root)
+                    .is_some_and(|number| matches!(number, 4..=7 | 16..=31))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the convention neither passes nor returns anything in the
+/// variable, and no veneer on the way to a function uses it: X9 to X15, V16
+/// to V31 and the flags. A value a routine leaves there before it jumps on
+/// is of no use to the function it jumps to.
+fn carries_nothing(variable: &Variable) -> bool {
+    match variable {
+        Variable::Nzcv => true,
+        Variable::Register { root } => {
+            general(root).is_some_and(|number| matches!(number, 9..=15))
+                || crate::ir::aarch64_vector_index(root)
+                    .is_some_and(|number| matches!(number, 16..=31))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the routine's own code shows that it is no function of the
+/// calling convention (see the module documentation). `continues` says
+/// that it ends in a `b` to a function, not in a `ret`.
+fn breaks_convention(lifted: &[Step], continues: bool) -> bool {
+    // By variable the routine wrote: whether an instruction after the last
+    // write read it.
+    let mut written: BTreeMap<&Variable, bool> = BTreeMap::new();
+    // Whether a call of the routine's own came before. It leaves every
+    // register the convention does not preserve undefined: what the
+    // routine reads of its caller's after it is in X19 to X29.
+    let mut called = false;
+    for (instruction, reads, writes) in lifted {
+        if callee(instruction).is_some() {
+            // What the routine wrote before the call was the call's to read.
+            written.clear();
+            called = true;
+            continue;
+        }
+        for variable in reads {
+            match written.get_mut(variable) {
+                Some(read) => *read = true,
+                None if called => {
+                    if matches!(variable, Variable::Register { root }
+                        if general(root).is_some_and(|number| matches!(number, 19..=29)))
+                    {
+                        return true;
+                    }
+                }
+                None if passes_nothing(variable) => return true,
+                None => {}
+            }
+        }
+        for variable in writes {
+            if preserved(variable) {
+                return true;
+            }
+            written.insert(variable, false);
+        }
+    }
+    written.iter().any(|(variable, read)| {
+        !read
+            && if continues {
+                carries_nothing(variable)
+            } else {
+                returns_nothing(variable)
+            }
+    })
+}
+
+/// The target of `bl`, from a record of four bytes.
+fn bl_target(record: &InstructionRecord) -> Option<u64> {
+    let mut bytes = [0u8; 4];
+    if record.size != 4 || crate::ir::decode_hex_into(&record.bytes, &mut bytes) != Some(4) {
+        return None;
+    }
+    call_destination(record.address, u32::from_le_bytes(bytes))
+}
+
+/// The outlined routines the calls of one function reach.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Survey {
+    /// The record of each routine, by address.
+    routines: BTreeMap<u64, Vec<String>>,
+    /// The functions the recorded routines call, and those the routines
+    /// that end in a `b` go on in: where their instructions are read in
+    /// place, the function calls these.
+    pub(crate) continuations: BTreeSet<u64>,
+    /// The general registers X0 to X28 the recorded routines' instructions
+    /// read or write, a bit each: where their instructions are read in
+    /// place, the function names these.
+    pub(crate) named: u32,
+}
+
+impl Survey {
+    /// The warnings that record the routines.
+    pub(crate) fn warnings(&self) -> Vec<String> {
+        crate::callee_effects::warnings(OUTLINED_CALLEE_WARNING_PREFIX, &self.routines)
+    }
+}
+
+/// The outlined routines among the direct callees of an AArch64 `graph`,
+/// the functions those call and the functions they go on in (see the
+/// module documentation), each with the bytes of its instructions. `graph`
+/// must carry its format and schema. `never_returns` says of a function
+/// that evidence shows a call of it does not return: a routine that calls
+/// one is not recorded.
+pub(crate) fn survey(
+    image: &Image,
+    graph: &FunctionGraph,
+    never_returns: &dyn Fn(u64) -> bool,
+) -> Survey {
+    let mut survey = Survey::default();
+    if !crate::aarch64::is_aarch64(&graph.architecture) {
+        return survey;
+    }
+    let targets: BTreeSet<u64> = graph
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .filter(|record| record.flow == "call" && !record.successors.is_empty())
+        .filter_map(bl_target)
+        .filter(|target| image.is_executable_address(*target))
+        .collect();
+    let mut pending: VecDeque<u64> = targets.into_iter().collect();
+    let mut examined = BTreeSet::new();
+    while let Some(target) = pending.pop_front() {
+        if examined.len() >= MAX_CALLEES {
+            break;
+        }
+        if !examined.insert(target) {
+            continue;
+        }
+        let Some(words) = read(image, target) else {
+            continue;
+        };
+        let Some((run, continuation)) = parts(target, &words) else {
+            continue;
+        };
+        // The schema the evidence is read at is the newest: a routine the
+        // decompiling profile's schema lifts less of keeps its call.
+        let Some(lifted) = lift(
+            graph,
+            target,
+            run,
+            crate::ir::AARCH64_PE_GAPS_IR_SCHEMA_VERSION,
+        ) else {
+            continue;
+        };
+        if !breaks_convention(&lifted, continuation.is_some()) {
+            continue;
+        }
+        let callees: Vec<u64> = lifted
+            .iter()
+            .filter_map(|(instruction, _, _)| callee(instruction))
+            .collect();
+        if callees.iter().any(|callee| never_returns(*callee)) {
+            continue;
+        }
+        for (_, reads, writes) in &lifted {
+            for variable in reads.iter().chain(writes) {
+                if let Variable::Register { root } = variable
+                    && let Some(number) = general(root).filter(|number| *number < 29)
+                {
+                    survey.named |= 1 << number;
+                }
+            }
+        }
+        survey.routines.insert(
+            target,
+            vec![
+                words
+                    .iter()
+                    .flat_map(|word| word.to_le_bytes())
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect(),
+            ],
+        );
+        for destination in callees.into_iter().chain(continuation) {
+            survey.continuations.insert(destination);
+            pending.push_back(destination);
+        }
+    }
+    survey
+}
+
+/// The routines a graph's warnings record, by address.
+fn recorded(graph: &FunctionGraph) -> HashMap<u64, Vec<u32>> {
+    graph
+        .warnings
+        .iter()
+        .flat_map(|warning| {
+            crate::callee_effects::parse_warning(OUTLINED_CALLEE_WARNING_PREFIX, warning)
+        })
+        .filter_map(|(target, words)| {
+            let [hex] = words.as_slice() else {
+                return None;
+            };
+            let bytes = crate::ir::decode_hex(hex)?;
+            if bytes.is_empty() || bytes.len() % 4 != 0 {
+                return None;
+            }
+            let words = bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|chunk| u32::from_le_bytes(*chunk))
+                .collect();
+            Some((target, words))
+        })
+        .collect()
+}
+
+/// A recorded routine as [`inline`] reads it in place of a call.
+struct Routine {
+    /// Its instructions before its `ret` or `b`, each lifted at its own
+    /// address.
+    instructions: Vec<InstructionIr>,
+    /// How many of them are calls of its own.
+    calls: usize,
+    /// The function it goes on in, with the address and the word of the
+    /// `b` that takes it there.
+    continuation: Option<(u64, u64, u32)>,
+    /// Whether it starts with [`PUSH_LINK`].
+    framed: bool,
+    /// Whether one of its instructions is a call: the pipeline names a call
+    /// by its address, and it stands once in a function.
+    once: bool,
+}
+
+/// The routine `words` record at `target`, lifted as an IR of
+/// `schema_version` is. None when its instructions do not run in place, or
+/// when it is [`Routine::once`] and lies where the function's `own`
+/// instructions do: a call of it would stand a second time.
+fn routine(
+    graph: &FunctionGraph,
+    target: u64,
+    words: &[u32],
+    schema_version: u32,
+    own: &HashSet<u64>,
+) -> Option<Routine> {
+    let (run, continuation) = parts(target, words)?;
+    let lifted = lift(graph, target, run, schema_version)?;
+    let end = target.checked_add(4 * run.len() as u64)?;
+    let calls = lifted
+        .iter()
+        .filter(|(instruction, _, _)| callee(instruction).is_some())
+        .count();
+    let once = calls > 0;
+    if once
+        && (target..=end)
+            .step_by(4)
+            .any(|address| own.contains(&address))
+    {
+        return None;
+    }
+    Some(Routine {
+        instructions: lifted
+            .into_iter()
+            .map(|(instruction, _, _)| instruction)
+            .collect(),
+        calls,
+        continuation: continuation.map(|destination| (destination, end, words[words.len() - 1])),
+        framed: run[0] == PUSH_LINK,
+        once,
+    })
+}
+
+/// Read the routines `graph` records in place of the returning `bl`s of
+/// `ir` that reach them, lifted as `ir` was. A `bl` to a routine that ends
+/// in `ret` becomes the write of X30 the `bl` makes, with the routine's
+/// instructions after it; a routine with calls of its own that ends in `b`
+/// is read the same way, with that `b` last as the call of the function it
+/// goes on in. A `bl` to a routine without calls that ends in `b` gets the
+/// routine's instructions before it and calls the function the routine
+/// goes on in, which is read the same way when it is a recorded routine
+/// (at most [`MAX_CHAIN`] one after another). The calls of a routine read
+/// in place are read in turn.
+///
+/// A routine with a call of its own is read in place only when the function
+/// reaches it once (see the module documentation): where it reaches the
+/// routine again, none of its calls is replaced. Returns how many times a
+/// routine was read in place.
+pub(crate) fn inline(graph: &FunctionGraph, ir: &mut FunctionIr) -> usize {
+    if !crate::aarch64::is_aarch64(&graph.architecture) {
+        return 0;
+    }
+    let routines = recorded(graph);
+    if routines.is_empty() {
+        return 0;
+    }
+    let own: HashSet<u64> = ir
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .map(|instruction| instruction.address)
+        .collect();
+    let mut lifted = HashMap::new();
+    // The routines whose calls stay. A reading that does not stand adds one
+    // at least, and each is a recorded routine: the readings end.
+    let mut kept = BTreeSet::new();
+    loop {
+        let mut read = ir.clone();
+        let (count, repeated) =
+            read_in_place(graph, &mut read, &routines, &own, &mut lifted, &kept);
+        if repeated.is_empty() {
+            if count > 0 {
+                *ir = read;
+            }
+            return count;
+        }
+        kept.extend(repeated);
+    }
+}
+
+/// One reading of [`inline`], which leaves the calls of the routines in
+/// `kept`. Returns how many times a routine was read in place, and the
+/// routines that are [`Routine::once`] and that the function reached again
+/// after it read them in place: while there is one, the reading does not
+/// stand.
+fn read_in_place(
+    graph: &FunctionGraph,
+    ir: &mut FunctionIr,
+    routines: &HashMap<u64, Vec<u32>>,
+    own: &HashSet<u64>,
+    lifted: &mut HashMap<u64, Option<Routine>>,
+    kept: &BTreeSet<u64>,
+) -> (usize, BTreeSet<u64>) {
+    let schema_version = ir.schema_version;
+    let mut replaced = 0;
+    let mut continued = 0;
+    // The instructions added that lift exactly, and the calls added.
+    let mut exact = 0;
+    let mut partial = 0;
+    // The routines read in place so far that are read once at most.
+    let mut read = BTreeSet::new();
+    let mut repeated = BTreeSet::new();
+    // What the builder bounds (`limits`): a function within its bounds
+    // stays within them, and the calls that would take it past keep their
+    // place.
+    let mut instructions: usize = ir.blocks.iter().map(|block| block.instructions.len()).sum();
+    let mut effects: usize = ir
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instructions)
+        .map(|instruction| instruction.effects.len())
+        .sum();
+    for block in &mut ir.blocks {
+        let mut index = 0;
+        // Routines read in place at the call at `index` so far.
+        let mut chain = 0;
+        while index < block.instructions.len() {
+            let instruction = &block.instructions[index];
+            let next = instruction
+                .address
+                .wrapping_add(u64::from(instruction.size));
+            // A call the graph records without a successor does not return.
+            let returns = index + 1 < block.instructions.len() || block.successors == [next];
+            let target = match instruction.effects.as_slice() {
+                [
+                    Effect::AbiCall {
+                        target: ControlTarget::Direct { address },
+                        convention: CallConvention::Aapcs64,
+                        link_address: Some(link),
+                        go_evidence: None,
+                    },
+                ] if returns
+                    && instruction.status == LiftStatus::Partial
+                    && instruction.size == 4
+                    && *link == next =>
+                {
+                    *address
+                }
+                _ => {
+                    index += 1;
+                    chain = 0;
+                    continue;
+                }
+            };
+            let routine = lifted.entry(target).or_insert_with(|| {
+                routine(graph, target, routines.get(&target)?, schema_version, own)
+            });
+            let Some(routine) = routine.as_ref().filter(|_| !kept.contains(&target)) else {
+                index += 1;
+                chain = 0;
+                continue;
+            };
+            // The `b` a routine with calls of its own ends in is one more
+            // instruction, read as a call.
+            let jump = routine.continuation.filter(|_| routine.framed);
+            let count = routine.instructions.len() + usize::from(jump.is_some());
+            let routine_effects = routine
+                .instructions
+                .iter()
+                .map(|instruction| instruction.effects.len())
+                .sum::<usize>()
+                + usize::from(jump.is_some());
+            if chain >= MAX_CHAIN
+                || instructions + count > super::limits::MAX_INSTRUCTIONS
+                || effects + routine_effects > super::limits::MAX_EFFECTS
+            {
+                index += 1;
+                chain = 0;
+                continue;
+            }
+            if routine.once && !read.insert(target) {
+                repeated.insert(target);
+                index += 1;
+                chain = 0;
+                continue;
+            }
+            instructions += count;
+            effects += routine_effects;
+            exact += routine.instructions.len() - routine.calls;
+            partial += routine.calls + usize::from(jump.is_some());
+            match routine.continuation {
+                Some((destination, _, _)) if !routine.framed => {
+                    // The call keeps its address and its link, and enters
+                    // the function the routine jumps to.
+                    block.instructions[index].effects = vec![Effect::AbiCall {
+                        target: ControlTarget::Direct {
+                            address: destination,
+                        },
+                        convention: CallConvention::Aapcs64,
+                        link_address: Some(next),
+                        go_evidence: None,
+                    }];
+                    block
+                        .instructions
+                        .splice(index..index, routine.instructions.iter().cloned());
+                    // At the call again: its function may be a routine.
+                    index += count;
+                    chain += 1;
+                    continued += 1;
+                }
+                _ => {
+                    let site = &mut block.instructions[index];
+                    site.status = LiftStatus::Exact;
+                    site.effects = vec![Effect::Write {
+                        destination: Location::Register {
+                            slice: RegisterSlice {
+                                root: "x30".into(),
+                                low_bit: 0,
+                                bits: 64,
+                            },
+                        },
+                        value: Value::Constant {
+                            value: next,
+                            bits: 64,
+                        },
+                        zero_extend_upper: false,
+                    }];
+                    // The `b` enters its function with the link the `bl`
+                    // wrote, which the pop restored.
+                    let jump = jump
+                        .map(|(destination, address, word)| call(address, word, destination, next));
+                    block.instructions.splice(
+                        index + 1..index + 1,
+                        routine.instructions.iter().cloned().chain(jump),
+                    );
+                    // Past the write, and past the instructions of a routine
+                    // that calls nothing; the calls of one that does are
+                    // read in turn.
+                    index += if routine.calls > 0 { 1 } else { 1 + count };
+                    chain = 0;
+                    replaced += 1;
+                }
+            }
+        }
+    }
+    if replaced + continued > 0 {
+        ir.exact_count += replaced + exact;
+        ir.partial_count = (ir.partial_count + partial).saturating_sub(replaced);
+        ir.status = if graph.status == AnalysisStatus::Complete
+            && ir.partial_count == 0
+            && ir.opaque_count == 0
+        {
+            AnalysisStatus::Complete
+        } else {
+            AnalysisStatus::Partial
+        };
+    }
+    (replaced + continued, repeated)
+}
+
+/// The routines `graph` records whose call, where it stays a call, hides a
+/// write from the function: one whose own instructions, lifted as an IR of
+/// `schema_version` is, store to memory or write a register the convention
+/// preserves (X19 to X29, V8 to V15), and one that calls or goes on in such
+/// a routine. A call under the convention leaves those registers and the
+/// function's own frame as they were. The push of a routine with calls of
+/// its own is no such store: it writes below the function's frame. A
+/// routine that does not lift is counted: nothing says what it writes.
+/// Sorted by address.
+pub(crate) fn unseen_writers(graph: &FunctionGraph, schema_version: u32) -> Vec<u64> {
+    if !crate::aarch64::is_aarch64(&graph.architecture) {
+        return Vec::new();
+    }
+    let routines = recorded(graph);
+    // By routine: whether it writes, and the recorded routines it calls or
+    // goes on in.
+    let mut writes: BTreeMap<u64, bool> = BTreeMap::new();
+    let mut reaches: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for (&target, words) in &routines {
+        let read = parts(target, words).and_then(|(run, continuation)| {
+            Some((lift(graph, target, run, schema_version)?, continuation))
+        });
+        let Some((lifted, continuation)) = read else {
+            writes.insert(target, true);
+            continue;
+        };
+        let framed = words.first() == Some(&PUSH_LINK);
+        let last = lifted.len() - 1;
+        let own = lifted
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| !(framed && (*index == 0 || *index == last)))
+            .any(|(_, (_, _, written))| {
+                written
+                    .iter()
+                    .any(|variable| *variable == Variable::Memory || preserved(variable))
+            });
+        writes.insert(target, own);
+        reaches.insert(
+            target,
+            lifted
+                .iter()
+                .filter_map(|(instruction, _, _)| callee(instruction))
+                .chain(continuation)
+                .filter(|next| routines.contains_key(next))
+                .collect(),
+        );
+    }
+    // What a routine reaches writes for it too. Each pass marks one more
+    // routine at least, or is the last.
+    loop {
+        let more: Vec<u64> = reaches
+            .iter()
+            .filter(|(target, next)| {
+                !writes[*target] && next.iter().any(|next| writes.get(next) == Some(&true))
+            })
+            .map(|(target, _)| *target)
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        for target in more {
+            writes.insert(target, true);
+        }
+    }
+    writes
+        .into_iter()
+        .filter_map(|(target, writes)| writes.then_some(target))
+        .collect()
+}
+
+/// Add to `function`, built from `ir`, an issue for each call of `ir` that
+/// reaches one of `writers` ([`unseen_writers`], sorted) and after which the
+/// function goes on.
+pub(crate) fn report_kept(ir: &FunctionIr, writers: &[u64], function: &mut Function) {
+    let mut added = false;
+    for block in &ir.blocks {
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            let Some(target) = callee(instruction) else {
+                continue;
+            };
+            // After a call the graph records without a successor the
+            // function reads nothing.
+            let goes_on = index + 1 < block.instructions.len() || !block.successors.is_empty();
+            if !goes_on || writers.binary_search(&target).is_err() {
+                continue;
+            }
+            let issue = Issue {
+                kind: IssueKind::OutlinedCallKept,
+                address: Some(instruction.address),
+            };
+            if function.issues.contains(&issue) {
+                continue;
+            }
+            if function.issues.len() < MAX_ISSUES {
+                function.issues.push(issue);
+                added = true;
+            } else {
+                function.omitted_issues += 1;
+            }
+        }
+    }
+    if added {
+        function
+            .issues
+            .sort_by_key(|issue| (issue.kind, issue.address));
+    }
+}
+
+#[cfg(test)]
+#[path = "outlined_tests.rs"]
+mod tests;

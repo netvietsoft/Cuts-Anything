@@ -487,6 +487,7 @@ pub(crate) fn issue_reason(kind: IssueKind) -> &'static str {
         }
         IssueKind::FloatReturnNotRendered => "floating-point return value is not rendered",
         IssueKind::FloatCallArgumentNotRendered => "floating-point call argument is not rendered",
+        IssueKind::OutlinedCallKept => "call of an outlined routine is not read in place",
     }
 }
 
