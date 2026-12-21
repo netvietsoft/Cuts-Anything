@@ -140,7 +140,7 @@ pub fn classify_inner_magic(bytes: &[u8]) -> Option<WebglInnerKind> {
     }
     if bytes.len() >= 8 && crate::il2cpp::has_metadata_magic(bytes) {
         let ver = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
-        if (20..=40).contains(&ver) {
+        if (20..=40).contains(&ver) || (100..=115).contains(&ver) {
             return Some(WebglInnerKind::Il2CppMetadata);
         }
     }

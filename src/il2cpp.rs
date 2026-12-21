@@ -233,7 +233,7 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
     ensure!(magic == METADATA_MAGIC, "invalid global-metadata.dat magic");
     let version = r_u32(bytes, 4)?;
     ensure!(
-        (20..=39).contains(&version),
+        (20..=39).contains(&version) || (100..=115).contains(&version),
         "unsupported IL2CPP metadata version {version}"
     );
     if version >= 38 {
@@ -455,13 +455,14 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
     })
 }
 
-/// Unity 6000.3+ (IL2CPP metadata v38-v39) parser.
+/// Unity 6000.3+ (IL2CPP metadata v38-v39) and Unity 6000.5+ (v100-v115, e.g. v107) parser.
 /// Header entries switch from `(offset, size)` pairs to 12-byte `(offset, size, count)` triples,
-/// and compact records use 16-bit type/generic indices where applicable (30B methods, 76B types,
-/// 36B images, 10B params/fields, 4B stringLiteral offsets).
+/// and compact records use 16-bit type/generic indices where applicable (30B methods, 76B or 64B
+/// types, 36B images, 10B params/fields, 4B stringLiteral offsets).
 fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata> {
+    let min_hdr = if version >= 100 { 0x110 } else { 0x108 };
     ensure!(
-        bytes.len() >= 0x108,
+        bytes.len() >= min_hdr,
         "IL2CPP v{version} global-metadata.dat header truncated"
     );
 
@@ -480,7 +481,9 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
     let (params_off, params_sz, params_cnt) = read_triple(0x80)?;
     let (fields_off, fields_sz, fields_cnt) = read_triple(0x8c)?;
     let (types_off, types_sz, types_cnt) = read_triple(0xec)?;
-    let (images_off, images_sz, images_cnt) = read_triple(0xf8)?;
+    // Unity 6000.5 (v107+) inserts an extra triple at 0xf8 before `images`, shifting images to 0x104.
+    let images_hdr_off = if version >= 100 { 0x104 } else { 0xf8 };
+    let (images_off, images_sz, images_cnt) = read_triple(images_hdr_off)?;
 
     // String literals: `sl_cnt` u32 offsets into `stringLiteralData`, giving `sl_cnt - 1` strings.
     let mut string_literals = Vec::new();
@@ -590,8 +593,10 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
         let end = start
             .saturating_add(img.type_count as usize)
             .min(type_to_image.len());
-        for slot in &mut type_to_image[start..end] {
-            *slot = img.name.clone();
+        if start < end {
+            for slot in &mut type_to_image[start..end] {
+                *slot = img.name.clone();
+            }
         }
     }
 
@@ -613,7 +618,27 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
             let name = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec)?);
             let namespace = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec + 4)?);
             let (parent_index, field_start, method_start, method_count, field_count) =
-                if type_stride == 76 {
+                if type_stride == 64 && version >= 100 {
+                    // Unity 6000.5 (v107) compact 64B TypeDefinition:
+                    // +0x0c parentIndex u16, +0x14 fieldStart u16, +0x16 methodStart u32,
+                    // +0x28 methodCount u16, +0x2c fieldCount u16
+                    let p_raw = r_u16(bytes, rec + 0x0c)?;
+                    let parent = if p_raw == u16::MAX {
+                        -1
+                    } else {
+                        i32::from(p_raw)
+                    };
+                    let f_raw = r_u16(bytes, rec + 0x14)?;
+                    let fstart = if f_raw == u16::MAX {
+                        u32::MAX
+                    } else {
+                        u32::from(f_raw)
+                    };
+                    let mstart = r_u32(bytes, rec + 0x16)?;
+                    let mcnt = r_u16(bytes, rec + 0x28)?;
+                    let fcnt = r_u16(bytes, rec + 0x2c)?;
+                    (parent, fstart, mstart, mcnt, fcnt)
+                } else if type_stride == 76 {
                     let p_raw = r_u16(bytes, rec + 0x0c)?;
                     let parent = if p_raw == u16::MAX {
                         -1
@@ -3180,5 +3205,111 @@ mod tests {
         assert_eq!(idx.total_types, 1);
         assert_eq!(idx.total_methods, 1);
         assert_eq!(idx.types[0].fields, vec!["speed"]);
+    }
+
+    #[test]
+    fn il2cpp_v107_parses_unity_6000_5_compact_64b_types_and_shifted_images() {
+        let mut strings = vec![0u8];
+        let mut add_str = |s: &str| -> u32 {
+            let off = strings.len() as u32;
+            strings.extend_from_slice(s.as_bytes());
+            strings.push(0);
+            off
+        };
+        let img_name = add_str("Assembly-CSharp.dll");
+        let ns_off = add_str("Sandbox.Core");
+        let ty_off = add_str("ItemSpawner");
+        let m_off = add_str("SpawnItem");
+        let p_off = add_str("itemId");
+        let f_off = add_str("maxItems");
+
+        let sld = b"Unity6000_5_V107";
+        let mut sl_offs = Vec::new();
+        sl_offs.extend_from_slice(&0u32.to_le_bytes());
+        sl_offs.extend_from_slice(&(sld.len() as u32).to_le_bytes());
+
+        let mut param_rec = [0u8; 10];
+        param_rec[0..4].copy_from_slice(&p_off.to_le_bytes());
+        param_rec[4..8].copy_from_slice(&0x0800_0001u32.to_le_bytes());
+        param_rec[8..10].copy_from_slice(&3u16.to_le_bytes());
+
+        let mut field_rec = [0u8; 10];
+        field_rec[0..4].copy_from_slice(&f_off.to_le_bytes());
+        field_rec[4..6].copy_from_slice(&3u16.to_le_bytes());
+        field_rec[6..10].copy_from_slice(&0x0400_0001u32.to_le_bytes());
+
+        // Compact 64B v107 TypeDefinition:
+        // +0x00 nameIndex:u32, +0x04 nsIndex:u32, +0x0c parent:u16,
+        // +0x14 fieldStart:u16, +0x16 methodStart:u32, +0x28 methodCount:u16, +0x2c fieldCount:u16
+        let mut type_rec = [0u8; 64];
+        type_rec[0..4].copy_from_slice(&ty_off.to_le_bytes());
+        type_rec[4..8].copy_from_slice(&ns_off.to_le_bytes());
+        type_rec[0x0c..0x0e].copy_from_slice(&u16::MAX.to_le_bytes());
+        type_rec[0x14..0x16].copy_from_slice(&0u16.to_le_bytes());
+        type_rec[0x16..0x1a].copy_from_slice(&0u32.to_le_bytes());
+        type_rec[0x28..0x2a].copy_from_slice(&1u16.to_le_bytes());
+        type_rec[0x2c..0x2e].copy_from_slice(&1u16.to_le_bytes());
+
+        let mut meth_rec = [0u8; 30];
+        meth_rec[0..4].copy_from_slice(&m_off.to_le_bytes());
+        meth_rec[4..6].copy_from_slice(&0u16.to_le_bytes());
+        meth_rec[0x0c..0x10].copy_from_slice(&0u32.to_le_bytes());
+        meth_rec[0x12..0x16].copy_from_slice(&0x0600_0001u32.to_le_bytes());
+        meth_rec[0x1c..0x1e].copy_from_slice(&1u16.to_le_bytes());
+
+        // 36B v107 ImageDefinition: +0x00 nameIndex, +0x08 typeStart:u16, +0x0a typeCount:u16, +0x18 token
+        let mut img_rec = [0u8; 36];
+        img_rec[0..4].copy_from_slice(&img_name.to_le_bytes());
+        img_rec[8..10].copy_from_slice(&0u16.to_le_bytes());
+        img_rec[10..12].copy_from_slice(&1u16.to_le_bytes());
+        img_rec[24..28].copy_from_slice(&0x2000_0001u32.to_le_bytes());
+
+        let hdr_size = 0x180usize;
+        let sl_off = hdr_size;
+        let sld_off = sl_off + sl_offs.len();
+        let str_off = sld_off + sld.len();
+        let methods_off = str_off + strings.len();
+        let params_off = methods_off + meth_rec.len();
+        let fields_off = params_off + param_rec.len();
+        let types_off = fields_off + field_rec.len();
+        let images_off = types_off + type_rec.len();
+        let total = images_off + img_rec.len();
+
+        let mut out = vec![0u8; total];
+        out[0..4].copy_from_slice(&METADATA_MAGIC.to_le_bytes());
+        out[4..8].copy_from_slice(&107u32.to_le_bytes());
+        let mut put_triple = |off: usize, o: usize, s: usize, c: usize| {
+            out[off..off + 4].copy_from_slice(&(o as u32).to_le_bytes());
+            out[off + 4..off + 8].copy_from_slice(&(s as u32).to_le_bytes());
+            out[off + 8..off + 12].copy_from_slice(&(c as u32).to_le_bytes());
+        };
+        put_triple(0x08, sl_off, sl_offs.len(), 2);
+        put_triple(0x14, sld_off, sld.len(), 1);
+        put_triple(0x20, str_off, strings.len(), 6);
+        put_triple(0x44, methods_off, meth_rec.len(), 1);
+        put_triple(0x80, params_off, param_rec.len(), 1);
+        put_triple(0x8c, fields_off, field_rec.len(), 1);
+        put_triple(0xec, types_off, type_rec.len(), 1);
+        put_triple(0x104, images_off, img_rec.len(), 1);
+
+        out[sl_off..sl_off + sl_offs.len()].copy_from_slice(&sl_offs);
+        out[sld_off..sld_off + sld.len()].copy_from_slice(sld);
+        out[str_off..str_off + strings.len()].copy_from_slice(&strings);
+        out[methods_off..methods_off + meth_rec.len()].copy_from_slice(&meth_rec);
+        out[params_off..params_off + param_rec.len()].copy_from_slice(&param_rec);
+        out[fields_off..fields_off + field_rec.len()].copy_from_slice(&field_rec);
+        out[types_off..types_off + type_rec.len()].copy_from_slice(&type_rec);
+        out[images_off..images_off + img_rec.len()].copy_from_slice(&img_rec);
+
+        let parsed = parse_metadata(&out).unwrap();
+        assert_eq!(parsed.version, 107);
+        assert_eq!(parsed.string_literals, vec!["Unity6000_5_V107"]);
+        assert_eq!(parsed.images[0].name, "Assembly-CSharp.dll");
+        assert_eq!(parsed.types[0].fields[0].name, "maxItems");
+        assert_eq!(
+            parsed.methods[0].display_name(),
+            "Sandbox.Core.ItemSpawner.SpawnItem"
+        );
+        assert_eq!(parsed.methods[0].param_names, vec!["itemId"]);
     }
 }

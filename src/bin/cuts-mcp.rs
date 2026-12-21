@@ -3680,6 +3680,22 @@ struct InspectUnityHtml5KitRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct InspectGodotPckRequest {
+    /// SHA-256 of the imported Godot `.pck` (`GDPC` v1–v4) snapshot.
+    binary_id: String,
+    /// Pagination offset into the `.pck` directory (defaults to 0).
+    offset: Option<usize>,
+    /// Maximum number of entries to return (defaults to 100).
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectSwfRequest {
+    /// SHA-256 of the imported Adobe Flash `.swf` (`FWS`/`CWS`/`ZWS`) snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct ComputeHashesRequest {
     /// UTF-8 input text to hash (provide exactly one of `text` or `hex`).
     text: Option<String>,
@@ -6361,6 +6377,18 @@ impl Cuts {
                 }
                 artifact::ArtifactKind::UnityWebData => {
                     info.unity_web_data.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::GodotPck => {
+                    info.godot_pck.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::FlashSwf => {
+                    info.flash_swf.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::CocosCconb => {
+                    info.cocos_cconb.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::FpakArchive => {
+                    info.fpak_archive.as_ref().map_or("failed", |r| r.status)
                 }
                 _ => "complete",
             };
@@ -14510,6 +14538,50 @@ impl Cuts {
             };
             let summary = cuts::unity_kit::build_unity_html5_kit(&path, None, &opts)?;
             Ok(serde_json::to_value(summary)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Godot Engine .pck (GDPC v1–v4) snapshot: engine version, flags, extension breakdown, and paged resource directory."
+    )]
+    async fn inspect_godot_pck(
+        &self,
+        Parameters(request): Parameters<InspectGodotPckRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let report = cuts::godot_pck::inspect_path(
+                &path,
+                request.offset.unwrap_or(0),
+                request.limit.unwrap_or(100).clamp(1, 2000),
+            );
+            Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an Adobe Flash .swf (FWS/CWS) snapshot: stage dimensions, FPS, image/sound counts, SymbolClass mappings, and ActionScript 3 DoABC blocks."
+    )]
+    async fn inspect_swf(
+        &self,
+        Parameters(request): Parameters<InspectSwfRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let report = cuts::swf::inspect_path(&path);
+            Ok(serde_json::to_value(report)?)
         })
         .await
     }
@@ -23097,7 +23169,9 @@ mod tests {
                 "inspect_component_graph",
                 "inspect_dyld_image",
                 "inspect_fileset_image",
+                "inspect_godot_pck",
                 "inspect_state_flows",
+                "inspect_swf",
                 "inspect_unity_assets",
                 "inspect_unity_html5_kit",
                 "inspect_unityfs",

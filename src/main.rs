@@ -2513,6 +2513,80 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Inspect or unpack a Godot Engine `.pck` (`GDPC` v1–v4) archive, decoding `.ctex`/`.stex` textures and `.oggstr`/`.mp3str` audio.
+    GodotUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        raw_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or unpack a Defold HTML5 archive (`archive_files.json`, `game.arci` v4/v5, split `game*.arcd` LZ4 chunks, `game.dmanifest`).
+    DefoldUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        include_other: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or extract images, sounds, SymbolClass names, and ActionScript 3 DoABC blocks from a Flash `.swf` (`FWS`/`CWS`).
+    SwfUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or unpack Emscripten `file_packager` `.data`+`.js`, ZIP-in-`.data`, or `FPAK` game containers.
+    EmscriptenUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Auto-detect ANY web game engine (Unity, Godot, Defold, Flash SWF, Emscripten/WASM, Cocos, Construct, GameMaker, PlayCanvas, GDevelop, Phaser, PixiJS, RPG Maker) and inspect or extract a unified HTML5 kit.
+    GameKit {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Non-destructively copy and slim a JS/HTML5 game directory (decodes Cocos `.cconb`, decrypts RPG Maker `.rpgmvp`/`.png_`, extracts inline base64 data-URIs, strips `.map` junk, and patches offline `sdk-stub.js`).
+    WebSlim {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        min_data_uri_bytes: usize,
+        #[arg(long)]
+        no_offline_sdk: bool,
+        #[arg(long)]
+        extract_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Compute cryptographic digests (MD5/128, SHA-1/160, SHA-256, SHA-512, SHA3, Keccak-256, BLAKE2b, SHAKE128/256 128/512/1024/1028/N-bit) or HMAC.
     Hash {
         path: Option<PathBuf>,
@@ -5667,6 +5741,172 @@ fn run(command: Command) -> Result<()> {
             &store,
             json,
         )?,
+        Command::GodotUnpack {
+            path,
+            output,
+            offset,
+            limit,
+            raw_only,
+            json,
+        } => {
+            if let Some(out) = output {
+                let rep = cuts::godot_pck::extract_pck(&path, &out, limit, !raw_only)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let target = cuts::godot_pck::discover_pck_file(&path).unwrap_or(path);
+                let rep = cuts::godot_pck::inspect_path(&target, offset, limit);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "Godot PCK v{} (engine {}): {} files ({} bytes), exts={:?}",
+                        rep.pack_version,
+                        rep.engine_version,
+                        rep.total_files,
+                        rep.total_payload_bytes,
+                        rep.extension_counts
+                    );
+                }
+            }
+        }
+        Command::DefoldUnpack {
+            path,
+            output,
+            offset,
+            limit,
+            include_other,
+            json,
+        } => {
+            if let Some(out) = output {
+                let rep = cuts::defold::extract_defold(&path, &out, limit, include_other)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let rep = cuts::defold::inspect_path(&path, offset, limit);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "Defold archive v{}: {} entries ({} LZ4-compressed), {} arcd pieces ({} bytes), {} dmanifest paths",
+                        rep.arci_version,
+                        rep.total_entries,
+                        rep.compressed_entries,
+                        rep.arcd_pieces,
+                        rep.arcd_total_bytes,
+                        rep.manifest_paths_found
+                    );
+                }
+            }
+        }
+        Command::SwfUnpack {
+            path,
+            output,
+            limit,
+            json,
+        } => {
+            if let Some(out) = output {
+                let rep = cuts::swf::extract_swf(&path, &out, limit)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let rep = cuts::swf::inspect_path(&path);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "Flash SWF {} v{} ({}x{} @ {:.1}fps, {} frames): {} images, {} sounds, {} symbols, {} ABC blocks",
+                        rep.signature,
+                        rep.version,
+                        rep.stage_width_px,
+                        rep.stage_height_px,
+                        rep.frame_rate,
+                        rep.frame_count,
+                        rep.images_found,
+                        rep.sounds_found,
+                        rep.symbol_count,
+                        rep.abc_blocks_found
+                    );
+                }
+            }
+        }
+        Command::EmscriptenUnpack {
+            path,
+            output,
+            offset,
+            limit,
+            json,
+        } => {
+            if let Some(out) = output {
+                let rep = cuts::emscripten_pack::extract_pack(&path, &out, limit)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let rep = cuts::emscripten_pack::inspect_path(&path, offset, limit);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "Emscripten Pack [{}]: {} entries ({} bytes), exts={:?}",
+                        rep.container_kind, rep.total_entries, rep.data_size, rep.extension_counts
+                    );
+                }
+            }
+        }
+        Command::GameKit {
+            path,
+            output,
+            limit,
+            json,
+        } => {
+            let rep = cuts::web_game_kit::build_web_game_kit(&path, output.as_deref(), limit)?;
+            if json || output.is_some() {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "GameKit [{} / {}]: pipeline={}, files={}, total={} bytes (wasm={}, img={}, audio={}, js={}, json={})",
+                    rep.detection.engine,
+                    rep.detection.category,
+                    rep.pipeline_used,
+                    rep.detection.total_files,
+                    rep.detection.total_bytes,
+                    rep.detection.wasm_bytes,
+                    rep.detection.image_bytes,
+                    rep.detection.audio_bytes,
+                    rep.detection.js_bytes,
+                    rep.detection.json_bytes
+                );
+            }
+        }
+        Command::WebSlim {
+            path,
+            output,
+            min_data_uri_bytes,
+            no_offline_sdk,
+            extract_only,
+            json,
+        } => {
+            let opts = cuts::web_game_kit::WebSlimOptions {
+                min_data_uri_bytes,
+                offline_sdk_stub: !no_offline_sdk,
+                copy_game_files: !extract_only,
+                ..cuts::web_game_kit::WebSlimOptions::default()
+            };
+            let rep = cuts::web_game_kit::slim_web_game(&path, &output, &opts)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "WebSlim [{}]: {} -> {} bytes | copied={}, maps_stripped={}, cconb={}, rpgmvp={}, data_uris={} ({} B), sdk_patched={}",
+                    rep.engine,
+                    rep.input_bytes,
+                    rep.output_bytes,
+                    rep.files_copied,
+                    rep.sourcemaps_stripped,
+                    rep.cconb_decoded,
+                    rep.rpgmaker_decrypted,
+                    rep.data_uris_extracted,
+                    rep.data_uri_total_bytes,
+                    rep.offline_sdk_patched
+                );
+            }
+        }
         Command::Hash {
             path,
             text,

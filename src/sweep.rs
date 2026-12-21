@@ -2847,6 +2847,18 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::UnityWebData => {
             "this is a Unity WebGL UnityWebData1.0 bundle: unpack with CLI webgl-unpack, extract Texture2D/AudioClip with CLI unity-assets, or materialize any entry by index"
         }
+        ArtifactKind::GodotPck => {
+            "this is a Godot Engine .pck (GDPC) archive: inspect or extract textures/audio/scripts with CLI godot-unpack or MCP inspect_godot_pck"
+        }
+        ArtifactKind::FlashSwf => {
+            "this is an Adobe Flash .swf archive: inspect or extract images, sounds, SymbolClass names, and ActionScript 3 DoABC blocks with CLI swf-unpack or MCP inspect_swf"
+        }
+        ArtifactKind::CocosCconb => {
+            "this is a Cocos Creator .cconb binary scene/asset container: decode it with CLI inspect or CLI web-slim"
+        }
+        ArtifactKind::FpakArchive => {
+            "this is an FPAK game asset container: inspect it with CLI emscripten-unpack or CLI inspect"
+        }
         // MH_PRELOAD (filetype 5): firmware whose segments describe a
         // preloaded memory image rather than a file the Mach-O loader maps.
         ArtifactKind::MachO

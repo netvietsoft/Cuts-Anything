@@ -116,6 +116,14 @@ pub enum ArtifactKind {
     UnityFs,
     #[serde(rename = "unity_web_data")]
     UnityWebData,
+    #[serde(rename = "godot_pck")]
+    GodotPck,
+    #[serde(rename = "flash_swf")]
+    FlashSwf,
+    #[serde(rename = "cocos_cconb")]
+    CocosCconb,
+    #[serde(rename = "fpak_archive")]
+    FpakArchive,
     Unknown,
 }
 
@@ -303,6 +311,14 @@ pub struct ArtifactInfo {
     pub unity_fs: Option<crate::unity_fs::UnityFsReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unity_web_data: Option<crate::unity_webgl::UnityWebDataReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub godot_pck: Option<crate::godot_pck::GodotPckReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flash_swf: Option<crate::swf::SwfInspectReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cocos_cconb: Option<crate::web_game_kit::CconbInspectReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fpak_archive: Option<crate::emscripten_pack::EmscriptenInspectReport>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -848,6 +864,14 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::UnityFs
     } else if crate::unity_webgl::has_unity_web_data_magic(bytes) {
         ArtifactKind::UnityWebData
+    } else if crate::godot_pck::has_magic(bytes) {
+        ArtifactKind::GodotPck
+    } else if crate::swf::has_magic(bytes) {
+        ArtifactKind::FlashSwf
+    } else if crate::web_game_kit::has_cconb_magic(bytes) {
+        ArtifactKind::CocosCconb
+    } else if crate::emscripten_pack::has_fpak_magic(bytes) {
+        ArtifactKind::FpakArchive
     } else if crate::android_axml::has_magic(bytes) {
         ArtifactKind::AndroidAxml
     } else if has_arsc_magic(bytes) {
@@ -1708,6 +1732,26 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
+    let godot_pck = if kind == ArtifactKind::GodotPck {
+        Some(crate::godot_pck::inspect_path(path, offset, limit))
+    } else {
+        None
+    };
+    let flash_swf = if kind == ArtifactKind::FlashSwf {
+        Some(crate::swf::inspect_path(path))
+    } else {
+        None
+    };
+    let cocos_cconb = if kind == ArtifactKind::CocosCconb {
+        Some(crate::web_game_kit::inspect_cconb_path(path))
+    } else {
+        None
+    };
+    let fpak_archive = if kind == ArtifactKind::FpakArchive {
+        Some(crate::emscripten_pack::inspect_path(path, offset, limit))
+    } else {
+        None
+    };
     if archive.is_none() {
         if let Some(ref k) = komprese
             && k.status == "complete"
@@ -1801,6 +1845,34 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
                 has_more: w.has_more,
                 next_offset: w.next_offset,
             });
+        } else if let Some(ref g) = godot_pck
+            && g.status == "complete"
+        {
+            let entries = g
+                .entries
+                .iter()
+                .map(|entry| ArchiveEntry {
+                    index: entry.index,
+                    name: entry.path.clone(),
+                    size: entry.size,
+                    compressed_size: entry.size,
+                    is_directory: false,
+                    headers: ZipMemberHeaders {
+                        local_header_offset: entry.offset,
+                        central_directory_offset: 0,
+                        flags: u16::try_from(entry.flags & 0xffff).unwrap_or(0),
+                        compression_method: 0,
+                        declared_crc32: 0,
+                    },
+                })
+                .collect();
+            archive = Some(ArchiveInfo {
+                total_entries: g.total_files,
+                offset: g.offset,
+                entries,
+                has_more: g.has_more,
+                next_offset: g.next_offset,
+            });
         }
     }
     Ok(ArtifactInfo {
@@ -1864,6 +1936,10 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         android_arsc,
         unity_fs,
         unity_web_data,
+        godot_pck,
+        flash_swf,
+        cocos_cconb,
+        fpak_archive,
     })
 }
 

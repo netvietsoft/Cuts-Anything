@@ -73,8 +73,16 @@ pub struct UnityHtml5KitSummary {
     pub sprites_exported: usize,
     pub audio_found: usize,
     pub audio_exported: usize,
+    #[serde(default)]
+    pub fmod_audio_found: usize,
+    #[serde(default)]
+    pub fmod_audio_exported: usize,
+    #[serde(default)]
+    pub addressable_bundles_scanned: usize,
     pub text_assets_found: usize,
     pub text_assets_exported: usize,
+    #[serde(default)]
+    pub scriptable_objects_exported: usize,
     pub fonts_found: usize,
     pub fonts_exported: usize,
     pub meshes_found: usize,
@@ -105,6 +113,8 @@ struct DiscoveredUnityInputs {
     data_path: PathBuf,
     wasm_path: Option<PathBuf>,
     metadata_path: Option<PathBuf>,
+    fmod_banks: Vec<PathBuf>,
+    addressable_bundles: Vec<PathBuf>,
 }
 
 fn find_files_shallow(dir: &Path, max_depth: usize) -> Vec<PathBuf> {
@@ -129,32 +139,108 @@ fn find_files_shallow(dir: &Path, max_depth: usize) -> Vec<PathBuf> {
     out
 }
 
+/// Parse `index.html` for Unity `dataUrl` / `codeUrl` string literals when a Build/
+/// folder holds multiple `.data`/`.wasm` variants (e.g. an old smaller build alongside
+/// the primary build).
+fn extract_index_html_build_hint(root: &Path, key: &str) -> Option<PathBuf> {
+    let html_path = root.join("index.html");
+    let raw = fs::read_to_string(&html_path).ok()?;
+    let idx = raw.find(key)?;
+    let tail = &raw[idx + key.len()..];
+    let q_off = tail.find(['"', '\''])?;
+    let quote = tail.as_bytes()[q_off] as char;
+    let rest = &tail[q_off + 1..];
+    let end = rest.find(quote)?;
+    let rel = rest[..end].trim();
+    if rel.is_empty() || rel.contains("${") || rel.starts_with("http") {
+        return None;
+    }
+    let clean = rel.trim_start_matches("./").trim_start_matches('/');
+    let cand = root.join(clean);
+    if cand.is_file() {
+        return Some(cand);
+    }
+    // Also check Build/<basename> in case buildUrl was concatenated
+    if let Some(fname) = Path::new(clean).file_name() {
+        let b = root.join("Build").join(fname);
+        if b.is_file() {
+            return Some(b);
+        }
+    }
+    None
+}
+
+fn file_size_or_zero(p: &Path) -> u64 {
+    fs::metadata(p).map(|m| m.len()).unwrap_or(0)
+}
+
+fn build_stem_prefix(p: &Path) -> String {
+    let name = p
+        .file_name()
+        .map(|s| s.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    name.split('.').next().unwrap_or(&name).to_owned()
+}
+
 fn discover_unity_inputs(
     input: &Path,
     explicit_wasm: Option<&Path>,
 ) -> Result<DiscoveredUnityInputs> {
     if input.is_file() {
         let mut wasm_path = explicit_wasm.map(Path::to_path_buf);
-        if wasm_path.is_none()
-            && let Some(parent) = input.parent()
-        {
-            for p in find_files_shallow(parent, 0) {
-                if p == input {
-                    continue;
-                }
-                let lower = p
-                    .file_name()
-                    .map(|s| s.to_string_lossy().to_ascii_lowercase())
-                    .unwrap_or_default();
-                if lower.contains("wasm")
-                    && !lower.contains("framework")
-                    && matches!(
-                        unity_webgl::probe_file(&p).ok().flatten(),
-                        Some((_, WebglInnerKind::Wasm))
+        let mut fmod_banks = Vec::new();
+        let mut addressable_bundles = Vec::new();
+        if let Some(parent) = input.parent() {
+            if wasm_path.is_none() {
+                let target_stem = build_stem_prefix(input);
+                let mut wasm_cands: Vec<PathBuf> = find_files_shallow(parent, 0)
+                    .into_iter()
+                    .filter(|p| {
+                        if p == input {
+                            return false;
+                        }
+                        let lower = p
+                            .file_name()
+                            .map(|s| s.to_string_lossy().to_ascii_lowercase())
+                            .unwrap_or_default();
+                        lower.contains("wasm")
+                            && !lower.contains("framework")
+                            && matches!(
+                                unity_webgl::probe_file(p).ok().flatten(),
+                                Some((_, WebglInnerKind::Wasm))
+                            )
+                    })
+                    .collect();
+                wasm_cands.sort_by_key(|p| {
+                    let same_stem = build_stem_prefix(p) == target_stem;
+                    (
+                        std::cmp::Reverse(same_stem),
+                        std::cmp::Reverse(file_size_or_zero(p)),
                     )
-                {
-                    wasm_path = Some(p);
-                    break;
+                });
+                wasm_path = wasm_cands.into_iter().next();
+            }
+            // Check sibling/parent StreamingAssets for FMOD .bank & Addressables .bundle
+            let game_root = if parent
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("build"))
+            {
+                parent.parent().unwrap_or(parent)
+            } else {
+                parent
+            };
+            let sa = game_root.join("StreamingAssets");
+            if sa.is_dir() {
+                for p in find_files_shallow(&sa, 4) {
+                    let lower = p
+                        .file_name()
+                        .map(|s| s.to_string_lossy().to_ascii_lowercase())
+                        .unwrap_or_default();
+                    if lower.ends_with(".bank") && !lower.ends_with(".strings.bank") {
+                        fmod_banks.push(p);
+                    } else if lower.ends_with(".bundle") {
+                        addressable_bundles.push(p);
+                    }
                 }
             }
         }
@@ -162,6 +248,8 @@ fn discover_unity_inputs(
             data_path: input.to_path_buf(),
             wasm_path,
             metadata_path: None,
+            fmod_banks,
+            addressable_bundles,
         });
     }
 
@@ -169,11 +257,13 @@ fn discover_unity_inputs(
         bail!("Unity HTML5 kit input path not found: {}", input.display());
     }
 
-    let files = find_files_shallow(input, 3);
-    let mut data_path: Option<PathBuf> = None;
+    let files = find_files_shallow(input, 4);
+    let mut data_cands: Vec<PathBuf> = Vec::new();
+    let mut wasm_cands: Vec<PathBuf> = Vec::new();
     let mut fallback_assets: Option<PathBuf> = None;
-    let mut wasm_path: Option<PathBuf> = explicit_wasm.map(Path::to_path_buf);
     let mut metadata_path: Option<PathBuf> = None;
+    let mut fmod_banks: Vec<PathBuf> = Vec::new();
+    let mut addressable_bundles: Vec<PathBuf> = Vec::new();
 
     for p in &files {
         let lower = p
@@ -184,19 +274,25 @@ fn discover_unity_inputs(
             metadata_path = Some(p.clone());
             continue;
         }
-        if wasm_path.is_none()
-            && lower.contains("wasm")
+        if lower.ends_with(".bank") && !lower.ends_with(".strings.bank") {
+            fmod_banks.push(p.clone());
+            continue;
+        }
+        if lower.ends_with(".bundle") {
+            addressable_bundles.push(p.clone());
+            continue;
+        }
+        if lower.contains("wasm")
             && !lower.contains("framework")
             && matches!(
                 unity_webgl::probe_file(p).ok().flatten(),
                 Some((_, WebglInnerKind::Wasm))
             )
         {
-            wasm_path = Some(p.clone());
+            wasm_cands.push(p.clone());
             continue;
         }
-        if data_path.is_none()
-            && (lower.contains(".data") || lower.ends_with(".unityweb"))
+        if (lower.contains(".data") || lower.ends_with(".unityweb"))
             && !lower.contains("wasm")
             && !lower.contains("framework")
             && matches!(
@@ -204,7 +300,7 @@ fn discover_unity_inputs(
                 Some((_, WebglInnerKind::UnityWebData))
             )
         {
-            data_path = Some(p.clone());
+            data_cands.push(p.clone());
             continue;
         }
         if fallback_assets.is_none()
@@ -214,13 +310,47 @@ fn discover_unity_inputs(
         }
     }
 
-    let chosen_data = data_path
+    // Prefer index.html `dataUrl` if valid, otherwise pick the LARGEST UnityWebData file!
+    let html_data = extract_index_html_build_hint(input, "dataUrl").filter(|p| {
+        matches!(
+            unity_webgl::probe_file(p).ok().flatten(),
+            Some((_, WebglInnerKind::UnityWebData))
+        )
+    });
+    data_cands.sort_by_key(|p| std::cmp::Reverse(file_size_or_zero(p)));
+    let chosen_data = html_data
+        .or_else(|| data_cands.into_iter().next())
         .or(fallback_assets)
         .unwrap_or_else(|| input.to_path_buf());
+
+    // Prefer explicit --wasm, then index.html `codeUrl`, then stem-matching/largest WASM!
+    let chosen_wasm = if let Some(ew) = explicit_wasm {
+        Some(ew.to_path_buf())
+    } else if let Some(hw) = extract_index_html_build_hint(input, "codeUrl").filter(|p| {
+        matches!(
+            unity_webgl::probe_file(p).ok().flatten(),
+            Some((_, WebglInnerKind::Wasm))
+        )
+    }) {
+        Some(hw)
+    } else {
+        let target_stem = build_stem_prefix(&chosen_data);
+        wasm_cands.sort_by_key(|p| {
+            let same_stem = build_stem_prefix(p) == target_stem;
+            (
+                std::cmp::Reverse(same_stem),
+                std::cmp::Reverse(file_size_or_zero(p)),
+            )
+        });
+        wasm_cands.into_iter().next()
+    };
+
     Ok(DiscoveredUnityInputs {
         data_path: chosen_data,
-        wasm_path,
+        wasm_path: chosen_wasm,
         metadata_path,
+        fmod_banks,
+        addressable_bundles,
     })
 }
 
@@ -300,9 +430,12 @@ pub fn build_unity_html5_kit(
         fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
     }
 
-    // 1. Media assets (Texture2D PNG, Sprite slices + spritesheet.json, AudioClip, TextAsset, Font, Mesh OBJ+GLB)
-    let media_report = unity_media::extract_unity_media(
+    // 1. Media assets (Texture2D PNG, Sprite + SpriteAtlas slices, AudioClip, TextAsset,
+    //    ScriptableObject JSON, Font, Mesh OBJ+textured GLB) + sibling Addressables `.bundle`s
+    let addressable_bundles_scanned = discovered.addressable_bundles.len();
+    let media_report = unity_media::extract_unity_media_with_extras(
         &discovered.data_path,
+        &discovered.addressable_bundles,
         output_dir,
         &ExtractMediaOptions {
             kind: MediaKindFilter::All,
@@ -310,6 +443,18 @@ pub fn build_unity_html5_kit(
             raw_fallback: options.raw_fallback,
         },
     )?;
+
+    // 1b. FMOD `.bank` audio banks under StreamingAssets (RIFF -> multi-sample FSB5 -> WAV/MP3)
+    let mut fmod_audio_found = 0usize;
+    let mut fmod_audio_exported = 0usize;
+    for bank in &discovered.fmod_banks {
+        if let Ok(clips) =
+            unity_media::extract_fmod_bank_audio(bank, output_dir, options.asset_limit)
+        {
+            fmod_audio_found += clips.len();
+            fmod_audio_exported += clips.iter().filter(|c| c.status == "exported").count();
+        }
+    }
 
     // 2. Scene hierarchy & GameObjects / MonoBehaviours
     let scene_out = output_dir.map(|d| d.join("scenes"));
@@ -466,10 +611,14 @@ pub fn build_unity_html5_kit(
         textures_unsupported: media_report.textures_unsupported,
         sprites_found: media_report.sprites_found,
         sprites_exported: media_report.sprites_exported,
-        audio_found: media_report.audio_found,
-        audio_exported: media_report.audio_exported,
+        audio_found: media_report.audio_found + fmod_audio_found,
+        audio_exported: media_report.audio_exported + fmod_audio_exported,
+        fmod_audio_found,
+        fmod_audio_exported,
+        addressable_bundles_scanned,
         text_assets_found: media_report.text_assets_found,
         text_assets_exported: media_report.text_assets_exported,
+        scriptable_objects_exported: media_report.scriptable_objects_exported,
         fonts_found: media_report.fonts_found,
         fonts_exported: media_report.fonts_exported,
         meshes_found: media_report.meshes_found,
