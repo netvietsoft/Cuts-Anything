@@ -17,8 +17,8 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
-pub const MAX_UNITY_ASSET_BYTES: usize = 64 * 1024 * 1024;
-pub const MAX_UNITY_BUNDLE_BYTES: usize = 384 * 1024 * 1024;
+pub const MAX_UNITY_ASSET_BYTES: usize = 256 * 1024 * 1024;
+pub const MAX_UNITY_BUNDLE_BYTES: usize = 512 * 1024 * 1024;
 const MAX_SERIALIZED_TYPES: usize = 65_536;
 const MAX_SERIALIZED_OBJECTS: usize = 250_000;
 const MAX_TYPETREE_NODES: usize = 32_768;
@@ -322,7 +322,14 @@ fn sanitize_asset_filename(raw: &str) -> String {
             out.push('_');
         }
     }
-    if out.is_empty() { "asset".into() } else { out }
+    let trimmed = out.trim_matches(['.', ' ']);
+    if trimmed.is_empty() {
+        "asset".into()
+    } else if trimmed.len() > 100 {
+        trimmed[..100].to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 fn resolve_typetree_common_string(offset: u32, local_buf: &[u8]) -> String {
@@ -1114,6 +1121,26 @@ fn collect_from_raw_blob(name: &str, bytes: Vec<u8>, out: &mut Vec<UnityAssetBlo
         .file_name()
         .map(|s| s.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_else(|| name.to_ascii_lowercase());
+    if crate::unity_webgl::has_unity_web_data_magic(&bytes)
+        || matches!(
+            crate::unity_webgl::probe_bytes(&bytes),
+            Some((_, crate::unity_webgl::WebglInnerKind::UnityWebData))
+        )
+    {
+        if let Ok(parsed) = crate::unity_webgl::parse_unity_web_data_bytes(&bytes) {
+            for entry in &parsed.entries {
+                let nl = entry.name.to_ascii_lowercase();
+                if nl.ends_with(".ress") || nl.ends_with(".resource") {
+                    continue;
+                }
+                let slice = parsed.entry_bytes(entry);
+                if unity_fs::has_magic(slice) || looks_like_serialized_file(slice) {
+                    collect_from_raw_blob(&entry.name, slice.to_vec(), out);
+                }
+            }
+        }
+        return;
+    }
     if unity_fs::has_magic(&bytes) {
         let len = bytes.len() as u64;
         let mut cur = Cursor::new(bytes);
@@ -1236,6 +1263,10 @@ pub fn collect_unity_serialized_blobs(input: &Path) -> Result<Vec<UnityAssetBlob
                 || (fname.starts_with("sharedassets") && fname.ends_with(".assets"))
                 || fname.ends_with(".unity3d")
                 || fname.ends_with(".bundle")
+                || fname.ends_with(".data")
+                || fname.ends_with(".data.br")
+                || fname.ends_with(".data.gz")
+                || fname.ends_with(".data.unityweb")
                 || fname.starts_with("cab-")
             {
                 singles.push(p);
@@ -1367,7 +1398,7 @@ pub fn reconstruct_unity_project(
     max_assets: usize,
 ) -> Result<UnityProjectReport> {
     let il2cpp_meta = metadata_path
-        .and_then(|p| fs::read(p).ok())
+        .and_then(|p| crate::unity_webgl::load_il2cpp_metadata_from_path(p).ok())
         .and_then(|b| il2cpp::parse_metadata(&b).ok());
 
     let blobs = collect_unity_serialized_blobs(input)?;
@@ -1579,10 +1610,16 @@ pub fn reconstruct_unity_project(
     let mut emitted_meta_paths = BTreeSet::new();
     let mut meta_guids_emitted = 0usize;
     for ms in all_scripts.iter().take(1024) {
-        let ns_dir = if ms.namespace.is_empty() {
+        let ns_parts: Vec<String> = ms
+            .namespace
+            .split(['.', '/', '\\'])
+            .map(sanitize_asset_filename)
+            .filter(|s| !s.is_empty() && s != "asset")
+            .collect();
+        let ns_dir = if ns_parts.is_empty() {
             String::new()
         } else {
-            format!("{}/", ms.namespace.replace('.', "/"))
+            format!("{}/", ns_parts.join("/"))
         };
         let cls_clean = sanitize_asset_filename(&ms.class_name);
         let rel = format!("unity/Assets/Scripts/{ns_dir}{cls_clean}.cs.meta");

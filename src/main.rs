@@ -2323,11 +2323,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Inspect Unity IL2CPP `global-metadata.dat` and optionally recover native method VAs.
+    /// Inspect Unity IL2CPP `global-metadata.dat` (or `.data`/`.br`/`.unityweb`) and optionally recover native VAs or WebGL WASM func indices.
     Il2cppInspect {
         metadata: PathBuf,
         #[arg(long)]
         binary: Option<PathBuf>,
+        /// Filter methods/types by assembly (`user` for game-author assemblies, or a DLL name like `Assembly-CSharp.dll`).
+        #[arg(long)]
+        assembly: Option<String>,
+        /// Emit structured classes, fields, and methods grouped per assembly.
+        #[arg(long)]
+        types: bool,
         #[arg(long, default_value = ".cuts")]
         store: PathBuf,
         #[arg(long, default_value_t = 0)]
@@ -2460,6 +2466,52 @@ enum Command {
         extract: Option<String>,
         #[arg(long)]
         output: Option<PathBuf>,
+    },
+    /// Inspect or unpack a Unity WebGL container (`UnityWebData1.0`, `.data`, `.br`, `.gz`, `.unityweb`) or decompress `.wasm.br`/`.wasm.gz`.
+    WebglUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        inspect_only: bool,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
+    },
+    /// Inspect or export Unity `Texture2D` (PNG), `Sprite` slices + `spritesheet.json`, `AudioClip` (`.m4a`/`.ogg`/`.mp3`/`.wav`/`.fsb`), `TextAsset`, `Font`, and `Mesh` (`.obj`/`.glb`) assets.
+    UnityAssets {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value = "all")]
+        kind: String,
+        #[arg(long, default_value_t = 1000)]
+        limit: usize,
+        #[arg(long)]
+        raw_fallback: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export a complete Unity WebGL -> HTML5 port kit (textures, cropped sprites + spritesheet.json, audio, text assets, fonts, 3D meshes OBJ+GLB, scene hierarchy, and filtered Assembly-CSharp scripts/pseudocode).
+    UnityHtml5Kit {
+        path: PathBuf,
+        #[arg(long)]
+        wasm: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value = "user")]
+        assembly: String,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long, default_value_t = 0)]
+        decompile_user: usize,
+        #[arg(long)]
+        raw_fallback: bool,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        json: bool,
     },
     /// Compute cryptographic digests (MD5/128, SHA-1/160, SHA-256, SHA-512, SHA3, Keccak-256, BLAKE2b, SHAKE128/256 128/512/1024/1028/N-bit) or HMAC.
     Hash {
@@ -5474,11 +5526,22 @@ fn run(command: Command) -> Result<()> {
         Command::Il2cppInspect {
             metadata,
             binary,
+            assembly,
+            types,
             store,
             offset,
             limit,
             json,
-        } => run_il2cpp_inspect(&metadata, binary.as_deref(), &store, offset, limit, json)?,
+        } => run_il2cpp_inspect(
+            &metadata,
+            binary.as_deref(),
+            assembly.as_deref(),
+            types,
+            &store,
+            offset,
+            limit,
+            json,
+        )?,
         Command::Il2cppDecompile {
             binary,
             metadata,
@@ -5567,6 +5630,42 @@ fn run(command: Command) -> Result<()> {
             limit,
             extract.as_deref(),
             output.as_deref(),
+        )?,
+        Command::WebglUnpack {
+            path,
+            output,
+            inspect_only,
+            offset,
+            limit,
+        } => run_webgl_unpack(&path, output.as_deref(), inspect_only, offset, limit)?,
+        Command::UnityAssets {
+            path,
+            output,
+            kind,
+            limit,
+            raw_fallback,
+            json,
+        } => run_unity_assets(&path, output.as_deref(), &kind, limit, raw_fallback, json)?,
+        Command::UnityHtml5Kit {
+            path,
+            wasm,
+            output,
+            assembly,
+            limit,
+            decompile_user,
+            raw_fallback,
+            store,
+            json,
+        } => run_unity_html5_kit(
+            &path,
+            wasm.as_deref(),
+            output.as_deref(),
+            &assembly,
+            limit,
+            decompile_user,
+            raw_fallback,
+            &store,
+            json,
         )?,
         Command::Hash {
             path,
@@ -6819,42 +6918,87 @@ fn resolve_store_snapshot_or_path(store: &Path, input: &Path) -> Result<PathBuf>
     Ok(input.to_path_buf())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_il2cpp_inspect(
     metadata: &Path,
     binary: Option<&Path>,
+    assembly: Option<&str>,
+    types_mode: bool,
     store: &Path,
     offset: usize,
     limit: usize,
     json: bool,
 ) -> Result<()> {
     let metadata_path = resolve_store_snapshot_or_path(store, metadata)?;
-    let meta_bytes = std::fs::read(&metadata_path)?;
+    let meta_bytes = cuts::unity_webgl::load_il2cpp_metadata_from_path(&metadata_path)?;
+    if types_mode {
+        let parsed = if let Some(bin_input) = binary {
+            let bin_path = resolve_store_snapshot_or_path(store, bin_input)?;
+            cuts::il2cpp::recover_method_addresses(&bin_path, &meta_bytes)?
+        } else {
+            cuts::il2cpp::parse_metadata(&meta_bytes)?
+        };
+        let mut idx = cuts::il2cpp::build_assembly_script_index(&parsed, assembly);
+        if offset > 0 || idx.types.len() > limit {
+            idx.types = idx.types.into_iter().skip(offset).take(limit).collect();
+        }
+        if json {
+            println!("{}", serde_json::to_string_pretty(&idx)?);
+        } else {
+            println!(
+                "IL2CPP v{} [filter={}]: {} types, {}/{} methods resolved across {:?}",
+                idx.metadata_version,
+                idx.assembly_filter,
+                idx.total_types,
+                idx.resolved_methods,
+                idx.total_methods,
+                idx.assemblies
+            );
+            for ty in &idx.types {
+                println!(
+                    "  class {} [{}] ({} fields, {} methods)",
+                    ty.full_name,
+                    ty.image,
+                    ty.fields.len(),
+                    ty.methods.len()
+                );
+                if !ty.fields.is_empty() {
+                    println!("    fields: {}", ty.fields.join(", "));
+                }
+                for m in ty.methods.iter().take(16) {
+                    let loc = m
+                        .wasm_func_index
+                        .map(|f| format!("func#{f}"))
+                        .or_else(|| m.va.clone())
+                        .unwrap_or_else(|| "unresolved".to_owned());
+                    println!("    {loc}  {}({})", m.name, m.parameters.join(", "));
+                }
+            }
+        }
+        return Ok(());
+    }
+
     if let Some(bin_input) = binary {
         let bin_path = resolve_store_snapshot_or_path(store, bin_input)?;
         let parsed = cuts::il2cpp::recover_method_addresses(&bin_path, &meta_bytes)?;
-        let resolved: Vec<cuts::il2cpp::Il2CppMethodInfo> = parsed
+        let filtered: Vec<&cuts::il2cpp::MethodRecord> = parsed
             .methods
+            .iter()
+            .filter(|m| {
+                assembly.is_none_or(|f| cuts::il2cpp::matches_assembly_filter(&m.image_name, f))
+            })
+            .collect();
+        let resolved: Vec<cuts::il2cpp::Il2CppMethodInfo> = filtered
             .iter()
             .skip(offset)
             .take(limit)
-            .map(|m| cuts::il2cpp::Il2CppMethodInfo {
-                index: m.index,
-                image: m.image_name.clone(),
-                namespace: m.namespace.clone(),
-                declaring_type: m.declaring_type.clone(),
-                name: m.name.clone(),
-                full_name: m.display_name(),
-                token: m.token,
-                parameter_count: m.param_names.len() as u16,
-                parameters: m.param_names.clone(),
-                va: m.va.map(|v| format!("0x{v:x}")),
-            })
+            .map(|m| m.to_info())
             .collect();
-        let resolved_count = parsed.methods.iter().filter(|m| m.va.is_some()).count();
+        let resolved_count = filtered.iter().filter(|m| m.is_resolved()).count();
         let report = cuts::il2cpp::Il2CppRecoveryReport {
             status: "complete",
             metadata_version: parsed.version,
-            total_methods: parsed.methods.len(),
+            total_methods: filtered.len(),
             resolved_methods: resolved_count,
             matched_modules: parsed.images.len(),
             applied_annotations: 0,
@@ -6872,9 +7016,50 @@ fn run_il2cpp_inspect(
                 report.matched_modules
             );
             for m in &report.methods {
+                let loc = if let Some(fidx) = m.wasm_func_index {
+                    match m.wasm_table_slot {
+                        Some(slot) => format!("func#{fidx} (slot {slot})"),
+                        None => format!("func#{fidx}"),
+                    }
+                } else {
+                    m.va.as_deref().unwrap_or("unresolved").to_owned()
+                };
+                println!("  {loc}  {} ({})", m.full_name, m.parameters.join(", "));
+            }
+        }
+    } else if let Some(asm_filter) = assembly {
+        let parsed = cuts::il2cpp::parse_metadata(&meta_bytes)?;
+        let filtered: Vec<&cuts::il2cpp::MethodRecord> = parsed
+            .methods
+            .iter()
+            .filter(|m| cuts::il2cpp::matches_assembly_filter(&m.image_name, asm_filter))
+            .collect();
+        let methods: Vec<cuts::il2cpp::Il2CppMethodInfo> = filtered
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .map(|m| m.to_info())
+            .collect();
+        let out = serde_json::json!({
+            "status": "complete",
+            "version": parsed.version,
+            "assembly_filter": asm_filter,
+            "method_count": filtered.len(),
+            "methods": methods,
+        });
+        if json {
+            println!("{}", serde_json::to_string_pretty(&out)?);
+        } else {
+            println!(
+                "IL2CPP metadata v{} [filter={}]: {} methods",
+                parsed.version,
+                asm_filter,
+                filtered.len()
+            );
+            for m in &methods {
                 println!(
-                    "  {}  {} ({})",
-                    m.va.as_deref().unwrap_or("unresolved"),
+                    "  [{}] {} ({})",
+                    m.index,
                     m.full_name,
                     m.parameters.join(", ")
                 );
@@ -7230,6 +7415,156 @@ fn run_unityfs_inspect(
     println!("{}", serde_json::to_string_pretty(&rep)?);
     if rep.status != "complete" {
         anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+    }
+    Ok(())
+}
+
+fn run_webgl_unpack(
+    path: &Path,
+    output: Option<&Path>,
+    inspect_only: bool,
+    offset: usize,
+    limit: usize,
+) -> Result<()> {
+    if !inspect_only && let Some(out_dir) = output {
+        let rep = cuts::unity_webgl::unpack_path_to_dir(path, out_dir)?;
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+        return Ok(());
+    }
+    let rep = cuts::unity_webgl::inspect_path(path, offset, limit);
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    if rep.status != "complete" {
+        anyhow::bail!("{}", rep.message.unwrap_or_else(|| rep.status.to_owned()));
+    }
+    Ok(())
+}
+
+fn run_unity_assets(
+    path: &Path,
+    output: Option<&Path>,
+    kind: &str,
+    limit: usize,
+    raw_fallback: bool,
+    json: bool,
+) -> Result<()> {
+    let filter = cuts::unity_media::MediaKindFilter::parse(kind)?;
+    let opts = cuts::unity_media::ExtractMediaOptions {
+        kind: filter,
+        limit,
+        raw_fallback,
+    };
+    let rep = cuts::unity_media::extract_unity_media(path, output, &opts)?;
+    if json || output.is_some() {
+        println!("{}", serde_json::to_string_pretty(&rep)?);
+    } else {
+        println!(
+            "Unity {} ({}): {} serialized files, {} streams | Tex2D: {} (unsup {}) | Sprites: {} | Audio: {} | Text: {} | Fonts: {} | Meshes: {}",
+            rep.unity_version,
+            rep.source_kind,
+            rep.serialized_files_scanned,
+            rep.streams_loaded,
+            rep.textures_found,
+            rep.textures_unsupported,
+            rep.sprites_found,
+            rep.audio_found,
+            rep.text_assets_found,
+            rep.fonts_found,
+            rep.meshes_found
+        );
+        for t in &rep.textures {
+            println!(
+                "  [TEX] {} {}x{} {} ({} bytes) -> {}",
+                t.name, t.width, t.height, t.format_name, t.byte_size, t.status
+            );
+        }
+        for s in &rep.sprites {
+            println!(
+                "  [SPR] {} {}x{} @({},{}) atlas={} -> {}",
+                s.name, s.width, s.height, s.x, s.y, s.atlas_texture, s.status
+            );
+        }
+        for a in &rep.audio {
+            println!(
+                "  [AUD] {} {:.2}s {}ch {}Hz {} ({} bytes) -> {} [{}]",
+                a.name,
+                a.length_seconds,
+                a.channels,
+                a.frequency,
+                a.detected_format,
+                a.byte_size,
+                a.status,
+                a.media_type
+            );
+        }
+        for ta in &rep.text_assets {
+            println!(
+                "  [TXT] {}.{} ({} bytes) -> {}",
+                ta.name, ta.extension, ta.byte_size, ta.status
+            );
+        }
+        for f in &rep.fonts {
+            println!(
+                "  [FNT] {}.{} ({} bytes) -> {}",
+                f.name, f.format, f.byte_size, f.status
+            );
+        }
+        for m in &rep.meshes {
+            println!(
+                "  [MSH] {} {} verts, {} tris ({} submeshes) -> {}",
+                m.name, m.vertex_count, m.triangle_count, m.submesh_count, m.status
+            );
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_unity_html5_kit(
+    path: &Path,
+    wasm: Option<&Path>,
+    output: Option<&Path>,
+    assembly: &str,
+    limit: usize,
+    decompile_user: usize,
+    raw_fallback: bool,
+    store: &Path,
+    json: bool,
+) -> Result<()> {
+    let opts = cuts::unity_kit::UnityHtml5KitOptions {
+        wasm_path: wasm.map(Path::to_path_buf),
+        assembly_filter: assembly.to_owned(),
+        asset_limit: limit,
+        raw_fallback,
+        decompile_user_limit: decompile_user,
+        store_root: Some(store.to_path_buf()),
+    };
+    let summary = cuts::unity_kit::build_unity_html5_kit(path, output, &opts)?;
+    if json || output.is_some() {
+        println!("{}", serde_json::to_string_pretty(&summary)?);
+    } else {
+        println!(
+            "Unity HTML5 Kit (Unity {}, IL2CPP v{}): tex={}/{} (unsup {}), sprites={}/{}, audio={}/{}, text={}/{}, fonts={}/{}, meshes={}/{}, scenes={}, GOs={}, user_types={}, user_methods={}/{}",
+            summary.unity_version,
+            summary.il2cpp_metadata_version,
+            summary.textures_exported,
+            summary.textures_found,
+            summary.textures_unsupported,
+            summary.sprites_exported,
+            summary.sprites_found,
+            summary.audio_exported,
+            summary.audio_found,
+            summary.text_assets_exported,
+            summary.text_assets_found,
+            summary.fonts_exported,
+            summary.fonts_found,
+            summary.meshes_exported,
+            summary.meshes_found,
+            summary.scenes_emitted,
+            summary.game_objects_recovered,
+            summary.user_types,
+            summary.user_methods_resolved,
+            summary.user_methods_total
+        );
     }
     Ok(())
 }

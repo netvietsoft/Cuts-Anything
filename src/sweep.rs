@@ -2844,6 +2844,9 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::UnityFs => {
             "this is a UnityFS asset bundle: list nodes with CLI unityfs-inspect / MCP inspect_unityfs or extract any node by index with CLI materialize"
         }
+        ArtifactKind::UnityWebData => {
+            "this is a Unity WebGL UnityWebData1.0 bundle: unpack with CLI webgl-unpack, extract Texture2D/AudioClip with CLI unity-assets, or materialize any entry by index"
+        }
         // MH_PRELOAD (filetype 5): firmware whose segments describe a
         // preloaded memory image rather than a file the Mach-O loader maps.
         ArtifactKind::MachO

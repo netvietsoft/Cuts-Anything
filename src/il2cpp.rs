@@ -6,11 +6,12 @@
 //! string literals are mapped statically onto native binary addresses and passed
 //! to Cuts Anything's ARM64/x64/ARM32 C decompiler.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+use wasmparser::{DataKind, ElementItems, ElementKind, Operator, Parser, Payload, TypeRef};
 
 use crate::annotations;
 use crate::image::Image;
@@ -30,7 +31,7 @@ pub struct Il2CppImageInfo {
     pub token: u32,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Il2CppMethodInfo {
     pub index: usize,
     pub image: String,
@@ -43,6 +44,10 @@ pub struct Il2CppMethodInfo {
     pub parameters: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub va: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wasm_func_index: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wasm_table_slot: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -116,9 +121,32 @@ pub struct MethodRecord {
     pub token: u32,
     pub param_names: Vec<String>,
     pub va: Option<u64>,
+    pub wasm_func_index: Option<u32>,
+    pub wasm_table_slot: Option<u32>,
 }
 
 impl MethodRecord {
+    pub fn is_resolved(&self) -> bool {
+        self.va.is_some() || self.wasm_func_index.is_some()
+    }
+
+    pub fn to_info(&self) -> Il2CppMethodInfo {
+        Il2CppMethodInfo {
+            index: self.index,
+            image: self.image_name.clone(),
+            namespace: self.namespace.clone(),
+            declaring_type: self.declaring_type.clone(),
+            name: self.name.clone(),
+            full_name: self.display_name(),
+            token: self.token,
+            parameter_count: self.param_names.len() as u16,
+            parameters: self.param_names.clone(),
+            va: self.va.map(|v| format!("0x{v:x}")),
+            wasm_func_index: self.wasm_func_index,
+            wasm_table_slot: self.wasm_table_slot,
+        }
+    }
+
     pub fn c_symbol_name(&self) -> String {
         let mut raw = String::new();
         if !self.namespace.is_empty() {
@@ -205,9 +233,12 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
     ensure!(magic == METADATA_MAGIC, "invalid global-metadata.dat magic");
     let version = r_u32(bytes, 4)?;
     ensure!(
-        (20..=35).contains(&version),
+        (20..=39).contains(&version),
         "unsupported IL2CPP metadata version {version}"
     );
+    if version >= 38 {
+        return parse_metadata_v38_plus(bytes, version);
+    }
 
     let sl_off = r_u32(bytes, 0x08)? as usize;
     let sl_size = r_u32(bytes, 0x0c)? as usize;
@@ -385,6 +416,8 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
             token,
             param_names: mp,
             va: None,
+            wasm_func_index: None,
+            wasm_table_slot: None,
         });
     }
 
@@ -420,6 +453,422 @@ pub fn parse_metadata(bytes: &[u8]) -> Result<ParsedMetadata> {
         types: type_records,
         string_literal_va_map: BTreeMap::new(),
     })
+}
+
+/// Unity 6000.3+ (IL2CPP metadata v38-v39) parser.
+/// Header entries switch from `(offset, size)` pairs to 12-byte `(offset, size, count)` triples,
+/// and compact records use 16-bit type/generic indices where applicable (30B methods, 76B types,
+/// 36B images, 10B params/fields, 4B stringLiteral offsets).
+fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata> {
+    ensure!(
+        bytes.len() >= 0x108,
+        "IL2CPP v{version} global-metadata.dat header truncated"
+    );
+
+    let read_triple = |off: usize| -> Result<(usize, usize, usize)> {
+        let t_off = r_u32(bytes, off)? as usize;
+        let t_sz = r_u32(bytes, off + 4)? as usize;
+        let t_cnt = r_u32(bytes, off + 8)? as usize;
+        check_table_bounds(bytes, t_off, t_sz)?;
+        Ok((t_off, t_sz, t_cnt))
+    };
+
+    let (sl_off, sl_sz, sl_cnt) = read_triple(0x08)?;
+    let (sld_off, sld_sz, _sld_cnt) = read_triple(0x14)?;
+    let (str_off, str_sz, _str_cnt) = read_triple(0x20)?;
+    let (methods_off, methods_sz, methods_cnt) = read_triple(0x44)?;
+    let (params_off, params_sz, params_cnt) = read_triple(0x80)?;
+    let (fields_off, fields_sz, fields_cnt) = read_triple(0x8c)?;
+    let (types_off, types_sz, types_cnt) = read_triple(0xec)?;
+    let (images_off, images_sz, images_cnt) = read_triple(0xf8)?;
+
+    // String literals: `sl_cnt` u32 offsets into `stringLiteralData`, giving `sl_cnt - 1` strings.
+    let mut string_literals = Vec::new();
+    if sl_cnt >= 2 && sl_sz >= sl_cnt * 4 {
+        let lit_n = (sl_cnt - 1).min(MAX_ITEMS);
+        string_literals.reserve(lit_n);
+        for i in 0..lit_n {
+            let start = r_u32(bytes, sl_off + i * 4)? as usize;
+            let end = r_u32(bytes, sl_off + (i + 1) * 4)? as usize;
+            if end >= start && end <= sld_sz && sld_off + end <= bytes.len() {
+                string_literals.push(
+                    String::from_utf8_lossy(&bytes[sld_off + start..sld_off + end]).into_owned(),
+                );
+            } else {
+                string_literals.push(String::new());
+            }
+        }
+    }
+
+    // Parameters (10B packed in v39: nameIndex u32, token u32, typeIndex u16; or 12B fallback)
+    let param_stride = if params_cnt > 0 && params_sz.is_multiple_of(params_cnt) {
+        params_sz / params_cnt
+    } else {
+        10
+    };
+    let mut param_names = Vec::with_capacity(params_cnt.min(MAX_ITEMS));
+    if param_stride >= 8 {
+        for i in 0..params_cnt.min(MAX_ITEMS) {
+            let rec = params_off + i * param_stride;
+            if rec + 4 > bytes.len() {
+                break;
+            }
+            let nidx = r_u32(bytes, rec)?;
+            param_names.push(read_pool_cstr(bytes, str_off, str_sz, nidx));
+        }
+    }
+
+    // Fields (10B packed in v39: nameIndex u32, typeIndex u16, token u32; or 12B fallback)
+    let field_stride = if fields_cnt > 0 && fields_sz.is_multiple_of(fields_cnt) {
+        fields_sz / fields_cnt
+    } else {
+        10
+    };
+    let mut all_fields: Vec<Il2CppFieldRecord> = Vec::with_capacity(fields_cnt.min(MAX_ITEMS));
+    if field_stride >= 10 {
+        for i in 0..fields_cnt.min(MAX_ITEMS) {
+            let rec = fields_off + i * field_stride;
+            if rec + field_stride > bytes.len() {
+                break;
+            }
+            let nidx = r_u32(bytes, rec)?;
+            let (ty_idx, tok) = if field_stride == 10 {
+                (i32::from(r_u16(bytes, rec + 4)?), r_u32(bytes, rec + 6)?)
+            } else {
+                (r_u32(bytes, rec + 4)? as i32, r_u32(bytes, rec + 8)?)
+            };
+            all_fields.push(Il2CppFieldRecord {
+                name: read_pool_cstr(bytes, str_off, str_sz, nidx),
+                token: tok,
+                type_index: ty_idx,
+            });
+        }
+    }
+
+    // Images (36B in v39: nameIndex u32@0, assemblyIndex u32@4, typeStart u16@8, typeCount u16@10,
+    // token u32@24; or 40B fallback with u32 typeStart@8, typeCount@12)
+    let img_stride = if images_cnt > 0 && images_sz.is_multiple_of(images_cnt) {
+        images_sz / images_cnt
+    } else {
+        36
+    };
+    let mut images = Vec::with_capacity(images_cnt.min(MAX_ITEMS));
+    if img_stride >= 28 {
+        for i in 0..images_cnt.min(MAX_ITEMS) {
+            let rec = images_off + i * img_stride;
+            if rec + img_stride > bytes.len() {
+                break;
+            }
+            let name_idx = r_u32(bytes, rec)?;
+            let name = read_pool_cstr(bytes, str_off, str_sz, name_idx);
+            let (type_start, type_count, token) = if img_stride == 36 {
+                (
+                    u32::from(r_u16(bytes, rec + 8)?),
+                    u32::from(r_u16(bytes, rec + 10)?),
+                    r_u32(bytes, rec + 24)?,
+                )
+            } else {
+                (
+                    r_u32(bytes, rec + 8)?,
+                    r_u32(bytes, rec + 12)?,
+                    r_u32(bytes, rec + img_stride - 4)?,
+                )
+            };
+            images.push(Il2CppImageInfo {
+                index: i,
+                name,
+                type_start,
+                type_count,
+                token,
+            });
+        }
+    }
+
+    let mut type_to_image: Vec<String> = vec![String::new(); types_cnt.min(MAX_ITEMS)];
+    for img in &images {
+        let start = img.type_start as usize;
+        let end = start
+            .saturating_add(img.type_count as usize)
+            .min(type_to_image.len());
+        for slot in &mut type_to_image[start..end] {
+            *slot = img.name.clone();
+        }
+    }
+
+    // TypeDefinitions (76B packed in v39:
+    // +0x00 nameIndex: u32, +0x04 namespaceIndex: u32, +0x0c parentIndex: u16,
+    // +0x14 fieldStart: u32, +0x18 methodStart: u32, +0x34 methodCount: u16, +0x38 fieldCount: u16)
+    let type_stride = if types_cnt > 0 && types_sz.is_multiple_of(types_cnt) {
+        types_sz / types_cnt
+    } else {
+        76
+    };
+    let mut type_records = Vec::with_capacity(types_cnt.min(MAX_ITEMS));
+    if type_stride >= 60 {
+        for i in 0..types_cnt.min(MAX_ITEMS) {
+            let rec = types_off + i * type_stride;
+            if rec + type_stride > bytes.len() {
+                break;
+            }
+            let name = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec)?);
+            let namespace = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec + 4)?);
+            let (parent_index, field_start, method_start, method_count, field_count) =
+                if type_stride == 76 {
+                    let p_raw = r_u16(bytes, rec + 0x0c)?;
+                    let parent = if p_raw == u16::MAX {
+                        -1
+                    } else {
+                        i32::from(p_raw)
+                    };
+                    let fstart = r_u32(bytes, rec + 0x14)?;
+                    let mstart = r_u32(bytes, rec + 0x18)?;
+                    let mcnt = r_u16(bytes, rec + 0x34)?;
+                    let fcnt = r_u16(bytes, rec + 0x38)?;
+                    (parent, fstart, mstart, mcnt, fcnt)
+                } else {
+                    let parent = r_u32(bytes, rec + 0x14)? as i32;
+                    let fstart = r_u32(bytes, rec + 0x20)?;
+                    let mstart = r_u32(bytes, rec + 0x24)?;
+                    let mcnt = r_u16(bytes, rec + type_stride - 24)?;
+                    let fcnt = r_u16(bytes, rec + type_stride - 20)?;
+                    (parent, fstart, mstart, mcnt, fcnt)
+                };
+            let mut fields = Vec::new();
+            if field_start != u32::MAX && field_count > 0 {
+                let fs = field_start as usize;
+                let fe = fs
+                    .saturating_add(usize::from(field_count))
+                    .min(all_fields.len());
+                if fs < fe {
+                    fields.extend_from_slice(&all_fields[fs..fe]);
+                }
+            }
+            let image_name = type_to_image
+                .get(i)
+                .cloned()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "Assembly-CSharp.dll".to_owned());
+            type_records.push(Il2CppTypeRecord {
+                index: i,
+                image_name,
+                namespace,
+                name,
+                parent_index,
+                fields,
+                method_start,
+                method_count,
+            });
+        }
+    }
+
+    // Methods (30B packed in v39:
+    // +0x00 nameIndex: u32, +0x04 declaringType: u16, +0x06 returnType: u16,
+    // +0x08 returnParameterToken: u32, +0x0c parameterStart: u32,
+    // +0x10 genericContainerIndex: u16, +0x12 token: u32,
+    // +0x16 flags: u16, +0x18 iflags: u16, +0x1a slot: u16, +0x1c parameterCount: u16)
+    let method_stride = if methods_cnt > 0 && methods_sz.is_multiple_of(methods_cnt) {
+        methods_sz / methods_cnt
+    } else {
+        30
+    };
+    let mut methods = Vec::with_capacity(methods_cnt.min(MAX_ITEMS));
+    if method_stride >= 30 {
+        for i in 0..methods_cnt.min(MAX_ITEMS) {
+            let rec = methods_off + i * method_stride;
+            if rec + method_stride > bytes.len() {
+                break;
+            }
+            let name = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec)?);
+            let (decl_idx, param_start, token, pcount) = if method_stride == 30 {
+                (
+                    usize::from(r_u16(bytes, rec + 0x04)?),
+                    r_u32(bytes, rec + 0x0c)?,
+                    r_u32(bytes, rec + 0x12)?,
+                    r_u16(bytes, rec + 0x1c)?,
+                )
+            } else {
+                (
+                    r_u32(bytes, rec + 0x04)? as usize,
+                    r_u32(bytes, rec + 0x10)?,
+                    r_u32(bytes, rec + 0x18)?,
+                    r_u16(bytes, rec + method_stride - 2)?,
+                )
+            };
+            let (ns, decl_type, image_name) = type_records
+                .get(decl_idx)
+                .map(|t| (t.namespace.clone(), t.name.clone(), t.image_name.clone()))
+                .unwrap_or_else(|| (String::new(), format!("Type_{decl_idx}"), String::new()));
+
+            let mut mp = Vec::with_capacity(usize::from(pcount));
+            if param_start != u32::MAX {
+                for pi in 0..usize::from(pcount) {
+                    let pidx = (param_start as usize).saturating_add(pi);
+                    let pn = param_names
+                        .get(pidx)
+                        .filter(|s| !s.is_empty())
+                        .cloned()
+                        .unwrap_or_else(|| format!("p{pi}"));
+                    mp.push(pn);
+                }
+            }
+            methods.push(MethodRecord {
+                index: i,
+                image_name,
+                namespace: ns,
+                declaring_type: decl_type,
+                name,
+                token,
+                param_names: mp,
+                va: None,
+                wasm_func_index: None,
+                wasm_table_slot: None,
+            });
+        }
+    }
+
+    Ok(ParsedMetadata {
+        version,
+        string_literals,
+        images,
+        methods,
+        types: type_records,
+        string_literal_va_map: BTreeMap::new(),
+    })
+}
+
+/// Returns `true` for standard .NET / Mono / Unity engine runtime assemblies so
+/// callers can filter down to game-author assemblies (`Assembly-CSharp.dll`, etc.).
+pub fn is_runtime_library_assembly(image_name: &str) -> bool {
+    let lower = image_name.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "mscorlib.dll" | "netstandard.dll" | "system.dll" | "mono.security.dll"
+    ) || lower.starts_with("system.")
+        || lower.starts_with("mono.")
+        || lower.starts_with("unityengine.")
+        || lower.starts_with("unityengine.dll")
+        || lower.starts_with("unity.")
+        || lower.starts_with("unityeditor.")
+        || lower.starts_with("microsoft.")
+        || lower.starts_with("newtonsoft.")
+}
+
+/// Match an IL2CPP assembly name against a CLI/MCP filter:
+/// - `"user"` or `"game"` keeps only non-runtime game-author assemblies.
+/// - Any other value matches case-insensitively by full name, stem without `.dll`, or substring.
+pub fn matches_assembly_filter(image_name: &str, filter: &str) -> bool {
+    let f = filter.trim();
+    if f.is_empty() || f.eq_ignore_ascii_case("all") {
+        return true;
+    }
+    if f.eq_ignore_ascii_case("user") || f.eq_ignore_ascii_case("game") {
+        return !is_runtime_library_assembly(image_name);
+    }
+    let stem = image_name
+        .strip_suffix(".dll")
+        .or_else(|| image_name.strip_suffix(".DLL"))
+        .unwrap_or(image_name);
+    image_name.eq_ignore_ascii_case(f)
+        || stem.eq_ignore_ascii_case(f)
+        || image_name
+            .to_ascii_lowercase()
+            .contains(&f.to_ascii_lowercase())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppScriptTypeEntry {
+    pub image: String,
+    pub namespace: String,
+    pub name: String,
+    pub full_name: String,
+    pub fields: Vec<String>,
+    pub methods: Vec<Il2CppMethodInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppScriptIndex {
+    pub metadata_version: u32,
+    pub assembly_filter: String,
+    pub assemblies: Vec<String>,
+    pub total_types: usize,
+    pub total_methods: usize,
+    pub resolved_methods: usize,
+    pub types: Vec<Il2CppScriptTypeEntry>,
+}
+
+/// Group parsed/recovered IL2CPP types, fields, and methods per assembly (optionally
+/// filtered by `"user"` or a specific DLL name such as `"Assembly-CSharp.dll"`).
+pub fn build_assembly_script_index(
+    meta: &ParsedMetadata,
+    assembly_filter: Option<&str>,
+) -> Il2CppScriptIndex {
+    let filter_str = assembly_filter.unwrap_or("all");
+    let mut methods_by_type: HashMap<(String, String, String), Vec<Il2CppMethodInfo>> =
+        HashMap::new();
+    let mut total_methods = 0usize;
+    let mut resolved_methods = 0usize;
+    let mut assembly_set: BTreeMap<String, ()> = BTreeMap::new();
+
+    for m in &meta.methods {
+        if !matches_assembly_filter(&m.image_name, filter_str) {
+            continue;
+        }
+        assembly_set.insert(m.image_name.clone(), ());
+        total_methods += 1;
+        if m.is_resolved() {
+            resolved_methods += 1;
+        }
+        methods_by_type
+            .entry((
+                m.image_name.clone(),
+                m.namespace.clone(),
+                m.declaring_type.clone(),
+            ))
+            .or_default()
+            .push(m.to_info());
+    }
+
+    let mut types = Vec::new();
+    for ty in &meta.types {
+        if !matches_assembly_filter(&ty.image_name, filter_str) {
+            continue;
+        }
+        if ty.name == "<Module>" || ty.name.starts_with('<') {
+            continue;
+        }
+        assembly_set.insert(ty.image_name.clone(), ());
+        let full_name = if ty.namespace.is_empty() {
+            ty.name.clone()
+        } else {
+            format!("{}.{}", ty.namespace, ty.name)
+        };
+        let key = (ty.image_name.clone(), ty.namespace.clone(), ty.name.clone());
+        let methods = methods_by_type.remove(&key).unwrap_or_default();
+        let fields = ty
+            .fields
+            .iter()
+            .map(|f| f.name.clone())
+            .filter(|n| !n.is_empty())
+            .collect();
+        types.push(Il2CppScriptTypeEntry {
+            image: ty.image_name.clone(),
+            namespace: ty.namespace.clone(),
+            name: ty.name.clone(),
+            full_name,
+            fields,
+            methods,
+        });
+    }
+
+    Il2CppScriptIndex {
+        metadata_version: meta.version,
+        assembly_filter: filter_str.to_owned(),
+        assemblies: assembly_set.into_keys().collect(),
+        total_types: types.len(),
+        total_methods,
+        resolved_methods,
+        types,
+    }
 }
 
 fn pick_method_stride(
@@ -665,7 +1114,9 @@ fn find_and_parse_images(
 }
 
 pub fn inspect_metadata(bytes: &[u8], offset: usize, limit: usize) -> Il2CppMetadataReport {
-    match parse_metadata(bytes) {
+    let parsed_res = crate::unity_webgl::extract_il2cpp_metadata_from_bytes(bytes)
+        .and_then(|raw| parse_metadata(&raw));
+    match parsed_res {
         Ok(parsed) => {
             let total = parsed.methods.len();
             let capped = limit.max(1).min(500);
@@ -673,18 +1124,7 @@ pub fn inspect_metadata(bytes: &[u8], offset: usize, limit: usize) -> Il2CppMeta
             let methods = if offset < end {
                 parsed.methods[offset..end]
                     .iter()
-                    .map(|m| Il2CppMethodInfo {
-                        index: m.index,
-                        image: m.image_name.clone(),
-                        namespace: m.namespace.clone(),
-                        declaring_type: m.declaring_type.clone(),
-                        name: m.name.clone(),
-                        full_name: m.display_name(),
-                        token: m.token,
-                        parameter_count: m.param_names.len() as u16,
-                        parameters: m.param_names.clone(),
-                        va: m.va.map(|v| format!("0x{v:x}")),
-                    })
+                    .map(MethodRecord::to_info)
                     .collect()
             } else {
                 Vec::new()
@@ -796,15 +1236,473 @@ fn assign_module_methods(meta: &mut ParsedMetadata, module_methods: &BTreeMap<St
     }
 }
 
+struct WasmLinearMemory<'a> {
+    segments: Vec<(u32, &'a [u8])>,
+    mem_limit: u32,
+}
+
+impl<'a> WasmLinearMemory<'a> {
+    fn new(mut segments: Vec<(u32, &'a [u8])>, min_memory_bytes: u32) -> Self {
+        segments.sort_by_key(|(base, _)| *base);
+        let max_seg_end = segments
+            .iter()
+            .map(|(base, data)| base.saturating_add(u32::try_from(data.len()).unwrap_or(u32::MAX)))
+            .max()
+            .unwrap_or(0);
+        // Round up to a 64 KiB WebAssembly page so trailing zero-initialized BSS
+        // bytes omitted by wasm-ld stay readable as 0.
+        let rounded_seg_end = max_seg_end.saturating_add(65_535) & !65_535;
+        let mem_limit = min_memory_bytes.max(rounded_seg_end);
+        Self {
+            segments,
+            mem_limit,
+        }
+    }
+
+    fn read_byte(&self, addr: u32) -> Option<u8> {
+        if addr >= self.mem_limit {
+            return None;
+        }
+        let idx = self.segments.partition_point(|(base, _)| *base <= addr);
+        if idx > 0 {
+            let (base, data) = self.segments[idx - 1];
+            let off = (addr - base) as usize;
+            if let Some(&b) = data.get(off) {
+                return Some(b);
+            }
+        }
+        // Uncovered gaps inside linear memory are zero-initialized in WebAssembly.
+        Some(0)
+    }
+
+    fn read_u32(&self, addr: u32) -> Option<u32> {
+        let end = addr.checked_add(4)?;
+        if end > self.mem_limit {
+            return None;
+        }
+        let idx = self.segments.partition_point(|(base, _)| *base <= addr);
+        if idx > 0 {
+            let (base, data) = self.segments[idx - 1];
+            let off = (addr - base) as usize;
+            if let Some(bytes) = data.get(off..off + 4) {
+                return Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+            }
+        }
+        Some(u32::from_le_bytes([
+            self.read_byte(addr)?,
+            self.read_byte(addr + 1)?,
+            self.read_byte(addr + 2)?,
+            self.read_byte(addr + 3)?,
+        ]))
+    }
+}
+
+fn eval_wasm_const_u32(expr: &wasmparser::ConstExpr<'_>, globals: &[u32]) -> Option<u32> {
+    let mut reader = expr.get_operators_reader();
+    let mut value = None;
+    while let Ok(op) = reader.read() {
+        match op {
+            Operator::I32Const { value: v } => value = Some(v as u32),
+            Operator::GlobalGet { global_index } => {
+                value = Some(globals.get(global_index as usize).copied().unwrap_or(0));
+            }
+            Operator::End => break,
+            _ => {}
+        }
+    }
+    value
+}
+
+fn find_wasm_assembly_names(
+    mem: &WasmLinearMemory<'_>,
+    target_names: &HashSet<String>,
+) -> HashMap<u32, String> {
+    let mut name_addrs = HashMap::new();
+    let mut suffix_targets = false;
+    let mut other_targets = Vec::new();
+    for name in target_names {
+        if name.ends_with(".dll") || name.ends_with(".exe") {
+            suffix_targets = true;
+        } else {
+            other_targets.push(name.as_str());
+        }
+    }
+
+    for &(base, seg) in &mem.segments {
+        if suffix_targets && seg.len() >= 5 {
+            for i in 0..=seg.len() - 5 {
+                let tail = &seg[i..i + 5];
+                if tail != b".dll\0" && tail != b".exe\0" {
+                    continue;
+                }
+                let end = i + 4;
+                let min_start = end.saturating_sub(160);
+                let mut start = i;
+                while start > min_start {
+                    let prev = seg[start - 1];
+                    if prev == 0 || !prev.is_ascii_graphic() {
+                        break;
+                    }
+                    start -= 1;
+                }
+                if let Ok(candidate) = std::str::from_utf8(&seg[start..end])
+                    && target_names.contains(candidate)
+                {
+                    let addr = base.wrapping_add(start as u32);
+                    name_addrs
+                        .entry(addr)
+                        .or_insert_with(|| candidate.to_owned());
+                }
+            }
+        }
+
+        for target in &other_targets {
+            let mut needle = target.as_bytes().to_vec();
+            needle.push(0);
+            if needle.len() > seg.len() {
+                continue;
+            }
+            let mut pos = 0usize;
+            while pos + needle.len() <= seg.len() {
+                if let Some(found) = seg[pos..]
+                    .windows(needle.len())
+                    .position(|w| w == needle.as_slice())
+                {
+                    let abs = base.wrapping_add((pos + found) as u32);
+                    name_addrs
+                        .entry(abs)
+                        .or_insert_with(|| (*target).to_owned());
+                    pos += found + 1;
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    name_addrs
+}
+
+/// Recover IL2CPP C# method mappings (`wasm_table_slot` -> `wasm_func_index`) from a
+/// Unity WebGL `.wasm` (raw, Gzip, or Brotli) paired with `global-metadata.dat`
+/// (raw, compressed, or inside `UnityWebData1.0`).
+pub fn recover_wasm_method_indices(
+    wasm_bytes: &[u8],
+    metadata_bytes: &[u8],
+) -> Result<ParsedMetadata> {
+    let raw_meta = crate::unity_webgl::extract_il2cpp_metadata_from_bytes(metadata_bytes)?;
+    let mut meta = parse_metadata(&raw_meta)?;
+
+    let (raw_wasm, _) = crate::unity_webgl::decompress_wasm_bytes_capped(
+        wasm_bytes,
+        (crate::wasm::MAX_MODULE_BYTES as usize) + 1,
+    )?;
+    ensure!(
+        raw_wasm.starts_with(b"\0asm"),
+        "input is not a WebAssembly module"
+    );
+    ensure!(
+        raw_wasm.len() as u64 <= crate::wasm::MAX_MODULE_BYTES,
+        "WebAssembly module exceeds the 256 MiB input limit"
+    );
+
+    let mut globals: Vec<u32> = Vec::new();
+    let mut elem_table: HashMap<u32, u32> = HashMap::new();
+    let mut data_segments: Vec<(u32, &[u8])> = Vec::new();
+    let mut min_memory_bytes: u32 = 0;
+
+    for payload in Parser::new(0).parse_all(&raw_wasm) {
+        let payload = payload.context("parsing WebAssembly module for IL2CPP mapping")?;
+        match payload {
+            Payload::ImportSection(section) => {
+                for import in section.into_imports() {
+                    let import = import?;
+                    match import.ty {
+                        TypeRef::Global(_) => {
+                            // Emscripten/Unity WebGL imported globals such as `env.tableBase`
+                            // default to base 0 for indirect table indexing.
+                            globals.push(0);
+                        }
+                        TypeRef::Memory(mem_ty) => {
+                            let bytes = u32::try_from(mem_ty.initial.saturating_mul(65_536))
+                                .unwrap_or(u32::MAX);
+                            min_memory_bytes = min_memory_bytes.max(bytes);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Payload::MemorySection(section) => {
+                for mem_ty in section {
+                    let mem_ty = mem_ty?;
+                    let bytes =
+                        u32::try_from(mem_ty.initial.saturating_mul(65_536)).unwrap_or(u32::MAX);
+                    min_memory_bytes = min_memory_bytes.max(bytes);
+                }
+            }
+            Payload::GlobalSection(section) => {
+                for global in section {
+                    let global = global?;
+                    let val = eval_wasm_const_u32(&global.init_expr, &globals).unwrap_or(0);
+                    globals.push(val);
+                }
+            }
+            Payload::ElementSection(section) => {
+                for elem in section {
+                    let elem = elem?;
+                    if let ElementKind::Active {
+                        table_index,
+                        offset_expr,
+                    } = elem.kind
+                        && table_index.unwrap_or(0) == 0
+                        && let Some(base) = eval_wasm_const_u32(&offset_expr, &globals)
+                    {
+                        match elem.items {
+                            ElementItems::Functions(reader) => {
+                                for (idx, func_idx) in reader.into_iter().enumerate() {
+                                    let func_idx = func_idx?;
+                                    elem_table.insert(base.wrapping_add(idx as u32), func_idx);
+                                }
+                            }
+                            ElementItems::Expressions(_, reader) => {
+                                for (idx, expr) in reader.into_iter().enumerate() {
+                                    let expr = expr?;
+                                    let mut ops = expr.get_operators_reader();
+                                    while let Ok(op) = ops.read() {
+                                        if let Operator::RefFunc { function_index } = op {
+                                            elem_table.insert(
+                                                base.wrapping_add(idx as u32),
+                                                function_index,
+                                            );
+                                            break;
+                                        }
+                                        if matches!(op, Operator::End) {
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Payload::DataSection(section) => {
+                for data in section {
+                    let data = data?;
+                    if let DataKind::Active {
+                        memory_index: 0,
+                        offset_expr,
+                    } = data.kind
+                        && let Some(base) = eval_wasm_const_u32(&offset_expr, &globals)
+                    {
+                        data_segments.push((base, data.data));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if elem_table.is_empty() || data_segments.is_empty() {
+        return Ok(meta);
+    }
+
+    let mem = WasmLinearMemory::new(data_segments, min_memory_bytes);
+    let target_names: HashSet<String> = meta
+        .images
+        .iter()
+        .map(|i| i.name.clone())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let name_addrs = find_wasm_assembly_names(&mem, &target_names);
+
+    // Strategy 1: Scan 4-byte aligned wasm32 `Il2CppCodeGenModule` structs:
+    // `{ name_ptr: u32, method_pointer_count: u32, method_pointers: u32 }`.
+    // Read fields via `WasmLinearMemory::read_u32` so zero-initialized gaps split
+    // by `wasm-ld` inside structs or method pointer arrays decode cleanly as 0.
+    let mut best_modules: BTreeMap<String, (usize, u32, u32)> = BTreeMap::new();
+    if !name_addrs.is_empty() {
+        for &(base, seg) in &mem.segments {
+            if seg.is_empty() {
+                continue;
+            }
+            let start_addr = base & !3;
+            let end_addr = base.saturating_add(u32::try_from(seg.len()).unwrap_or(0));
+            let mut addr = start_addr;
+            while addr < end_addr {
+                let Some(name_ptr) = mem.read_u32(addr) else {
+                    break;
+                };
+                if let Some(mod_name) = name_addrs.get(&name_ptr)
+                    && let Some(count) = mem.read_u32(addr.wrapping_add(4))
+                    && let Some(ptrs_addr) = mem.read_u32(addr.wrapping_add(8))
+                {
+                    if (1..=500_000).contains(&count)
+                        && ptrs_addr != 0
+                        && (ptrs_addr & 3) == 0
+                        && let Some(last_off) = (count - 1).checked_mul(4)
+                        && let Some(last_addr) = ptrs_addr.checked_add(last_off)
+                        && mem.read_u32(ptrs_addr).is_some()
+                        && mem.read_u32(last_addr).is_some()
+                    {
+                        let sample_head = count.min(32);
+                        let mut valid_nonzero = 0usize;
+                        let mut bad = false;
+                        for idx in 0..sample_head {
+                            let Some(slot) = mem.read_u32(ptrs_addr + idx * 4) else {
+                                bad = true;
+                                break;
+                            };
+                            if slot != 0 {
+                                if elem_table.contains_key(&slot) {
+                                    valid_nonzero += 1;
+                                } else {
+                                    bad = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if !bad && count > sample_head {
+                            let step = ((count - sample_head) / 64).max(1);
+                            let mut idx = sample_head;
+                            while idx < count {
+                                let Some(slot) = mem.read_u32(ptrs_addr + idx * 4) else {
+                                    bad = true;
+                                    break;
+                                };
+                                if slot != 0 {
+                                    if elem_table.contains_key(&slot) {
+                                        valid_nonzero += 1;
+                                    } else {
+                                        bad = true;
+                                        break;
+                                    }
+                                }
+                                idx = idx.saturating_add(step);
+                            }
+                        }
+                        if !bad && valid_nonzero > 0 {
+                            let replace = match best_modules.get(mod_name) {
+                                None => true,
+                                Some(&(prev_valid, prev_cnt, _)) => {
+                                    (valid_nonzero, count) > (prev_valid, prev_cnt)
+                                }
+                            };
+                            if replace {
+                                best_modules
+                                    .insert(mod_name.clone(), (valid_nonzero, count, ptrs_addr));
+                            }
+                        }
+                    }
+                }
+                addr = match addr.checked_add(4) {
+                    Some(next) => next,
+                    None => break,
+                };
+            }
+        }
+    }
+
+    if !best_modules.is_empty() {
+        for m in &mut meta.methods {
+            if let Some(&(_, count, ptrs_addr)) = best_modules.get(&m.image_name) {
+                let rid = m.token & 0x00ff_ffff;
+                if rid >= 1
+                    && rid <= count
+                    && let Some(slot) = mem.read_u32(ptrs_addr + (rid - 1) * 4)
+                    && slot != 0
+                    && let Some(&func_idx) = elem_table.get(&slot)
+                {
+                    m.wasm_table_slot = Some(slot);
+                    m.wasm_func_index = Some(func_idx);
+                }
+            }
+        }
+        return Ok(meta);
+    }
+
+    // Strategy 2: Legacy flat `Il2CppCodeRegistration` array (`methodPointersCount == meta.methods.len()`).
+    let target_cnt = u32::try_from(meta.methods.len()).unwrap_or(0);
+    if target_cnt > 0 {
+        'outer: for &(base, seg) in &mem.segments {
+            if seg.len() < 8 {
+                continue;
+            }
+            let align_rem = (base as usize) & 3;
+            let mut off = if align_rem == 0 { 0 } else { 4 - align_rem };
+            while off + 8 <= seg.len() {
+                let cnt = u32::from_le_bytes([seg[off], seg[off + 1], seg[off + 2], seg[off + 3]]);
+                if cnt == target_cnt {
+                    let ptrs_addr = u32::from_le_bytes([
+                        seg[off + 4],
+                        seg[off + 5],
+                        seg[off + 6],
+                        seg[off + 7],
+                    ]);
+                    if ptrs_addr != 0
+                        && (ptrs_addr & 3) == 0
+                        && let Some(last_off) = (cnt - 1).checked_mul(4)
+                        && let Some(last_addr) = ptrs_addr.checked_add(last_off)
+                        && mem.read_u32(ptrs_addr).is_some()
+                        && mem.read_u32(last_addr).is_some()
+                    {
+                        let mut valid_nonzero = 0usize;
+                        let mut bad = false;
+                        for idx in 0..cnt.min(64) {
+                            let Some(slot) = mem.read_u32(ptrs_addr + idx * 4) else {
+                                bad = true;
+                                break;
+                            };
+                            if slot != 0 {
+                                if elem_table.contains_key(&slot) {
+                                    valid_nonzero += 1;
+                                } else {
+                                    bad = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if !bad && valid_nonzero > 0 {
+                            for (idx, m) in meta.methods.iter_mut().enumerate() {
+                                if let Some(slot) = mem.read_u32(ptrs_addr + (idx as u32) * 4)
+                                    && slot != 0
+                                    && let Some(&func_idx) = elem_table.get(&slot)
+                                {
+                                    m.wasm_table_slot = Some(slot);
+                                    m.wasm_func_index = Some(func_idx);
+                                }
+                            }
+                            break 'outer;
+                        }
+                    }
+                }
+                off += 4;
+            }
+        }
+    }
+
+    Ok(meta)
+}
+
 /// Recover method pointers and MetadataRegistration string literals from `libil2cpp.so` /
-/// `GameAssembly.dll` / Fat Mach-O `UnityFramework` via `Il2CppCodeRegistration`
-/// (`codeGenModulesCount` -> `codeGenModules`), `Il2CppCodeGenModule` structs matching image
-/// names from `global-metadata.dat` (v24.2..v31 including Unity 6), or legacy flat arrays.
+/// `GameAssembly.dll` / Fat Mach-O `UnityFramework`, or indirect function table mappings
+/// from a Unity WebGL `.wasm` (raw, Gzip, or Brotli).
 pub fn recover_method_addresses(
     binary_path: &Path,
     metadata_bytes: &[u8],
 ) -> Result<ParsedMetadata> {
-    let mut meta = parse_metadata(metadata_bytes)?;
+    let raw_meta = crate::unity_webgl::extract_il2cpp_metadata_from_bytes(metadata_bytes)?;
+    if matches!(
+        crate::unity_webgl::probe_file(binary_path)?,
+        Some((_, crate::unity_webgl::WebglInnerKind::Wasm))
+    ) {
+        let (wasm_bytes, _) = crate::unity_webgl::load_wasm_file_capped(
+            binary_path,
+            (crate::wasm::MAX_MODULE_BYTES as usize) + 1,
+        )?;
+        return recover_wasm_method_indices(&wasm_bytes, &raw_meta);
+    }
+
+    let mut meta = parse_metadata(&raw_meta)?;
     let raw_head = std::fs::read(binary_path).unwrap_or_default();
     let _thin_guard;
     let open_path = if crate::apple_bundle::is_fat_macho(&raw_head) {
@@ -1106,16 +2004,677 @@ pub fn apply_to_store(store_root: &Path, binary_id: &str, meta: &ParsedMetadata)
     Ok(count)
 }
 
-/// Import native binary into store, recover IL2CPP symbols, apply annotations, resolve
-/// `query` (either `0xVA` or substring of `Namespace.Type.Method`), and decompile!
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WasmCalleeInfo {
+    pub func_index: u32,
+    pub symbol: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct LiftedWasmFunction {
+    pub c_pseudocode: String,
+    pub raw_symbolized: String,
+    pub callees: Vec<WasmCalleeInfo>,
+}
+
+/// Collect imported function names (`func_index -> "module.name"`) from a WASM binary.
+pub fn extract_wasm_import_func_names(wasm_bytes: &[u8]) -> HashMap<u32, String> {
+    let mut map = HashMap::new();
+    let mut func_idx = 0u32;
+    for payload in Parser::new(0).parse_all(wasm_bytes) {
+        let Ok(payload) = payload else {
+            break;
+        };
+        if let Payload::ImportSection(section) = payload {
+            for import in section.into_imports() {
+                let Ok(import) = import else {
+                    break;
+                };
+                if matches!(import.ty, TypeRef::Func(_) | TypeRef::FuncExact(_)) {
+                    let sym = if import.module.is_empty() {
+                        import.name.to_owned()
+                    } else {
+                        format!("{}.{}", import.module, import.name)
+                    };
+                    map.insert(func_idx, sym);
+                    func_idx = func_idx.saturating_add(1);
+                }
+            }
+            break;
+        }
+    }
+    map
+}
+
+/// Build `wasm_func_index -> preferred C# symbol` lookup table from recovered metadata,
+/// prioritizing game-author assemblies over merged runtime thunks.
+pub fn build_wasm_symbol_map(meta: &ParsedMetadata) -> HashMap<u32, String> {
+    let mut symbols: HashMap<u32, (bool, String)> = HashMap::new();
+    for m in &meta.methods {
+        let Some(fidx) = m.wasm_func_index else {
+            continue;
+        };
+        let is_user = !is_runtime_library_assembly(&m.image_name) && !m.name.starts_with('<');
+        let sym = m.c_symbol_name();
+        match symbols.get(&fidx) {
+            None => {
+                symbols.insert(fidx, (is_user, sym));
+            }
+            Some((prev_user, _)) if is_user && !*prev_user => {
+                symbols.insert(fidx, (true, sym));
+            }
+            _ => {}
+        }
+    }
+    symbols.into_iter().map(|(k, (_, v))| (k, v)).collect()
+}
+
+fn format_wasm_const_expr(inner: &str) -> String {
+    if let Some(hex) = inner
+        .strip_prefix("u32(0x")
+        .and_then(|s| s.strip_suffix(')'))
+        && let Ok(v) = u32::from_str_radix(hex, 16)
+    {
+        let signed = v as i32;
+        if (-1024..=1024).contains(&signed) {
+            return signed.to_string();
+        }
+        return format!("0x{v:x}");
+    }
+    if let Some(hex) = inner
+        .strip_prefix("u64(0x")
+        .and_then(|s| s.strip_suffix(')'))
+        && let Ok(v) = u64::from_str_radix(hex, 16)
+    {
+        if v <= 1024 {
+            return v.to_string();
+        }
+        return format!("0x{v:x}ULL");
+    }
+    if let Some(hex) = inner
+        .strip_prefix("f32_bits(0x")
+        .and_then(|s| s.strip_suffix(')'))
+        && let Ok(bits) = u32::from_str_radix(hex, 16)
+    {
+        let f = f32::from_bits(bits);
+        if f.is_finite() {
+            return format!("{f}f");
+        }
+    }
+    if let Some(hex) = inner
+        .strip_prefix("f64_bits(0x")
+        .and_then(|s| s.strip_suffix(')'))
+        && let Ok(bits) = u64::from_str_radix(hex, 16)
+    {
+        let f = f64::from_bits(bits);
+        if f.is_finite() {
+            return format!("{f}");
+        }
+    }
+    inner.to_owned()
+}
+
+fn format_local_name(idx: usize, param_names: &[String], has_this: bool) -> String {
+    if has_this {
+        if idx == 0 {
+            return "this".to_owned();
+        }
+        if let Some(p) = param_names.get(idx - 1)
+            && !p.is_empty()
+        {
+            return p.clone();
+        }
+    } else if let Some(p) = param_names.get(idx)
+        && !p.is_empty()
+    {
+        return p.clone();
+    }
+    format!("v{idx}")
+}
+
+fn parse_u64_hex_arg(s: &str) -> Option<u64> {
+    let trimmed = s.trim();
+    let hex = trimmed
+        .strip_prefix("u64(0x")
+        .and_then(|x| x.strip_suffix(')'))
+        .or_else(|| trimmed.strip_prefix("0x"))?;
+    u64::from_str_radix(hex, 16).ok()
+}
+
+fn format_mem_access(op_name: &str, base: &str, off: u64) -> String {
+    let cty = match op_name {
+        "i32_load" | "i32_store" => "i32",
+        "i64_load" | "i64_store" => "i64",
+        "f32_load" | "f32_store" => "f32",
+        "f64_load" | "f64_store" => "f64",
+        "i32_load8_s" | "i64_load8_s" => "i8",
+        "i32_load8_u" | "i64_load8_u" | "i32_store8" | "i64_store8" => "u8",
+        "i32_load16_s" | "i64_load16_s" => "i16",
+        "i32_load16_u" | "i64_load16_u" | "i32_store16" | "i64_store16" => "u16",
+        "i64_load32_s" => "i32",
+        "i64_load32_u" | "i64_store32" => "u32",
+        _ => op_name,
+    };
+    if off == 0 {
+        format!("*({cty}*)({base})")
+    } else {
+        format!("*({cty}*)({base} + 0x{off:x})")
+    }
+}
+
+fn format_binary_op(op: &str, lhs: &str, rhs: &str) -> String {
+    let infix = match op {
+        "i32_add" | "i64_add" | "f32_add" | "f64_add" => Some("+"),
+        "i32_sub" | "i64_sub" | "f32_sub" | "f64_sub" => Some("-"),
+        "i32_mul" | "i64_mul" | "f32_mul" | "f64_mul" => Some("*"),
+        "i32_div_s" | "i32_div_u" | "i64_div_s" | "i64_div_u" | "f32_div" | "f64_div" => Some("/"),
+        "i32_rem_s" | "i32_rem_u" | "i64_rem_s" | "i64_rem_u" => Some("%"),
+        "i32_and" | "i64_and" => Some("&"),
+        "i32_or" | "i64_or" => Some("|"),
+        "i32_xor" | "i64_xor" => Some("^"),
+        "i32_shl" | "i64_shl" => Some("<<"),
+        "i32_shr_s" | "i32_shr_u" | "i64_shr_s" | "i64_shr_u" => Some(">>"),
+        "i32_eq" | "i64_eq" | "f32_eq" | "f64_eq" => Some("=="),
+        "i32_ne" | "i64_ne" | "f32_ne" | "f64_ne" => Some("!="),
+        "i32_lt_s" | "i32_lt_u" | "i64_lt_s" | "i64_lt_u" | "f32_lt" | "f64_lt" => Some("<"),
+        "i32_le_s" | "i32_le_u" | "i64_le_s" | "i64_le_u" | "f32_le" | "f64_le" => Some("<="),
+        "i32_gt_s" | "i32_gt_u" | "i64_gt_s" | "i64_gt_u" | "f32_gt" | "f64_gt" => Some(">"),
+        "i32_ge_s" | "i32_ge_u" | "i64_ge_s" | "i64_ge_u" | "f32_ge" | "f64_ge" => Some(">="),
+        _ => None,
+    };
+    if let Some(sym) = infix {
+        format!("({lhs} {sym} {rhs})")
+    } else {
+        format!("{op}({lhs}, {rhs})")
+    }
+}
+
+/// Lift validated stack-based `WasmPseudocodeLine` stream into compact, C/JS-like
+/// pseudocode with IL2CPP C# callee symbol resolution and named parameters.
+pub fn lift_wasm_to_c_pseudocode(
+    lines: &[crate::wasm::WasmPseudocodeLine],
+    func_symbols: &HashMap<u32, String>,
+    wasm_imports: &HashMap<u32, String>,
+    method_info: Option<&MethodRecord>,
+    param_count: usize,
+) -> LiftedWasmFunction {
+    let param_names: Vec<String> = method_info
+        .map(|m| m.param_names.clone())
+        .unwrap_or_default();
+    // In IL2CPP WASM, instance methods take `this` as local[0], followed by C# params + trailing `MethodInfo*`.
+    let has_this = method_info.is_some_and(|m| param_count > m.param_names.len());
+
+    let mut callees_map: BTreeMap<u32, WasmCalleeInfo> = BTreeMap::new();
+    let mut raw_symbolized = String::new();
+    let mut c_out = String::new();
+    let mut stack: Vec<String> = Vec::new();
+    let mut tmp_id = 0usize;
+
+    let mut resolve_callee = |fidx: u32| -> String {
+        if let Some(sym) = func_symbols.get(&fidx) {
+            callees_map.entry(fidx).or_insert_with(|| WasmCalleeInfo {
+                func_index: fidx,
+                symbol: sym.clone(),
+                kind: "il2cpp".to_owned(),
+            });
+            sym.clone()
+        } else if let Some(imp) = wasm_imports.get(&fidx) {
+            callees_map.entry(fidx).or_insert_with(|| WasmCalleeInfo {
+                func_index: fidx,
+                symbol: imp.clone(),
+                kind: "import".to_owned(),
+            });
+            imp.clone()
+        } else {
+            let sym = format!("f_{fidx}");
+            callees_map.entry(fidx).or_insert_with(|| WasmCalleeInfo {
+                func_index: fidx,
+                symbol: sym.clone(),
+                kind: "internal".to_owned(),
+            });
+            sym
+        }
+    };
+
+    let pop_or =
+        |stk: &mut Vec<String>| -> String { stk.pop().unwrap_or_else(|| "pop()".to_owned()) };
+
+    for line in lines {
+        let indent = "  ".repeat(line.indent);
+        let text = line.text.trim();
+
+        // Build symbolized raw stack-machine line (`call(f_12345, ...)` -> `call(Sym /* f_12345 */, ...)`).
+        if let Some(rest) = text.strip_prefix("call(f_")
+            && let Some((num_s, tail)) = rest.split_once(',')
+            && let Ok(fidx) = num_s.trim().parse::<u32>()
+        {
+            let sym = resolve_callee(fidx);
+            if sym == format!("f_{fidx}") {
+                raw_symbolized.push_str(&format!("{indent}{text}\n"));
+            } else {
+                raw_symbolized.push_str(&format!("{indent}call({sym} /* f_{fidx} */,{tail}\n"));
+            }
+        } else {
+            raw_symbolized.push_str(&format!("{indent}{text}\n"));
+        }
+
+        // Lift into C-like expressions/statements:
+        if let Some(inner) = text
+            .strip_prefix("push(")
+            .and_then(|s| s.strip_suffix(");"))
+        {
+            let expr = if let Some(lidx_s) = inner
+                .strip_prefix("local[")
+                .and_then(|s| s.strip_suffix(']'))
+                && let Ok(lidx) = lidx_s.parse::<usize>()
+            {
+                format_local_name(lidx, &param_names, has_this)
+            } else if let Some(gidx_s) = inner
+                .strip_prefix("global[")
+                .and_then(|s| s.strip_suffix(']'))
+                && let Ok(gidx) = gidx_s.parse::<usize>()
+            {
+                format!("g{gidx}")
+            } else {
+                format_wasm_const_expr(inner)
+            };
+            stack.push(expr);
+            continue;
+        }
+
+        if let Some(rest) = text.strip_prefix("local[")
+            && let Some((idx_s, rhs)) = rest.split_once("] = ")
+            && let Ok(lidx) = idx_s.parse::<usize>()
+        {
+            let lname = format_local_name(lidx, &param_names, has_this);
+            if rhs == "pop();" {
+                let val = pop_or(&mut stack);
+                c_out.push_str(&format!("{indent}{lname} = {val};\n"));
+                continue;
+            }
+            if rhs == "top(0);" {
+                let val = stack.last().cloned().unwrap_or_else(|| "top0".to_owned());
+                c_out.push_str(&format!("{indent}{lname} = {val};\n"));
+                continue;
+            }
+        }
+
+        if let Some(rest) = text.strip_prefix("global[")
+            && let Some((idx_s, rhs)) = rest.split_once("] = ")
+            && let Ok(gidx) = idx_s.parse::<usize>()
+            && rhs == "pop();"
+        {
+            let val = pop_or(&mut stack);
+            c_out.push_str(&format!("{indent}g{gidx} = {val};\n"));
+            continue;
+        }
+
+        if text == "pop();" || text == "drop();" {
+            if let Some(expr) = stack.pop()
+                && expr.contains('(')
+            {
+                c_out.push_str(&format!("{indent}{expr};\n"));
+            }
+            continue;
+        }
+
+        if let Some(inner) = text
+            .strip_prefix("replace(1, ")
+            .and_then(|s| s.strip_suffix(");"))
+        {
+            let arg = pop_or(&mut stack);
+            if let Some((op_name, args_part)) = inner.split_once('(')
+                && let Some(args_inner) = args_part.strip_suffix(')')
+            {
+                if op_name.contains("load") {
+                    let parts: Vec<&str> = args_inner.split(',').collect();
+                    let off = parts.get(2).and_then(|s| parse_u64_hex_arg(s)).unwrap_or(0);
+                    stack.push(format_mem_access(op_name, &arg, off));
+                    continue;
+                }
+                let expr = match op_name {
+                    "i32_eqz" | "i64_eqz" => format!("({arg} == 0)"),
+                    "f32_neg" | "f64_neg" => format!("(-{arg})"),
+                    _ => format!("{op_name}({arg})"),
+                };
+                stack.push(expr);
+                continue;
+            }
+            stack.push(format!("{inner} /* {arg} */"));
+            continue;
+        }
+
+        if let Some(inner) = text
+            .strip_prefix("replace(2, ")
+            .and_then(|s| s.strip_suffix(");"))
+        {
+            let rhs = pop_or(&mut stack);
+            let lhs = pop_or(&mut stack);
+            if let Some((op_name, _)) = inner.split_once('(') {
+                stack.push(format_binary_op(op_name, &lhs, &rhs));
+                continue;
+            }
+            stack.push(format!("{inner} /* {lhs}, {rhs} */"));
+            continue;
+        }
+
+        if let Some(inner) = text
+            .strip_prefix("replace(3, ")
+            .and_then(|s| s.strip_suffix(");"))
+            && inner.starts_with("select(")
+        {
+            let cond = pop_or(&mut stack);
+            let v_false = pop_or(&mut stack);
+            let v_true = pop_or(&mut stack);
+            stack.push(format!("({cond} ? {v_true} : {v_false})"));
+            continue;
+        }
+
+        // Memory stores: `i32_store(memory[0], top(1), u64(0x...), top(0)); pop_n(2);`
+        if let Some(store_stmt) = text.strip_suffix("); pop_n(2);")
+            && let Some((op_name, args_part)) = store_stmt.split_once('(')
+            && op_name.contains("store")
+        {
+            let val = pop_or(&mut stack);
+            let base = pop_or(&mut stack);
+            let parts: Vec<&str> = args_part.split(',').collect();
+            let off = parts.get(2).and_then(|s| parse_u64_hex_arg(s)).unwrap_or(0);
+            let target = format_mem_access(op_name, &base, off);
+            c_out.push_str(&format!("{indent}{target} = {val};\n"));
+            continue;
+        }
+
+        // Direct calls: `call(f_12345, argc, retc);`
+        if let Some(inner) = text
+            .strip_prefix("call(f_")
+            .and_then(|s| s.strip_suffix(");"))
+        {
+            let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
+            if parts.len() == 3
+                && let (Ok(fidx), Ok(argc), Ok(retc)) = (
+                    parts[0].parse::<u32>(),
+                    parts[1].parse::<usize>(),
+                    parts[2].parse::<usize>(),
+                )
+            {
+                let mut args = Vec::with_capacity(argc);
+                for _ in 0..argc {
+                    args.push(pop_or(&mut stack));
+                }
+                args.reverse();
+                let sym = resolve_callee(fidx);
+                let call_expr = format!("{sym}({})", args.join(", "));
+                if retc == 0 {
+                    c_out.push_str(&format!("{indent}{call_expr};\n"));
+                } else {
+                    tmp_id += 1;
+                    let tname = format!("r{tmp_id}");
+                    c_out.push_str(&format!("{indent}{tname} = {call_expr};\n"));
+                    stack.push(tname);
+                }
+                continue;
+            }
+        }
+
+        // Control flow statements
+        if text.starts_with("if ") && text.ends_with(", pop()) {") {
+            let cond = pop_or(&mut stack);
+            c_out.push_str(&format!("{indent}if ({cond}) {{\n"));
+            continue;
+        }
+        if text == "else {" || text == "}" {
+            c_out.push_str(&format!("{indent}{text}\n"));
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("loop ")
+            && let Some(label) = rest.split('(').next()
+        {
+            c_out.push_str(&format!("{indent}while (1) {{ // {label}\n"));
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("block ")
+            && let Some(label) = rest.split('(').next()
+        {
+            c_out.push_str(&format!("{indent}{{ // block {label}\n"));
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("br_if ")
+            && let Some(label) = rest.split('(').next()
+        {
+            let cond = pop_or(&mut stack);
+            c_out.push_str(&format!("{indent}if ({cond}) goto {label};\n"));
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("return_values(")
+            && let Some(cnt_s) = rest.strip_suffix(");")
+            && let Ok(retc) = cnt_s.parse::<usize>()
+        {
+            if retc == 0 {
+                c_out.push_str(&format!("{indent}return;\n"));
+            } else if retc == 1 {
+                let val = pop_or(&mut stack);
+                c_out.push_str(&format!("{indent}return {val};\n"));
+            } else {
+                let mut vals = Vec::with_capacity(retc);
+                for _ in 0..retc {
+                    vals.push(pop_or(&mut stack));
+                }
+                vals.reverse();
+                c_out.push_str(&format!("{indent}return ({});\n", vals.join(", ")));
+            }
+            continue;
+        }
+
+        c_out.push_str(&format!("{indent}{text}\n"));
+    }
+
+    LiftedWasmFunction {
+        c_pseudocode: c_out,
+        raw_symbolized,
+        callees: callees_map.into_values().collect(),
+    }
+}
+
+/// Decompile one resolved WebGL WASM method using pre-recovered metadata & symbol tables
+/// (avoids reparsing large `.wasm` + `global-metadata.dat` in batch exports).
+pub fn decompile_wasm_method_cached(
+    store_root: &Path,
+    binary_id: &str,
+    snapshot_path: &Path,
+    compression: Option<&'static str>,
+    meta: &ParsedMetadata,
+    func_symbols: &HashMap<u32, String>,
+    wasm_imports: &HashMap<u32, String>,
+    query: &str,
+) -> Result<serde_json::Value> {
+    let parsed_direct_idx = query
+        .strip_prefix("func#")
+        .or_else(|| query.strip_prefix("FUNC#"))
+        .and_then(|s| s.parse::<u32>().ok())
+        .or_else(|| query.parse::<u32>().ok())
+        .or_else(|| {
+            query
+                .strip_prefix("0x")
+                .or_else(|| query.strip_prefix("0X"))
+                .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+        });
+
+    let (target_func_idx, matched_info) = if let Some(fidx) = parsed_direct_idx {
+        let info = meta
+            .methods
+            .iter()
+            .find(|m| m.wasm_func_index == Some(fidx))
+            .cloned();
+        (fidx, info)
+    } else {
+        let q_lower = query.to_ascii_lowercase();
+        let matched = meta
+            .methods
+            .iter()
+            .filter(|m| m.wasm_func_index.is_some())
+            .find(|m| {
+                m.display_name().eq_ignore_ascii_case(query)
+                    || m.c_symbol_name().eq_ignore_ascii_case(query)
+                    || m.name.eq_ignore_ascii_case(query)
+            })
+            .or_else(|| {
+                meta.methods
+                    .iter()
+                    .filter(|m| m.wasm_func_index.is_some())
+                    .find(|m| m.display_name().contains(query))
+            })
+            .or_else(|| {
+                meta.methods
+                    .iter()
+                    .filter(|m| m.wasm_func_index.is_some())
+                    .find(|m| m.display_name().to_ascii_lowercase().contains(&q_lower))
+            })
+            .with_context(|| {
+                format!(
+                    "IL2CPP WebGL method '{query}' not found or has no recovered WASM func index (resolved {}/{})",
+                    meta.methods.iter().filter(|m| m.is_resolved()).count(),
+                    meta.methods.len()
+                )
+            })?;
+        (matched.wasm_func_index.unwrap(), Some(matched.clone()))
+    };
+
+    let artifact = crate::wasm_store::build_pseudocode_with_snapshot(
+        store_root,
+        binary_id,
+        target_func_idx,
+        snapshot_path,
+    )?;
+
+    const MAX_LINES: usize = 2048;
+    let mut lines = Vec::new();
+    let mut offset = 0usize;
+    let mut truncated = false;
+    while lines.len() < MAX_LINES {
+        let remaining = MAX_LINES - lines.len();
+        let page = crate::wasm_store::pseudocode_page(
+            store_root,
+            binary_id,
+            target_func_idx,
+            &artifact.artifact_id,
+            offset,
+            remaining.min(crate::wasm::MAX_PAGE_ITEMS),
+        )?;
+        lines.extend(page.lines);
+        match page.next_offset {
+            Some(next) if lines.len() < MAX_LINES => offset = next,
+            Some(_) => {
+                truncated = true;
+                break;
+            }
+            None => break,
+        }
+    }
+
+    let wasm_param_count = artifact
+        .metadata
+        .function
+        .as_ref()
+        .and_then(|f| f.signature.as_ref())
+        .map_or(0, |s| s.parameter_count);
+    let mut lifted = lift_wasm_to_c_pseudocode(
+        &lines,
+        func_symbols,
+        wasm_imports,
+        matched_info.as_ref(),
+        wasm_param_count,
+    );
+    if truncated {
+        lifted
+            .c_pseudocode
+            .push_str("// ... truncated at 2048 lines ...\n");
+        lifted
+            .raw_symbolized
+            .push_str("// ... truncated at 2048 lines ...\n");
+    }
+
+    let il2cpp_json = if let Some(info) = matched_info {
+        serde_json::json!({
+            "image": info.image_name,
+            "full_name": info.display_name(),
+            "c_symbol": info.c_symbol_name(),
+            "token": format!("0x{:08x}", info.token),
+            "parameters": info.param_names,
+            "wasm_func_index": target_func_idx,
+            "wasm_table_slot": info.wasm_table_slot,
+            "va": format!("func#{target_func_idx}"),
+        })
+    } else {
+        serde_json::json!({
+            "wasm_func_index": target_func_idx,
+            "va": format!("func#{target_func_idx}"),
+        })
+    };
+
+    Ok(serde_json::json!({
+        "kind": "wasm",
+        "binary_id": binary_id,
+        "artifact_id": artifact.artifact_id,
+        "compression": compression,
+        "function_index": target_func_idx,
+        "status": artifact.metadata.status,
+        "function_body_validated": artifact.metadata.function_body_validated,
+        "operator_count": artifact.metadata.operator_count,
+        "function": artifact.metadata.function,
+        "truncated": truncated,
+        "pseudocode": lifted.c_pseudocode,
+        "raw_pseudocode": lifted.raw_symbolized,
+        "callees": lifted.callees,
+        "lines": lines,
+        "il2cpp": il2cpp_json,
+    }))
+}
+
+fn decompile_wasm_method(
+    store_root: &Path,
+    binary_path: &Path,
+    meta_bytes: &[u8],
+    query: &str,
+) -> Result<serde_json::Value> {
+    let (wasm_bytes, compression) = crate::unity_webgl::load_wasm_file_capped(
+        binary_path,
+        (crate::wasm::MAX_MODULE_BYTES as usize) + 1,
+    )?;
+    let meta = recover_wasm_method_indices(&wasm_bytes, meta_bytes)?;
+    let func_symbols = build_wasm_symbol_map(&meta);
+    let wasm_imports = extract_wasm_import_func_names(&wasm_bytes);
+    let snapshot = store::snapshot_input(binary_path, store_root, 512 * 1024 * 1024)?;
+    decompile_wasm_method_cached(
+        store_root,
+        &snapshot.binary_id,
+        &snapshot.path,
+        compression,
+        &meta,
+        &func_symbols,
+        &wasm_imports,
+        query,
+    )
+}
+
+/// Import native or WebGL `.wasm` binary into store, recover IL2CPP symbols, apply
+/// annotations (on native images), resolve `query` (either `0xVA`, `func#N`, or
+/// substring of `Namespace.Type.Method`), and decompile!
 pub fn decompile_method(
     store_root: &Path,
     binary_path: &Path,
     metadata_path: &Path,
     query: &str,
 ) -> Result<serde_json::Value> {
-    let meta_bytes = std::fs::read(metadata_path)
+    let meta_bytes = crate::unity_webgl::load_il2cpp_metadata_from_path(metadata_path)
         .with_context(|| format!("reading IL2CPP metadata {}", metadata_path.display()))?;
+    if matches!(
+        crate::unity_webgl::probe_file(binary_path)?,
+        Some((_, crate::unity_webgl::WebglInnerKind::Wasm))
+    ) {
+        return decompile_wasm_method(store_root, binary_path, &meta_bytes, query);
+    }
+
     let meta = recover_method_addresses(binary_path, &meta_bytes)?;
     let binary_id = store::snapshot_input(binary_path, store_root, 512 * 1024 * 1024)?.binary_id;
     let applied = apply_to_store(store_root, &binary_id, &meta)?;
@@ -1399,5 +2958,227 @@ mod tests {
         assert_eq!(rep.method_count, 5);
         assert_eq!(rep.methods[1].full_name, "Game.Net.Signer.SignPacket");
         assert_eq!(rep.methods[1].parameters, vec!["payload", "nonce"]);
+    }
+
+    fn push_leb_u32(out: &mut Vec<u8>, mut val: u32) {
+        loop {
+            let mut b = (val & 0x7f) as u8;
+            val >>= 7;
+            if val != 0 {
+                b |= 0x80;
+            }
+            out.push(b);
+            if val == 0 {
+                break;
+            }
+        }
+    }
+
+    fn push_section(out: &mut Vec<u8>, id: u8, body: &[u8]) {
+        out.push(id);
+        push_leb_u32(out, body.len() as u32);
+        out.extend_from_slice(body);
+    }
+
+    #[test]
+    fn il2cpp_webgl_wasm_maps_codegen_module_and_decompiles_method() {
+        let md = build_sample_metadata(&[
+            ("Game.Logic", "ScoreManager", "AddScore", &["delta"]),
+            ("Game.Logic", "ScoreManager", "ResetScore", &[]),
+        ]);
+
+        // Build a valid minimal wasm32 module:
+        // - 2 defined functions: func 0 (returns 42), func 1 (returns 0)
+        // - funcref table[0] with active element segment at slot 1 -> [func 0, func 1]
+        // - linear memory with active data segment at 0x1000:
+        //   0x1000: "Assembly-CSharp.dll\0" (20 bytes)
+        //   0x1020: methodPointers[2] = [1u32, 2u32] (table slots!)
+        //   0x1030: Il2CppCodeGenModule { name_ptr=0x1000, count=2, ptrs=0x1020 }
+        let mut wasm = vec![0x00, b'a', b's', b'm', 0x01, 0x00, 0x00, 0x00];
+        // Type section: 1 type () -> i32
+        push_section(&mut wasm, 1, &[1, 0x60, 0, 1, 0x7f]);
+        // Function section: 2 functions of type 0
+        push_section(&mut wasm, 3, &[2, 0, 0]);
+        // Table section: 1 funcref table min=4
+        push_section(&mut wasm, 4, &[1, 0x70, 0x00, 4]);
+        // Memory section: 1 memory min=1 page
+        push_section(&mut wasm, 5, &[1, 0x00, 1]);
+        // Element section: 1 active segment, table 0, offset i32.const 1, funcs [0, 1]
+        push_section(&mut wasm, 9, &[1, 0x00, 0x41, 0x01, 0x0b, 2, 0, 1]);
+        // Code section: 2 bodies: (i32.const 42; end), (i32.const 0; end)
+        push_section(
+            &mut wasm,
+            10,
+            &[
+                2, // 2 bodies
+                4, 0, 0x41, 42, 0x0b, // func 0
+                4, 0, 0x41, 0, 0x0b, // func 1
+            ],
+        );
+        // Data section: active segment at i32.const 0x1000 (4096)
+        let mut seg_payload = vec![0u8; 0x40];
+        seg_payload[0..20].copy_from_slice(b"Assembly-CSharp.dll\0");
+        seg_payload[0x20..0x24].copy_from_slice(&1u32.to_le_bytes());
+        seg_payload[0x24..0x28].copy_from_slice(&2u32.to_le_bytes());
+        seg_payload[0x30..0x34].copy_from_slice(&0x1000u32.to_le_bytes());
+        seg_payload[0x34..0x38].copy_from_slice(&2u32.to_le_bytes());
+        seg_payload[0x38..0x3c].copy_from_slice(&0x1020u32.to_le_bytes());
+        let mut data_sec = vec![1, 0x00, 0x41];
+        // signed LEB128 for 0x1000 (4096 = 0b1_0000_0000_0000 -> 0x80, 0x20)
+        data_sec.extend_from_slice(&[0x80, 0x20, 0x0b]);
+        push_leb_u32(&mut data_sec, seg_payload.len() as u32);
+        data_sec.extend_from_slice(&seg_payload);
+        push_section(&mut wasm, 11, &data_sec);
+
+        let recovered = recover_wasm_method_indices(&wasm, &md).unwrap();
+        assert_eq!(recovered.methods.len(), 2);
+        assert_eq!(recovered.methods[0].wasm_table_slot, Some(1));
+        assert_eq!(recovered.methods[0].wasm_func_index, Some(0));
+        assert_eq!(recovered.methods[1].wasm_table_slot, Some(2));
+        assert_eq!(recovered.methods[1].wasm_func_index, Some(1));
+
+        // Verify end-to-end decompile_method using a UnityWebData1.0 container for metadata!
+        let root = crate::store::trust::tests::scratch("il2cpp-webgl");
+        let staging = crate::store::Materialization::new(&root).unwrap();
+        let dir = staging.directory();
+        let wasm_path = dir.join("game.wasm");
+        let data_path = dir.join("game.data");
+        std::fs::write(&wasm_path, &wasm).unwrap();
+        let webdata = crate::unity_webgl::build_sample_unity_web_data(&[(
+            "Il2CppData/Metadata/global-metadata.dat",
+            &md,
+        )]);
+        std::fs::write(&data_path, &webdata).unwrap();
+
+        let out = decompile_method(dir, &wasm_path, &data_path, "AddScore").unwrap();
+        assert_eq!(out["kind"], "wasm");
+        assert_eq!(out["function_index"], 0);
+        assert_eq!(
+            out["il2cpp"]["full_name"],
+            "Game.Logic.ScoreManager.AddScore"
+        );
+        assert_eq!(out["il2cpp"]["wasm_table_slot"], 1);
+        assert!(
+            out["pseudocode"]
+                .as_str()
+                .unwrap_or("")
+                .contains("return 42;")
+        );
+        assert!(
+            out["raw_pseudocode"]
+                .as_str()
+                .unwrap_or("")
+                .contains("0x0000002a")
+        );
+    }
+
+    #[test]
+    fn il2cpp_v39_parses_12b_header_and_packed_records() {
+        let mut strings = vec![0u8];
+        let mut add_str = |s: &str| -> u32 {
+            let off = strings.len() as u32;
+            strings.extend_from_slice(s.as_bytes());
+            strings.push(0);
+            off
+        };
+        let img_name = add_str("Assembly-CSharp.dll");
+        let ns_off = add_str("Game.Play");
+        let ty_off = add_str("Player");
+        let m_off = add_str("Jump");
+        let p_off = add_str("height");
+        let f_off = add_str("speed");
+
+        let sld = b"HelloV39";
+        let mut sl_offs = Vec::new();
+        sl_offs.extend_from_slice(&0u32.to_le_bytes());
+        sl_offs.extend_from_slice(&(sld.len() as u32).to_le_bytes());
+
+        // 10B parameter
+        let mut param_rec = [0u8; 10];
+        param_rec[0..4].copy_from_slice(&p_off.to_le_bytes());
+        param_rec[4..8].copy_from_slice(&0x0800_0001u32.to_le_bytes());
+        param_rec[8..10].copy_from_slice(&5u16.to_le_bytes());
+
+        // 10B field
+        let mut field_rec = [0u8; 10];
+        field_rec[0..4].copy_from_slice(&f_off.to_le_bytes());
+        field_rec[4..6].copy_from_slice(&5u16.to_le_bytes());
+        field_rec[6..10].copy_from_slice(&0x0400_0001u32.to_le_bytes());
+
+        // 76B type
+        let mut type_rec = [0u8; 76];
+        type_rec[0..4].copy_from_slice(&ty_off.to_le_bytes());
+        type_rec[4..8].copy_from_slice(&ns_off.to_le_bytes());
+        type_rec[0x0c..0x0e].copy_from_slice(&u16::MAX.to_le_bytes());
+        type_rec[0x14..0x18].copy_from_slice(&0u32.to_le_bytes()); // fieldStart
+        type_rec[0x18..0x1c].copy_from_slice(&0u32.to_le_bytes()); // methodStart
+        type_rec[0x34..0x36].copy_from_slice(&1u16.to_le_bytes()); // methodCount
+        type_rec[0x38..0x3a].copy_from_slice(&1u16.to_le_bytes()); // fieldCount
+
+        // 30B method
+        let mut meth_rec = [0u8; 30];
+        meth_rec[0..4].copy_from_slice(&m_off.to_le_bytes());
+        meth_rec[4..6].copy_from_slice(&0u16.to_le_bytes()); // declaringType
+        meth_rec[0x0c..0x10].copy_from_slice(&0u32.to_le_bytes()); // paramStart
+        meth_rec[0x12..0x16].copy_from_slice(&0x0600_0001u32.to_le_bytes()); // token
+        meth_rec[0x1c..0x1e].copy_from_slice(&1u16.to_le_bytes()); // paramCount
+
+        // 36B image
+        let mut img_rec = [0u8; 36];
+        img_rec[0..4].copy_from_slice(&img_name.to_le_bytes());
+        img_rec[8..10].copy_from_slice(&0u16.to_le_bytes()); // typeStart
+        img_rec[10..12].copy_from_slice(&1u16.to_le_bytes()); // typeCount
+        img_rec[24..28].copy_from_slice(&0x2000_0001u32.to_le_bytes());
+
+        let hdr_size = 0x180usize;
+        let sl_off = hdr_size;
+        let sld_off = sl_off + sl_offs.len();
+        let str_off = sld_off + sld.len();
+        let methods_off = str_off + strings.len();
+        let params_off = methods_off + meth_rec.len();
+        let fields_off = params_off + param_rec.len();
+        let types_off = fields_off + field_rec.len();
+        let images_off = types_off + type_rec.len();
+        let total = images_off + img_rec.len();
+
+        let mut out = vec![0u8; total];
+        out[0..4].copy_from_slice(&METADATA_MAGIC.to_le_bytes());
+        out[4..8].copy_from_slice(&39u32.to_le_bytes());
+        let mut put_triple = |off: usize, o: usize, s: usize, c: usize| {
+            out[off..off + 4].copy_from_slice(&(o as u32).to_le_bytes());
+            out[off + 4..off + 8].copy_from_slice(&(s as u32).to_le_bytes());
+            out[off + 8..off + 12].copy_from_slice(&(c as u32).to_le_bytes());
+        };
+        put_triple(0x08, sl_off, sl_offs.len(), 2);
+        put_triple(0x14, sld_off, sld.len(), 1);
+        put_triple(0x20, str_off, strings.len(), 6);
+        put_triple(0x44, methods_off, meth_rec.len(), 1);
+        put_triple(0x80, params_off, param_rec.len(), 1);
+        put_triple(0x8c, fields_off, field_rec.len(), 1);
+        put_triple(0xec, types_off, type_rec.len(), 1);
+        put_triple(0xf8, images_off, img_rec.len(), 1);
+
+        out[sl_off..sl_off + sl_offs.len()].copy_from_slice(&sl_offs);
+        out[sld_off..sld_off + sld.len()].copy_from_slice(sld);
+        out[str_off..str_off + strings.len()].copy_from_slice(&strings);
+        out[methods_off..methods_off + meth_rec.len()].copy_from_slice(&meth_rec);
+        out[params_off..params_off + param_rec.len()].copy_from_slice(&param_rec);
+        out[fields_off..fields_off + field_rec.len()].copy_from_slice(&field_rec);
+        out[types_off..types_off + type_rec.len()].copy_from_slice(&type_rec);
+        out[images_off..images_off + img_rec.len()].copy_from_slice(&img_rec);
+
+        let parsed = parse_metadata(&out).unwrap();
+        assert_eq!(parsed.version, 39);
+        assert_eq!(parsed.string_literals, vec!["HelloV39"]);
+        assert_eq!(parsed.images.len(), 1);
+        assert_eq!(parsed.images[0].name, "Assembly-CSharp.dll");
+        assert_eq!(parsed.types[0].fields[0].name, "speed");
+        assert_eq!(parsed.methods[0].display_name(), "Game.Play.Player.Jump");
+        assert_eq!(parsed.methods[0].param_names, vec!["height"]);
+
+        let idx = build_assembly_script_index(&parsed, Some("user"));
+        assert_eq!(idx.total_types, 1);
+        assert_eq!(idx.total_methods, 1);
+        assert_eq!(idx.types[0].fields, vec!["speed"]);
     }
 }

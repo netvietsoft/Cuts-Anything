@@ -260,6 +260,15 @@ impl WasmSnapshot {
             hashed == module_size && format!("{:x}", hasher.finalize()) == binary_id,
             "WebAssembly snapshot digest or size mismatch"
         );
+        let bytes = if bytes.starts_with(b"\0asm") {
+            bytes
+        } else {
+            let (decompressed, _) = crate::unity_webgl::decompress_wasm_bytes_capped(
+                &bytes,
+                (MAX_MODULE_BYTES as usize) + 1,
+            )?;
+            decompressed
+        };
         Ok(Self {
             directory,
             module_size,

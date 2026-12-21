@@ -6,6 +6,13 @@ Older stores retain their saved artifacts and IDs. Sweep profiles v46 and v47 an
 
 ## Unreleased
 
+### Added (Unity WebGL, IL2CPP v39 & HTML5 port kit)
+- Transparent Brotli and Gzip decompression (`brotli-decompressor`) plus `UnityWebData1.0` container inspection, materialization (`ArtifactKind::UnityWebData`), and `cuts webgl-unpack` CLI support for `.wasm.br`, `.wasm.gz`, `.wasm.code.unityweb`, `.data.br`, `.data.gz`, and `.data.unityweb`.
+- Raised WebAssembly module input cap from 64 MiB to 256 MiB (`wasm` and `wasm_store` snapshots, including compressed `.wasm` payloads) and raised Unity serialized asset cap to 256 MiB (512 MiB bundles).
+- Unity 6000.3+ IL2CPP metadata v38–v39 support (`12`-byte `(offset, size, count)` headers and packed 30B method / 76B type / 36B image / 10B parameter & field records), WebGL `.wasm` method table recovery (`wasm_table_slot -> wasm_func_index` handling `i32.const`, `global.get`, and `wasm-ld` zero-initialized linear-memory gaps), C/JS-like WASM pseudocode lifting with resolved IL2CPP C# and WASM import callee names, and `--assembly` (`user` / DLL name) + `--types` filters in `cuts il2cpp-inspect` and MCP `recover_il2cpp_metadata`.
+- Pure-Rust Unity asset extraction (`cuts unity-assets` and MCP `inspect_unity_assets`): `Texture2D` to RGBA8 PNG across uncompressed, Half/Float, DXT1/DXT5, BC4–BC7, ETC1/ETC2/EAC, PVRTC, ATC, ASTC 4x4..12x12, and Unity Crunch formats (`texture2ddecoder`); `Sprite` atlas slicing with `spritesheet.json`; `AudioClip` export (`.m4a`/`.ogg`/`.mp3`/`.wav` including FMOD `FSB5 FADPCM` -> `.wav`); `TextAsset`, `Font` (`.ttf`/`.otf`/`.ttc`/`.woff`/`.woff2`), and 3D `Mesh` (`.obj` + binary glTF 2.0 `.glb`).
+- One-shot `cuts unity-html5-kit` CLI command and read-only MCP `inspect_unity_html5_kit` to auto-discover WebGL build files and export textures, cropped sprites, audio, text assets, fonts, meshes, scene hierarchy, filtered user assembly indices, and optional batch-decompiled gameplay pseudocode.
+
 AArch64 ELF, on the libraries of the second application: a prologue that functions share moves their stack pointer as it does on the machine, and more jump tables are recovered and printed as `switch`. [Root causes, measurements and what remains](docs/dev-partial-handling-guide.md)
 
 The C++ and C projects that `cpp-ast`, `reconstruct` and `pipeline` write show the decompiler's text for every function, filed under the class or namespace its symbol names, and no longer show code the decompiler did not produce.
@@ -29,6 +36,7 @@ The C++ and C projects that `cpp-ast`, `reconstruct` and `pipeline` write show t
 - The decompiler prints a `switch` in three more cases: where the row address reads what the guard's selector was computed from (`sub x8, x22, #1; cmp x8, #6` with a row at `x22 + table - 1`), where it reads a narrower value that the selector extends (a byte compared at 32 bits and extended to 64 in the address), and where a loop keeps the table base. Each case is still evaluated from the table's bytes.
 
 ### Fixed
+- `cuts unity-project` now sanitizes each dot-separated `MonoScript` namespace path segment to prevent Windows `os error 123` failures on generated `.cs.meta` paths, and accepts `UnityWebData1.0` (`.data`/`.br`/`.unityweb`) directly.
 - A function the decompiler gave no text for got a made-up body in generated C projects (`return arg0 ^ arg1;`). It now gets a comment that says why, followed by its first instructions.
 - Generated C projects ran the control-flow unflattening and MBA simplification passes on every function, and the MBA pass read a cast as a variable: `(uint64_t)&g_e14d8` became `uint64_t & g_e14d8`. The projects now keep the decompiler's text, and the pass no longer takes a parenthesized type name for an operand.
 - An instruction of a dispatch that overwrote the row just loaded, or the target just computed, could leave the analysis reading the earlier value. Such a dispatch is now refused.

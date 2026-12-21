@@ -114,6 +114,8 @@ pub enum ArtifactKind {
     AndroidArsc,
     #[serde(rename = "unity_fs")]
     UnityFs,
+    #[serde(rename = "unity_web_data")]
+    UnityWebData,
     Unknown,
 }
 
@@ -299,6 +301,8 @@ pub struct ArtifactInfo {
     pub android_arsc: Option<AndroidArscReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unity_fs: Option<crate::unity_fs::UnityFsReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unity_web_data: Option<crate::unity_webgl::UnityWebDataReport>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -842,12 +846,24 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::Komprese
     } else if crate::unity_fs::has_magic(bytes) {
         ArtifactKind::UnityFs
+    } else if crate::unity_webgl::has_unity_web_data_magic(bytes) {
+        ArtifactKind::UnityWebData
     } else if crate::android_axml::has_magic(bytes) {
         ArtifactKind::AndroidAxml
     } else if has_arsc_magic(bytes) {
         ArtifactKind::AndroidArsc
     } else if crate::unreal::probe_pak(file, length)? {
         ArtifactKind::UnrealPak
+    } else if let Some((_, inner)) = crate::unity_webgl::probe_reader(file)? {
+        match inner {
+            crate::unity_webgl::WebglInnerKind::UnityWebData => ArtifactKind::UnityWebData,
+            crate::unity_webgl::WebglInnerKind::Wasm => ArtifactKind::Wasm,
+            crate::unity_webgl::WebglInnerKind::UnityFs
+            | crate::unity_webgl::WebglInnerKind::Il2CppMetadata => {
+                file.seek(SeekFrom::Start(0))?;
+                return detect_disc(file, length);
+            }
+        }
     } else {
         file.seek(SeekFrom::Start(0))?;
         return detect_disc(file, length);
@@ -1687,6 +1703,11 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
+    let unity_web_data = if kind == ArtifactKind::UnityWebData {
+        Some(crate::unity_webgl::inspect_path(path, offset, limit))
+    } else {
+        None
+    };
     if archive.is_none() {
         if let Some(ref k) = komprese
             && k.status == "complete"
@@ -1752,6 +1773,34 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
                 has_more: u.has_more,
                 next_offset: u.next_offset,
             });
+        } else if let Some(ref w) = unity_web_data
+            && w.status == "complete"
+        {
+            let entries = w
+                .entries
+                .iter()
+                .map(|entry| ArchiveEntry {
+                    index: entry.index,
+                    name: entry.name.clone(),
+                    size: u64::from(entry.size),
+                    compressed_size: u64::from(entry.size),
+                    is_directory: false,
+                    headers: ZipMemberHeaders {
+                        local_header_offset: u64::from(entry.offset),
+                        central_directory_offset: 0,
+                        flags: 0,
+                        compression_method: 0,
+                        declared_crc32: 0,
+                    },
+                })
+                .collect();
+            archive = Some(ArchiveInfo {
+                total_entries: w.total_entries,
+                offset: w.offset,
+                entries,
+                has_more: w.has_more,
+                next_offset: w.next_offset,
+            });
         }
     }
     Ok(ArtifactInfo {
@@ -1814,6 +1863,7 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         android_axml,
         android_arsc,
         unity_fs,
+        unity_web_data,
     })
 }
 
@@ -2459,6 +2509,14 @@ pub fn materialize_entry(
                     max_bytes,
                 );
             }
+            if classified_kind == ArtifactKind::UnityWebData {
+                return materialize_unity_web_data_member(
+                    archive_path,
+                    index,
+                    output_dir,
+                    max_bytes,
+                );
+            }
             match disc_layout {
                 Some(DiscLayout::Iso9660(layout)) => {
                     return materialize_disc_member(
@@ -2880,6 +2938,37 @@ fn materialize_unityfs_member(
         archive: archive_path.display().to_string(),
         entry_index: index,
         entry_name: node.path,
+        path: path.display().to_string(),
+        size,
+        sha256,
+        kind: kind(&path)?,
+        source: None,
+        ar_member: None,
+        disc_member: None,
+        xdvdfs_member: None,
+        orbis_pkg_member: None,
+        pyinstaller_member: None,
+    })
+}
+
+fn materialize_unity_web_data_member(
+    archive_path: &Path,
+    index: usize,
+    output_dir: &Path,
+    max_bytes: u64,
+) -> Result<MaterializedEntry> {
+    let (path, size, sha256, entry) = persist_generated(output_dir, max_bytes, |output| {
+        crate::unity_webgl::extract_entry_to_writer(
+            archive_path,
+            &index.to_string(),
+            max_bytes,
+            output,
+        )
+    })?;
+    Ok(MaterializedEntry {
+        archive: archive_path.display().to_string(),
+        entry_index: index,
+        entry_name: entry.name,
         path: path.display().to_string(),
         size,
         sha256,

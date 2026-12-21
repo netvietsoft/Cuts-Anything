@@ -44,6 +44,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc7bb162ec39d46ab1ca8c77bf72e890535becd1751bb45f64c597edb4c8c6b3"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "anstream"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -236,6 +251,16 @@ checksum = "553c5d846a6ba5150c65e3b1b8ec073bcf1abc20f9b7220de384a4443ea4e20a"
 dependencies = [
  "bytes",
  "cfg_aliases",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "5.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a32acac15fe1967bc3986b2a6347dffc965602354ea6f450ad07e8bfd253583"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -468,6 +493,46 @@ checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
 dependencies = [
  "cmov",
  "subtle",
+]
+
+[[package]]
+name = "cuts"
+version = "0.2.2"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "anyhow",
+ "axum",
+ "base64",
+ "brotli-decompressor",
+ "clap",
+ "ctr",
+ "flate2",
+ "hkdf 0.12.4",
+ "hmac 0.12.1",
+ "http-body",
+ "iced-x86",
+ "libc",
+ "lzfse_rust",
+ "mimalloc",
+ "nix",
+ "object",
+ "p256",
+ "quick-xml",
+ "ra_ap_parser",
+ "ra_ap_syntax",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sha2 0.11.1",
+ "texture2ddecoder",
+ "tokio",
+ "wasmparser",
+ "windows-sys",
+ "yaxpeax-arch",
+ "yaxpeax-arm",
+ "zip",
 ]
 
 [[package]]
@@ -1198,6 +1263,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "paste"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
+
+[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1822,6 +1893,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f18aa187839b2bdb1ad2fa35ead8c4c2976b64e4363c386d45ac0f7ee85c9233"
 
 [[package]]
+name = "texture2ddecoder"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "427ae8ec7f2f0fdd3146b77cfa44bea880caf066f7e55398a8467afe2645c832"
+dependencies = [
+ "paste",
+]
+
+[[package]]
 name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2218,41 +2298,3 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[package]]
-name = "cuts"
-version = "0.2.2"
-dependencies = [
- "aes",
- "aes-gcm",
- "anyhow",
- "axum",
- "base64",
- "clap",
- "ctr",
- "flate2",
- "hkdf 0.12.4",
- "hmac 0.12.1",
- "http-body",
- "iced-x86",
- "libc",
- "lzfse_rust",
- "mimalloc",
- "nix",
- "object",
- "p256",
- "quick-xml",
- "ra_ap_parser",
- "ra_ap_syntax",
- "rmcp",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sha2 0.11.1",
- "tokio",
- "wasmparser",
- "windows-sys",
- "yaxpeax-arch",
- "yaxpeax-arm",
- "zip",
-]

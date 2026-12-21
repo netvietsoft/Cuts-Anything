@@ -3555,12 +3555,17 @@ struct DecompileHermesRequest {
 
 #[derive(Deserialize, JsonSchema)]
 struct RecoverIl2cppRequest {
-    /// SHA-256 of the imported Unity IL2CPP `global-metadata.dat` file.
+    /// SHA-256 of the imported Unity IL2CPP `global-metadata.dat` or UnityWebData1.0 `.data`/`.br`/`.unityweb` file.
     metadata_binary_id: String,
-    /// Optional SHA-256 of the native `libil2cpp.so` / `GameAssembly.dll` binary for VA recovery and annotation.
+    /// Optional SHA-256 of the native `libil2cpp.so` / `GameAssembly.dll` or Unity WebGL `.wasm`/`.br`/`.gz` binary.
     native_binary_id: Option<String>,
-    /// Optional method name substring or `0xVA` to decompile via Cuts Anything's native lifter.
+    /// Optional method name substring, `0xVA`, or `func#N` to decompile.
     method: Option<String>,
+    /// Optional assembly filter (`user` for game-author assemblies, or a DLL name like `Assembly-CSharp.dll`).
+    assembly: Option<String>,
+    /// Return structured classes, fields, and methods grouped per assembly instead of flat method list.
+    #[serde(default)]
+    types: bool,
     /// Persist recovered IL2CPP method names into the native binary's `.cuts` annotation store. Defaults to true when native_binary_id is set.
     apply_annotations: Option<bool>,
 }
@@ -3649,6 +3654,28 @@ struct InspectUnityFsRequest {
     /// Pagination offset into the bundle node table (defaults to 0).
     offset: Option<usize>,
     /// Maximum number of nodes to return (defaults to 100).
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectUnityAssetsRequest {
+    /// SHA-256 of the imported Unity WebGL `.data`/`.br`/`.unityweb`, `UnityFS`, `SerializedFile`, or APK/ZIP archive.
+    binary_id: String,
+    /// Asset filter: `all` (default), `textures`, `sprites`, `audio`, `text`, `fonts`, or `meshes`.
+    kind: Option<String>,
+    /// Maximum number of entries to return per category (defaults to 200).
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectUnityHtml5KitRequest {
+    /// SHA-256 of the imported Unity WebGL `.data`/`.br`/`.unityweb`, `UnityFS`, or APK/ZIP snapshot.
+    binary_id: String,
+    /// Optional SHA-256 of the paired Unity WebGL `.wasm`/`.wasm.br`/`.wasm.code.unityweb` snapshot.
+    wasm_binary_id: Option<String>,
+    /// Assembly filter for script index: `user` (default, game-author assemblies) or a specific DLL name.
+    assembly: Option<String>,
+    /// Maximum number of media entries to scan per category (defaults to 500).
     limit: Option<usize>,
 }
 
@@ -6331,6 +6358,9 @@ impl Cuts {
                 }
                 artifact::ArtifactKind::UnityFs => {
                     info.unity_fs.as_ref().map_or("failed", |r| r.status)
+                }
+                artifact::ArtifactKind::UnityWebData => {
+                    info.unity_web_data.as_ref().map_or("failed", |r| r.status)
                 }
                 _ => "complete",
             };
@@ -14024,7 +14054,7 @@ impl Cuts {
             idempotent_hint = true,
             open_world_hint = false
         ),
-        description = "Inspect Unity IL2CPP global-metadata.dat, recover method VAs from libil2cpp.so/GameAssembly.dll, persist annotations, and optionally decompile a named or hex-addressed IL2CPP method."
+        description = "Inspect Unity IL2CPP global-metadata.dat (or UnityWebData1.0 .data/.br/.unityweb), recover method VAs from libil2cpp.so/GameAssembly.dll or WASM function indices from Unity WebGL .wasm/.br/.gz, persist annotations, and optionally decompile a named or addressed IL2CPP method."
     )]
     async fn recover_il2cpp_metadata(
         &self,
@@ -14044,7 +14074,7 @@ impl Cuts {
         };
         self.run(Lane::Heavy, None, Some(meta_id), move |state, meta_path| {
             let meta_path = meta_path.context("missing verified IL2CPP metadata snapshot")?;
-            let meta_bytes = std::fs::read(&meta_path)?;
+            let meta_bytes = cuts::unity_webgl::load_il2cpp_metadata_from_path(&meta_path)?;
             if let Some(ref bin_id) = native_id {
                 let bin_path = store::open_snapshot(&state.store, bin_id)?;
                 if let Some(ref method) = request.method {
@@ -14061,28 +14091,31 @@ impl Cuts {
                 } else {
                     0
                 };
-                let resolved_count = parsed.methods.iter().filter(|m| m.va.is_some()).count();
-                let methods: Vec<cuts::il2cpp::Il2CppMethodInfo> = parsed
+                if request.types {
+                    let mut idx = cuts::il2cpp::build_assembly_script_index(
+                        &parsed,
+                        request.assembly.as_deref(),
+                    );
+                    idx.types.truncate(128);
+                    return Ok(serde_json::to_value(idx)?);
+                }
+                let filtered: Vec<&cuts::il2cpp::MethodRecord> = parsed
                     .methods
                     .iter()
-                    .take(64)
-                    .map(|m| cuts::il2cpp::Il2CppMethodInfo {
-                        index: m.index,
-                        image: m.image_name.clone(),
-                        namespace: m.namespace.clone(),
-                        declaring_type: m.declaring_type.clone(),
-                        name: m.name.clone(),
-                        full_name: m.display_name(),
-                        token: m.token,
-                        parameter_count: m.param_names.len() as u16,
-                        parameters: m.param_names.clone(),
-                        va: m.va.map(|v| format!("0x{v:x}")),
+                    .filter(|m| {
+                        request
+                            .assembly
+                            .as_deref()
+                            .is_none_or(|f| cuts::il2cpp::matches_assembly_filter(&m.image_name, f))
                     })
                     .collect();
+                let resolved_count = filtered.iter().filter(|m| m.is_resolved()).count();
+                let methods: Vec<cuts::il2cpp::Il2CppMethodInfo> =
+                    filtered.iter().take(64).map(|m| m.to_info()).collect();
                 let report = cuts::il2cpp::Il2CppRecoveryReport {
                     status: "complete",
                     metadata_version: parsed.version,
-                    total_methods: parsed.methods.len(),
+                    total_methods: filtered.len(),
                     resolved_methods: resolved_count,
                     matched_modules: parsed.images.len(),
                     applied_annotations: applied,
@@ -14090,6 +14123,13 @@ impl Cuts {
                     message: None,
                 };
                 return Ok(serde_json::to_value(report)?);
+            }
+            if request.types || request.assembly.is_some() {
+                let parsed = cuts::il2cpp::parse_metadata(&meta_bytes)?;
+                let mut idx =
+                    cuts::il2cpp::build_assembly_script_index(&parsed, request.assembly.as_deref());
+                idx.types.truncate(128);
+                return Ok(serde_json::to_value(idx)?);
             }
             let report = cuts::il2cpp::inspect_metadata(&meta_bytes, 0, 64);
             Ok(serde_json::to_value(report)?)
@@ -14406,6 +14446,70 @@ impl Cuts {
                 request.limit.unwrap_or(100),
             )?;
             Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect Unity Texture2D (RGBA/DXT/BC4-BC7/ETC/ASTC/Crunch), Sprite slices, AudioClip (M4A/OGG/MP3/WAV/FSB5), TextAsset, Font, and 3D Mesh assets inside an imported UnityWebData1.0 (.data/.br/.unityweb), UnityFS, SerializedFile, or APK/ZIP snapshot."
+    )]
+    async fn inspect_unity_assets(
+        &self,
+        Parameters(request): Parameters<InspectUnityAssetsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let kind = cuts::unity_media::MediaKindFilter::parse(
+                request.kind.as_deref().unwrap_or("all"),
+            )?;
+            let opts = cuts::unity_media::ExtractMediaOptions {
+                kind,
+                limit: request.limit.unwrap_or(200).clamp(1, 2000),
+                raw_fallback: false,
+            };
+            let report = cuts::unity_media::extract_unity_media(&path, None, &opts)?;
+            Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Unity WebGL snapshot (and optional paired WASM snapshot) as a unified HTML5 port kit summary: Texture2D, Sprites, AudioClips, TextAssets, Fonts, Meshes, Scenes, and filtered user IL2CPP assemblies."
+    )]
+    async fn inspect_unity_html5_kit(
+        &self,
+        Parameters(request): Parameters<InspectUnityHtml5KitRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let wasm_id = match request.wasm_binary_id.map(|s| normalize_id(&s)).transpose() {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let wasm_path = wasm_id
+                .as_deref()
+                .map(|wid| store::open_snapshot(&state.store, wid))
+                .transpose()?;
+            let opts = cuts::unity_kit::UnityHtml5KitOptions {
+                wasm_path,
+                assembly_filter: request.assembly.unwrap_or_else(|| "user".to_owned()),
+                asset_limit: request.limit.unwrap_or(500).clamp(1, 2000),
+                raw_fallback: false,
+                decompile_user_limit: 0,
+                store_root: None,
+            };
+            let summary = cuts::unity_kit::build_unity_html5_kit(&path, None, &opts)?;
+            Ok(serde_json::to_value(summary)?)
         })
         .await
     }
@@ -22994,6 +23098,8 @@ mod tests {
                 "inspect_dyld_image",
                 "inspect_fileset_image",
                 "inspect_state_flows",
+                "inspect_unity_assets",
+                "inspect_unity_html5_kit",
                 "inspect_unityfs",
                 "inspect_wasm_function",
                 "inspect_xa_audio",

@@ -1,12 +1,10 @@
 use std::{
     fmt::{self, Write},
-    fs::File,
-    io::Read,
     path::Path,
 };
 
 use crate::wasm_pseudocode::{Control, Profile as PseudocodeProfile};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use wasmparser::{
     Encoding, ExternalKind, FuncToValidate, FuncType, FuncValidator, FunctionBody, Operator,
@@ -14,7 +12,7 @@ use wasmparser::{
     WasmModuleResources, types::Types,
 };
 
-pub(crate) const MAX_MODULE_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_MODULE_BYTES: u64 = 256 * 1024 * 1024;
 pub(crate) const MAX_PAGE_ITEMS: usize = 128;
 pub(crate) const MAX_OPERATORS: usize = 1_000_000;
 const MAX_TEXT_BYTES: usize = 256;
@@ -87,6 +85,8 @@ pub struct WasmModulePage {
     pub status: WasmStatus,
     pub diagnostic: Option<WasmDiagnostic>,
     pub version: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compression: Option<&'static str>,
     pub function_bodies_validated: bool,
     pub offset: usize,
     pub limit: usize,
@@ -164,11 +164,10 @@ pub struct WasmPseudocodeSummary {
     pub local_groups_preview: Vec<WasmLocalGroup>,
 }
 
-fn load(path: &Path, limit: usize) -> Result<(Vec<u8>, usize)> {
-    let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
-    let mut bytes = Vec::new();
-    file.take(MAX_MODULE_BYTES + 1).read_to_end(&mut bytes)?;
-    Ok((bytes, limit.min(MAX_PAGE_ITEMS)))
+fn load(path: &Path, limit: usize) -> Result<(Vec<u8>, usize, Option<&'static str>)> {
+    let (bytes, compression) =
+        crate::unity_webgl::load_wasm_file_capped(path, (MAX_MODULE_BYTES as usize) + 1)?;
+    Ok((bytes, limit.min(MAX_PAGE_ITEMS), compression))
 }
 
 type SelectedBody<'a> = (FuncToValidate<ValidatorResources>, FunctionBody<'a>);
@@ -185,13 +184,15 @@ pub(crate) struct PreparedWasmFunction<'a> {
 }
 
 pub fn inspect(path: &Path, offset: usize, limit: usize) -> Result<WasmModulePage> {
-    let (bytes, limit) = load(path, limit)?;
-    Ok(scan(path, &bytes, offset, limit, None).page)
+    let (bytes, limit, compression) = load(path, limit)?;
+    let mut page = scan(path, &bytes, offset, limit, None).page;
+    page.compression = compression;
+    Ok(page)
 }
 
 pub fn function(path: &Path, index: u32, offset: usize, limit: usize) -> Result<WasmFunctionPage> {
     ensure!(limit != 0, "WebAssembly page limit must be positive");
-    let (bytes, limit) = load(path, limit)?;
+    let (bytes, limit, _) = load(path, limit)?;
     let end = offset.saturating_add(limit);
     let mut operators = Vec::new();
     let mut page = visit_function(path, &bytes, index, offset, end, |operator| {
@@ -458,6 +459,7 @@ fn scan<'a>(
             status: WasmStatus::Complete,
             diagnostic: None,
             version: None,
+            compression: None,
             function_bodies_validated: false,
             offset,
             limit,
@@ -472,7 +474,7 @@ fn scan<'a>(
     };
     if bytes.len() as u64 > MAX_MODULE_BYTES {
         scan.page.status = WasmStatus::Partial;
-        scan.page.diagnostic = Some(message("module exceeds the 64 MiB input limit"));
+        scan.page.diagnostic = Some(message("module exceeds the 256 MiB input limit"));
     } else if let Err(error) = read_module(&mut scan, bytes, selected) {
         scan.page.status = WasmStatus::Failed;
         scan.page.diagnostic = Some(binary_diagnostic(error));
