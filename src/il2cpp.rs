@@ -729,7 +729,10 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
                     usize::from(r_u16(bytes, rec + 0x04)?),
                     r_u32(bytes, rec + 0x0e)?,
                 ),
-                _ => (r_u32(bytes, rec + 0x04)? as usize, r_u32(bytes, rec + 0x10)?),
+                _ => (
+                    r_u32(bytes, rec + 0x04)? as usize,
+                    r_u32(bytes, rec + 0x10)?,
+                ),
             };
             let (ns, decl_type, image_name) = type_records
                 .get(decl_idx)

@@ -18,6 +18,7 @@ const MAX_MARSHAL_OBJECTS: usize = 131_072;
 const MAX_COLLECTION_LEN: usize = 65_536;
 const MAX_STRING_BYTES: usize = 16 * 1024 * 1024;
 const MAX_CODE_OBJECTS: usize = 16_384;
+const MAX_CODE_ARGS: u32 = 4_096;
 const MAX_LONG_DIGITS: usize = 4_096;
 const MAX_EXCEPTION_ENTRIES: usize = 8_192;
 
@@ -698,8 +699,8 @@ pub(crate) fn format_signature(co: &PycCodeObject) -> String {
     if co.name == "<module>" {
         return "<module>".to_owned();
     }
-    let total_positional = co.argcount as usize;
-    let kwonly = co.kwonlyargcount as usize;
+    let total_positional = (co.argcount as usize).min(MAX_CODE_ARGS as usize);
+    let kwonly = (co.kwonlyargcount as usize).min(MAX_CODE_ARGS as usize);
     let posonly = (co.posonlyargcount as usize).min(total_positional);
     let mut idx = 0usize;
     let mut parts = Vec::new();
@@ -1020,6 +1021,14 @@ impl<'a> MarshalReader<'a> {
                 let target = entry.as_ref().ok_or_else(|| {
                     PycError::Malformed(format!("cyclic marshal TYPE_REF to slot {idx}"))
                 })?;
+                let remaining_budget = MAX_MARSHAL_OBJECTS.saturating_sub(self.objects);
+                let weight = marshal_node_weight(target, remaining_budget);
+                self.objects = self.objects.saturating_add(weight);
+                if self.objects > MAX_MARSHAL_OBJECTS {
+                    return Err(PycError::Unsupported(format!(
+                        "marshal stream exceeds {MAX_MARSHAL_OBJECTS} objects"
+                    )));
+                }
                 Ok(target.clone())
             }
             b'(' | b')' => {
@@ -1114,6 +1123,12 @@ impl<'a> MarshalReader<'a> {
         } else {
             0
         };
+        if argcount > MAX_CODE_ARGS || kwonlyargcount > MAX_CODE_ARGS || posonlyargcount > argcount
+        {
+            return Err(PycError::Malformed(format!(
+                "code object argument counts out of bounds (argcount={argcount}, posonly={posonlyargcount}, kwonly={kwonlyargcount})"
+            )));
+        }
         if self.version < (3, 11) {
             let _nlocals = self.read_u32()?;
         }
@@ -1237,6 +1252,36 @@ impl<'a> MarshalReader<'a> {
             })
             .collect()
     }
+}
+
+fn marshal_node_weight(val: &MarshalValue, budget: usize) -> usize {
+    let mut stack = vec![val];
+    let mut count = 0usize;
+    while let Some(node) = stack.pop() {
+        count += 1;
+        if count > budget {
+            return count;
+        }
+        match node {
+            MarshalValue::Tuple(items)
+            | MarshalValue::List(items)
+            | MarshalValue::Set(items)
+            | MarshalValue::FrozenSet(items) => {
+                stack.extend(items.iter());
+            }
+            MarshalValue::Dict(pairs) => {
+                for (k, v) in pairs {
+                    stack.push(k);
+                    stack.push(v);
+                }
+            }
+            MarshalValue::Code(co) => {
+                stack.extend(co.consts.iter());
+            }
+            _ => {}
+        }
+    }
+    count
 }
 
 /// Decode CPython 3.11+ `co_exceptiontable` 6-bit varints.
@@ -1439,5 +1484,14 @@ mod tests {
         assert!(!has_magic(&[
             0x4c, 0x01, 0x0d, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, b'c'
         ]));
+    }
+
+    #[test]
+    fn rejects_hostile_code_object_argument_counts() {
+        let mut bytes = minimal_marshal_tiny_f_313();
+        // Set argcount (offset 17..21) to 0x0c000002 (201M), matching the hostile mutation hang.
+        bytes[17..21].copy_from_slice(&0x0c00_0002_u32.to_le_bytes());
+        let report = inspect_pyc(&bytes, 0, 16);
+        assert_eq!(report.status, PycStatus::Failed);
     }
 }

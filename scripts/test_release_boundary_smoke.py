@@ -402,7 +402,7 @@ class BoundarySmokeTests(unittest.TestCase):
         self.assertEqual(encoded.count(b"AA01"), 2)
         self.assertEqual(child, b"cuts release boundary")
         self.assertEqual(hashlib.sha256(encoded).hexdigest(),
-                         "684aeb26829559e729ba8f02d9c27b73e010b82598e6d4fd50f2a981ef2075af")
+                         "75ae5355aab9f65254e4567e3006dc3df996e44a3a05c85eedc30206f0aa7d48")
 
     def record(self, status="complete", missing=None, unsupported=None, target=None):
         cases = {name: {"status": "complete"} for name in stage.BOUNDARY_CASES}

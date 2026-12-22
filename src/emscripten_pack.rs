@@ -163,10 +163,9 @@ pub fn parse_emscripten_js_manifest(js_text: &str) -> Vec<EmscriptenPackEntry> {
             let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
             digits.parse::<u64>().ok()
         };
-        if let (Some(start), Some(end)) = (
-            parse_num_key(rest, "start:"),
-            parse_num_key(rest, "end:"),
-        ) && end >= start
+        if let (Some(start), Some(end)) =
+            (parse_num_key(rest, "start:"), parse_num_key(rest, "end:"))
+            && end >= start
         {
             entries.push(EmscriptenPackEntry {
                 index: entries.len(),

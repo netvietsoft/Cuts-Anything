@@ -772,9 +772,16 @@ pub fn decompile(bytes: &[u8]) -> Result<SpirvDecompilation> {
                 let tn = format_glsl_type(&types, ins.words[1]);
                 let elems: Vec<String> = ins.words[3..]
                     .iter()
+                    .take(64)
                     .map(|id| consts.get(id).cloned().unwrap_or_else(|| format!("c_{id}")))
                     .collect();
-                consts.insert(ins.words[2], format!("{tn}({})", elems.join(", ")));
+                let rendered = format!("{tn}({})", elems.join(", "));
+                let capped = if rendered.len() > 512 {
+                    format!("c_{}", ins.words[2])
+                } else {
+                    rendered
+                };
+                consts.insert(ins.words[2], capped);
             }
             _ => {}
         }
@@ -786,11 +793,11 @@ pub fn decompile(bytes: &[u8]) -> Result<SpirvDecompilation> {
     let mut cur_func: Vec<&SpvInsn> = Vec::new();
     for ins in &insns {
         match ins.op {
-            54 => {
+            54 if ins.words.len() >= 3 => {
                 in_func = true;
                 cur_func = vec![ins];
             }
-            56 => {
+            56 if in_func => {
                 cur_func.push(ins);
                 functions.push(cur_func);
                 cur_func = Vec::new();
@@ -873,6 +880,13 @@ pub fn decompile(bytes: &[u8]) -> Result<SpirvDecompilation> {
 }
 
 fn format_glsl_type(types: &BTreeMap<u32, SpvType>, tid: u32) -> String {
+    format_glsl_type_depth(types, tid, 0)
+}
+
+fn format_glsl_type_depth(types: &BTreeMap<u32, SpvType>, tid: u32, depth: usize) -> String {
+    if depth > 16 {
+        return format!("t_{tid}");
+    }
     match types.get(&tid) {
         Some(SpvType::Void) => "void".to_owned(),
         Some(SpvType::Bool) => "bool".to_owned(),
@@ -901,7 +915,9 @@ fn format_glsl_type(types: &BTreeMap<u32, SpvType>, tid: u32) -> String {
             }
         }
         Some(SpvType::SampledImage) => "sampler2D".to_owned(),
-        Some(SpvType::Pointer { pointee, .. }) => format_glsl_type(types, *pointee),
+        Some(SpvType::Pointer { pointee, .. }) => {
+            format_glsl_type_depth(types, *pointee, depth + 1)
+        }
         Some(SpvType::Struct(_)) => format!("struct_{tid}"),
         _ => format!("t_{tid}"),
     }
@@ -947,7 +963,14 @@ fn render_spirv_function(
     consts: &BTreeMap<u32, String>,
     out: &mut String,
 ) {
+    const MAX_GLSL_BYTES: usize = 1024 * 1024;
+    if insns.is_empty() || out.len() >= MAX_GLSL_BYTES {
+        return;
+    }
     let head = insns[0];
+    if head.words.len() < 3 {
+        return;
+    }
     let ret_ty = format_glsl_type(types, head.words[1]);
     let fn_id = head.words[2];
     let fn_name = ep_names
@@ -989,12 +1012,16 @@ fn render_spirv_function(
     let mut block_order = Vec::new();
     let mut cur_label = 0u32;
     for ins in insns.iter().skip(1) {
-        if ins.op == 248 {
+        if ins.op == 248 && ins.words.len() >= 2 {
             cur_label = ins.words[1];
-            block_order.push(cur_label);
-            blocks.insert(cur_label, Vec::new());
+            if let std::collections::btree_map::Entry::Vacant(slot) = blocks.entry(cur_label) {
+                block_order.push(cur_label);
+                slot.insert(Vec::new());
+            }
         } else if cur_label != 0 && ins.op != 56 {
-            blocks.get_mut(&cur_label).unwrap().push(ins);
+            if let Some(blk) = blocks.get_mut(&cur_label) {
+                blk.push(ins);
+            }
         }
     }
 
@@ -1003,16 +1030,27 @@ fn render_spirv_function(
     let mut pending_merge: Option<u32> = None;
     let mut visited_else = BTreeSet::new();
 
+    let store_val = |vals: &mut BTreeMap<u32, String>, id: u32, expr: String| {
+        if expr.len() > 256 {
+            vals.insert(id, format!("v_{id}"));
+        } else {
+            vals.insert(id, expr);
+        }
+    };
+
     for lbl in block_order {
+        if out.len() >= MAX_GLSL_BYTES {
+            break;
+        }
         if let Some((merge_id, else_id)) = merge_ends.last().copied() {
             if Some(lbl) == else_id && !visited_else.contains(&lbl) {
                 visited_else.insert(lbl);
-                let pad = "  ".repeat(indent - 1);
+                let pad = "  ".repeat(indent.saturating_sub(1).min(32));
                 out.push_str(&format!("{pad}}} else {{\n"));
             } else if lbl == merge_id {
                 merge_ends.pop();
                 indent = indent.saturating_sub(1);
-                let pad = "  ".repeat(indent);
+                let pad = "  ".repeat(indent.min(32));
                 out.push_str(&format!("{pad}}}\n"));
             }
         }
@@ -1021,19 +1059,29 @@ fn render_spirv_function(
             continue;
         };
         for ins in blk {
-            let pad = "  ".repeat(indent);
+            if out.len() >= MAX_GLSL_BYTES {
+                break;
+            }
+            let pad = "  ".repeat(indent.min(32));
             match ins.op {
                 // Extended OpExtInst (GLSL.std.450)
                 12 if ins.words.len() >= 5 => {
                     let ext_op = glsl_std_450_name(ins.words[4]);
-                    let args: Vec<String> =
-                        ins.words[5..].iter().map(|id| val_of(&vals, *id)).collect();
-                    vals.insert(ins.words[2], format!("{ext_op}({})", args.join(", ")));
+                    let args: Vec<String> = ins.words[5..]
+                        .iter()
+                        .take(16)
+                        .map(|id| val_of(&vals, *id))
+                        .collect();
+                    store_val(
+                        &mut vals,
+                        ins.words[2],
+                        format!("{ext_op}({})", args.join(", ")),
+                    );
                 }
                 61 if ins.words.len() >= 4 => {
                     // OpLoad ty id ptr
                     let ptr = val_of(&vals, ins.words[3]);
-                    vals.insert(ins.words[2], ptr);
+                    store_val(&mut vals, ins.words[2], ptr);
                 }
                 62 if ins.words.len() >= 3 => {
                     // OpStore ptr obj
@@ -1044,17 +1092,17 @@ fn render_spirv_function(
                 65 if ins.words.len() >= 4 => {
                     // OpAccessChain ty id base indices...
                     let mut expr = val_of(&vals, ins.words[3]);
-                    for &idx_id in &ins.words[4..] {
+                    for &idx_id in ins.words[4..].iter().take(16) {
                         let idx_s = val_of(&vals, idx_id);
                         expr = format!("{expr}[{idx_s}]");
                     }
-                    vals.insert(ins.words[2], expr);
+                    store_val(&mut vals, ins.words[2], expr);
                 }
                 79 if ins.words.len() >= 5 => {
                     // OpVectorShuffle ty id v1 v2 comps...
                     let v1 = val_of(&vals, ins.words[3]);
                     let mut swiz = String::new();
-                    for &c in &ins.words[5..] {
+                    for &c in ins.words[5..].iter().take(16) {
                         swiz.push(match c {
                             0 => 'x',
                             1 => 'y',
@@ -1063,14 +1111,21 @@ fn render_spirv_function(
                             _ => 'x',
                         });
                     }
-                    vals.insert(ins.words[2], format!("{v1}.{swiz}"));
+                    store_val(&mut vals, ins.words[2], format!("{v1}.{swiz}"));
                 }
                 80 if ins.words.len() >= 4 => {
                     // OpCompositeConstruct
                     let tn = format_glsl_type(types, ins.words[1]);
-                    let args: Vec<String> =
-                        ins.words[3..].iter().map(|id| val_of(&vals, *id)).collect();
-                    vals.insert(ins.words[2], format!("{tn}({})", args.join(", ")));
+                    let args: Vec<String> = ins.words[3..]
+                        .iter()
+                        .take(16)
+                        .map(|id| val_of(&vals, *id))
+                        .collect();
+                    store_val(
+                        &mut vals,
+                        ins.words[2],
+                        format!("{tn}({})", args.join(", ")),
+                    );
                 }
                 81 if ins.words.len() >= 5 => {
                     // OpCompositeExtract ty id composite idx
@@ -1084,21 +1139,29 @@ fn render_spirv_function(
                         _ => "",
                     };
                     if sw.is_empty() {
-                        vals.insert(ins.words[2], format!("{comp}[{idx}]"));
+                        store_val(&mut vals, ins.words[2], format!("{comp}[{idx}]"));
                     } else {
-                        vals.insert(ins.words[2], format!("{comp}{sw}"));
+                        store_val(&mut vals, ins.words[2], format!("{comp}{sw}"));
                     }
                 }
                 87 if ins.words.len() >= 4 => {
                     let arg = val_of(&vals, ins.words[3]);
-                    let args: Vec<String> =
-                        ins.words[4..].iter().map(|id| val_of(&vals, *id)).collect();
-                    vals.insert(ins.words[2], format!("texture({arg}, {})", args.join(", ")));
+                    let args: Vec<String> = ins.words[4..]
+                        .iter()
+                        .take(16)
+                        .map(|id| val_of(&vals, *id))
+                        .collect();
+                    store_val(
+                        &mut vals,
+                        ins.words[2],
+                        format!("texture({arg}, {})", args.join(", ")),
+                    );
                 }
-                127 => {
-                    vals.insert(ins.words[2], format!("-{}", val_of(&vals, ins.words[3])));
+                127 if ins.words.len() >= 4 => {
+                    let expr = format!("-{}", val_of(&vals, ins.words[3]));
+                    store_val(&mut vals, ins.words[2], expr);
                 }
-                128 | 129 | 131 | 133 | 136 | 138 | 142 | 144 | 145 => {
+                128 | 129 | 131 | 133 | 136 | 138 | 142 | 144 | 145 if ins.words.len() >= 5 => {
                     let sym = match ins.op {
                         128 | 129 => "+",
                         131 => "-",
@@ -1108,19 +1171,19 @@ fn render_spirv_function(
                     };
                     let l = val_of(&vals, ins.words[3]);
                     let r = val_of(&vals, ins.words[4]);
-                    vals.insert(ins.words[2], format!("({l} {sym} {r})"));
+                    store_val(&mut vals, ins.words[2], format!("({l} {sym} {r})"));
                 }
                 148 if ins.words.len() >= 5 => {
                     // OpDot
                     let l = val_of(&vals, ins.words[3]);
                     let r = val_of(&vals, ins.words[4]);
-                    vals.insert(ins.words[2], format!("dot({l}, {r})"));
+                    store_val(&mut vals, ins.words[2], format!("dot({l}, {r})"));
                 }
-                168 => {
+                168 if ins.words.len() >= 6 => {
                     let cond = val_of(&vals, ins.words[3]);
                     let t = val_of(&vals, ins.words[4]);
                     let f = val_of(&vals, ins.words[5]);
-                    vals.insert(ins.words[2], format!("({cond} ? {t} : {f})"));
+                    store_val(&mut vals, ins.words[2], format!("({cond} ? {t} : {f})"));
                 }
                 170..=191 if ins.words.len() >= 5 => {
                     let sym = match ins.op {
@@ -1134,9 +1197,9 @@ fn render_spirv_function(
                     };
                     let l = val_of(&vals, ins.words[3]);
                     let r = val_of(&vals, ins.words[4]);
-                    vals.insert(ins.words[2], format!("({l} {sym} {r})"));
+                    store_val(&mut vals, ins.words[2], format!("({l} {sym} {r})"));
                 }
-                194 | 195 | 196 | 197 | 198 | 199 => {
+                194 | 195 | 196 | 197 | 198 | 199 if ins.words.len() >= 5 => {
                     let sym = match ins.op {
                         194 | 196 | 198 => "&",
                         195 => "|",
@@ -1145,13 +1208,13 @@ fn render_spirv_function(
                     };
                     let l = val_of(&vals, ins.words[3]);
                     let r = val_of(&vals, ins.words[4]);
-                    vals.insert(ins.words[2], format!("({l} {sym} {r})"));
+                    store_val(&mut vals, ins.words[2], format!("({l} {sym} {r})"));
                 }
-                247 => {
+                247 if ins.words.len() >= 2 => {
                     // OpSelectionMerge
                     pending_merge = Some(ins.words[1]);
                 }
-                246 => {
+                246 if ins.words.len() >= 2 => {
                     // OpLoopMerge
                     pending_merge = Some(ins.words[1]);
                 }
@@ -1161,7 +1224,7 @@ fn render_spirv_function(
                     let t_lbl = ins.words[2];
                     let f_lbl = ins.words[3];
                     out.push_str(&format!("{pad}if ({cond}) {{\n"));
-                    indent += 1;
+                    indent = (indent + 1).min(32);
                     let merge = pending_merge.take().unwrap_or(f_lbl);
                     let else_opt = if f_lbl != merge { Some(f_lbl) } else { None };
                     merge_ends.push((merge, else_opt));

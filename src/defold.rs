@@ -607,7 +607,11 @@ fn decode_defold_texture_image(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
     }
 
     // Embedded WebP (`COMPRESSION_TYPE_WEBP` = 1, `WEBP_LOSSY` = 2)
-    if (comp_type == 1 || comp_type == 2) && pix.len() >= 12 && &pix[..4] == b"RIFF" && &pix[8..12] == b"WEBP" {
+    if (comp_type == 1 || comp_type == 2)
+        && pix.len() >= 12
+        && &pix[..4] == b"RIFF"
+        && &pix[8..12] == b"WEBP"
+    {
         return Some(("webp", pix.to_vec()));
     }
     if comp_type != 0 {
@@ -619,16 +623,18 @@ fn decode_defold_texture_image(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
     let px_cnt = w.checked_mul(h)?;
     match fmt {
         // TEXTURE_FORMAT_RGBA = 2
-        2 if pix.len() >= px_cnt * 4 => {
-            encode_rgba8_png(width, height, &pix[..px_cnt * 4]).ok().map(|p| ("png", p))
-        }
+        2 if pix.len() >= px_cnt * 4 => encode_rgba8_png(width, height, &pix[..px_cnt * 4])
+            .ok()
+            .map(|p| ("png", p)),
         // TEXTURE_FORMAT_RGB = 1
         1 if pix.len() >= px_cnt * 3 => {
             let mut rgba = Vec::with_capacity(px_cnt * 4);
             for rgb in pix[..px_cnt * 3].chunks_exact(3) {
                 rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
             }
-            encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+            encode_rgba8_png(width, height, &rgba)
+                .ok()
+                .map(|p| ("png", p))
         }
         // TEXTURE_FORMAT_LUMINANCE = 0
         0 if pix.len() >= px_cnt => {
@@ -636,7 +642,9 @@ fn decode_defold_texture_image(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
             for &l in &pix[..px_cnt] {
                 rgba.extend_from_slice(&[l, l, l, 255]);
             }
-            encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+            encode_rgba8_png(width, height, &rgba)
+                .ok()
+                .map(|p| ("png", p))
         }
         // TEXTURE_FORMAT_LUMINANCE_ALPHA = 10
         10 if pix.len() >= px_cnt * 2 => {
@@ -644,7 +652,9 @@ fn decode_defold_texture_image(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
             for la in pix[..px_cnt * 2].chunks_exact(2) {
                 rgba.extend_from_slice(&[la[0], la[0], la[0], la[1]]);
             }
-            encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+            encode_rgba8_png(width, height, &rgba)
+                .ok()
+                .map(|p| ("png", p))
         }
         // GPU compressed: 7=ETC1, 11=RGBA_ETC2, 13=BC1, 14=BC3, 15=BC4, 16=BC5, 17=BC7
         7 | 11 | 13 | 14 | 15 | 16 | 17 => {
@@ -665,7 +675,9 @@ fn decode_defold_texture_image(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
                     let [b, g, r, a] = px.to_le_bytes();
                     rgba.extend_from_slice(&[r, g, b, a]);
                 }
-                encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+                encode_rgba8_png(width, height, &rgba)
+                    .ok()
+                    .map(|p| ("png", p))
             } else {
                 None
             }

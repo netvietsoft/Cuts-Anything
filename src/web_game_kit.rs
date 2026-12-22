@@ -329,7 +329,8 @@ pub fn detect_web_game_engine(input: &Path) -> Result<WebGameDetection> {
             rpgmaker_encrypted_files += 1;
             has_rpgmaker = true;
         }
-        if fname == "renpy.wasm" || fname == "renpy-pre.js" || fname == "renpy.data" || ext == "rpa" {
+        if fname == "renpy.wasm" || fname == "renpy-pre.js" || fname == "renpy.data" || ext == "rpa"
+        {
             has_renpy = true;
             if fname == "game.zip" || ext == "rpa" {
                 primary_containers.push(p.display().to_string());
@@ -745,7 +746,12 @@ pub fn extract_renpy_kit(
     let cap = limit.max(1);
 
     // Copy splash/icon images from root directory if present
-    for splash in ["web-presplash.jpg", "web-presplash.png", "web-presplash.webp", "web-icon.png"] {
+    for splash in [
+        "web-presplash.jpg",
+        "web-presplash.png",
+        "web-presplash.webp",
+        "web-icon.png",
+    ] {
         let sp = input_dir.join(splash);
         if sp.is_file() {
             fs::create_dir_all(&tex_dir)?;
@@ -806,10 +812,7 @@ pub fn extract_renpy_kit(
             if entry.read_to_end(&mut buf).is_err() {
                 continue;
             }
-            let rel_clean = ename
-                .replace('\\', "/")
-                .trim_start_matches('/')
-                .to_owned();
+            let rel_clean = ename.replace('\\', "/").trim_start_matches('/').to_owned();
             let safe_rel: PathBuf = rel_clean
                 .split('/')
                 .filter(|s| !s.is_empty() && *s != "." && *s != "..")
@@ -1237,7 +1240,11 @@ mod tests {
         let out_dir = dir.join("renpy_out");
         fs::create_dir_all(&game_dir).unwrap();
         fs::write(game_dir.join("renpy.wasm"), b"\0asm\x01\x00\x00\x00").unwrap();
-        fs::write(game_dir.join("web-presplash.jpg"), b"\xff\xd8\xff\xe0splash").unwrap();
+        fs::write(
+            game_dir.join("web-presplash.jpg"),
+            b"\xff\xd8\xff\xe0splash",
+        )
+        .unwrap();
 
         let zfile = File::create(game_dir.join("game.zip")).unwrap();
         let mut zw = zip::ZipWriter::new(zfile);
@@ -1262,7 +1269,13 @@ mod tests {
         assert_eq!(kit.detail["images_exported"].as_u64(), Some(2));
         assert_eq!(kit.detail["audio_exported"].as_u64(), Some(1));
         assert_eq!(kit.detail["scripts_exported"].as_u64(), Some(1));
-        assert_eq!(kit.detail["story_index"]["labels"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            kit.detail["story_index"]["labels"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
         assert_eq!(kit.detail["story_index"]["menu_blocks"].as_u64(), Some(1));
         assert!(out_dir.join("data/renpy-story-index.json").is_file());
     }

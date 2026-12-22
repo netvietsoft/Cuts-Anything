@@ -783,11 +783,11 @@ fn parse_rsrc_header(raw: &[u8]) -> Option<ParsedRsrcHeader> {
 
 fn skip_rsrc_variant(r: &mut RsrcReader<'_>, vtype: u32) -> bool {
     match vtype {
-        1 => true,                                            // NIL
-        2 | 3 | 4 => r.u32().is_some(),                       // BOOL, INT, FLOAT32
-        5 => r.string().is_some(),                            // STRING
-        42 | 43 => r.u64().is_some(),                         // INT64, FLOAT64
-        31 => r.packed_bytes().is_some(),                     // PackedByteArray
+        1 => true,                        // NIL
+        2 | 3 | 4 => r.u32().is_some(),   // BOOL, INT, FLOAT32
+        5 => r.string().is_some(),        // STRING
+        42 | 43 => r.u64().is_some(),     // INT64, FLOAT64
+        31 => r.packed_bytes().is_some(), // PackedByteArray
         32 | 33 => r
             .u32()
             .and_then(|n| {
@@ -1286,7 +1286,10 @@ pub fn extract_pck(
                 images_exported += 1;
                 ("image", &tex_dir, ext.clone(), buf, None)
             } else if decode_media
-                && matches!(ext.as_str(), "oggstr" | "oggvorbisstr" | "mp3str" | "sample")
+                && matches!(
+                    ext.as_str(),
+                    "oggstr" | "oggvorbisstr" | "mp3str" | "sample"
+                )
             {
                 if let Some((dext, decoded)) = decode_godot_audio(&ext, &buf) {
                     audio_exported += 1;

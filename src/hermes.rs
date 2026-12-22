@@ -13,6 +13,11 @@ pub const HERMES_MAGIC: u64 = 0x1F19_03C1_03BC_1FC6;
 pub const MAX_HERMES_BYTES: usize = 128 * 1024 * 1024;
 const MAX_FUNCTIONS: usize = 262_144;
 const MAX_STRINGS: usize = 1_048_576;
+const MAX_HERMES_PARAMS: u32 = 1_024;
+const MAX_HERMES_STRING_POOL_BYTES: usize = 16 * 1024 * 1024;
+const MAX_HERMES_LINES: usize = 16_384;
+const MAX_HERMES_LIFT_DEPTH: usize = 32;
+const MAX_HERMES_EXPR_LEN: usize = 512;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct HermesFunctionSummary {
@@ -176,7 +181,8 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
     );
 
     // Decode string table.
-    let mut strings = Vec::with_capacity(string_count as usize);
+    let mut strings = Vec::with_capacity((string_count as usize).min(4096));
+    let mut total_string_bytes = 0usize;
     for i in 0..(string_count as usize) {
         let w = read_u32(bytes, small_str_offset + i * 4)?;
         let is_utf16 = (w & 1) != 0;
@@ -184,8 +190,12 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
         let len = (w >> 24) & 0xff;
         let (real_off, real_len) = if len == 0xff {
             let ov = overflow_str_offset
-                .checked_add((off as usize) * 8)
+                .checked_add((off as usize).saturating_mul(8))
                 .context("overflow string index out of bounds")?;
+            ensure!(
+                ov.checked_add(8).is_some_and(|e| e <= str_storage_offset),
+                "overflow string index extends past overflow table"
+            );
             (
                 read_u32(bytes, ov)? as usize,
                 read_u32(bytes, ov + 4)? as usize,
@@ -199,7 +209,11 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
         } else {
             real_len
         };
-        let s = if byte_start.saturating_add(byte_len) <= str_storage_end {
+        let s = if byte_len <= 65_536
+            && total_string_bytes.saturating_add(byte_len) <= MAX_HERMES_STRING_POOL_BYTES
+            && byte_start.saturating_add(byte_len) <= str_storage_end
+        {
+            total_string_bytes = total_string_bytes.saturating_add(byte_len);
             let slice = &bytes[byte_start..byte_start + byte_len];
             if is_utf16 {
                 let units: Vec<u16> = slice
@@ -217,7 +231,7 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
     }
 
     // Decode small function headers (plus 32-byte large FunctionHeader when overflowed).
-    let mut functions = Vec::with_capacity(function_count as usize);
+    let mut functions = Vec::with_capacity((function_count as usize).min(4096));
     for idx in 0..function_count {
         let fh_off = func_table_offset + (idx as usize) * 16;
         let w0 = read_u32(bytes, fh_off)?;
@@ -230,7 +244,7 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
         let (bc_off, param_count, bc_size, func_name_idx, frame_size, env_size, strict) =
             if overflowed {
                 let large_off = (((w2 & 0x01ff_ffff) as usize) << 16) | ((w0 & 0xffff) as usize);
-                if large_off + 32 <= bytes.len() {
+                if large_off.checked_add(32).is_some_and(|e| e <= bytes.len()) {
                     let lo = read_u32(bytes, large_off)?;
                     let lp = read_u32(bytes, large_off + 4)?;
                     let ls = read_u32(bytes, large_off + 8)?;
@@ -664,7 +678,11 @@ struct JsLift<'a> {
 
 impl<'a> JsLift<'a> {
     fn emit(&mut self, s: String) {
-        self.lines.push(format!("{}{s}", "  ".repeat(self.indent)));
+        if self.lines.len() >= MAX_HERMES_LINES {
+            return;
+        }
+        let pad = "  ".repeat(self.indent.min(MAX_HERMES_LIFT_DEPTH));
+        self.lines.push(format!("{pad}{s}"));
     }
 
     fn get_reg(&self, r: u32) -> String {
@@ -675,7 +693,13 @@ impl<'a> JsLift<'a> {
     }
 
     fn set_reg(&mut self, r: u32, expr: String) {
-        self.regs.insert(r, expr);
+        if expr.len() > MAX_HERMES_EXPR_LEN {
+            let tmp = format!("r{r}");
+            self.emit(format!("{tmp} = {expr};"));
+            self.regs.insert(r, tmp);
+        } else {
+            self.regs.insert(r, expr);
+        }
     }
 
     fn str_at(&self, idx: usize) -> String {
@@ -692,14 +716,18 @@ fn lift_hbc_range(
     insns: &[DecodedHbcInsn],
     start_idx: usize,
     end_idx: usize,
+    depth: usize,
 ) {
+    if depth > MAX_HERMES_LIFT_DEPTH || ctx.lines.len() >= MAX_HERMES_LINES {
+        return;
+    }
     let mut by_off = BTreeMap::new();
     for (idx, i) in insns.iter().enumerate() {
         by_off.insert(i.offset, idx);
     }
 
     let mut idx = start_idx;
-    while idx < end_idx {
+    while idx < end_idx && ctx.lines.len() < MAX_HERMES_LINES {
         let ins = &insns[idx];
         let dest_idx = ins.ops.first().and_then(|v| match v {
             HbcVal::Addr(rel) => {
@@ -731,7 +759,7 @@ fn lift_hbc_range(
                             if back_or_end <= idx {
                                 ctx.emit(format!("while ({cond}) {{"));
                                 ctx.indent += 1;
-                                lift_hbc_range(ctx, insns, idx + 1, tail);
+                                lift_hbc_range(ctx, insns, idx + 1, tail, depth + 1);
                                 ctx.indent -= 1;
                                 ctx.emit("}".to_owned());
                                 idx = target_idx;
@@ -740,11 +768,11 @@ fn lift_hbc_range(
                             if back_or_end > target_idx && back_or_end <= end_idx {
                                 ctx.emit(format!("if ({cond}) {{"));
                                 ctx.indent += 1;
-                                lift_hbc_range(ctx, insns, idx + 1, tail);
+                                lift_hbc_range(ctx, insns, idx + 1, tail, depth + 1);
                                 ctx.indent -= 1;
                                 ctx.emit("} else {".to_owned());
                                 ctx.indent += 1;
-                                lift_hbc_range(ctx, insns, target_idx, back_or_end);
+                                lift_hbc_range(ctx, insns, target_idx, back_or_end, depth + 1);
                                 ctx.indent -= 1;
                                 ctx.emit("}".to_owned());
                                 idx = back_or_end;
@@ -754,7 +782,7 @@ fn lift_hbc_range(
                     }
                     ctx.emit(format!("if ({cond}) {{"));
                     ctx.indent += 1;
-                    lift_hbc_range(ctx, insns, idx + 1, target_idx);
+                    lift_hbc_range(ctx, insns, idx + 1, target_idx, depth + 1);
                     ctx.indent -= 1;
                     ctx.emit("}".to_owned());
                     idx = target_idx;
@@ -1081,9 +1109,8 @@ pub fn decompile(bytes: &[u8], function_index: Option<u32>) -> Result<HermesDeco
     );
     let insns = decode_function_code(&bytes[start..end]);
 
-    let params: Vec<String> = (1..func.param_count)
-        .map(|i| format!("arg{}", i - 1))
-        .collect();
+    let param_end = func.param_count.min(MAX_HERMES_PARAMS);
+    let params: Vec<String> = (1..param_end).map(|i| format!("arg{}", i - 1)).collect();
     let mut js = format!(
         "// Hermes bytecode v{} — function #{} '{}'\nfunction {}({}) {{\n",
         parsed.version,
@@ -1103,7 +1130,7 @@ pub fn decompile(bytes: &[u8], function_index: Option<u32>) -> Result<HermesDeco
         indent: 1,
         lines: Vec::new(),
     };
-    lift_hbc_range(&mut ctx, &insns, 0, insns.len());
+    lift_hbc_range(&mut ctx, &insns, 0, insns.len(), 0);
     if ctx.lines.is_empty() && !insns.is_empty() {
         ctx.emit("// function body decoded".to_owned());
     }

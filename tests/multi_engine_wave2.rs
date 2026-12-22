@@ -17,10 +17,8 @@ fn scratch_dir(label: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!(
-        "cuts_wave2_{label}_{}_{nanos}",
-        std::process::id()
-    ));
+    let dir =
+        std::env::temp_dir().join(format!("cuts_wave2_{label}_{}_{nanos}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -150,10 +148,19 @@ fn godot_wave2_sample_pcm_qoa_ogg_packet_sequence_and_priority_quota() {
     entries.push(("res://sfx/hit.wav-h.sample".to_owned(), sample_pcm));
     entries.push(("res://sfx/qoa.wav-h.sample".to_owned(), sample_qoa));
     entries.push(("res://bgm/theme.ogg-h.oggvorbisstr".to_owned(), ogg_seq));
-    entries.push(("res://scripts/main.gd".to_owned(), b"extends Node\n".to_vec()));
-    entries.push(("res://fonts/ui.ttf".to_owned(), b"\x00\x01\x00\x00font".to_vec()));
+    entries.push((
+        "res://scripts/main.gd".to_owned(),
+        b"extends Node\n".to_vec(),
+    ));
+    entries.push((
+        "res://fonts/ui.ttf".to_owned(),
+        b"\x00\x01\x00\x00font".to_vec(),
+    ));
 
-    let refs: Vec<(&str, &[u8])> = entries.iter().map(|(k, v)| (k.as_str(), v.as_slice())).collect();
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_slice()))
+        .collect();
     let pck = godot_pck::build_sample_pck(4, &refs);
     fs::write(&pck_path, &pck).unwrap();
 
@@ -245,7 +252,11 @@ fn defold_wave2_timestamp_dir_raw_texturec_and_plaintext_lua() {
     assert_eq!(rep.images_exported, 1);
     assert_eq!(rep.lua_scripts_exported, 1);
     let png_asset = rep.assets.iter().find(|a| a.kind == "image").unwrap();
-    assert!(fs::read(&png_asset.output_path).unwrap().starts_with(b"\x89PNG\r\n\x1a\n"));
+    assert!(
+        fs::read(&png_asset.output_path)
+            .unwrap()
+            .starts_with(b"\x89PNG\r\n\x1a\n")
+    );
     let lua_asset = rep.assets.iter().find(|a| a.kind == "lua").unwrap();
     assert_eq!(fs::read(&lua_asset.output_path).unwrap(), script);
 

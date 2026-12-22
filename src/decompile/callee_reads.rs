@@ -1012,7 +1012,8 @@ impl StoredReads {
                 return false;
             }
             if !summary.integer_return_on_every_return {
-                if summary.is_nop_ret_stub
+                if convention == CallConvention::Aapcs64
+                    && summary.is_nop_ret_stub
                     && !summary.touches_float
                     && !summary.writes_float_return
                     && summary.forwarded_return_callees.is_empty()

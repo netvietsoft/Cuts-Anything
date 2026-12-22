@@ -21,7 +21,9 @@ all-features = true
 unmaintained = "all"
 yanked = "deny"
 # Each exception needs an advisory ID and the reason it does not apply.
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2024-0436", reason = "compile-time proc-macro paste used only by texture2ddecoder; archived/unmaintained with zero runtime code and no security vulnerability" },
+]
 
 [bans]
 # Duplicate versions are reported, not refused: rowan (through the pinned

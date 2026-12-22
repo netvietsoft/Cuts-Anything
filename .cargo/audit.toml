@@ -1,0 +1,6 @@
+[advisories]
+ignore = [
+    # Compile-time proc-macro `paste` pulled transitively only by `texture2ddecoder`.
+    # Archived/unmaintained with zero runtime code, zero unsafe, and no security vulnerability.
+    "RUSTSEC-2024-0436",
+]

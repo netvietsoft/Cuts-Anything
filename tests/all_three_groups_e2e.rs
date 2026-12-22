@@ -33,7 +33,7 @@ fn run_cuts_ok(dir: &Path, args: &[&str]) -> String {
 }
 
 fn fresh_temp_dir(tag: &str) -> PathBuf {
-    let p = PathBuf::from(r"E:\cuts-target\owner-tmp").join(format!("e2e_{tag}"));
+    let p = std::env::temp_dir().join(format!("cuts_e2e_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).expect("create e2e temp dir");
     p
