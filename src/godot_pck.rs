@@ -479,12 +479,596 @@ fn decode_godot_texture(raw: &[u8]) -> Option<(&'static str, Vec<u8>)> {
     None
 }
 
-/// Unwrap Godot `.oggstr`/`.oggvorbisstr` or `.mp3str` binary resources into raw `.ogg`/`.mp3`.
+/// Encode mono or stereo signed 16-bit LE PCM samples into a standard RIFF WAVE file.
+fn encode_pcm16_wav(samples: &[i16], channels: u16, sample_rate: u32) -> Vec<u8> {
+    let ch = channels.max(1);
+    let sr = sample_rate.max(1000);
+    let data_bytes = (samples.len() * 2) as u32;
+    let byte_rate = sr.saturating_mul(u32::from(ch)).saturating_mul(2);
+    let block_align = ch.saturating_mul(2);
+    let mut out = Vec::with_capacity(44 + data_bytes as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36u32.saturating_add(data_bytes)).to_le_bytes());
+    out.extend_from_slice(b"WAVE");
+    out.extend_from_slice(b"fmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&ch.to_le_bytes());
+    out.extend_from_slice(&sr.to_le_bytes());
+    out.extend_from_slice(&byte_rate.to_le_bytes());
+    out.extend_from_slice(&block_align.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_bytes.to_le_bytes());
+    for &s in samples {
+        out.extend_from_slice(&s.to_le_bytes());
+    }
+    out
+}
+
+/// Pure-Rust Quite OK Audio (QOA, `qoaf`) decoder matching the official QOA specification
+/// (used by Godot 4.x `AudioStreamWAV` format=3).
+fn decode_qoa_to_pcm16(qoa: &[u8]) -> Option<(Vec<i16>, u16, u32)> {
+    const QOA_DEQUANT_TAB: [[i32; 8]; 16] = [
+        [1, -1, 3, -3, 5, -5, 7, -7],
+        [5, -5, 18, -18, 32, -32, 49, -49],
+        [16, -16, 53, -53, 95, -95, 147, -147],
+        [34, -34, 113, -113, 203, -203, 315, -315],
+        [63, -63, 210, -210, 378, -378, 588, -588],
+        [104, -104, 345, -345, 621, -621, 966, -966],
+        [158, -158, 528, -528, 950, -950, 1477, -1477],
+        [228, -228, 760, -760, 1368, -1368, 2128, -2128],
+        [316, -316, 1053, -1053, 1895, -1895, 2947, -2947],
+        [422, -422, 1405, -1405, 2529, -2529, 3934, -3934],
+        [548, -548, 1828, -1828, 3290, -3290, 5117, -5117],
+        [696, -696, 2320, -2320, 4176, -4176, 6496, -6496],
+        [868, -868, 2893, -2893, 5207, -5207, 8099, -8099],
+        [1064, -1064, 3548, -3548, 6386, -6386, 9933, -9933],
+        [1286, -1286, 4288, -4288, 7718, -7718, 12005, -12005],
+        [1536, -1536, 5120, -5120, 9216, -9216, 14336, -14336],
+    ];
+    if qoa.len() < 16 || &qoa[0..4] != b"qoaf" {
+        return None;
+    }
+    let total_samples = u32::from_be_bytes(qoa[4..8].try_into().ok()?) as usize;
+    let mut pos = 8usize;
+    let mut out_channels = 0u16;
+    let mut out_rate = 0u32;
+    let mut out = Vec::with_capacity(total_samples.min(16_000_000));
+
+    while pos + 8 <= qoa.len() {
+        let fhdr = u64::from_be_bytes(qoa[pos..pos + 8].try_into().ok()?);
+        let ch = ((fhdr >> 56) & 0xff) as usize;
+        let sr = ((fhdr >> 32) & 0x00ff_ffff) as u32;
+        let fsamples = ((fhdr >> 16) & 0xffff) as usize;
+        let fsize = (fhdr & 0xffff) as usize;
+        if ch == 0 || ch > 8 || sr == 0 || fsamples == 0 || fsize < 8 + ch * 16 {
+            break;
+        }
+        if pos + fsize > qoa.len() {
+            break;
+        }
+        if out_channels == 0 {
+            out_channels = ch as u16;
+            out_rate = sr;
+        }
+        let frame_end = pos + fsize;
+        pos += 8;
+
+        let mut history = [[0i32; 4]; 8];
+        let mut weights = [[0i32; 4]; 8];
+        for c in 0..ch {
+            let h = u64::from_be_bytes(qoa[pos..pos + 8].try_into().ok()?);
+            let w = u64::from_be_bytes(qoa[pos + 8..pos + 16].try_into().ok()?);
+            pos += 16;
+            for i in 0..4 {
+                history[c][i] = ((h >> (48 - i * 16)) & 0xffff) as u16 as i16 as i32;
+                weights[c][i] = ((w >> (48 - i * 16)) & 0xffff) as u16 as i16 as i32;
+            }
+        }
+
+        let base_out = out.len();
+        out.resize(base_out + fsamples * ch, 0i16);
+        let mut sample_idx = 0usize;
+        while sample_idx < fsamples {
+            let slice_len = (fsamples - sample_idx).min(20);
+            for c in 0..ch {
+                if pos + 8 > frame_end {
+                    break;
+                }
+                let mut slice = u64::from_be_bytes(qoa[pos..pos + 8].try_into().ok()?);
+                pos += 8;
+                let sf = ((slice >> 60) & 0xf) as usize;
+                slice <<= 4;
+                for si in 0..slice_len {
+                    let mut pred = 0i64;
+                    for i in 0..4 {
+                        pred += i64::from(history[c][i]) * i64::from(weights[c][i]);
+                    }
+                    let predicted = (pred >> 13) as i32;
+                    let quantized = ((slice >> 61) & 0x7) as usize;
+                    slice <<= 3;
+                    let dequantized = QOA_DEQUANT_TAB[sf][quantized];
+                    let reconstructed = (predicted + dequantized).clamp(-32768, 32767);
+                    let delta = dequantized >> 4;
+                    for i in 0..4 {
+                        weights[c][i] += if history[c][i] < 0 { -delta } else { delta };
+                    }
+                    history[c][0] = history[c][1];
+                    history[c][1] = history[c][2];
+                    history[c][2] = history[c][3];
+                    history[c][3] = reconstructed;
+                    out[base_out + (sample_idx + si) * ch + c] = reconstructed as i16;
+                }
+            }
+            sample_idx += slice_len;
+        }
+        pos = frame_end;
+    }
+
+    if out.is_empty() || out_channels == 0 || out_rate == 0 {
+        None
+    } else {
+        Some((out, out_channels, out_rate))
+    }
+}
+
+/// Pure-Rust IMA-ADPCM decoder for Godot `AudioStreamSample` / `AudioStreamWAV` (format=2).
+fn decode_ima_adpcm_to_pcm16(raw: &[u8], stereo: bool) -> Option<Vec<i16>> {
+    const INDEX_TAB: [i32; 16] = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+    const STEP_TAB: [i32; 89] = [
+        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60,
+        66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371,
+        408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878,
+        2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845,
+        8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086,
+        29794, 32767,
+    ];
+    let ch = if stereo { 2usize } else { 1usize };
+    if raw.len() < ch * 4 + 1 {
+        return None;
+    }
+    let mut pred = [0i32; 2];
+    let mut idx = [0i32; 2];
+    for c in 0..ch {
+        let base = c * 4;
+        pred[c] = i32::from(i16::from_le_bytes([raw[base], raw[base + 1]]));
+        idx[c] = i32::from(raw[base + 2]).clamp(0, 88);
+    }
+    let body = &raw[ch * 4..];
+    let mut out = Vec::with_capacity(body.len() * 2 + ch);
+    for &p in pred.iter().take(ch) {
+        out.push(p as i16);
+    }
+    let step_nibble = |nibble: u8, p: &mut i32, si: &mut i32| -> i16 {
+        let step = STEP_TAB[(*si).clamp(0, 88) as usize];
+        let mut diff = step >> 3;
+        if (nibble & 1) != 0 {
+            diff += step >> 2;
+        }
+        if (nibble & 2) != 0 {
+            diff += step >> 1;
+        }
+        if (nibble & 4) != 0 {
+            diff += step;
+        }
+        if (nibble & 8) != 0 {
+            *p -= diff;
+        } else {
+            *p += diff;
+        }
+        *p = (*p).clamp(-32768, 32767);
+        *si = (*si + INDEX_TAB[(nibble & 0xf) as usize]).clamp(0, 88);
+        *p as i16
+    };
+    if !stereo {
+        for &b in body {
+            out.push(step_nibble(b & 0xf, &mut pred[0], &mut idx[0]));
+            out.push(step_nibble((b >> 4) & 0xf, &mut pred[0], &mut idx[0]));
+        }
+    } else {
+        for &b in body {
+            out.push(step_nibble(b & 0xf, &mut pred[0], &mut idx[0]));
+            out.push(step_nibble((b >> 4) & 0xf, &mut pred[1], &mut idx[1]));
+        }
+    }
+    Some(out)
+}
+
+struct RsrcReader<'a> {
+    buf: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> RsrcReader<'a> {
+    fn new(buf: &'a [u8], pos: usize) -> Self {
+        Self { buf, pos }
+    }
+    fn u32(&mut self) -> Option<u32> {
+        let s = self.buf.get(self.pos..self.pos + 4)?;
+        self.pos += 4;
+        Some(u32::from_le_bytes(s.try_into().ok()?))
+    }
+    fn i32(&mut self) -> Option<i32> {
+        self.u32().map(|v| v as i32)
+    }
+    fn u64(&mut self) -> Option<u64> {
+        let s = self.buf.get(self.pos..self.pos + 8)?;
+        self.pos += 8;
+        Some(u64::from_le_bytes(s.try_into().ok()?))
+    }
+    fn i64(&mut self) -> Option<i64> {
+        self.u64().map(|v| v as i64)
+    }
+    fn string(&mut self) -> Option<String> {
+        let len = self.u32()? as usize;
+        if len > 1_048_576 {
+            return None;
+        }
+        let s = self.buf.get(self.pos..self.pos + len)?;
+        self.pos += len;
+        let trimmed = s.strip_suffix(&[0]).unwrap_or(s);
+        Some(String::from_utf8_lossy(trimmed).into_owned())
+    }
+    fn packed_bytes(&mut self) -> Option<&'a [u8]> {
+        let len = self.u32()? as usize;
+        let s = self.buf.get(self.pos..self.pos + len)?;
+        let aligned = (len + 3) & !3;
+        self.pos = self.pos.checked_add(aligned)?;
+        Some(s)
+    }
+}
+
+struct ParsedRsrcHeader {
+    strings: Vec<String>,
+    internals: Vec<(String, usize)>,
+}
+
+fn parse_rsrc_header(raw: &[u8]) -> Option<ParsedRsrcHeader> {
+    if raw.len() < 96 || &raw[0..4] != b"RSRC" {
+        return None;
+    }
+    let mut r = RsrcReader::new(raw, 4);
+    let be = r.u32()?;
+    let _use_real64 = r.u32()?;
+    let _ver_maj = r.u32()?;
+    let _ver_min = r.u32()?;
+    let fmt_ver = r.u32()?;
+    if be != 0 || fmt_ver > 20 {
+        return None;
+    }
+    let _rtype = r.string()?;
+    let _import_md_off = r.u64()?;
+    let flags = r.u32()?;
+    if fmt_ver >= 4 {
+        let _uid = r.i64()?;
+        if (flags & 8) != 0 {
+            let _script_cls = r.string()?;
+        }
+        r.pos = r.pos.checked_add(11 * 4)?;
+    } else {
+        r.pos = r.pos.checked_add(13 * 4)?;
+    }
+    let scnt = r.u32()? as usize;
+    if scnt > 65_536 {
+        return None;
+    }
+    let mut strings = Vec::with_capacity(scnt);
+    for _ in 0..scnt {
+        strings.push(r.string()?);
+    }
+    let ext_cnt = r.u32()? as usize;
+    if ext_cnt > 65_536 {
+        return None;
+    }
+    for _ in 0..ext_cnt {
+        let _t = r.string()?;
+        let _p = r.string()?;
+        if fmt_ver >= 4 && (flags & 2) != 0 {
+            let _uid = r.i64()?;
+        }
+    }
+    let int_cnt = r.u32()? as usize;
+    if int_cnt > 4096 {
+        return None;
+    }
+    let mut internals = Vec::with_capacity(int_cnt);
+    for _ in 0..int_cnt {
+        let ipath = r.string()?;
+        let ioff = r.u64()? as usize;
+        internals.push((ipath, ioff));
+    }
+    Some(ParsedRsrcHeader { strings, internals })
+}
+
+fn skip_rsrc_variant(r: &mut RsrcReader<'_>, vtype: u32) -> bool {
+    match vtype {
+        1 => true,                                            // NIL
+        2 | 3 | 4 => r.u32().is_some(),                       // BOOL, INT, FLOAT32
+        5 => r.string().is_some(),                            // STRING
+        42 | 43 => r.u64().is_some(),                         // INT64, FLOAT64
+        31 => r.packed_bytes().is_some(),                     // PackedByteArray
+        32 | 33 => r
+            .u32()
+            .and_then(|n| {
+                r.pos = r.pos.checked_add((n as usize).checked_mul(4)?)?;
+                Some(())
+            })
+            .is_some(),
+        45 | 46 | 48 => r
+            .u32()
+            .and_then(|n| {
+                r.pos = r.pos.checked_add((n as usize).checked_mul(8)?)?;
+                Some(())
+            })
+            .is_some(),
+        _ => false,
+    }
+}
+
+/// Decode Godot 3 (`AudioStreamSample`) or Godot 4 (`AudioStreamWAV`) `.sample` binary RSRC
+/// into a browser-playable PCM16 `.wav` (supports 8-bit PCM, 16-bit PCM, IMA-ADPCM, and QOA).
+fn decode_godot_sample_to_wav(raw: &[u8]) -> Option<Vec<u8>> {
+    let hdr = parse_rsrc_header(raw)?;
+    let mut format = 0i32;
+    let mut mix_rate = 44_100u32;
+    let mut stereo = false;
+    let mut data: Option<&[u8]> = None;
+
+    for (_, ioff) in &hdr.internals {
+        let mut r = RsrcReader::new(raw, *ioff);
+        let Some(cname) = r.string() else {
+            continue;
+        };
+        if cname != "AudioStreamSample" && cname != "AudioStreamWAV" {
+            continue;
+        }
+        let Some(pcnt) = r.u32() else {
+            continue;
+        };
+        for _ in 0..pcnt.min(64) {
+            let (Some(nidx), Some(vtype)) = (r.u32(), r.u32()) else {
+                break;
+            };
+            let pname = hdr
+                .strings
+                .get(nidx as usize)
+                .map(String::as_str)
+                .unwrap_or("");
+            match (pname, vtype) {
+                ("data", 31) => {
+                    data = r.packed_bytes();
+                }
+                ("format", 3) => {
+                    if let Some(v) = r.i32() {
+                        format = v;
+                    }
+                }
+                ("mix_rate", 3) => {
+                    if let Some(v) = r.i32()
+                        && v > 0
+                    {
+                        mix_rate = v as u32;
+                    }
+                }
+                ("stereo", 2) => {
+                    if let Some(v) = r.u32() {
+                        stereo = v != 0;
+                    }
+                }
+                _ => {
+                    if !skip_rsrc_variant(&mut r, vtype) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    let payload = data?;
+    if payload.is_empty() {
+        return None;
+    }
+    let channels: u16 = if stereo { 2 } else { 1 };
+    match format {
+        0 => {
+            // Godot 8-bit signed PCM -> 16-bit PCM WAV
+            let samples: Vec<i16> = payload.iter().map(|&b| i16::from(b as i8) << 8).collect();
+            Some(encode_pcm16_wav(&samples, channels, mix_rate))
+        }
+        1 => {
+            let samples: Vec<i16> = payload
+                .chunks_exact(2)
+                .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            if samples.is_empty() {
+                None
+            } else {
+                Some(encode_pcm16_wav(&samples, channels, mix_rate))
+            }
+        }
+        2 => {
+            let samples = decode_ima_adpcm_to_pcm16(payload, stereo)?;
+            Some(encode_pcm16_wav(&samples, channels, mix_rate))
+        }
+        3 => {
+            let (samples, qch, qsr) = decode_qoa_to_pcm16(payload)?;
+            Some(encode_pcm16_wav(&samples, qch, qsr))
+        }
+        _ => None,
+    }
+}
+
+/// Exact RFC 3533 Ogg CRC-32 (polynomial 0x04C11DB7, MSB-first, no init/final XOR).
+fn ogg_crc32(data: &[u8]) -> u32 {
+    let mut crc = 0u32;
+    for &b in data {
+        crc ^= u32::from(b) << 24;
+        for _ in 0..8 {
+            if (crc & 0x8000_0000) != 0 {
+                crc = (crc << 1) ^ 0x04C1_1DB7;
+            } else {
+                crc <<= 1;
+            }
+        }
+    }
+    crc
+}
+
+/// Reconstruct a valid RFC 3533 `.ogg` stream from a Godot 4 `OggPacketSequence`
+/// binary RSRC (`.oggvorbisstr` without raw `OggS` page headers).
+fn decode_godot4_ogg_packet_sequence(raw: &[u8]) -> Option<Vec<u8>> {
+    let hdr = parse_rsrc_header(raw)?;
+    let mut pages: Vec<Vec<&[u8]>> = Vec::new();
+    let mut granules: Vec<i64> = Vec::new();
+
+    for (_, ioff) in &hdr.internals {
+        let mut r = RsrcReader::new(raw, *ioff);
+        let Some(cname) = r.string() else {
+            continue;
+        };
+        if cname != "OggPacketSequence" {
+            continue;
+        }
+        let Some(pcnt) = r.u32() else {
+            continue;
+        };
+        for _ in 0..pcnt.min(32) {
+            let (Some(nidx), Some(vtype)) = (r.u32(), r.u32()) else {
+                break;
+            };
+            let pname = hdr
+                .strings
+                .get(nidx as usize)
+                .map(String::as_str)
+                .unwrap_or("");
+            match (pname, vtype) {
+                ("packet_data", 30) => {
+                    let Some(pc) = r.u32() else { break };
+                    let page_cnt = (pc & 0x7fff_ffff) as usize;
+                    if page_cnt > 200_000 {
+                        return None;
+                    }
+                    for _ in 0..page_cnt {
+                        if r.u32() != Some(30) {
+                            return None;
+                        }
+                        let pkt_cnt = (r.u32()? & 0x7fff_ffff) as usize;
+                        let mut pkts = Vec::with_capacity(pkt_cnt);
+                        for _ in 0..pkt_cnt {
+                            if r.u32() != Some(31) {
+                                return None;
+                            }
+                            pkts.push(r.packed_bytes()?);
+                        }
+                        pages.push(pkts);
+                    }
+                }
+                ("granule_positions", 45 | 48) => {
+                    let Some(gc) = r.u32() else { break };
+                    let gcnt = gc as usize;
+                    if gcnt > 200_000 {
+                        return None;
+                    }
+                    granules.reserve(gcnt);
+                    for _ in 0..gcnt {
+                        granules.push(r.i64()?);
+                    }
+                }
+                _ => {
+                    if !skip_rsrc_variant(&mut r, vtype) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if pages.is_empty() {
+        return None;
+    }
+
+    let serial: u32 = 0x474f_4454; // "GODT"
+    let mut ogg_out = Vec::new();
+    let mut seq = 0u32;
+    let total_pages = pages.len();
+
+    for (pi, pkts) in pages.iter().enumerate() {
+        let gran = granules.get(pi).copied().unwrap_or(0);
+        // Build segment lacing table & concatenated body; split if >255 segments
+        let mut all_segs: Vec<u8> = Vec::new();
+        let mut body_all: Vec<u8> = Vec::new();
+        for pkt in pkts {
+            let mut rem = pkt.len();
+            while rem >= 255 {
+                all_segs.push(255);
+                rem -= 255;
+            }
+            all_segs.push(rem as u8);
+            body_all.extend_from_slice(pkt);
+        }
+
+        let mut seg_idx = 0usize;
+        let mut body_idx = 0usize;
+        let mut sub_idx = 0usize;
+        while seg_idx < all_segs.len() || (all_segs.is_empty() && sub_idx == 0) {
+            let take = (all_segs.len() - seg_idx).min(255);
+            let seg_slice = &all_segs[seg_idx..seg_idx + take];
+            let chunk_bytes: usize = seg_slice.iter().map(|&x| usize::from(x)).sum();
+            let is_last_sub = seg_idx + take >= all_segs.len();
+            let mut htype = 0u8;
+            if sub_idx > 0 {
+                htype |= 0x01; // continued packet
+            }
+            if pi == 0 && sub_idx == 0 {
+                htype |= 0x02; // BOS
+            }
+            if pi + 1 == total_pages && is_last_sub {
+                htype |= 0x04; // EOS
+            }
+            let page_gran = if is_last_sub { gran } else { -1i64 };
+
+            let page_start = ogg_out.len();
+            ogg_out.extend_from_slice(b"OggS");
+            ogg_out.push(0); // version
+            ogg_out.push(htype);
+            ogg_out.extend_from_slice(&page_gran.to_le_bytes());
+            ogg_out.extend_from_slice(&serial.to_le_bytes());
+            ogg_out.extend_from_slice(&seq.to_le_bytes());
+            ogg_out.extend_from_slice(&0u32.to_le_bytes()); // CRC placeholder
+            ogg_out.push(seg_slice.len() as u8);
+            ogg_out.extend_from_slice(seg_slice);
+            ogg_out.extend_from_slice(&body_all[body_idx..body_idx + chunk_bytes]);
+            let crc = ogg_crc32(&ogg_out[page_start..]);
+            ogg_out[page_start + 22..page_start + 26].copy_from_slice(&crc.to_le_bytes());
+
+            seq = seq.wrapping_add(1);
+            seg_idx += take;
+            body_idx += chunk_bytes;
+            sub_idx += 1;
+            if all_segs.is_empty() {
+                break;
+            }
+        }
+    }
+
+    if ogg_out.starts_with(b"OggS") {
+        Some(ogg_out)
+    } else {
+        None
+    }
+}
+
+/// Unwrap Godot `.oggstr`/`.oggvorbisstr`, `.mp3str`, or `.sample` binary resources into
+/// browser-ready `.ogg`, `.mp3`, or `.wav`.
 fn decode_godot_audio(ext: &str, raw: &[u8]) -> Option<(&'static str, Vec<u8>)> {
     match ext {
         "oggstr" | "oggvorbisstr" => {
-            let pos = find_subslice(raw, b"OggS")?;
-            Some(("ogg", raw[pos..].to_vec()))
+            if let Some(pos) = find_subslice(raw, b"OggS") {
+                return Some(("ogg", raw[pos..].to_vec()));
+            }
+            let rebuilt = decode_godot4_ogg_packet_sequence(raw)?;
+            Some(("ogg", rebuilt))
         }
         "mp3str" => {
             if let Some(pos) = find_subslice(raw, b"ID3") {
@@ -497,7 +1081,27 @@ fn decode_godot_audio(ext: &str, raw: &[u8]) -> Option<(&'static str, Vec<u8>)> 
             }
             None
         }
+        "sample" => {
+            let wav = decode_godot_sample_to_wav(raw)?;
+            Some(("wav", wav))
+        }
         _ => None,
+    }
+}
+
+fn godot_entry_priority(path: &str) -> u8 {
+    let ext = Path::new(path)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "ttf" | "otf" | "woff" | "woff2" | "fontdata" => 0,
+        "gd" | "gdc" | "gdshader" | "shader" => 1,
+        "ogg" | "mp3" | "wav" | "m4a" | "oggstr" | "oggvorbisstr" | "mp3str" | "sample" => 2,
+        "json" | "tscn" | "tres" | "cfg" | "txt" | "csv" | "xml" | "ini" | "glb" | "gltf" => 3,
+        "ctex" | "stex" | "png" | "webp" | "jpg" | "jpeg" | "svg" | "bmp" => 4,
+        _ => 5,
     }
 }
 
@@ -617,7 +1221,13 @@ pub fn extract_pck(
     let mut skipped_encrypted = 0usize;
     let cap = limit.max(1);
 
-    for e in &entries {
+    // Prioritize fonts, scripts, audio, and data ahead of bulk textures so `--limit`
+    // never starves audio/scripts/fonts in large Godot packs (e.g. >800 `.ctex` files).
+    let mut ordered_indices: Vec<usize> = (0..entries.len()).collect();
+    ordered_indices.sort_by_key(|&i| (godot_entry_priority(&entries[i].path), i));
+
+    for idx in ordered_indices {
+        let e = &entries[idx];
         if assets.len() >= cap {
             break;
         }
@@ -675,7 +1285,9 @@ pub fn extract_pck(
             ) {
                 images_exported += 1;
                 ("image", &tex_dir, ext.clone(), buf, None)
-            } else if decode_media && matches!(ext.as_str(), "oggstr" | "oggvorbisstr" | "mp3str") {
+            } else if decode_media
+                && matches!(ext.as_str(), "oggstr" | "oggvorbisstr" | "mp3str" | "sample")
+            {
                 if let Some((dext, decoded)) = decode_godot_audio(&ext, &buf) {
                     audio_exported += 1;
                     ("audio", &aud_dir, dext.to_owned(), decoded, None)
@@ -892,9 +1504,133 @@ mod tests {
             assert_eq!(ext.audio_exported, 2);
             assert_eq!(ext.data_exported, 1);
             assert_eq!(ext.scripts_exported, 1);
-            assert!(ext.assets[0].output_path.ends_with(".webp"));
-            assert!(ext.assets[1].output_path.ends_with(".ogg"));
-            assert!(ext.assets[2].output_path.ends_with(".mp3"));
+            assert!(ext.assets.iter().any(|a| a.output_path.ends_with(".webp")));
+            assert!(ext.assets.iter().any(|a| a.output_path.ends_with(".ogg")));
+            assert!(ext.assets.iter().any(|a| a.output_path.ends_with(".mp3")));
         }
+    }
+
+    fn build_min_rsrc(
+        fmt_ver: u32,
+        rtype: &str,
+        strings: &[&str],
+        body_class: &str,
+        props: &[(u32, u32, Vec<u8>)],
+    ) -> Vec<u8> {
+        let mut out = b"RSRC".to_vec();
+        for v in [0u32, 0, 4, 6, fmt_ver] {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        let rtb = format!("{rtype}\0");
+        out.extend_from_slice(&(rtb.len() as u32).to_le_bytes());
+        out.extend_from_slice(rtb.as_bytes());
+        out.extend_from_slice(&0u64.to_le_bytes()); // import_md_off
+        out.extend_from_slice(&0u32.to_le_bytes()); // flags
+        if fmt_ver >= 4 {
+            out.extend_from_slice(&(-1i64).to_le_bytes());
+            out.extend_from_slice(&[0u8; 44]);
+        } else {
+            out.extend_from_slice(&[0u8; 52]);
+        }
+        out.extend_from_slice(&(strings.len() as u32).to_le_bytes());
+        for s in strings {
+            let sb = format!("{s}\0");
+            out.extend_from_slice(&(sb.len() as u32).to_le_bytes());
+            out.extend_from_slice(sb.as_bytes());
+        }
+        out.extend_from_slice(&0u32.to_le_bytes()); // ext_cnt
+        out.extend_from_slice(&1u32.to_le_bytes()); // int_cnt
+        let ipath = b"local://1\0";
+        out.extend_from_slice(&(ipath.len() as u32).to_le_bytes());
+        out.extend_from_slice(ipath);
+        let off_pos = out.len();
+        out.extend_from_slice(&0u64.to_le_bytes());
+        let ioff = out.len() as u64;
+        out[off_pos..off_pos + 8].copy_from_slice(&ioff.to_le_bytes());
+
+        let cb = format!("{body_class}\0");
+        out.extend_from_slice(&(cb.len() as u32).to_le_bytes());
+        out.extend_from_slice(cb.as_bytes());
+        out.extend_from_slice(&(props.len() as u32).to_le_bytes());
+        for (nidx, vtype, vbytes) in props {
+            out.extend_from_slice(&nidx.to_le_bytes());
+            out.extend_from_slice(&vtype.to_le_bytes());
+            out.extend_from_slice(vbytes);
+        }
+        out
+    }
+
+    #[test]
+    fn decodes_godot_sample_pcm_adpcm_qoa_and_ogg_packet_sequence() {
+        // 1. PCM16 AudioStreamSample -> WAV
+        let pcm = [100i16, -100, 200, -200];
+        let mut pba = (8u32).to_le_bytes().to_vec();
+        for s in pcm {
+            pba.extend_from_slice(&s.to_le_bytes());
+        }
+        let sample_pcm = build_min_rsrc(
+            3,
+            "AudioStreamSample",
+            &["data", "format", "mix_rate"],
+            "AudioStreamSample",
+            &[
+                (0, 31, pba),
+                (1, 3, 1i32.to_le_bytes().to_vec()),
+                (2, 3, 22050i32.to_le_bytes().to_vec()),
+            ],
+        );
+        let (ext, wav) = decode_godot_audio("sample", &sample_pcm).unwrap();
+        assert_eq!(ext, "wav");
+        assert!(wav.starts_with(b"RIFF") && &wav[8..12] == b"WAVE");
+        assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 22050);
+
+        // 2. QOA AudioStreamWAV -> WAV (minimal 1-frame 20-sample QOA)
+        let mut qoa = b"qoaf".to_vec();
+        qoa.extend_from_slice(&20u32.to_be_bytes());
+        let fhdr: u64 = (1u64 << 56) | (44100u64 << 32) | (20u64 << 16) | 32u64;
+        qoa.extend_from_slice(&fhdr.to_be_bytes());
+        qoa.extend_from_slice(&[0u8; 16]); // LMS state
+        qoa.extend_from_slice(&0u64.to_be_bytes()); // 1 slice of 20 samples
+        let mut qba = (qoa.len() as u32).to_le_bytes().to_vec();
+        qba.extend_from_slice(&qoa);
+        while qba.len() % 4 != 0 {
+            qba.push(0);
+        }
+        let sample_qoa = build_min_rsrc(
+            6,
+            "AudioStreamWAV",
+            &["data", "format"],
+            "AudioStreamWAV",
+            &[(0, 31, qba), (1, 3, 3i32.to_le_bytes().to_vec())],
+        );
+        let (qext, qwav) = decode_godot_audio("sample", &sample_qoa).unwrap();
+        assert_eq!(qext, "wav");
+        assert!(qwav.starts_with(b"RIFF") && qwav.len() == 44 + 20 * 2);
+
+        // 3. Godot 4 OggPacketSequence -> standard OggS with CRC
+        let pkt = b"\x01vorbis\x00\x00\x00\x00\x01";
+        let mut arr = 1u32.to_le_bytes().to_vec(); // 1 page
+        arr.extend_from_slice(&30u32.to_le_bytes()); // inner Array
+        arr.extend_from_slice(&1u32.to_le_bytes()); // 1 packet
+        arr.extend_from_slice(&31u32.to_le_bytes()); // PackedByteArray
+        arr.extend_from_slice(&(pkt.len() as u32).to_le_bytes());
+        arr.extend_from_slice(pkt);
+        while arr.len() % 4 != 0 {
+            arr.push(0);
+        }
+        let mut gr = 1u32.to_le_bytes().to_vec();
+        gr.extend_from_slice(&0i64.to_le_bytes());
+        let ogg_seq = build_min_rsrc(
+            6,
+            "AudioStreamOggVorbis",
+            &["packet_data", "granule_positions"],
+            "OggPacketSequence",
+            &[(0, 30, arr), (1, 48, gr)],
+        );
+        let (oext, ogg) = decode_godot_audio("oggvorbisstr", &ogg_seq).unwrap();
+        assert_eq!(oext, "ogg");
+        assert!(ogg.starts_with(b"OggS"));
+        assert_eq!(ogg[5], 0x06); // BOS | EOS (single-page stream)
+        assert!(find_subslice(&ogg, b"\x01vorbis").is_some());
     }
 }

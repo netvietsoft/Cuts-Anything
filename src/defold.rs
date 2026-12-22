@@ -9,14 +9,16 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
+use flate2::{Compression, Crc, write::ZlibEncoder};
 use serde::{Deserialize, Serialize};
 
 const MAX_DEFOLD_ENTRIES: usize = 500_000;
 const MAX_DEFOLD_ARCD_BYTES: usize = 512 * 1024 * 1024;
-const MAX_LZ4_OUT_BYTES: usize = 128 * 1024 * 1024;
+const MAX_LZ4_OUT_BYTES: usize = 300 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DefoldArchiveEntry {
@@ -172,13 +174,34 @@ struct DiscoveredDefoldArchive {
     dmanifest_path: Option<PathBuf>,
 }
 
+fn has_defold_archive_marker(dir: &Path) -> bool {
+    if dir.join("archive_files.json").is_file()
+        || dir.join("game.arci").is_file()
+        || dir.join("game.arci0").is_file()
+        || dir.join("game0.arci").is_file()
+    {
+        return true;
+    }
+    if let Ok(rd) = fs::read_dir(dir) {
+        for entry in rd.flatten() {
+            if entry.path().is_file() {
+                let lower = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                if lower.ends_with(".arci") || lower.contains(".arci") {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 fn find_archive_dir(input: &Path) -> Option<PathBuf> {
     if input.is_file() {
         let name = input
             .file_name()
             .map(|s| s.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
-        if name.ends_with(".arci") || name == "archive_files.json" {
+        if name.ends_with(".arci") || name.contains(".arci") || name == "archive_files.json" {
             return input.parent().map(Path::to_path_buf);
         }
         return None;
@@ -187,11 +210,29 @@ fn find_archive_dir(input: &Path) -> Option<PathBuf> {
         return None;
     }
     for cand in [input.to_path_buf(), input.join("archive")] {
-        if cand.join("archive_files.json").is_file()
-            || cand.join("game.arci").is_file()
-            || cand.join("game.arci0").is_file()
-        {
+        if cand.is_dir() && has_defold_archive_marker(&cand) {
             return Some(cand);
+        }
+    }
+    // Scan subdirectories up to depth 2 (handles timestamped archive folders like `1794311853/`)
+    let mut stack = vec![(input.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut children: Vec<PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        children.sort();
+        for sub in children {
+            if has_defold_archive_marker(&sub) {
+                return Some(sub);
+            }
+            if depth + 1 < 2 {
+                stack.push((sub, depth + 1));
+            }
         }
     }
     None
@@ -202,10 +243,22 @@ fn arcd_piece_sort_key(path: &Path) -> (usize, String) {
         .file_name()
         .map(|s| s.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    if let Some((_, suffix)) = fname.rsplit_once(".arcd")
-        && let Ok(num) = suffix.parse::<usize>()
-    {
-        return (num, fname);
+    if let Some((prefix, suffix)) = fname.rsplit_once(".arcd") {
+        if let Ok(num) = suffix.parse::<usize>() {
+            return (num, fname);
+        }
+        // Handle `game0.arcd`, `game10.arcd` where digits precede `.arcd`
+        let digits: String = prefix
+            .chars()
+            .rev()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
+        if let Ok(num) = digits.parse::<usize>() {
+            return (num, fname);
+        }
     }
     (0, fname)
 }
@@ -406,6 +459,272 @@ fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
 }
 
+fn read_pb_varint(buf: &[u8], pos: &mut usize) -> Option<u64> {
+    let mut val = 0u64;
+    let mut shift = 0u32;
+    while *pos < buf.len() && shift < 64 {
+        let b = buf[*pos];
+        *pos += 1;
+        val |= u64::from(b & 0x7f) << shift;
+        if (b & 0x80) == 0 {
+            return Some(val);
+        }
+        shift += 7;
+    }
+    None
+}
+
+fn skip_pb_field(buf: &[u8], pos: &mut usize, wire: u64) -> Option<()> {
+    match wire {
+        0 => {
+            read_pb_varint(buf, pos)?;
+            Some(())
+        }
+        1 => {
+            *pos = pos.checked_add(8)?;
+            (*pos <= buf.len()).then_some(())
+        }
+        2 => {
+            let len = read_pb_varint(buf, pos)? as usize;
+            *pos = pos.checked_add(len)?;
+            (*pos <= buf.len()).then_some(())
+        }
+        5 => {
+            *pos = pos.checked_add(4)?;
+            (*pos <= buf.len()).then_some(())
+        }
+        _ => None,
+    }
+}
+
+fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<()> {
+    let len = u32::try_from(data.len()).context("PNG chunk too large")?;
+    let mut crc = Crc::new();
+    crc.update(kind);
+    crc.update(data);
+    out.extend_from_slice(&len.to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    out.extend_from_slice(&crc.sum().to_be_bytes());
+    Ok(())
+}
+
+fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
+    let row_bytes = (width as usize) * 4;
+    ensure!(rgba8.len() == row_bytes * (height as usize));
+    let mut out = Vec::with_capacity((rgba8.len() / 4).min(16 * 1024 * 1024) + 128);
+    out.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+    let mut ihdr = [0u8; 13];
+    ihdr[0..4].copy_from_slice(&width.to_be_bytes());
+    ihdr[4..8].copy_from_slice(&height.to_be_bytes());
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    write_png_chunk(&mut out, b"IHDR", &ihdr)?;
+    let mut zlib = ZlibEncoder::new(Vec::new(), Compression::fast());
+    for row in rgba8.chunks_exact(row_bytes) {
+        zlib.write_all(&[0])?;
+        zlib.write_all(row)?;
+    }
+    let compressed = zlib.finish()?;
+    write_png_chunk(&mut out, b"IDAT", &compressed)?;
+    write_png_chunk(&mut out, b"IEND", &[])?;
+    Ok(out)
+}
+
+/// Decode Defold v3+ `.texturec` (`header_len: u32 LE` + `dmGraphics::TextureImage` protobuf
+/// + raw/compressed pixel blob) into a browser-ready `.png` or `.webp`.
+fn decode_defold_texture_image(data: &[u8]) -> Option<(&'static str, Vec<u8>)> {
+    if data.len() < 16 {
+        return None;
+    }
+    let hdr_len = u32::from_le_bytes(data[0..4].try_into().ok()?) as usize;
+    if !(8..=4096).contains(&hdr_len) || 4 + hdr_len >= data.len() {
+        return None;
+    }
+    let hdr = &data[4..4 + hdr_len];
+    let pixel_blob = &data[4 + hdr_len..];
+
+    // Parse `TextureImage` protobuf for first `Image` alternative (field 1, wire type 2)
+    let mut pos = 0usize;
+    let mut img_sub: Option<&[u8]> = None;
+    while pos < hdr.len() {
+        let tag = read_pb_varint(hdr, &mut pos)?;
+        let fnum = tag >> 3;
+        let wire = tag & 7;
+        if fnum == 1 && wire == 2 {
+            let len = read_pb_varint(hdr, &mut pos)? as usize;
+            let end = pos.checked_add(len)?;
+            if end > hdr.len() {
+                return None;
+            }
+            if img_sub.is_none() {
+                img_sub = Some(&hdr[pos..end]);
+            }
+            pos = end;
+        } else {
+            skip_pb_field(hdr, &mut pos, wire)?;
+        }
+    }
+    let sub = img_sub?;
+    let mut sp = 0usize;
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut fmt = u32::MAX;
+    let mut comp_type = 0u32;
+    let mut data_size = 0usize;
+    let mut data_offset = 0usize;
+    while sp < sub.len() {
+        let tag = read_pb_varint(sub, &mut sp)?;
+        let fnum = tag >> 3;
+        let wire = tag & 7;
+        if wire == 0 {
+            let v = read_pb_varint(sub, &mut sp)?;
+            match fnum {
+                1 => width = v as u32,
+                2 => height = v as u32,
+                7 => fmt = v as u32,
+                8 => comp_type = v as u32,
+                9 => data_size = v as usize,
+                10 => data_offset = v as usize,
+                _ => {}
+            }
+        } else {
+            skip_pb_field(sub, &mut sp, wire)?;
+        }
+    }
+    if width == 0 || height == 0 || width > 8192 || height > 8192 || fmt == u32::MAX {
+        return None;
+    }
+    let slice_start = data_offset.min(pixel_blob.len());
+    let slice_end = if data_size > 0 {
+        slice_start.saturating_add(data_size).min(pixel_blob.len())
+    } else {
+        pixel_blob.len()
+    };
+    let pix = &pixel_blob[slice_start..slice_end];
+    if pix.is_empty() {
+        return None;
+    }
+
+    // Embedded WebP (`COMPRESSION_TYPE_WEBP` = 1, `WEBP_LOSSY` = 2)
+    if (comp_type == 1 || comp_type == 2) && pix.len() >= 12 && &pix[..4] == b"RIFF" && &pix[8..12] == b"WEBP" {
+        return Some(("webp", pix.to_vec()));
+    }
+    if comp_type != 0 {
+        return None;
+    }
+
+    let w = width as usize;
+    let h = height as usize;
+    let px_cnt = w.checked_mul(h)?;
+    match fmt {
+        // TEXTURE_FORMAT_RGBA = 2
+        2 if pix.len() >= px_cnt * 4 => {
+            encode_rgba8_png(width, height, &pix[..px_cnt * 4]).ok().map(|p| ("png", p))
+        }
+        // TEXTURE_FORMAT_RGB = 1
+        1 if pix.len() >= px_cnt * 3 => {
+            let mut rgba = Vec::with_capacity(px_cnt * 4);
+            for rgb in pix[..px_cnt * 3].chunks_exact(3) {
+                rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
+            }
+            encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+        }
+        // TEXTURE_FORMAT_LUMINANCE = 0
+        0 if pix.len() >= px_cnt => {
+            let mut rgba = Vec::with_capacity(px_cnt * 4);
+            for &l in &pix[..px_cnt] {
+                rgba.extend_from_slice(&[l, l, l, 255]);
+            }
+            encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+        }
+        // TEXTURE_FORMAT_LUMINANCE_ALPHA = 10
+        10 if pix.len() >= px_cnt * 2 => {
+            let mut rgba = Vec::with_capacity(px_cnt * 4);
+            for la in pix[..px_cnt * 2].chunks_exact(2) {
+                rgba.extend_from_slice(&[la[0], la[0], la[0], la[1]]);
+            }
+            encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+        }
+        // GPU compressed: 7=ETC1, 11=RGBA_ETC2, 13=BC1, 14=BC3, 15=BC4, 16=BC5, 17=BC7
+        7 | 11 | 13 | 14 | 15 | 16 | 17 => {
+            let mut img = vec![0u32; px_cnt];
+            let res = match fmt {
+                7 => texture2ddecoder::decode_etc1(pix, w, h, &mut img),
+                11 => texture2ddecoder::decode_etc2_rgba8(pix, w, h, &mut img),
+                13 => texture2ddecoder::decode_bc1(pix, w, h, &mut img),
+                14 => texture2ddecoder::decode_bc3(pix, w, h, &mut img),
+                15 => texture2ddecoder::decode_bc4(pix, w, h, &mut img),
+                16 => texture2ddecoder::decode_bc5(pix, w, h, &mut img),
+                17 => texture2ddecoder::decode_bc7(pix, w, h, &mut img),
+                _ => Err("unsupported"),
+            };
+            if res.is_ok() {
+                let mut rgba = Vec::with_capacity(px_cnt * 4);
+                for px in img {
+                    let [b, g, r, a] = px.to_le_bytes();
+                    rgba.extend_from_slice(&[r, g, b, a]);
+                }
+                encode_rgba8_png(width, height, &rgba).ok().map(|p| ("png", p))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Extract plain-text Lua source code embedded inside a Defold HTML5 `dmLuaDDF::LuaModule`
+/// protobuf (`field 1` `LuaSource` -> `field 1` `script`).
+fn extract_defold_lua_source(data: &[u8]) -> Option<Vec<u8>> {
+    if data.len() < 12 || data[0] != 0x0a {
+        return None;
+    }
+    let mut pos = 0usize;
+    let tag1 = read_pb_varint(data, &mut pos)?;
+    if tag1 != 0x0a {
+        return None;
+    }
+    let src_len = read_pb_varint(data, &mut pos)? as usize;
+    let src_end = pos.checked_add(src_len)?;
+    if src_end > data.len() || src_len < 8 {
+        return None;
+    }
+    let sub = &data[pos..src_end];
+    let mut sp = 0usize;
+    while sp < sub.len() {
+        let tag = read_pb_varint(sub, &mut sp)?;
+        let fnum = tag >> 3;
+        let wire = tag & 7;
+        if fnum == 1 && wire == 2 {
+            let slen = read_pb_varint(sub, &mut sp)? as usize;
+            let send = sp.checked_add(slen)?;
+            if send > sub.len() || slen < 8 {
+                return None;
+            }
+            let cand = &sub[sp..send];
+            if let Ok(text) = std::str::from_utf8(cand) {
+                let looks_lua = text.contains("local ")
+                    || text.contains("function ")
+                    || text.contains("function(")
+                    || text.contains("require(")
+                    || text.contains("return ")
+                    || text.contains("msg.post");
+                let printable = text
+                    .bytes()
+                    .all(|b| b == b'\n' || b == b'\r' || b == b'\t' || b >= 0x20);
+                if looks_lua && printable {
+                    return Some(cand.to_vec());
+                }
+            }
+            return None;
+        } else {
+            skip_pb_field(sub, &mut sp, wire)?;
+        }
+    }
+    None
+}
+
 fn classify_defold_payload(data: &[u8]) -> (&'static str, &'static str, Vec<u8>) {
     if data.starts_with(b"\x89PNG\r\n\x1a\n") {
         return ("image", "png", data.to_vec());
@@ -437,6 +756,14 @@ fn classify_defold_payload(data: &[u8]) -> (&'static str, &'static str, Vec<u8>)
     let head = &data[..data.len().min(64)];
     if let Some(pos) = find_subslice(head, b"\x1bLJ").or_else(|| find_subslice(head, b"\x1bLua")) {
         return ("lua", "luac", data[pos..].to_vec());
+    }
+    // Defold HTML5 plain-text Lua module inside `dmLuaDDF::LuaModule` protobuf
+    if let Some(lua_src) = extract_defold_lua_source(data) {
+        return ("lua", "lua", lua_src);
+    }
+    // Defold v3+ `.texturec` (`header_len` + `TextureImage` protobuf + raw RGBA8/RGB8/L8/GPU pixels)
+    if let Some((dext, img_bytes)) = decode_defold_texture_image(data) {
+        return ("image", dext, img_bytes);
     }
     // Defold `.texturec` protobuf wrapper often embeds raw WebP/PNG/JPEG payloads
     let scan = &data[..data.len().min(512)];
@@ -698,7 +1025,7 @@ pub fn extract_defold(
         let dest = target_dir.join(&fname);
         fs::write(&dest, &out_bytes).with_context(|| format!("writing {}", dest.display()))?;
 
-        let lua_functions = if kind == "lua" {
+        let lua_functions = if kind == "lua" && ext == "luac" {
             let opts = crate::lua_bc::LuaOptions::default();
             let lrep = crate::lua_bc::inspect(&out_bytes, &opts);
             if let Ok(decomp) = crate::lua_bc::decompile(&out_bytes, None, &opts) {
@@ -819,5 +1146,45 @@ mod tests {
         assert_eq!(rep.images_exported, 1);
         assert_eq!(rep.audio_exported, 1);
         assert_eq!(rep.data_exported, 1);
+    }
+
+    #[test]
+    fn defold_decodes_raw_rgba8_texturec_plaintext_lua_and_timestamp_dirs() {
+        // 1. Defold v3+ TextureImage protobuf + 2x2 RGBA8 pixels
+        let img_fields: Vec<u8> = vec![
+            0x08, 2, // width = 2
+            0x10, 2, // height = 2
+            0x38, 2, // format = RGBA
+            0x40, 0, // compression_type = DEFAULT
+            0x48, 16, // data_size = 16
+            0x50, 0, // data_offset = 0
+        ];
+        let mut hdr = vec![0x0a, img_fields.len() as u8];
+        hdr.extend_from_slice(&img_fields);
+        let mut texc = (hdr.len() as u32).to_le_bytes().to_vec();
+        texc.extend_from_slice(&hdr);
+        texc.extend_from_slice(&[255u8; 16]); // 2x2 white RGBA8
+        let (kind, ext, png) = classify_defold_payload(&texc);
+        assert_eq!((kind, ext), ("image", "png"));
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        // 2. Defold HTML5 plain-text Lua inside dmLuaDDF::LuaModule
+        let script = b"local M = {}\nfunction M.run() return 1 end\nreturn M\n";
+        let mut inner = vec![0x0a, script.len() as u8];
+        inner.extend_from_slice(script);
+        let mut lua_mod = vec![0x0a, inner.len() as u8];
+        lua_mod.extend_from_slice(&inner);
+        let (lkind, lext, lsrc) = classify_defold_payload(&lua_mod);
+        assert_eq!((lkind, lext), ("lua", "lua"));
+        assert_eq!(lsrc, script);
+
+        // 3. Timestamped archive subdirectory discovery (`1794311853/`)
+        let root = crate::store::trust::tests::scratch("defold-timestamp-dir");
+        let staging = crate::store::Materialization::new(&root).unwrap();
+        let dir = staging.directory();
+        let ts_dir = dir.join("1794311853");
+        fs::create_dir_all(&ts_dir).unwrap();
+        fs::write(ts_dir.join("archive_files.json"), b"{}").unwrap();
+        assert_eq!(find_archive_dir(dir), Some(ts_dir));
     }
 }

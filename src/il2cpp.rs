@@ -638,6 +638,17 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
                     let mcnt = r_u16(bytes, rec + 0x28)?;
                     let fcnt = r_u16(bytes, rec + 0x2c)?;
                     (parent, fstart, mstart, mcnt, fcnt)
+                } else if type_stride == 72 && version >= 100 {
+                    // Unity 6000.5 (v106) 72B TypeDefinition (u32 type refs, u16 elementType):
+                    // +0x10 parentIndex u32, +0x1a fieldStart u32, +0x1e methodStart u32,
+                    // +0x32 methodCount u16, +0x36 fieldCount u16
+                    let p_raw = r_u32(bytes, rec + 0x10)?;
+                    let parent = if p_raw == u32::MAX { -1 } else { p_raw as i32 };
+                    let fstart = r_u32(bytes, rec + 0x1a)?;
+                    let mstart = r_u32(bytes, rec + 0x1e)?;
+                    let mcnt = r_u16(bytes, rec + 0x32)?;
+                    let fcnt = r_u16(bytes, rec + 0x36)?;
+                    (parent, fstart, mstart, mcnt, fcnt)
                 } else if type_stride == 76 {
                     let p_raw = r_u16(bytes, rec + 0x0c)?;
                     let parent = if p_raw == u16::MAX {
@@ -686,38 +697,39 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
         }
     }
 
-    // Methods (30B packed in v39:
-    // +0x00 nameIndex: u32, +0x04 declaringType: u16, +0x06 returnType: u16,
-    // +0x08 returnParameterToken: u32, +0x0c parameterStart: u32,
-    // +0x10 genericContainerIndex: u16, +0x12 token: u32,
-    // +0x16 flags: u16, +0x18 iflags: u16, +0x1a slot: u16, +0x1c parameterCount: u16)
+    // Methods (dynamic compact strides in Unity 6000.3+ v38-v39 & 6000.5+ v100-v115:
+    // 28B when types<=65535 & params<=65535; 30B when params>65535; 32B when returnType u32 & params>65535;
+    // 34B/36B when declaringType is also u32. In every compact layout:
+    // `+0x00 nameIndex: u32`, `stride - 12: token: u32`, `stride - 2: parameterCount: u16`.)
     let method_stride = if methods_cnt > 0 && methods_sz.is_multiple_of(methods_cnt) {
         methods_sz / methods_cnt
     } else {
         30
     };
     let mut methods = Vec::with_capacity(methods_cnt.min(MAX_ITEMS));
-    if method_stride >= 30 {
+    if method_stride >= 28 {
         for i in 0..methods_cnt.min(MAX_ITEMS) {
             let rec = methods_off + i * method_stride;
             if rec + method_stride > bytes.len() {
                 break;
             }
             let name = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec)?);
-            let (decl_idx, param_start, token, pcount) = if method_stride == 30 {
-                (
+            let token = r_u32(bytes, rec + method_stride - 12)?;
+            let pcount = r_u16(bytes, rec + method_stride - 2)?;
+            let (decl_idx, param_start) = match method_stride {
+                28 => (
+                    usize::from(r_u16(bytes, rec + 0x04)?),
+                    u32::from(r_u16(bytes, rec + 0x0c)?),
+                ),
+                30 => (
                     usize::from(r_u16(bytes, rec + 0x04)?),
                     r_u32(bytes, rec + 0x0c)?,
-                    r_u32(bytes, rec + 0x12)?,
-                    r_u16(bytes, rec + 0x1c)?,
-                )
-            } else {
-                (
-                    r_u32(bytes, rec + 0x04)? as usize,
-                    r_u32(bytes, rec + 0x10)?,
-                    r_u32(bytes, rec + 0x18)?,
-                    r_u16(bytes, rec + method_stride - 2)?,
-                )
+                ),
+                32 if types_cnt <= 65_535 => (
+                    usize::from(r_u16(bytes, rec + 0x04)?),
+                    r_u32(bytes, rec + 0x0e)?,
+                ),
+                _ => (r_u32(bytes, rec + 0x04)? as usize, r_u32(bytes, rec + 0x10)?),
             };
             let (ns, decl_type, image_name) = type_records
                 .get(decl_idx)

@@ -513,7 +513,7 @@ fn expected_mip0_bytes(width: u32, height: u32, fmt: i32) -> Option<usize> {
         1 | 63 => w.checked_mul(h),
         2 | 7 | 9 | 13 | 15 | 62 => w.checked_mul(h)?.checked_mul(2),
         3 => w.checked_mul(h)?.checked_mul(3),
-        4 | 5 | 14 | 16 | 18 => w.checked_mul(h)?.checked_mul(4),
+        4 | 5 | 14 | 16 | 18 | 22 => w.checked_mul(h)?.checked_mul(4),
         17 | 19 => w.checked_mul(h)?.checked_mul(8),
         20 => w.checked_mul(h)?.checked_mul(16),
         10 | 26 | 34 | 35 | 41 | 42 | 45 | 46 => bx.checked_mul(by)?.checked_mul(8),
@@ -1597,6 +1597,30 @@ fn decode_texture_to_rgba8_top_down(
                         raw[off + 12..off + 16].try_into().unwrap(),
                     ));
                     set_px(&mut rgba, x, y, [r, g, b, a]);
+                }
+            }
+        }
+        22 => {
+            // RGB9e5Float (shared 5-bit exponent HDR lightmap format, 4 bytes/pixel)
+            ensure!(raw.len() >= w * h * 4, "truncated RGB9e5Float texture");
+            let hdr_to_u8 = |v: f32| -> u8 {
+                if !v.is_finite() || v <= 0.0 {
+                    0
+                } else {
+                    let mapped = (v / (1.0 + v)).powf(1.0 / 2.2);
+                    (mapped.clamp(0.0, 1.0) * 255.0).round() as u8
+                }
+            };
+            for y in 0..h {
+                for x in 0..w {
+                    let off = (y * w + x) * 4;
+                    let packed = u32::from_le_bytes(raw[off..off + 4].try_into().unwrap());
+                    let exp = ((packed >> 27) & 0x1f) as i32 - 24;
+                    let scale = 2.0f32.powi(exp);
+                    let r = hdr_to_u8(((packed & 0x1ff) as f32) * scale);
+                    let g = hdr_to_u8((((packed >> 9) & 0x1ff) as f32) * scale);
+                    let b = hdr_to_u8((((packed >> 18) & 0x1ff) as f32) * scale);
+                    set_px(&mut rgba, x, y, [r, g, b, 255]);
                 }
             }
         }

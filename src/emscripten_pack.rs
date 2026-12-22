@@ -77,9 +77,10 @@ fn has_zip_magic(bytes: &[u8]) -> bool {
 }
 
 /// Parse Emscripten `file_packager.py` manifests embedded in a companion `.js` file.
-/// Supports both:
-/// 1. Metadata JSON objects: `{"filename":"/foo/bar.png","start":0,"end":1234}`
-/// 2. `new DataRequest(start, end, ...).open('GET', '/foo/bar.png')`
+/// Supports:
+/// 1. Standard JSON objects: `{"filename":"/foo/bar.png","start":0,"end":1234}`
+/// 2. Minified/unquoted Vite/esbuild JS objects: `{filename:"/foo/bar.png",start:0,end:1234}`
+/// 3. `new DataRequest(start, end, ...).open('GET', '/foo/bar.png')`
 pub fn parse_emscripten_js_manifest(js_text: &str) -> Vec<EmscriptenPackEntry> {
     let mut entries = Vec::new();
     let bytes = js_text.as_bytes();
@@ -111,6 +112,61 @@ pub fn parse_emscripten_js_manifest(js_text: &str) -> Vec<EmscriptenPackEntry> {
             )
             && end >= start
             && !fname.is_empty()
+        {
+            entries.push(EmscriptenPackEntry {
+                index: entries.len(),
+                path: fname.to_owned(),
+                start,
+                end,
+                size: end - start,
+            });
+        }
+    }
+    if !entries.is_empty() {
+        return entries;
+    }
+
+    // Strategy 1b: Minified/unquoted JS objects `{filename:"/path",start:0,end:123}` (Vite/esbuild)
+    let mut search_uq = 0usize;
+    let uq_needle = "filename:";
+    while let Some(rel) = js_text[search_uq..].find(uq_needle) {
+        let pos = search_uq + rel;
+        search_uq = pos + uq_needle.len();
+        if entries.len() >= MAX_PACK_ENTRIES {
+            break;
+        }
+        let win_end = (pos + 512).min(js_text.len());
+        let tail = &js_text[pos + uq_needle.len()..win_end];
+        let Some(obj_end) = tail.find('}') else {
+            continue;
+        };
+        let obj = &tail[..obj_end];
+        let trimmed = obj.trim_start();
+        let Some(q) = trimmed.as_bytes().first().copied() else {
+            continue;
+        };
+        if q != b'"' && q != b'\'' {
+            continue;
+        }
+        let after_q = &trimmed[1..];
+        let Some(q_end) = after_q.find(q as char) else {
+            continue;
+        };
+        let fname = &after_q[..q_end];
+        if fname.is_empty() {
+            continue;
+        }
+        let rest = &after_q[q_end + 1..];
+        let parse_num_key = |src: &str, key: &str| -> Option<u64> {
+            let ki = src.find(key)?;
+            let after = src[ki + key.len()..].trim_start();
+            let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<u64>().ok()
+        };
+        if let (Some(start), Some(end)) = (
+            parse_num_key(rest, "start:"),
+            parse_num_key(rest, "end:"),
+        ) && end >= start
         {
             entries.push(EmscriptenPackEntry {
                 index: entries.len(),
@@ -198,27 +254,42 @@ fn find_companion_js(data_path: &Path) -> Option<(PathBuf, Vec<EmscriptenPackEnt
         .file_stem()
         .map(|s| s.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    let mut js_cands: Vec<PathBuf> = fs::read_dir(parent)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.is_file()
-                && p.extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("js"))
-                && fs::metadata(p).is_ok_and(|m| m.len() <= MAX_JS_MANIFEST_BYTES)
-        })
-        .collect();
-    // Prefer same stem first, then largest/named `.js`
+    let mut search_dirs = vec![parent.to_path_buf()];
+    if let Some(gp) = parent.parent()
+        && gp.join("index.html").is_file()
+    {
+        search_dirs.push(gp.to_path_buf());
+    }
+    let mut js_cands: Vec<PathBuf> = Vec::new();
+    for dir in search_dirs {
+        if let Ok(rd) = fs::read_dir(&dir) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_file()
+                    && p.extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("js"))
+                    && fs::metadata(&p).is_ok_and(|m| m.len() <= MAX_JS_MANIFEST_BYTES)
+                {
+                    js_cands.push(p);
+                }
+            }
+        }
+    }
+    // Prefer same stem first, then Launcher/loader JS, then largest `.js`
     js_cands.sort_by_key(|p| {
         let s = p
             .file_stem()
             .map(|x| x.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
         let same = s == stem || s.starts_with(&stem);
+        let launcher = s.contains("launcher") || s.contains("loader") || s.contains("preload");
         let sz = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
-        (std::cmp::Reverse(same), std::cmp::Reverse(sz))
+        (
+            std::cmp::Reverse(same),
+            std::cmp::Reverse(launcher),
+            std::cmp::Reverse(sz),
+        )
     });
     for cand in js_cands {
         if let Ok(txt) = fs::read_to_string(&cand) {
@@ -231,7 +302,7 @@ fn find_companion_js(data_path: &Path) -> Option<(PathBuf, Vec<EmscriptenPackEnt
     None
 }
 
-/// Discover a non-Unity `.data` (ZIP-in-`.data`, Emscripten `DataRequest`, or `FPAK`) in a game folder.
+/// Discover a non-Unity `.data`/`.zip`/`.fpak`/`.pak` asset container in a game folder.
 pub fn discover_pack_file(input: &Path) -> Option<PathBuf> {
     if input.is_file() {
         return Some(input.to_path_buf());
@@ -254,7 +325,16 @@ pub fn discover_pack_file(input: &Path) -> Option<PathBuf> {
                     .file_name()
                     .map(|s| s.to_string_lossy().to_ascii_lowercase())
                     .unwrap_or_default();
-                if lower.ends_with(".data") || lower.ends_with(".fpak") || lower.ends_with(".pak") {
+                let is_pack_ext = lower.ends_with(".data")
+                    || lower.ends_with(".zip")
+                    || lower.ends_with(".fpak")
+                    || lower.ends_with(".pak");
+                if is_pack_ext {
+                    let sz = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+                    // Ignore tiny auxiliary zips (<64 KiB) so real asset packs win
+                    if lower.ends_with(".zip") && sz < 65_536 {
+                        continue;
+                    }
                     let mut f = match File::open(&p) {
                         Ok(f) => f,
                         Err(_) => continue,
@@ -267,7 +347,6 @@ pub fn discover_pack_file(input: &Path) -> Option<PathBuf> {
                         continue;
                     }
                     if has_zip_magic(h) || has_fpak_magic(h) || find_companion_js(&p).is_some() {
-                        let sz = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
                         cands.push((sz, p));
                     }
                 }
@@ -531,21 +610,45 @@ pub fn extract_pack(
     let companion_js: Option<String>;
 
     if has_zip_magic(h) {
-        container_kind = "zip_in_data".to_owned();
+        container_kind = if data_path
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+        {
+            "zip_asset_pack".to_owned()
+        } else {
+            "zip_in_data".to_owned()
+        };
         companion_js = None;
         let file = File::open(&data_path)?;
         let mut zip = ZipArchive::new(file)?;
         total_entries = zip.len();
+        // Prioritize image/audio/font/data ahead of compiled bytecode/other so `--limit` captures media first
+        let mut order: Vec<(u8, usize)> = Vec::with_capacity(zip.len());
         for i in 0..zip.len() {
+            if let Ok(entry) = zip.by_index(i)
+                && !entry.is_dir()
+                && entry.size() as usize <= MAX_SINGLE_EXTRACT_BYTES
+                && let Ok(ename) = entry.name()
+            {
+                let prio = match classify_ext_bucket(&ename) {
+                    "image" => 0,
+                    "audio" => 1,
+                    "font" => 2,
+                    "data" => 3,
+                    _ => 4,
+                };
+                order.push((prio, i));
+            }
+        }
+        order.sort_by_key(|&(p, i)| (p, i));
+        for (_, i) in order {
             if extracted_count >= cap {
                 break;
             }
             let Ok(mut entry) = zip.by_index(i) else {
                 continue;
             };
-            if entry.is_dir() || entry.size() as usize > MAX_SINGLE_EXTRACT_BYTES {
-                continue;
-            }
             let Ok(ename) = entry.name().map(|s| s.into_owned()) else {
                 continue;
             };
@@ -574,7 +677,23 @@ pub fn extract_pack(
         let mut file = File::open(&data_path)?;
         let file_len = file.metadata()?.len();
         total_entries = entries.len();
-        for e in &entries {
+        let mut order: Vec<(u8, usize)> = entries
+            .iter()
+            .enumerate()
+            .map(|(idx, e)| {
+                let prio = match classify_ext_bucket(&e.path) {
+                    "image" => 0,
+                    "audio" => 1,
+                    "font" => 2,
+                    "data" => 3,
+                    _ => 4,
+                };
+                (prio, idx)
+            })
+            .collect();
+        order.sort_by_key(|&(p, idx)| (p, idx));
+        for (_, idx) in order {
+            let e = &entries[idx];
             if extracted_count >= cap {
                 break;
             }
@@ -599,9 +718,30 @@ pub fn extract_pack(
                 _ => other_exported += 1,
             }
         }
+    } else if has_fpak_magic(h) {
+        let ver = u32::from_le_bytes(h[4..8].try_into().unwrap());
+        let count = u32::from_le_bytes(h[8..12].try_into().unwrap()) as usize;
+        let manifest_path = output_dir.join("kit-manifest.json");
+        let report = EmscriptenExtractReport {
+            status: "header_only",
+            container_kind: format!("fpak_v{ver}"),
+            data_path: data_path.display().to_string(),
+            companion_js: None,
+            total_entries: count,
+            extracted_count: 0,
+            images_exported: 0,
+            audio_exported: 0,
+            data_exported: 0,
+            fonts_exported: 0,
+            other_exported: 0,
+            output_dir: output_dir.display().to_string(),
+            manifest_path: manifest_path.display().to_string(),
+        };
+        fs::write(&manifest_path, serde_json::to_string_pretty(&report)?)?;
+        return Ok(report);
     } else {
         bail!(
-            "cannot unpack {} (not a ZIP-in-.data or Emscripten file_packager bundle)",
+            "cannot unpack {} (not a ZIP-in-.data, Emscripten file_packager, or FPAK bundle)",
             data_path.display()
         );
     }
@@ -644,6 +784,14 @@ mod tests {
         assert_eq!(parsed2.len(), 2);
         assert_eq!(parsed2[0].path, "/img/a.webp");
         assert_eq!(parsed2[1].path, "/cfg/game.json");
+
+        // Minified/unquoted Vite/esbuild Emscripten manifest format
+        let js_vite = r#"t({files:[{filename:"/data/base/audio.json",start:0,end:8},{filename:'/data/base/sfx.ogg',start:8,end:16}]})"#;
+        let parsed3 = parse_emscripten_js_manifest(js_vite);
+        assert_eq!(parsed3.len(), 2);
+        assert_eq!(parsed3[0].path, "/data/base/audio.json");
+        assert_eq!(parsed3[1].path, "/data/base/sfx.ogg");
+        assert_eq!(parsed3[1].size, 8);
 
         let root = crate::store::trust::tests::scratch("emscripten-pack");
         let staging = crate::store::Materialization::new(&root).unwrap();
