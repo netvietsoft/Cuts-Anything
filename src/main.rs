@@ -2513,7 +2513,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Inspect or unpack a Godot Engine `.pck` (`GDPC` v1–v4) archive, decoding `.ctex`/`.stex` textures and `.oggstr`/`.mp3str` audio.
+    /// Inspect or unpack a Godot Engine `.pck` (`GDPC` v1–v4) archive, decoding `.ctex`/`.stex` textures, `.oggstr`/`.mp3str` audio, and `.gdc` scripts.
     GodotUnpack {
         path: PathBuf,
         #[arg(long)]
@@ -2526,6 +2526,42 @@ enum Command {
         raw_only: bool,
         #[arg(long)]
         json: bool,
+    },
+    /// Decompile a compiled Godot `.gdc` (`GDSC` v11–v14 & Godot 4 v100) binary script into readable GDScript `.gd` source.
+    GdcDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Convert a Spine 2D binary skeleton (`.skel` 3.8 / 4.x) into Spine `.json`.
+    SpineJson {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Inspect or unpack a GameMaker IFF `FORM` (`data.win`/`game.unx`/`game.droid`) container and decompile GML VM bytecode to `.gml`.
+    GamemakerUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack a Ren'Py `RPA-3.0`/`2.0` `.rpa` archive or decompile a compiled `.rpyc` (`RENPY RPC2`) script into `.rpy`.
+    RenpyUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Detect Nuitka C-compiled Python binary markers, compiled `modulecode_*` modules, and constant string pools.
+    NuitkaInspect {
+        path: PathBuf,
     },
     /// Inspect or unpack a Defold HTML5 archive (`archive_files.json`, `game.arci` v4/v5, split `game*.arcd` LZ4 chunks, `game.dmanifest`).
     DefoldUnpack {
@@ -2938,13 +2974,16 @@ enum Command {
     },
     /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
     VerifyBuild { workspace: PathBuf },
-    /// Launch the embedded CUTS Studio interactive Web UI inspector (4 Mermaid diagrams, source viewer & `/twin/*` mock routes).
+    /// Launch the embedded CUTS Studio interactive 2-way Web UI workbench, or export a standalone offline `file:///` HTML snapshot (`--export-html`).
     Studio {
         workspace: PathBuf,
         #[arg(long, default_value = "127.0.0.1")]
         host: String,
         #[arg(long, default_value_t = 8090)]
         port: u16,
+        /// Write a self-contained offline clickable HTML snapshot (`file:///` compatible) and exit.
+        #[arg(long)]
+        export_html: Option<PathBuf>,
     },
 }
 
@@ -5769,6 +5808,177 @@ fn run(command: Command) -> Result<()> {
                 }
             }
         }
+        Command::GdcDump { path, output, json } => {
+            let raw = std::fs::read(&path)?;
+            let gd = cuts::game_formats::decompile_godot_gdc(&raw)?;
+            if let Some(out) = output {
+                if let Some(parent) = out.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out, gd.as_bytes())?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": "complete",
+                        "output": out.display().to_string(),
+                        "bytes_written": gd.len(),
+                    }))?
+                );
+            } else if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": "complete",
+                        "gdscript": gd,
+                    }))?
+                );
+            } else {
+                print!("{gd}");
+            }
+        }
+        Command::SpineJson { path, output } => {
+            let raw = std::fs::read(&path)?;
+            let val = cuts::game_formats::convert_spine_skel_to_json(&raw)?;
+            let pretty = serde_json::to_string_pretty(&val)?;
+            if let Some(out) = output {
+                if let Some(parent) = out.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out, pretty.as_bytes())?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": "complete",
+                        "output": out.display().to_string(),
+                        "bytes_written": pretty.len(),
+                    }))?
+                );
+            } else {
+                println!("{pretty}");
+            }
+        }
+        Command::GamemakerUnpack {
+            path,
+            output,
+            limit,
+            json,
+        } => {
+            if let Some(out) = output {
+                let rep = cuts::game_formats::extract_gamemaker_form(&path, &out, limit)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let rep = cuts::game_formats::inspect_gamemaker_form(&path)?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "GameMaker FORM ({} bytes, {} chunks): game={:?} (BC v{}, {}x{}), strings={}, textures={}, audio={}, code_entries={}",
+                        rep.total_size,
+                        rep.chunks.len(),
+                        rep.game_name,
+                        rep.bytecode_version,
+                        rep.window_width,
+                        rep.window_height,
+                        rep.strings_count,
+                        rep.textures_count,
+                        rep.audio_count,
+                        rep.code_entries_count
+                    );
+                }
+            }
+        }
+        Command::RenpyUnpack { path, output, json } => {
+            let raw = std::fs::read(&path)?;
+            if raw.starts_with(b"RPA-") {
+                let entries = cuts::game_formats::unpack_renpy_rpa(&raw)?;
+                if let Some(out) = output {
+                    std::fs::create_dir_all(&out)?;
+                    let mut written = 0usize;
+                    let mut rpyc_lifted = 0usize;
+                    for (rel, data) in &entries {
+                        let mut safe = PathBuf::new();
+                        for comp in Path::new(rel).components() {
+                            if let std::path::Component::Normal(seg) = comp {
+                                safe.push(seg);
+                            }
+                        }
+                        if safe.as_os_str().is_empty() {
+                            continue;
+                        }
+                        let dest = out.join(&safe);
+                        if let Some(p) = dest.parent() {
+                            std::fs::create_dir_all(p)?;
+                        }
+                        std::fs::write(&dest, data)?;
+                        written += 1;
+                        if rel.to_ascii_lowercase().ends_with(".rpyc")
+                            && let Ok(rpy) = cuts::game_formats::decompile_renpy_rpyc(data)
+                        {
+                            let _ = std::fs::write(dest.with_extension("rpy"), rpy.as_bytes());
+                            rpyc_lifted += 1;
+                        }
+                    }
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": "complete",
+                            "entries_total": entries.len(),
+                            "files_written": written,
+                            "rpyc_decompiled": rpyc_lifted,
+                        }))?
+                    );
+                } else {
+                    let listing: Vec<_> = entries
+                        .iter()
+                        .map(|(n, b)| serde_json::json!({ "path": n, "size": b.len() }))
+                        .collect();
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": "complete",
+                            "entries_total": listing.len(),
+                            "entries": listing,
+                        }))?
+                    );
+                }
+            } else {
+                let rpy = cuts::game_formats::decompile_renpy_rpyc(&raw)?;
+                if let Some(out) = output {
+                    if let Some(p) = out.parent()
+                        && !p.as_os_str().is_empty()
+                    {
+                        std::fs::create_dir_all(p)?;
+                    }
+                    std::fs::write(&out, rpy.as_bytes())?;
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": "complete",
+                            "output": out.display().to_string(),
+                            "bytes_written": rpy.len(),
+                        }))?
+                    );
+                } else if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": "complete",
+                            "rpy_source": rpy,
+                        }))?
+                    );
+                } else {
+                    print!("{rpy}");
+                }
+            }
+        }
+        Command::NuitkaInspect { path } => {
+            let rep = cuts::deobfuscate::inspect_nuitka_binary(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
         Command::DefoldUnpack {
             path,
             output,
@@ -6311,10 +6521,16 @@ fn run(command: Command) -> Result<()> {
             workspace,
             host,
             port,
+            export_html,
         } => {
-            tokio::runtime::Runtime::new()?.block_on(cuts::studio_server::serve_studio_http(
-                &workspace, &host, port,
-            ))?;
+            if let Some(export_path) = export_html {
+                let rep = cuts::studio_server::export_studio_html(&workspace, &export_path)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                tokio::runtime::Runtime::new()?.block_on(cuts::studio_server::serve_studio_http(
+                    &workspace, &host, port,
+                ))?;
+            }
         }
     }
     Ok(())

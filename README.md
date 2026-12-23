@@ -204,7 +204,14 @@ cuts apple-app ./App.ipa --output ./ws_ios                       # IPA/Mach-O ->
 cuts arch-diagnose ./ws                                          # integrity, Pairip VM & process health + 4 Mermaid diagrams
 cuts verify-build ./ws                                           # synthesize SDK stubs & compile Java/Kotlin/C#/C++/Swift
 cuts pqc-crypto scan ./app.exe                                   # NIST PQC (FIPS 203/204/205) & classical crypto audit
-cuts studio ./ws --port 8090                                     # interactive web UI + Behavioral Twin mock routes
+cuts gdc-dump ./player.gdc                                       # Godot 3.x/4.x .gdc bytecode -> GDScript .gd
+cuts swf-unpack ./game.swf --output ./swf_out                    # Flash SWF -> ActionScript 3 .as, SVG vectors, PNG & MP3/WAV
+cuts renpy-unpack ./archive.rpa --output ./renpy_out             # Ren'Py RPA-3.0/2.0 & .rpyc -> .rpy AST scripts
+cuts spine-json ./hero.skel --output ./hero.json                 # Spine 2D binary .skel -> Spine .json
+cuts gamemaker-unpack ./data.win --output ./gm_out               # GameMaker IFF FORM -> textures, audio & GML VM .gml
+cuts nuitka-inspect ./compiled_py.exe                            # Nuitka C-compiled Python module & constant pool detector
+cuts studio ./ws --port 8090                                     # interactive 2-way Web Workbench + Behavioral Twin API tester
+cuts studio ./ws --export-html ./studio-snapshot.html            # standalone offline clickable HTML workbench (file:///)
 ```
 
 **Bring your Ghidra and IDA work with you.** `cuts interop-import` reads names, comments and prototypes from a Ghidra XML export, an IDA `.idc` or `.map` file, `nm` output or CSV. `cuts interop-export` writes them back out as an IDAPython or Ghidra script. [Coming from Ghidra or IDA](docs/coming-from-ghidra.md)
@@ -221,8 +228,8 @@ cuts studio ./ws --port 8090                                     # interactive w
 | **Instruction sets** | x86-64, i386, AArch64 (including arm64e), ARM32 and Thumb, RISC-V, PowerPC, MIPS32/64, R5900, Cell PPU and SPU |
 | **Apple** | IPSW, kernelcaches, dyld shared caches with subcaches, chained fixups, Objective-C and Swift metadata, IMG4/IM4P, iBoot, SEP, RTKit, DeviceTree, APFS, OTA and cryptex archives |
 | **Managed and bytecode** | .NET CIL, Android DEX/Multi-DEX, Python bytecode (`.pyc`, `PYZ`), Java class, JAR and JMOD, WebAssembly, Lua 5.1–5.4 / LuaJIT / Cocos `.jsc`, React Native Hermes `.hbc`, Unreal Kismet `.uasset`, Ethereum EVM, Linux eBPF / Solana sBPF, SPIR-V & Direct3D DXBC |
-| **Game & mobile engines** | Unity IL2CPP (`global-metadata.dat` + `libil2cpp.so`/`GameAssembly.dll`) & `UnityFS` Scenes/Prefabs, Split APKs (`.xapk`/`.apks`/`.apkm`), Android `res/layout` & Dagger/Hilt, Flutter/Dart AOT (`libapp.so` + `MethodChannel`), Cocos2d-x XXTEA+zlib Lua, Electron `app.asar`, Unreal Engine `.pak` + Blueprint VM |
-| **Unpacking & de-obfuscation** | Static UPX unpacker (`NRV2B`/`2D`/`2E`/`LZMA` + `CT` x86 unfilter), PyInstaller `CArchive` + `PYZ`, ByteDance Komprese (`\x7fKOM`), Pairip VM hook auditing, OLLVM/Hikari CFF dispatcher unflattener, Z_{2^64} MBA & opaque-predicate reducer, `.init_array` sandboxed string decryptor |
+| **Game & mobile engines** | Unity IL2CPP (`global-metadata.dat` + `libil2cpp.so`/`GameAssembly.dll`) & `UnityFS` Scenes/Prefabs, Godot `.pck` + `.gdc` (`GDSC` v11–v14 & v100 -> `.gd`), Adobe Flash `.swf` (`DoABC` AVM2 -> `.as` & `DefineShape` -> `.svg`), Ren'Py `RPA-3.0`/`2.0` + `.rpyc` -> `.rpy`, Spine 2D `.skel` -> `.json`, GameMaker IFF `FORM` (`data.win`/`game.unx` + GML VM -> `.gml`), Defold `.arci`/`.arcd`, Split APKs (`.xapk`/`.apks`/`.apkm`), Android `res/layout` & Dagger/Hilt, Flutter/Dart AOT (`libapp.so` + `MethodChannel`), Cocos2d-x XXTEA+zlib Lua, Electron `app.asar`, Unreal Engine `.pak` + Blueprint VM |
+| **Unpacking & de-obfuscation** | Static UPX unpacker (`NRV2B`/`2D`/`2E`/`LZMA` + `CT` x86 unfilter), PyInstaller `CArchive` + `PYZ`, Nuitka C-compiled Python detector & constant extractor, ConfuserEx `.NET` constant-XOR/sizeof & proxy-call folder, Static VM dispatcher & indirect handler-table classifier, ByteDance Komprese (`\x7fKOM`), Pairip VM hook auditing, OLLVM/Hikari CFF dispatcher unflattener, Z_{2^64} MBA & opaque-predicate reducer, `.init_array` sandboxed string decryptor |
 | **Containers & legacy binaries** | ZIP, IPA, APK/XAPK/APKS, ASAR, `.pak`, UDIF disk images, HFS+, APFS, static archives (`.a`, `.lib`), objects, Win16 16-bit `NE` & 16/32-bit `LE`/`LX` executables with import ordinal resolution |
 | **Consoles** | PS1, PS2 and PS3 executables, original Xbox XBE, and PlayStation 1–5 disc and package formats |
 | **Analysis & verification** | Whole-binary function discovery; typed C pseudocode with recovered structs, arrays, switches and loops; cross-references; callers and callees; strings and their users; imports and exports; C++ classes and vtables (including ELF `DT_RELR` + Itanium RTTI); Go runtime tables; MSVC, Itanium, Rust and Swift demangling; polyglot AST reconstruction + type-safe SDK stub build verification; NIST PQC (ML-KEM/ML-DSA/SLH-DSA) suite |

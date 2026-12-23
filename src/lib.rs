@@ -328,6 +328,7 @@ pub mod deobfuscate;
 pub mod ebpf;
 pub mod emscripten_pack;
 pub mod evm;
+pub mod game_formats;
 pub mod godot_pck;
 pub mod hermes;
 pub mod il2cpp;

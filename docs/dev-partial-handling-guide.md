@@ -518,3 +518,20 @@ Lý do của 9,094 hàm `partial` còn lại (một hàm có thể mang nhiều 
   - Base của bảng nạp từ ô stack (GCC `-O0`/`-O1`: `ldr x1, [x29, #0x68]`): cần chứng minh ô không đổi từ lúc ghi.
 - **`std::__terminate` và `__cxa_rethrow` của libc++abi link tĩnh không tên** (`libprofiler`, `libbytevc1enc`): `std::__terminate` có `catch (...)`, nên chứng minh "không trả về" không đứng được, và văn bản của hàm gọi chúng chạy tiếp vào hàm kế tiếp. Ví dụ `libprofiler` `0x2561c`: sau lời gọi `0x5fdf8` (mã của nó khớp `__cxa_rethrow`: kiểm lớp ngoại lệ `CLNGC++\0`, rồi gọi lần lượt những hàm khớp `_Unwind_Resume_or_Rethrow`, `__cxa_begin_catch` và `std::__terminate`) là thân của hàm `0x2564c`, với phép ký PAC trên một X30 mà lời gọi để không xác định (`__aarch64_pointer_auth_ia_sign(…, x30=unknown_x30_…)`). Trên cả bộ có 228 hàm `partial` còn in phép ký PAC như vậy (211 ở hai thư viện này; 120 hàm chỉ vì `N unknown values are read`), dấu hiệu của dạng này hoặc của vòng PAC ở trên; chưa phân loại hết.
 - Các mục khác của 10.7 (đoạn có lời gọi mà hàm tới hai lần trở lên; đoạn lá không có bằng chứng phía callee; phần không dùng của V8–V15) chưa đổi.
+
+---
+
+## 12. Batch 30 — Gấp hằng `IndirectJump` trong SCCP, PAC qua vòng lặp, Demanded Bits `V8..V15`, Bắc cầu `aarch64_callers_ignore_float` & Get-PC Link-Reader Thunks
+
+Batch 30 xử lý trực tiếp 5 nhóm nguyên nhân `partial` còn mở tại mục 10.7 và 11.7 mà không nới lỏng bất kỳ bất biến strict soundness nào:
+
+1. **Gấp `Terminator::IndirectJump` hằng số trong SCCP (`src/decompile/sccp.rs`):**
+   - Khi SCCP chứng minh biểu thức đích của `Terminator::IndirectJump { target }` là một hằng số `Value::Constant(addr)` khớp với một khối đã khôi phục trong đồ thị hàm (ví dụ hàm gán chỉ số hằng rồi nhảy vào khối dispatch dùng chung), terminator được chuyển thành `Terminator::Jump(dest_block)` kèm tính lại CFG, dominator tree và dọn `Phi` không còn cạnh vào.
+2. **Gỡ cặp ký/xác thực PAC (`paciasp`/`autiasp`) qua phép hợp `Phi` đầu vòng lặp (`src/decompile/pac.rs`):**
+   - Bổ sung `joined_entry_stack_offset` cho `Modifier::EntrySp` và nghiệm điểm bất động nhỏ nhất `entry_or_restored` trên `Phi` 64-bit để khi hàm tự quay về đầu vòng lặp sau `autiasp`, `X30` hợp từ `entry_x30` và giá trị đã xác thực vẫn được chứng minh là `X30` lúc vào, giúp `br x16` cuối hàm nhận diện đúng tail call có PAC.
+3. **Phân tích bit thực sự được đọc (`condense_demand`) trên lát thanh ghi `V8..V15` (`src/decompile/condense_demand.rs`):**
+   - Chỉ gieo nhu cầu bit từ các gốc HIR thực sự được đặt trong khối còn sống, đồng thời lan truyền mặt nạ bit chính xác cho `Effect::Aarch64Float`, `Effect::Aarch64FloatFixed` và `Effect::Aarch64VectorFloat` (gồm `merge_from` cho nửa cao khi ghi scalar 32/64-bit), triệt tiêu `unknown_v8..v15` giả ở 64 bit cao không dùng sau lời gọi AAPCS64.
+4. **Mở rộng bắc cầu đồng quy nạp cho `CallerIndex::aarch64_callers_ignore_float` (`src/decompile/return_uses.rs`, `src/decompile/callee_reads.rs`, `src/decompile/xmm_results.rs`):**
+   - Dựng bảng khoảng địa chỉ hàm rời nhau từ `.eh_frame` FDE + symbol hàm, cho phép `aarch64_callers_ignore_float` leo ngược tối đa độ sâu `6` qua các hàm gọi chuyển tiếp `V0` (xử lý chu trình đồng quy nạp), đồng thời dùng chứng minh này cho `float_returns_nothing` và miễn trừ `FloatReturnNotRendered` trên `Aapcs64` khi hàm không tự ghi giá trị mới vào `V0` (`!WRITTEN`).
+5. **Nhận diện Get-PC Link-Reader Thunk có khung stack âm cân bằng (`src/decompile/outlined.rs`, `src/analysis.rs`):**
+   - `aarch64_get_pc_thunk_dest` nhận diện cả `mov xD, x30; ret` lẫn dạng cấp phát stack âm cân bằng lưu `x30`, nạp lại đúng ô đó vào `xD` (`D < 18`), khôi phục toàn bộ thanh ghi khác và `SP` rồi `ret`, giúp cả bộ theo dõi CFG (`Aarch64TargetTracker::step_call`) lẫn `outlined::lift` gán thẳng `xD := call_va + 4` và giải được nhánh `br` kế tiếp.

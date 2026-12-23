@@ -88,6 +88,8 @@ pub struct CSharpAstReport {
     pub files_emitted: usize,
     pub oss_types_skipped: usize,
     pub methods_lifted: usize,
+    #[serde(default)]
+    pub deobfuscated_items: usize,
     pub files: Vec<DecompiledCSharpFile>,
     pub oss_report: OssResolutionReport,
     pub symbol_suggestions: Vec<SymbolSuggestion>,
@@ -2322,6 +2324,8 @@ fn decompile_dotnet_pe(
         }
     }
 
+    let deobfuscated_items = deobfuscate_confuserex_files(&mut files);
+
     Ok(CSharpAstReport {
         status: "ok".into(),
         mode: CSharpMode::DotNetCil,
@@ -2329,6 +2333,7 @@ fn decompile_dotnet_pe(
         files_emitted: files.len(),
         oss_types_skipped,
         methods_lifted,
+        deobfuscated_items,
         files,
         oss_report,
         symbol_suggestions: suggestions,
@@ -2691,6 +2696,8 @@ fn decompile_unity_il2cpp(
         }
     }
 
+    let deobfuscated_items = deobfuscate_confuserex_files(&mut files);
+
     Ok(CSharpAstReport {
         status: "ok".into(),
         mode: CSharpMode::UnityIl2Cpp,
@@ -2698,6 +2705,7 @@ fn decompile_unity_il2cpp(
         files_emitted: files.len(),
         oss_types_skipped,
         methods_lifted,
+        deobfuscated_items,
         files,
         oss_report,
         symbol_suggestions: Vec::new(),
@@ -2809,6 +2817,479 @@ pub fn decompile_csharp_path(
     decompile_dotnet_pe(&bytes, opts)
 }
 
+// ---------------------------------------------------------------------------
+// ConfuserEx / .NET Constant-Mutation & Reference-Proxy Post-Lift Deobfuscator
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConstTok {
+    Int(i64),
+    Op(&'static str),
+}
+
+fn tokenize_pure_const_expr(s: &str) -> Option<(Vec<ConstTok>, bool)> {
+    let bytes = s.as_bytes();
+    let mut toks = Vec::new();
+    let mut has_obf_op = false;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b.is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        match b {
+            b'^' => {
+                toks.push(ConstTok::Op("^"));
+                has_obf_op = true;
+                i += 1;
+            }
+            b'&' if bytes.get(i + 1) != Some(&b'&') => {
+                toks.push(ConstTok::Op("&"));
+                has_obf_op = true;
+                i += 1;
+            }
+            b'|' if bytes.get(i + 1) != Some(&b'|') => {
+                toks.push(ConstTok::Op("|"));
+                has_obf_op = true;
+                i += 1;
+            }
+            b'~' => {
+                toks.push(ConstTok::Op("~"));
+                has_obf_op = true;
+                i += 1;
+            }
+            b'+' => {
+                toks.push(ConstTok::Op("+"));
+                has_obf_op = true;
+                i += 1;
+            }
+            b'-' => {
+                if matches!(toks.last(), Some(ConstTok::Int(_))) {
+                    has_obf_op = true;
+                }
+                toks.push(ConstTok::Op("-"));
+                i += 1;
+            }
+            b'*' => {
+                toks.push(ConstTok::Op("*"));
+                has_obf_op = true;
+                i += 1;
+            }
+            b'<' if bytes.get(i + 1) == Some(&b'<') => {
+                toks.push(ConstTok::Op("<<"));
+                has_obf_op = true;
+                i += 2;
+            }
+            b'>' if bytes.get(i + 1) == Some(&b'>') => {
+                toks.push(ConstTok::Op(">>"));
+                has_obf_op = true;
+                i += 2;
+            }
+            b'0'..=b'9' => {
+                let start = i;
+                let val = if b == b'0' && matches!(bytes.get(i + 1), Some(b'x' | b'X')) {
+                    i += 2;
+                    while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
+                        i += 1;
+                    }
+                    u64::from_str_radix(&s[start + 2..i], 16).ok()? as i64
+                } else {
+                    while i < bytes.len() && bytes[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                    s[start..i].parse::<u64>().ok()? as i64
+                };
+                while matches!(bytes.get(i), Some(b'u' | b'U' | b'l' | b'L')) {
+                    i += 1;
+                }
+                toks.push(ConstTok::Int(val));
+            }
+            _ => return None,
+        }
+    }
+    if toks.is_empty() {
+        return None;
+    }
+    Some((toks, has_obf_op))
+}
+
+struct PureConstParser<'a> {
+    toks: &'a [ConstTok],
+    pos: usize,
+}
+
+impl<'a> PureConstParser<'a> {
+    fn peek(&self) -> Option<ConstTok> {
+        self.toks.get(self.pos).copied()
+    }
+
+    fn parse_or(&mut self) -> Option<i64> {
+        let mut lhs = self.parse_xor()?;
+        while self.peek() == Some(ConstTok::Op("|")) {
+            self.pos += 1;
+            lhs |= self.parse_xor()?;
+        }
+        Some(lhs)
+    }
+
+    fn parse_xor(&mut self) -> Option<i64> {
+        let mut lhs = self.parse_and()?;
+        while self.peek() == Some(ConstTok::Op("^")) {
+            self.pos += 1;
+            lhs ^= self.parse_and()?;
+        }
+        Some(lhs)
+    }
+
+    fn parse_and(&mut self) -> Option<i64> {
+        let mut lhs = self.parse_shift()?;
+        while self.peek() == Some(ConstTok::Op("&")) {
+            self.pos += 1;
+            lhs &= self.parse_shift()?;
+        }
+        Some(lhs)
+    }
+
+    fn parse_shift(&mut self) -> Option<i64> {
+        let mut lhs = self.parse_add()?;
+        while let Some(ConstTok::Op(op @ ("<<" | ">>"))) = self.peek() {
+            self.pos += 1;
+            let rhs = self.parse_add()?;
+            let sh = (rhs & 63) as u32;
+            lhs = if op == "<<" {
+                lhs.wrapping_shl(sh)
+            } else {
+                lhs.wrapping_shr(sh)
+            };
+        }
+        Some(lhs)
+    }
+
+    fn parse_add(&mut self) -> Option<i64> {
+        let mut lhs = self.parse_mul()?;
+        while let Some(ConstTok::Op(op @ ("+" | "-"))) = self.peek() {
+            self.pos += 1;
+            let rhs = self.parse_mul()?;
+            lhs = if op == "+" {
+                lhs.wrapping_add(rhs)
+            } else {
+                lhs.wrapping_sub(rhs)
+            };
+        }
+        Some(lhs)
+    }
+
+    fn parse_mul(&mut self) -> Option<i64> {
+        let mut lhs = self.parse_unary()?;
+        while self.peek() == Some(ConstTok::Op("*")) {
+            self.pos += 1;
+            lhs = lhs.wrapping_mul(self.parse_unary()?);
+        }
+        Some(lhs)
+    }
+
+    fn parse_unary(&mut self) -> Option<i64> {
+        match self.peek()? {
+            ConstTok::Op("~") => {
+                self.pos += 1;
+                Some(!self.parse_unary()?)
+            }
+            ConstTok::Op("-") => {
+                self.pos += 1;
+                Some(self.parse_unary()?.wrapping_neg())
+            }
+            ConstTok::Op("+") => {
+                self.pos += 1;
+                self.parse_unary()
+            }
+            ConstTok::Int(v) => {
+                self.pos += 1;
+                Some(v)
+            }
+            _ => None,
+        }
+    }
+}
+
+fn eval_pure_const_inner(inner: &str) -> Option<i64> {
+    let (toks, has_op) = tokenize_pure_const_expr(inner)?;
+    if !has_op {
+        return None;
+    }
+    let mut p = PureConstParser {
+        toks: &toks,
+        pos: 0,
+    };
+    let val = p.parse_or()?;
+    (p.pos == toks.len()).then_some(val)
+}
+
+fn replace_confuserex_sizeof_in_code(code_part: &str) -> (String, usize) {
+    const TABLE: [(&str, &str); 13] = [
+        ("sizeof(byte)", "1"),
+        ("sizeof(sbyte)", "1"),
+        ("sizeof(bool)", "1"),
+        ("sizeof(short)", "2"),
+        ("sizeof(ushort)", "2"),
+        ("sizeof(char)", "2"),
+        ("sizeof(int)", "4"),
+        ("sizeof(uint)", "4"),
+        ("sizeof(float)", "4"),
+        ("sizeof(long)", "8"),
+        ("sizeof(ulong)", "8"),
+        ("sizeof(double)", "8"),
+        ("sizeof(decimal)", "16"),
+    ];
+    let mut cur = code_part.to_owned();
+    let mut count = 0usize;
+    for (pat, rep) in TABLE {
+        let matches = cur.matches(pat).count();
+        if matches > 0 {
+            cur = cur.replace(pat, rep);
+            count += matches;
+        }
+    }
+    (cur, count)
+}
+
+fn fold_confuserex_line(line: &str) -> (String, usize) {
+    let trimmed = line.trim_start();
+    if trimmed.starts_with("//") {
+        return (line.to_owned(), 0);
+    }
+
+    // Split line into segments outside string/char literals and trailing `//` comment
+    let bytes = line.as_bytes();
+    let mut comment_pos = bytes.len();
+    let mut in_str = false;
+    let mut in_chr = false;
+    let mut idx = 0usize;
+    while idx < bytes.len() {
+        let b = bytes[idx];
+        if in_str {
+            if b == b'\\' {
+                idx += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+            }
+        } else if in_chr {
+            if b == b'\\' {
+                idx += 2;
+                continue;
+            }
+            if b == b'\'' {
+                in_chr = false;
+            }
+        } else if b == b'"' {
+            in_str = true;
+        } else if b == b'\'' {
+            in_chr = true;
+        } else if b == b'/' && bytes.get(idx + 1) == Some(&b'/') {
+            comment_pos = idx;
+            break;
+        }
+        idx += 1;
+    }
+
+    let code_head = &line[..comment_pos];
+    let comment_tail = &line[comment_pos..];
+    if code_head.contains('"') {
+        // Avoid mutating lines with string literals so escaped parens inside strings stay verbatim
+        return (line.to_owned(), 0);
+    }
+
+    let (mut work, mut folds) = replace_confuserex_sizeof_in_code(code_head);
+
+    // Iteratively fold innermost `( ... )` pure constant obfuscated expressions
+    for _ in 0..16 {
+        let wbytes = work.as_bytes();
+        let mut changed = false;
+        let mut open_stack: Vec<usize> = Vec::new();
+        let mut i = 0usize;
+        while i < wbytes.len() {
+            if wbytes[i] == b'(' {
+                let preceded_by_ident = i > 0
+                    && (wbytes[i - 1].is_ascii_alphanumeric() || wbytes[i - 1] == b'_');
+                open_stack.push(if preceded_by_ident { usize::MAX } else { i });
+            } else if wbytes[i] == b')'
+                && let Some(open_idx) = open_stack.pop()
+                && open_idx != usize::MAX
+            {
+                let inner = &work[open_idx + 1..i];
+                if let Some(val) = eval_pure_const_inner(inner) {
+                    let formatted = format!("{val}");
+                    work = format!("{}{formatted}{}", &work[..open_idx], &work[i + 1..]);
+                    folds += 1;
+                    changed = true;
+                    break;
+                }
+            }
+            i += 1;
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    // Also fold unparenthesized pure-constant RHS `lhs = 0x1234 ^ 0x1200;` or `return 0xAA ^ 0xFF;`
+    let work_trim = work.trim_end();
+    if let Some(no_semi) = work_trim.strip_suffix(';') {
+        if let Some(ret_pos) = no_semi.find("return ") {
+            let prefix = &no_semi[..ret_pos + 7];
+            let expr = no_semi[ret_pos + 7..].trim();
+            if prefix.trim() == "return"
+                && let Some(val) = eval_pure_const_inner(expr)
+            {
+                work = format!("{prefix}{val};");
+                folds += 1;
+            }
+        } else if let Some(eq_pos) = no_semi.find(" = ") {
+            let lhs = &no_semi[..eq_pos + 3];
+            let rhs = no_semi[eq_pos + 3..].trim();
+            if let Some(val) = eval_pure_const_inner(rhs) {
+                work = format!("{lhs}{val};");
+                folds += 1;
+            }
+        }
+    }
+
+    (format!("{work}{comment_tail}"), folds)
+}
+
+fn parse_static_proxy_method(
+    lines: &[String],
+    header_idx: usize,
+) -> Option<(String, String, usize)> {
+    let hdr = lines.get(header_idx)?.trim();
+    let is_priv_or_int_static = hdr.starts_with("private static ")
+        || hdr.starts_with("internal static ")
+        || hdr.starts_with("static ");
+    if !is_priv_or_int_static || hdr.ends_with(';') || !hdr.ends_with(')') {
+        return None;
+    }
+    let open_p = hdr.find('(')?;
+    let before_p = hdr[..open_p].trim();
+    let proxy_name = before_p.split_whitespace().last()?.to_owned();
+    if proxy_name.is_empty() || proxy_name == "Main" {
+        return None;
+    }
+    let params_str = hdr[open_p + 1..hdr.len() - 1].trim();
+    let param_names: Vec<&str> = if params_str.is_empty() {
+        Vec::new()
+    } else {
+        params_str
+            .split(',')
+            .filter_map(|p| p.trim().split_whitespace().last())
+            .collect()
+    };
+
+    if lines.get(header_idx + 1)?.trim() != "{" {
+        return None;
+    }
+    let stmt = lines.get(header_idx + 2)?.trim();
+    if lines.get(header_idx + 3)?.trim() != "}" {
+        return None;
+    }
+    let call_expr = stmt
+        .strip_prefix("return ")
+        .unwrap_or(stmt)
+        .strip_suffix(';')?
+        .trim();
+    let call_open = call_expr.find('(')?;
+    if !call_expr.ends_with(')') {
+        return None;
+    }
+    let target_callee = call_expr[..call_open].trim();
+    if target_callee.is_empty()
+        || target_callee == proxy_name
+        || target_callee.contains(' ')
+        || target_callee.starts_with("new")
+    {
+        return None;
+    }
+    let call_args: Vec<&str> = if call_open + 1 == call_expr.len() - 1 {
+        Vec::new()
+    } else {
+        call_expr[call_open + 1..call_expr.len() - 1]
+            .split(',')
+            .map(str::trim)
+            .collect()
+    };
+    if call_args != param_names {
+        return None;
+    }
+    Some((proxy_name, target_callee.to_owned(), header_idx + 3))
+}
+
+pub fn deobfuscate_confuserex_files(files: &mut [DecompiledCSharpFile]) -> usize {
+    let mut total_items = 0usize;
+
+    for file in files.iter_mut() {
+        let mut lines: Vec<String> = Vec::new();
+        for raw_line in file.csharp_source.lines() {
+            let (folded_line, cnt) = fold_confuserex_line(raw_line);
+            total_items += cnt;
+            lines.push(folded_line);
+        }
+
+        // Detect 1-line static ConfuserEx Reference-Proxy forwarding wrappers in this class
+        let mut proxies: Vec<(String, String, usize, usize)> = Vec::new();
+        let mut idx = 0usize;
+        while idx < lines.len() {
+            if let Some((proxy_name, target_callee, close_idx)) =
+                parse_static_proxy_method(&lines, idx)
+            {
+                proxies.push((proxy_name, target_callee, idx, close_idx));
+                idx = close_idx + 1;
+            } else {
+                idx += 1;
+            }
+        }
+
+        if !proxies.is_empty() {
+            for (proxy_name, target_callee, hdr_idx, close_idx) in &proxies {
+                let needle = format!("{proxy_name}(");
+                let replacement = format!("{target_callee}(");
+                for (li, line) in lines.iter_mut().enumerate() {
+                    if li >= *hdr_idx && li <= *close_idx {
+                        continue;
+                    }
+                    if line.trim_start().starts_with("//") {
+                        continue;
+                    }
+                    if let Some(pos) = line.find(&needle) {
+                        let valid_boundary = pos == 0 || {
+                            let prev = line.as_bytes()[pos - 1];
+                            !prev.is_ascii_alphanumeric() && prev != b'_'
+                        };
+                        if valid_boundary {
+                            *line = line.replace(&needle, &replacement);
+                            total_items += 1;
+                        }
+                    }
+                }
+                let indent_len = lines[*hdr_idx].len() - lines[*hdr_idx].trim_start().len();
+                let pad = " ".repeat(indent_len);
+                lines[*hdr_idx] = format!(
+                    "{pad}// [CUTS-CONFUSEREX-PROXY] Forwarding wrapper -> {target_callee}\n{}",
+                    lines[*hdr_idx]
+                );
+            }
+        }
+
+        let mut rebuilt = lines.join("\n");
+        if file.csharp_source.ends_with('\n') {
+            rebuilt.push('\n');
+        }
+        file.csharp_source = rebuilt;
+    }
+
+    total_items
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2869,5 +3350,53 @@ mod tests {
                 .contains("public void TakeDamage(object amount)")
         );
         assert!(report.files[0].csharp_source.contains("/// <summary>"));
+    }
+
+    #[test]
+    fn confuserex_constant_xor_sizeof_and_proxy_calls_fold_cleanly() {
+        let obf_cs = "\
+using System;
+
+namespace Demo
+{
+    public class GuardedLogic
+    {
+        private static int Proxy_8f21(int a, int b)
+        {
+            return Math.Max(a, b);
+        }
+
+        public int Compute(int input)
+        {
+            int key = (0x5A5A ^ 0x5A18) + (sizeof(int) ^ 4);
+            int limit = ((1000 ^ 0x3E8) + 255);
+            return Proxy_8f21(input + key, limit);
+        }
+    }
+}
+";
+        let mut files = vec![DecompiledCSharpFile {
+            fqn: "Demo.GuardedLogic".into(),
+            namespace: "Demo".into(),
+            class_name: "GuardedLogic".into(),
+            assembly_name: "Demo.dll".into(),
+            relative_path: "dotnet/src/Demo/GuardedLogic.cs".into(),
+            disposition: ItemDisposition::AppCode,
+            properties_emitted: 0,
+            pinvokes_emitted: 0,
+            methods_lifted: 2,
+            csharp_source: obf_cs.into(),
+        }];
+
+        let count = deobfuscate_confuserex_files(&mut files);
+        assert!(count >= 4, "expected >= 4 folded/inlined items, got {count}");
+        let clean = &files[0].csharp_source;
+        assert!(clean.contains("int key = 66;"), "got:\n{clean}");
+        assert!(clean.contains("int limit = 255;"), "got:\n{clean}");
+        assert!(
+            clean.contains("return Math.Max(input + key, limit);"),
+            "got:\n{clean}"
+        );
+        assert!(clean.contains("[CUTS-CONFUSEREX-PROXY] Forwarding wrapper -> Math.Max"));
     }
 }

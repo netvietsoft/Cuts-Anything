@@ -1332,10 +1332,13 @@ pub(crate) fn excuse(
             if own_non_float_return || aapcs64_int_return_sites.contains(&entry.site) {
                 return true;
             }
+            if entry.origins & WRITTEN == 0
+                && call_conv.is_some_and(|c| callees.float_returns_nothing(function.entry, c))
+                && (!entry.read || call_conv == Some(CallConvention::Aapcs64))
+            {
+                return true;
+            }
             if !entry.read && entry.origins & WRITTEN == 0 {
-                if call_conv.is_some_and(|c| callees.float_returns_nothing(function.entry, c)) {
-                    return true;
-                }
                 if call_conv == Some(CallConvention::Aapcs64)
                     && entry.origins == ENTRY
                     && !float_parameter

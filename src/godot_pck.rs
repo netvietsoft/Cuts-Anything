@@ -1301,6 +1301,19 @@ pub fn extract_pck(
             } else if matches!(ext.as_str(), "ogg" | "mp3" | "wav" | "m4a" | "sample") {
                 audio_exported += 1;
                 ("audio", &aud_dir, ext.clone(), buf, None)
+            } else if decode_media && ext == "gdc" && crate::game_formats::has_gdsc_magic(&buf) {
+                scripts_exported += 1;
+                if let Ok(gd_src) = crate::game_formats::decompile_godot_gdc(&buf) {
+                    (
+                        "script",
+                        &script_dir,
+                        "gd".to_owned(),
+                        gd_src.into_bytes(),
+                        Some("decompiled from GDSC bytecode".to_owned()),
+                    )
+                } else {
+                    ("script", &script_dir, ext.clone(), buf, None)
+                }
             } else if matches!(ext.as_str(), "gd" | "gdc" | "gdshader" | "shader") {
                 scripts_exported += 1;
                 ("script", &script_dir, ext.clone(), buf, None)

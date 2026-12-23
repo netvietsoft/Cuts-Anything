@@ -173,6 +173,238 @@ fn parts(target: u64, words: &[u32]) -> Option<(&[u32], Option<u64>)> {
     })
 }
 
+/// Recognises a short straight-line AArch64 Get-PC thunk (ending in `ret` or
+/// passed as the words before `ret`) that returns its incoming link register
+/// `X30` in general register `Xd` (`d < 18`), while leaving `SP`, `X29`, `X30`,
+/// `NZCV` and every other general/vector register unchanged. Covers both
+/// `mov xD, x30; ret` and balanced negative-stack frame save/reload thunks
+/// (`sub sp, sp, #0x10; stp x29, x30, [sp]; ldr x0, [sp, #0x8]; ldp x29, x30,
+/// [sp]; add sp, sp, #0x10; ret`).
+pub(crate) fn aarch64_get_pc_thunk_dest(words_before_ret: &[u32]) -> Option<usize> {
+    aarch64_get_pc_thunk_dest_impl(words_before_ret, false)
+}
+
+pub(crate) fn aarch64_framed_get_pc_thunk_dest(words_before_ret: &[u32]) -> Option<usize> {
+    aarch64_get_pc_thunk_dest_impl(words_before_ret, true)
+}
+
+fn aarch64_get_pc_thunk_dest_impl(
+    words_before_ret: &[u32],
+    require_stack_frame: bool,
+) -> Option<usize> {
+    if words_before_ret.is_empty() || words_before_ret.len() > 8 {
+        return None;
+    }
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum SlotVal {
+        Link,
+        OrigX29,
+    }
+    let sign_extend = |val: u32, bits: u8| -> i64 {
+        let shift = 64 - bits;
+        ((val as i64) << shift) >> shift
+    };
+    let mut sp_delta: i64 = 0;
+    let mut reg_is_link = [false; 31];
+    reg_is_link[30] = true;
+    let mut x29_is_orig = true;
+    let mut clobbered: u32 = 0;
+    let mut slots: BTreeMap<i64, SlotVal> = BTreeMap::new();
+
+    let record_reg = |reg: usize,
+                      is_link: bool,
+                      is_x29: bool,
+                      reg_is_link: &mut [bool; 31],
+                      x29_is_orig: &mut bool,
+                      clobbered: &mut u32|
+     -> bool {
+        if reg >= 31 {
+            return false;
+        }
+        reg_is_link[reg] = is_link;
+        if reg == 29 {
+            *x29_is_orig = is_x29;
+        } else if reg != 30 {
+            *clobbered |= 1 << reg;
+        }
+        true
+    };
+
+    for &word in words_before_ret {
+        // SUB sp, sp, #imm12 (unshifted)
+        if (word & 0xffc0_03ff) == 0xd100_03ff {
+            let imm = i64::from((word >> 10) & 0xfff);
+            sp_delta = sp_delta.checked_sub(imm)?;
+            if !(-256..=0).contains(&sp_delta) {
+                return None;
+            }
+            continue;
+        }
+        // ADD sp, sp, #imm12 (unshifted)
+        if (word & 0xffc0_03ff) == 0x9100_03ff {
+            let imm = i64::from((word >> 10) & 0xfff);
+            sp_delta = sp_delta.checked_add(imm)?;
+            if !(-256..=0).contains(&sp_delta) {
+                return None;
+            }
+            continue;
+        }
+        // MOV Xd, Xm (`ORR Xd, XZR, Xm`)
+        if (word & 0xffe0_ffe0) == 0xaa00_03e0 {
+            let rd = (word & 0x1f) as usize;
+            let rm = ((word >> 16) & 0x1f) as usize;
+            if rd >= 31 || rm >= 31 {
+                return None;
+            }
+            let link = reg_is_link[rm];
+            let orig29 = rm == 29 && x29_is_orig;
+            if !record_reg(
+                rd,
+                link,
+                orig29,
+                &mut reg_is_link,
+                &mut x29_is_orig,
+                &mut clobbered,
+            ) {
+                return None;
+            }
+            continue;
+        }
+        // 64-bit STP Xt1, Xt2, [sp, #imm7*8] (signed offset `0xa900_03e0` or pre-index `0xa980_03e0`)
+        if (word & 0xff40_03e0) == 0xa900_03e0 && ((word >> 5) & 0x1f) == 31 {
+            let pre = (word & 0x0080_0000) != 0;
+            let off = sign_extend((word >> 15) & 0x7f, 7) * 8;
+            if pre {
+                sp_delta = sp_delta.checked_add(off)?;
+                if !(-256..=0).contains(&sp_delta) {
+                    return None;
+                }
+            }
+            let addr = if pre { sp_delta } else { sp_delta.checked_add(off)? };
+            if addr >= 0 || addr + 8 >= 0 {
+                return None;
+            }
+            let rt1 = (word & 0x1f) as usize;
+            let rt2 = ((word >> 10) & 0x1f) as usize;
+            for (t, slot_addr) in [(rt1, addr), (rt2, addr + 8)] {
+                if t < 31 && reg_is_link[t] {
+                    slots.insert(slot_addr, SlotVal::Link);
+                } else if t == 29 && x29_is_orig {
+                    slots.insert(slot_addr, SlotVal::OrigX29);
+                } else {
+                    return None;
+                }
+            }
+            continue;
+        }
+        // 64-bit LDP Xt1, Xt2, [sp, #imm7*8] (signed offset `0xa940_03e0` or post-index `0xa8c0_03e0`)
+        if ((word & 0xffc0_03e0) == 0xa940_03e0 || (word & 0xffc0_03e0) == 0xa8c0_03e0)
+            && ((word >> 5) & 0x1f) == 31
+        {
+            let post = (word & 0xffc0_03e0) == 0xa8c0_03e0;
+            let off = sign_extend((word >> 15) & 0x7f, 7) * 8;
+            let addr = if post { sp_delta } else { sp_delta.checked_add(off)? };
+            let rt1 = (word & 0x1f) as usize;
+            let rt2 = ((word >> 10) & 0x1f) as usize;
+            if rt1 == rt2 || rt1 >= 31 || rt2 >= 31 {
+                return None;
+            }
+            for (t, slot_addr) in [(rt1, addr), (rt2, addr + 8)] {
+                let sv = *slots.get(&slot_addr)?;
+                if !record_reg(
+                    t,
+                    sv == SlotVal::Link,
+                    sv == SlotVal::OrigX29,
+                    &mut reg_is_link,
+                    &mut x29_is_orig,
+                    &mut clobbered,
+                ) {
+                    return None;
+                }
+            }
+            if post {
+                sp_delta = sp_delta.checked_add(off)?;
+                if !(-256..=0).contains(&sp_delta) {
+                    return None;
+                }
+            }
+            continue;
+        }
+        // 64-bit STR Xt, [sp, #uimm12*8] (`0xf900_03e0`) or pre-index `STR Xt, [sp, #simm9]!` (`0xf800_0fe0`)
+        if ((word & 0xffc0_03e0) == 0xf900_03e0 || (word & 0xffe0_0fe0) == 0xf800_0fe0)
+            && ((word >> 5) & 0x1f) == 31
+        {
+            let pre = (word & 0xffe0_0fe0) == 0xf800_0fe0;
+            let addr = if pre {
+                let off = sign_extend((word >> 12) & 0x1ff, 9);
+                sp_delta = sp_delta.checked_add(off)?;
+                if !(-256..=0).contains(&sp_delta) {
+                    return None;
+                }
+                sp_delta
+            } else {
+                let off = i64::from((word >> 10) & 0xfff) * 8;
+                sp_delta.checked_add(off)?
+            };
+            if addr >= 0 {
+                return None;
+            }
+            let rt = (word & 0x1f) as usize;
+            if rt < 31 && reg_is_link[rt] {
+                slots.insert(addr, SlotVal::Link);
+            } else if rt == 29 && x29_is_orig {
+                slots.insert(addr, SlotVal::OrigX29);
+            } else {
+                return None;
+            }
+            continue;
+        }
+        // 64-bit LDR Xt, [sp, #uimm12*8] (`0xf940_03e0`) or post-index `LDR Xt, [sp], #simm9` (`0xf840_07e0`)
+        if ((word & 0xffc0_03e0) == 0xf940_03e0 || (word & 0xffe0_0fe0) == 0xf840_07e0)
+            && ((word >> 5) & 0x1f) == 31
+        {
+            let post = (word & 0xffe0_0fe0) == 0xf840_07e0;
+            let addr = if post {
+                sp_delta
+            } else {
+                let off = i64::from((word >> 10) & 0xfff) * 8;
+                sp_delta.checked_add(off)?
+            };
+            let rt = (word & 0x1f) as usize;
+            let sv = *slots.get(&addr)?;
+            if !record_reg(
+                rt,
+                sv == SlotVal::Link,
+                sv == SlotVal::OrigX29,
+                &mut reg_is_link,
+                &mut x29_is_orig,
+                &mut clobbered,
+            ) {
+                return None;
+            }
+            if post {
+                let off = sign_extend((word >> 12) & 0x1ff, 9);
+                sp_delta = sp_delta.checked_add(off)?;
+                if !(-256..=0).contains(&sp_delta) {
+                    return None;
+                }
+            }
+            continue;
+        }
+        return None;
+    }
+
+    if sp_delta != 0
+        || !reg_is_link[30]
+        || !x29_is_orig
+        || clobbered.count_ones() != 1
+        || (require_stack_frame && slots.is_empty())
+    {
+        return None;
+    }
+    let rd = clobbered.trailing_zeros() as usize;
+    (rd < 18 && reg_is_link[rd]).then_some(rd)
+}
 /// The words that record the routine at `target`: the instructions up to a
 /// `ret`, or up to and with a `b` that leaves them for code of the image,
 /// when each instruction before that [`falls_through`] and they are at
@@ -514,6 +746,15 @@ fn lift(
     if words.is_empty() || words.len() > MAX_BODY_INSTRUCTIONS {
         return None;
     }
+    if let Some(rd) = aarch64_framed_get_pc_thunk_dest(words) {
+        let mov_word = 0xaa1e_03e0 | (rd as u32);
+        let lifted = crate::ir::lift_aarch64_record(graph, &record(target, mov_word), schema_version);
+        if lifted.status != LiftStatus::Exact {
+            return None;
+        }
+        let (reads, writes) = accesses(&lifted)?;
+        return Some(vec![(lifted, reads, writes)]);
+    }
     let end = target.checked_add(4 * words.len() as u64)?;
     let framed = words[0] == PUSH_LINK;
     if framed && (words.len() < 3 || words[words.len() - 1] != POP_LINK) {
@@ -847,7 +1088,9 @@ pub(crate) fn survey(
         ) else {
             continue;
         };
-        if !breaks_convention(&lifted, continuation.is_some()) {
+        let is_get_pc_thunk =
+            continuation.is_none() && aarch64_framed_get_pc_thunk_dest(run).is_some();
+        if !is_get_pc_thunk && !breaks_convention(&lifted, continuation.is_some()) {
             continue;
         }
         let callees: Vec<u64> = lifted

@@ -5108,7 +5108,10 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                 if isa == InstructionSet::Aarch64 {
                     match flow {
                         Some(FlowControl::Next) => a64_tracker.step(source_bytes, current),
-                        Some(FlowControl::Call | FlowControl::IndirectCall) => {
+                        Some(FlowControl::Call) => {
+                            a64_tracker.step_call(source_bytes, current, source);
+                        }
+                        Some(FlowControl::IndirectCall) => {
                             a64_tracker.clear_caller_saved();
                         }
                         _ => {}
@@ -5781,6 +5784,37 @@ impl Aarch64TargetTracker {
             slot.clear();
         }
         self.regs[30].clear();
+    }
+
+    fn step_call(&mut self, bytes: &[u8], current: u64, source: &impl CodeSource) {
+        if let Ok(raw) = <[u8; 4]>::try_from(bytes) {
+            let word = u32::from_le_bytes(raw);
+            if (word & 0xfc00_0000) == 0x9400_0000 {
+                let disp = (((word & 0x03ff_ffff) as i64) << 38) >> 36;
+                let target = current.wrapping_add_signed(disp);
+                if let Ok(callee_bytes) = source.read_code(target, 36) {
+                    let mut thunk_words = Vec::with_capacity(8);
+                    for chunk in callee_bytes.chunks_exact(4) {
+                        let w = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+                        if w == 0xd65f_03c0 {
+                            if let Some(rd) =
+                                crate::decompile::outlined::aarch64_get_pc_thunk_dest(&thunk_words)
+                            {
+                                self.set_single(rd, current.wrapping_add(4));
+                                self.regs[30].clear();
+                                return;
+                            }
+                            break;
+                        }
+                        if thunk_words.len() >= 8 {
+                            break;
+                        }
+                        thunk_words.push(w);
+                    }
+                }
+            }
+        }
+        self.clear_caller_saved();
     }
 
     fn clear_reg(&mut self, reg: usize) {

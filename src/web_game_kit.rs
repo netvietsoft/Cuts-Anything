@@ -101,6 +101,8 @@ pub struct WebSlimReport {
     pub sourcemaps_stripped: usize,
     pub cconb_decoded: usize,
     pub rpgmaker_decrypted: usize,
+    #[serde(default)]
+    pub spine_skel_decoded: usize,
     pub data_uris_extracted: usize,
     pub data_uri_total_bytes: usize,
     pub offline_sdk_patched: bool,
@@ -273,6 +275,7 @@ pub fn detect_web_game_engine(input: &Path) -> Result<WebGameDetection> {
     let mut has_defold = false;
     let mut has_swf = false;
     let mut has_renpy = false;
+    let mut has_gamemaker_form = false;
     let mut has_emscripten_pack = false;
     let mut has_cocos = false;
     let mut has_construct = false;
@@ -367,10 +370,32 @@ pub fn detect_web_game_engine(input: &Path) -> Result<WebGameDetection> {
         // Probe binary container magics
         if matches!(
             ext.as_str(),
-            "pck" | "swf" | "arci" | "data" | "unityweb" | "br" | "gz" | "unity3d" | "fpak"
+            "pck"
+                | "swf"
+                | "arci"
+                | "data"
+                | "unityweb"
+                | "br"
+                | "gz"
+                | "unity3d"
+                | "fpak"
+                | "win"
+                | "unx"
+                | "droid"
+                | "ios"
         ) || fname.contains(".data")
         {
-            if ext == "pck"
+            if matches!(ext.as_str(), "win" | "unx" | "droid" | "ios")
+                && let Ok(mut f) = File::open(p)
+            {
+                let mut h = [0u8; 16];
+                if f.read(&mut h)
+                    .is_ok_and(|n| crate::game_formats::has_gamemaker_form_magic(&h[..n]))
+                {
+                    has_gamemaker_form = true;
+                    primary_containers.push(p.display().to_string());
+                }
+            } else if ext == "pck"
                 && let Ok(mut f) = File::open(p)
             {
                 let mut h = [0u8; 20];
@@ -465,6 +490,8 @@ pub fn detect_web_game_engine(input: &Path) -> Result<WebGameDetection> {
         ("flash_swf", "binary_wasm", "swf-unpack")
     } else if has_renpy {
         ("renpy", "binary_wasm", "renpy-unpack")
+    } else if has_gamemaker_form {
+        ("gamemaker_data", "binary_wasm", "gamemaker-unpack")
     } else if has_emscripten_pack {
         ("emscripten_wasm", "binary_wasm", "emscripten-unpack")
     } else if has_cocos {
@@ -782,8 +809,14 @@ pub fn extract_renpy_kit(
                     .unwrap_or("");
                 if ext == "rpa" {
                     rpa_archives_found += 1;
+                    order.push((6, i, ename.into_owned()));
+                    continue;
                 }
-                if matches!(ext, "pyc" | "rpyc" | "rpymc" | "pyo") {
+                if matches!(ext, "rpyc" | "rpymc") {
+                    order.push((7, i, ename.into_owned()));
+                    continue;
+                }
+                if matches!(ext, "pyc" | "pyo") {
                     continue;
                 }
                 let is_placeholder = lower.contains("_placeholders/");
@@ -827,6 +860,82 @@ pub fn extract_renpy_kit(
                 1 => (&aud_dir, "audio"),
                 2 => (&font_dir, "font"),
                 3 | 5 => (&tex_dir, "image"),
+                6 => {
+                    if let Ok(rpa_items) = crate::game_formats::unpack_renpy_rpa(&buf) {
+                        for (rpath, rbytes) in rpa_items {
+                            if extracted_count >= cap {
+                                break;
+                            }
+                            let rlower = rpath.to_ascii_lowercase();
+                            let rext = Path::new(&rlower)
+                                .extension()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or("");
+                            let rclean: PathBuf = rpath
+                                .replace('\\', "/")
+                                .split('/')
+                                .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+                                .collect();
+                            if rext == "rpy" || rext == "rpym" {
+                                if let Ok(txt) = std::str::from_utf8(&rbytes) {
+                                    scan_rpy_source(txt, &mut story_index);
+                                }
+                                let d = script_dir.join(&rclean);
+                                if let Some(p) = d.parent() {
+                                    fs::create_dir_all(p)?;
+                                }
+                                fs::write(&d, &rbytes)?;
+                                scripts_exported += 1;
+                                extracted_count += 1;
+                            } else if (rext == "rpyc" || rext == "rpymc")
+                                && let Ok(rpy_txt) = crate::game_formats::decompile_renpy_rpyc(&rbytes)
+                            {
+                                scan_rpy_source(&rpy_txt, &mut story_index);
+                                let d = script_dir.join(&rclean).with_extension("rpy");
+                                if !d.exists() {
+                                    if let Some(p) = d.parent() {
+                                        fs::create_dir_all(p)?;
+                                    }
+                                    fs::write(&d, rpy_txt.as_bytes())?;
+                                    scripts_exported += 1;
+                                    extracted_count += 1;
+                                }
+                            } else if matches!(rext, "ogg" | "mp3" | "wav" | "opus" | "m4a") {
+                                let d = aud_dir.join(&rclean);
+                                if let Some(p) = d.parent() {
+                                    fs::create_dir_all(p)?;
+                                }
+                                fs::write(&d, &rbytes)?;
+                                audio_exported += 1;
+                                extracted_count += 1;
+                            } else if matches!(rext, "webp" | "png" | "jpg" | "jpeg" | "gif" | "svg") {
+                                let d = tex_dir.join(&rclean);
+                                if let Some(p) = d.parent() {
+                                    fs::create_dir_all(p)?;
+                                }
+                                fs::write(&d, &rbytes)?;
+                                images_exported += 1;
+                                extracted_count += 1;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                7 => {
+                    if let Ok(rpy_txt) = crate::game_formats::decompile_renpy_rpyc(&buf) {
+                        let dest = script_dir.join(&safe_rel).with_extension("rpy");
+                        if !dest.exists() {
+                            scan_rpy_source(&rpy_txt, &mut story_index);
+                            if let Some(parent) = dest.parent() {
+                                fs::create_dir_all(parent)?;
+                            }
+                            fs::write(&dest, rpy_txt.as_bytes())?;
+                            scripts_exported += 1;
+                            extracted_count += 1;
+                        }
+                    }
+                    continue;
+                }
                 _ => (&data_dir, "data"),
             };
             let dest = base_dir.join(&safe_rel);
@@ -847,6 +956,80 @@ pub fn extract_renpy_kit(
     } else {
         None
     };
+
+    // Also unpack standalone `.rpa` archives or `.rpyc` files sitting directly inside `input_dir`
+    for fpath in walk_files(input_dir, 4) {
+        if extracted_count >= cap {
+            break;
+        }
+        let ext = fpath
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if ext == "rpa"
+            && let Ok(raw) = fs::read(&fpath)
+            && let Ok(items) = crate::game_formats::unpack_renpy_rpa(&raw)
+        {
+            rpa_archives_found += 1;
+            for (rpath, rbytes) in items {
+                if extracted_count >= cap {
+                    break;
+                }
+                let rlower = rpath.to_ascii_lowercase();
+                let rext = Path::new(&rlower)
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("");
+                let rclean: PathBuf = rpath
+                    .replace('\\', "/")
+                    .split('/')
+                    .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+                    .collect();
+                if rext == "rpy" || rext == "rpym" {
+                    if let Ok(txt) = std::str::from_utf8(&rbytes) {
+                        scan_rpy_source(txt, &mut story_index);
+                    }
+                    let d = script_dir.join(&rclean);
+                    if let Some(p) = d.parent() {
+                        fs::create_dir_all(p)?;
+                    }
+                    fs::write(&d, &rbytes)?;
+                    scripts_exported += 1;
+                    extracted_count += 1;
+                } else if (rext == "rpyc" || rext == "rpymc")
+                    && let Ok(rpy_txt) = crate::game_formats::decompile_renpy_rpyc(&rbytes)
+                {
+                    let d = script_dir.join(&rclean).with_extension("rpy");
+                    if !d.exists() {
+                        scan_rpy_source(&rpy_txt, &mut story_index);
+                        if let Some(p) = d.parent() {
+                            fs::create_dir_all(p)?;
+                        }
+                        fs::write(&d, rpy_txt.as_bytes())?;
+                        scripts_exported += 1;
+                        extracted_count += 1;
+                    }
+                } else if matches!(rext, "ogg" | "mp3" | "wav" | "opus" | "m4a") {
+                    let d = aud_dir.join(&rclean);
+                    if let Some(p) = d.parent() {
+                        fs::create_dir_all(p)?;
+                    }
+                    fs::write(&d, &rbytes)?;
+                    audio_exported += 1;
+                    extracted_count += 1;
+                } else if matches!(rext, "webp" | "png" | "jpg" | "jpeg" | "gif" | "svg") {
+                    let d = tex_dir.join(&rclean);
+                    if let Some(p) = d.parent() {
+                        fs::create_dir_all(p)?;
+                    }
+                    fs::write(&d, &rbytes)?;
+                    images_exported += 1;
+                    extracted_count += 1;
+                }
+            }
+        }
+    }
 
     story_index.labels.sort();
     story_index.labels.dedup();
@@ -901,6 +1084,7 @@ pub fn slim_web_game(
     let mut sourcemaps_stripped = 0usize;
     let mut cconb_decoded = 0usize;
     let mut rpgmaker_decrypted = 0usize;
+    let mut spine_skel_decoded = 0usize;
     let mut data_uris_extracted = 0usize;
     let mut data_uri_total_bytes = 0usize;
     let mut uri_counter = 0usize;
@@ -908,6 +1092,7 @@ pub fn slim_web_game(
 
     let cconb_out_dir = output_dir.join("extracted").join("cconb");
     let rpg_out_dir = output_dir.join("extracted").join("rpgmaker");
+    let spine_out_dir = output_dir.join("extracted").join("spine");
     let uri_out_dir = output_dir.join("extracted").join("data_uris");
 
     for src in &files {
@@ -985,6 +1170,22 @@ pub fn slim_web_game(
             rpgmaker_decrypted += 1;
         }
 
+        // Convert Spine 2D binary `.skel` -> `.json`
+        if ext == "skel"
+            && sz <= MAX_SCAN_FILE_BYTES
+            && let Ok(bytes) = fs::read(src)
+            && let Ok(spine_json) = crate::game_formats::convert_spine_skel_to_json(&bytes)
+        {
+            fs::create_dir_all(&spine_out_dir)?;
+            let stem = src
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| format!("skeleton_{spine_skel_decoded}"));
+            let dest = spine_out_dir.join(format!("{stem}.json"));
+            fs::write(&dest, serde_json::to_string_pretty(&spine_json)?)?;
+            spine_skel_decoded += 1;
+        }
+
         // Extract inline base64 data-URIs from `.json`/`.css`/`.js`/`.html`
         if options.extract_data_uris
             && matches!(ext.as_str(), "json" | "css" | "js" | "html")
@@ -1052,6 +1253,7 @@ pub fn slim_web_game(
         sourcemaps_stripped,
         cconb_decoded,
         rpgmaker_decrypted,
+        spine_skel_decoded,
         data_uris_extracted,
         data_uri_total_bytes,
         offline_sdk_patched,
@@ -1110,8 +1312,22 @@ pub fn build_web_game_kit(
                 json!({
                     "status": "detected",
                     "engine": "renpy",
-                    "note": "pass --output <dir> to extract game.zip assets and build renpy-story-index.json"
+                    "note": "pass --output <dir> to extract game.zip/RPA assets and build renpy-story-index.json"
                 })
+            }
+        }
+        "gamemaker_data" => {
+            let gm_file = detection
+                .primary_containers
+                .first()
+                .map(PathBuf::from)
+                .unwrap_or_else(|| input.to_path_buf());
+            if let Some(out) = output_dir {
+                serde_json::to_value(crate::game_formats::extract_gamemaker_form(
+                    &gm_file, out, limit,
+                )?)?
+            } else {
+                serde_json::to_value(crate::game_formats::inspect_gamemaker_form(&gm_file)?)?
             }
         }
         "emscripten_wasm" => {

@@ -53,6 +53,8 @@ pub struct SwfInspectReport {
     pub total_tags: usize,
     pub images_found: usize,
     pub sounds_found: usize,
+    #[serde(default)]
+    pub shapes_found: usize,
     pub symbol_count: usize,
     pub abc_blocks_found: usize,
     pub tag_counts: BTreeMap<u16, usize>,
@@ -85,6 +87,10 @@ pub struct SwfExtractReport {
     pub frame_count: u16,
     pub images_exported: usize,
     pub sounds_exported: usize,
+    #[serde(default)]
+    pub shapes_exported: usize,
+    #[serde(default)]
+    pub as3_classes_decompiled: usize,
     pub symbol_count: usize,
     pub abc_blocks_found: usize,
     pub output_dir: String,
@@ -529,6 +535,7 @@ pub fn inspect_path(path: &Path) -> SwfInspectReport {
             total_tags: 0,
             images_found: 0,
             sounds_found: 0,
+            shapes_found: 0,
             symbol_count: 0,
             abc_blocks_found: 0,
             tag_counts: BTreeMap::new(),
@@ -553,6 +560,7 @@ pub fn inspect_path(path: &Path) -> SwfInspectReport {
                 total_tags: 0,
                 images_found: 0,
                 sounds_found: 0,
+                shapes_found: 0,
                 symbol_count: 0,
                 abc_blocks_found: 0,
                 tag_counts: BTreeMap::new(),
@@ -578,6 +586,7 @@ pub fn inspect_path(path: &Path) -> SwfInspectReport {
                 total_tags: 0,
                 images_found: 0,
                 sounds_found: 0,
+                shapes_found: 0,
                 symbol_count: 0,
                 abc_blocks_found: 0,
                 tag_counts: BTreeMap::new(),
@@ -591,6 +600,7 @@ pub fn inspect_path(path: &Path) -> SwfInspectReport {
     let mut tag_counts = BTreeMap::new();
     let mut images_found = 0usize;
     let mut sounds_found = 0usize;
+    let mut shapes_found = 0usize;
     let mut symbols = Vec::new();
     let mut abc_blocks = Vec::new();
     for (tt, payload) in &parsed.tags {
@@ -598,6 +608,7 @@ pub fn inspect_path(path: &Path) -> SwfInspectReport {
         match *tt {
             20 | 21 | 35 | 36 | 90 => images_found += 1,
             14 => sounds_found += 1,
+            2 | 22 | 32 | 83 => shapes_found += 1,
             76 => symbols.extend(parse_symbol_class(payload)),
             72 | 82 => abc_blocks.push(parse_do_abc(abc_blocks.len(), *tt, payload)),
             _ => {}
@@ -617,6 +628,7 @@ pub fn inspect_path(path: &Path) -> SwfInspectReport {
         total_tags: parsed.tags.len(),
         images_found,
         sounds_found,
+        shapes_found,
         symbol_count: symbols.len(),
         abc_blocks_found: abc_blocks.len(),
         tag_counts,
@@ -686,10 +698,28 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
             serde_json::to_string_pretty(&abc_blocks)?,
         )?;
     }
+    let mut as3_classes_decompiled = 0usize;
+    let as3_dir = script_dir.join("as3");
+    for (tt, payload) in &parsed.tags {
+        if (*tt == 72 || *tt == 82)
+            && let Ok(classes) = crate::game_formats::decompile_avm2_abc(payload, *tt == 82)
+        {
+            for cls in classes {
+                let dest = as3_dir.join(&cls.relative_path);
+                if let Some(parent) = dest.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(&dest, cls.source.as_bytes())?;
+                as3_classes_decompiled += 1;
+            }
+        }
+    }
 
+    let vec_dir = output_dir.join("vectors");
     let mut assets = Vec::new();
     let mut images_exported = 0usize;
     let mut sounds_exported = 0usize;
+    let mut shapes_exported = 0usize;
     let cap = limit.max(1);
 
     for (tt, payload) in &parsed.tags {
@@ -789,6 +819,29 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
                     });
                 }
             }
+            2 | 22 | 32 | 83 => {
+                if let Some((char_id, svg)) =
+                    crate::game_formats::decode_swf_shape_to_svg(*tt, payload)
+                {
+                    fs::create_dir_all(&vec_dir)?;
+                    let sym = symbol_map.get(&char_id).cloned();
+                    let stem = sym
+                        .as_deref()
+                        .map(|s| sanitize_name(s, &format!("shape_{char_id}")))
+                        .unwrap_or_else(|| format!("shape_{char_id}"));
+                    let dest = vec_dir.join(format!("{stem}_{char_id}.svg"));
+                    fs::write(&dest, svg.as_bytes())?;
+                    shapes_exported += 1;
+                    assets.push(SwfExtractedAsset {
+                        character_id: char_id,
+                        kind: "vector_svg".to_owned(),
+                        tag_type: *tt,
+                        symbol_name: sym,
+                        output_path: dest.display().to_string(),
+                        bytes: svg.len(),
+                    });
+                }
+            }
             _ => {}
         }
     }
@@ -805,6 +858,8 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
         frame_count: parsed.frame_count,
         images_exported,
         sounds_exported,
+        shapes_exported,
+        as3_classes_decompiled,
         symbol_count: symbols.len(),
         abc_blocks_found: abc_blocks.len(),
         output_dir: output_dir.display().to_string(),

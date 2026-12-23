@@ -1024,11 +1024,13 @@ impl StoredReads {
                 let Some(index) = callers else {
                     return false;
                 };
-                let unread_ok = index
-                    .unread_result(entry)
-                    .is_some_and(|u| !u.float_handed_on)
-                    || index.aarch64_callers_ignore_float(entry);
-                if summary.touches_float || !unread_ok {
+                let callers_ignore_float = index.aarch64_callers_ignore_float(entry);
+                let unread_ok = callers_ignore_float
+                    || (!summary.touches_float
+                        && index
+                            .unread_result(entry)
+                            .is_some_and(|u| !u.float_handed_on));
+                if !unread_ok {
                     return false;
                 }
             }

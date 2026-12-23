@@ -18,8 +18,9 @@
 //! some bit is demanded stays as it is. Every value takes part, including
 //! values nothing reads any more, so the demand is an over-approximation.
 
-use super::hir::{Class, Function, Op, ValueId};
-use crate::ir::BinaryOp;
+use super::hir::{Class, Function, IntrinsicDef, Op, ValueId};
+use crate::ir::{BinaryOp, Effect, Location, RegisterSlice, Value as IrValue};
+use crate::ssa::Variable;
 
 /// Rounds of demand propagation over the function at most; joins around
 /// loops settle in a few.
@@ -43,13 +44,64 @@ fn low_fill(demand: u128) -> u128 {
     }
 }
 
+fn slice_mask(slice: &RegisterSlice) -> u128 {
+    if slice.low_bit >= 128 {
+        0
+    } else {
+        mask(u16::from(slice.bits))
+            .checked_shl(u32::from(slice.low_bit))
+            .unwrap_or(0)
+    }
+}
+
+fn collect_ir_value_register_demand(
+    val: &IrValue,
+    reg_demands: &mut std::collections::HashMap<String, u128>,
+) -> bool {
+    match val {
+        IrValue::Constant { .. } => true,
+        IrValue::Read { location } => match location.as_ref() {
+            Location::Register { slice } => {
+                *reg_demands.entry(slice.root.to_string()).or_insert(0) |= slice_mask(slice);
+                true
+            }
+            _ => false,
+        },
+        IrValue::Extend { value, .. }
+        | IrValue::ByteSwap { value, .. }
+        | IrValue::CountLeadingZeros { value, .. }
+        | IrValue::RepeatLane { value, .. }
+        | IrValue::PackedShiftLeft { value, .. } => {
+            collect_ir_value_register_demand(value, reg_demands)
+        }
+        IrValue::Binary { left, right, .. }
+        | IrValue::PackedBinary { left, right, .. }
+        | IrValue::MultiplyHigh { left, right, .. }
+        | IrValue::MipsDivide { left, right, .. }
+        | IrValue::Arm32Add8Ge { left, right } => {
+            collect_ir_value_register_demand(left, reg_demands)
+                && collect_ir_value_register_demand(right, reg_demands)
+        }
+        IrValue::Aarch64Intrinsic { operands, .. } => operands
+            .iter()
+            .all(|operand| collect_ir_value_register_demand(operand, reg_demands)),
+        IrValue::Aarch64Aes {
+            state, round_key, ..
+        } => {
+            *reg_demands.entry(state.root.to_string()).or_insert(0) |= slice_mask(state);
+            if let Some(rk) = round_key {
+                *reg_demands.entry(rk.root.to_string()).or_insert(0) |= slice_mask(rk);
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Replace every unknown of which no bit is demanded by zero. Returns
 /// whether anything changed.
 pub fn run(function: &mut Function) -> bool {
     let count = function.values.len();
-    // Every value, placed or not, takes part: a value nothing reads only
-    // adds demand, which keeps an unknown, never removes one.
-    let all: Vec<ValueId> = (0..count as ValueId).collect();
     if !function
         .values
         .iter()
@@ -57,7 +109,18 @@ pub fn run(function: &mut Function) -> bool {
     {
         return false;
     }
+    let mut placed = vec![false; count];
+    let mut live_ids: Vec<ValueId> = Vec::new();
+    for block in &function.blocks {
+        for &id in block.phis.iter().chain(&block.body) {
+            if (id as usize) < count && !std::mem::replace(&mut placed[id as usize], true) {
+                live_ids.push(id);
+            }
+        }
+    }
     let mut demand = vec![0u128; count];
+    let mut intrinsic_result_demand: std::collections::HashMap<(ValueId, u8), u128> =
+        std::collections::HashMap::new();
     let bits = |id: ValueId| function.values[id as usize].bits;
     let constant = |id: ValueId| match function.values[id as usize].op {
         Op::Const(value) => Some(value.get()),
@@ -70,19 +133,51 @@ pub fn run(function: &mut Function) -> bool {
         *slot |= wanted;
         *slot != before
     };
-    // Exits observe their values whole.
+    // Exits observe their values whole, and placed root statements (stores,
+    // calls, side-effecting intrinsics) seed the backward walk.
     for block in &function.blocks {
         block.term.for_each_operand(|operand| {
             if (operand as usize) < count {
                 add(&mut demand, operand, u128::MAX);
             }
         });
+        for &id in &block.body {
+            if (id as usize) < count && function.is_root(id) {
+                add(&mut demand, id, u128::MAX);
+            }
+        }
     }
+    // Discover all values reachable backward from placed instructions and exits
+    // so dead, unplaced HIR values left behind by earlier rewrites cannot add
+    // spurious 128-bit demands.
+    let mut reachable = placed.clone();
+    let mut rwork: Vec<ValueId> = live_ids.clone();
+    for block in &function.blocks {
+        block.term.for_each_operand(|operand| {
+            if (operand as usize) < count && !std::mem::replace(&mut reachable[operand as usize], true) {
+                rwork.push(operand);
+            }
+        });
+    }
+    while let Some(id) = rwork.pop() {
+        function.values[id as usize].op.for_each_operand(|operand| {
+            if (operand as usize) < count && !std::mem::replace(&mut reachable[operand as usize], true) {
+                rwork.push(operand);
+            }
+        });
+    }
+    let all: Vec<ValueId> = (0..count as ValueId)
+        .filter(|&id| reachable[id as usize])
+        .collect();
     for _ in 0..MAX_ROUNDS {
         let mut changed = false;
         for &id in all.iter().rev() {
             let value = &function.values[id as usize];
             let wanted = demand[id as usize];
+            let is_placed_root = placed[id as usize] && function.is_root(id);
+            if wanted == 0 && !is_placed_root && !matches!(value.op, Op::Intrinsic { .. }) {
+                continue;
+            }
             match &value.op {
                 Op::Phi { inputs, .. } => {
                     for &(_, input) in inputs.iter() {
@@ -114,6 +209,165 @@ pub fn run(function: &mut Function) -> bool {
                     changed |= add(&mut demand, *c, u128::MAX);
                     changed |= add(&mut demand, *t, wanted);
                     changed |= add(&mut demand, *f, wanted);
+                }
+                Op::Result { of, index } => {
+                    let entry = intrinsic_result_demand.entry((*of, *index)).or_insert(0);
+                    let before = *entry;
+                    *entry |= wanted;
+                    if *entry != before {
+                        changed = true;
+                    }
+                    if wanted != 0 && (*of as usize) < count {
+                        changed |= add(&mut demand, *of, 1);
+                    }
+                }
+                Op::Intrinsic { name, args } => {
+                    let Some(def) = function.intrinsics.get(*name as usize) else {
+                        if wanted == 0 && !is_placed_root {
+                            continue;
+                        }
+                        for &arg in args.iter() {
+                            if (arg as usize) < count {
+                                changed |= add(&mut demand, arg, u128::MAX);
+                            }
+                        }
+                        continue;
+                    };
+                    match def {
+                        IntrinsicDef::Effect {
+                            effect,
+                            reads,
+                            writes,
+                            side_effect,
+                        } if reads.len() == args.len() => {
+                            let any_out = writes.iter().enumerate().any(|(idx, _)| {
+                                u8::try_from(idx).ok().is_some_and(|u| {
+                                    intrinsic_result_demand
+                                        .get(&(id, u))
+                                        .copied()
+                                        .unwrap_or(0)
+                                        != 0
+                                })
+                            });
+                            if !*side_effect && !any_out && wanted == 0 && !is_placed_root {
+                                continue;
+                            }
+                            let mut reg_demands: std::collections::HashMap<String, u128> =
+                                std::collections::HashMap::new();
+                            let out_demand_for_root = |root: &str| -> u128 {
+                                let mut out = 0u128;
+                                for (idx, &wvar) in writes.iter().enumerate() {
+                                    if let Some(var_info) = function.vars.get(usize::from(wvar))
+                                        && matches!(&var_info.variable, Variable::Register { root: r } if r == root)
+                                    {
+                                        out |= u8::try_from(idx)
+                                            .ok()
+                                            .and_then(|u| intrinsic_result_demand.get(&(id, u)).copied())
+                                            .unwrap_or(if placed[id as usize] && *side_effect {
+                                                0
+                                            } else {
+                                                u128::MAX
+                                            });
+                                    }
+                                }
+                                out
+                            };
+                            let exact_slices = match effect.as_ref() {
+                                Effect::Aarch64Float {
+                                    bits: fbits,
+                                    operands,
+                                    destination,
+                                    merge_from,
+                                    ..
+                                } => {
+                                    let ok = operands.iter().all(|op| {
+                                        collect_ir_value_register_demand(op, &mut reg_demands)
+                                    });
+                                    if ok
+                                        && let (Some(ds), Some(ms)) = (destination, merge_from)
+                                    {
+                                        let high = out_demand_for_root(&ds.root) & !mask(*fbits);
+                                        *reg_demands.entry(ms.root.to_string()).or_insert(0) |=
+                                            high & slice_mask(ms);
+                                    }
+                                    ok
+                                }
+                                Effect::Aarch64FloatFixed {
+                                    source,
+                                    destination,
+                                    merge_from,
+                                    floating_bits,
+                                    ..
+                                } => {
+                                    let ok =
+                                        collect_ir_value_register_demand(source, &mut reg_demands);
+                                    if ok
+                                        && let (Some(ds), Some(ms)) = (destination, merge_from)
+                                    {
+                                        let high =
+                                            out_demand_for_root(&ds.root) & !mask(*floating_bits);
+                                        *reg_demands.entry(ms.root.to_string()).or_insert(0) |=
+                                            high & slice_mask(ms);
+                                    }
+                                    ok
+                                }
+                                Effect::Aarch64VectorFloat {
+                                    operands,
+                                    destination,
+                                    ..
+                                } => {
+                                    for op_slice in operands {
+                                        *reg_demands
+                                            .entry(op_slice.root.to_string())
+                                            .or_insert(0) |= slice_mask(op_slice);
+                                    }
+                                    let preserved_high =
+                                        out_demand_for_root(&destination.root) & !slice_mask(destination);
+                                    if preserved_high != 0 {
+                                        *reg_demands
+                                            .entry(destination.root.to_string())
+                                            .or_insert(0) |= preserved_high;
+                                    }
+                                    true
+                                }
+                                _ => false,
+                            };
+                            if exact_slices {
+                                for (&rvar, &arg) in reads.iter().zip(args.iter()) {
+                                    if (arg as usize) >= count {
+                                        continue;
+                                    }
+                                    let arg_mask = match function.vars.get(usize::from(rvar)).map(|v| &v.variable) {
+                                        Some(Variable::Register { root })
+                                            if root != "fpcr" && root != "fpsr" =>
+                                        {
+                                            reg_demands.get(root.as_str()).copied().unwrap_or(0)
+                                        }
+                                        _ => u128::MAX,
+                                    };
+                                    if arg_mask != 0 {
+                                        changed |= add(&mut demand, arg, arg_mask);
+                                    }
+                                }
+                            } else {
+                                for &arg in args.iter() {
+                                    if (arg as usize) < count {
+                                        changed |= add(&mut demand, arg, u128::MAX);
+                                    }
+                                }
+                            }
+                        }
+                        _ => {
+                            if wanted == 0 && !is_placed_root {
+                                continue;
+                            }
+                            for &arg in args.iter() {
+                                if (arg as usize) < count {
+                                    changed |= add(&mut demand, arg, u128::MAX);
+                                }
+                            }
+                        }
+                    }
                 }
                 Op::Bin(op, a, b) => {
                     let (a, b) = (*a, *b);

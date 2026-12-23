@@ -3696,6 +3696,38 @@ struct InspectSwfRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct DecompileGodotGdcRequest {
+    /// SHA-256 of the imported Godot `.gdc` (`GDSC` v11..14 or v100) bytecode snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ConvertSpineSkelRequest {
+    /// SHA-256 of the imported Spine 2D binary `.skel` skeleton snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectGamemakerFormRequest {
+    /// SHA-256 of the imported GameMaker IFF `FORM` (`data.win`/`game.unx`/`game.droid`) snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectNuitkaBinaryRequest {
+    /// SHA-256 of the imported ELF/PE/Mach-O executable or shared library to inspect for Nuitka C-compiled Python modules and constant pools.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AnalyzeVmDispatcherRequest {
+    /// SHA-256 of the imported native binary containing the virtualized bytecode dispatcher.
+    binary_id: String,
+    /// Hex virtual address (`0x...`) of the VM dispatcher function entry or loop.
+    address: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct ComputeHashesRequest {
     /// UTF-8 input text to hash (provide exactly one of `text` or `hex`).
     text: Option<String>,
@@ -14568,7 +14600,7 @@ impl Cuts {
 
     #[tool(
         annotations(read_only_hint = true, open_world_hint = false),
-        description = "Inspect an Adobe Flash .swf (FWS/CWS) snapshot: stage dimensions, FPS, image/sound counts, SymbolClass mappings, and ActionScript 3 DoABC blocks."
+        description = "Inspect an Adobe Flash .swf (FWS/CWS) snapshot: stage dimensions, FPS, image/sound/shape counts, SymbolClass mappings, and ActionScript 3 DoABC blocks."
     )]
     async fn inspect_swf(
         &self,
@@ -14582,6 +14614,118 @@ impl Cuts {
             let path = path.context("missing verified snapshot")?;
             let report = cuts::swf::inspect_path(&path);
             Ok(serde_json::to_value(report)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Godot Engine .gdc (GDSC v11..14 Godot 3.x or v100 Godot 4.x) binary script snapshot into readable GDScript .gd source."
+    )]
+    async fn decompile_godot_gdc(
+        &self,
+        Parameters(request): Parameters<DecompileGodotGdcRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let raw = std::fs::read(&path)?;
+            let gd = cuts::game_formats::decompile_godot_gdc(&raw)?;
+            Ok(json!({
+                "status": "complete",
+                "gdscript": gd,
+            }))
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Convert an imported Spine 2D binary skeleton (.skel 3.8 / 4.x) snapshot into structured Spine JSON."
+    )]
+    async fn convert_spine_skel(
+        &self,
+        Parameters(request): Parameters<ConvertSpineSkelRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let raw = std::fs::read(&path)?;
+            let spine_json = cuts::game_formats::convert_spine_skel_to_json(&raw)?;
+            Ok(json!({
+                "status": "complete",
+                "skeleton": spine_json,
+            }))
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an imported GameMaker IFF FORM (data.win / game.unx / game.droid) snapshot: chunk table, game title, strings, sprites, textures, audio, and GML VM code entry counts."
+    )]
+    async fn inspect_gamemaker_form(
+        &self,
+        Parameters(request): Parameters<InspectGamemakerFormRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::game_formats::inspect_gamemaker_form(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an imported ELF/PE/Mach-O binary for Nuitka C-compiled Python markers, modulecode_* entry points, Python version hints, and constant string pool entries."
+    )]
+    async fn inspect_nuitka_binary(
+        &self,
+        Parameters(request): Parameters<InspectNuitkaBinaryRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::deobfuscate::inspect_nuitka_binary(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Statically analyze a virtualized bytecode VM dispatcher function at a given hex virtual address, locate its direct or PC-relative handler table, and classify each opcode handler."
+    )]
+    async fn analyze_vm_dispatcher(
+        &self,
+        Parameters(request): Parameters<AnalyzeVmDispatcherRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let va = match parse_address(&request.address) {
+            Ok(va) => va,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::deobfuscate::analyze_vm_dispatcher(&path, va)?;
+            Ok(serde_json::to_value(rep)?)
         })
         .await
     }
@@ -23158,9 +23302,12 @@ mod tests {
         assert_eq!(
             named(|hints| hints.read_only_hint),
             [
+                "analyze_vm_dispatcher",
                 "audit_post_quantum_crypto",
                 "cil_sweep_progress",
                 "compute_hashes",
+                "convert_spine_skel",
+                "decompile_godot_gdc",
                 "dex_sweep_progress",
                 "diagnose_reconstruction",
                 "discover_tools",
@@ -23169,7 +23316,9 @@ mod tests {
                 "inspect_component_graph",
                 "inspect_dyld_image",
                 "inspect_fileset_image",
+                "inspect_gamemaker_form",
                 "inspect_godot_pck",
+                "inspect_nuitka_binary",
                 "inspect_state_flows",
                 "inspect_swf",
                 "inspect_unity_assets",

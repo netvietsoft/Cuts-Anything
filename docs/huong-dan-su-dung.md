@@ -43,9 +43,9 @@ Cuts Anything đóng gói thành **2 file thực thi độc lập**, không cầ
 | **Native thực thi & thư viện** | PE/PE32+ (`.exe`, `.dll`, `.sys`, `.efi`, ARM64X/ARM64EC/CHPE), ELF (`.so`, `.o`, giải mã `DT_RELR`/`SHT_RELR`, relocations), Mach-O (thin, universal/fat, fileset), Win16 `NE` & `LE`/`LX`. |
 | **Kiến trúc CPU** | `x86-64`, `i386`, `AArch64` (kể cả `arm64e` PAC), `ARM32`/`Thumb`/`Cortex-M`, `RISC-V`, `PowerPC`, `MIPS32`/`64`, `R5900` (PS2), `Cell PPU/SPU`. |
 | **Android & Split APK** | `.apk`, `.xapk`, `.apks`, `.apkm` (tự động gộp nhiều APK con & OBB/split assets), Multi-DEX (`classes*.dex` -> Java AST & Kotlin `@Metadata` `.kt`), `AndroidManifest.xml` (AXML), `resources.arsc` -> `R.java` & `res/layout/*.xml`, Dagger/Hilt DI, đối chiếu `Java_*` JNI <-> `.so`, cảnh báo Pairip VM (`libpairipcore.so`). |
-| **Unity & Game Engines** | Unity `IL2CPP` (`global-metadata.dat` + `libil2cpp.so` / `GameAssembly.dll` -> C# `.cs`), `UnityFS` / `SerializedFile` (v15–v22, kể cả `.split0..N` nằm trong `base.apk`) -> `.unity` Scene, `.prefab` & `.cs.meta` GUID, Unreal Engine `.pak` + Kismet `.uasset`, Cocos2d-x XXTEA `.jsc`/`.luac`. |
-| **Flutter, Web & Apple** | Flutter/Dart AOT (`libapp.so` Snapshot + `MethodChannel`), React Native Hermes (`.hbc` -> JS), Electron `app.asar` & Webpack/Vite (`React` `.tsx`/`.vue`), Apple `.ipa`/`.app`/IPSW/kernelcache/dyld shared cache (ObjC, Swift, `bplist00`, FairPlay check, ad-hoc repack `.ipa`). |
-| **Container, Đóng gói & Rối mã** | ByteDance Komprese (`\x7fKOM`), UPX tĩnh (`NRV2B/2D/2E/LZMA` + `CT`), PyInstaller `MEI` `CArchive`/`PYZ`/`.pyc` (2.7–3.14), OLLVM CFF unflattener, MBA/opaque-predicate reducer, `.init_array` sandboxed string decryptor, SPIR-V/DXBC -> GLSL, EVM -> Solidity, eBPF -> C. |
+| **Unity & Game Engines** | Unity `IL2CPP` (`global-metadata.dat` + `libil2cpp.so` / `GameAssembly.dll` -> C# `.cs`), `UnityFS` / `SerializedFile` (v15–v22, kể cả `.split0..N` nằm trong `base.apk`) -> `.unity` Scene, `.prefab` & `.cs.meta` GUID, Godot `.pck` + `.gdc` (`GDSC` v11–v14 & Godot 4 v100 -> `.gd`), Flash `.swf` (`DoABC` AVM2 -> `.as` & `DefineShape` -> `.svg`), Ren'Py `RPA-3.0`/`2.0` + `.rpyc` -> `.rpy`, Spine 2D `.skel` -> `.json`, GameMaker `FORM` (`data.win`/`game.unx` + GML VM -> `.gml`), Defold `.arci`/`.arcd`, Unreal Engine `.pak` + Kismet `.uasset`, Cocos2d-x XXTEA `.jsc`/`.luac`. |
+| **Flutter, Web & Apple** | Flutter/Dart AOT (`libapp.so` Snapshot + `MethodChannel`), React Native Hermes (`.hbc` -> JS), Electron `app.asar` & Webpack/Vite (`React` `.tsx`/`.vue`), Apple `.ipa`/`.app`/IPSW/kernelcache/dyld shared cache (ObjC, Swift `enum` có payload/`indirect case`, `Protocols.swift` `__swift5_proto` & `__swift5_conform` witness tables, `bplist00`, FairPlay check, ad-hoc repack `.ipa`). |
+| **Container, Đóng gói & Rối mã** | ByteDance Komprese (`\x7fKOM`), UPX tĩnh (`NRV2B/2D/2E/LZMA` + `CT`), PyInstaller `MEI` `CArchive`/`PYZ`/`.pyc` (2.7–3.14), Nuitka C-compiled Python (`nuitka-inspect`), ConfuserEx `.NET` constant-XOR/proxy-call deobfuscation, phân tích bảng handler VM dispatcher tĩnh, OLLVM CFF unflattener, MBA/opaque-predicate reducer, `.init_array` sandboxed string decryptor, SPIR-V/DXBC -> GLSL, EVM -> Solidity, eBPF -> C. |
 | **Mật mã & Kiểm chứng** | Quét hằng số AES/SHA/secp256k1/P-256/XXTEA, `ecrecover`/Low-S/reused-nonce ECDSA, bộ giải đại số 128-bit & giả lập Shor 20-qubit, bộ **NIST Post-Quantum (FIPS 203 ML-KEM, FIPS 204 ML-DSA, FIPS 205 SLH-DSA, HQC/Hybrid)**, tự động sinh SDK Stub và kiểm tra biên dịch thực tế (`verify-build`). |
 
 ---
@@ -107,11 +107,16 @@ cargo build --locked --profile dist --bin cuts --bin cuts-mcp
 # File đầu ra: target/dist/cuts và target/dist/cuts-mcp (.exe trên Windows)
 ```
 
-Trên Linux/macOS/Git Bash muốn build PGO (Profile-Guided Optimization):
+Trên Linux/macOS/Git Bash hoặc Windows PowerShell muốn build PGO (Profile-Guided Optimization) / `dist`:
 
 ```sh
 rustup component add llvm-tools
 ./scripts/pgo-build.sh
+```
+
+```powershell
+# Windows PowerShell (tự động dùng PGO khi có llvm-profdata.exe, hoặc fallback --profile dist LTO)
+powershell -ExecutionPolicy Bypass -File .\scripts\pgo-build.ps1
 ```
 
 ---
@@ -269,8 +274,11 @@ cuts arch-diagnose ./ws_app
 # 2. Tự sinh SDK Stubs cho các thư viện thiếu (Java/Kotlin/C#/C++/Swift) và kiểm chứng biên dịch thực tế
 cuts verify-build ./ws_app
 
-# 3. Khởi chạy Web UI CUTS Studio để xem biểu đồ kiến trúc, mã nguồn & gọi thử API Mock Twin
+# 3. Khởi chạy Web Workbench 2 chiều CUTS Studio (Light/Dark, VI/EN, đổi tên ký hiệu, 4 sơ đồ Mermaid, PQC & API Twin)
 cuts studio ./ws_app --host 127.0.0.1 --port 8090
+
+# Hoặc kết xuất bản chụp HTML ngoại tuyến độc lập (mở trực tiếp qua file:/// không cần server)
+cuts studio ./ws_app --export-html ./ws_app/studio-snapshot.html
 
 # 4. Chỉ chạy máy chủ giả lập HTTP Behavioral Twin (từ mock_server/routes.json)
 cuts mock-serve ./ws_app --host 127.0.0.1 --port 8080
@@ -294,6 +302,12 @@ cuts pyc-dump ./packed_app.exe --scripts-only --text
 cuts lua-dump ./script.jsc --xxtea-key "YOUR_KEY"
 cuts hermes-dump ./index.android.bundle
 cuts unreal-dump ./PakChunk0.pak --output ./unpacked_ue
+cuts gdc-dump ./player.gdc --output ./player.gd
+cuts swf-unpack ./game.swf --output ./swf_out
+cuts renpy-unpack ./archive.rpa --output ./renpy_out
+cuts spine-json ./skeleton.skel --output ./skeleton.json
+cuts gamemaker-unpack ./data.win --output ./gm_out
+cuts nuitka-inspect ./compiled_py.exe
 
 # Vá hàm đã chỉnh sửa ngược về nhị phân (2-way rebuild) hoặc trao đổi annotation với Ghidra/IDA
 cuts rebuild ./ws_app --output ./app_patched.exe

@@ -128,6 +128,94 @@ fn known_second_modifier(modifier: Option<&IrValue>) -> Option<Option<u64>> {
     }
 }
 
+/// Constant stack-pointer offset from the entry `sp` across constant
+/// adjustments and loop `Phi` joins, as in `structure_tail`.
+fn joined_entry_stack_offset(function: &Function, id: ValueId, sp: VarId) -> Option<i64> {
+    if let Some(direct) = entry_stack_offset(function, id, sp) {
+        return Some(direct);
+    }
+    const MAX_JOINED: usize = 256;
+    let constant64 = |val: ValueId| match function.values.get(val as usize)?.op {
+        Op::Const(c) if function.value(val).bits == 64 => Some(c.get() as u64 as i64 as i128),
+        _ => None,
+    };
+    let step = |op: &Op| match op {
+        Op::Bin(BinaryOp::Add, a, b) => match constant64(*b) {
+            Some(delta) => Some((*a, delta)),
+            None => constant64(*a).map(|delta| (*b, delta)),
+        },
+        Op::Bin(BinaryOp::Subtract, a, b) => constant64(*b).map(|delta| (*a, -delta)),
+        _ => None,
+    };
+    let mut values: Vec<ValueId> = Vec::new();
+    let mut pos: HashMap<ValueId, usize> = HashMap::new();
+    let mut work = vec![id];
+    while let Some(cur) = work.pop() {
+        if pos.contains_key(&cur) {
+            continue;
+        }
+        if values.len() >= MAX_JOINED {
+            return None;
+        }
+        pos.insert(cur, values.len());
+        values.push(cur);
+        let op = &function.values.get(cur as usize)?.op;
+        if let Op::Phi { inputs, .. } = op {
+            work.extend(inputs.iter().map(|&(_, inp)| inp));
+        } else if let Some((base, _)) = step(op) {
+            work.push(base);
+        }
+    }
+    let mut state: Vec<Option<Option<i128>>> = vec![None; values.len()];
+    loop {
+        let mut changed = false;
+        for index in 0..values.len() {
+            let of = |inp: ValueId| pos.get(&inp).map_or(Some(None), |&at| state[at]);
+            let val = &function.values[values[index] as usize];
+            let next = if val.bits != 64 {
+                Some(None)
+            } else {
+                match &val.op {
+                    Op::LiveIn(var) if *var == sp => Some(Some(0)),
+                    Op::Phi { inputs, .. } => {
+                        let mut joined = None;
+                        for &(_, inp) in inputs.iter() {
+                            match (of(inp), joined) {
+                                (None, _) => {}
+                                (Some(None), _) => {
+                                    joined = Some(None);
+                                    break;
+                                }
+                                (Some(Some(off)), None) => joined = Some(Some(off)),
+                                (Some(Some(off)), Some(Some(known))) if off == known => {}
+                                (Some(Some(_)), Some(_)) => {
+                                    joined = Some(None);
+                                    break;
+                                }
+                            }
+                        }
+                        joined
+                    }
+                    op => match step(op) {
+                        Some((base, delta)) => {
+                            of(base).map(|off| off.and_then(|o| o.checked_add(delta)))
+                        }
+                        None => Some(None),
+                    },
+                }
+            };
+            if next != state[index] {
+                state[index] = next;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    i64::try_from(state[0].flatten()?).ok()
+}
+
 /// Every pointer authentication of x30 by an instruction key.
 fn collect(function: &Function, x30: VarId, sp: VarId) -> Vec<Pac> {
     let mut results: IdMap<ValueId, Vec<(u8, ValueId)>> = IdMap::default();
@@ -182,7 +270,7 @@ fn collect(function: &Function, x30: VarId, sp: VarId) -> Vec<Pac> {
         let modifier = match modifier {
             None => Some(Modifier::Zero),
             Some(modifier) if is_sp(modifier) => arg(sp)
-                .filter(|&value| entry_stack_offset(function, value, sp) == Some(0))
+                .filter(|&value| joined_entry_stack_offset(function, value, sp) == Some(0))
                 .map(|_| Modifier::EntrySp),
             Some(_) => None,
         };
@@ -437,13 +525,42 @@ pub fn run(function: &mut Function, ir: &FunctionIr) -> bool {
                 .iter()
                 .filter_map(|pac| pac.result)
                 .collect();
+            // Least fixpoint of values equal to `entry_x30` under this
+            // round's `restoring` set: `entry_x30`, `restoring`, and 64-bit
+            // phis whose every non-self input is already in the set (with at
+            // least one grounded input), covering tail-recursive loop joins.
+            let mut entry_or_restored: IdSet<ValueId> = restoring.clone();
+            entry_or_restored.insert(entry_x30);
+            loop {
+                let mut grew = false;
+                for &phi in &phis {
+                    if entry_or_restored.contains(&phi) {
+                        continue;
+                    }
+                    let Op::Phi { inputs, .. } = &function.value(phi).op else {
+                        continue;
+                    };
+                    let grounded = inputs
+                        .iter()
+                        .any(|&(_, input)| input != phi && entry_or_restored.contains(&input));
+                    let all_ok = inputs
+                        .iter()
+                        .all(|&(_, input)| input == phi || entry_or_restored.contains(&input));
+                    if grounded && all_ok {
+                        entry_or_restored.insert(phi);
+                        grew = true;
+                    }
+                }
+                if !grew {
+                    break;
+                }
+            }
             let mut drop: Vec<ValueId> = Vec::new();
             for pac in &pacs {
                 if pac.op == Aarch64PacOp::Sign
                     && let Some(result) = pac.result
                     && set.contains_key(&result)
-                    && pac.pointer != entry_x30
-                    && !restoring.contains(&pac.pointer)
+                    && !entry_or_restored.contains(&pac.pointer)
                 {
                     drop.push(result);
                 }
@@ -635,8 +752,9 @@ pub fn run(function: &mut Function, ir: &FunctionIr) -> bool {
                 });
                 let modifier_ok = match signature.modifier {
                     Modifier::Zero => true,
-                    Modifier::EntrySp => stack
-                        .is_some_and(|value| entry_stack_offset(function, value, sp) == Some(0)),
+                    Modifier::EntrySp => stack.is_some_and(|value| {
+                        joined_entry_stack_offset(function, value, sp) == Some(0)
+                    }),
                 };
                 if !(modifier_ok && authenticated_return(function, ir, block, signature)) {
                     bad.push(*target);

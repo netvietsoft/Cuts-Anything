@@ -212,6 +212,19 @@ impl Solver<'_> {
                 Lattice::Constant(_) => Ok(Some(*else_)),
                 Lattice::Varies => Ok(None),
             },
+            Terminator::IndirectJump {
+                target, targets, ..
+            } if !targets.is_empty() => match self.of(*target) {
+                Lattice::Unseen => Err(()),
+                Lattice::Constant(constant) => Ok(u64::try_from(constant).ok().and_then(
+                    |dest_addr| {
+                        targets.iter().copied().find(|&cand| {
+                            self.function.blocks[cand as usize].start == dest_addr
+                        })
+                    },
+                )),
+                Lattice::Varies => Ok(None),
+            },
             _ => Ok(None),
         }
     }
@@ -280,8 +293,16 @@ pub fn run(function: &mut Function, budget: &mut Budget) -> Result<Outcome, Limi
             block_of[id as usize] = index as u32;
             lattice[id as usize] = Lattice::Unseen;
         }
-        if let Terminator::Branch { cond, .. } = &block.term {
-            branches.entry(*cond).or_default().push(index as BlockId);
+        match &block.term {
+            Terminator::Branch { cond, .. } => {
+                branches.entry(*cond).or_default().push(index as BlockId);
+            }
+            Terminator::IndirectJump {
+                target, targets, ..
+            } if !targets.is_empty() => {
+                branches.entry(*target).or_default().push(index as BlockId);
+            }
+            _ => {}
         }
     }
     let mut user_offsets = vec![0u32; count + 1];
@@ -351,6 +372,25 @@ pub fn run(function: &mut Function, budget: &mut Budget) -> Result<Outcome, Limi
             folded[index as usize] = Some(target);
             successors.push(vec![target]);
             continue;
+        }
+        if let Terminator::IndirectJump {
+            target, targets, ..
+        } = &block.term
+            && !targets.is_empty()
+        {
+            if lattice[*target as usize] == Lattice::Unseen {
+                return Ok(Outcome::default());
+            }
+            if let Lattice::Constant(constant) = lattice[*target as usize]
+                && let Ok(dest_addr) = u64::try_from(constant)
+                && let Some(&dest_block) = targets
+                    .iter()
+                    .find(|&&cand| function.blocks[cand as usize].start == dest_addr)
+            {
+                folded[index as usize] = Some(dest_block);
+                successors.push(vec![dest_block]);
+                continue;
+            }
         }
         successors.push(
             block

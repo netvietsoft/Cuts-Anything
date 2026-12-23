@@ -110,6 +110,10 @@ pub struct CallerIndex {
     /// Sorted disjoint code ranges of defined AArch64 ELF callers whose
     /// declared signature never returns a floating-point value.
     non_float_return_callers: Vec<Range<u64>>,
+    /// Sorted disjoint `[entry, end)` ranges of AArch64 functions known from
+    /// `.eh_frame` FDEs or non-overlapping function symbols, used to resolve
+    /// enclosing callers transitively when `v0` passes through untouched.
+    aarch64_function_ranges: Vec<Range<u64>>,
 }
 
 /// The facts of a PE32+ image the index needs: its base, and the exception
@@ -367,6 +371,7 @@ impl CallerIndex {
             aarch64: false,
             no_float_arg_callees: Vec::new(),
             non_float_return_callers: Vec::new(),
+            aarch64_function_ranges: Vec::new(),
         }
     }
 
@@ -501,6 +506,7 @@ impl CallerIndex {
             aarch64: true,
             no_float_arg_callees: Vec::new(),
             non_float_return_callers: Vec::new(),
+            aarch64_function_ranges: Vec::new(),
         }
     }
 
@@ -516,10 +522,23 @@ impl CallerIndex {
                 }
             }
         }
+        let mut fn_ranges: Vec<Range<u64>> = Vec::new();
+        if let Some(fde_ranges) = &image.unwind_facts().ranges {
+            for &(start, end) in fde_ranges {
+                if end > start {
+                    fn_ranges.push(start..end);
+                }
+            }
+        }
         if let Ok(syms) = image.function_symbols(250_000)
             && !syms.truncated
         {
             for (addr, sym) in syms.entries {
+                if let Some(size) = sym.size.filter(|&s| s > 0)
+                    && let Some(end) = addr.checked_add(size)
+                {
+                    fn_ranges.push(addr..end);
+                }
                 if let Some(name) = sym.name.as_deref() {
                     let (fbound, non_float_ret) = super::xmm_results::symbol_float_info(name);
                     if fbound == Some(0) {
@@ -534,6 +553,31 @@ impl CallerIndex {
                 }
             }
         }
+        fn_ranges.sort_unstable_by_key(|r| (r.start, r.end));
+        fn_ranges.dedup();
+        let mut disjoint_fns: Vec<Range<u64>> = Vec::with_capacity(fn_ranges.len());
+        let mut conflict = false;
+        for range in fn_ranges {
+            if let Some(prev) = disjoint_fns.last_mut() {
+                if range.start == prev.start {
+                    // Same entry from FDE and symbol: keep the tighter non-empty extent if equal, else drop ambiguous.
+                    if range.end != prev.end {
+                        conflict = true;
+                        disjoint_fns.pop();
+                    }
+                    continue;
+                }
+                if range.start < prev.end {
+                    // Overlapping distinct entries: drop the ambiguous pair conservatively.
+                    disjoint_fns.pop();
+                    conflict = true;
+                    continue;
+                }
+            }
+            let _ = conflict;
+            disjoint_fns.push(range);
+        }
+        self.aarch64_function_ranges = disjoint_fns;
         // Keep `false` before `true` on duplicate addresses so conflicting aliases stay conservative.
         self.no_float_arg_callees.sort_unstable();
         self.no_float_arg_callees.dedup_by_key(|(addr, _)| *addr);
@@ -616,26 +660,101 @@ impl CallerIndex {
         })
     }
 
+    fn enclosing_aarch64_function(&self, addr: u64) -> Option<Range<u64>> {
+        let idx = self
+            .aarch64_function_ranges
+            .partition_point(|r| r.start <= addr);
+        let range = self.aarch64_function_ranges.get(idx.checked_sub(1)?)?;
+        range.contains(&addr).then(|| range.clone())
+    }
+
     /// Whether this AArch64 image has 1..=4096 direct `bl` calls to `entry`
     /// (with no direct jumps to `entry` and `entry`'s address not taken in code
     /// or data), and every caller ignores or overwrites `v0..v3` without reading
-    /// or handing them on.
+    /// them (including transitively when an enclosing caller returns `v0`
+    /// untouched to callers that all ignore `v0..v3`).
     pub fn aarch64_callers_ignore_float(&self, entry: u64) -> bool {
-        if !self.aarch64 || self.taken.binary_search(&entry).is_ok() {
+        if !self.aarch64 {
             return false;
         }
-        if !targeted(&self.jumps, entry).is_empty() {
+        let mut callees: HashMap<(u64, u8), Option<CalleeKept>> = HashMap::new();
+        let mut visiting: HashSet<u64> = HashSet::new();
+        let mut memo: HashMap<u64, bool> = HashMap::new();
+        self.aarch64_callers_ignore_float_rec(entry, 0, &mut visiting, &mut memo, &mut callees)
+    }
+
+    fn aarch64_callers_ignore_float_rec(
+        &self,
+        entry: u64,
+        depth: usize,
+        visiting: &mut HashSet<u64>,
+        memo: &mut HashMap<u64, bool>,
+        callees: &mut HashMap<(u64, u8), Option<CalleeKept>>,
+    ) -> bool {
+        const MAX_TRANSITIVE_CALLER_DEPTH: usize = 6;
+        if let Some(&cached) = memo.get(&entry) {
+            return cached;
+        }
+        if visiting.contains(&entry) {
+            // Coinductive hypothesis for closed direct-call cycles: no cycle
+            // member reads v0..v3 unless an external caller does.
+            return true;
+        }
+        if depth > MAX_TRANSITIVE_CALLER_DEPTH || self.taken.binary_search(&entry).is_ok() {
             return false;
+        }
+        // Only intra-function loop jumps back to `entry` (when `entry`'s full
+        // extent is known) are allowed; any external jump to `entry` is rejected.
+        let jumps = targeted(&self.jumps, entry);
+        if !jumps.is_empty() {
+            let Some(own_range) = self.enclosing_aarch64_function(entry) else {
+                return false;
+            };
+            if own_range.start != entry || !jumps.iter().all(|&(_, j)| own_range.contains(&j)) {
+                return false;
+            }
         }
         let sites = targeted(&self.calls, entry);
         if !(1..=4096).contains(&sites.len()) {
             return false;
         }
-        let mut callees: HashMap<(u64, u8), Option<CalleeKept>> = HashMap::new();
-        sites.iter().all(|&(_, next)| {
-            self.walk_aarch64(next, A64_LIVE_FLOAT, Mode::Caller, 0, &mut callees)
-                .is_some_and(|o| !o.float_handed_on)
-        })
+        visiting.insert(entry);
+        let mut pending_parents: Vec<u64> = Vec::new();
+        let direct_ok = sites.iter().all(|&(_, next)| {
+            let Some(res) =
+                self.walk_aarch64_with_bounds(next, A64_LIVE_FLOAT, Mode::Caller, 0, callees)
+            else {
+                return false;
+            };
+            if !res.0.float_handed_on {
+                return true;
+            }
+            // If `float_handed_on` came solely from `Return` inside a known
+            // enclosing caller function (no external/unknown callee handed v0 on),
+            // check that enclosing caller transitively.
+            if res.0.external_float_handed_on {
+                return false;
+            }
+            let Some(parent_range) = self.enclosing_aarch64_function(next.saturating_sub(4)) else {
+                return false;
+            };
+            if !res.1 || !parent_range.contains(&next) {
+                return false;
+            }
+            if parent_range.start != entry && !pending_parents.contains(&parent_range.start) {
+                pending_parents.push(parent_range.start);
+            }
+            true
+        });
+        let all_ok = direct_ok
+            && pending_parents.into_iter().all(|parent| {
+                self.aarch64_callers_ignore_float_rec(parent, depth + 1, visiting, memo, callees)
+            });
+        visiting.remove(&entry);
+        if visiting.is_empty() {
+            memo.insert(entry, all_ok);
+        }
+        all_ok
     }
 
     /// The bytes from `address` to the end of its executable segment.
@@ -798,7 +917,23 @@ impl CallerIndex {
         depth: usize,
         callees: &mut HashMap<(u64, u8), Option<CalleeKept>>,
     ) -> Option<CalleeKept> {
+        self.walk_aarch64_with_bounds(start, live, mode, depth, callees)
+            .map(|(kept, _)| kept)
+    }
+
+    fn walk_aarch64_with_bounds(
+        &self,
+        start: u64,
+        live: u8,
+        mode: Mode,
+        depth: usize,
+        callees: &mut HashMap<(u64, u8), Option<CalleeKept>>,
+    ) -> Option<(CalleeKept, bool)> {
         let caller_no_float_ret = mode == Mode::Caller && self.caller_never_returns_float(start);
+        let enclosing = (mode == Mode::Caller)
+            .then(|| self.enclosing_aarch64_function(start.saturating_sub(4)))
+            .flatten();
+        let mut stayed_in_enclosing = enclosing.is_some();
         let mut outcome = CalleeKept::default();
         let mut seen: HashSet<(u64, u8)> = HashSet::new();
         let mut work: Vec<(u64, u8)> = vec![(start, live)];
@@ -808,13 +943,18 @@ impl CallerIndex {
                 if live == 0 || !seen.insert((address, live)) {
                     break;
                 }
+                if stayed_in_enclosing
+                    && !enclosing.as_ref().is_some_and(|r| r.contains(&address))
+                {
+                    stayed_in_enclosing = false;
+                }
                 steps += 1;
                 if steps > MAX_STEPS {
                     return match mode {
                         Mode::Caller => None,
                         Mode::Callee => {
                             outcome.kept |= live;
-                            Some(outcome)
+                            Some((outcome, stayed_in_enclosing))
                         }
                     };
                 }
@@ -908,6 +1048,7 @@ impl CallerIndex {
                                         }
                                     };
                                     outcome.float_handed_on |= res.float_handed_on;
+                                    outcome.external_float_handed_on |= res.float_handed_on;
                                     live = res.kept;
                                 }
                                 _ => {
@@ -916,6 +1057,7 @@ impl CallerIndex {
                                     }
                                     if live & A64_LIVE_FLOAT != 0 {
                                         outcome.float_handed_on = true;
+                                        outcome.external_float_handed_on = true;
                                     }
                                     live = 0;
                                 }
@@ -973,6 +1115,7 @@ impl CallerIndex {
                                 }
                                 if live & A64_LIVE_FLOAT != 0 {
                                     outcome.float_handed_on = true;
+                                    outcome.external_float_handed_on = true;
                                 }
                                 break;
                             }
@@ -982,7 +1125,7 @@ impl CallerIndex {
                 }
             }
         }
-        Some(outcome)
+        Some((outcome, stayed_in_enclosing))
     }
 }
 
@@ -990,6 +1133,7 @@ impl CallerIndex {
 struct CalleeKept {
     kept: u8,
     float_handed_on: bool,
+    external_float_handed_on: bool,
 }
 
 const A64_X0: u8 = 1;

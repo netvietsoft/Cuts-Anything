@@ -45,6 +45,46 @@ pub struct DexVmpBinding {
     pub opcode_handlers: usize,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VmHandlerEntry {
+    pub opcode: usize,
+    pub handler_va: String,
+    pub semantic_class: String,
+    pub instruction_count: usize,
+    pub preview: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VmDispatcherAnalysis {
+    pub dispatcher_va: String,
+    pub indirect_dispatch_detected: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table_va: Option<String>,
+    pub table_encoding: String,
+    pub handler_count: usize,
+    pub distinct_handlers: usize,
+    pub handlers: Vec<VmHandlerEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NuitkaModuleEntry {
+    pub python_module: String,
+    pub entry_symbol: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NuitkaInspectReport {
+    pub is_nuitka: bool,
+    pub onefile_payload: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub python_version_hint: Option<String>,
+    pub markers_found: Vec<String>,
+    pub modules: Vec<NuitkaModuleEntry>,
+    pub extracted_constants: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DeobfuscationReport {
     pub status: &'static str,
@@ -53,6 +93,8 @@ pub struct DeobfuscationReport {
     pub recovered_states: usize,
     pub mba_expressions_simplified: usize,
     pub decrypted_strings: Vec<DecryptedString>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vm_dispatcher: Option<VmDispatcherAnalysis>,
     pub clean_c: String,
     pub raw_c: String,
 }
@@ -1441,6 +1483,590 @@ fn extract_c_string_from_written(buf: &[u8]) -> Option<String> {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Pass 4: Static VM Dispatcher & Indirect Handler Table Analyzer
+// ---------------------------------------------------------------------------
+
+fn classify_vm_handler_instructions(mnemonics: &[String]) -> &'static str {
+    let joined = mnemonics.join(" ; ").to_ascii_lowercase();
+    let has_indirect_jump = mnemonics.iter().any(|m| {
+        let l = m.to_ascii_lowercase();
+        l.starts_with("br ")
+            || (l.starts_with("jmp ") && !l.contains("0x"))
+            || l.starts_with("bx ")
+            || l.starts_with("jr ")
+    });
+    let ends_with_ret = mnemonics
+        .last()
+        .is_some_and(|m| m.to_ascii_lowercase().starts_with("ret"));
+    if ends_with_ret && !has_indirect_jump {
+        return "vm_exit";
+    }
+    if mnemonics.iter().any(|m| {
+        let l = m.to_ascii_lowercase();
+        l.starts_with("bl ")
+            || l.starts_with("blr ")
+            || l.starts_with("call ")
+            || l.starts_with("jal ")
+            || l.starts_with("jalr ")
+    }) {
+        return "call_bridge";
+    }
+    if mnemonics.iter().any(|m| {
+        let l = m.to_ascii_lowercase();
+        l.starts_with("eor ")
+            || l.starts_with("xor ")
+            || l.starts_with("bic ")
+            || l.starts_with("orn ")
+            || l.starts_with("and ")
+            || l.starts_with("orr ")
+            || l.starts_with("or ")
+            || l.starts_with("lsl ")
+            || l.starts_with("lsr ")
+            || l.starts_with("shl ")
+            || l.starts_with("shr ")
+            || l.starts_with("ror ")
+    }) {
+        return "alu_xor_bit";
+    }
+    if mnemonics.iter().any(|m| {
+        let l = m.to_ascii_lowercase();
+        l.starts_with("b.")
+            || l.starts_with("cbz ")
+            || l.starts_with("cbnz ")
+            || l.starts_with("tbz ")
+            || l.starts_with("tbnz ")
+            || l.starts_with("csel ")
+            || l.starts_with("cmov")
+            || l.starts_with("je ")
+            || l.starts_with("jne ")
+            || l.starts_with("jg ")
+            || l.starts_with("jl ")
+            || l.starts_with("ja ")
+            || l.starts_with("jb ")
+    }) {
+        return "branch_cond";
+    }
+    if mnemonics.iter().any(|m| {
+        let l = m.to_ascii_lowercase();
+        ((l.starts_with("add ") || l.starts_with("sub ")) && !l.contains("sp,"))
+            || l.starts_with("mul ")
+            || l.starts_with("madd ")
+            || l.starts_with("msub ")
+            || l.starts_with("imul ")
+            || l.starts_with("neg ")
+    }) {
+        return "alu_add_sub";
+    }
+    if joined.contains("str")
+        || joined.contains("stp")
+        || joined.contains("push ")
+        || joined.contains("], ")
+    {
+        return "stack_store";
+    }
+    if joined.contains("ldr")
+        || joined.contains("ldp")
+        || joined.contains("pop ")
+        || joined.contains(", [")
+    {
+        return "stack_load";
+    }
+    "vm_dispatch_step"
+}
+
+pub fn analyze_vm_dispatcher_in_image(
+    image: &Image,
+    bytes: &[u8],
+    target_va: u64,
+) -> VmDispatcherAnalysis {
+    let arch = image.info.architecture.as_str();
+    let ptr_size = match arch {
+        "aarch64" | "x86_64" | "riscv64" => 8usize,
+        _ => 4usize,
+    };
+    let code_align_mask = match arch {
+        "aarch64" => 3u64,
+        "riscv64" | "riscv32" => 1u64,
+        _ => 0u64,
+    };
+
+    let mut indirect_dispatch_detected = false;
+    let mut hinted_vas = BTreeSet::new();
+    if let Ok(win) = crate::instruction_window::decode_window(image, target_va, 64, false) {
+        for ins in &win.instructions {
+            let low = ins.instruction.to_ascii_lowercase();
+            if low.starts_with("br ")
+                || (low.starts_with("jmp ") && !low.starts_with("jmp 0x"))
+                || low.starts_with("bx ")
+                || low.starts_with("jr ")
+            {
+                indirect_dispatch_detected = true;
+            }
+            for tok in low.split(|c: char| !c.is_ascii_hexdigit() && c != 'x') {
+                if let Some(hex_s) = tok.strip_prefix("0x")
+                    && let Ok(v) = u64::from_str_radix(hex_s, 16)
+                    && v >= 0x100
+                {
+                    hinted_vas.insert(v);
+                }
+            }
+        }
+    }
+
+    let mut exec_ranges: Vec<(u64, u64)> = Vec::new();
+    let mut table_sections: Vec<(u64, Vec<u8>)> = Vec::new();
+    if let Ok(obj) = object::File::parse(bytes) {
+        for sec in obj.sections() {
+            let sz = sec.size();
+            if sz == 0 {
+                continue;
+            }
+            let addr = sec.address();
+            if sec.kind() == object::SectionKind::Text {
+                exec_ranges.push((addr, addr.saturating_add(sz)));
+            }
+            let sec_name = sec.name().unwrap_or("");
+            let is_candidate_data = matches!(
+                sec.kind(),
+                object::SectionKind::ReadOnlyData
+                    | object::SectionKind::ReadOnlyDataWithRel
+                    | object::SectionKind::Data
+                    | object::SectionKind::Text
+            ) || sec_name.contains("rodata")
+                || sec_name.contains("rdata")
+                || sec_name.contains("const")
+                || sec_name.contains("data");
+            if is_candidate_data
+                && let Ok(raw) = sec.data()
+                && !raw.is_empty()
+            {
+                let cap = raw.len().min(512 * 1024);
+                table_sections.push((addr, raw[..cap].to_vec()));
+            }
+        }
+    }
+
+    let in_exec = |va: u64| -> bool {
+        if va == 0 || (va & code_align_mask) != 0 {
+            return false;
+        }
+        exec_ranges.iter().any(|&(lo, hi)| va >= lo && va < hi)
+    };
+
+    // Search for the highest-scoring handler table (direct pointer table or 32-bit PC-relative offset table).
+    let mut best_table: Option<(i64, u64, &'static str, Vec<u64>)> = None;
+
+    for (sec_va, data) in &table_sections {
+        // Mode A: Direct pointer table (`u64` or `u32` aligned)
+        let mut idx = 0usize;
+        while idx + ptr_size * 4 <= data.len() {
+            let mut entries = Vec::new();
+            let mut cur = idx;
+            while cur + ptr_size <= data.len() && entries.len() < 256 {
+                let val = if ptr_size == 8 {
+                    u64::from_le_bytes(data[cur..cur + 8].try_into().unwrap())
+                } else {
+                    u64::from(u32::from_le_bytes(data[cur..cur + 4].try_into().unwrap()))
+                };
+                if in_exec(val) {
+                    entries.push(val);
+                    cur += ptr_size;
+                } else {
+                    break;
+                }
+            }
+            if entries.len() >= 4 {
+                let distinct: BTreeSet<u64> = entries.iter().copied().collect();
+                if distinct.len() >= 2 {
+                    let t_va = sec_va.saturating_add(idx as u64);
+                    let proximity_bonus = if hinted_vas.contains(&t_va) {
+                        10_000i64
+                    } else if t_va >= target_va.saturating_sub(0x10_0000)
+                        && t_va <= target_va.saturating_add(0x10_0000)
+                    {
+                        500i64
+                    } else {
+                        0i64
+                    };
+                    let score =
+                        (entries.len() as i64) * 10 + (distinct.len() as i64) * 25 + proximity_bonus;
+                    if best_table.as_ref().is_none_or(|b| score > b.0) {
+                        best_table = Some((score, t_va, "direct_ptr", entries));
+                    }
+                }
+                idx = cur;
+            } else {
+                idx += ptr_size;
+            }
+        }
+
+        // Mode B: 32-bit signed relative offset table (`table_va + rel32`)
+        let mut r_idx = 0usize;
+        while r_idx + 16 <= data.len() {
+            let t_va = sec_va.saturating_add(r_idx as u64);
+            let mut entries = Vec::new();
+            let mut cur = r_idx;
+            while cur + 4 <= data.len() && entries.len() < 256 {
+                let rel = i32::from_le_bytes(data[cur..cur + 4].try_into().unwrap());
+                if rel == 0 || rel.unsigned_abs() > 0x0100_0000 {
+                    break;
+                }
+                let target = t_va.wrapping_add_signed(i64::from(rel));
+                if in_exec(target) {
+                    entries.push(target);
+                    cur += 4;
+                } else {
+                    break;
+                }
+            }
+            if entries.len() >= 4 {
+                let distinct: BTreeSet<u64> = entries.iter().copied().collect();
+                if distinct.len() >= 3 {
+                    let proximity_bonus = if hinted_vas.contains(&t_va) { 10_000i64 } else { 0 };
+                    let score =
+                        (entries.len() as i64) * 8 + (distinct.len() as i64) * 20 + proximity_bonus;
+                    if best_table.as_ref().is_none_or(|b| score > b.0) {
+                        best_table = Some((score, t_va, "rel32_offset", entries));
+                    }
+                }
+                r_idx = cur;
+            } else {
+                r_idx += 4;
+            }
+        }
+    }
+
+    let Some((_, table_va, encoding, handler_vas)) = best_table else {
+        return VmDispatcherAnalysis {
+            dispatcher_va: format!("0x{target_va:x}"),
+            indirect_dispatch_detected,
+            table_va: None,
+            table_encoding: "none".into(),
+            handler_count: 0,
+            distinct_handlers: 0,
+            handlers: Vec::new(),
+        };
+    };
+
+    let distinct_handlers = handler_vas.iter().copied().collect::<BTreeSet<_>>().len();
+    let mut handlers = Vec::new();
+    for (opcode, &h_va) in handler_vas.iter().take(64).enumerate() {
+        let (semantic_class, instruction_count, preview) =
+            if let Ok(win) = crate::instruction_window::decode_window(image, h_va, 16, false)
+                && !win.instructions.is_empty()
+            {
+                let mut mnems: Vec<String> = Vec::new();
+                for ins in &win.instructions {
+                    let txt = ins.instruction.clone();
+                    let low = txt.to_ascii_lowercase();
+                    let is_term = low == "ret"
+                        || low.starts_with("ret ")
+                        || low == "retn"
+                        || low.starts_with("br ")
+                        || low.starts_with("jmp ")
+                        || low.starts_with("bx ")
+                        || low.starts_with("jr ");
+                    mnems.push(txt);
+                    if is_term {
+                        break;
+                    }
+                }
+                let cls = classify_vm_handler_instructions(&mnems).to_owned();
+                let prev = mnems
+                    .iter()
+                    .take(4)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                (cls, mnems.len(), prev)
+            } else {
+                ("undecoded_handler".to_owned(), 0, String::new())
+            };
+        handlers.push(VmHandlerEntry {
+            opcode,
+            handler_va: format!("0x{h_va:x}"),
+            semantic_class,
+            instruction_count,
+            preview,
+        });
+    }
+
+    VmDispatcherAnalysis {
+        dispatcher_va: format!("0x{target_va:x}"),
+        indirect_dispatch_detected,
+        table_va: Some(format!("0x{table_va:x}")),
+        table_encoding: encoding.to_owned(),
+        handler_count: handler_vas.len(),
+        distinct_handlers,
+        handlers,
+    }
+}
+
+pub fn analyze_vm_dispatcher(binary_path: &Path, target_va: u64) -> Result<VmDispatcherAnalysis> {
+    let bytes = std::fs::read(binary_path)?;
+    let image = Image::open(binary_path)?;
+    Ok(analyze_vm_dispatcher_in_image(&image, &bytes, target_va))
+}
+
+// ---------------------------------------------------------------------------
+// Pass 5: Nuitka C-Compiled Python Binary Detector & Constant Pool Inspector
+// ---------------------------------------------------------------------------
+
+fn demangle_nuitka_module_symbol(raw_after_prefix: &str) -> String {
+    let mut out = String::new();
+    let bytes = raw_after_prefix.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'$' {
+            if bytes.get(i + 1) == Some(&b'$') {
+                // Nuitka escapes non-ident char as `$$<hex_or_dec>$`, e.g. `$$45$` -> `-`
+                let mut end = i + 2;
+                while end < bytes.len() && bytes[end].is_ascii_digit() {
+                    end += 1;
+                }
+                if end > i + 2 && bytes.get(end) == Some(&b'$') {
+                    if let Ok(code) = raw_after_prefix[i + 2..end].parse::<u8>()
+                        && (code as char).is_ascii_graphic()
+                    {
+                        out.push(code as char);
+                        i = end + 1;
+                        continue;
+                    }
+                }
+            }
+            out.push('.');
+            i += 1;
+        } else {
+            out.push(bytes[i] as char);
+            i += 1;
+        }
+    }
+    out.trim_matches('.').to_owned()
+}
+
+fn is_valid_nuitka_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$')
+}
+
+pub fn inspect_nuitka_bytes(bytes: &[u8]) -> NuitkaInspectReport {
+    const MARKERS: [&str; 8] = [
+        "__constants_data",
+        "Nuitka_FunctionObject",
+        "Nuitka_Function_New",
+        "Nuitka_FrameObject",
+        "modulecode_",
+        "const_str_plain_",
+        "NUITKA_ONEFILE_PARENT",
+        "__nuitka_version__",
+    ];
+
+    let mut markers_found = BTreeSet::new();
+    let mut modules_map: BTreeMap<String, NuitkaModuleEntry> = BTreeMap::new();
+    let mut constants_set: BTreeSet<String> = BTreeSet::new();
+    let mut python_version_hint: Option<String> = None;
+
+    // 1. Symbol table + section scan via `object` when valid ELF/PE/Mach-O
+    let mut ro_chunks: Vec<&[u8]> = Vec::new();
+    if let Ok(obj) = object::File::parse(bytes) {
+        for sym in obj.symbols().chain(obj.dynamic_symbols()) {
+            let Ok(raw_name) = sym.name() else {
+                continue;
+            };
+            let clean = raw_name.trim_start_matches('_');
+            for mk in MARKERS {
+                let mk_trim = mk.trim_start_matches('_');
+                if clean.contains(mk_trim) {
+                    markers_found.insert(mk.to_owned());
+                }
+            }
+            if let Some(rest) = clean.strip_prefix("modulecode_")
+                && !rest.is_empty()
+            {
+                markers_found.insert("modulecode_".into());
+                let py_mod = if raw_name.contains("modulecode___main__") {
+                    "__main__".to_owned()
+                } else {
+                    demangle_nuitka_module_symbol(rest)
+                };
+                if !py_mod.is_empty() {
+                    let addr = (sym.address() != 0).then(|| format!("0x{:x}", sym.address()));
+                    modules_map.entry(py_mod.clone()).or_insert(NuitkaModuleEntry {
+                        python_module: py_mod,
+                        entry_symbol: raw_name.to_owned(),
+                        address: addr,
+                    });
+                }
+            } else if let Some(c_ident) = clean.strip_prefix("const_str_plain_")
+                && c_ident.len() >= 2
+                && constants_set.len() < 128
+            {
+                markers_found.insert("const_str_plain_".into());
+                constants_set.insert(c_ident.to_owned());
+            }
+        }
+        for sec in obj.sections() {
+            if matches!(
+                sec.kind(),
+                object::SectionKind::ReadOnlyData
+                    | object::SectionKind::ReadOnlyString
+                    | object::SectionKind::Data
+            ) && let Ok(d) = sec.data()
+                && !d.is_empty()
+            {
+                ro_chunks.push(&d[..d.len().min(2 * 1024 * 1024)]);
+            }
+        }
+    }
+
+    // 2. Bounded raw byte scan for stripped binaries / PE exports / onefile bootstrap
+    let scan_cap = bytes.len().min(8 * 1024 * 1024);
+    let head = &bytes[..scan_cap];
+    let lossy = String::from_utf8_lossy(head);
+    for mk in MARKERS {
+        if lossy.contains(mk) {
+            markers_found.insert(mk.to_owned());
+        }
+    }
+
+    // Detect `python3.XX` / `python3XX` version hints
+    for minor in (8..=14).rev() {
+        let dotted = format!("python3.{minor}");
+        let compact = format!("python3{minor}");
+        if lossy.to_ascii_lowercase().contains(&dotted)
+            || lossy.to_ascii_lowercase().contains(&compact)
+        {
+            python_version_hint = Some(format!("3.{minor}"));
+            break;
+        }
+    }
+
+    // Recover `modulecode_<ident>` and `const_str_plain_<ident>` from raw bytes even if stripped
+    let needle_mod = b"modulecode_";
+    let mut pos = 0usize;
+    while pos + needle_mod.len() < head.len() {
+        let Some(rel) = head[pos..]
+            .windows(needle_mod.len())
+            .position(|w| w == needle_mod)
+        else {
+            break;
+        };
+        let start = pos + rel;
+        let ident_start = start + needle_mod.len();
+        let mut end = ident_start;
+        while end < head.len() && end - ident_start < 128 && is_valid_nuitka_ident_byte(head[end]) {
+            end += 1;
+        }
+        if end > ident_start {
+            let raw_ident = std::str::from_utf8(&head[ident_start..end]).unwrap_or("");
+            let full_sym = format!("modulecode_{raw_ident}");
+            let py_mod = if raw_ident == "__main__" {
+                "__main__".to_owned()
+            } else {
+                demangle_nuitka_module_symbol(raw_ident)
+            };
+            if !py_mod.is_empty() {
+                modules_map.entry(py_mod.clone()).or_insert(NuitkaModuleEntry {
+                    python_module: py_mod,
+                    entry_symbol: full_sym,
+                    address: None,
+                });
+            }
+        }
+        pos = end.max(start + 1);
+    }
+
+    let needle_const = b"const_str_plain_";
+    let mut cpos = 0usize;
+    while cpos + needle_const.len() < head.len() && constants_set.len() < 128 {
+        let Some(rel) = head[cpos..]
+            .windows(needle_const.len())
+            .position(|w| w == needle_const)
+        else {
+            break;
+        };
+        let start = cpos + rel;
+        let id_start = start + needle_const.len();
+        let mut end = id_start;
+        while end < head.len() && end - id_start < 96 && is_valid_nuitka_ident_byte(head[end]) {
+            end += 1;
+        }
+        if end > id_start + 1
+            && let Ok(s) = std::str::from_utf8(&head[id_start..end])
+        {
+            constants_set.insert(s.to_owned());
+        }
+        cpos = end.max(start + 1);
+    }
+
+    // Detect Nuitka Onefile `KA` payload magic or `NUITKA_ONEFILE_PARENT`
+    let tail_window = &bytes[bytes.len().saturating_sub(4096)..];
+    let onefile_payload = markers_found.contains("NUITKA_ONEFILE_PARENT")
+        || tail_window.windows(2).any(|w| w == b"KA") && markers_found.len() >= 1;
+
+    let is_nuitka = !modules_map.is_empty()
+        || markers_found.contains("__constants_data")
+        || markers_found.contains("Nuitka_FunctionObject")
+        || markers_found.contains("Nuitka_Function_New")
+        || markers_found.contains("NUITKA_ONEFILE_PARENT")
+        || markers_found.contains("__nuitka_version__");
+
+    // Extract printable string constants from read-only sections when Nuitka is confirmed
+    if is_nuitka {
+        if ro_chunks.is_empty() {
+            ro_chunks.push(head);
+        }
+        for chunk in ro_chunks {
+            let mut i = 0usize;
+            while i < chunk.len() && constants_set.len() < 128 {
+                if chunk[i].is_ascii_graphic() || chunk[i] == b' ' {
+                    let s_start = i;
+                    while i < chunk.len()
+                        && i - s_start < 96
+                        && (chunk[i].is_ascii_graphic() || chunk[i] == b' ')
+                    {
+                        i += 1;
+                    }
+                    let len = i - s_start;
+                    if len >= 4
+                        && chunk.get(i) == Some(&0)
+                        && let Ok(txt) = std::str::from_utf8(&chunk[s_start..i])
+                    {
+                        let trimmed = txt.trim();
+                        let noisy = trimmed.starts_with("GLIBC_")
+                            || trimmed.starts_with("GCC:")
+                            || trimmed.starts_with("/lib")
+                            || trimmed.starts_with("modulecode_")
+                            || trimmed.starts_with("const_str_plain_")
+                            || trimmed.starts_with(".rodata")
+                            || trimmed.starts_with(".symtab")
+                            || trimmed.starts_with(".strtab");
+                        if !noisy && trimmed.len() >= 4 {
+                            constants_set.insert(trimmed.to_owned());
+                        }
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+        }
+    }
+
+    NuitkaInspectReport {
+        is_nuitka,
+        onefile_payload,
+        python_version_hint,
+        markers_found: markers_found.into_iter().collect(),
+        modules: modules_map.into_values().collect(),
+        extracted_constants: constants_set.into_iter().take(128).collect(),
+    }
+}
+
+pub fn inspect_nuitka_binary(binary_path: &Path) -> Result<NuitkaInspectReport> {
+    let bytes = std::fs::read(binary_path)?;
+    Ok(inspect_nuitka_bytes(&bytes))
+}
+
 /// Full end-to-end OLLVM / Hikari / `.init_array` de-obfuscation pipeline on a function
 /// inside `binary_path`.
 pub fn deobfuscate_function(
@@ -1516,52 +2142,75 @@ pub fn deobfuscate_function(
     let (mut clean_c, mba_simplified) = simplify_c_source(&unflat);
 
     let mut decrypted_strings = Vec::new();
-    if emulate_init {
-        if let Ok(img) = Image::open(binary_path) {
-            if let Ok(found) = decrypt_init_array_strings(&img, binary_path) {
-                if !found.is_empty() {
-                    let mut edits = Vec::new();
-                    for item in &found {
-                        let hex_short = item.address.trim_start_matches("0x");
-                        let dat_pattern = format!("DAT_{hex_short}");
-                        if clean_c.contains(&dat_pattern) {
-                            clean_c = clean_c.replace(
-                                &dat_pattern,
-                                &format!(
-                                    "\"{}\" /* {dat_pattern} */",
-                                    item.value.replace('"', "\\\"")
-                                ),
-                            );
-                        }
-                        if clean_c.contains(&item.address) {
-                            clean_c = clean_c.replace(
-                                &item.address,
-                                &format!(
-                                    "{} /* \"{}\" */",
-                                    item.address,
-                                    item.value.replace('"', "\\\"")
-                                ),
-                            );
-                        }
-                        edits.push(annotations::Edit::set(
-                            annotations::ADDRESS_COMMENT,
-                            item.address.clone(),
-                            format!("decrypted(.init_array): \"{}\"", item.value),
-                        ));
-                    }
-                    let _ = annotations::apply(
-                        store_root,
-                        &binary_id,
-                        &edits,
-                        &annotations::WriteOptions {
-                            by: annotations::Source::Agent,
-                            author: Some("deobfuscate"),
-                            expected_revision: None,
-                        },
-                    );
-                }
-                decrypted_strings = found;
+    let mut vm_dispatcher = None;
+    if let Ok(raw_bytes) = std::fs::read(binary_path)
+        && let Ok(img) = Image::open(binary_path)
+    {
+        if raw_c.contains("__jump_indirect") {
+            let vm = analyze_vm_dispatcher_in_image(&img, &raw_bytes, target_va);
+            if vm.handler_count >= 4 {
+                let summary: Vec<String> = vm
+                    .handlers
+                    .iter()
+                    .take(8)
+                    .map(|h| format!("op#{}:{}@{}", h.opcode, h.semantic_class, h.handler_va))
+                    .collect();
+                clean_c = format!(
+                    "/* [CUTS-VM-DISPATCH] table={} ({}, {} handlers, {} distinct) => {} */\n{clean_c}",
+                    vm.table_va.as_deref().unwrap_or("none"),
+                    vm.table_encoding,
+                    vm.handler_count,
+                    vm.distinct_handlers,
+                    summary.join(", ")
+                );
+                vm_dispatcher = Some(vm);
             }
+        }
+        if emulate_init
+            && let Ok(found) = decrypt_init_array_strings(&img, binary_path)
+        {
+            if !found.is_empty() {
+                let mut edits = Vec::new();
+                for item in &found {
+                    let hex_short = item.address.trim_start_matches("0x");
+                    let dat_pattern = format!("DAT_{hex_short}");
+                    if clean_c.contains(&dat_pattern) {
+                        clean_c = clean_c.replace(
+                            &dat_pattern,
+                            &format!(
+                                "\"{}\" /* {dat_pattern} */",
+                                item.value.replace('"', "\\\"")
+                            ),
+                        );
+                    }
+                    if clean_c.contains(&item.address) {
+                        clean_c = clean_c.replace(
+                            &item.address,
+                            &format!(
+                                "{} /* \"{}\" */",
+                                item.address,
+                                item.value.replace('"', "\\\"")
+                            ),
+                        );
+                    }
+                    edits.push(annotations::Edit::set(
+                        annotations::ADDRESS_COMMENT,
+                        item.address.clone(),
+                        format!("decrypted(.init_array): \"{}\"", item.value),
+                    ));
+                }
+                let _ = annotations::apply(
+                    store_root,
+                    &binary_id,
+                    &edits,
+                    &annotations::WriteOptions {
+                        by: annotations::Source::Agent,
+                        author: Some("deobfuscate"),
+                        expected_revision: None,
+                    },
+                );
+            }
+            decrypted_strings = found;
         }
     }
 
@@ -1576,6 +2225,7 @@ pub fn deobfuscate_function(
         recovered_states,
         mba_expressions_simplified: mba_simplified,
         decrypted_strings,
+        vm_dispatcher,
         clean_c,
         raw_c,
     })
@@ -1693,5 +2343,144 @@ uint64_t sub_2e58(uint64_t x0, uint64_t x1) {
         assert!(unflat.contains("if ((int64_t)x0 > (int64_t)x1) {"));
         assert!(unflat.contains("x2 = x2 * 2;"));
         assert!(unflat.contains("return x2;"));
+    }
+
+    #[test]
+    fn nuitka_binary_detector_extracts_modules_and_constants() {
+        let mut fake = Vec::new();
+        fake.extend_from_slice(b"ELF_SYNTH\0__constants_data\0Nuitka_Function_New\0");
+        fake.extend_from_slice(b"libpython3.12.so.1.0\0");
+        fake.extend_from_slice(b"modulecode___main__\0modulecode_game$combat$damage\0");
+        fake.extend_from_slice(b"const_str_plain_calculate_crit\0const_str_plain_secret_token\0");
+        fake.extend_from_slice(b"https://api.example.invalid/v1/score\0NUITKA_ONEFILE_PARENT\0KA");
+
+        let rep = inspect_nuitka_bytes(&fake);
+        assert!(rep.is_nuitka);
+        assert!(rep.onefile_payload);
+        assert_eq!(rep.python_version_hint.as_deref(), Some("3.12"));
+        assert!(rep.modules.iter().any(|m| m.python_module == "__main__"));
+        assert!(
+            rep.modules
+                .iter()
+                .any(|m| m.python_module == "game.combat.damage")
+        );
+        assert!(
+            rep.extracted_constants
+                .iter()
+                .any(|c| c == "calculate_crit")
+        );
+        assert!(
+            rep.extracted_constants
+                .iter()
+                .any(|c| c.contains("api.example.invalid"))
+        );
+    }
+
+    #[test]
+    fn vm_dispatcher_analyzer_classifies_aarch64_handler_table() {
+        // Minimal ELF64 little-endian AArch64 image with `.text` @ 0x10000 and `.rodata` @ 0x20000
+        let mut elf = vec![0u8; 0x300];
+        // ELF header (64 bytes)
+        elf[0..4].copy_from_slice(b"\x7fELF");
+        elf[4] = 2; // 64-bit
+        elf[5] = 1; // LE
+        elf[6] = 1; // version
+        elf[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC
+        elf[18..20].copy_from_slice(&183u16.to_le_bytes()); // EM_AARCH64
+        elf[20..24].copy_from_slice(&1u32.to_le_bytes());
+        elf[24..32].copy_from_slice(&0x10000u64.to_le_bytes()); // e_entry
+        elf[32..40].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+        elf[40..48].copy_from_slice(&0x200u64.to_le_bytes()); // e_shoff
+        elf[52..54].copy_from_slice(&64u16.to_le_bytes()); // e_ehsize
+        elf[54..56].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+        elf[56..58].copy_from_slice(&2u16.to_le_bytes()); // e_phnum = 2
+        elf[58..60].copy_from_slice(&64u16.to_le_bytes()); // e_shentsize
+        elf[60..62].copy_from_slice(&4u16.to_le_bytes()); // e_shnum = 4 (null, .text, .rodata, .shstrtab)
+        elf[62..64].copy_from_slice(&3u16.to_le_bytes()); // e_shstrndx = 3
+
+        // PHDR 0: PT_LOAD RX for .text (file 0x100 -> VA 0x10000, size 0x80)
+        let ph0 = 64usize;
+        elf[ph0..ph0 + 4].copy_from_slice(&1u32.to_le_bytes()); // PT_LOAD
+        elf[ph0 + 4..ph0 + 8].copy_from_slice(&5u32.to_le_bytes()); // PF_R | PF_X
+        elf[ph0 + 8..ph0 + 16].copy_from_slice(&0x100u64.to_le_bytes());
+        elf[ph0 + 16..ph0 + 24].copy_from_slice(&0x10000u64.to_le_bytes());
+        elf[ph0 + 24..ph0 + 32].copy_from_slice(&0x10000u64.to_le_bytes());
+        elf[ph0 + 32..ph0 + 40].copy_from_slice(&0x80u64.to_le_bytes());
+        elf[ph0 + 40..ph0 + 48].copy_from_slice(&0x80u64.to_le_bytes());
+        elf[ph0 + 48..ph0 + 56].copy_from_slice(&0x1000u64.to_le_bytes());
+
+        // PHDR 1: PT_LOAD R for .rodata (file 0x180 -> VA 0x20000, size 0x40)
+        let ph1 = 120usize;
+        elf[ph1..ph1 + 4].copy_from_slice(&1u32.to_le_bytes());
+        elf[ph1 + 4..ph1 + 8].copy_from_slice(&4u32.to_le_bytes()); // PF_R
+        elf[ph1 + 8..ph1 + 16].copy_from_slice(&0x180u64.to_le_bytes());
+        elf[ph1 + 16..ph1 + 24].copy_from_slice(&0x20000u64.to_le_bytes());
+        elf[ph1 + 24..ph1 + 32].copy_from_slice(&0x20000u64.to_le_bytes());
+        elf[ph1 + 32..ph1 + 40].copy_from_slice(&0x40u64.to_le_bytes());
+        elf[ph1 + 40..ph1 + 48].copy_from_slice(&0x40u64.to_le_bytes());
+        elf[ph1 + 48..ph1 + 56].copy_from_slice(&0x1000u64.to_le_bytes());
+
+        // `.text` @ file 0x100 (VA 0x10000):
+        // 0x10000: dispatcher `ldrb w8, [x19], #1` (0x38401668), `ldr x9, [x20, x8, lsl #3]` (0xf8687a89), `br x9` (0xd61f0120)
+        // 0x10010: handler 0 (alu_add_sub): `add x0, x0, x1` (0x8b010000); `br x9` (0xd61f0120)
+        // 0x10018: handler 1 (alu_xor_bit): `eor x0, x0, x2` (0xca020000); `br x9` (0xd61f0120)
+        // 0x10020: handler 2 (stack_load):  `ldr x3, [x21]` (0xf94002a3); `br x9` (0xd61f0120)
+        // 0x10028: handler 3 (vm_exit):     `ret` (0xd65f03c0)
+        let write_u32 = |buf: &mut [u8], off: usize, v: u32| {
+            buf[off..off + 4].copy_from_slice(&v.to_le_bytes());
+        };
+        write_u32(&mut elf, 0x100, 0x3840_1668);
+        write_u32(&mut elf, 0x104, 0xf868_7a89);
+        write_u32(&mut elf, 0x108, 0xd61f_0120);
+        write_u32(&mut elf, 0x110, 0x8b01_0000);
+        write_u32(&mut elf, 0x114, 0xd61f_0120);
+        write_u32(&mut elf, 0x118, 0xca02_0000);
+        write_u32(&mut elf, 0x11c, 0xd61f_0120);
+        write_u32(&mut elf, 0x120, 0xf940_02a3);
+        write_u32(&mut elf, 0x124, 0xd61f_0120);
+        write_u32(&mut elf, 0x128, 0xd65f_03c0);
+
+        // `.rodata` @ file 0x180 (VA 0x20000): 4 handler pointers
+        for (i, va) in [0x10010u64, 0x10018, 0x10020, 0x10028].into_iter().enumerate() {
+            elf[0x180 + i * 8..0x188 + i * 8].copy_from_slice(&va.to_le_bytes());
+        }
+
+        // `.shstrtab` @ file 0x1c0
+        let shstr = b"\0.text\0.rodata\0.shstrtab\0";
+        elf[0x1c0..0x1c0 + shstr.len()].copy_from_slice(shstr);
+
+        // Section headers @ 0x200 (4 * 64 = 256 bytes)
+        let write_shdr = |buf: &mut [u8],
+                          idx: usize,
+                          name: u32,
+                          ty: u32,
+                          flags: u64,
+                          addr: u64,
+                          off: u64,
+                          sz: u64| {
+            let b = 0x200 + idx * 64;
+            buf[b..b + 4].copy_from_slice(&name.to_le_bytes());
+            buf[b + 4..b + 8].copy_from_slice(&ty.to_le_bytes());
+            buf[b + 8..b + 16].copy_from_slice(&flags.to_le_bytes());
+            buf[b + 16..b + 24].copy_from_slice(&addr.to_le_bytes());
+            buf[b + 24..b + 32].copy_from_slice(&off.to_le_bytes());
+            buf[b + 32..b + 40].copy_from_slice(&sz.to_le_bytes());
+        };
+        write_shdr(&mut elf, 1, 1, 1, 6, 0x10000, 0x100, 0x80); // .text (SHF_ALLOC | SHF_EXECINSTR)
+        write_shdr(&mut elf, 2, 7, 1, 2, 0x20000, 0x180, 0x20); // .rodata (SHF_ALLOC)
+        write_shdr(&mut elf, 3, 15, 3, 0, 0, 0x1c0, shstr.len() as u64); // .shstrtab
+
+        let td = crate::oss_resolver::create_scoped_temp_dir("vm_dispatch_test").unwrap();
+        let bin_p = td.path().join("vm_synth.elf");
+        std::fs::write(&bin_p, &elf).unwrap();
+        let vm = analyze_vm_dispatcher(&bin_p, 0x10000).unwrap();
+        assert!(vm.indirect_dispatch_detected);
+        assert_eq!(vm.table_va.as_deref(), Some("0x20000"));
+        assert_eq!(vm.handler_count, 4);
+        assert_eq!(vm.distinct_handlers, 4);
+        assert_eq!(vm.handlers[0].semantic_class, "alu_add_sub");
+        assert_eq!(vm.handlers[1].semantic_class, "alu_xor_bit");
+        assert_eq!(vm.handlers[2].semantic_class, "stack_load");
+        assert_eq!(vm.handlers[3].semantic_class, "vm_exit");
     }
 }

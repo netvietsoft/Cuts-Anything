@@ -943,9 +943,42 @@ fn sanitize_swift_ident(raw: &str) -> String {
     }
 }
 
+fn escape_swift_keyword(ident: &str) -> String {
+    if matches!(
+        ident,
+        "case"
+            | "default"
+            | "class"
+            | "struct"
+            | "enum"
+            | "protocol"
+            | "extension"
+            | "func"
+            | "init"
+            | "self"
+            | "Self"
+            | "let"
+            | "var"
+            | "in"
+            | "for"
+            | "while"
+            | "switch"
+            | "return"
+            | "operator"
+            | "associatedtype"
+            | "typealias"
+    ) {
+        format!("`{ident}`")
+    } else {
+        ident.to_owned()
+    }
+}
+
 fn translate_c_to_swift_lines(c_src: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let is_async = c_src.contains("swift_task_switch") || c_src.contains("async_frame");
+    let is_async = c_src.contains("swift_task_switch")
+        || c_src.contains("swift_task_alloc")
+        || c_src.contains("async_frame");
     if is_async {
         out.push("// [CUTS-SWIFT-ASYNC] Unfolded Swift concurrency task continuation".into());
     }
@@ -957,6 +990,14 @@ fn translate_c_to_swift_lines(c_src: &str) -> Vec<String> {
         let mut s = t.trim_end_matches(';').to_owned();
         if s.contains("swift_task_switch") {
             s = format!("await Task.yield() // {s}");
+        } else if s.contains("swift_task_alloc") || s.contains("swift_task_dealloc") {
+            s = format!("// [async task frame] {s}");
+        } else if s.starts_with("swift_retain(")
+            || s.starts_with("swift_release(")
+            || s.starts_with("swift_bridgeObjectRetain(")
+            || s.starts_with("swift_bridgeObjectRelease(")
+        {
+            s = format!("// [ARC] {s}");
         } else if s.starts_with("return ") {
             s = s
                 .replace("(int64_t)", "")
@@ -989,7 +1030,7 @@ fn rewrite_objc_selector_line(line: &str) -> String {
     t.to_owned()
 }
 
-fn render_swift_source(
+pub fn render_swift_source(
     swift_meta: &SwiftMetadata,
     objc_meta: &ObjcMetadata,
     store_info: Option<(&Path, &str, &Image)>,
@@ -1005,16 +1046,127 @@ fn render_swift_source(
         .take(8)
         .collect();
 
+    let is_stripped_name = |nm: &str| -> bool {
+        strip_modules
+            .iter()
+            .any(|m| nm.to_ascii_lowercase().contains(&m.to_ascii_lowercase()))
+    };
+
+    // Emit `apple/swift/Protocols.swift` from `__swift5_proto` descriptors when available.
+    let kept_protocols: Vec<&swift::SwiftProtocol> = swift_meta
+        .protocols
+        .iter()
+        .filter(|p| {
+            let q = p
+                .qualified_name
+                .as_deref()
+                .or(p.name.as_deref())
+                .unwrap_or("");
+            !q.is_empty() && !is_stripped_name(q)
+        })
+        .collect();
+    if !kept_protocols.is_empty() {
+        let mut ps = String::from(
+            "// Reconstructed Swift Protocol Descriptors (`__swift5_proto`)\nimport Foundation\n\n",
+        );
+        for proto in kept_protocols {
+            let qname = proto
+                .qualified_name
+                .as_deref()
+                .or(proto.name.as_deref())
+                .unwrap_or("SwiftProtocol");
+            let simple_proto = escape_swift_keyword(&sanitize_swift_ident(qname));
+            let _ = writeln!(
+                ps,
+                "/// @lineage Swift protocol `{qname}` @ 0x{:x} (requirements: {}, signature_requirements: {})",
+                proto.address, proto.requirements, proto.requirements_in_signature
+            );
+            let _ = writeln!(ps, "public protocol {simple_proto} {{");
+            for assoc in &proto.associated_types {
+                let clean_assoc = escape_swift_keyword(&sanitize_swift_ident(assoc));
+                let _ = writeln!(ps, "    associatedtype {clean_assoc}");
+            }
+            if proto.requirements > 0 {
+                let _ = writeln!(
+                    ps,
+                    "    // {} witness requirement slot(s) in protocol descriptor",
+                    proto.requirements
+                );
+            }
+            let _ = writeln!(ps, "}}\n");
+        }
+        files.push(("apple/swift/Protocols.swift".into(), ps));
+    }
+
+    // Index protocol conformances (`__swift5_conform`) and associated types (`__swift5_assocty`) per type.
+    let mut direct_conformances: BTreeMap<String, Vec<(String, Option<u64>)>> = BTreeMap::new();
+    let mut extension_conformances: BTreeMap<String, Vec<(String, Option<u64>, bool, u32)>> =
+        BTreeMap::new();
+    for conf in &swift_meta.conformances {
+        let (Some(raw_ty), Some(raw_proto)) =
+            (conf.conforming_type.as_deref(), conf.protocol.as_deref())
+        else {
+            continue;
+        };
+        if is_stripped_name(raw_ty) || is_stripped_name(raw_proto) {
+            continue;
+        }
+        let ty_key = sanitize_swift_ident(raw_ty);
+        let proto_simple = escape_swift_keyword(&sanitize_swift_ident(raw_proto));
+        if conf.retroactive || conf.conditional_requirements > 0 {
+            extension_conformances
+                .entry(ty_key)
+                .or_default()
+                .push((
+                    proto_simple,
+                    conf.witness_table,
+                    conf.retroactive,
+                    conf.conditional_requirements,
+                ));
+        } else {
+            let list = direct_conformances.entry(ty_key).or_default();
+            if !list.iter().any(|(p, _)| p == &proto_simple) {
+                list.push((proto_simple, conf.witness_table));
+            }
+        }
+    }
+
+    let mut assoc_by_type: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for assoc in &swift_meta.associated_types {
+        let Some(ct) = assoc
+            .conforming_type
+            .as_ref()
+            .and_then(|t| t.demangled.as_deref().or(Some(t.mangled.as_str())))
+        else {
+            continue;
+        };
+        let ty_key = sanitize_swift_ident(ct);
+        for (aname, atarget) in &assoc.types {
+            let clean_aname = escape_swift_keyword(&sanitize_swift_ident(aname));
+            let target_str = atarget
+                .as_ref()
+                .and_then(|t| {
+                    t.demangled
+                        .as_deref()
+                        .filter(|d| !d.is_empty())
+                        .or(Some(t.mangled.as_str()))
+                })
+                .unwrap_or("Any")
+                .to_owned();
+            let entry = assoc_by_type.entry(ty_key.clone()).or_default();
+            if !entry.iter().any(|(n, _)| n == &clean_aname) {
+                entry.push((clean_aname, target_str));
+            }
+        }
+    }
+
     for ty in &swift_meta.types {
         let qname = ty
             .qualified_name
             .clone()
             .unwrap_or_else(|| format!("SwiftType_{:x}", ty.address));
         let simple = sanitize_swift_ident(&qname);
-        if strip_modules
-            .iter()
-            .any(|m| qname.to_ascii_lowercase().contains(&m.to_ascii_lowercase()))
-        {
+        if is_stripped_name(&qname) {
             continue;
         }
         let kind_kw = match ty.kind {
@@ -1033,26 +1185,77 @@ fn render_swift_source(
             let _ = writeln!(s, "// Referenced runtime classes: {}", imports.join(", "));
         }
         let _ = writeln!(s, "\n/// @lineage Swift `{qname}` @ 0x{:x}", ty.address);
-        let super_part = ty
+
+        let mut inheritance_items: Vec<String> = Vec::new();
+        if let Some(sc) = ty
             .superclass
             .as_ref()
             .and_then(|sc| sc.demangled.as_ref().or(Some(&sc.mangled)))
-            .map(|n| format!(" : {n}"))
-            .unwrap_or_default();
-        let _ = writeln!(s, "public {kind_kw} {simple}{super_part} {{");
+            && !sc.is_empty()
+        {
+            inheritance_items.push(sc.clone());
+        }
+        if let Some(confs) = direct_conformances.get(&simple) {
+            for (proto_name, wt) in confs {
+                if let Some(wva) = wt {
+                    let _ = writeln!(
+                        s,
+                        "/// @conformance `{proto_name}` witness_table @ 0x{wva:x}"
+                    );
+                }
+                if !inheritance_items.contains(proto_name) {
+                    inheritance_items.push(proto_name.clone());
+                }
+            }
+        }
+        let inherit_clause = if inheritance_items.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", inheritance_items.join(", "))
+        };
+        let _ = writeln!(s, "public {kind_kw} {simple}{inherit_clause} {{");
 
-        for fld in &ty.fields {
-            let fkw = if fld.is_var { "var" } else { "let" };
-            let fty = fld
-                .type_name
-                .as_ref()
-                .and_then(|t| t.demangled.as_deref().or(Some(t.mangled.as_str())))
-                .unwrap_or("Any");
-            let _ = writeln!(
-                s,
-                "    public {fkw} {}: {fty}?",
-                sanitize_swift_ident(&fld.name)
-            );
+        if let Some(assocs) = assoc_by_type.get(&simple) {
+            for (aname, atarget) in assocs {
+                let _ = writeln!(s, "    public typealias {aname} = {atarget}");
+            }
+        }
+
+        if ty.kind == "enum" {
+            if ty.fields.is_empty() {
+                let _ = writeln!(s, "    case unknown");
+            } else {
+                for fld in &ty.fields {
+                    let case_ident = escape_swift_keyword(&sanitize_swift_ident(&fld.name));
+                    let ind_kw = if fld.indirect_case { "indirect " } else { "" };
+                    let payload_ty = fld.type_name.as_ref().and_then(|t| {
+                        t.demangled
+                            .as_deref()
+                            .filter(|d| !d.is_empty())
+                            .or_else(|| (!t.mangled.is_empty()).then_some(t.mangled.as_str()))
+                    });
+                    if let Some(pty) = payload_ty {
+                        if pty.starts_with('(') && pty.ends_with(')') {
+                            let _ = writeln!(s, "    {ind_kw}case {case_ident}{pty}");
+                        } else {
+                            let _ = writeln!(s, "    {ind_kw}case {case_ident}({pty})");
+                        }
+                    } else {
+                        let _ = writeln!(s, "    {ind_kw}case {case_ident}");
+                    }
+                }
+            }
+        } else {
+            for fld in &ty.fields {
+                let fkw = if fld.is_var { "var" } else { "let" };
+                let fty = fld
+                    .type_name
+                    .as_ref()
+                    .and_then(|t| t.demangled.as_deref().or(Some(t.mangled.as_str())))
+                    .unwrap_or("Any");
+                let f_ident = escape_swift_keyword(&sanitize_swift_ident(&fld.name));
+                let _ = writeln!(s, "    public {fkw} {f_ident}: {fty}?");
+            }
         }
 
         if let Some(acc) = ty.access_function
@@ -1099,6 +1302,19 @@ fn render_swift_source(
             }
         }
         let _ = writeln!(s, "}}");
+
+        if let Some(ext_confs) = extension_conformances.get(&simple) {
+            for (proto_name, wt, retro, cond_reqs) in ext_confs {
+                let _ = writeln!(
+                    s,
+                    "\n/// @conformance extension (retroactive={retro}, conditional_requirements={cond_reqs}, witness_table={})",
+                    wt.map(|v| format!("0x{v:x}"))
+                        .unwrap_or_else(|| "none".into())
+                );
+                let _ = writeln!(s, "extension {simple}: {proto_name} {{}}");
+            }
+        }
+
         files.push((format!("apple/swift/{simple}.swift"), s));
     }
 
@@ -1849,5 +2065,147 @@ mod tests {
         assert!(is_fat_macho(&fat));
         let extracted = extract_preferred_macho_slice(&fat);
         assert_eq!(extracted.len(), macho.len());
+    }
+
+    #[test]
+    fn swift_enum_cases_protocols_and_conformances_reconstruct_idiomatically() {
+        use crate::macho_meta::MetaStatus;
+
+        let mut meta = SwiftMetadata::default();
+        meta.protocols.push(swift::SwiftProtocol {
+            address: 0x4000,
+            name: Some("Serializable".into()),
+            qualified_name: Some("AppCore.Serializable".into()),
+            requirements: 2,
+            requirements_in_signature: 1,
+            associated_types: vec!["Payload".into()],
+            status: MetaStatus::Complete,
+            problems: Vec::new(),
+        });
+        meta.types.push(swift::SwiftType {
+            address: 0x5000,
+            kind: "enum",
+            name: Some("PacketState".into()),
+            qualified_name: Some("AppCore.PacketState".into()),
+            flags: 18,
+            generic: false,
+            access_function: None,
+            superclass: None,
+            fields: vec![
+                swift::SwiftField {
+                    name: "ready".into(),
+                    type_name: Some(swift::TypeName {
+                        mangled: "SS".into(),
+                        demangled: Some("Swift.String".into()),
+                        state: "swift",
+                    }),
+                    is_var: false,
+                    indirect_case: false,
+                },
+                swift::SwiftField {
+                    name: "chained".into(),
+                    type_name: Some(swift::TypeName {
+                        mangled: "PacketState".into(),
+                        demangled: Some("AppCore.PacketState".into()),
+                        state: "swift",
+                    }),
+                    is_var: false,
+                    indirect_case: true,
+                },
+                swift::SwiftField {
+                    name: "idle".into(),
+                    type_name: None,
+                    is_var: false,
+                    indirect_case: false,
+                },
+                swift::SwiftField {
+                    name: "default".into(),
+                    type_name: None,
+                    is_var: false,
+                    indirect_case: false,
+                },
+            ],
+            field_descriptor: Some(0x5100),
+            vtable: Vec::new(),
+            overrides: Vec::new(),
+            status: MetaStatus::Complete,
+            problems: Vec::new(),
+        });
+        meta.conformances.push(swift::SwiftConformance {
+            address: 0x6000,
+            protocol: Some("AppCore.Serializable".into()),
+            type_reference: "direct_type_descriptor",
+            conforming_type: Some("AppCore.PacketState".into()),
+            witness_table: Some(0x6100),
+            flags: 0,
+            retroactive: false,
+            conditional_requirements: 0,
+            status: MetaStatus::Complete,
+            problems: Vec::new(),
+        });
+        meta.conformances.push(swift::SwiftConformance {
+            address: 0x6200,
+            protocol: Some("Swift.Sendable".into()),
+            type_reference: "direct_type_descriptor",
+            conforming_type: Some("AppCore.PacketState".into()),
+            witness_table: Some(0x6300),
+            flags: 0x40,
+            retroactive: true,
+            conditional_requirements: 0,
+            status: MetaStatus::Complete,
+            problems: Vec::new(),
+        });
+        meta.associated_types.push(swift::AssociatedTypes {
+            address: 0x7000,
+            conforming_type: Some(swift::TypeName {
+                mangled: "PacketState".into(),
+                demangled: Some("AppCore.PacketState".into()),
+                state: "swift",
+            }),
+            protocol: None,
+            types: vec![(
+                "Payload".into(),
+                Some(swift::TypeName {
+                    mangled: "SS".into(),
+                    demangled: Some("Swift.String".into()),
+                    state: "swift",
+                }),
+            )],
+        });
+
+        let files = render_swift_source(&meta, &ObjcMetadata::default(), None, &[], 0);
+        let proto_file = files
+            .iter()
+            .find(|(p, _)| p == "apple/swift/Protocols.swift")
+            .expect("Protocols.swift emitted");
+        assert!(proto_file.1.contains("public protocol Serializable {"));
+        assert!(proto_file.1.contains("associatedtype Payload"));
+
+        let enum_file = files
+            .iter()
+            .find(|(p, _)| p == "apple/swift/PacketState.swift")
+            .expect("PacketState.swift emitted");
+        assert!(
+            enum_file
+                .1
+                .contains("public enum PacketState: Serializable {"),
+            "got:\n{}",
+            enum_file.1
+        );
+        assert!(
+            enum_file
+                .1
+                .contains("public typealias Payload = Swift.String")
+        );
+        assert!(enum_file.1.contains("case ready(Swift.String)"));
+        assert!(
+            enum_file
+                .1
+                .contains("indirect case chained(AppCore.PacketState)")
+        );
+        assert!(enum_file.1.contains("case idle"));
+        assert!(enum_file.1.contains("case `default`"));
+        assert!(enum_file.1.contains("extension PacketState: Sendable {}"));
+        assert!(!enum_file.1.contains("public let ready:"));
     }
 }
