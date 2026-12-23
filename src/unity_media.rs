@@ -36,6 +36,7 @@ const MAX_RGBA8_BYTES: usize = 128 * 1024 * 1024;
 #[serde(rename_all = "snake_case")]
 pub enum MediaKindFilter {
     All,
+    Media,
     Textures,
     Sprites,
     Audio,
@@ -48,6 +49,7 @@ impl MediaKindFilter {
     pub fn parse(s: &str) -> Result<Self> {
         match s.to_ascii_lowercase().as_str() {
             "all" | "" => Ok(Self::All),
+            "media" | "h5" | "2d" => Ok(Self::Media),
             "textures" | "texture" | "texture2d" | "png" => Ok(Self::Textures),
             "sprites" | "sprite" | "atlas" => Ok(Self::Sprites),
             "audio" | "audioclip" | "sound" => Ok(Self::Audio),
@@ -55,21 +57,21 @@ impl MediaKindFilter {
             "fonts" | "font" | "ttf" => Ok(Self::Fonts),
             "meshes" | "mesh" | "3d" | "obj" | "glb" => Ok(Self::Meshes),
             other => bail!(
-                "unsupported Unity asset kind '{other}' (expected: all, textures, sprites, audio, text, fonts, meshes)"
+                "unsupported Unity asset kind '{other}' (expected: all, media, textures, sprites, audio, text, fonts, meshes)"
             ),
         }
     }
 
     fn want_textures(self) -> bool {
-        matches!(self, Self::All | Self::Textures)
+        matches!(self, Self::All | Self::Media | Self::Textures)
     }
 
     fn want_sprites(self) -> bool {
-        matches!(self, Self::All | Self::Sprites)
+        matches!(self, Self::All | Self::Media | Self::Sprites)
     }
 
     fn want_audio(self) -> bool {
-        matches!(self, Self::All | Self::Audio)
+        matches!(self, Self::All | Self::Media | Self::Audio)
     }
 
     fn want_text(self) -> bool {
