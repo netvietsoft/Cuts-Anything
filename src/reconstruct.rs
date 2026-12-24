@@ -1340,6 +1340,8 @@ fn emit_dex_filtered_sources(
         max_classes: (*budget_left).clamp(1, 16_384),
         max_methods_per_class: kotlin_max_classes,
         hide_synthetic: false,
+        app_only: false,
+        allow_fqns: None,
     };
     if let Ok(rep) = dalvik_java::decompile_dex_bytes(&bytes, &j_opts, &link_ctx) {
         all_sugs.extend(rep.symbol_suggestions);
@@ -1373,6 +1375,7 @@ fn emit_dex_filtered_sources(
                 oss_policy: opts.oss_policy,
                 only_kotlin: true,
                 semantic_names: opts.semantic_names,
+                app_only: false,
             },
             None,
         )
@@ -4803,6 +4806,7 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                             oss_policy: opts.oss_policy,
                             only_kotlin: true,
                             semantic_names: opts.semantic_names,
+                            app_only: false,
                         },
                     )
                 {
@@ -4860,6 +4864,7 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                     package_filter: None,
                     oss_policy: opts.oss_policy,
                     oss_cache: opts.oss_cache.clone(),
+                    app_only: false,
                 },
             )
         {
@@ -4917,6 +4922,77 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                 cpp_files_emitted += 1;
             }
         }
+
+        // Lift native-compiled non-C/C++ languages to their own idiomatic source syntax.
+        if let Ok(nat_bytes) = fs::read(&nat.path) {
+            if crate::go_ast::is_go_binary_bytes(&nat_bytes)
+                && let Ok(grep) = crate::go_ast::decompile_go_path(
+                    &nat.path,
+                    Some(&opts.store_root),
+                    &crate::go_ast::GoAstOptions {
+                        max_functions: opts.max_functions.clamp(1, 512),
+                        package_filter: None,
+                        oss_policy: opts.oss_policy,
+                    },
+                )
+            {
+                for cn in grep.lineage.classes.clone().into_values() {
+                    global_lineage.register_class(cn);
+                }
+                if let Ok(paths) = crate::go_ast::write_go_project(&grep, &opts.output_dir) {
+                    generated_files.extend(paths.into_iter().map(|p| p.display().to_string()));
+                }
+            } else if crate::rust_ast::is_rust_binary_bytes(&nat_bytes)
+                && let Ok(rrep) = crate::rust_ast::decompile_rust_path(
+                    &nat.path,
+                    Some(&opts.store_root),
+                    &crate::rust_ast::RustAstOptions {
+                        max_functions: opts.max_functions.clamp(1, 512),
+                        crate_filter: None,
+                        oss_policy: opts.oss_policy,
+                        include_crt: false,
+                        verify_syntax: true,
+                    },
+                )
+            {
+                for cn in rrep.lineage.classes.clone().into_values() {
+                    global_lineage.register_class(cn);
+                }
+                if let Ok(paths) = crate::rust_ast::write_rust_project(&rrep, &opts.output_dir) {
+                    generated_files.extend(paths.into_iter().map(|p| p.display().to_string()));
+                }
+            } else if crate::delphi_vb6_ast::is_vb6_pe_bytes(&nat_bytes)
+                && let Ok(vrep) = crate::delphi_vb6_ast::decompile_vb6_pe(&nat.path)
+            {
+                for (rel, body) in vrep.files {
+                    let dest = opts.output_dir.join(sanitize_rel_path(&rel));
+                    if let Some(par) = dest.parent() {
+                        let _ = fs::create_dir_all(par);
+                    }
+                    let _ = fs::write(&dest, body);
+                    generated_files.push(dest.display().to_string());
+                }
+            } else if crate::delphi_vb6_ast::is_delphi_pe_bytes(&nat_bytes)
+                && let Ok(drep) =
+                    crate::delphi_vb6_ast::reconstruct_delphi_pe(&nat.path, Some(&opts.store_root))
+                && let Ok(paths) =
+                    crate::delphi_vb6_ast::write_delphi_project(&drep, &opts.output_dir)
+            {
+                generated_files.extend(paths.into_iter().map(|p| p.display().to_string()));
+            } else if let Some(lang) = crate::systems_func_ast::detect_from_bytes(&nat_bytes)
+                && let Ok(nrep) = crate::systems_func_ast::decompile_native_lang_path(
+                    &nat.path,
+                    Some(&opts.store_root),
+                    Some(lang),
+                    opts.max_functions.clamp(1, 256),
+                )
+                && nrep.functions_lifted > 0
+                && let Ok(paths) =
+                    crate::systems_func_ast::write_native_lang_project(&nrep, &opts.output_dir)
+            {
+                generated_files.extend(paths.into_iter().map(|p| p.display().to_string()));
+            }
+        }
     }
 
     for snap_p in &ws.dart_snapshots {
@@ -4928,6 +5004,7 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                 package_filter: None,
                 oss_policy: opts.oss_policy,
                 oss_cache: opts.oss_cache.clone(),
+                app_only: false,
             },
         ) {
             oss_parts.push(drep.oss_report);
@@ -4964,6 +5041,8 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
         oss_policy: opts.oss_policy,
         oss_cache: opts.oss_cache.clone(),
         semantic_names: opts.semantic_names,
+        fold_properties: true,
+        verify_syntax: false,
     };
     for pe_p in &ws.dotnet_assemblies {
         if let Ok(crep) =

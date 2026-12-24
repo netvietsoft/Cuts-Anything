@@ -598,11 +598,60 @@ fn ingest_raw_blob(
     }
 }
 
+/// Extract raw `(name, bytes)` pairs for all `TextAsset` (ClassID 49) objects inside
+/// a `UnityFS` bundle or raw `SerializedFile` byte buffer.
+pub fn extract_unityfs_text_assets_bytes(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut serialized_files = Vec::new();
+    let mut streams = BTreeMap::new();
+    ingest_raw_blob(
+        "bundle",
+        bytes.to_vec(),
+        &mut serialized_files,
+        &mut streams,
+    );
+    let mut out = Vec::new();
+    for (sf_name, sf_bytes) in &serialized_files {
+        let Ok(parsed) = parse_serialized_media_objects(sf_name, sf_bytes) else {
+            continue;
+        };
+        for obj in &parsed.objects {
+            if obj.class_id == 49
+                && let Some((name, data)) = parse_text_asset(obj.payload, parsed.big_endian)
+            {
+                out.push((name, data.to_vec()));
+            }
+        }
+    }
+    Ok(out)
+}
+
 fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
     let mut serialized_files = Vec::new();
     let mut streams = BTreeMap::new();
 
     if input.is_file() {
+        if crate::split_apk::is_split_container_path(input) {
+            let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
+            let blobs = vc.read_entries_batch(|e| {
+                let lower = e.virtual_path.to_ascii_lowercase();
+                is_stream_resource_name(&lower)
+                    || lower.ends_with(".assets")
+                    || lower.ends_with(".unity3d")
+                    || lower.ends_with(".bundle")
+                    || lower.ends_with(".data")
+                    || lower.ends_with(".data.br")
+                    || lower.ends_with(".data.gz")
+                    || lower.ends_with(".data.unityweb")
+            })?;
+            for (_, ename, buf) in blobs {
+                ingest_raw_blob(&ename, buf, &mut serialized_files, &mut streams);
+            }
+            return Ok(LoadedUnityMedia {
+                source_kind: "split_apk_archive".to_owned(),
+                serialized_files,
+                streams,
+            });
+        }
         let ext = input
             .extension()
             .and_then(|e| e.to_str())

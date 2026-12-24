@@ -718,6 +718,18 @@ fn is_consecutive_pair(a: &MbaExpr, b: &MbaExpr) -> bool {
 }
 
 /// Apply MBA & opaque predicate simplification to assignments/return expressions across C lines.
+pub fn simplify_c_source_with_dse(src: &str, dse: bool) -> (String, usize, usize) {
+    let (mut out, mba_rewrites) = simplify_c_source(src);
+    let dse_removed = if dse {
+        let (cleaned, removed) = crate::deobfuscate_dse::eliminate_dead_c_assignments(&out);
+        out = cleaned;
+        removed
+    } else {
+        0
+    };
+    (out, mba_rewrites, dse_removed)
+}
+
 pub fn simplify_c_source(src: &str) -> (String, usize) {
     let mut simplified_count = 0usize;
     let mut out = String::with_capacity(src.len());
@@ -1689,8 +1701,9 @@ pub fn analyze_vm_dispatcher_in_image(
                     } else {
                         0i64
                     };
-                    let score =
-                        (entries.len() as i64) * 10 + (distinct.len() as i64) * 25 + proximity_bonus;
+                    let score = (entries.len() as i64) * 10
+                        + (distinct.len() as i64) * 25
+                        + proximity_bonus;
                     if best_table.as_ref().is_none_or(|b| score > b.0) {
                         best_table = Some((score, t_va, "direct_ptr", entries));
                     }
@@ -1723,7 +1736,11 @@ pub fn analyze_vm_dispatcher_in_image(
             if entries.len() >= 4 {
                 let distinct: BTreeSet<u64> = entries.iter().copied().collect();
                 if distinct.len() >= 3 {
-                    let proximity_bonus = if hinted_vas.contains(&t_va) { 10_000i64 } else { 0 };
+                    let proximity_bonus = if hinted_vas.contains(&t_va) {
+                        10_000i64
+                    } else {
+                        0
+                    };
                     let score =
                         (entries.len() as i64) * 8 + (distinct.len() as i64) * 20 + proximity_bonus;
                     if best_table.as_ref().is_none_or(|b| score > b.0) {
@@ -1752,37 +1769,32 @@ pub fn analyze_vm_dispatcher_in_image(
     let distinct_handlers = handler_vas.iter().copied().collect::<BTreeSet<_>>().len();
     let mut handlers = Vec::new();
     for (opcode, &h_va) in handler_vas.iter().take(64).enumerate() {
-        let (semantic_class, instruction_count, preview) =
-            if let Ok(win) = crate::instruction_window::decode_window(image, h_va, 16, false)
-                && !win.instructions.is_empty()
-            {
-                let mut mnems: Vec<String> = Vec::new();
-                for ins in &win.instructions {
-                    let txt = ins.instruction.clone();
-                    let low = txt.to_ascii_lowercase();
-                    let is_term = low == "ret"
-                        || low.starts_with("ret ")
-                        || low == "retn"
-                        || low.starts_with("br ")
-                        || low.starts_with("jmp ")
-                        || low.starts_with("bx ")
-                        || low.starts_with("jr ");
-                    mnems.push(txt);
-                    if is_term {
-                        break;
-                    }
+        let (semantic_class, instruction_count, preview) = if let Ok(win) =
+            crate::instruction_window::decode_window(image, h_va, 16, false)
+            && !win.instructions.is_empty()
+        {
+            let mut mnems: Vec<String> = Vec::new();
+            for ins in &win.instructions {
+                let txt = ins.instruction.clone();
+                let low = txt.to_ascii_lowercase();
+                let is_term = low == "ret"
+                    || low.starts_with("ret ")
+                    || low == "retn"
+                    || low.starts_with("br ")
+                    || low.starts_with("jmp ")
+                    || low.starts_with("bx ")
+                    || low.starts_with("jr ");
+                mnems.push(txt);
+                if is_term {
+                    break;
                 }
-                let cls = classify_vm_handler_instructions(&mnems).to_owned();
-                let prev = mnems
-                    .iter()
-                    .take(4)
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                (cls, mnems.len(), prev)
-            } else {
-                ("undecoded_handler".to_owned(), 0, String::new())
-            };
+            }
+            let cls = classify_vm_handler_instructions(&mnems).to_owned();
+            let prev = mnems.iter().take(4).cloned().collect::<Vec<_>>().join("; ");
+            (cls, mnems.len(), prev)
+        } else {
+            ("undecoded_handler".to_owned(), 0, String::new())
+        };
         handlers.push(VmHandlerEntry {
             opcode,
             handler_va: format!("0x{h_va:x}"),
@@ -1891,11 +1903,13 @@ pub fn inspect_nuitka_bytes(bytes: &[u8]) -> NuitkaInspectReport {
                 };
                 if !py_mod.is_empty() {
                     let addr = (sym.address() != 0).then(|| format!("0x{:x}", sym.address()));
-                    modules_map.entry(py_mod.clone()).or_insert(NuitkaModuleEntry {
-                        python_module: py_mod,
-                        entry_symbol: raw_name.to_owned(),
-                        address: addr,
-                    });
+                    modules_map
+                        .entry(py_mod.clone())
+                        .or_insert(NuitkaModuleEntry {
+                            python_module: py_mod,
+                            entry_symbol: raw_name.to_owned(),
+                            address: addr,
+                        });
                 }
             } else if let Some(c_ident) = clean.strip_prefix("const_str_plain_")
                 && c_ident.len() >= 2
@@ -1966,11 +1980,13 @@ pub fn inspect_nuitka_bytes(bytes: &[u8]) -> NuitkaInspectReport {
                 demangle_nuitka_module_symbol(raw_ident)
             };
             if !py_mod.is_empty() {
-                modules_map.entry(py_mod.clone()).or_insert(NuitkaModuleEntry {
-                    python_module: py_mod,
-                    entry_symbol: full_sym,
-                    address: None,
-                });
+                modules_map
+                    .entry(py_mod.clone())
+                    .or_insert(NuitkaModuleEntry {
+                        python_module: py_mod,
+                        entry_symbol: full_sym,
+                        address: None,
+                    });
             }
         }
         pos = end.max(start + 1);
@@ -2166,9 +2182,7 @@ pub fn deobfuscate_function(
                 vm_dispatcher = Some(vm);
             }
         }
-        if emulate_init
-            && let Ok(found) = decrypt_init_array_strings(&img, binary_path)
-        {
+        if emulate_init && let Ok(found) = decrypt_init_array_strings(&img, binary_path) {
             if !found.is_empty() {
                 let mut edits = Vec::new();
                 for item in &found {
@@ -2441,7 +2455,10 @@ uint64_t sub_2e58(uint64_t x0, uint64_t x1) {
         write_u32(&mut elf, 0x128, 0xd65f_03c0);
 
         // `.rodata` @ file 0x180 (VA 0x20000): 4 handler pointers
-        for (i, va) in [0x10010u64, 0x10018, 0x10020, 0x10028].into_iter().enumerate() {
+        for (i, va) in [0x10010u64, 0x10018, 0x10020, 0x10028]
+            .into_iter()
+            .enumerate()
+        {
             elf[0x180 + i * 8..0x188 + i * 8].copy_from_slice(&va.to_le_bytes());
         }
 

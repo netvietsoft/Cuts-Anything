@@ -91,6 +91,8 @@ pub struct JavaDecompileOptions {
     pub max_classes: usize,
     pub max_methods_per_class: usize,
     pub hide_synthetic: bool,
+    pub app_only: bool,
+    pub allow_fqns: Option<BTreeSet<String>>,
 }
 
 impl Default for JavaDecompileOptions {
@@ -101,8 +103,76 @@ impl Default for JavaDecompileOptions {
             max_classes: 64,
             max_methods_per_class: 256,
             hide_synthetic: false,
+            app_only: false,
+            allow_fqns: None,
         }
     }
+}
+
+pub fn is_known_ad_or_framework_class(java_name: &str, app_package: Option<&str>) -> bool {
+    if let Some(pkg) = app_package
+        && !pkg.is_empty()
+        && java_name.starts_with(pkg)
+        && !java_name.ends_with(".R")
+        && !java_name.contains(".R$")
+        && !java_name.ends_with(".BuildConfig")
+    {
+        return false;
+    }
+    if java_name == "R"
+        || java_name.ends_with(".R")
+        || java_name.contains(".R$")
+        || java_name.ends_with(".BuildConfig")
+    {
+        return true;
+    }
+    const SDK_PREFIXES: &[&str] = &[
+        "_COROUTINE.",
+        "java.",
+        "javax.",
+        "sun.",
+        "dalvik.",
+        "android.",
+        "kotlin.",
+        "kotlinx.",
+        "androidx.",
+        "com.android.",
+        "com.google.android.gms.",
+        "com.google.firebase.",
+        "com.google.common.",
+        "com.google.gson.",
+        "com.google.android.",
+        "com.google.errorprone.",
+        "com.google.j2objc.",
+        "io.ktor.",
+        "com.besthttp.",
+        "okhttp3.",
+        "okio.",
+        "retrofit2.",
+        "com.squareup.",
+        "com.applovin.",
+        "com.appsflyer.",
+        "com.facebook.ads.",
+        "com.facebook.internal.",
+        "com.facebook.appevents.",
+        "com.facebook.share.",
+        "com.facebook.login.",
+        "com.bytedance.",
+        "com.ironsource.",
+        "com.unity3d.ads.",
+        "com.vungle.",
+        "com.mbridge.",
+        "io.bidmachine.",
+        "org.json.",
+        "org.apache.",
+        "org.slf4j.",
+        "org.jetbrains.",
+        "org.intellij.",
+        "org.checkerframework.",
+        "org.w3c.",
+        "org.xml.",
+    ];
+    SDK_PREFIXES.iter().any(|p| java_name.starts_with(p))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -352,35 +422,51 @@ pub fn decompile_dex_bytes(
     let mut total_fallback = 0usize;
     let mut oss_classes_skipped = 0usize;
 
-    // Collect selected class descriptors first and scan call edges for `@called_by` Javadoc.
-    let mut selected = Vec::new();
+    // Collect all candidate class descriptors, prioritize app-package classes ahead of
+    // framework/Ad-SDK/`R$*`, and honor `--app-only`.
+    let mut candidates = Vec::new();
     let explicit_filter = opts.class_filter.is_some();
+    let querying_r = opts
+        .class_filter
+        .as_deref()
+        .is_some_and(|f| f == "R" || f.ends_with(".R") || f.contains("R$"));
+    let app_pkg = link_ctx.app_package.as_deref();
     for cls_idx in 0..total_classes {
-        if selected.len() >= max_classes {
-            break;
-        }
         let Ok(cls) = refs.class_def(cls_idx) else {
             continue;
         };
         let desc = cls.descriptor.value.as_str();
+        if !desc.starts_with('L') || !desc.ends_with(';') {
+            continue;
+        }
+        if opts.hide_synthetic && (cls.access_flags & 0x1000) != 0 {
+            continue;
+        }
         let java_name = descriptor_to_java_fqn(desc);
+        if let Some(ref allow) = opts.allow_fqns
+            && !allow.contains(&java_name)
+        {
+            continue;
+        }
         if let Some(ref cf) = opts.class_filter
             && !desc.contains(cf)
             && !java_name.contains(cf)
         {
             continue;
         }
-        if opts.hide_synthetic && (cls.access_flags & 0x1000) != 0 {
-            continue;
-        }
-        if !desc.starts_with('L') || !desc.ends_with(';') {
-            continue;
-        }
-        if let Some(pkg) = link_ctx.app_package.as_deref()
-            && !link_ctx.resource_ids.is_empty()
-            && java_name == format!("{pkg}.R")
-            && opts.class_filter.is_none()
+        // Suppress generated `R`, `R$*`, and `BuildConfig` whenever `app_only` or `class_filter` is active (unless querying `R`).
+        if !querying_r
+            && (opts.app_only || explicit_filter || !link_ctx.resource_ids.is_empty())
+            && (java_name == "R"
+                || java_name.ends_with(".R")
+                || java_name.contains(".R$")
+                || java_name.ends_with(".BuildConfig"))
         {
+            continue;
+        }
+        let is_sdk = is_known_ad_or_framework_class(&java_name, app_pkg);
+        if opts.app_only && is_sdk && opts.class_filter.is_none() {
+            oss_classes_skipped += 1;
             continue;
         }
         let disp = oss_resolver::classify_symbol_or_class(
@@ -394,8 +480,25 @@ pub fn decompile_dex_bytes(
             oss_classes_skipped += 1;
             continue;
         }
-        selected.push((cls, disp));
+        let prio: u8 = if let Some(pkg) = app_pkg
+            && !pkg.is_empty()
+            && java_name.starts_with(pkg)
+            && !is_sdk
+        {
+            0
+        } else if !is_sdk {
+            1
+        } else {
+            2
+        };
+        candidates.push((prio, cls, disp));
     }
+    candidates.sort_by_key(|(prio, cls, _)| (*prio, cls.index));
+    let selected: Vec<_> = candidates
+        .into_iter()
+        .take(max_classes)
+        .map(|(_, cls, disp)| (cls, disp))
+        .collect();
 
     for (cls, _) in &selected {
         let caller_cls_fqn = descriptor_to_java_fqn(cls.descriptor.value.as_str());

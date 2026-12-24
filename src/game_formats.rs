@@ -198,18 +198,97 @@ fn gd3_builtin_type(id: u32) -> &'static str {
 
 fn gd3_builtin_func(id: u32) -> &'static str {
     const FUNCS: &[&str] = &[
-        "sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "atan2", "sqrt",
-        "fmod", "fposmod", "posmod", "floor", "ceil", "round", "abs", "sign", "pow", "log", "exp",
-        "is_nan", "is_inf", "is_equal_approx", "is_zero_approx", "ease", "decimals",
-        "step_decimals", "stepify", "lerp", "lerp_angle", "inverse_lerp", "range_lerp",
-        "smoothstep", "move_toward", "dectime", "randomize", "randi", "randf", "rand_range",
-        "seed", "rand_seed", "deg2rad", "rad2deg", "linear2db", "db2linear", "polar2cartesian",
-        "cartesian2polar", "wrapi", "wrapf", "max", "min", "clamp", "nearest_po2", "weakref",
-        "funcref", "convert", "typeof", "type_exists", "char", "ord", "str", "print", "printt",
-        "prints", "printerr", "printraw", "print_debug", "push_error", "push_warning", "var2str",
-        "str2var", "var2bytes", "bytes2var", "range", "load", "inst2dict", "dict2inst",
-        "validate_json", "parse_json", "to_json", "hash", "Color8", "ColorN", "print_stack",
-        "get_stack", "instance_from_id", "len", "is_instance_valid", "deep_equal",
+        "sin",
+        "cos",
+        "tan",
+        "sinh",
+        "cosh",
+        "tanh",
+        "asin",
+        "acos",
+        "atan",
+        "atan2",
+        "sqrt",
+        "fmod",
+        "fposmod",
+        "posmod",
+        "floor",
+        "ceil",
+        "round",
+        "abs",
+        "sign",
+        "pow",
+        "log",
+        "exp",
+        "is_nan",
+        "is_inf",
+        "is_equal_approx",
+        "is_zero_approx",
+        "ease",
+        "decimals",
+        "step_decimals",
+        "stepify",
+        "lerp",
+        "lerp_angle",
+        "inverse_lerp",
+        "range_lerp",
+        "smoothstep",
+        "move_toward",
+        "dectime",
+        "randomize",
+        "randi",
+        "randf",
+        "rand_range",
+        "seed",
+        "rand_seed",
+        "deg2rad",
+        "rad2deg",
+        "linear2db",
+        "db2linear",
+        "polar2cartesian",
+        "cartesian2polar",
+        "wrapi",
+        "wrapf",
+        "max",
+        "min",
+        "clamp",
+        "nearest_po2",
+        "weakref",
+        "funcref",
+        "convert",
+        "typeof",
+        "type_exists",
+        "char",
+        "ord",
+        "str",
+        "print",
+        "printt",
+        "prints",
+        "printerr",
+        "printraw",
+        "print_debug",
+        "push_error",
+        "push_warning",
+        "var2str",
+        "str2var",
+        "var2bytes",
+        "bytes2var",
+        "range",
+        "load",
+        "inst2dict",
+        "dict2inst",
+        "validate_json",
+        "parse_json",
+        "to_json",
+        "hash",
+        "Color8",
+        "ColorN",
+        "print_stack",
+        "get_stack",
+        "instance_from_id",
+        "len",
+        "is_instance_valid",
+        "deep_equal",
     ];
     FUNCS.get(id as usize).copied().unwrap_or("builtin_call")
 }
@@ -242,7 +321,9 @@ pub fn decompile_godot_gdc(bytes: &[u8]) -> Result<String> {
             {
                 out
             } else {
-                bail!("GDSC v100 uses external zstd stream (decompressed_size={decompressed_size})");
+                bail!(
+                    "GDSC v100 uses external zstd stream (decompressed_size={decompressed_size})"
+                );
             }
         };
         return decompile_gdsc_v100_body(&body);
@@ -493,12 +574,7 @@ fn decompile_gdsc_v100_body(body: &[u8]) -> Result<String> {
         pos += byte_len;
         let mut s = String::with_capacity(clen);
         for ch in raw.chunks_exact(4) {
-            let code = u32::from_le_bytes([
-                ch[0] ^ 0xb6,
-                ch[1] ^ 0xb6,
-                ch[2] ^ 0xb6,
-                ch[3] ^ 0xb6,
-            ]);
+            let code = u32::from_le_bytes([ch[0] ^ 0xb6, ch[1] ^ 0xb6, ch[2] ^ 0xb6, ch[3] ^ 0xb6]);
             if code != 0
                 && let Some(c) = char::from_u32(code)
             {
@@ -751,9 +827,7 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
     ensure!(dbl_cnt <= MAX_ITEMS, "ABC double pool too large");
     let mut doubles = vec![0.0f64];
     for _ in 1..dbl_cnt {
-        let s = payload
-            .get(pos..pos + 8)
-            .context("ABC double truncated")?;
+        let s = payload.get(pos..pos + 8).context("ABC double truncated")?;
         pos += 8;
         doubles.push(f64::from_le_bytes(s.try_into().unwrap()));
     }
@@ -857,7 +931,13 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
     let mn_short = |idx: usize| -> String {
         multinames
             .get(idx)
-            .map(|(_, n)| if n.is_empty() { "*".to_owned() } else { n.clone() })
+            .map(|(_, n)| {
+                if n.is_empty() {
+                    "*".to_owned()
+                } else {
+                    n.clone()
+                }
+            })
             .unwrap_or_else(|| "*".to_owned())
     };
 
@@ -1126,7 +1206,10 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
                 0x2C => {
                     if let Some(idx) = read_u30(code, &mut pc) {
                         let s = strings.get(idx as usize).cloned().unwrap_or_default();
-                        stack.push(format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")));
+                        stack.push(format!(
+                            "\"{}\"",
+                            s.replace('\\', "\\\\").replace('"', "\\\"")
+                        ));
                     }
                 }
                 0x2D => {
@@ -1331,7 +1414,11 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
                 }
                 _ => {
                     // Stop cleanly on unhandled complex multi-operand opcodes so offsets never drift
-                    let _ = writeln!(stmts, "            // [avm2 op 0x{op:02x} at +0x{:x}]", pc - 1);
+                    let _ = writeln!(
+                        stmts,
+                        "            // [avm2 op 0x{op:02x} at +0x{:x}]",
+                        pc - 1
+                    );
                     break;
                 }
             }
@@ -1362,10 +1449,7 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
         let ret_suffix = if is_ctor {
             String::new()
         } else {
-            format!(
-                ":{}",
-                sig.map(|s| s.return_type.as_str()).unwrap_or("*")
-            )
+            format!(":{}", sig.map(|s| s.return_type.as_str()).unwrap_or("*"))
         };
         let _ = writeln!(
             out,
@@ -1450,7 +1534,13 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
         let clean_cls: String = inst
             .name
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let rel = if inst.pkg.is_empty() {
             format!("{clean_cls}.as")
@@ -1460,7 +1550,13 @@ pub fn decompile_avm2_abc(payload: &[u8], is_do_abc2: bool) -> Result<Vec<Decomp
                 .split('.')
                 .map(|seg| {
                     seg.chars()
-                        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+                        .map(|c| {
+                            if c.is_ascii_alphanumeric() || c == '_' {
+                                c
+                            } else {
+                                '_'
+                            }
+                        })
                         .collect::<String>()
                 })
                 .collect::<Vec<_>>()
@@ -1905,10 +2001,7 @@ enum PickleVal {
     Tuple(Vec<PickleVal>),
     Dict(Vec<(PickleVal, PickleVal)>),
     Global(String, String),
-    Obj {
-        cls: String,
-        state: Box<PickleVal>,
-    },
+    Obj { cls: String, state: Box<PickleVal> },
 }
 
 fn parse_safe_pickle(data: &[u8]) -> Result<PickleVal> {
@@ -2384,10 +2477,8 @@ fn emit_renpy_ast(val: &PickleVal, indent: usize, out: &mut String, depth: usize
                         })
                         .and_then(|first| match first {
                             PickleVal::Tuple(words) | PickleVal::List(words) => {
-                                let parts: Vec<&str> = words
-                                    .iter()
-                                    .filter_map(|w| pickle_str(Some(w)))
-                                    .collect();
+                                let parts: Vec<&str> =
+                                    words.iter().filter_map(|w| pickle_str(Some(w))).collect();
                                 (!parts.is_empty()).then(|| parts.join(" "))
                             }
                             PickleVal::Str(s) => Some(s.clone()),
@@ -2403,11 +2494,8 @@ fn emit_renpy_ast(val: &PickleVal, indent: usize, out: &mut String, depth: usize
                             if let PickleVal::Tuple(t) = item
                                 && let Some(caption) = pickle_str(t.first())
                             {
-                                let _ = writeln!(
-                                    out,
-                                    "{pad}    \"{}\":",
-                                    caption.replace('"', "\\\"")
-                                );
+                                let _ =
+                                    writeln!(out, "{pad}    \"{}\":", caption.replace('"', "\\\""));
                                 if let Some(blk) = t.get(2) {
                                     emit_renpy_ast(blk, indent + 2, out, depth + 1);
                                 }
@@ -3111,10 +3199,7 @@ pub fn extract_gamemaker_form(
         let png_sig = b"\x89PNG\r\n\x1a\n";
         let iend_sig = b"IEND\xaeB`\x82";
         while cursor + 24 < te && textures_exported < cap {
-            let Some(rel) = bytes[cursor..te]
-                .windows(8)
-                .position(|w| w == png_sig)
-            else {
+            let Some(rel) = bytes[cursor..te].windows(8).position(|w| w == png_sig) else {
                 break;
             };
             let pstart = cursor + rel;
@@ -3185,8 +3270,8 @@ pub fn extract_gamemaker_form(
             }
             let name_ptr = u32::from_le_bytes(bytes[ptr..ptr + 4].try_into().unwrap()) as usize;
             let code_len = u32::from_le_bytes(bytes[ptr + 4..ptr + 8].try_into().unwrap()) as usize;
-            let cname = read_gm_str_at(&bytes, name_ptr)
-                .unwrap_or_else(|| format!("gml_Script_{i}"));
+            let cname =
+                read_gm_str_at(&bytes, name_ptr).unwrap_or_else(|| format!("gml_Script_{i}"));
             // GMS1 stores bytecode directly at `ptr + 8`; GMS2 stores 20B header with relative offset at `ptr + 16`
             let bc_start = if insp.bytecode_version >= 15 && ptr + 20 <= bytes.len() {
                 let rel_off = i32::from_le_bytes(bytes[ptr + 16..ptr + 20].try_into().unwrap());
@@ -3203,12 +3288,20 @@ pub fn extract_gamemaker_form(
                 .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                 .collect();
             let body = lift_gml_vm_bytecode(&words, &strings);
-            let mut gml = format!("// Decompiled from GameMaker FORM CODE by Cuts Anything\nfunction {cname}() {{\n");
+            let mut gml = format!(
+                "// Decompiled from GameMaker FORM CODE by Cuts Anything\nfunction {cname}() {{\n"
+            );
             gml.push_str(&body);
             gml.push_str("}\n");
             let safe_name: String = cname
                 .chars()
-                .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
                 .collect();
             fs::create_dir_all(&script_dir)?;
             fs::write(script_dir.join(format!("{safe_name}.gml")), gml)?;
@@ -3326,18 +3419,31 @@ mod tests {
         assert_eq!(classes.len(), 1);
         assert_eq!(classes[0].qualified_name, "game.Hero");
         assert_eq!(classes[0].relative_path, "game/Hero.as");
-        assert!(classes[0].source.contains("package game {"), "{}", classes[0].source);
-        assert!(classes[0].source.contains("public function score():int"), "{}", classes[0].source);
-        assert!(classes[0].source.contains("return 7;"), "{}", classes[0].source);
+        assert!(
+            classes[0].source.contains("package game {"),
+            "{}",
+            classes[0].source
+        );
+        assert!(
+            classes[0].source.contains("public function score():int"),
+            "{}",
+            classes[0].source
+        );
+        assert!(
+            classes[0].source.contains("return 7;"),
+            "{}",
+            classes[0].source
+        );
 
         // Minimal DefineShape (tag 2): ShapeId=5, empty RECT (0x00), 1 solid red fill, 0 lines, EndShapeRecord
         let shape_payload = [
-            5, 0, // shape_id = 5
+            5, 0,    // shape_id = 5
             0x00, // RECT nbits=0
             1, 0x00, 0xff, 0x22, 0x33, // 1 solid fill #ff2233
             0,    // 0 line styles
             0x10, // NumFillBits=1, NumLineBits=0
-            0x0A, 0x00, // StyleChange FillStyle0=1 (0_00010_1), followed by EndShape (0_00000)
+            0x0A,
+            0x00, // StyleChange FillStyle0=1 (0_00010_1), followed by EndShape (0_00000)
         ];
         let (sid, svg) = decode_swf_shape_to_svg(2, &shape_payload).unwrap();
         assert_eq!(sid, 5);

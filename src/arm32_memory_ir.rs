@@ -9,12 +9,12 @@ pub(super) fn lift(mode: ArmMode, bytes: &[u8], pc: u64) -> Option<Lifted> {
     match (mode, bytes) {
         (ArmMode::Arm, &[b0, b1, b2, b3]) => {
             let word = u32::from_le_bytes([b0, b1, b2, b3]);
-            if word & 0xff7f_0000 != 0xe51f_0000 {
-                return None;
+            if word & 0xff7f_0000 == 0xe51f_0000 {
+                let rt = (word >> 12) & 0xf;
+                let displacement = literal_displacement(word & 0xfff, word & 0x0080_0000 != 0);
+                return load_literal(rt, pc, 8, displacement);
             }
-            let rt = (word >> 12) & 0xf;
-            let displacement = literal_displacement(word & 0xfff, word & 0x0080_0000 != 0);
-            load_literal(rt, pc, 8, displacement)
+            lift_a32_extra(word)
         }
         (ArmMode::Thumb, &[lo, hi]) => lift_t16(u32::from(u16::from_le_bytes([lo, hi])), pc),
         (ArmMode::Thumb, &[b0, b1, b2, b3]) => {
@@ -78,6 +78,93 @@ fn lift_t32(first: u32, second: u32, pc: u64) -> Option<Lifted> {
         ),
         _ => None,
     }
+}
+
+fn lift_a32_extra(word: u32) -> Option<Lifted> {
+    if word >> 28 != 0xe {
+        return None;
+    }
+    let rn = (word >> 16) & 0xf;
+    let rt = (word >> 12) & 0xf;
+    let add = (word & 0x0080_0000) != 0;
+    let pre = (word & 0x0100_0000) != 0;
+    let writeback = (word & 0x0020_0000) != 0 || !pre;
+    if rn == 15 || rt == 15 {
+        return None;
+    }
+    // A32 LDRB / STRB immediate ([rn, #±imm12])
+    if (word & 0x0e40_0000) == 0x0440_0000 && pre && (word & 0x0020_0000) == 0 {
+        let load = (word & 0x0010_0000) != 0;
+        let disp = i64::from(literal_displacement(word & 0xfff, add));
+        return transfer(load, rt, 8, false, address(Some(rn), None, disp, None));
+    }
+    // A32 extra load/store immediate: LDRD/STRD, LDRH/STRH, LDRSB/LDRSH
+    if (word & 0x0e40_0090) == 0x0040_0090 {
+        let imm8 = ((word >> 4) & 0xf0) | (word & 0xf);
+        let disp = i64::from(literal_displacement(imm8, add));
+        let access_disp = if pre { disp } else { 0 };
+        let sh = (word >> 5) & 3;
+        let l = (word & 0x0010_0000) != 0;
+        let eff_addr = address(Some(rn), None, access_disp, None);
+        let mut effects = match (l, sh) {
+            (false, 3) if rt % 2 == 0 && rt + 1 < 15 => {
+                // STRD (L=0, S=1, H=1)
+                vec![Effect::StorePair {
+                    address: eff_addr,
+                    element_bits: 32,
+                    first: super::read(rt),
+                    second: Box::new(super::read(rt + 1)),
+                }]
+            }
+            (false, 2) if rt % 2 == 0 && rt + 1 < 15 => {
+                // LDRD (L=0, S=1, H=0)
+                let mut a2 = eff_addr.clone();
+                a2.displacement += 4;
+                vec![
+                    Effect::Write {
+                        destination: Location::Register {
+                            slice: register(rt),
+                        },
+                        value: read_location(Location::Memory {
+                            address: eff_addr,
+                            bits: 32,
+                        }),
+                        zero_extend_upper: false,
+                    },
+                    Effect::Write {
+                        destination: Location::Register {
+                            slice: register(rt + 1),
+                        },
+                        value: read_location(Location::Memory {
+                            address: a2,
+                            bits: 32,
+                        }),
+                        zero_extend_upper: false,
+                    },
+                ]
+            }
+            (load, 1) => transfer(load, rt, 16, false, eff_addr)?.1,
+            (true, 2) => transfer(true, rt, 8, true, eff_addr)?.1,
+            (true, 3) => transfer(true, rt, 16, true, eff_addr)?.1,
+            _ => return None,
+        };
+        if writeback && rn != rt {
+            let op = if disp < 0 {
+                super::BinaryOp::Subtract
+            } else {
+                super::BinaryOp::Add
+            };
+            effects.push(Effect::Write {
+                destination: Location::Register {
+                    slice: register(rn),
+                },
+                value: super::binary(op, super::read(rn), super::constant(imm8), 32),
+                zero_extend_upper: false,
+            });
+        }
+        return Some((LiftStatus::Exact, effects));
+    }
+    None
 }
 
 fn literal_displacement(imm12: u32, add: bool) -> i32 {

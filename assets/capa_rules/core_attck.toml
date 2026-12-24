@@ -1,0 +1,91 @@
+# Core MITRE ATT&CK capability rules for Cuts Anything DFIR Suite.
+# Pure declarative rules matching resolved imports, API hashes, strings, and section/entropy signals.
+# Format consumed by `src/capa_map.rs`.
+
+[[rule]]
+id = "T1055"
+name = "Process Injection"
+tactic = "Defense Evasion / Privilege Escalation"
+min_hits = 2
+apis = ["VirtualAllocEx", "WriteProcessMemory", "CreateRemoteThread", "NtCreateThreadEx", "QueueUserAPC", "SetThreadContext", "ResumeThread", "NtUnmapViewOfSection"]
+strings = ["ReflectiveLoader", "process_hollow", "inject"]
+
+[[rule]]
+id = "T1056.001"
+name = "Keylogging"
+tactic = "Collection"
+min_hits = 1
+apis = ["SetWindowsHookExA", "SetWindowsHookExW", "GetAsyncKeyState", "GetKeyState", "GetForegroundWindow", "RegisterRawInputDevices"]
+strings = ["keylog", "WH_KEYBOARD_LL"]
+
+[[rule]]
+id = "T1555"
+name = "Credentials from Password Stores"
+tactic = "Credential Access"
+min_hits = 1
+apis = ["CryptUnprotectData", "CredEnumerateA", "CredEnumerateW", "LsaRetrievePrivateData", "SamEnumerateUsersInDomain"]
+strings = ["Login Data", "logins.json", "Cookies", "wallet.dat", "VaultCli"]
+
+[[rule]]
+id = "T1497"
+name = "Virtualization/Sandbox Evasion"
+tactic = "Defense Evasion / Discovery"
+min_hits = 1
+apis = ["IsDebuggerPresent", "CheckRemoteDebuggerPresent", "NtQueryInformationProcess", "GetTickCount64", "OutputDebugStringA", "QueryPerformanceCounter"]
+strings = ["VBOX", "VMware", "QEMU", "SbieDll", "cuckoo", "wireshark", "x64dbg", "procmon"]
+
+[[rule]]
+id = "T1486"
+name = "Data Encrypted for Impact"
+tactic = "Impact"
+min_hits = 2
+apis = ["CryptEncrypt", "CryptGenKey", "BCryptEncrypt", "MoveFileExW", "FindFirstFileW", "FindNextFileW"]
+strings = ["README_DECRYPT", "HOW_TO_RECOVER", "your files have been encrypted", ".locked", "vssadmin delete shadows"]
+
+[[rule]]
+id = "T1547"
+name = "Boot or Logon Autostart Execution"
+tactic = "Persistence"
+min_hits = 1
+apis = ["RegSetValueExA", "RegSetValueExW", "RegCreateKeyExA", "RegCreateKeyExW"]
+strings = ["CurrentVersion\\Run", "CurrentVersion\\RunOnce", "AppInit_DLLs", "Startup"]
+
+[[rule]]
+id = "T1053"
+name = "Scheduled Task/Job"
+tactic = "Persistence / Execution"
+min_hits = 1
+apis = ["CoCreateInstance", "NetScheduleJobAdd"]
+strings = ["schtasks", "ITaskService", "RegisterTaskDefinition", "at.exe"]
+
+[[rule]]
+id = "T1071"
+name = "Application Layer Protocol"
+tactic = "Command and Control"
+min_hits = 1
+apis = ["InternetOpenA", "InternetOpenW", "InternetOpenUrlA", "InternetConnectA", "HttpSendRequestA", "WinHttpOpen", "WinHttpSendRequest", "WSAStartup", "connect", "send", "recv"]
+strings = ["User-Agent:", "http://", "https://", "POST /", "GET /"]
+
+[[rule]]
+id = "T1105"
+name = "Ingress Tool Transfer"
+tactic = "Command and Control"
+min_hits = 1
+apis = ["URLDownloadToFileA", "URLDownloadToFileW", "URLDownloadToCacheFileW", "BitsTransfer"]
+strings = ["DownloadFile", "DownloadString", "Invoke-WebRequest", "certutil -urlcache", "curl "]
+
+[[rule]]
+id = "T1027"
+name = "Obfuscated Files or Information"
+tactic = "Defense Evasion"
+min_hits = 1
+apis = ["CryptStringToBinaryA", "CryptStringToBinaryW"]
+strings = ["FromBase64String", "-EncodedCommand", "XOR", "VirtualProtect"]
+
+[[rule]]
+id = "T1140"
+name = "Deobfuscate/Decode Files or Information"
+tactic = "Defense Evasion"
+min_hits = 1
+apis = ["CryptDecrypt", "BCryptDecrypt", "RtlDecompressBuffer", "CryptStringToBinaryA", "CryptStringToBinaryW"]
+strings = ["RC4", "AES-256", "unpack", "stage2"]

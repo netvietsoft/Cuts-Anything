@@ -682,7 +682,7 @@ impl LzmaDecoder {
     }
 }
 
-/// Decompress a raw range-coded LZMA1 stream (e.g., UPX `M_LZMA` method 14)
+/// Decompress a raw range-coded LZMA1 stream (e.g., UPX `M_LZMA` method 14, NSIS, 7z)
 /// given decoded `(lc, lp, pb)` properties and exact expected uncompressed byte length.
 pub(crate) fn decode_raw_lzma(
     lc: u32,
@@ -697,6 +697,13 @@ pub(crate) fn decode_raw_lzma(
     let mut decoder = LzmaDecoder::new(lc, lp, pb);
     let mut out = Vec::with_capacity(unpacked_len.min(64 * 1024 * 1024));
     decoder.decode_chunk(packed, &mut out, 0, unpacked_len)?;
+    Ok(out)
+}
+
+/// Decompress a raw 7z/XZ LZMA2 chunk stream up to `limit` bytes.
+pub(crate) fn decode_lzma2_raw(packed: &[u8], limit: usize) -> Result<Vec<u8>, XzError> {
+    let mut out = Vec::new();
+    let _ = lzma2(packed, &mut out, limit)?;
     Ok(out)
 }
 

@@ -1114,15 +1114,12 @@ pub fn render_swift_source(
         let ty_key = sanitize_swift_ident(raw_ty);
         let proto_simple = escape_swift_keyword(&sanitize_swift_ident(raw_proto));
         if conf.retroactive || conf.conditional_requirements > 0 {
-            extension_conformances
-                .entry(ty_key)
-                .or_default()
-                .push((
-                    proto_simple,
-                    conf.witness_table,
-                    conf.retroactive,
-                    conf.conditional_requirements,
-                ));
+            extension_conformances.entry(ty_key).or_default().push((
+                proto_simple,
+                conf.witness_table,
+                conf.retroactive,
+                conf.conditional_requirements,
+            ));
         } else {
             let list = direct_conformances.entry(ty_key).or_default();
             if !list.iter().any(|(p, _)| p == &proto_simple) {

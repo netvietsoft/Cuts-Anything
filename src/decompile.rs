@@ -20,6 +20,7 @@ pub mod abi;
 #[cfg(test)]
 mod array_types_tests;
 pub mod ast;
+pub mod async_unlower;
 pub mod atomic;
 #[cfg(test)]
 mod bit_count_text_tests;
@@ -33,6 +34,7 @@ pub mod calls;
 pub mod cancel;
 #[cfg(test)]
 mod cast_types_tests;
+pub mod clean_code;
 pub mod condense;
 pub(crate) mod condense_alias;
 pub mod condense_canary;
@@ -43,6 +45,7 @@ pub mod condense_loads;
 pub mod condense_status;
 pub mod conditions;
 pub mod confidence;
+pub mod container_recovery;
 mod darwin_stack_check;
 #[cfg(test)]
 mod data_symbols_tests;
@@ -52,6 +55,7 @@ mod decl_folds_tests;
 #[cfg(test)]
 mod declaration_order_tests;
 pub mod dom;
+pub mod eh_structurer;
 pub mod emit;
 pub mod emit_text;
 #[cfg(test)]
@@ -66,6 +70,7 @@ pub mod hir;
 pub mod id_hash;
 pub mod inferred_types;
 mod itanium_sig;
+pub mod lang_emit;
 pub mod library_types;
 pub mod limits;
 pub mod listing;
@@ -115,6 +120,7 @@ pub mod tailcall;
 pub mod tokens;
 #[cfg(test)]
 mod use_types_tests;
+pub mod whole_program_types;
 mod xmm_results;
 #[cfg(test)]
 mod xmm_values_tests;

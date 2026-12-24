@@ -1,9 +1,9 @@
 //! libFuzzer entry for the `arm_decode` target of `fuzz-local/src/targets.rs`.
 #![no_main]
 
-use libfuzzer_sys::fuzz_target;
 #[allow(unused_imports)]
 use cuts_fuzz::common;
+use libfuzzer_sys::fuzz_target;
 
 #[path = "../../fuzz-local/src/targets.rs"]
 mod targets;

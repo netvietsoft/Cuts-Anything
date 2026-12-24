@@ -314,6 +314,234 @@ pub fn extract_entry(
     Ok(entry)
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct AsarExtractReport {
+    pub status: &'static str,
+    pub total_entries: usize,
+    pub extracted_entries: usize,
+    pub skipped_vendor_entries: usize,
+    pub unpacked_copied: usize,
+    pub bytes_written: u64,
+    #[serde(default)]
+    pub written_files: Vec<String>,
+}
+
+pub const MAX_ASAR_TOTAL_EXTRACT_BYTES: u64 = 512 * 1024 * 1024;
+
+pub fn is_vendor_bloat_path(rel_path: &str, size: u64) -> bool {
+    let low = rel_path.to_ascii_lowercase().replace('\\', "/");
+    low.contains("node_modules/")
+        || low.contains("monaco-editor/")
+        || low.contains("monaco.")
+        || low.contains("/monaco/")
+        || (low.ends_with(".min.js") && size > 2 * 1024 * 1024)
+        || (low.ends_with(".map") && size > 4 * 1024 * 1024)
+}
+
+fn safe_asar_rel_path(raw: &str) -> Option<std::path::PathBuf> {
+    let norm = raw.replace('\\', "/");
+    let mut out = std::path::PathBuf::new();
+    for seg in norm.split('/') {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        if seg == ".." || seg.contains(':') {
+            return None;
+        }
+        let p = std::path::Path::new(seg);
+        if !p
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+        {
+            return None;
+        }
+        out.push(seg);
+    }
+    (!out.as_os_str().is_empty()).then_some(out)
+}
+
+/// Extract an Electron `app.asar` (optionally from inside a Windows installer `.exe`/`.7z`)
+/// to `out_dir`, merging sibling `app.asar.unpacked/` when present and enforcing safe paths.
+pub fn extract_asar_to_dir(
+    input: &std::path::Path,
+    out_dir: &std::path::Path,
+    app_only: bool,
+) -> Result<AsarExtractReport> {
+    let _td;
+    let asar_path = if !is_asar_file(input)
+        && let Ok(vc) = crate::desktop_installer::VirtualDesktopContainer::open(input)
+        && let Some(hit) = vc
+            .entries
+            .iter()
+            .find(|e| e.virtual_path.to_ascii_lowercase().ends_with("app.asar"))
+        && let Ok(bytes) = vc.read_entry(&hit.virtual_path)
+    {
+        let td = crate::oss_resolver::create_scoped_temp_dir("asar_from_installer")?;
+        let p = td.path().join("app.asar");
+        std::fs::write(&p, bytes)?;
+        _td = Some(td);
+        p
+    } else {
+        _td = None;
+        input.to_path_buf()
+    };
+
+    let mut file =
+        File::open(&asar_path).with_context(|| format!("open {}", asar_path.display()))?;
+    let file_len = file.metadata()?.len();
+    let parsed = parse_asar_directory(&mut file, file_len)?;
+    std::fs::create_dir_all(out_dir)?;
+
+    let unpacked_dir = asar_path.with_extension("asar.unpacked");
+    let mut extracted_entries = 0usize;
+    let mut skipped_vendor_entries = 0usize;
+    let mut unpacked_copied = 0usize;
+    let mut bytes_written = 0u64;
+    let mut written_files = Vec::new();
+
+    for entry in &parsed.entries {
+        if app_only && is_vendor_bloat_path(&entry.path, entry.size) {
+            skipped_vendor_entries += 1;
+            continue;
+        }
+        let Some(rel) = safe_asar_rel_path(&entry.path) else {
+            continue;
+        };
+        if bytes_written.saturating_add(entry.size) > MAX_ASAR_TOTAL_EXTRACT_BYTES {
+            break;
+        }
+        let dst = out_dir.join(&rel);
+        if entry.unpacked {
+            let src_unpacked = unpacked_dir.join(&rel);
+            if src_unpacked.is_file() {
+                if let Some(p) = dst.parent() {
+                    std::fs::create_dir_all(p)?;
+                }
+                let copied = std::fs::copy(&src_unpacked, &dst)?;
+                bytes_written = bytes_written.saturating_add(copied);
+                unpacked_copied += 1;
+                extracted_entries += 1;
+                written_files.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+            continue;
+        }
+        let Some(abs_offset) = entry.file_offset else {
+            continue;
+        };
+        if let Some(p) = dst.parent() {
+            std::fs::create_dir_all(p)?;
+        }
+        file.seek(SeekFrom::Start(abs_offset))?;
+        let mut out_f = File::create(&dst)?;
+        let mut remaining = entry.size;
+        let mut buf = [0_u8; 32 * 1024];
+        while remaining > 0 {
+            let chunk = (remaining as usize).min(buf.len());
+            file.read_exact(&mut buf[..chunk])?;
+            out_f.write_all(&buf[..chunk])?;
+            remaining -= chunk as u64;
+        }
+        bytes_written = bytes_written.saturating_add(entry.size);
+        extracted_entries += 1;
+        written_files.push(rel.to_string_lossy().replace('\\', "/"));
+    }
+
+    Ok(AsarExtractReport {
+        status: "complete",
+        total_entries: parsed.entries.len(),
+        extracted_entries,
+        skipped_vendor_entries,
+        unpacked_copied,
+        bytes_written,
+        written_files,
+    })
+}
+
+pub fn is_asar_file(path: &std::path::Path) -> bool {
+    let Ok(mut f) = File::open(path) else {
+        return false;
+    };
+    let mut h = [0u8; 32];
+    let Ok(n) = f.read(&mut h) else {
+        return false;
+    };
+    has_magic(&h[..n])
+}
+
+/// Read JS/TS/JSON/HTML source entries from an ASAR archive in RAM, prioritizing author code
+/// ahead of vendor bloat so large `monaco-editor` packages never starve scanning budgets.
+pub fn read_asar_text_files(
+    path: &std::path::Path,
+    app_only: bool,
+    max_total_bytes: usize,
+    max_files: usize,
+) -> Result<Vec<(String, String)>> {
+    let mut f = File::open(path)?;
+    let len = f.metadata()?.len();
+    let parsed = parse_asar_directory(&mut f, len)?;
+    let mut cands: Vec<&AsarEntry> = parsed
+        .entries
+        .iter()
+        .filter(|e| {
+            if e.unpacked {
+                return false;
+            }
+            let low = e.path.to_ascii_lowercase();
+            let is_text = low.ends_with(".js")
+                || low.ends_with(".mjs")
+                || low.ends_with(".cjs")
+                || low.ends_with(".jsx")
+                || low.ends_with(".ts")
+                || low.ends_with(".tsx")
+                || low.ends_with(".vue");
+            is_text && (!app_only || !is_vendor_bloat_path(&e.path, e.size))
+        })
+        .collect();
+    // Prioritize author source trees (`src/`, `app/`, `electron/`, `preload`, `main`, `renderer`)
+    cands.sort_by_key(|e| {
+        let low = e.path.to_ascii_lowercase();
+        let prio = if low.starts_with("src/")
+            || low.starts_with("electron/")
+            || low.starts_with("app/")
+            || low.contains("main.")
+            || low.contains("preload.")
+        {
+            0u8
+        } else if low.contains("renderer") || low.contains("assets/") {
+            1
+        } else if is_vendor_bloat_path(&e.path, e.size) {
+            3
+        } else {
+            2
+        };
+        (prio, e.size)
+    });
+
+    let mut out = Vec::new();
+    let mut total = 0usize;
+    for entry in cands {
+        if out.len() >= max_files {
+            break;
+        }
+        if entry.size as usize > max_total_bytes.saturating_sub(total) {
+            continue;
+        }
+        let Some(abs_off) = entry.file_offset else {
+            continue;
+        };
+        f.seek(SeekFrom::Start(abs_off))?;
+        let mut buf = vec![0u8; entry.size as usize];
+        if f.read_exact(&mut buf).is_ok() {
+            total += buf.len();
+            out.push((
+                entry.path.clone(),
+                String::from_utf8_lossy(&buf).into_owned(),
+            ));
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 pub(crate) fn build_sample_asar(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut data_buf = Vec::new();

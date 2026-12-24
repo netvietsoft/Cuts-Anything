@@ -134,14 +134,64 @@ pub fn inspect_standalone_snapshot(bytes: &[u8]) -> DartAotReport {
     }
 }
 
-/// Inspect a Flutter native binary (`libapp.so` / `App`) if it exports `_kDartVmSnapshot*`
-/// or `_kDartIsolateSnapshot*` symbols; returns `None` cleanly for ordinary ELF/PE/Mach-O files.
+fn read_mapped_chunked(image: &Image, va: u64, total_len: usize) -> Vec<u8> {
+    if total_len == 0 {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(total_len.min(4 * 1024 * 1024));
+    let mut off = 0usize;
+    while off < total_len {
+        let chunk = (total_len - off).min(crate::image::MAX_MAPPED_BYTE_READ);
+        let Ok(mb) = image.read_mapped_prefix(va.saturating_add(off as u64), chunk) else {
+            break;
+        };
+        if mb.bytes.is_empty() {
+            break;
+        }
+        out.extend_from_slice(&mb.bytes);
+        if mb.bytes.len() < chunk {
+            break;
+        }
+        off += chunk;
+    }
+    out
+}
+
+/// Inspect a Flutter native binary (`libapp.so` / `App`) or split Android container
+/// (`.apk`/`.xapk`/`.apks`/`.aab`) if it exports `_kDartVmSnapshot*` or `_kDartIsolateSnapshot*`.
 pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
-    let meta = std::fs::metadata(path)?;
+    let _td;
+    let target_path = if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)?;
+        let hit = vc
+            .find_by_suffix("lib/arm64-v8a/libapp.so")
+            .into_iter()
+            .next()
+            .or_else(|| {
+                vc.find_by_suffix("lib/armeabi-v7a/libapp.so")
+                    .into_iter()
+                    .next()
+            })
+            .or_else(|| vc.find_by_suffix("libapp.so").into_iter().next());
+        let Some(entry) = hit else {
+            return Ok(None);
+        };
+        let so_bytes = vc.read_specific(&entry.inner_apk, &entry.virtual_path)?;
+        let td = crate::oss_resolver::create_scoped_temp_dir("dart_split_so")?;
+        let p = td.path().join("libapp.so");
+        std::fs::write(&p, so_bytes)?;
+        _td = Some(td);
+        p
+    } else {
+        _td = None;
+        path.to_path_buf()
+    };
+
+    let meta = std::fs::metadata(&target_path)?;
     if meta.len() > MAX_DART_INSPECT_BYTES {
         return Ok(None);
     }
-    let bytes = std::fs::read(path)?;
+    let bytes = std::fs::read(&target_path)?;
     let Ok(obj) = object::File::parse(&*bytes) else {
         return Ok(None);
     };
@@ -173,36 +223,35 @@ pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
         return Ok(None);
     }
 
-    let image = Image::open(path)?;
+    let image = Image::open(&target_path)?;
     let arch = image.info.architecture.clone();
 
     let vm_snapshot = vm_data_va.and_then(|(va, _)| {
-        image
-            .read_mapped_prefix(va, 512)
-            .ok()
-            .and_then(|b| parse_snapshot_header("vm", &b.bytes).ok())
+        let b = read_mapped_chunked(&image, va, 512);
+        parse_snapshot_header("vm", &b).ok()
     });
     let isolate_snapshot = iso_data_va.and_then(|(va, _)| {
-        image
-            .read_mapped_prefix(va, 512)
-            .ok()
-            .and_then(|b| parse_snapshot_header("isolate", &b.bytes).ok())
+        let b = read_mapped_chunked(&image, va, 512);
+        parse_snapshot_header("isolate", &b).ok()
     });
 
+    // Wave 8.1: Chunked full-section reads (up to 32 MiB) instead of 4096-byte truncated prefix.
     let mut strings = Vec::new();
     if let Some((va, sz)) = iso_data_va {
-        let read_sz = (sz as usize).clamp(4096, 4 * 1024 * 1024);
-        if let Ok(data) = image.read_mapped_prefix(va, read_sz) {
-            strings = extract_printable_strings(&data.bytes, 64);
+        let read_sz = (sz as usize).clamp(4096, 16 * 1024 * 1024);
+        let data = read_mapped_chunked(&image, va, read_sz);
+        if !data.is_empty() {
+            strings = extract_printable_strings(&data, 2048);
         }
     }
 
     let mut functions = Vec::new();
     let (insn_start, insn_size) = if let Some((va, sz)) = iso_insn_va {
-        let bounded = (sz as usize).min(16 * 1024 * 1024);
-        let probe_len = if bounded == 0 { 65536 } else { bounded };
-        if let Ok(code) = image.read_mapped_prefix(va, probe_len) {
-            functions = scan_dart_functions(&code.bytes, va, &arch, 256);
+        let bounded = (sz as usize).min(32 * 1024 * 1024);
+        let probe_len = if bounded == 0 { 1024 * 1024 } else { bounded };
+        let code = read_mapped_chunked(&image, va, probe_len);
+        if !code.is_empty() {
+            functions = scan_dart_functions(&code, va, &arch, 1024);
         }
         (Some(format!("0x{va:x}")), sz)
     } else {
@@ -235,8 +284,36 @@ fn scan_dart_functions(
             let mut off = 0usize;
             while off + 4 <= code.len() && starts.len() < max_funcs {
                 let w = u32::from_le_bytes(code[off..off + 4].try_into().unwrap());
-                // Match ARM64 frame setup `stp fp, lr, [sp, #-imm]!` (`0xa9807bfd`..`0xa9ff7bfd`, bit23=1 pre-index).
-                if (w & 0xffc0_7fff) == 0xa980_7bfd && ((w >> 15) & 0x7f) >= 0x40 {
+                // Match ARM64 Dart 2/3 frame prologues:
+                // - `stp x29, x30, [sp, #-imm]!` (`0xa980_7bfd`..`0xa9ff_7bfd`)
+                // - `stp x29, x30, [sp, #imm]`   (`0xa900_7bfd`..`0xa93f_7bfd`)
+                // - `pacibsp` (`0xd503_237f`) followed by frame setup
+                let is_stp_pre = (w & 0xffc0_7fff) == 0xa980_7bfd;
+                let is_stp_fp_lr = (w & 0xffc0_7fff) == 0xa900_7bfd;
+                let is_pacibsp = w == 0xd503_237f;
+                if is_stp_pre
+                    || is_pacibsp
+                    || (is_stp_fp_lr && off >= 4 && {
+                        let prev = u32::from_le_bytes(code[off - 4..off].try_into().unwrap());
+                        (prev & 0xff00_03ff) == 0xd100_03ff // sub sp, sp, #imm
+                    })
+                {
+                    starts.push(off);
+                }
+                off += 4;
+            }
+        }
+        "arm" | "arm32" => {
+            let mut off = 0usize;
+            while off + 4 <= code.len() && starts.len() < max_funcs {
+                let w = u32::from_le_bytes(code[off..off + 4].try_into().unwrap());
+                // ARM32 Dart AOT prologues:
+                // - `stmdb sp!, {..., r11/fp, lr}` (`0xe92d_4800` mask)
+                // - `push {r11, lr}` / `stmdb sp!, {..., lr}` (`0xe92d_4xxx`)
+                // - `str lr, [sp, #-4]!` (`0xe52d_e004`)
+                if ((w & 0xffff_4000) == 0xe92d_4000 && (w & 0x0800 != 0 || (w & 0x4fff) != 0x4000))
+                    || w == 0xe52d_e004
+                {
                     starts.push(off);
                 }
                 off += 4;
@@ -267,11 +344,19 @@ fn scan_dart_functions(
         if arch == "aarch64" {
             for w_bytes in body.chunks_exact(4) {
                 let w = u32::from_le_bytes([w_bytes[0], w_bytes[1], w_bytes[2], w_bytes[3]]);
-                // `ldr xt, [x27, #imm12*8]`: unsigned offset load from x27 (PP = register 27).
-                // Encoding: `1111_1001_01 (imm12:12) (rn=27:5) (rt:5)` => `(w & 0xffc0_03e0) == 0xf940_0360`.
+                // `ldr xt, [x27, #imm12*8]`: PP = x27.
                 if (w & 0xffc0_03e0) == 0xf940_0360 {
                     let imm12 = (w >> 10) & 0xfff;
                     pool_offsets.push(imm12 * 8);
+                }
+            }
+        } else if matches!(arch, "arm" | "arm32") {
+            for w_bytes in body.chunks_exact(4) {
+                let w = u32::from_le_bytes([w_bytes[0], w_bytes[1], w_bytes[2], w_bytes[3]]);
+                // ARM32 Object Pool `PP` = `r5`: `ldr rt, [r5, #±imm12]` (`0xe595_xxxx` / `0xe515_xxxx`).
+                if (w & 0xff7f_0000) == 0xe515_0000 {
+                    let imm12 = w & 0xfff;
+                    pool_offsets.push(imm12);
                 }
             }
         }

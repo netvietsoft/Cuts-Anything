@@ -121,6 +121,10 @@ pub struct CppAstReport {
     /// Functions left out by `max_functions`.
     #[serde(default)]
     pub functions_over_budget: usize,
+    #[serde(default)]
+    pub adjustor_thunks_resolved: usize,
+    #[serde(default)]
+    pub try_catch_blocks_recovered: usize,
     pub headers: Vec<GeneratedCppFile>,
     pub sources: Vec<GeneratedCppFile>,
     pub oss_report: OssResolutionReport,
@@ -1707,6 +1711,22 @@ pub fn decompile_cpp_path_into(
         source: render_readme(&origin, &image, &counts, opts.max_functions),
     });
 
+    let mut try_catch_blocks_recovered = 0usize;
+    for src in &mut sources {
+        if src.relative_path.ends_with(".cpp") {
+            let folded =
+                crate::decompile::eh_structurer::fold_exception_handlers(&src.source, false);
+            if folded.try_blocks_folded > 0 || folded.catch_clauses_folded > 0 {
+                try_catch_blocks_recovered +=
+                    folded.try_blocks_folded + folded.catch_clauses_folded;
+                src.source = folded.text;
+            }
+        }
+    }
+    let adjustor_thunks_resolved = fs::read(&origin)
+        .map(|b| scan_cpp_adjustor_thunks(&b).len())
+        .unwrap_or(0);
+
     Ok(CppAstReport {
         status: "ok".into(),
         abi: abi_label,
@@ -1721,6 +1741,8 @@ pub fn decompile_cpp_path_into(
         functions_partial,
         functions_not_decompiled,
         functions_over_budget,
+        adjustor_thunks_resolved,
+        try_catch_blocks_recovered,
         headers,
         sources,
         oss_report,
@@ -3019,4 +3041,84 @@ mod tests {
         assert!(text.contains("not decompiled."));
         assert!(!text.contains("return"));
     }
+
+    #[test]
+    fn scans_x86_64_multiple_inheritance_this_adjustor_thunks() {
+        let mut buf = vec![0xCCu8; 32];
+        // sub rcx, 0x10; jmp +0x100
+        buf[4..8].copy_from_slice(&[0x48, 0x83, 0xE9, 0x10]);
+        buf[8] = 0xE9;
+        buf[9..13].copy_from_slice(&0x100i32.to_le_bytes());
+        let thunks = scan_cpp_adjustor_thunks(&buf);
+        assert_eq!(thunks.len(), 1);
+        assert_eq!(thunks[0].thunk_va, 4);
+        assert_eq!(thunks[0].this_delta, -0x10);
+        assert_eq!(thunks[0].target_va, 13 + 0x100);
+    }
+}
+
+/// Multiple-inheritance non-virtual `this`-adjustor thunk (`sub rcx, delta; jmp target`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CppAdjustorThunk {
+    pub thunk_va: u64,
+    pub target_va: u64,
+    pub this_delta: i64,
+}
+
+/// Scan executable bytes for x86-64 MSVC/Itanium multiple-inheritance `this`-adjustor thunks.
+pub fn scan_cpp_adjustor_thunks(bytes: &[u8]) -> Vec<CppAdjustorThunk> {
+    let mut out = Vec::new();
+    let cap = bytes.len().min(16 * 1024 * 1024);
+    let data = &bytes[..cap];
+    let mut i = 0usize;
+    while i + 9 <= data.len() && out.len() < 512 {
+        // `48 83 E9 <imm8>; E9 <rel32>` (sub rcx, imm8; jmp rel32)
+        if data[i] == 0x48 && data[i + 1] == 0x83 && data[i + 2] == 0xE9 && data[i + 4] == 0xE9 {
+            let delta = -i64::from(data[i + 3]);
+            let rel = i32::from_le_bytes([data[i + 5], data[i + 6], data[i + 7], data[i + 8]]);
+            let next_va = (i + 9) as u64;
+            let target_va = if rel >= 0 {
+                next_va.saturating_add(rel as u64)
+            } else {
+                next_va.saturating_sub(rel.unsigned_abs() as u64)
+            };
+            out.push(CppAdjustorThunk {
+                thunk_va: i as u64,
+                target_va,
+                this_delta: delta,
+            });
+            i += 9;
+            continue;
+        }
+        // `48 81 E9 <imm32>; E9 <rel32>` (sub rcx, imm32; jmp rel32)
+        if i + 12 <= data.len()
+            && data[i] == 0x48
+            && data[i + 1] == 0x81
+            && data[i + 2] == 0xE9
+            && data[i + 7] == 0xE9
+        {
+            let delta = -i64::from(u32::from_le_bytes([
+                data[i + 3],
+                data[i + 4],
+                data[i + 5],
+                data[i + 6],
+            ]));
+            let rel = i32::from_le_bytes([data[i + 8], data[i + 9], data[i + 10], data[i + 11]]);
+            let next_va = (i + 12) as u64;
+            let target_va = if rel >= 0 {
+                next_va.saturating_add(rel as u64)
+            } else {
+                next_va.saturating_sub(rel.unsigned_abs() as u64)
+            };
+            out.push(CppAdjustorThunk {
+                thunk_va: i as u64,
+                target_va,
+                this_delta: delta,
+            });
+            i += 12;
+            continue;
+        }
+        i += 1;
+    }
+    out
 }

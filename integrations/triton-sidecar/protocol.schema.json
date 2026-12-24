@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cuts Triton Sidecar IPC Protocol",
+  "type": "object",
+  "required": ["op"],
+  "properties": {
+    "id": { "type": ["string", "integer"] },
+    "op": {
+      "type": "string",
+      "enum": ["ping", "solve_opaque_predicate", "dse_block", "collapse_vm_handlers"]
+    },
+    "expr": { "type": "string" },
+    "statements": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "live_out": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "handlers": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  }
+}

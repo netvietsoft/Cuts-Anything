@@ -148,7 +148,7 @@ fn lift_transfers(
     if decoded.preload_hint().is_some() {
         return nop();
     }
-    if let Some(vfp) = vfp::lift(decoded, slot) {
+    if let Some(vfp) = vfp::lift_with_bytes(decoded, mode, bytes, slot) {
         return Some(vfp);
     }
     let transfer = transfers::lift(mode, bytes, record.address).or_else(|| {
@@ -158,21 +158,35 @@ fn lift_transfers(
     })?;
     if let Some(slot) = slot.filter(|slot| slot.condition < 14) {
         if enable_native
-            && let (
-                LiftStatus::Exact,
-                [
+            && transfer.0 == LiftStatus::Exact
+            && !transfer.1.is_empty()
+            && transfer.1.iter().all(|e| {
+                matches!(
+                    e,
                     Effect::Write {
-                        destination,
-                        value,
                         zero_extend_upper: false,
-                    },
-                ],
-            ) = (transfer.0, transfer.1.as_slice())
-            && let Some(bits) = location_bits(destination)
+                        ..
+                    }
+                )
+            })
         {
-            return Some((
-                LiftStatus::Exact,
-                vec![Effect::Write {
+            let mut guarded = Vec::with_capacity(transfer.1.len());
+            let mut ok = true;
+            for eff in &transfer.1 {
+                let Effect::Write {
+                    destination,
+                    value,
+                    zero_extend_upper: false,
+                } = eff
+                else {
+                    ok = false;
+                    break;
+                };
+                let Some(bits) = location_bits(destination) else {
+                    ok = false;
+                    break;
+                };
+                guarded.push(Effect::Write {
                     destination: destination.clone(),
                     value: Value::Select {
                         condition: SelectCondition::Arm32 {
@@ -183,8 +197,11 @@ fn lift_transfers(
                         bits,
                     },
                     zero_extend_upper: false,
-                }],
-            ));
+                });
+            }
+            if ok {
+                return Some((LiftStatus::Exact, guarded));
+            }
         }
         return Some(partial_thumb_it(
             "Thumb IT predicated memory effects are unsupported",

@@ -3702,6 +3702,306 @@ struct DecompileGodotGdcRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct BinaryIdOnlyRequest {
+    /// SHA-256 of the imported snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct Ue5IoStoreRequest {
+    /// SHA-256 of the imported UE5 `.utoc` snapshot.
+    binary_id: String,
+    /// Optional 64-hex AES-256 key for encrypted directory indices.
+    aes_key_hex: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DfirZipRequest {
+    /// SHA-256 of the imported artifact snapshot (may be a password-protected ZIP).
+    binary_id: String,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuthenticodeVerifyRequest {
+    /// SHA-256 of the imported PE snapshot.
+    binary_id: String,
+    /// Optional path to a caller-supplied CA/cert PEM file.
+    trust_store_path: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuthenticodeSignRequest {
+    /// SHA-256 of the imported PE snapshot.
+    binary_id: String,
+    /// Path to caller-supplied developer X.509 certificate PEM.
+    cert_pem_path: String,
+    /// Path to caller-supplied developer ECDSA P-256 PKCS#8 private key PEM.
+    key_pem_path: String,
+    /// Output PE path to write.
+    output_path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct PeAddSectionRequest {
+    /// SHA-256 of the imported PE snapshot.
+    binary_id: String,
+    /// New section name (1..=8 ASCII chars).
+    name: String,
+    /// Path to binary blob to store inside the section.
+    data_path: String,
+    /// Permissions: `r`, `rw`, `rx`, or `rwx`.
+    perms: Option<String>,
+    /// Shift section raw pointers when header slack is insufficient.
+    shift_headers: Option<bool>,
+    /// Output PE path to write.
+    output_path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct PeAddImportRequest {
+    /// SHA-256 of the imported PE snapshot.
+    binary_id: String,
+    /// DLL library name to import.
+    dll_name: String,
+    /// Export names or `#ordinal` strings.
+    functions: Vec<String>,
+    /// Optional section name (default `.cuts_im`).
+    section_name: Option<String>,
+    /// Output PE path to write.
+    output_path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct PeRebuildIatRequest {
+    /// SHA-256 of the imported PE dump snapshot.
+    binary_id: String,
+    /// JSON file mapping `{ "0xva": "dll!func" }`.
+    iat_map_path: String,
+    /// Optional OEP address (`0x...`).
+    oep: Option<String>,
+    /// Normalize `PointerToRawData = VirtualAddress`.
+    fix_unmapped_dump: Option<bool>,
+    /// Clear `DYNAMIC_BASE` (`0x0040`).
+    disable_aslr: Option<bool>,
+    /// Output PE path to write.
+    output_path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ElfAddNeededRequest {
+    /// SHA-256 of the imported ELF64 snapshot.
+    binary_id: String,
+    /// Shared library SONAME to prepend as `DT_NEEDED`.
+    soname: String,
+    /// Output ELF path to write.
+    output_path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MachoAddDylibRequest {
+    /// SHA-256 of the imported Mach-O 64 snapshot.
+    binary_id: String,
+    /// Install name (e.g. `@rpath/libhook.dylib`).
+    install_name: String,
+    /// Append or refresh ad-hoc `LC_CODE_SIGNATURE`.
+    refresh_adhoc_sign: Option<bool>,
+    /// Output Mach-O path to write.
+    output_path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct CleanCodePreviewRequest {
+    /// Raw messy C pseudocode snippet to transform via the 7-pass pipeline.
+    raw_c: String,
+    /// Optional function name.
+    function_name: Option<String>,
+    /// Optional virtual address (`0x...`).
+    va: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct CleanEmitProjectRequest {
+    /// SHA-256 of the imported binary snapshot.
+    binary_id: String,
+    /// Output directory for multi-file project + `readability_report.json`.
+    output_dir: String,
+    /// Style: `hand-written` or `annotated`.
+    style: Option<String>,
+    /// Max functions to emit (default 32).
+    max_functions: Option<usize>,
+    /// Include stripped CRT startup boilerplate instead of hiding it.
+    include_crt: Option<bool>,
+    /// Run `gcc -std=c99 -fsyntax-only` (or structural fallback) after emitting.
+    verify_compile: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct WinDriverAuditRequest {
+    /// SHA-256 of the imported Windows kernel driver `.sys` snapshot.
+    binary_id: String,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct PatchAuditRequest {
+    /// Path to old binary or `.c` source file.
+    old_path: String,
+    /// Path to new binary or `.c` source file.
+    new_path: String,
+    /// Focus mode: `security` or `game-offsets`.
+    focus: Option<String>,
+    /// Maximum function pairs to compare (default 64).
+    max_pairs: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VmDevirtRequest {
+    /// Optional SHA-256 of an imported binary snapshot.
+    binary_id: Option<String>,
+    /// Optional MBA expression string to simplify via pure-Rust bounded E-graph.
+    expr: Option<String>,
+    /// Optional entry virtual address (`0x...`).
+    entry: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct CrashSliceRequest {
+    /// SHA-256 of the imported binary snapshot.
+    binary_id: String,
+    /// Optional faulting IP (`0x...`).
+    crash_ip: Option<String>,
+    /// Optional path to a Windows Minidump (`.dmp`) file.
+    minidump_path: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VerifySyntaxRequest {
+    /// Target language: `rust` or `c99`.
+    language: String,
+    /// Source code string (for `rust`) or project directory path (for `c99`).
+    source_or_dir: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SplitApkPathRequest {
+    /// Path to `.xapk`, `.apks`, `.aab`, or nested-APK `.zip` container.
+    path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DesktopPathInspectRequest {
+    /// Path to Windows installer (`.exe`, `.7z`, `.nupkg`) or Node single-exe binary (read-only).
+    path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AabBundleInspectRequest {
+    /// Path to Google Play `.aab` bundle (read-only).
+    path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MobileAuditRequest {
+    /// Path to `.apk`, `.xapk`, `.apks`, `.aab`, or nested-APK `.zip` package (read-only).
+    path: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct Il2CppRecoverRequest {
+    /// Path to `.dat`, directory, `.apk`, or `.xapk` container.
+    path: String,
+    /// Optional override path to `libil2cpp.so` or `GameAssembly.dll`.
+    binary_path: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct FlatBuffersRecoverRequest {
+    /// Path to `.bytes` file, directory, UnityFS `.bundle`, or `.xapk`.
+    path: String,
+    /// Maximum decoded items returned inline (default 32).
+    max_items: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnityAddressablesRequest {
+    /// Path to `catalog.json`, directory, `.apk`, or `.xapk`.
+    path: String,
+    /// Maximum entries returned inline (default 128).
+    max_entries: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MalwareTriageRequest {
+    /// SHA-256 of the imported artifact snapshot.
+    binary_id: String,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+    /// Optional path to a compiled offline `.cuts-ioc` lookup table.
+    ioc_db_path: Option<String>,
+    /// Include an OASIS STIX 2.1 bundle inline under `stix2_bundle`.
+    export_stix2: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct YaraScanRequest {
+    /// SHA-256 of the imported artifact snapshot.
+    binary_id: String,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+    /// Optional path to custom YARA rules file.
+    rules_path: Option<String>,
+    /// Generate a draft YARA rule for analyst review.
+    emit_draft: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct CapaMapRequest {
+    /// SHA-256 of the imported artifact snapshot.
+    binary_id: String,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+    /// Optional path to custom TOML capability rules.
+    rules_path: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ConfigExtractRequest {
+    /// SHA-256 of the imported artifact snapshot.
+    binary_id: String,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+    /// Optional explicit UTF-8 RC4 key hint for candidate config decryption.
+    rc4_key: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SimMatchRequest {
+    /// SHA-256 of the imported artifact snapshot.
+    binary_id: String,
+    /// Path to a pre-built `.cuts-sim` MinHash/LSH index.
+    index_path: String,
+    /// Minimum estimated Jaccard similarity (`0.0..=1.0`).
+    min_score: Option<f64>,
+    /// Maximum number of nearest matches to return.
+    top_k: Option<usize>,
+    /// Optional ZIP archive password (read strictly in RAM).
+    zip_password: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct NativeLangAstRequest {
+    /// SHA-256 of the imported native ELF/PE/Mach-O snapshot.
+    binary_id: String,
+    /// Language hint: auto, zig, nim, d, ocaml, haskell, or fortran.
+    lang: Option<String>,
+    /// Maximum functions to lift (defaults to 64).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct ConvertSpineSkelRequest {
     /// SHA-256 of the imported Spine 2D binary `.skel` skeleton snapshot.
     binary_id: String,
@@ -3859,6 +4159,10 @@ struct RenderCsharpAstRequest {
     max_types: Option<usize>,
     /// Open-source library policy: auto (default), replace, graft, stub, or decompile.
     oss_policy: Option<String>,
+    /// Fold `<Prop>k__BackingField` + getter/setter pairs into C# auto-properties (default true).
+    fold_properties: Option<bool>,
+    /// Run balanced-brace & lexical syntax verification on emitted `.cs` files (default false).
+    verify_syntax: Option<bool>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -5132,6 +5436,18 @@ impl Cuts {
                                 "evm",
                                 "ebpf",
                                 "legacy",
+                                "js",
+                                "luau",
+                                "squirrel",
+                                "beam",
+                                "php",
+                                "perl",
+                                "move",
+                                "cairo",
+                                "hlsl",
+                                "metallib",
+                                "vb6",
+                                "ruby",
                             ]
                             .iter()
                             .any(|kind| tool.split('_').any(|part| part == *kind))
@@ -14644,6 +14960,1387 @@ impl Cuts {
 
     #[tool(
         annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported V8 cached bytecode (.jsc / bytenode) or QuickJS bytecode snapshot into readable JavaScript."
+    )]
+    async fn decompile_js_vm_bytecode(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::js_vm::decompile_js_vm_path(
+                &path,
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run one-shot DFIR malware triage (entropy, MD5/SHA1/SHA256/imphash/Rich/TLSH, Authenticode, IOCs, optional offline .cuts-ioc match & inline STIX 2.1 bundle)."
+    )]
+    async fn triage_malware(
+        &self,
+        Parameters(request): Parameters<MalwareTriageRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        let ioc_db = request.ioc_db_path.map(std::path::PathBuf::from);
+        let with_stix = request.export_stix2.unwrap_or(false);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::malware_triage::triage_path(
+                &path,
+                zip_pw.as_deref(),
+                None,
+                ioc_db.as_deref(),
+            )?;
+            let mut val = serde_json::to_value(&rep)?;
+            if with_stix {
+                let input = cuts::stix2_export::StixExportInput {
+                    sample_name: rep.sample_name.clone(),
+                    md5: rep.hashes.md5.clone(),
+                    sha1: rep.hashes.sha1.clone(),
+                    sha256: rep.hashes.sha256.clone(),
+                    imphash: rep.hashes.imphash.clone(),
+                    tlsh: rep.hashes.tlsh.clone(),
+                    ipv4s: rep.iocs.ipv4.clone(),
+                    domains: rep.iocs.domains.clone(),
+                    urls: rep.iocs.urls.clone(),
+                    yara_rules: Vec::new(),
+                    attack_techniques: Vec::new(),
+                    offline_attributions: rep
+                        .offline_matches
+                        .iter()
+                        .map(|m| (m.indicator.clone(), m.attribution.clone()))
+                        .collect(),
+                };
+                let bundle = cuts::stix2_export::build_stix2_bundle(&input);
+                if let Some(obj) = val.as_object_mut() {
+                    obj.insert("stix2_bundle".to_owned(), bundle);
+                }
+            }
+            Ok(val)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Resolve obfuscated API hash constants (ROR13, DJB2, SDBM, FNV-1a, CRC32, Murmur3, Jenkins) in an imported snapshot."
+    )]
+    async fn resolve_api_hashes(
+        &self,
+        Parameters(request): Parameters<DfirZipRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::api_hash::resolve_api_hashes_path(&path, zip_pw.as_deref(), None, None)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decode stack strings, XOR (1/4-byte), Base64, UTF-16LE, and RC4 candidate strings from an imported snapshot."
+    )]
+    async fn decode_obfuscated_strings(
+        &self,
+        Parameters(request): Parameters<DfirZipRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::string_decode::decode_strings_path(&path, zip_pw.as_deref(), None)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Scan an imported snapshot against built-in and optional custom YARA rules (with optional draft rule generation)."
+    )]
+    async fn scan_yara(&self, Parameters(request): Parameters<YaraScanRequest>) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        let rules = request.rules_path.map(std::path::PathBuf::from);
+        let emit_draft = request.emit_draft.unwrap_or(false);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::yara_scan::scan_yara_path(
+                &path,
+                zip_pw.as_deref(),
+                None,
+                rules.as_deref(),
+                true,
+                emit_draft,
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Map imports, resolved API hashes, and decoded strings of an imported snapshot to MITRE ATT&CK techniques."
+    )]
+    async fn map_mitre_capabilities(
+        &self,
+        Parameters(request): Parameters<CapaMapRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        let rules = request.rules_path.map(std::path::PathBuf::from);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::capa_map::map_path(
+                &path,
+                zip_pw.as_deref(),
+                rules.as_deref(),
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Statically triage Office OLE2/OOXML macros, PDF streams, Windows .lnk shortcuts, .msi, .hta, .vbs, and .vbe droppers."
+    )]
+    async fn triage_dropper(
+        &self,
+        Parameters(request): Parameters<DfirZipRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::dropper_triage::triage_path(
+                &path,
+                zip_pw.as_deref(),
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect packers and detect embedded/XOR-hidden PE payloads (read-only metadata, SHA-256, oep_address, iat_base, unbacked ranges)."
+    )]
+    async fn unpack_sample(
+        &self,
+        Parameters(request): Parameters<DfirZipRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::auto_unpack::unpack_path(
+                &path,
+                zip_pw.as_deref(),
+                None,
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Extract embedded C2/runtime JSON, key=value, decoded-string, or explicit RC4 configuration blobs."
+    )]
+    async fn extract_config(
+        &self,
+        Parameters(request): Parameters<ConfigExtractRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        let rc4_key = request.rc4_key;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::config_extract::extract_config_path(
+                    &path,
+                    zip_pw.as_deref(),
+                    rc4_key.as_deref().map(str::as_bytes),
+                )?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Query a pre-built .cuts-sim MinHash/LSH similarity index for nearest binary variants."
+    )]
+    async fn match_similarity(
+        &self,
+        Parameters(request): Parameters<SimMatchRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let index_path = std::path::PathBuf::from(request.index_path);
+        let min_score = request.min_score.unwrap_or(0.15);
+        let top_k = request.top_k.unwrap_or(10);
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let (name, bytes) =
+                cuts::quarantine_zip::load_input_bytes_maybe_zip(&path, zip_pw.as_deref(), None)?;
+            let idx = cuts::sim_index::SimIndex::load(&index_path)?;
+            Ok(serde_json::to_value(
+                idx.query(&name, &bytes, min_score, top_k),
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Clean-room triage of Windows Minidump (MDMP) and Linux ELF64 ET_CORE dumps (zero Volatility 3 VSL code)."
+    )]
+    async fn triage_memory_dump(
+        &self,
+        Parameters(request): Parameters<DfirZipRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::mem_triage::triage_memory_path(
+                &path,
+                zip_pw.as_deref(),
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Audit source-to-sink taint flows (command injection, buffer overflow, injection, deserialization) in an imported snapshot."
+    )]
+    async fn audit_taint(&self, Parameters(request): Parameters<DfirZipRequest>) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::taint_audit::audit_path(
+                &path,
+                zip_pw.as_deref(),
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect UEFI Firmware Volumes (_FVH), FFS entries, embedded PE modules, and known Boot/Runtime/SMM GUIDs."
+    )]
+    async fn triage_uefi(&self, Parameters(request): Parameters<DfirZipRequest>) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::uefi_triage::triage_uefi_path(
+                &path,
+                zip_pw.as_deref(),
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect PE Authenticode WIN_CERTIFICATE PKCS#7 metadata and X.509 certificate chain."
+    )]
+    async fn authenticode_inspect(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::authenticode::authenticode_inspect_path(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Verify PE Authenticode image digest (including PE Overlay) and ECDSA P-256/RSA signature offline."
+    )]
+    async fn authenticode_verify(
+        &self,
+        Parameters(request): Parameters<AuthenticodeVerifyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let trust = request.trust_store_path.map(std::path::PathBuf::from);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::authenticode::authenticode_verify_path(&path, trust.as_deref())?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Sign an imported PE snapshot to an output path using caller-supplied developer ECDSA P-256 certificate and PKCS#8 key PEM."
+    )]
+    async fn authenticode_sign(
+        &self,
+        Parameters(request): Parameters<AuthenticodeSignRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let cert = std::path::PathBuf::from(request.cert_pem_path);
+        let key = std::path::PathBuf::from(request.key_pem_path);
+        let out = std::path::PathBuf::from(request.output_path);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::authenticode::authenticode_sign_path(&path, &cert, &key, &out)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Append a new section to a PE32/PE32+ snapshot and write the rebuilt executable (preserving PE Overlay)."
+    )]
+    async fn pe_add_section(
+        &self,
+        Parameters(request): Parameters<PeAddSectionRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let name = request.name;
+        let data_p = std::path::PathBuf::from(request.data_path);
+        let perms = request.perms.unwrap_or_else(|| "rx".to_owned());
+        let shift_headers = request.shift_headers.unwrap_or(false);
+        let out = std::path::PathBuf::from(request.output_path);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let data = std::fs::read(&data_p)?;
+            Ok(serde_json::to_value(
+                cuts::pe_builder::pe_add_section_path(
+                    &path,
+                    &out,
+                    &cuts::pe_builder::AddSectionOpts {
+                        name,
+                        data,
+                        perms: cuts::pe_builder::SectionPerms::parse(&perms)?,
+                        shift_headers,
+                    },
+                )?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Non-destructively append a DLL import inside a new .cuts_imp section and clear BOUND_IMPORT."
+    )]
+    async fn pe_add_import(
+        &self,
+        Parameters(request): Parameters<PeAddImportRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let dll_name = request.dll_name;
+        let functions = request.functions;
+        let section_name = request
+            .section_name
+            .unwrap_or_else(|| ".cuts_im".to_owned());
+        let out = std::path::PathBuf::from(request.output_path);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::pe_builder::pe_add_import_path(
+                &path,
+                &out,
+                &cuts::pe_builder::AddImportOpts {
+                    dll_name,
+                    functions,
+                    section_name,
+                },
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Rebuild a PE Import Directory from a resolved RAM-dump IAT map, optionally fixing unmapped sections, setting OEP, and clearing ASLR."
+    )]
+    async fn pe_rebuild_iat(
+        &self,
+        Parameters(request): Parameters<PeRebuildIatRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let map_p = std::path::PathBuf::from(request.iat_map_path);
+        let oep_s = request.oep;
+        let fix_unmapped_dump = request.fix_unmapped_dump.unwrap_or(false);
+        let disable_aslr = request.disable_aslr.unwrap_or(false);
+        let out = std::path::PathBuf::from(request.output_path);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let raw_map: std::collections::BTreeMap<String, String> =
+                serde_json::from_str(&std::fs::read_to_string(&map_p)?)?;
+            let mut iat_map = std::collections::BTreeMap::new();
+            for (k, v) in raw_map {
+                let s = k.trim();
+                let addr = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                    u64::from_str_radix(h, 16)?
+                } else {
+                    s.parse::<u64>()?
+                };
+                iat_map.insert(addr, v);
+            }
+            let oep = match oep_s {
+                Some(os) => {
+                    let s = os.trim();
+                    Some(
+                        if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                            u64::from_str_radix(h, 16)?
+                        } else {
+                            s.parse::<u64>()?
+                        },
+                    )
+                }
+                None => None,
+            };
+            Ok(serde_json::to_value(
+                cuts::pe_builder::pe_rebuild_iat_path(
+                    &path,
+                    &out,
+                    &cuts::pe_builder::RebuildIatOpts {
+                        iat_map,
+                        oep,
+                        fix_unmapped_dump,
+                        disable_aslr,
+                    },
+                )?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Add a DT_NEEDED library entry to an ELF64 LE snapshot via a new trailing PT_LOAD segment."
+    )]
+    async fn elf_add_needed(
+        &self,
+        Parameters(request): Parameters<ElfAddNeededRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let soname = request.soname;
+        let out = std::path::PathBuf::from(request.output_path);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::elf_macho_builder::elf_add_needed_path(&path, &out, &soname)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Insert an LC_LOAD_DYLIB command into a Mach-O 64 LE snapshot with optional ad-hoc LC_CODE_SIGNATURE refresh."
+    )]
+    async fn macho_add_dylib(
+        &self,
+        Parameters(request): Parameters<MachoAddDylibRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let install_name = request.install_name;
+        let refresh = request.refresh_adhoc_sign.unwrap_or(false);
+        let out = std::path::PathBuf::from(request.output_path);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::elf_macho_builder::macho_add_dylib_path(&path, &out, &install_name, refresh)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run the 7-pass Clean Hand-Written Code Emitter in memory on raw pseudocode and return cleaned C + ReadabilityMetrics."
+    )]
+    async fn preview_clean_code(
+        &self,
+        Parameters(request): Parameters<CleanCodePreviewRequest>,
+    ) -> CallToolResult {
+        let name = request
+            .function_name
+            .unwrap_or_else(|| "sub_140001000".to_owned());
+        let va = request
+            .va
+            .as_deref()
+            .and_then(|s| u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0x1_4000_1000);
+        let rep = cuts::decompile::clean_code::clean_c_function(
+            va,
+            &name,
+            &request.raw_c,
+            &std::collections::BTreeMap::new(),
+            cuts::decompile::clean_code::CleanEmitStyle::HandWritten,
+        );
+        match serde_json::to_value(rep) {
+            Ok(mut v) => {
+                cuts::mcp_json::encode_addresses(&mut v);
+                CallToolResult::structured(v)
+            }
+            Err(e) => failure(e.into()),
+        }
+    }
+
+    #[tool(
+        annotations(destructive_hint = true, open_world_hint = false),
+        description = "Emit a multi-file hand-written C99 project + readability_report.json from an imported snapshot."
+    )]
+    async fn clean_emit_project(
+        &self,
+        Parameters(request): Parameters<CleanEmitProjectRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let out_dir = std::path::PathBuf::from(request.output_dir);
+        let style = request.style.unwrap_or_else(|| "hand-written".to_owned());
+        let max_functions = request.max_functions.unwrap_or(32);
+        let include_crt = request.include_crt.unwrap_or(false);
+        let verify_compile = request.verify_compile.unwrap_or(true);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::project_emitter::emit_clean_project(
+                    &path,
+                    &out_dir,
+                    &cuts::project_emitter::CleanEmitOpts {
+                        style: cuts::decompile::clean_code::CleanEmitStyle::parse(&style),
+                        with_report: true,
+                        max_functions,
+                        store_dir: None,
+                        include_crt,
+                        verify_compile,
+                    },
+                )?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Statically audit a Windows kernel driver (.sys WDM/KMDF/Minifilter) for CTL_CODE IOCTLs and BYOVD risks."
+    )]
+    async fn audit_win_driver(
+        &self,
+        Parameters(request): Parameters<WinDriverAuditRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::win_driver_audit::audit_win_driver_path(&path, zip_pw.as_deref(), None)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Semantically diff two binaries or C files for 1-Day security patches or game-update RVA migrations."
+    )]
+    async fn audit_patch_diff(
+        &self,
+        Parameters(request): Parameters<PatchAuditRequest>,
+    ) -> CallToolResult {
+        let old_p = std::path::PathBuf::from(request.old_path);
+        let new_p = std::path::PathBuf::from(request.new_path);
+        let focus = cuts::bindiff::semantic_diff::PatchFocus::parse(
+            request.focus.as_deref().unwrap_or("security"),
+        );
+        let max_pairs = request.max_pairs.unwrap_or(64);
+        match cuts::bindiff::semantic_diff::audit_patch_paths(
+            &old_p, &new_p, focus, max_pairs, None,
+        ) {
+            Ok(rep) => match serde_json::to_value(rep) {
+                Ok(mut v) => {
+                    cuts::mcp_json::encode_addresses(&mut v);
+                    CallToolResult::structured(v)
+                }
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Simplify nested MBA expressions via bounded pure-Rust E-graph or lift stack-VM bytecode to Clean-C."
+    )]
+    async fn devirtualize_vm_function(
+        &self,
+        Parameters(request): Parameters<VmDevirtRequest>,
+    ) -> CallToolResult {
+        if let Some(expr) = request.expr {
+            let rep = cuts::vm_devirt::simplify_mba_egraph(&expr);
+            return match serde_json::to_value(rep) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            };
+        }
+        let Some(bid_raw) = request.binary_id else {
+            return failure(anyhow::anyhow!("supply either `expr` or `binary_id`"));
+        };
+        let id = match normalize_id(&bid_raw) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let entry = request
+            .entry
+            .as_deref()
+            .and_then(|s| u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0x1_4000_0000);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::vm_devirt::devirtualize_vm_path(&path, entry, 256)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Slice backward from a faulting IP or Windows Minidump (.dmp) exception to unchecked inputs on Clean-C."
+    )]
+    async fn slice_crash_root_cause(
+        &self,
+        Parameters(request): Parameters<CrashSliceRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let ip = request
+            .crash_ip
+            .as_deref()
+            .and_then(|s| u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok());
+        let mdmp = request.minidump_path.map(std::path::PathBuf::from);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::crash_slice::slice_crash_path(
+                &path,
+                ip,
+                mdmp.as_deref(),
+                None,
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Verify emitted Rust 2024 source in-process via ra_ap_parser or a C99 project directory via gcc -fsyntax-only."
+    )]
+    async fn verify_emitted_syntax(
+        &self,
+        Parameters(request): Parameters<VerifySyntaxRequest>,
+    ) -> CallToolResult {
+        let rep = if request.language.eq_ignore_ascii_case("rust") {
+            Ok(cuts::verify_syntax::verify_rust_source(
+                &request.source_or_dir,
+            ))
+        } else {
+            cuts::verify_syntax::verify_c99_project(std::path::Path::new(&request.source_or_dir))
+        };
+        match rep {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a split Android package (.xapk, .apks, .aab, or nested-APK .zip) without extracting to disk."
+    )]
+    async fn inspect_split_apk(
+        &self,
+        Parameters(request): Parameters<SplitApkPathRequest>,
+    ) -> CallToolResult {
+        match cuts::split_apk::inspect_split_apk(std::path::Path::new(&request.path)) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Windows desktop installer (NSIS-3, 7z LZMA/LZMA2/BCJ, Squirrel .nupkg, Inno) in read-only mode without writing payload files to disk."
+    )]
+    async fn inspect_desktop_installer(
+        &self,
+        Parameters(request): Parameters<DesktopPathInspectRequest>,
+    ) -> CallToolResult {
+        match cuts::desktop_installer::inspect_or_unpack_installer(
+            std::path::Path::new(&request.path),
+            None,
+            true,
+        ) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Node.js single-executable binary (Vercel pkg, Node 20+ SEA, Bun standalone, Deno compile) in read-only mode."
+    )]
+    async fn inspect_node_single_exe(
+        &self,
+        Parameters(request): Parameters<DesktopPathInspectRequest>,
+    ) -> CallToolResult {
+        match cuts::node_sea_pkg::inspect_or_unpack_node_exe(
+            std::path::Path::new(&request.path),
+            None,
+            true,
+        ) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Google Play App Bundle (.aab): decode base/manifest/AndroidManifest.xml protobuf, resource table summary, module DEX/ABI layout, and protections."
+    )]
+    async fn inspect_aab_bundle(
+        &self,
+        Parameters(request): Parameters<AabBundleInspectRequest>,
+    ) -> CallToolResult {
+        let p = std::path::Path::new(&request.path);
+        match cuts::split_apk::VirtualSplitContainer::open(p) {
+            Ok(vc) => {
+                let split = vc.report();
+                let manifest = vc
+                    .read_specific("<aab>", "AndroidManifest.xml")
+                    .ok()
+                    .and_then(|b| cuts::aab_proto::decode_pb_xml(&b).ok());
+                let res_summary = vc
+                    .read_specific("<aab>", "resources.pb")
+                    .ok()
+                    .and_then(|b| cuts::aab_proto::decode_pb_resources(&b).ok())
+                    .map(|r| {
+                        serde_json::json!({
+                            "package_name": r.package_name,
+                            "resource_count": r.resource_count,
+                            "string_count": r.string_values.len(),
+                        })
+                    });
+                CallToolResult::structured(serde_json::json!({
+                    "split": split,
+                    "manifest": manifest,
+                    "resources": res_summary,
+                }))
+            }
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Audit protections inside .apk, .xapk, .apks, .aab, or .zip packages (PairIP/VMRunner, store stubs, DexGuard/SecNeo/LIAPP, SQLCipher/MMKV, AI models, Komprese .so)."
+    )]
+    async fn audit_mobile_protectors(
+        &self,
+        Parameters(request): Parameters<MobileAuditRequest>,
+    ) -> CallToolResult {
+        match cuts::split_apk::audit_mobile_package(std::path::Path::new(&request.path)) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Locate and de-obfuscate plain or disguised/index-shifted IL2CPP metadata inside .dat, .apk, or .xapk containers."
+    )]
+    async fn recover_il2cpp_container(
+        &self,
+        Parameters(request): Parameters<Il2CppRecoverRequest>,
+    ) -> CallToolResult {
+        let bin = request.binary_path.as_deref().map(std::path::Path::new);
+        match cuts::il2cpp::recover_il2cpp_from_path(std::path::Path::new(&request.path), bin, None)
+        {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Recover schema-less Google FlatBuffers (.fbs + JSON) from .bytes, directory, UnityFS .bundle, or .xapk."
+    )]
+    async fn recover_flatbuffers_schema(
+        &self,
+        Parameters(request): Parameters<FlatBuffersRecoverRequest>,
+    ) -> CallToolResult {
+        match cuts::flatbuffers_recover::recover_flatbuffers_path(
+            std::path::Path::new(&request.path),
+            None,
+            request.max_items.unwrap_or(32),
+        ) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decode Unity Addressables catalog.json binary keys, buckets, and entries from .json, .apk, or .xapk."
+    )]
+    async fn inspect_unity_addressables(
+        &self,
+        Parameters(request): Parameters<UnityAddressablesRequest>,
+    ) -> CallToolResult {
+        match cuts::unity_addressables::inspect_addressables_path(
+            std::path::Path::new(&request.path),
+            request.max_entries.unwrap_or(128),
+        ) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect IoT firmware filesystem images (SquashFS v4 hsqs, JFFS2 0x1985, UBIFS 0x06101831)."
+    )]
+    async fn extract_iot_fs(
+        &self,
+        Parameters(request): Parameters<DfirZipRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let zip_pw = request.zip_password;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::iot_fs::inspect_iot_path(
+                &path,
+                zip_pw.as_deref(),
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an imported Unreal Engine 5 Zen IOStore (.utoc) table of contents (mount point, chunk IDs, compression codecs)."
+    )]
+    async fn inspect_ue5_iostore(
+        &self,
+        Parameters(request): Parameters<Ue5IoStoreRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let key = request.aes_key_hex;
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::ue5_zen::inspect_utoc_path(
+                &path,
+                key.as_deref(),
+                0,
+                200,
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Unpack an imported RPG Maker RGSS archive (.rgssad/.rgss2a/.rgss3a), Ruby Marshal 4.8 script pack, or Ruby YARV (YARB) snapshot into Ruby (.rb)."
+    )]
+    async fn decompile_ruby_or_rgss(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::game_vm_extra::decompile_rgss_or_ruby_path(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Roblox / Open-Source Luau bytecode snapshot (v3..v6) into typed .luau source."
+    )]
+    async fn decompile_luau_bytecode(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::game_vm_extra::decompile_luau_bytecode(&std::fs::read(&path)?)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Squirrel VM (.cnut) bytecode snapshot into .nut source."
+    )]
+    async fn decompile_squirrel_cnut(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::game_vm_extra::decompile_squirrel_cnut(&std::fs::read(&path)?)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported DirectX DXBC (SM4/SM5) or DXIL (SM6) shader snapshot into HLSL."
+    )]
+    async fn decompile_directx_hlsl(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::shader_ast::decompile_directx_path(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Apple metallib (MTLB + AIR) shader library into Metal Shading Language (.metal)."
+    )]
+    async fn decompile_apple_metallib(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::shader_ast::decompile_metallib_path(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported AutoIt v3 (.a3x / PE overlay) or packaged PowerShell/Batch wrapper into .au3/.ps1/.bat."
+    )]
+    async fn decompile_windows_script(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::win_script::decompile_winscript_path(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Erlang/Elixir BEAM (.beam) module into .erl or .ex source."
+    )]
+    async fn decompile_beam_module(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::backend_vm::decompile_beam_path(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported PHP Zend OPcache (OPCACHE\\0) binary into .php, or report ionCube/SourceGuardian loader stubs."
+    )]
+    async fn decompile_php_opcache(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::backend_vm::decompile_php_opcache(&std::fs::read(&path)?)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Perl B::Bytecode (PLBC) or TclPro .tbc bytecode snapshot into .pl or .tcl."
+    )]
+    async fn decompile_perl_or_tcl_bytecode(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::backend_vm::decompile_perl_or_tcl(&std::fs::read(&path)?)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Sui/Aptos Move VM (.mv) module into readable .move source."
+    )]
+    async fn decompile_move_module(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::web3_vm::decompile_move_path(
+                &path,
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Solana SBF ELF program into Anchor Rust source and Anchor idl.json."
+    )]
+    async fn reconstruct_solana_anchor(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::web3_vm::reconstruct_solana_anchor(&std::fs::read(&path)?)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile an imported Starknet Sierra JSON contract class into Cairo 2 (.cairo) source."
+    )]
+    async fn decompile_starknet_cairo(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::web3_vm::decompile_starknet_sierra(&std::fs::read(&path)?)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Go native binary (gopclntab) into idiomatic .go packages and go.mod."
+    )]
+    async fn render_go_ast(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::go_ast::decompile_go_path(
+                &path,
+                Some(&state.store),
+                &cuts::go_ast::GoAstOptions {
+                    max_functions: 64,
+                    ..Default::default()
+                },
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Rust native binary (_R v0 & legacy) into idiomatic .rs modules and Cargo.toml."
+    )]
+    async fn render_rust_ast(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(cuts::rust_ast::decompile_rust_path(
+                &path,
+                Some(&state.store),
+                &cuts::rust_ast::RustAstOptions {
+                    max_functions: 64,
+                    ..Default::default()
+                },
+            )?)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Delphi/Object Pascal PE executable (TPF0 .dfm + VMT) into .pas and .dfm units."
+    )]
+    async fn render_delphi_ast(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::delphi_vb6_ast::reconstruct_delphi_pe(&path, Some(&state.store))?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Visual Basic 6 (VB5! P-Code / Native) PE executable into .vbp and .frm files."
+    )]
+    async fn decompile_vb6_binary(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            Ok(serde_json::to_value(
+                cuts::delphi_vb6_ast::decompile_vb6_pe(&path)?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Reconstruct an imported Zig, Nim, Dlang, OCaml, Haskell, or Fortran native binary into idiomatic target-language source."
+    )]
+    async fn render_native_language_ast(
+        &self,
+        Parameters(request): Parameters<NativeLangAstRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let lang_str = request.lang.unwrap_or_else(|| "auto".to_owned());
+        let max_f = request.max_functions.unwrap_or(64).clamp(1, 256);
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let lang = cuts::systems_func_ast::NativeLangKind::parse(&lang_str)?;
+            Ok(serde_json::to_value(
+                cuts::systems_func_ast::decompile_native_lang_path(
+                    &path,
+                    Some(&state.store),
+                    lang,
+                    max_f,
+                )?,
+            )?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
         description = "Convert an imported Spine 2D binary skeleton (.skel 3.8 / 4.x) snapshot into structured Spine JSON."
     )]
     async fn convert_spine_skel(
@@ -14967,6 +16664,8 @@ impl Cuts {
                 max_classes: max_c,
                 max_methods_per_class: 256,
                 hide_synthetic: request.hide_synthetic.unwrap_or(false),
+                app_only: false,
+                allow_fqns: None,
             };
             let rep = cuts::dalvik_java::decompile_dex_or_apk_path(&path, &opts, None, &[])?;
             Ok(serde_json::to_value(rep)?)
@@ -15002,6 +16701,7 @@ impl Cuts {
                     oss_policy: policy,
                     only_kotlin: request.only_kotlin.unwrap_or(true),
                     semantic_names: true,
+                    app_only: false,
                 },
             )
             .map_err(|e| anyhow::anyhow!(e))?;
@@ -15091,6 +16791,8 @@ impl Cuts {
                     oss_policy: policy,
                     oss_cache: None,
                     semantic_names: true,
+                    fold_properties: request.fold_properties.unwrap_or(true),
+                    verify_syntax: request.verify_syntax.unwrap_or(false),
                 },
             )
             .map_err(|e| anyhow::anyhow!(e))?;
@@ -15127,6 +16829,7 @@ impl Cuts {
                     package_filter: request.package_filter.clone(),
                     oss_policy: policy,
                     oss_cache: None,
+                    app_only: false,
                 },
             )
             .map_err(|e| anyhow::anyhow!(e))?;
@@ -23269,19 +24972,26 @@ mod tests {
                 "annotate",
                 "apply_signatures",
                 "apply_type",
+                "authenticode_sign",
                 "cancel_sweep",
+                "clean_emit_project",
                 "debug_breakpoint",
                 "debug_close",
                 "debug_open",
                 "debug_run",
                 "debug_write",
                 "define_types",
+                "elf_add_needed",
                 "import_annotations",
                 "interop_import",
                 "invoke_tool",
                 "load_debug_info",
+                "macho_add_dylib",
                 "patch",
                 "patch_write",
+                "pe_add_import",
+                "pe_add_section",
+                "pe_rebuild_iat",
                 "remove_types",
                 "run_dex_sweep_slice",
             ]
@@ -23303,24 +25013,53 @@ mod tests {
             named(|hints| hints.read_only_hint),
             [
                 "analyze_vm_dispatcher",
+                "audit_mobile_protectors",
+                "audit_patch_diff",
                 "audit_post_quantum_crypto",
+                "audit_taint",
+                "audit_win_driver",
+                "authenticode_inspect",
+                "authenticode_verify",
                 "cil_sweep_progress",
                 "compute_hashes",
                 "convert_spine_skel",
+                "decode_obfuscated_strings",
+                "decompile_apple_metallib",
+                "decompile_beam_module",
+                "decompile_directx_hlsl",
                 "decompile_godot_gdc",
+                "decompile_js_vm_bytecode",
+                "decompile_luau_bytecode",
+                "decompile_move_module",
+                "decompile_perl_or_tcl_bytecode",
+                "decompile_php_opcache",
+                "decompile_ruby_or_rgss",
+                "decompile_squirrel_cnut",
+                "decompile_starknet_cairo",
+                "decompile_vb6_binary",
+                "decompile_windows_script",
+                "devirtualize_vm_function",
                 "dex_sweep_progress",
                 "diagnose_reconstruction",
                 "discover_tools",
                 "dump_android_axml",
+                "extract_config",
+                "extract_iot_fs",
                 "extract_protocol_schemas",
+                "inspect_aab_bundle",
                 "inspect_component_graph",
+                "inspect_desktop_installer",
                 "inspect_dyld_image",
                 "inspect_fileset_image",
                 "inspect_gamemaker_form",
                 "inspect_godot_pck",
+                "inspect_node_single_exe",
                 "inspect_nuitka_binary",
+                "inspect_split_apk",
                 "inspect_state_flows",
                 "inspect_swf",
+                "inspect_ue5_iostore",
+                "inspect_unity_addressables",
                 "inspect_unity_assets",
                 "inspect_unity_html5_kit",
                 "inspect_unityfs",
@@ -23330,7 +25069,10 @@ mod tests {
                 "invoke_read_tool",
                 "jvm_sweep_progress",
                 "list_store",
+                "map_mitre_capabilities",
+                "match_similarity",
                 "preparation_status",
+                "preview_clean_code",
                 "pyc_sweep_progress",
                 "read_android_jni_binding",
                 "read_apfs_directory",
@@ -23379,20 +25121,36 @@ mod tests {
                 "read_wasm_function",
                 "read_wasm_sweep",
                 "reconstruct_apple_app",
+                "reconstruct_solana_anchor",
                 "reconstruct_system_architecture",
+                "recover_flatbuffers_schema",
+                "recover_il2cpp_container",
                 "render_android_jni",
                 "render_cpp_ast",
                 "render_csharp_ast",
                 "render_dart_ast",
+                "render_delphi_ast",
                 "render_dex_java",
+                "render_go_ast",
                 "render_kotlin_ast",
+                "render_native_language_ast",
+                "render_rust_ast",
+                "resolve_api_hashes",
                 "scan_crypto_signatures",
                 "scan_ps_tim",
                 "scan_ps_vag",
+                "scan_yara",
                 "search_source",
+                "slice_crash_root_cause",
                 "solve_algebraic_problem",
                 "sweep_job_status",
                 "sweep_progress",
+                "triage_dropper",
+                "triage_malware",
+                "triage_memory_dump",
+                "triage_uefi",
+                "unpack_sample",
+                "verify_emitted_syntax",
                 "verify_reconstructed_build",
                 "verify_secp256k1",
                 "wasm_sweep_progress",

@@ -739,7 +739,7 @@ fn decode_inspector_fields(
         }
     }
 
-    // 2) Try IL2CPP field names if metadata exists and script FQN matches
+    // 2) Try IL2CPP field names + sequential scalar/string decoding if metadata exists and script FQN matches
     if let (Some(meta), Some(fqn)) = (il2cpp_meta, script_fqn)
         && let Some(trec) = meta.types.iter().find(|t| {
             let full = if t.namespace.is_empty() {
@@ -750,11 +750,29 @@ fn decode_inspector_fields(
             full == fqn || t.name == fqn
         })
     {
+        let mut off = 0usize;
+        let mut recovered = serde_json::Map::new();
         for (fi, f) in trec.fields.iter().take(12).enumerate() {
             fields.insert(
                 format!("il2cpp_field_{fi}_{}", f.name),
                 json!(format!("token:0x{:x}", f.token)),
             );
+            if off + 4 <= tail.len() {
+                let mut probe = off;
+                if let Some(s) = r_aligned_str(tail, &mut probe, be)
+                    && !s.is_empty()
+                    && s.len() <= 64
+                    && s.bytes().all(|b| (0x20..0x7f).contains(&b))
+                {
+                    recovered.insert(f.name.clone(), json!(s));
+                    off = probe;
+                } else if let Some(v) = r_i32(tail, &mut off, be) {
+                    recovered.insert(f.name.clone(), json!(v));
+                }
+            }
+        }
+        if !recovered.is_empty() {
+            fields.insert("recovered_fields".into(), Value::Object(recovered));
         }
     }
 
@@ -1208,6 +1226,18 @@ fn collect_from_raw_blob(name: &str, bytes: Vec<u8>, out: &mut Vec<UnityAssetBlo
 
 pub fn collect_unity_serialized_blobs(input: &Path) -> Result<Vec<UnityAssetBlob>> {
     if input.is_file() {
+        if crate::split_apk::is_split_container_path(input) {
+            let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
+            let mut out = Vec::new();
+            let blobs = vc.read_entries_batch(|e| {
+                let low = e.virtual_path.to_ascii_lowercase();
+                low.ends_with(".unity3d") || low.ends_with(".assets") || low.ends_with(".bundle")
+            })?;
+            for (_, vp, data) in blobs {
+                collect_from_raw_blob(&vp, data, &mut out);
+            }
+            return Ok(out);
+        }
         let ext = input
             .extension()
             .and_then(|e| e.to_str())
@@ -1399,7 +1429,16 @@ pub fn reconstruct_unity_project(
 ) -> Result<UnityProjectReport> {
     let il2cpp_meta = metadata_path
         .and_then(|p| crate::unity_webgl::load_il2cpp_metadata_from_path(p).ok())
-        .and_then(|b| il2cpp::parse_metadata(&b).ok());
+        .and_then(|b| il2cpp::parse_metadata(&b).ok())
+        .or_else(|| {
+            if crate::split_apk::is_split_container_path(input) {
+                il2cpp::discover_and_parse_metadata_from_container(input)
+                    .ok()
+                    .map(|(_, _, p)| p)
+            } else {
+                None
+            }
+        });
 
     let blobs = collect_unity_serialized_blobs(input)?;
     if blobs.is_empty() {

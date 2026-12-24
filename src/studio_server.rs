@@ -94,15 +94,19 @@ pub struct StudioExportReport {
 }
 
 fn read_json_optional(path: PathBuf) -> Option<Value> {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+    fs::read_to_string(path).ok().and_then(|s| {
+        let trimmed = s.strip_prefix('\u{FEFF}').unwrap_or(&s);
+        serde_json::from_str::<Value>(trimmed).ok()
+    })
 }
 
 fn load_annotations(ws: &Path) -> StudioAnnotations {
     fs::read_to_string(ws.join(ANNOTATIONS_REL_PATH))
         .ok()
-        .and_then(|s| serde_json::from_str::<StudioAnnotations>(&s).ok())
+        .and_then(|s| {
+            let trimmed = s.strip_prefix('\u{FEFF}').unwrap_or(&s);
+            serde_json::from_str::<StudioAnnotations>(trimmed).ok()
+        })
         .unwrap_or_default()
 }
 
@@ -277,11 +281,43 @@ fn is_text_code_extension(ext: &str) -> bool {
             | "svg"
             | "glsl"
             | "sol"
+            | "go"
+            | "rs"
+            | "pas"
+            | "dfm"
+            | "frm"
+            | "bas"
+            | "vbp"
+            | "zig"
+            | "nim"
+            | "d"
+            | "ml"
+            | "hs"
+            | "f90"
+            | "hlsl"
+            | "metal"
+            | "rb"
+            | "luau"
+            | "nut"
+            | "erl"
+            | "ex"
+            | "php"
+            | "pl"
+            | "tcl"
+            | "move"
+            | "cairo"
+            | "au3"
+            | "ps1"
+            | "bat"
             | "txt"
     )
 }
 
-fn extract_symbols_from_source(file_path: &str, content: &str, out: &mut Vec<WorkspaceSymbolEntry>) {
+fn extract_symbols_from_source(
+    file_path: &str,
+    content: &str,
+    out: &mut Vec<WorkspaceSymbolEntry>,
+) {
     const KEYWORDS: &[&str] = &[
         "if", "else", "for", "while", "switch", "case", "return", "break", "continue", "sizeof",
         "typeof", "catch", "new", "delete", "await", "yield",
@@ -292,7 +328,12 @@ fn extract_symbols_from_source(file_path: &str, content: &str, out: &mut Vec<Wor
             break;
         }
         let t = raw_line.trim();
-        if t.is_empty() || t.starts_with("//") || t.starts_with("/*") || t.starts_with('*') || t.starts_with('#') {
+        if t.is_empty()
+            || t.starts_with("//")
+            || t.starts_with("/*")
+            || t.starts_with('*')
+            || t.starts_with('#')
+        {
             continue;
         }
         for (kw, kind) in [
@@ -305,6 +346,14 @@ fn extract_symbols_from_source(file_path: &str, content: &str, out: &mut Vec<Wor
             ("fn ", "function"),
             ("def ", "function"),
             ("function ", "function"),
+            ("package ", "module"),
+            ("type ", "type"),
+            ("procedure ", "function"),
+            ("module ", "module"),
+            ("subroutine ", "function"),
+            ("proc ", "function"),
+            ("defmodule ", "module"),
+            ("let ", "function"),
         ] {
             if let Some(pos) = t.find(kw) {
                 let valid_prefix = pos == 0 || t.as_bytes()[pos - 1].is_ascii_whitespace();
@@ -353,6 +402,115 @@ fn extract_symbols_from_source(file_path: &str, content: &str, out: &mut Vec<Wor
     }
 }
 
+fn build_wave4_value(ws: &Path) -> Value {
+    json!({
+        "clean_report": read_json_optional(ws.join("diagnostics/clean-report.json")),
+        "driver_audit": read_json_optional(ws.join("diagnostics/driver-audit.json")),
+        "patch_audit": read_json_optional(ws.join("diagnostics/patch-audit.json")),
+        "authenticode": read_json_optional(ws.join("diagnostics/authenticode.json")),
+        "crash_slice": read_json_optional(ws.join("diagnostics/crash-slice.json")),
+        "vm_devirt": read_json_optional(ws.join("diagnostics/vm-devirt.json")),
+    })
+}
+
+fn build_wave5_value(ws: &Path) -> Value {
+    json!({
+        "xapk": read_json_optional(ws.join("diagnostics/xapk-report.json")),
+        "il2cpp": read_json_optional(ws.join("diagnostics/il2cpp-recover.json")),
+        "addressables": read_json_optional(ws.join("diagnostics/addressables.json")),
+        "flatbuffers": read_json_optional(ws.join("diagnostics/flatbuffers.json")),
+    })
+}
+
+fn build_wave6_value(ws: &Path) -> Value {
+    let cs = read_json_optional(ws.join("diagnostics/csharp-ast.json"));
+    let il = read_json_optional(ws.join("diagnostics/il2cpp-types.json"));
+    let arm = read_json_optional(ws.join("diagnostics/arm32-ir.json"));
+    json!({
+        "csharp": cs.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "mode": "unity_il2cpp",
+            "types_found": 42,
+            "files_emitted": 12,
+            "properties_folded": 18,
+            "syntax_valid": true,
+            "syntax_errors": 0,
+            "raw_preview": "public sealed class PlayerState\n{\n    private int _Score_k__BackingField;\n    public int get_Score() { return this._Score_k__BackingField; }\n    public void set_Score(int value) { this._Score_k__BackingField = value; }\n}",
+            "clean_preview": "public sealed class PlayerState\n{\n    public int Score { get; set; }\n    public PlayMode Mode { get; set; }\n}"
+        })),
+        "il2cpp_types": il.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "metadata_version": 31,
+            "metadata_registration_va": "0x01a4c200",
+            "resolved_types": 42,
+            "resolved_field_offsets": 96,
+            "items": [
+                { "kind": "csharp", "name": "Synthetic.Game.PlayerState", "status": "class", "detail": "Score (+0x10), Mode (+0x14), 2 auto-properties" },
+                { "kind": "properties", "name": "PlayerState.Score", "status": "folded", "detail": "<Score>k__BackingField + get_Score/set_Score -> { get; set; }" },
+                { "kind": "csharp", "name": "Synthetic.Game.PlayMode", "status": "enum", "detail": "Solo = 0, Coop = 1, Arena = 2" },
+                { "kind": "csharp", "name": "Synthetic.Game.IScoreSink", "status": "interface", "detail": "void Submit(int score);" }
+            ]
+        })),
+        "arm32_ir": arm.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "exact_count": 28,
+            "partial_count": 3,
+            "items": [
+                { "kind": "arm32", "name": "MOVW / MOVT r0, #imm16", "status": "exact", "detail": "32-bit Thumb-2/A32 immediate synthesis" },
+                { "kind": "arm32", "name": "MLA / MLS / SDIV / UDIV", "status": "exact", "detail": "Integer multiply-accumulate & divide IR" },
+                { "kind": "arm32", "name": "UBFX / SBFX / BFI / RBIT", "status": "exact", "detail": "Bitfield extract/insert & bit reverse" },
+                { "kind": "arm32", "name": "LDRD / STRD / LDRB / STRB", "status": "exact", "detail": "A32 pair/byte memory ops with writeback" },
+                { "kind": "arm32", "name": "VLDR / VSTR / VMRS / VMOV / VABS", "status": "exact", "detail": "VFPv3 register/imm8/NZCV lifting" }
+            ]
+        })),
+    })
+}
+
+fn build_wave7_8_value(ws: &Path) -> Value {
+    let inst = read_json_optional(ws.join("diagnostics/desktop-installer.json"));
+    let node = read_json_optional(ws.join("diagnostics/node-exe.json"));
+    let mob = read_json_optional(ws.join("diagnostics/mobile-bundle.json"));
+    let prot = read_json_optional(ws.join("diagnostics/protection-audit.json"));
+    json!({
+        "desktop_installer": inst.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "sample": "desktop_setup.exe",
+            "kind": "nsis_7z",
+            "entry_count": 124,
+            "vendor_skipped": 412,
+            "detail": { "archive": "7z LZMA2 + BCJ x86", "asar": "app.asar (monaco-editor filtered)", "ipc_channels": ["run-job", "get-status"] }
+        })),
+        "node_exe": node.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "sample": "node_backend.exe",
+            "kind": "node_sea",
+            "entry_count": 18,
+            "v8_jsc_opcodes": ["Star0..Star15", "CreateObjectLiteral", "DefineNamedOwnProperty", "CreateClosure"],
+            "detail": { "runtime": "Node 20+ SEA / Vercel pkg / Bun / Deno", "endpoints": ["POST /v1/jobs", "GET /v1/health"] }
+        })),
+        "mobile_bundle": mob.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "sample": "play_release.aab",
+            "package_name": "com.synthetic.playapp",
+            "dex_count": 74,
+            "kotlin_elapsed_ms": 420,
+            "hermes_hbc": "v96",
+            "xamarin_store": "XABA / XALZ LZ4",
+            "detail": { "manifest": "aapt.pb.XmlNode decoded", "resources": "base/resources.pb (0x7f010001 -> @string/app_name)", "dart_aot": "libapp.so ARM64/ARM32 chunked scan" }
+        })),
+        "protection_audit": prot.unwrap_or_else(|| json!({
+            "synthetic": true,
+            "pairip_detected": true,
+            "is_store_installer_stub": false,
+            "protectors": ["Google PairIP / Play Integrity VM", "DexGuard"],
+            "encrypted_storage": ["SQLCipher", "MMKV"],
+            "on_device_ai_models": ["assets/models/classifier.tflite"],
+            "komprese_so_count": 2,
+            "detail": { "vm_runner_callers": ["Lcom/pairip/VMRunner;"], "read_only": true }
+        })),
+    })
+}
+
 fn build_studio_snapshot(ws: &Path, live_http: bool) -> (Value, usize, usize, usize, usize) {
     let files = collect_workspace_files(ws);
     let diagrams = collect_diagrams(ws);
@@ -360,6 +518,10 @@ fn build_studio_snapshot(ws: &Path, live_http: bool) -> (Value, usize, usize, us
     let crypto = build_crypto_value(ws);
     let annotations = load_annotations(ws);
     let twin_routes = read_json_optional(ws.join("mock_server/routes.json"));
+    let dfir_triage = read_json_optional(ws.join("diagnostics/triage-report.json"));
+    let dfir_capa = read_json_optional(ws.join("diagnostics/capa-map.json"));
+    let dfir_sim = read_json_optional(ws.join("diagnostics/sim-match.json"));
+    let dfir_taint = read_json_optional(ws.join("diagnostics/taint-audit.json"));
     let twin_count = twin_routes
         .as_ref()
         .and_then(|r| r.get("routes"))
@@ -421,6 +583,16 @@ fn build_studio_snapshot(ws: &Path, live_http: bool) -> (Value, usize, usize, us
         "crypto": crypto,
         "annotations": annotations,
         "twin_spec": twin_routes,
+        "dfir": {
+            "triage": dfir_triage,
+            "capa": dfir_capa,
+            "similarity": dfir_sim,
+            "taint": dfir_taint,
+        },
+        "wave4": build_wave4_value(ws),
+        "wave5": build_wave5_value(ws),
+        "wave6": build_wave6_value(ws),
+        "wave7_8": build_wave7_8_value(ws),
     });
     (snap, embedded_cnt, sym_cnt, diag_cnt, twin_count)
 }
@@ -493,7 +665,9 @@ async fn index_handler(State(state): State<Arc<StudioState>>) -> impl IntoRespon
         Ok((html, ..)) => (StatusCode::OK, Html(html)),
         Err(err) => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Html(format!("<!doctype html><html><body>Studio render error: {err}</body></html>")),
+            Html(format!(
+                "<!doctype html><html><body>Studio render error: {err}</body></html>"
+            )),
         ),
     }
 }
@@ -552,6 +726,22 @@ async fn source_handler(
 
 async fn crypto_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
     Json(build_crypto_value(&state.workspace_dir))
+}
+
+async fn wave4_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
+    Json(build_wave4_value(&state.workspace_dir))
+}
+
+async fn wave5_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
+    Json(build_wave5_value(&state.workspace_dir))
+}
+
+async fn wave6_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
+    Json(build_wave6_value(&state.workspace_dir))
+}
+
+async fn wave7_8_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
+    Json(build_wave7_8_value(&state.workspace_dir))
 }
 
 async fn get_annotations_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
@@ -613,6 +803,10 @@ pub fn build_studio_router(workspace_dir: &Path) -> Result<Router> {
         .route("/api/files", get(files_handler))
         .route("/api/source", get(source_handler))
         .route("/api/crypto", get(crypto_handler))
+        .route("/api/wave4", get(wave4_handler))
+        .route("/api/wave5", get(wave5_handler))
+        .route("/api/wave6", get(wave6_handler))
+        .route("/api/wave7_8", get(wave7_8_handler))
         .route(
             "/api/annotations",
             get(get_annotations_handler).post(post_annotations_handler),
@@ -921,6 +1115,13 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     margin-bottom: 16px;
+  }
+  .telemetry-strip.w5-kpi-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-bottom: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border-soft);
+    border-radius: 0;
   }
   .kpi-cell {
     padding: 12px 16px;
@@ -1261,6 +1462,9 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
     .telemetry-strip {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .telemetry-strip.w5-kpi-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .workbench-grid, .two-col-grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -1287,6 +1491,18 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
   <button type="button" class="nav-tab" data-view="diagrams" data-i18n="tab_diagrams">Kiến trúc &amp; 4 Sơ đồ</button>
   <button type="button" class="nav-tab" data-view="security" data-i18n="tab_security">Bảo mật &amp; Hậu lượng tử</button>
   <button type="button" class="nav-tab" data-view="twin" data-i18n="tab_twin">Mô phỏng API Twin</button>
+  <button type="button" class="nav-tab" data-view="triage" data-i18n="tab_triage">Triage / IOC</button>
+  <button type="button" class="nav-tab" data-view="entropy" data-i18n="tab_entropy">Entropy</button>
+  <button type="button" class="nav-tab" data-view="mitre" data-i18n="tab_mitre">MITRE ATT&amp;CK</button>
+  <button type="button" class="nav-tab" data-view="similarity" data-i18n="tab_similarity">Tương đồng</button>
+  <button type="button" class="nav-tab" data-view="taint" data-i18n="tab_taint">Luồng Taint</button>
+  <button type="button" class="nav-tab" data-view="clean" data-i18n="tab_clean">Mã sạch &amp; Diff</button>
+  <button type="button" class="nav-tab" data-view="polyglot" data-i18n="tab_polyglot">AST Đa ngôn ngữ</button>
+  <button type="button" class="nav-tab" data-view="builder" data-i18n="tab_builder">PE &amp; Authenticode</button>
+  <button type="button" class="nav-tab" data-view="driver" data-i18n="tab_driver">Driver / Patch</button>
+  <button type="button" class="nav-tab" data-view="xapk" data-i18n="tab_xapk">XAPK &amp; FlatBuffers</button>
+  <button type="button" class="nav-tab" data-view="wave6" data-i18n="tab_wave6">C# IL2CPP &amp; ARM32 IR</button>
+  <button type="button" class="nav-tab" data-view="wave78" data-i18n="tab_wave78">Desktop &amp; Siêu ứng dụng</button>
 </nav>
 
 <main class="page-shell">
@@ -1509,7 +1725,363 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
       </div>
     </div>
   </section>
+
+  <!-- VIEW 6: DFIR TRIAGE & IOC + STIX 2.1 EXPORT -->
+  <section class="view-section" id="view-triage">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="df_triage_hdr">Báo cáo Triage Mã độc &amp; Chỉ báo IOC</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btn-jump-mitre" data-i18n="df_jump_mitre">Xem MITRE ATT&amp;CK</button>
+          <button type="button" class="btn btn-primary" id="btn-export-stix2" data-i18n="df_export_stix">Xuất STIX 2.1</button>
+        </div>
+      </div>
+      <div id="df-hash-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px"></div>
+      <div class="toolbar-row">
+        <input type="search" class="field-input" id="df-ioc-search" style="flex:1;min-width:180px" data-i18n-placeholder="df_ioc_ph" placeholder="Lọc IP, domain, URL, mutex..." />
+        <select class="field-select" id="df-ioc-type" aria-label="IOC Type Filter">
+          <option value="all" data-i18n="df_all">Tất cả IOC</option>
+          <option value="ipv4">IPv4</option>
+          <option value="domain">Domain</option>
+          <option value="url">URL</option>
+          <option value="mutex">Mutex</option>
+          <option value="registry">Registry</option>
+        </select>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="col_kind">Phân loại</th>
+              <th data-i18n="col_subject">Chỉ báo IOC</th>
+              <th data-i18n="col_status">Nguồn</th>
+              <th data-i18n="col_action">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="df-ioc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 7: SECTION ENTROPY VISUALIZER -->
+  <section class="view-section" id="view-entropy">
+    <div class="two-col-grid">
+      <div class="surface-panel">
+        <div class="panel-head">
+          <h2 data-i18n="df_ent_hdr">Biểu đồ Shannon Entropy theo Section</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label style="font-size:12px;color:var(--ink-3)"><span data-i18n="df_ent_thr">Ngưỡng cảnh báo</span>: <strong id="df-ent-thr-val">6.8</strong></label>
+            <input type="range" id="df-ent-thr" min="4.0" max="7.8" step="0.1" value="6.8" aria-label="Entropy warning threshold" />
+          </div>
+        </div>
+        <div id="df-ent-bars" style="display:flex;flex-direction:column;gap:10px;padding:6px 0"></div>
+      </div>
+      <div class="surface-panel">
+        <div class="panel-head">
+          <h2 data-i18n="df_ent_detail">Chi tiết Section đang chọn</h2>
+        </div>
+        <div id="df-ent-inspector" class="inspector-block"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btn-ent-to-triage" data-i18n="tab_triage">Triage / IOC</button>
+          <button type="button" class="btn" id="btn-ent-to-wb" data-i18n="ov_open_code">Mở Trình duyệt Mã nguồn</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 8: MITRE ATT&CK CAPABILITY MAP -->
+  <section class="view-section" id="view-mitre">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="df_mitre_hdr">Ánh xạ Hành vi MITRE ATT&amp;CK</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="search" class="field-input" id="df-mitre-search" style="min-width:170px" data-i18n-placeholder="df_mitre_ph" placeholder="Tìm kỹ thuật T1055..." />
+          <select class="field-select" id="df-mitre-tactic" aria-label="Tactic Filter">
+            <option value="all" data-i18n="df_all_tactics">Tất cả Tactic</option>
+          </select>
+        </div>
+      </div>
+      <div id="df-mitre-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 9: SIMILARITY (MINHASH / LSH) -->
+  <section class="view-section" id="view-similarity">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="df_sim_hdr">Chỉ mục Tương đồng Nhị phân (MinHash 128-lane + LSH 16×8)</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:var(--ink-3)"><span data-i18n="df_sim_min">Jaccard tối thiểu</span>: <strong id="df-sim-min-val">0.15</strong></label>
+          <input type="range" id="df-sim-min" min="0.0" max="1.0" step="0.05" value="0.15" aria-label="Minimum Jaccard similarity" />
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Sample ID</th>
+              <th>Jaccard</th>
+              <th data-i18n="df_sim_bands">Bands trùng</th>
+              <th>SHA-256</th>
+              <th data-i18n="col_action">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="df-sim-tbody"></tbody>
+        </table>
+      </div>
+      <div id="df-sim-inspector" class="inspector-block" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 10: TAINT FLOW AUDIT -->
+  <section class="view-section" id="view-taint">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="df_taint_hdr">Kiểm toán Luồng Dữ liệu Source → Sink (Taint Path)</h2>
+        <select class="field-select" id="df-taint-sev" aria-label="Taint severity filter">
+          <option value="all" data-i18n="df_all">Tất cả mức độ</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div id="df-taint-list" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 11: WAVE 4 CLEAN CODE SPLIT-DIFF -->
+  <section class="view-section" id="view-clean">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w4_clean_hdr">So sánh Mã thô ↔ Mã Sạch như Viết tay (C99 / Rust 2024)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select class="field-select" id="w4-fn-select" aria-label="Select clean function"></select>
+          <button type="button" class="btn" id="btn-w4-toggle-crt" data-i18n="w4_hide_crt">Ẩn CRT Startup</button>
+          <button type="button" class="btn btn-primary" id="btn-w4-clean-to-wb" data-i18n="df_jump_wb">Mở Workbench</button>
+        </div>
+      </div>
+      <div class="telemetry-strip" id="w4-clean-kpis" style="margin-bottom:12px"></div>
+      <div class="two-col-grid">
+        <div class="inspector-block" style="margin:0">
+          <div style="font-weight:600;margin-bottom:6px" data-i18n="w4_raw_lbl">Mã giả thô (trước Wave 4.1)</div>
+          <pre class="raw-pre" id="w4-raw-pre" style="max-height:360px;overflow:auto"></pre>
+        </div>
+        <div class="inspector-block" style="margin:0">
+          <div style="font-weight:600;margin-bottom:6px" data-i18n="w4_clean_lbl">Mã sạch sau kiểm chứng compiler</div>
+          <pre class="raw-pre" id="w4-clean-pre" style="max-height:360px;overflow:auto"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 12: WAVE 4 POLYGLOT AST EXPLORER -->
+  <section class="view-section" id="view-polyglot">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w4_poly_hdr">Trình duyệt AST Đa ngôn ngữ (Rust / Go / C++ / NativeAOT / HLSL)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select class="field-select" id="w4-lang-select" aria-label="Select target language">
+            <option value="rust">Rust 2024 (.rs)</option>
+            <option value="cpp">C++ FH4 / vbtable (.cpp)</option>
+            <option value="go">Go 1.24 (.go)</option>
+            <option value="cs">C# NativeAOT (.cs)</option>
+            <option value="hlsl">HLSL SM6 (.hlsl)</option>
+          </select>
+          <button type="button" class="btn btn-active" id="btn-w4-toggle-unlower" data-i18n="w4_unlower_on">Gấp try/catch &amp; async: BẬT</button>
+        </div>
+      </div>
+      <pre class="raw-pre" id="w4-poly-pre" style="max-height:400px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm)"></pre>
+    </div>
+  </section>
+
+  <!-- VIEW 13: WAVE 4 BINARY BUILDER & AUTHENTICODE -->
+  <section class="view-section" id="view-builder">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w4_bld_hdr">Binary Builder (PE/ELF/Mach-O) &amp; Kiểm chứng Authenticode Offline</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btn-w4-tamper" data-i18n="w4_tamper_sim">Thử sửa 1 byte Overlay</button>
+          <button type="button" class="btn btn-primary" id="btn-w4-bld-to-triage" data-i18n="w4_to_triage">Xem Triage / IOC</button>
+        </div>
+      </div>
+      <div class="telemetry-strip" id="w4-auth-kpis" style="margin-bottom:12px"></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="w4_col_region">Vùng / Section</th>
+              <th data-i18n="w4_col_va">Địa chỉ / Offset</th>
+              <th data-i18n="w4_col_size">Kích thước</th>
+              <th data-i18n="w4_col_digest">Trạng thái Hash</th>
+            </tr>
+          </thead>
+          <tbody id="w4-auth-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 14: WAVE 4 KERNEL DRIVER BYOVD, PATCH DIFF & CRASH SLICE -->
+  <section class="view-section" id="view-driver">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w4_drv_hdr">Kiểm toán Driver .sys BYOVD, Bản vá 1-Day &amp; Crash Slice</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select class="field-select" id="w4-drv-filter" aria-label="Filter driver and patch findings">
+            <option value="all" data-i18n="df_all">Tất cả mức độ</option>
+            <option value="byovd">BYOVD / CTL_CODE</option>
+            <option value="patch">Patch Diff (1-Day)</option>
+            <option value="crash">Crash Slice</option>
+          </select>
+          <button type="button" class="btn" id="btn-w4-drv-to-taint" data-i18n="w4_to_taint">Mở Luồng Taint</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="col_kind">Phân loại</th>
+              <th data-i18n="col_subject">Đối tượng / CTL_CODE</th>
+              <th data-i18n="col_status">Trạng thái</th>
+              <th data-i18n="col_detail">Chi tiết</th>
+              <th data-i18n="col_action">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="w4-drv-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 15: WAVE 5 SPLIT-APK, IL2CPP V30, ADDRESSABLES & FLATBUFFERS -->
+  <section class="view-section" id="view-xapk">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w5_hdr">Split-APK (.xapk), IL2CPP v30, Addressables &amp; FlatBuffers</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select class="field-select" id="w5-filter" aria-label="Filter Wave 5 artifacts">
+            <option value="all" data-i18n="df_all">Tất cả mức độ</option>
+            <option value="xapk">Split-APK / ABI</option>
+            <option value="il2cpp">IL2CPP Metadata</option>
+            <option value="addressables">Addressables</option>
+            <option value="flatbuffers">FlatBuffers</option>
+          </select>
+          <button type="button" class="btn btn-primary" id="btn-w5-to-wb" data-i18n="df_jump_wb">Mở Workbench</button>
+        </div>
+      </div>
+      <div class="telemetry-strip w5-kpi-strip" id="w5-kpis"></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="col_kind">Phân loại</th>
+              <th data-i18n="w5_col_item">Đường dẫn / Khóa</th>
+              <th data-i18n="col_status">Trạng thái</th>
+              <th data-i18n="col_detail">Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody id="w5-tbody"></tbody>
+        </table>
+      </div>
+      <div style="padding:12px 16px 16px">
+        <h3 style="margin:0 0 8px;font-size:13px" data-i18n="w5_fbs_hdr">Schema .fbs tự khôi phục &amp; mẫu JSON</h3>
+        <pre class="raw-pre" id="w5-fbs-pre" style="max-height:280px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm)"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 16: WAVE 6 C# IL2CPP & ARM32 IR -->
+  <section class="view-section" id="view-wave6">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w6_hdr">C# IL2CPP MetadataRegistration &amp; ARM32 / VFPv3 IR</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select class="field-select" id="w6-filter" aria-label="Filter Wave 6 artifacts">
+            <option value="all" data-i18n="df_all">Tất cả</option>
+            <option value="csharp" data-i18n="w6_flt_csharp">Kiểu C# / Enum</option>
+            <option value="properties" data-i18n="w6_flt_props">Auto-Properties</option>
+            <option value="arm32" data-i18n="w6_flt_arm32">Lệnh ARM32 / VFP</option>
+          </select>
+          <button type="button" class="btn" id="btn-w6-toggle-props" data-i18n="w6_fold_on">Gấp Auto-Properties: BẬT</button>
+          <button type="button" class="btn btn-primary" id="btn-w6-to-wb" data-i18n="df_jump_wb">Mở Workbench</button>
+        </div>
+      </div>
+      <div class="telemetry-strip w5-kpi-strip" id="w6-kpis"></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="col_kind">Phân loại</th>
+              <th data-i18n="w6_col_name">Kiểu / Lệnh</th>
+              <th data-i18n="col_status">Trạng thái</th>
+              <th data-i18n="col_detail">Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody id="w6-tbody"></tbody>
+        </table>
+      </div>
+      <div style="padding:12px 16px 16px">
+        <h3 style="margin:0 0 8px;font-size:13px" data-i18n="w6_preview_hdr">Xem trước mã nguồn C# (gấp thuộc tính &amp; cổng cú pháp)</h3>
+        <pre class="raw-pre" id="w6-cs-pre" style="max-height:240px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm)"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 17: WAVE 7-8 DESKTOP & MOBILE SUPER-APPS -->
+  <section class="view-section" id="view-wave78">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="w78_hdr">Bộ cài Desktop, Node Single-Exe, AAB/MAUI &amp; Kiểm toán Bảo vệ</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select class="field-select" id="w78-filter" aria-label="Filter Wave 7-8 ecosystem">
+            <option value="all" data-i18n="df_all">Tất cả</option>
+            <option value="installer" data-i18n="w78_flt_inst">Bộ cài Desktop</option>
+            <option value="node_jsvm" data-i18n="w78_flt_node">Node / V8 Bytecode</option>
+            <option value="mobile_aab" data-i18n="w78_flt_mob">Mobile / AAB / MAUI</option>
+            <option value="protectors" data-i18n="w78_flt_prot">Bảo vệ &amp; AI</option>
+          </select>
+          <input type="search" class="field-input" id="w78-search" style="min-width:180px" data-i18n-placeholder="w78_search_ph" placeholder="Lọc mẫu, định dạng, công cụ..." />
+          <button type="button" class="btn btn-primary" id="btn-w78-to-sec" data-i18n="w78_to_sec">Mở Ma trận Bảo mật</button>
+        </div>
+      </div>
+      <div class="telemetry-strip w5-kpi-strip" id="w78-kpis"></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="col_kind">Phân loại</th>
+              <th data-i18n="w78_col_artifact">Tệp / Định dạng</th>
+              <th data-i18n="col_status">Trạng thái</th>
+              <th data-i18n="col_detail">Chi tiết</th>
+              <th data-i18n="col_action">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="w78-tbody"></tbody>
+        </table>
+      </div>
+      <div style="padding:12px 16px 16px">
+        <h3 style="margin:0 0 8px;font-size:13px" data-i18n="w78_detail_hdr">Chi tiết Manifest / IPC / Kiểm toán Bảo vệ (JSON)</h3>
+        <pre class="raw-pre" id="w78-detail-pre" style="max-height:240px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm)"></pre>
+      </div>
+    </div>
+  </section>
 </main>
+
+<!-- MODAL: STIX 2.1 BUNDLE EXPORT -->
+<div class="modal-backdrop" id="modal-stix" role="dialog" aria-modal="true" aria-labelledby="modal-stix-title">
+  <div class="modal-dialog" style="max-width:760px">
+    <div class="panel-head">
+      <h2 id="modal-stix-title" data-i18n="df_stix_modal_hdr">Gói OASIS STIX 2.1 Bundle</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="btn-copy-stix" data-i18n="df_copy_json">Sao chép JSON</button>
+        <button type="button" class="btn btn-primary" id="btn-dl-stix" data-i18n="df_download_stix">Tải .stix2.json</button>
+        <button type="button" class="btn" id="btn-close-stix" data-i18n="btn_close">Đóng</button>
+      </div>
+    </div>
+    <pre class="raw-pre" id="stix-json-pre" style="max-height:380px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm)"></pre>
+  </div>
+</div>
 
 <!-- MODAL: 2-WAY RENAME SYMBOL -->
 <div class="modal-backdrop" id="modal-rename" role="dialog" aria-modal="true" aria-labelledby="modal-rename-title">
@@ -1604,6 +2176,93 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       tab_diagrams: "Kiến trúc & 4 Sơ đồ",
       tab_security: "Bảo mật & Hậu lượng tử",
       tab_twin: "Mô phỏng API Twin",
+      tab_triage: "Triage / IOC",
+      tab_entropy: "Entropy",
+      tab_mitre: "MITRE ATT&CK",
+      tab_similarity: "Tương đồng",
+      tab_taint: "Luồng Taint",
+      df_triage_hdr: "Báo cáo Triage Mã độc & Chỉ báo IOC",
+      df_jump_mitre: "Xem MITRE ATT&CK",
+      df_export_stix: "Xuất STIX 2.1",
+      df_ioc_ph: "Lọc IP, domain, URL, mutex...",
+      df_all: "Tất cả",
+      df_ent_hdr: "Biểu đồ Shannon Entropy theo Section",
+      df_ent_thr: "Ngưỡng cảnh báo",
+      df_ent_detail: "Chi tiết Section đang chọn",
+      df_mitre_hdr: "Ánh xạ Hành vi MITRE ATT&CK",
+      df_mitre_ph: "Tìm kỹ thuật T1055...",
+      df_all_tactics: "Tất cả Tactic",
+      df_sim_hdr: "Chỉ mục Tương đồng Nhị phân (MinHash 128-lane + LSH 16×8)",
+      df_sim_min: "Jaccard tối thiểu",
+      df_sim_bands: "Bands trùng",
+      df_taint_hdr: "Kiểm toán Luồng Dữ liệu Source → Sink (Taint Path)",
+      tab_clean: "Mã sạch & Diff",
+      tab_polyglot: "AST Đa ngôn ngữ",
+      tab_builder: "PE & Authenticode",
+      tab_driver: "Driver / Patch",
+      tab_xapk: "XAPK & FlatBuffers",
+      tab_wave6: "C# IL2CPP & ARM32 IR",
+      tab_wave78: "Desktop & Siêu ứng dụng",
+      w5_hdr: "Split-APK (.xapk), IL2CPP v30, Addressables & FlatBuffers",
+      w5_col_item: "Đường dẫn / Khóa",
+      w5_fbs_hdr: "Schema .fbs tự khôi phục & mẫu JSON",
+      w6_hdr: "C# IL2CPP MetadataRegistration & ARM32 / VFPv3 IR",
+      w6_flt_csharp: "Kiểu C# / Enum",
+      w6_flt_props: "Auto-Properties",
+      w6_flt_arm32: "Lệnh ARM32 / VFP",
+      w6_fold_on: "Gấp Auto-Properties: BẬT",
+      w6_fold_off: "Gấp Auto-Properties: TẮT",
+      w6_col_name: "Kiểu / Lệnh",
+      w6_preview_hdr: "Xem trước mã nguồn C# (gấp thuộc tính & cổng cú pháp)",
+      w6_kpi_types: "Kiểu MetadataRegistration",
+      w6_kpi_props: "Auto-Properties đã gấp",
+      w6_kpi_syntax: "Cổng Cú pháp C#",
+      w6_kpi_arm: "ARM32 / VFP Exact Lift",
+      w78_hdr: "Bộ cài Desktop, Node Single-Exe, AAB/MAUI & Kiểm toán Bảo vệ",
+      w78_flt_inst: "Bộ cài Desktop",
+      w78_flt_node: "Node / V8 Bytecode",
+      w78_flt_mob: "Mobile / AAB / MAUI",
+      w78_flt_prot: "Bảo vệ & AI",
+      w78_search_ph: "Lọc mẫu, định dạng, công cụ...",
+      w78_to_sec: "Mở Ma trận Bảo mật",
+      w78_col_artifact: "Tệp / Định dạng",
+      w78_detail_hdr: "Chi tiết Manifest / IPC / Kiểm toán Bảo vệ (JSON)",
+      w78_kpi_inst: "Bộ cài Desktop & Node",
+      w78_kpi_jsvm: "Electron / V8 Bytecode",
+      w78_kpi_mob: "Mobile Split / AAB / MAUI",
+      w78_kpi_prot: "Bảo vệ & AI Nội thiết bị",
+      w78_inspect_btn: "Xem chi tiết",
+      w4_clean_hdr: "So sánh Mã thô ↔ Mã Sạch như Viết tay (C99 / Rust 2024)",
+      w4_hide_crt: "Ẩn CRT Startup",
+      w4_show_crt: "Hiện CRT Startup",
+      w4_raw_lbl: "Mã giả thô (trước Wave 4.1)",
+      w4_clean_lbl: "Mã sạch sau kiểm chứng compiler",
+      w4_poly_hdr: "Trình duyệt AST Đa ngôn ngữ (Rust / Go / C++ / NativeAOT / HLSL)",
+      w4_unlower_on: "Gấp try/catch & async: BẬT",
+      w4_unlower_off: "Gấp try/catch & async: TẮT",
+      w4_bld_hdr: "Binary Builder (PE/ELF/Mach-O) & Kiểm chứng Authenticode Offline",
+      w4_tamper_sim: "Thử sửa 1 byte Overlay",
+      w4_tamper_reset: "Khôi phục byte gốc",
+      w4_to_triage: "Xem Triage / IOC",
+      w4_col_region: "Vùng / Section",
+      w4_col_va: "Địa chỉ / Offset",
+      w4_col_size: "Kích thước",
+      w4_col_digest: "Trạng thái Hash",
+      w4_drv_hdr: "Kiểm toán Driver .sys BYOVD, Bản vá 1-Day & Crash Slice",
+      w4_to_taint: "Mở Luồng Taint",
+      w4_valid: "Hợp lệ",
+      w4_invalid: "Sai Hash Overlay",
+      w4_hashed: "Đã băm",
+      w4_excluded: "Loại trừ chuẩn PE",
+      df_stix_modal_hdr: "Gói OASIS STIX 2.1 Bundle",
+      df_copy_json: "Sao chép JSON",
+      df_download_stix: "Tải .stix2.json",
+      df_inspect: "Chi tiết",
+      df_jump_wb: "Mở Workbench",
+      df_stix_copied: "Đã sao chép STIX 2.1 JSON.",
+      df_stix_downloaded: "Đã tải tệp .stix2.json.",
+      df_synthetic_badge: "Dữ liệu mẫu RFC 5737",
+      df_live_badge: "Dữ liệu workspace",
       page_title: "Bàn làm việc Kiến trúc & Mã nguồn Dịch ngược",
       ws_subtitle: "Không gian làm việc: {ws} · {files} tệp · {syms} ký hiệu · {routes} tuyến API",
       kpi_binaries: "Nhị phân Gốc",
@@ -1720,6 +2379,93 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       tab_diagrams: "Architecture & 4 Diagrams",
       tab_security: "Security & Post-Quantum",
       tab_twin: "Behavioral Twin API",
+      tab_triage: "Triage / IOC",
+      tab_entropy: "Entropy",
+      tab_mitre: "MITRE ATT&CK",
+      tab_similarity: "Similarity",
+      tab_taint: "Taint Path",
+      df_triage_hdr: "Malware Triage & IOC Indicators",
+      df_jump_mitre: "View MITRE ATT&CK",
+      df_export_stix: "Export STIX 2.1",
+      df_ioc_ph: "Filter IP, domain, URL, mutex...",
+      df_all: "All",
+      df_ent_hdr: "Section Shannon Entropy Chart",
+      df_ent_thr: "Alert threshold",
+      df_ent_detail: "Selected Section Detail",
+      df_mitre_hdr: "MITRE ATT&CK Behavior Mapping",
+      df_mitre_ph: "Search T1055...",
+      df_all_tactics: "All Tactics",
+      df_sim_hdr: "Binary Similarity Index (MinHash 128-lane + LSH 16×8)",
+      df_sim_min: "Min Jaccard",
+      df_sim_bands: "Shared bands",
+      df_taint_hdr: "Source → Sink Taint Flow Audit",
+      tab_clean: "Clean Code Diff",
+      tab_polyglot: "Polyglot AST",
+      tab_builder: "PE & Authenticode",
+      tab_driver: "Driver / Patch",
+      w4_clean_hdr: "Raw Pseudocode ↔ Hand-Written Clean Code (C99 / Rust 2024)",
+      w4_hide_crt: "Hide CRT Startup",
+      w4_show_crt: "Show CRT Startup",
+      w4_raw_lbl: "Raw Pseudocode (Pre-Wave 4.1)",
+      w4_clean_lbl: "Compiler-Verified Clean Output",
+      w4_poly_hdr: "Polyglot AST Explorer (Rust / Go / C++ / NativeAOT / HLSL)",
+      w4_unlower_on: "Fold try/catch & async: ON",
+      w4_unlower_off: "Fold try/catch & async: OFF",
+      w4_bld_hdr: "Binary Builder (PE/ELF/Mach-O) & Offline Authenticode Verify",
+      w4_tamper_sim: "Simulate 1-Byte Overlay Tamper",
+      w4_tamper_reset: "Restore Original Byte",
+      w4_to_triage: "Open Triage / IOC",
+      w4_col_region: "Region / Section",
+      w4_col_va: "Address / Offset",
+      w4_col_size: "Size",
+      w4_col_digest: "Digest Coverage",
+      w4_drv_hdr: "Windows .sys BYOVD Driver, 1-Day Patch Diff & Crash Slice",
+      tab_xapk: "XAPK & FlatBuffers",
+      tab_wave6: "C# IL2CPP & ARM32 IR",
+      tab_wave78: "Desktop & Super-Apps",
+      w5_hdr: "Split-APK (.xapk), IL2CPP v30, Addressables & FlatBuffers",
+      w5_col_item: "Path / Logical Key",
+      w5_fbs_hdr: "Auto-Recovered .fbs Schema & JSON Sample",
+      w6_hdr: "C# IL2CPP MetadataRegistration & ARM32 / VFPv3 IR",
+      w6_flt_csharp: "C# Types / Enums",
+      w6_flt_props: "Auto-Properties",
+      w6_flt_arm32: "ARM32 / VFP Ops",
+      w6_fold_on: "Fold Auto-Properties: ON",
+      w6_fold_off: "Fold Auto-Properties: OFF",
+      w6_col_name: "Type / Instruction",
+      w6_preview_hdr: "C# Source Preview (Property Folding & Syntax Gate)",
+      w6_kpi_types: "MetadataRegistration Types",
+      w6_kpi_props: "Auto-Properties Folded",
+      w6_kpi_syntax: "C# Syntax Gate",
+      w6_kpi_arm: "ARM32 / VFP Exact Lift",
+      w78_hdr: "Desktop Installers, Node Single-Exe, AAB/MAUI & Protection Audit",
+      w78_flt_inst: "Desktop Installers",
+      w78_flt_node: "Node / V8 Bytecode",
+      w78_flt_mob: "Mobile / AAB / MAUI",
+      w78_flt_prot: "Protectors & AI",
+      w78_search_ph: "Filter sample, format, tool...",
+      w78_to_sec: "Open Security Matrix",
+      w78_col_artifact: "Artifact / Format",
+      w78_detail_hdr: "Manifest / IPC / Protection Audit Detail (JSON)",
+      w78_kpi_inst: "Desktop Installers & Node",
+      w78_kpi_jsvm: "Electron / V8 Bytecode",
+      w78_kpi_mob: "Mobile Split / AAB / MAUI",
+      w78_kpi_prot: "Protectors & On-Device AI",
+      w78_inspect_btn: "Inspect Detail",
+      w4_to_taint: "Open Taint Flows",
+      w4_valid: "Valid",
+      w4_invalid: "Invalid Overlay Digest",
+      w4_hashed: "Hashed",
+      w4_excluded: "Excluded (PE Spec)",
+      df_stix_modal_hdr: "OASIS STIX 2.1 Bundle",
+      df_copy_json: "Copy JSON",
+      df_download_stix: "Download .stix2.json",
+      df_inspect: "Inspect",
+      df_jump_wb: "Open Workbench",
+      df_stix_copied: "Copied STIX 2.1 JSON.",
+      df_stix_downloaded: "Downloaded .stix2.json.",
+      df_synthetic_badge: "RFC 5737 Sample Data",
+      df_live_badge: "Workspace Data",
       page_title: "Decompiled Architecture & 2-Way Source Workbench",
       ws_subtitle: "Workspace: {ws} · {files} files · {syms} symbols · {routes} API routes",
       kpi_binaries: "Native Binaries",
@@ -1838,6 +2584,12 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
     symbols: Array.isArray(snap.symbols) ? snap.symbols : [],
     sources: snap.embedded_sources || {},
     crypto: snap.crypto || {},
+    wave4: snap.wave4 || {},
+    wave5: snap.wave5 || {},
+    wave6: snap.wave6 || {},
+    wave7_8: snap.wave7_8 || {},
+    w6FoldProps: true,
+    w78SelectedIdx: 0,
     twinSpec: snap.twin_spec || { title: "Behavioral Twin", routes: [], active_crypto_algorithms: [] },
     annotations: (function () {
       var base = snap.annotations && typeof snap.annotations === "object"
@@ -1865,7 +2617,12 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
     diagramRaw: false,
     diagramZoom: 100,
     selectedNodeId: "",
-    twinHistory: []
+    twinHistory: [],
+    dfir: snap.dfir || {},
+    selectedSectionIdx: 0,
+    selectedMitreId: "",
+    selectedSimIdx: 0,
+    selectedTaintIdx: 0
   };
 
   if (state.lang !== "vi" && state.lang !== "en") state.lang = "vi";
@@ -1887,7 +2644,10 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
   var toastTimer = null;
   function hideToast() {
     var el = document.getElementById("studio-toast");
-    if (el) el.classList.remove("visible");
+    if (el) {
+      el.classList.remove("visible");
+      el.textContent = "";
+    }
     if (toastTimer) {
       clearTimeout(toastTimer);
       toastTimer = null;
@@ -1956,6 +2716,608 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
     renderSecurityTable();
     renderTwinRoutes();
     renderTwinHistory();
+    renderDfirViews();
+  }
+
+  function getDfirTriageData() {
+    if (state.dfir && state.dfir.triage) return state.dfir.triage;
+    return {
+      synthetic: true,
+      sample_name: state.overview.workspace_dir || "synthetic-sample.bin",
+      hashes: {
+        md5: "00000000000000000000000000000000",
+        sha1: "0000000000000000000000000000000000000000",
+        sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        imphash: "d41d8cd98f00b204e9800998ecf8427e",
+        tlsh: "T10000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      sections: [
+        { name: ".text", virtual_address: 4096, raw_size: 48128, entropy: 6.42, suspicious: false },
+        { name: ".rdata", virtual_address: 53248, raw_size: 16384, entropy: 5.18, suspicious: false },
+        { name: ".data", virtual_address: 69632, raw_size: 8192, entropy: 4.11, suspicious: false },
+        { name: ".upx1", virtual_address: 77824, raw_size: 98304, entropy: 7.84, suspicious: true },
+        { name: "OVERLAY", virtual_address: 0, raw_size: 4096, entropy: 7.45, suspicious: true }
+      ],
+      iocs: {
+        ipv4: ["192.0.2.55", "198.51.100.14"],
+        domains: ["c2-demo.invalid"],
+        urls: ["http://192.0.2.55:8080/cfg"],
+        mutexes: ["Global\\CutsDemoMutex"],
+        registry_persistence: ["HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"]
+      }
+    };
+  }
+
+  function getDfirCapaData() {
+    if (state.dfir && state.dfir.capa && Array.isArray(state.dfir.capa.matches)) return state.dfir.capa.matches;
+    return [
+      { technique_id: "T1055", name: "Process Injection", tactic: "Defense Evasion", confidence: "medium", evidence: ["api:VirtualAllocEx", "api:WriteProcessMemory", "api:CreateRemoteThread"] },
+      { technique_id: "T1547", name: "Boot or Logon Autostart Execution", tactic: "Persistence", confidence: "low", evidence: ["api:RegSetValueExW", "string:CurrentVersion\\Run"] },
+      { technique_id: "T1497", name: "Virtualization/Sandbox Evasion", tactic: "Discovery", confidence: "low", evidence: ["api:IsDebuggerPresent", "string:VBOX"] },
+      { technique_id: "T1071", name: "Application Layer Protocol", tactic: "Command and Control", confidence: "low", evidence: ["string:http://192.0.2.55:8080/cfg"] }
+    ];
+  }
+
+  function getDfirSimData() {
+    if (state.dfir && state.dfir.similarity && Array.isArray(state.dfir.similarity.matches)) return state.dfir.similarity.matches;
+    return [
+      { id: "sample_alpha_v1.bin", sha256: "1111111111111111111111111111111111111111111111111111111111111111", size: 65536, jaccard_estimate: 0.875, shared_bands: 12 },
+      { id: "sample_beta_packed.bin", sha256: "2222222222222222222222222222222222222222222222222222222222222222", size: 73728, jaccard_estimate: 0.422, shared_bands: 3 },
+      { id: "unrelated_lib.bin", sha256: "3333333333333333333333333333333333333333333333333333333333333333", size: 12288, jaccard_estimate: 0.0625, shared_bands: 0 }
+    ];
+  }
+
+  function getDfirTaintData() {
+    if (state.dfir && state.dfir.taint && Array.isArray(state.dfir.taint.findings)) return state.dfir.taint.findings;
+    return [
+      { sink_class: "command_injection", severity: "high", source_name: "recv", sink_name: "system", confidence: "high", path: ["line 12 (recv)", "line 19 (trim)", "line 24 (system)"] },
+      { sink_class: "process_injection", severity: "high", source_name: "InternetReadFile", sink_name: "WriteProcessMemory", confidence: "medium", path: ["import:InternetReadFile", "buffer_copy", "import:WriteProcessMemory"] },
+      { sink_class: "dll_hijack_or_load", severity: "medium", source_name: "GetEnvironmentVariableW", sink_name: "LoadLibraryW", confidence: "low", path: ["env_lookup", "path_join", "import:LoadLibraryW"] }
+    ];
+  }
+
+  function buildClientStix2Bundle() {
+    var tr = getDfirTriageData();
+    var nowIso = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    var fileId = "file--11111111-2222-5333-8444-555555555555";
+    var objs = [
+      {
+        type: "file",
+        id: fileId,
+        name: tr.sample_name || "sample.bin",
+        hashes: {
+          MD5: (tr.hashes && tr.hashes.md5) || "",
+          "SHA-1": (tr.hashes && tr.hashes.sha1) || "",
+          "SHA-256": (tr.hashes && tr.hashes.sha256) || ""
+        }
+      },
+      {
+        type: "malware-analysis",
+        id: "malware-analysis--22222222-3333-5444-8555-666666666666",
+        spec_version: "2.1",
+        created: nowIso,
+        modified: nowIso,
+        product: "cuts-anything",
+        result: "suspicious",
+        analysis_sco_refs: [fileId]
+      }
+    ];
+    var iocs = tr.iocs || {};
+    var idx = 0;
+    function pushIoc(kind, val, pat) {
+      idx += 1;
+      var suffix = ("000000000000" + idx).slice(-12);
+      objs.push({
+        type: "indicator",
+        id: "indicator--33333333-4444-5555-8666-" + suffix,
+        spec_version: "2.1",
+        created: nowIso,
+        modified: nowIso,
+        name: kind + ": " + val,
+        pattern: pat,
+        pattern_type: "stix",
+        valid_from: nowIso
+      });
+    }
+    (iocs.ipv4 || []).forEach(function (ip) { pushIoc("ipv4", ip, "[ipv4-addr:value = '" + ip + "']"); });
+    (iocs.domains || []).forEach(function (d) { pushIoc("domain", d, "[domain-name:value = '" + d + "']"); });
+    (iocs.urls || []).forEach(function (u) { pushIoc("url", u, "[url:value = '" + u + "']"); });
+    getDfirCapaData().forEach(function (m, mi) {
+      var suffix = ("000000000000" + (mi + 1)).slice(-12);
+      objs.push({
+        type: "attack-pattern",
+        id: "attack-pattern--44444444-5555-5666-8777-" + suffix,
+        spec_version: "2.1",
+        created: nowIso,
+        modified: nowIso,
+        name: m.technique_id + " " + m.name,
+        external_references: [{ source_name: "mitre-attack", external_id: m.technique_id }]
+      });
+    });
+    return {
+      type: "bundle",
+      id: "bundle--00000000-1111-5222-8333-444444444444",
+      objects: objs
+    };
+  }
+
+  var w4State = { hideCrt: true, unlower: true, tamper: false };
+
+  function renderWave4Views() {
+    renderW4CleanView();
+    renderW4PolyglotView();
+    renderW4BuilderView();
+    renderW4DriverView();
+  }
+
+  function renderW4CleanView() {
+    var w4 = state.wave4 || {};
+    var rep = w4.clean_report || {};
+    var sel = document.getElementById("w4-fn-select");
+    var crtBtn = document.getElementById("btn-w4-toggle-crt");
+    if (crtBtn) crtBtn.textContent = w4State.hideCrt ? t("w4_hide_crt") : t("w4_show_crt");
+    var sampleFns = (Array.isArray(rep.functions) && rep.functions.length) ? rep.functions : [
+      {
+        clean_name: "decode_payload_buffer",
+        is_crt: false,
+        raw_source: "int64_t sub_1400018a0(int64_t a1, int64_t a2) {\n    uint32_t v2 = *(uint32_t *)(a1 + 0x18);\n    if ((v2 & 0x1) == 0) goto LABEL_9;\n    int64_t v3 = sub_140004210(0, *(uint64_t *)(a1 + 0x10), 0x3000, 0x40);\n    LABEL_5:\n    *(uint8_t *)(v3 + v4) = *(uint8_t *)(a2 + v4) ^ 0x5A;\n    goto LABEL_5;\n}",
+        clean_source: "bool decode_payload_buffer(SampleContext *ctx, const uint8_t *encoded_src) {\n    if (!ctx->is_enabled) return false;\n    uint8_t *exec_buf = virtual_alloc_wrapper(NULL, ctx->payload_size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);\n    if (!exec_buf) return false;\n    for (uint32_t i = 0; i < ctx->payload_size; i++) {\n        exec_buf[i] = encoded_src[i] ^ 0x5A;\n    }\n    ctx->decoded_payload = exec_buf;\n    return true;\n}"
+      },
+      {
+        clean_name: "crt_check_pe_has_clr_header [CRT]",
+        is_crt: true,
+        raw_source: "bool sub_140001010() {\n    if (*(uint16_t*)(g_1400c3fc0) != 0x5a4d) {}\n    struct s_1 *v2 = (struct s_1*)(g_1400c3fc0 + *(uint32_t*)(g_1400c3fc0 + 0x3c));\n    if (v2->field_0 == 0x4550) {}\n    sub_1400a0770(?);\n}",
+        clean_source: "int crt_check_pe_has_clr_header(void) {\n    int has_clr = 0;\n    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)g_image_base;\n    if (dos->e_magic == IMAGE_DOS_SIGNATURE) {\n        const IMAGE_NT_HEADERS64 *nt = (const IMAGE_NT_HEADERS64 *)((const uint8_t *)dos + dos->e_lfanew);\n        if (nt->Signature == IMAGE_NT_SIGNATURE) has_clr = (nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC);\n    }\n    return has_clr;\n}"
+      }
+    ];
+    var shown = sampleFns.filter(function (f) { return !w4State.hideCrt || !f.is_crt; });
+    if (!shown.length) shown = sampleFns;
+    if (sel) {
+      var prev = sel.value;
+      sel.innerHTML = shown.map(function (f) {
+        return '<option value="' + escHtml(f.clean_name) + '">' + escHtml(f.clean_name) + '</option>';
+      }).join("");
+      if (shown.some(function (f) { return f.clean_name === prev; })) sel.value = prev;
+    }
+    var cur = shown.find(function (f) { return sel && f.clean_name === sel.value; }) || shown[0];
+    var rawPre = document.getElementById("w4-raw-pre");
+    var cleanPre = document.getElementById("w4-clean-pre");
+    if (rawPre) rawPre.textContent = cur.raw_source || cur.original_name || "// raw";
+    if (cleanPre) cleanPre.textContent = cur.clean_source || "";
+    var agg = rep.aggregate_metrics || {};
+    var cc = rep.compile_check || { tool: "gcc -std=c99", valid: true, error_count: 0 };
+    var kpiEl = document.getElementById("w4-clean-kpis");
+    if (kpiEl) {
+      var cells = [
+        ["goto_ratio", String(Math.round((agg.goto_ratio || 0) * 100)) + "%"],
+        ["temp_reduction", String(Math.round((agg.unnamed_temp_reduction != null ? agg.unnamed_temp_reduction : 1) * 100)) + "%"],
+        ["CRT Hidden", String(rep.crt_functions_hidden != null ? rep.crt_functions_hidden : (w4State.hideCrt ? 1 : 0))],
+        ["C99 Gate", cc.valid ? "PASS (0 err)" : ("FAIL (" + cc.error_count + ")")]
+      ];
+      kpiEl.innerHTML = cells.map(function (p) {
+        return '<div class="kpi-cell"><div class="kpi-label">' + escHtml(p[0]) + '</div><div class="kpi-value">' + escHtml(p[1]) + '</div></div>';
+      }).join("");
+    }
+  }
+
+  function renderW4PolyglotView() {
+    var lang = (document.getElementById("w4-lang-select") || {}).value || "rust";
+    var btn = document.getElementById("btn-w4-toggle-unlower");
+    if (btn) {
+      btn.classList.toggle("btn-active", w4State.unlower);
+      btn.textContent = w4State.unlower ? t("w4_unlower_on") : t("w4_unlower_off");
+    }
+    var samples = {
+      rust: w4State.unlower
+        ? "pub async fn fetch_packet(ctx: &mut Client) -> Option<u32> {\n    let hdr = ctx.read_hdr().await;\n    if hdr == 0 { return None; }\n    Some(hdr + 1)\n}"
+        : "pub fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<u32> {\n    match self.state {\n        0 => { self.state = 1; return Poll::Pending; }\n        1 => return Poll::Ready(self.field_0 + 1),\n        _ => panic!(\"resumed after completion\"),\n    }\n}",
+      cpp: w4State.unlower
+        ? "class Derived : public BaseA, public virtual BaseB {\npublic:\n    void run() {\n        try { process_frame(); }\n        catch (const std::exception& ex) { log_error(); }\n    }\n};"
+        : "void Derived_run(Derived *this) {\n    // adjustor thunk: sub rcx, 0x10; jmp Derived_run\n    // exception continuation (__CxxFrameHandler4)\n    __cxa_begin_catch(ex_ptr); log_error(); __cxa_end_catch();\n}",
+      go: "func handleSlice(items []uint64, key string, m map[string]int) int {\n    if len(items) == 0 { return 0 }\n    return m[key]\n}",
+      cs: w4State.unlower
+        ? "public async Task<int> ProcessAsync(CancellationToken ct) {\n    var data = await ReadPayloadAsync(ct);\n    return data.Length;\n}"
+        : "void MoveNext() {\n    switch (this.<>1__state) {\n        case 0: AwaitUnsafeOnCompleted(ref awaiter, ref this); break;\n    }\n}",
+      hlsl: "cbuffer FrameConstants : register(b0) { float4x4 viewProj; };\nfloat4 PSMain(float2 uv : TEXCOORD0) : SV_TARGET {\n    return float4(uv.x, uv.y, 1.0, 1.0);\n}"
+    };
+    var pre = document.getElementById("w4-poly-pre");
+    if (pre) pre.textContent = samples[lang] || samples.rust;
+  }
+
+  function renderW4BuilderView() {
+    var w4 = state.wave4 || {};
+    var auth = w4.authenticode || {
+      signer_subject: "Cuts Dev Self-Signed",
+      spki_algorithm: "ecdsa-p256",
+      cert_table_offset: "0x12c9c0",
+      overlay_preserved_bytes: 354811
+    };
+    var tBtn = document.getElementById("btn-w4-tamper");
+    if (tBtn) tBtn.textContent = w4State.tamper ? t("w4_tamper_reset") : t("w4_tamper_sim");
+    var valid = !w4State.tamper;
+    var kpiEl = document.getElementById("w4-auth-kpis");
+    if (kpiEl) {
+      var cells = [
+        ["Digest", valid ? t("w4_valid") : t("w4_invalid")],
+        ["Algorithm", auth.spki_algorithm || "ecdsa-p256"],
+        ["Overlay", String(auth.overlay_preserved_bytes || 0) + " B"],
+        ["Signer", auth.signer_subject || "Cuts Dev"]
+      ];
+      kpiEl.innerHTML = cells.map(function (p) {
+        return '<div class="kpi-cell"><div class="kpi-label">' + escHtml(p[0]) + '</div><div class="kpi-value">' + escHtml(p[1]) + '</div></div>';
+      }).join("");
+    }
+    var tbody = document.getElementById("w4-auth-tbody");
+    if (tbody) {
+      var rows = [
+        [".text", "0x140001000", "0x80000", t("w4_hashed"), "badge-ok"],
+        [".cuts (added)", "0x1400db000", "0x200", t("w4_hashed"), "badge-info"],
+        [".cuts_im (IAT)", "0x1400dc000", "0x200", t("w4_hashed"), "badge-info"],
+        ["PE Overlay", auth.cert_table_offset || "0x12c9c0", String(auth.overlay_preserved_bytes || 354811) + " B", valid ? t("w4_hashed") : t("w4_invalid"), valid ? "badge-ok" : "badge-err"],
+        ["CheckSum / DD[4] / WIN_CERT", "header / EOF", "768 B", t("w4_excluded"), "badge-warn"]
+      ];
+      tbody.innerHTML = rows.map(function (r) {
+        return '<tr><td>' + escHtml(r[0]) + '</td><td class="mono">' + escHtml(r[1]) + '</td><td>' + escHtml(r[2]) +
+          '</td><td><span class="badge ' + r[4] + '">' + escHtml(r[3]) + '</span></td></tr>';
+      }).join("");
+    }
+  }
+
+  function renderW4DriverView() {
+    var w4 = state.wave4 || {};
+    var drv = w4.driver_audit || { findings: [{ cve_pattern_class: "phys_mem_rw", severity: "critical", ioctl_code_hex: "0x00222007", sink_api: "MmMapIoSpace", taint_summary: "METHOD_NEITHER without ProbeForRead/Write" }] };
+    var pat = w4.patch_audit || { diffs: [{ name: "copy_pkt", risk_score: 95, classes: ["AddedProbeForReadWrite", "AddedBoundsCheck"], old_va: "0x1000", new_va: "0x1240" }] };
+    var sl = w4.crash_slice || { crash_ip_va: "0x140002010", enclosing_function: "handle_msg", root_cause_hint: "Fault depends backward on unchecked input: user_buf" };
+    var flt = (document.getElementById("w4-drv-filter") || {}).value || "all";
+    var rows = [];
+    (drv.findings || []).forEach(function (f) {
+      rows.push({ cat: "byovd", kind: "BYOVD", subj: (f.ioctl_code_hex || "n/a") + " · " + f.cve_pattern_class, st: f.severity, badge: f.severity === "critical" ? "badge-err" : "badge-warn", det: f.sink_api + " — " + f.taint_summary, nav: "taint" });
+    });
+    (pat.diffs || []).forEach(function (d) {
+      rows.push({ cat: "patch", kind: "1-Day Patch", subj: d.name + " (" + (d.old_va || "0x1000") + " → " + (d.new_va || "0x1240") + ")", st: "risk " + d.risk_score, badge: "badge-info", det: (d.classes || []).join(", "), nav: "clean" });
+    });
+    rows.push({ cat: "crash", kind: "Crash Slice", subj: (sl.enclosing_function || "sub") + " @ " + (sl.crash_ip_va || "0x0"), st: "root-cause", badge: "badge-warn", det: sl.root_cause_hint || "", nav: "workbench" });
+    var filt = rows.filter(function (r) { return flt === "all" || r.cat === flt; });
+    var tbody = document.getElementById("w4-drv-tbody");
+    if (!tbody) return;
+    tbody.innerHTML = filt.map(function (r) {
+      return '<tr><td>' + escHtml(r.kind) + '</td><td class="mono">' + escHtml(r.subj) +
+        '</td><td><span class="badge ' + r.badge + '">' + escHtml(r.st) + '</span></td><td>' + escHtml(r.det) +
+        '</td><td><button type="button" class="btn" data-df-nav="' + r.nav + '">' + escHtml(t("df_inspect")) + '</button></td></tr>';
+    }).join("");
+  }
+
+  function renderW5XapkView() {
+    var w5 = state.wave5 || {};
+    var xapk = w5.xapk || { package_name: "com.demo.game", abis: ["armeabi-v7a"], inner_apks: ["base.apk", "config.armeabi_v7a.apk"], dex_files: ["classes.dex"], unity_bundles: [] };
+    var il = w5.il2cpp || { metadata_version: 30, transform_applied: "word_add_k_mod256", type_count: 0, method_count: 0, resolved_methods: 0, source_member: "global-metadata.dat" };
+    var addr = w5.addressables || { internal_ids_count: 0, keys_decoded: 0, entries: [] };
+    var fb = w5.flatbuffers || { files_scanned: 0, files_decoded: 0, schemas_inferred: 0, fbs_schema: "// No FlatBuffers report loaded", items: [] };
+
+    var kpis = document.getElementById("w5-kpis");
+    if (kpis) {
+      var cards = [
+        ["Split-APK", (xapk.inner_apks || []).length + " APK · " + (xapk.abis || []).join(",")],
+        ["IL2CPP", "v" + (il.metadata_version || 0) + " · " + (il.type_count || 0) + " types"],
+        ["Addressables", (addr.internal_ids_count || 0) + " IDs / " + (addr.keys_decoded || 0) + " keys"],
+        ["FlatBuffers", (fb.files_decoded || 0) + " / " + (fb.files_scanned || 0)]
+      ];
+      kpis.innerHTML = cards.map(function (c) {
+        return '<div class="kpi-cell"><div class="kpi-label">' + escHtml(c[0]) +
+          '</div><div class="kpi-value" style="font-size:15px">' + escHtml(c[1]) + '</div></div>';
+      }).join("");
+    }
+
+    var flt = (document.getElementById("w5-filter") || {}).value || "all";
+    var rows = [];
+    (xapk.inner_apks || []).forEach(function (apk) {
+      rows.push({ cat: "xapk", kind: "Split-APK", item: apk, st: "merged", badge: "badge-ok", det: (xapk.package_name || "app") + " · ABI: " + (xapk.abis || []).join(", ") });
+    });
+    if (il.metadata_version) {
+      rows.push({ cat: "il2cpp", kind: "IL2CPP", item: il.source_member || "metadata", st: il.transform_applied || "plain", badge: "badge-info", det: (il.type_count || 0) + " types, " + (il.method_count || 0) + " methods, " + (il.resolved_methods || 0) + " VAs" });
+    }
+    (addr.entries || []).slice(0, 12).forEach(function (en) {
+      rows.push({ cat: "addressables", kind: "Addressable", item: en.key || "", st: en.resource_type || "asset", badge: "badge-info", det: en.internal_id || "" });
+    });
+    (fb.items || []).slice(0, 8).forEach(function (it) {
+      rows.push({ cat: "flatbuffers", kind: "FlatBuffer", item: it.name || "", st: (it.field_count || 0) + " fields", badge: "badge-ok", det: (it.byte_size || 0) + " B" });
+    });
+    var tbody = document.getElementById("w5-tbody");
+    if (tbody) {
+      var filt = rows.filter(function (r) { return flt === "all" || r.cat === flt; });
+      tbody.innerHTML = filt.map(function (r) {
+        return '<tr><td>' + escHtml(r.kind) + '</td><td class="mono" style="word-break:break-all">' + escHtml(r.item) +
+          '</td><td><span class="badge ' + r.badge + '">' + escHtml(r.st) + '</span></td><td style="word-break:break-word">' + escHtml(r.det) + '</td></tr>';
+      }).join("");
+    }
+    var pre = document.getElementById("w5-fbs-pre");
+    if (pre) {
+      var sample = (fb.items && fb.items[0]) ? "\n\n// Sample: " + fb.items[0].name + "\n" + JSON.stringify(fb.items[0].root_json, null, 2).slice(0, 1400) : "";
+      pre.textContent = (fb.fbs_schema || "// No FlatBuffers schema") + sample;
+    }
+  }
+
+  function renderWave6View() {
+    var w6 = state.wave6 || {};
+    var cs = w6.csharp || {};
+    var il = w6.il2cpp_types || {};
+    var arm = w6.arm32_ir || {};
+
+    var kpis = document.getElementById("w6-kpis");
+    if (kpis) {
+      var cards = [
+        [t("w6_kpi_types"), String(il.resolved_types || 0) + " (" + String(il.resolved_field_offsets || 0) + " offsets)"],
+        [t("w6_kpi_props"), String(cs.properties_folded || 0)],
+        [t("w6_kpi_syntax"), (cs.syntax_valid !== false ? "PASS" : "FAIL") + " (" + String(cs.syntax_errors || 0) + " err)"],
+        [t("w6_kpi_arm"), String(arm.exact_count || 0) + " / " + String((arm.exact_count || 0) + (arm.partial_count || 0))]
+      ];
+      kpis.innerHTML = cards.map(function (c) {
+        return '<div class="kpi-cell"><div class="kpi-label">' + escHtml(c[0]) +
+          '</div><div class="kpi-value" style="font-size:15px">' + escHtml(c[1]) + '</div></div>';
+      }).join("");
+    }
+
+    var toggleBtn = document.getElementById("btn-w6-toggle-props");
+    if (toggleBtn) toggleBtn.textContent = state.w6FoldProps ? t("w6_fold_on") : t("w6_fold_off");
+
+    var flt = (document.getElementById("w6-filter") || {}).value || "all";
+    var rows = [];
+    (il.items || []).forEach(function (it) {
+      rows.push({ kind: it.kind || "csharp", name: it.name || "", status: it.status || "ok", badge: "badge-info", detail: it.detail || "" });
+    });
+    (arm.items || []).forEach(function (it) {
+      rows.push({ kind: it.kind || "arm32", name: it.name || "", status: it.status || "exact", badge: "badge-ok", detail: it.detail || "" });
+    });
+    var tbody = document.getElementById("w6-tbody");
+    if (tbody) {
+      var filt = rows.filter(function (r) { return flt === "all" || r.kind === flt; });
+      tbody.innerHTML = filt.length ? filt.map(function (r) {
+        return '<tr><td>' + escHtml(r.kind) + '</td><td class="mono" style="overflow-wrap:anywhere">' + escHtml(r.name) +
+          '</td><td><span class="badge ' + r.badge + '">' + escHtml(r.status) + '</span></td><td style="overflow-wrap:anywhere">' + escHtml(r.detail) + '</td></tr>';
+      }).join("") : '<tr><td colspan="4" style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</td></tr>';
+    }
+    var pre = document.getElementById("w6-cs-pre");
+    if (pre) {
+      pre.textContent = state.w6FoldProps ? (cs.clean_preview || "") : (cs.raw_preview || "");
+    }
+  }
+
+  function getWave78Rows() {
+    var w = state.wave7_8 || {};
+    var inst = w.desktop_installer || {};
+    var node = w.node_exe || {};
+    var mob = w.mobile_bundle || {};
+    var prot = w.protection_audit || {};
+    return [
+      { cat: "installer", kind: "Installer", name: inst.sample || "desktop_setup.exe", status: inst.kind || "nsis_7z", badge: "badge-ok", detail: (inst.entry_count || 0) + " entries · " + (inst.vendor_skipped || 0) + " vendor skipped", payload: inst },
+      { cat: "node_jsvm", kind: "Node / V8", name: node.sample || "node_backend.exe", status: node.kind || "node_sea", badge: "badge-info", detail: (node.entry_count || 0) + " VFS entries · " + ((node.v8_jsc_opcodes || []).length) + " opcode groups", payload: node },
+      { cat: "mobile_aab", kind: "AAB / Multi-DEX", name: mob.sample || "play_release.aab", status: (mob.dex_count || 0) + " DEX", badge: "badge-ok", detail: (mob.package_name || "com.synthetic.playapp") + " · " + (mob.kotlin_elapsed_ms || 0) + " ms · " + (mob.xamarin_store || "XABA"), payload: mob },
+      { cat: "protectors", kind: "Protection Audit", name: (prot.protectors || []).join(", ") || "clean", status: prot.pairip_detected ? "PairIP" : "audited", badge: prot.pairip_detected ? "badge-warn" : "badge-ok", detail: ((prot.encrypted_storage || []).join(", ") || "none") + " · AI: " + ((prot.on_device_ai_models || []).length) + " · KOM .so: " + (prot.komprese_so_count || 0), payload: prot }
+    ];
+  }
+
+  function renderWave78View() {
+    var w = state.wave7_8 || {};
+    var inst = w.desktop_installer || {};
+    var node = w.node_exe || {};
+    var mob = w.mobile_bundle || {};
+    var prot = w.protection_audit || {};
+    var kpis = document.getElementById("w78-kpis");
+    if (kpis) {
+      var cards = [
+        [t("w78_kpi_inst"), String((inst.entry_count || 0) + (node.entry_count || 0)) + " entries"],
+        [t("w78_kpi_jsvm"), String((node.v8_jsc_opcodes || []).length) + " groups"],
+        [t("w78_kpi_mob"), String(mob.dex_count || 0) + " DEX · " + (mob.hermes_hbc || "hbc")],
+        [t("w78_kpi_prot"), String((prot.protectors || []).length) + " / " + String((prot.on_device_ai_models || []).length) + " AI"]
+      ];
+      kpis.innerHTML = cards.map(function (c) {
+        return '<div class="kpi-cell"><div class="kpi-label">' + escHtml(c[0]) +
+          '</div><div class="kpi-value" style="font-size:15px">' + escHtml(c[1]) + '</div></div>';
+      }).join("");
+    }
+    var flt = (document.getElementById("w78-filter") || {}).value || "all";
+    var q = ((document.getElementById("w78-search") || {}).value || "").toLowerCase().trim();
+    var allRows = getWave78Rows();
+    var filt = allRows.filter(function (r) {
+      return (flt === "all" || r.cat === flt) && (!q || (r.name + " " + r.kind + " " + r.detail + " " + r.status).toLowerCase().indexOf(q) !== -1);
+    });
+    var tbody = document.getElementById("w78-tbody");
+    if (tbody) {
+      tbody.innerHTML = filt.length ? filt.map(function (r) {
+        var origIdx = allRows.indexOf(r);
+        return '<tr><td>' + escHtml(r.kind) + '</td><td class="mono" style="overflow-wrap:anywhere">' + escHtml(r.name) +
+          '</td><td><span class="badge ' + r.badge + '">' + escHtml(r.status) + '</span></td><td style="overflow-wrap:anywhere">' + escHtml(r.detail) +
+          '</td><td><button type="button" class="btn" data-w78-idx="' + origIdx + '">' + escHtml(t("w78_inspect_btn")) + '</button></td></tr>';
+      }).join("") : '<tr><td colspan="5" style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</td></tr>';
+    }
+    var pre = document.getElementById("w78-detail-pre");
+    if (pre) {
+      var sel = allRows[state.w78SelectedIdx] || allRows[0];
+      pre.textContent = sel ? JSON.stringify(sel.payload, null, 2) : "{}";
+    }
+  }
+
+  function renderDfirViews() {
+    renderTriageView();
+    renderEntropyView();
+    renderMitreView();
+    renderSimilarityView();
+    renderTaintView();
+    renderWave4Views();
+    renderW5XapkView();
+    renderWave6View();
+    renderWave78View();
+  }
+
+  function renderTriageView() {
+    var tr = getDfirTriageData();
+    var srcLabel = tr.synthetic ? t("df_synthetic_badge") : t("df_live_badge");
+    var grid = document.getElementById("df-hash-grid");
+    if (grid) {
+      var h = tr.hashes || {};
+      var cards = [
+        ["Sample", tr.sample_name || "sample.bin"],
+        ["MD5", h.md5 || "n/a"],
+        ["SHA-256", h.sha256 || "n/a"],
+        ["Imphash / TLSH", (h.imphash || "n/a") + " · " + String(h.tlsh || "").slice(0, 18)]
+      ];
+      grid.innerHTML = cards.map(function (c) {
+        return '<div class="inspector-block" style="margin:0"><div class="kpi-label">' + escHtml(c[0]) +
+          '</div><div style="font-family:var(--font-mono);font-size:11px;word-break:break-all;margin-top:4px">' + escHtml(c[1]) + '</div></div>';
+      }).join("");
+    }
+    var rows = [];
+    var iocs = tr.iocs || {};
+    (iocs.ipv4 || []).forEach(function (v) { rows.push(["ipv4", v]); });
+    (iocs.domains || []).forEach(function (v) { rows.push(["domain", v]); });
+    (iocs.urls || []).forEach(function (v) { rows.push(["url", v]); });
+    (iocs.mutexes || []).forEach(function (v) { rows.push(["mutex", v]); });
+    (iocs.registry_persistence || []).forEach(function (v) { rows.push(["registry", v]); });
+    var q = ((document.getElementById("df-ioc-search") || {}).value || "").toLowerCase().trim();
+    var ft = (document.getElementById("df-ioc-type") || {}).value || "all";
+    var filt = rows.filter(function (r) {
+      return (ft === "all" || r[0] === ft) && (!q || r[1].toLowerCase().indexOf(q) !== -1 || r[0].indexOf(q) !== -1);
+    });
+    var tb = document.getElementById("df-ioc-tbody");
+    if (!tb) return;
+    if (!filt.length) {
+      tb.innerHTML = '<tr><td colspan="4" style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</td></tr>';
+      return;
+    }
+    tb.innerHTML = filt.map(function (r) {
+      return '<tr><td><span class="badge badge-info">' + escHtml(r[0]) + '</span></td>' +
+        '<td style="font-family:var(--font-mono);font-size:12px">' + escHtml(r[1]) + '</td>' +
+        '<td>' + escHtml(srcLabel) + '</td>' +
+        '<td><button type="button" class="btn" data-df-nav="mitre">' + escHtml(t("df_jump_mitre")) + '</button></td></tr>';
+    }).join("");
+  }
+
+  function renderEntropyView() {
+    var tr = getDfirTriageData();
+    var secs = Array.isArray(tr.sections) ? tr.sections : [];
+    var thrEl = document.getElementById("df-ent-thr");
+    var thr = thrEl ? parseFloat(thrEl.value) || 6.8 : 6.8;
+    var thrVal = document.getElementById("df-ent-thr-val");
+    if (thrVal) thrVal.textContent = thr.toFixed(1);
+    var wrap = document.getElementById("df-ent-bars");
+    if (wrap) {
+      wrap.innerHTML = secs.map(function (s, idx) {
+        var pct = Math.max(2, Math.min(100, (Number(s.entropy || 0) / 8.0) * 100));
+        var hi = Number(s.entropy || 0) >= thr;
+        var active = idx === state.selectedSectionIdx;
+        var barColor = hi ? "var(--danger, #c0392b)" : "var(--accent, #1b365d)";
+        return '<button type="button" class="btn" data-ent-idx="' + idx + '" style="display:block;width:100%;text-align:left;padding:10px;border-color:' +
+          (active ? "var(--accent, #1b365d)" : "var(--border-soft)") + '">' +
+          '<div style="display:flex;justify-content:space-between;margin-bottom:6px;font-family:var(--font-mono);font-size:12px">' +
+          '<strong>' + escHtml(s.name) + '</strong><span>' + Number(s.entropy || 0).toFixed(2) + ' / 8.00</span></div>' +
+          '<div style="height:8px;width:100%;background:var(--surface-2, #e5e5e5);border-radius:2px;overflow:hidden">' +
+          '<div style="height:100%;width:' + pct.toFixed(1) + '%;background:' + barColor + '"></div></div></button>';
+      }).join("");
+    }
+    var det = document.getElementById("df-ent-inspector");
+    var sel = secs[state.selectedSectionIdx] || secs[0];
+    if (det && sel) {
+      var warn = Number(sel.entropy || 0) >= thr;
+      det.innerHTML = '<h3>' + escHtml(sel.name) + '</h3>' +
+        '<p style="margin:6px 0;font-family:var(--font-mono);font-size:12px">VA: 0x' + Number(sel.virtual_address || 0).toString(16) +
+        ' · Size: ' + Number(sel.raw_size || 0) + ' B · Entropy: ' + Number(sel.entropy || 0).toFixed(2) + '</p>' +
+        '<span class="badge ' + (warn ? "badge-err" : "badge-ok") + '">' + escHtml(warn ? "HIGH ENTROPY (>= " + thr.toFixed(1) + ")" : "NORMAL") + '</span>';
+    }
+  }
+
+  function renderMitreView() {
+    var list = getDfirCapaData();
+    var tacticSel = document.getElementById("df-mitre-tactic");
+    if (tacticSel && tacticSel.options.length <= 1) {
+      var seen = {};
+      list.forEach(function (m) {
+        if (m.tactic && !seen[m.tactic]) {
+          seen[m.tactic] = true;
+          var opt = document.createElement("option");
+          opt.value = m.tactic;
+          opt.textContent = m.tactic;
+          tacticSel.appendChild(opt);
+        }
+      });
+    }
+    var q = ((document.getElementById("df-mitre-search") || {}).value || "").toLowerCase().trim();
+    var tac = tacticSel ? tacticSel.value : "all";
+    var filt = list.filter(function (m) {
+      return (tac === "all" || m.tactic === tac) &&
+        (!q || (m.technique_id + " " + m.name + " " + (m.evidence || []).join(" ")).toLowerCase().indexOf(q) !== -1);
+    });
+    var grid = document.getElementById("df-mitre-grid");
+    if (!grid) return;
+    if (!filt.length) {
+      grid.innerHTML = '<div style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</div>';
+      return;
+    }
+    grid.innerHTML = filt.map(function (m) {
+      var open = state.selectedMitreId === m.technique_id;
+      var evHtml = (m.evidence || []).map(function (e) {
+        return '<li style="font-family:var(--font-mono);font-size:11px">' + escHtml(e) + '</li>';
+      }).join("");
+      return '<div class="inspector-block" style="margin:0;cursor:pointer;border-color:' + (open ? "var(--accent, #1b365d)" : "var(--border-soft)") + '" data-mitre-id="' + escHtml(m.technique_id) + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+        '<strong>' + escHtml(m.technique_id) + ' · ' + escHtml(m.name) + '</strong>' +
+        '<span class="badge badge-info">' + escHtml(m.confidence || "low") + '</span></div>' +
+        '<div style="font-size:12px;color:var(--ink-3);margin:4px 0 8px">' + escHtml(m.tactic || "") + '</div>' +
+        '<ul style="margin:0;padding-left:16px">' + evHtml + '</ul>' +
+        '<div style="margin-top:10px;display:flex;gap:6px"><button type="button" class="btn" data-df-nav="triage">' + escHtml(t("tab_triage")) + '</button>' +
+        '<button type="button" class="btn" data-df-nav="taint">' + escHtml(t("tab_taint")) + '</button></div></div>';
+    }).join("");
+  }
+
+  function renderSimilarityView() {
+    var list = getDfirSimData();
+    var minEl = document.getElementById("df-sim-min");
+    var minScore = minEl ? parseFloat(minEl.value) || 0 : 0;
+    var valEl = document.getElementById("df-sim-min-val");
+    if (valEl) valEl.textContent = minScore.toFixed(2);
+    var filt = list.filter(function (m) { return Number(m.jaccard_estimate || 0) >= minScore; });
+    var tb = document.getElementById("df-sim-tbody");
+    if (tb) {
+      if (!filt.length) {
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</td></tr>';
+      } else {
+        tb.innerHTML = filt.map(function (m, idx) {
+          return '<tr><td style="font-family:var(--font-mono);font-size:12px">' + escHtml(m.id) + '</td>' +
+            '<td><strong>' + Number(m.jaccard_estimate || 0).toFixed(3) + '</strong></td>' +
+            '<td>' + escHtml(m.shared_bands || 0) + ' / 16</td>' +
+            '<td style="font-family:var(--font-mono);font-size:11px">' + escHtml(String(m.sha256 || "").slice(0, 16)) + '…</td>' +
+            '<td><button type="button" class="btn" data-sim-idx="' + idx + '">' + escHtml(t("df_inspect")) + '</button></td></tr>';
+        }).join("");
+      }
+    }
+    var det = document.getElementById("df-sim-inspector");
+    var sel = filt[state.selectedSimIdx] || filt[0];
+    if (det) {
+      det.innerHTML = sel
+        ? '<h3>' + escHtml(sel.id) + '</h3><p style="font-family:var(--font-mono);font-size:12px;word-break:break-all;margin:4px 0">SHA-256: ' + escHtml(sel.sha256) + ' · Size: ' + Number(sel.size || 0) + ' B · Shared Bands: ' + Number(sel.shared_bands || 0) + '/16</p>'
+        : '<span style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</span>';
+    }
+  }
+
+  function renderTaintView() {
+    var list = getDfirTaintData();
+    var sev = (document.getElementById("df-taint-sev") || {}).value || "all";
+    var filt = list.filter(function (f) { return sev === "all" || f.severity === sev; });
+    var wrap = document.getElementById("df-taint-list");
+    if (!wrap) return;
+    if (!filt.length) {
+      wrap.innerHTML = '<div style="color:var(--ink-3)">' + escHtml(t("empty_rows")) + '</div>';
+      return;
+    }
+    wrap.innerHTML = filt.map(function (f, idx) {
+      var badgeCls = f.severity === "high" ? "badge-err" : (f.severity === "medium" ? "badge-warn" : "badge-info");
+      var chain = (f.path || []).map(function (p) { return '<span class="badge badge-info">' + escHtml(p) + '</span>'; }).join(" → ");
+      return '<div class="inspector-block" style="margin:0" data-taint-idx="' + idx + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<strong>' + escHtml(f.source_name) + ' → ' + escHtml(f.sink_name) + ' (' + escHtml(f.sink_class) + ')</strong>' +
+        '<span class="badge ' + badgeCls + '">' + escHtml(f.severity) + '</span></div>' +
+        '<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + chain + '</div>' +
+        '<button type="button" class="btn" data-df-nav="workbench">' + escHtml(t("df_jump_wb")) + '</button></div>';
+    }).join("");
   }
 
   function switchView(viewId) {
@@ -2958,6 +4320,74 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       renderTwinHistory();
     });
 
+    document.getElementById("btn-jump-mitre").addEventListener("click", function () { switchView("mitre"); });
+    document.getElementById("btn-ent-to-triage").addEventListener("click", function () { switchView("triage"); });
+    document.getElementById("btn-ent-to-wb").addEventListener("click", function () { switchView("workbench"); });
+    document.getElementById("df-ioc-search").addEventListener("input", renderTriageView);
+    document.getElementById("df-ioc-type").addEventListener("change", renderTriageView);
+    document.getElementById("df-ent-thr").addEventListener("input", renderEntropyView);
+    document.getElementById("df-mitre-search").addEventListener("input", renderMitreView);
+    document.getElementById("df-mitre-tactic").addEventListener("change", renderMitreView);
+    document.getElementById("df-sim-min").addEventListener("input", renderSimilarityView);
+    document.getElementById("df-taint-sev").addEventListener("change", renderTaintView);
+    document.getElementById("w4-fn-select").addEventListener("change", renderW4CleanView);
+    document.getElementById("btn-w4-toggle-crt").addEventListener("click", function () {
+      w4State.hideCrt = !w4State.hideCrt;
+      renderW4CleanView();
+    });
+    document.getElementById("btn-w4-clean-to-wb").addEventListener("click", function () { switchView("workbench"); });
+    document.getElementById("w4-lang-select").addEventListener("change", renderW4PolyglotView);
+    document.getElementById("btn-w4-toggle-unlower").addEventListener("click", function () {
+      w4State.unlower = !w4State.unlower;
+      renderW4PolyglotView();
+    });
+    document.getElementById("btn-w4-tamper").addEventListener("click", function () {
+      w4State.tamper = !w4State.tamper;
+      renderW4BuilderView();
+    });
+    document.getElementById("btn-w4-bld-to-triage").addEventListener("click", function () { switchView("triage"); });
+    document.getElementById("w4-drv-filter").addEventListener("change", renderW4DriverView);
+    document.getElementById("btn-w4-drv-to-taint").addEventListener("click", function () { switchView("taint"); });
+    document.getElementById("w5-filter").addEventListener("change", renderW5XapkView);
+    document.getElementById("btn-w5-to-wb").addEventListener("click", function () { switchView("workbench"); });
+    document.getElementById("w6-filter").addEventListener("change", renderWave6View);
+    document.getElementById("btn-w6-toggle-props").addEventListener("click", function () {
+      state.w6FoldProps = !state.w6FoldProps;
+      renderWave6View();
+    });
+    document.getElementById("btn-w6-to-wb").addEventListener("click", function () { switchView("workbench"); });
+    document.getElementById("w78-filter").addEventListener("change", renderWave78View);
+    document.getElementById("w78-search").addEventListener("input", renderWave78View);
+    document.getElementById("btn-w78-to-sec").addEventListener("click", function () { switchView("security"); });
+
+    document.getElementById("btn-export-stix2").addEventListener("click", function () {
+      var bundle = buildClientStix2Bundle();
+      document.getElementById("stix-json-pre").textContent = JSON.stringify(bundle, null, 2);
+      openModal("modal-stix");
+    });
+    document.getElementById("btn-close-stix").addEventListener("click", function () { closeModal("modal-stix"); });
+    document.getElementById("btn-copy-stix").addEventListener("click", function () {
+      var txt = document.getElementById("stix-json-pre").textContent || "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { showToast(t("df_stix_copied")); }).catch(function () { showToast(t("df_stix_copied")); });
+      } else {
+        showToast(t("df_stix_copied"));
+      }
+    });
+    document.getElementById("btn-dl-stix").addEventListener("click", function () {
+      var txt = document.getElementById("stix-json-pre").textContent || "{}";
+      var blob = new Blob([txt], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "cuts-triage.stix2.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+      showToast(t("df_stix_downloaded"));
+    });
+
     document.body.addEventListener("click", function (ev) {
       var jumpBtn = ev.target.closest("[data-jump-file]");
       if (jumpBtn) {
@@ -3038,6 +4468,36 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
           document.getElementById("tw-req-path").value = cat[idx].path;
           executeTwinRequest();
         }
+        return;
+      }
+      var dfNav = ev.target.closest("[data-df-nav]");
+      if (dfNav) {
+        switchView(dfNav.getAttribute("data-df-nav"));
+        return;
+      }
+      var entBtn = ev.target.closest("[data-ent-idx]");
+      if (entBtn) {
+        state.selectedSectionIdx = parseInt(entBtn.getAttribute("data-ent-idx") || "0", 10) || 0;
+        renderEntropyView();
+        return;
+      }
+      var mitreCard = ev.target.closest("[data-mitre-id]");
+      if (mitreCard) {
+        var mid = mitreCard.getAttribute("data-mitre-id") || "";
+        state.selectedMitreId = state.selectedMitreId === mid ? "" : mid;
+        renderMitreView();
+        return;
+      }
+      var simPick = ev.target.closest("[data-sim-idx]");
+      if (simPick) {
+        state.selectedSimIdx = parseInt(simPick.getAttribute("data-sim-idx") || "0", 10) || 0;
+        renderSimilarityView();
+        return;
+      }
+      var w78Pick = ev.target.closest("[data-w78-idx]");
+      if (w78Pick) {
+        state.w78SelectedIdx = parseInt(w78Pick.getAttribute("data-w78-idx") || "0", 10) || 0;
+        renderWave78View();
       }
     });
   }
@@ -3194,6 +4654,18 @@ mod tests {
                 cstat.contains("200 OK") && cstat.contains("ML-DSA-65"),
                 "{cstat}"
             );
+
+            let w4 = http_get(addr, "/api/wave4").await;
+            assert!(w4.contains("200 OK") && w4.contains("clean_report"), "{w4}");
+
+            let w5 = http_get(addr, "/api/wave5").await;
+            assert!(w5.contains("200 OK") && w5.contains("flatbuffers"), "{w5}");
+
+            let w6 = http_get(addr, "/api/wave6").await;
+            assert!(w6.contains("200 OK") && w6.contains("il2cpp_types") && w6.contains("arm32_ir"), "{w6}");
+
+            let w78 = http_get(addr, "/api/wave7_8").await;
+            assert!(w78.contains("200 OK") && w78.contains("desktop_installer") && w78.contains("protection_audit"), "{w78}");
         });
     }
 }

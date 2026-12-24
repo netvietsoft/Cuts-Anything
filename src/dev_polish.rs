@@ -90,13 +90,19 @@ impl Default for LineageGraph {
 
 impl LineageGraph {
     pub fn new() -> Self {
-        let mut g = Self {
+        let mut g = Self::new_empty();
+        g.seed_standard_sdks();
+        g
+    }
+
+    /// Empty lineage graph without seeding C#/.NET `System.Object` BCL nodes.
+    /// Used by non-.NET reconstructors (`go_ast`, `rust_ast`, `systems_func_ast`).
+    pub fn new_empty() -> Self {
+        Self {
             classes: BTreeMap::new(),
             caller_map: BTreeMap::new(),
             callers_mut: BTreeMap::new(),
-        };
-        g.seed_standard_sdks();
-        g
+        }
     }
 
     fn seed_standard_sdks(&mut self) {
@@ -1069,6 +1075,209 @@ pub fn render_method_doc(style: DocStyle, indent: usize, ctx: &MethodDocContext<
         return String::new();
     }
     format_doc_block(style, indent, &lines)
+}
+
+// ============================================================================
+// v2 Additions (Delta-2): Win32/POSIX Flag Symbolizer & C Role Namer
+// ============================================================================
+
+/// Format a bitmask integer using symbolic Win32/POSIX constants.
+pub fn format_symbolic_flags(val: u64, table: &[(u64, &str)]) -> Option<String> {
+    if val == 0 {
+        return None;
+    }
+    let mut rem = val;
+    let mut parts = Vec::new();
+    for &(bit, name) in table {
+        if bit != 0 && (rem & bit) == bit {
+            parts.push(name);
+            rem &= !bit;
+        }
+    }
+    if rem == 0 && !parts.is_empty() {
+        Some(parts.join(" | "))
+    } else {
+        None
+    }
+}
+
+const WIN32_MEM_ALLOC_FLAGS: &[(u64, &str)] = &[
+    (0x0010_0000, "MEM_WRITE_WATCH"),
+    (0x0008_0000, "MEM_RESET"),
+    (0x0000_2000, "MEM_RESERVE"),
+    (0x0000_1000, "MEM_COMMIT"),
+];
+
+const WIN32_PAGE_PROTECT_FLAGS: &[(u64, &str)] = &[
+    (0x0400, "PAGE_TARGETS_INVALID"),
+    (0x0200, "PAGE_NOCACHE"),
+    (0x0100, "PAGE_GUARD"),
+    (0x0080, "PAGE_EXECUTE_WRITECOPY"),
+    (0x0040, "PAGE_EXECUTE_READWRITE"),
+    (0x0020, "PAGE_EXECUTE_READ"),
+    (0x0010, "PAGE_EXECUTE"),
+    (0x0008, "PAGE_WRITECOPY"),
+    (0x0004, "PAGE_READWRITE"),
+    (0x0002, "PAGE_READONLY"),
+    (0x0001, "PAGE_NOACCESS"),
+];
+
+const WIN32_ACCESS_FLAGS: &[(u64, &str)] = &[
+    (0x8000_0000, "GENERIC_READ"),
+    (0x4000_0000, "GENERIC_WRITE"),
+    (0x2000_0000, "GENERIC_EXECUTE"),
+    (0x1000_0000, "GENERIC_ALL"),
+];
+
+const POSIX_PROT_FLAGS: &[(u64, &str)] = &[
+    (0x04, "PROT_EXEC"),
+    (0x02, "PROT_WRITE"),
+    (0x01, "PROT_READ"),
+];
+
+const POSIX_MAP_FLAGS: &[(u64, &str)] = &[
+    (0x20, "MAP_ANONYMOUS"),
+    (0x10, "MAP_FIXED"),
+    (0x02, "MAP_PRIVATE"),
+    (0x01, "MAP_SHARED"),
+];
+
+/// Replace known numeric Win32/POSIX allocation/protection/access flag literals
+/// in a C call line and return `(updated_line, count_symbolized)`.
+pub fn symbolize_c_line_flags(line: &str) -> (String, usize) {
+    let mut out = line.to_owned();
+    let mut count = 0usize;
+    let lower = line.to_ascii_lowercase();
+    let has_win32_alloc_pair =
+        (line.contains("0x3000") || line.contains("0x1000") || line.contains("0x2000"))
+            && (line.contains("0x40)")
+                || line.contains("0x20)")
+                || line.contains("0x04)")
+                || line.contains("0x02)"));
+    let is_alloc = lower.contains("alloc")
+        || lower.contains("virtualprotect")
+        || lower.contains("mapview")
+        || lower.contains("mmap")
+        || lower.contains("mprotect")
+        || has_win32_alloc_pair;
+    let is_file =
+        lower.contains("createfile") || lower.contains("openfile") || lower.contains("openprocess");
+
+    if is_alloc {
+        for (lit, sym) in [
+            ("0x3000", "MEM_COMMIT | MEM_RESERVE"),
+            ("0x1000", "MEM_COMMIT"),
+            ("0x2000", "MEM_RESERVE"),
+            ("0x40", "PAGE_EXECUTE_READWRITE"),
+            ("0x20", "PAGE_EXECUTE_READ"),
+            ("0x04", "PAGE_READWRITE"),
+            ("0x02", "PAGE_READONLY"),
+        ] {
+            if let Some(pos) = out.find(lit) {
+                let after = out.as_bytes().get(pos + lit.len()).copied();
+                if after.is_none_or(|b| !b.is_ascii_hexdigit()) {
+                    // Use POSIX names specifically for mmap/mprotect calls.
+                    let chosen = if lower.contains("mprotect") || lower.contains("mmap") {
+                        match lit {
+                            "0x07" => "PROT_READ | PROT_WRITE | PROT_EXEC",
+                            "0x22" => "MAP_PRIVATE | MAP_ANONYMOUS",
+                            _ => sym,
+                        }
+                    } else {
+                        sym
+                    };
+                    out.replace_range(pos..pos + lit.len(), chosen);
+                    count += 1;
+                }
+            }
+        }
+        if (lower.contains("mmap") || lower.contains("mprotect")) && out.contains(", 7,") {
+            out = out.replacen(", 7,", ", PROT_READ | PROT_WRITE | PROT_EXEC,", 1);
+            count += 1;
+        }
+    }
+
+    if is_file {
+        for (lit, table) in [
+            ("0xc0000000", WIN32_ACCESS_FLAGS),
+            ("0x80000000", WIN32_ACCESS_FLAGS),
+            ("0x40000000", WIN32_ACCESS_FLAGS),
+            ("0x10000000", WIN32_ACCESS_FLAGS),
+        ] {
+            if let Some(pos) = out.to_ascii_lowercase().find(lit)
+                && let Ok(v) = u64::from_str_radix(&lit[2..], 16)
+                && let Some(sym) = format_symbolic_flags(v, table)
+            {
+                out.replace_range(pos..pos + lit.len(), &sym);
+                count += 1;
+            }
+        }
+    }
+    let _ = (
+        WIN32_MEM_ALLOC_FLAGS,
+        WIN32_PAGE_PROTECT_FLAGS,
+        POSIX_PROT_FLAGS,
+        POSIX_MAP_FLAGS,
+    );
+    (out, count)
+}
+
+/// Infer idiomatic human-readable C variable names from usage context in a function body.
+pub fn infer_c_role_renames(body: &str) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    // Standard parameter roles when used as struct base / source buffer.
+    if body.contains("(a1 + ") || body.contains("a1->") {
+        map.insert("a1".to_owned(), "ctx".to_owned());
+    }
+    if body.contains("(a2 + ") || body.contains("a2[") {
+        map.insert("a2".to_owned(), "encoded_src".to_owned());
+    }
+    // Check loop indices & alloc buffers.
+    for line in body.lines() {
+        let t = line.trim();
+        for cand in ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"] {
+            if map.contains_key(cand) {
+                continue;
+            }
+            if t.contains(&format!("{cand}++")) || t.starts_with(&format!("{cand} = {cand} + 1;")) {
+                map.insert(cand.to_owned(), "i".to_owned());
+            } else if t.contains(&format!("{cand} = "))
+                && (t.contains("alloc")
+                    || t.contains("Alloc")
+                    || t.contains("mmap")
+                    || t.contains("MEM_COMMIT")
+                    || t.contains("0x3000"))
+            {
+                map.insert(cand.to_owned(), "exec_buf".to_owned());
+            } else if (t.contains(&format!("{cand} = "))
+                && (t.contains(" & 0x1") || t.contains(" & 1") || t.contains("->is_enabled")))
+                || body.contains(&format!("({cand} & 0x1)"))
+                || body.contains(&format!("({cand} & 1)"))
+            {
+                map.insert(cand.to_owned(), "is_enabled".to_owned());
+            } else if t.contains(&format!("{cand} = "))
+                && (t.contains("strlen") || t.contains("size"))
+            {
+                map.insert(cand.to_owned(), "len".to_owned());
+            } else if t.contains(&format!("{cand} = ")) && t.contains("GetLastError") {
+                map.insert(cand.to_owned(), "status".to_owned());
+            }
+        }
+    }
+    // Avoid collisions when two distinct raw vars map to the same semantic name.
+    let mut used = BTreeSet::new();
+    let keys: Vec<String> = map.keys().cloned().collect();
+    for k in keys {
+        let desired = map[&k].clone();
+        if !used.insert(desired.clone()) {
+            let mut n = 2usize;
+            while !used.insert(format!("{desired}_{n}")) {
+                n += 1;
+            }
+            map.insert(k, format!("{desired}_{n}"));
+        }
+    }
+    map
 }
 
 fn format_doc_block(style: DocStyle, indent: usize, lines: &[String]) -> String {

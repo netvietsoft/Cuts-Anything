@@ -888,7 +888,8 @@ pub fn extract_renpy_kit(
                                 scripts_exported += 1;
                                 extracted_count += 1;
                             } else if (rext == "rpyc" || rext == "rpymc")
-                                && let Ok(rpy_txt) = crate::game_formats::decompile_renpy_rpyc(&rbytes)
+                                && let Ok(rpy_txt) =
+                                    crate::game_formats::decompile_renpy_rpyc(&rbytes)
                             {
                                 scan_rpy_source(&rpy_txt, &mut story_index);
                                 let d = script_dir.join(&rclean).with_extension("rpy");
@@ -908,7 +909,10 @@ pub fn extract_renpy_kit(
                                 fs::write(&d, &rbytes)?;
                                 audio_exported += 1;
                                 extracted_count += 1;
-                            } else if matches!(rext, "webp" | "png" | "jpg" | "jpeg" | "gif" | "svg") {
+                            } else if matches!(
+                                rext,
+                                "webp" | "png" | "jpg" | "jpeg" | "gif" | "svg"
+                            ) {
                                 let d = tex_dir.join(&rclean);
                                 if let Some(p) = d.parent() {
                                     fs::create_dir_all(p)?;

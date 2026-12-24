@@ -424,6 +424,29 @@ pub fn decode_with_resource_map(
     include_xml: bool,
     res_id_map: Option<&std::collections::BTreeMap<u32, String>>,
 ) -> Result<AxmlReport> {
+    if crate::aab_proto::looks_like_pb_xml(bytes) {
+        let pb = crate::aab_proto::decode_pb_xml(bytes)?;
+        let manifest =
+            (pb.package_name.is_some() || !pb.permissions.is_empty() || !pb.activities.is_empty())
+                .then(|| AndroidManifestSummary {
+                    package: pb.package_name.clone(),
+                    version_code: pb.version_code.clone(),
+                    version_name: pb.version_name.clone(),
+                    uses_permissions: pb.permissions.clone(),
+                    activities: pb.activities.clone(),
+                    ..Default::default()
+                });
+        let elem_count = pb.xml_text.matches('<').count().saturating_sub(1);
+        return Ok(AxmlReport {
+            status: "complete",
+            byte_size: bytes.len(),
+            string_count: 0,
+            element_count: elem_count,
+            manifest,
+            xml: include_xml.then_some(pb.xml_text),
+            message: Some("decoded from AAB aapt.pb.XmlNode protobuf".to_owned()),
+        });
+    }
     if bytes.len() < 8 {
         bail!("AXML input too small ({} bytes)", bytes.len());
     }
@@ -1101,6 +1124,26 @@ pub fn inspect(bytes: &[u8]) -> AxmlReport {
 }
 
 pub fn read_axml_from_path(path: &Path, member: Option<&str>) -> Result<Vec<u8>> {
+    if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)?;
+        let target = member.unwrap_or("AndroidManifest.xml");
+        if target == "AndroidManifest.xml"
+            && let Some(base) = vc.base_apk_name()
+            && let Ok(buf) = vc.read_specific(base, target)
+        {
+            ensure_axml_size(&buf, target)?;
+            return Ok(buf);
+        }
+        if target == "AndroidManifest.xml"
+            && let Ok(buf) = vc.read_specific("<aab>", "base/manifest/AndroidManifest.xml")
+        {
+            ensure_axml_size(&buf, target)?;
+            return Ok(buf);
+        }
+        let buf = vc.read_entry(target)?;
+        ensure_axml_size(&buf, target)?;
+        return Ok(buf);
+    }
     let mut file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let mut head = [0u8; 4];
     let n = file.read(&mut head)?;
@@ -1111,23 +1154,30 @@ pub fn read_axml_from_path(path: &Path, member: Option<&str>) -> Result<Vec<u8>>
             File::open(path).with_context(|| format!("opening archive {}", path.display()))?;
         let mut archive = ZipArchive::new(zip_file)?;
         let target = member.unwrap_or("AndroidManifest.xml");
-        let entry = archive
-            .by_name(target)
-            .with_context(|| format!("member '{target}' not found in {}", path.display()))?;
-        if entry.size() > MAX_AXML_BYTES as u64 {
-            bail!(
-                "AXML member '{target}' ({} bytes) exceeds limit ({MAX_AXML_BYTES})",
-                entry.size()
-            );
+        if let Ok(entry) = archive.by_name(target) {
+            if entry.size() > MAX_AXML_BYTES as u64 {
+                bail!(
+                    "AXML member '{target}' ({} bytes) exceeds limit ({MAX_AXML_BYTES})",
+                    entry.size()
+                );
+            }
+            let mut buf = Vec::with_capacity(entry.size() as usize);
+            entry
+                .take(MAX_AXML_BYTES as u64 + 1)
+                .read_to_end(&mut buf)?;
+            ensure_axml_size(&buf, target)?;
+            return Ok(buf);
         }
-        let mut buf = Vec::with_capacity(entry.size() as usize);
-        entry
-            .take(MAX_AXML_BYTES as u64 + 1)
-            .read_to_end(&mut buf)?;
-        if buf.len() > MAX_AXML_BYTES {
-            bail!("AXML member '{target}' exceeds limit ({MAX_AXML_BYTES})");
+        drop(archive);
+        // Fallback: if outer ZIP carries inner `.apk` splits without a root manifest.
+        if let Ok(vc) = crate::split_apk::VirtualSplitContainer::open(path)
+            && !vc.inner_apks.is_empty()
+        {
+            let buf = vc.read_entry(target)?;
+            ensure_axml_size(&buf, target)?;
+            return Ok(buf);
         }
-        Ok(buf)
+        bail!("member '{target}' not found in {}", path.display());
     } else {
         let len = file.metadata()?.len();
         if len > MAX_AXML_BYTES as u64 {
@@ -1136,11 +1186,16 @@ pub fn read_axml_from_path(path: &Path, member: Option<&str>) -> Result<Vec<u8>>
         let mut buf = Vec::with_capacity(len as usize);
         buf.extend_from_slice(&head[..n]);
         file.take(MAX_AXML_BYTES as u64 + 1).read_to_end(&mut buf)?;
-        if buf.len() > MAX_AXML_BYTES {
-            bail!("AXML file exceeds limit ({MAX_AXML_BYTES})");
-        }
+        ensure_axml_size(&buf, "file")?;
         Ok(buf)
     }
+}
+
+fn ensure_axml_size(buf: &[u8], label: &str) -> Result<()> {
+    if buf.len() > MAX_AXML_BYTES {
+        bail!("AXML member '{label}' exceeds limit ({MAX_AXML_BYTES})");
+    }
+    Ok(())
 }
 
 #[cfg(test)]

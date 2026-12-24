@@ -101,6 +101,8 @@ pub enum DeclaredConvention {
     MsAbi,
     /// `__attribute__((sysv_abi))`.
     SysvAbi,
+    /// Borland Delphi 32-bit `register` ABI (`EAX`, `EDX`, `ECX`, callee pops).
+    BorlandRegister,
 }
 
 impl DeclaredConvention {
@@ -113,6 +115,7 @@ impl DeclaredConvention {
             Self::Vectorcall => "vectorcall",
             Self::MsAbi => "ms_abi",
             Self::SysvAbi => "sysv_abi",
+            Self::BorlandRegister => "borland_register",
         }
     }
 }
@@ -131,6 +134,8 @@ pub enum AbiId {
     I386Stdcall,
     I386Fastcall,
     I386Thiscall,
+    /// Borland Delphi 32-bit `register` convention (`eax`, `edx`, `ecx`).
+    DelphiRegister32,
     /// AAPCS32 base variant: floating-point values travel in core registers.
     Aapcs32,
     /// AAPCS32 VFP variant (`-mfloat-abi=hard`).
@@ -161,7 +166,7 @@ pub enum AbiId {
 }
 
 impl AbiId {
-    pub const ALL: [AbiId; 23] = [
+    pub const ALL: [AbiId; 24] = [
         Self::SysvAmd64,
         Self::MicrosoftX64,
         Self::Aapcs64,
@@ -171,6 +176,7 @@ impl AbiId {
         Self::I386Stdcall,
         Self::I386Fastcall,
         Self::I386Thiscall,
+        Self::DelphiRegister32,
         Self::Aapcs32,
         Self::Aapcs32Vfp,
         Self::MipsO32,
@@ -198,6 +204,7 @@ impl AbiId {
             Self::I386Stdcall => &I386_STDCALL,
             Self::I386Fastcall => &I386_FASTCALL,
             Self::I386Thiscall => &I386_THISCALL,
+            Self::DelphiRegister32 => &DELPHI_REGISTER_32,
             Self::Aapcs32 => &AAPCS32,
             Self::Aapcs32Vfp => &AAPCS32_VFP,
             Self::MipsO32 => &MIPS_O32,
@@ -289,7 +296,11 @@ impl AbiId {
     pub fn for_declared(self, declared: DeclaredConvention) -> Option<Self> {
         let i386 = matches!(
             self,
-            Self::I386Cdecl | Self::I386Stdcall | Self::I386Fastcall | Self::I386Thiscall
+            Self::I386Cdecl
+                | Self::I386Stdcall
+                | Self::I386Fastcall
+                | Self::I386Thiscall
+                | Self::DelphiRegister32
         );
         let amd64 = matches!(self, Self::SysvAmd64 | Self::MicrosoftX64);
         match declared {
@@ -300,6 +311,9 @@ impl AbiId {
             DeclaredConvention::Vectorcall => (!i386 && !amd64).then_some(self),
             DeclaredConvention::MsAbi => Some(if amd64 { Self::MicrosoftX64 } else { self }),
             DeclaredConvention::SysvAbi => Some(if amd64 { Self::SysvAmd64 } else { self }),
+            DeclaredConvention::BorlandRegister => {
+                Some(if i386 { Self::DelphiRegister32 } else { self })
+            }
         }
     }
 }
@@ -550,6 +564,18 @@ pub static I386_THISCALL: AbiModel = AbiModel {
     id: AbiId::I386Thiscall,
     name: "i386_thiscall",
     int_args: &["ecx"],
+    callee_pops: true,
+    variadic: VariadicRule::Fallback(AbiId::I386Cdecl),
+    ..I386_CDECL
+};
+
+/// Borland Delphi 32-bit `register` calling convention:
+/// first 3 ordinal/pointer parameters in `eax`, `edx`, `ecx` (`Self`, `Arg1`, `Arg2`);
+/// remaining arguments passed on the stack, callee pops (`ret N`).
+pub static DELPHI_REGISTER_32: AbiModel = AbiModel {
+    id: AbiId::DelphiRegister32,
+    name: "delphi_register_32",
+    int_args: &["eax", "edx", "ecx"],
     callee_pops: true,
     variadic: VariadicRule::Fallback(AbiId::I386Cdecl),
     ..I386_CDECL
@@ -1451,9 +1477,11 @@ pub fn assign(model: &AbiModel, shape: &CallShape<'_>) -> Assignment {
         AbiId::SysvAmd64 => sysv_amd64(model, shape),
         AbiId::MicrosoftX64 => microsoft_x64(model, shape),
         AbiId::Aapcs64 | AbiId::Aapcs64Darwin | AbiId::Aapcs64Windows => aapcs64(model, shape),
-        AbiId::I386Cdecl | AbiId::I386Stdcall | AbiId::I386Fastcall | AbiId::I386Thiscall => {
-            i386(model, shape, fell_back)
-        }
+        AbiId::I386Cdecl
+        | AbiId::I386Stdcall
+        | AbiId::I386Fastcall
+        | AbiId::I386Thiscall
+        | AbiId::DelphiRegister32 => i386(model, shape, fell_back),
         AbiId::Aapcs32 | AbiId::Aapcs32Vfp => aapcs32(model, shape),
         AbiId::MipsO32 => mips_o32(model, shape),
         AbiId::GoInternalAmd64 | AbiId::GoInternalArm64 => go_internal(model, shape),
@@ -2817,5 +2845,29 @@ mod tests {
             assert!(matches!(assigned.status, AssignStatus::Unsupported(_)));
             assert_eq!(assigned.params, [ParamLoc::UNKNOWN; 2]);
         }
+    }
+
+    #[test]
+    fn delphi_borland_register_uses_eax_edx_ecx_and_callee_pops() {
+        let word = ParamKind::Integer { bytes: 4 };
+        let assigned = assign(
+            &DELPHI_REGISTER_32,
+            &CallShape {
+                params: &[word, word, word, word],
+                results: &[word],
+                variadic_from: None,
+            },
+        );
+        assert_eq!(assigned.status, AssignStatus::Complete);
+        assert_eq!(assigned.params[0].place.registers(), &["eax"]);
+        assert_eq!(assigned.params[1].place.registers(), &["edx"]);
+        assert_eq!(assigned.params[2].place.registers(), &["ecx"]);
+        assert_eq!(assigned.params[3].place.stack().unwrap().entry_sp_offset, 4);
+        assert_eq!(assigned.stack_arg_bytes, Some(4));
+        assert!(DELPHI_REGISTER_32.callee_pops);
+        assert_eq!(
+            AbiId::I386Cdecl.for_declared(DeclaredConvention::BorlandRegister),
+            Some(AbiId::DelphiRegister32)
+        );
     }
 }

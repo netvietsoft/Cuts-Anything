@@ -528,6 +528,23 @@ fn with_member_reader<T>(
     member: Option<&str>,
     f: impl FnOnce(&mut dyn ReadSeek, u64) -> Result<T>,
 ) -> Result<T> {
+    if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)?;
+        let target_vp = if let Some(m) = member {
+            m.to_owned()
+        } else {
+            vc.find_by_suffix("data.unity3d")
+                .into_iter()
+                .next()
+                .or_else(|| vc.find_by_suffix(".bundle").into_iter().next())
+                .map(|e| e.virtual_path.clone())
+                .context("no UnityFS container found in split APK/XAPK")?
+        };
+        let buf = vc.read_entry(&target_vp)?;
+        let len = buf.len() as u64;
+        let mut cursor = Cursor::new(buf);
+        return f(&mut cursor, len);
+    }
     if let Some(member_name) = member {
         let zip_file =
             File::open(path).with_context(|| format!("opening archive {}", path.display()))?;

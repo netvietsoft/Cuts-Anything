@@ -124,6 +124,28 @@ pub enum ArtifactKind {
     CocosCconb,
     #[serde(rename = "fpak_archive")]
     FpakArchive,
+    #[serde(rename = "v8_bytecode")]
+    V8Bytecode,
+    #[serde(rename = "ue5_iostore_toc")]
+    Ue5IoStoreToc,
+    #[serde(rename = "rgss_archive")]
+    RgssArchive,
+    #[serde(rename = "ruby_yarv")]
+    RubyYarv,
+    #[serde(rename = "squirrel_bytecode")]
+    SquirrelBytecode,
+    #[serde(rename = "apple_metallib")]
+    AppleMetallib,
+    #[serde(rename = "autoit_a3x")]
+    AutoItA3x,
+    #[serde(rename = "beam_module")]
+    BeamModule,
+    #[serde(rename = "php_opcache")]
+    PhpOpcache,
+    #[serde(rename = "perl_bytecode")]
+    PerlBytecode,
+    #[serde(rename = "move_bytecode")]
+    MoveBytecode,
     Unknown,
 }
 
@@ -319,6 +341,16 @@ pub struct ArtifactInfo {
     pub cocos_cconb: Option<crate::web_game_kit::CconbInspectReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fpak_archive: Option<crate::emscripten_pack::EmscriptenInspectReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub js_vm: Option<crate::js_vm::JsVmDecompileReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ue5_iostore: Option<crate::ue5_zen::Ue5IoStoreReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apple_metallib: Option<crate::shader_ast::MetallibDecompileReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beam_module: Option<crate::backend_vm::BeamDecompileReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub move_module: Option<crate::web3_vm::MoveDecompileReport>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -872,6 +904,28 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::CocosCconb
     } else if crate::emscripten_pack::has_fpak_magic(bytes) {
         ArtifactKind::FpakArchive
+    } else if crate::ue5_zen::has_utoc_magic(bytes) {
+        ArtifactKind::Ue5IoStoreToc
+    } else if crate::game_vm_extra::has_rgss_magic(bytes) {
+        ArtifactKind::RgssArchive
+    } else if crate::game_vm_extra::has_yarb_magic(bytes) {
+        ArtifactKind::RubyYarv
+    } else if crate::game_vm_extra::has_squirrel_magic(bytes) {
+        ArtifactKind::SquirrelBytecode
+    } else if crate::shader_ast::has_metallib_magic(bytes) {
+        ArtifactKind::AppleMetallib
+    } else if crate::win_script::has_au3_magic(bytes) {
+        ArtifactKind::AutoItA3x
+    } else if crate::backend_vm::has_beam_magic(bytes) {
+        ArtifactKind::BeamModule
+    } else if crate::backend_vm::has_php_opcache_magic(bytes) {
+        ArtifactKind::PhpOpcache
+    } else if crate::backend_vm::has_perl_bytecode_magic(bytes) {
+        ArtifactKind::PerlBytecode
+    } else if crate::web3_vm::has_move_magic(bytes) {
+        ArtifactKind::MoveBytecode
+    } else if crate::js_vm::has_v8_jsc_magic(bytes) {
+        ArtifactKind::V8Bytecode
     } else if crate::android_axml::has_magic(bytes) {
         ArtifactKind::AndroidAxml
     } else if has_arsc_magic(bytes) {
@@ -1752,6 +1806,31 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
     } else {
         None
     };
+    let js_vm = if kind == ArtifactKind::V8Bytecode {
+        crate::js_vm::decompile_js_vm_path(path).ok()
+    } else {
+        None
+    };
+    let ue5_iostore = if kind == ArtifactKind::Ue5IoStoreToc {
+        crate::ue5_zen::inspect_utoc_path(path, None, offset, limit).ok()
+    } else {
+        None
+    };
+    let apple_metallib = if kind == ArtifactKind::AppleMetallib {
+        crate::shader_ast::decompile_metallib_path(path).ok()
+    } else {
+        None
+    };
+    let beam_module = if kind == ArtifactKind::BeamModule {
+        crate::backend_vm::decompile_beam_path(path).ok()
+    } else {
+        None
+    };
+    let move_module = if kind == ArtifactKind::MoveBytecode {
+        crate::web3_vm::decompile_move_path(path).ok()
+    } else {
+        None
+    };
     if archive.is_none() {
         if let Some(ref k) = komprese
             && k.status == "complete"
@@ -1940,6 +2019,11 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
         flash_swf,
         cocos_cconb,
         fpak_archive,
+        js_vm,
+        ue5_iostore,
+        apple_metallib,
+        beam_module,
+        move_module,
     })
 }
 

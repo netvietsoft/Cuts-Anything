@@ -1,0 +1,16 @@
+# Apache-2.0 — Hardened local compose definition for the OpenCTI sidecar.
+services:
+  cuts-opencti-connector:
+    build: .
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp/cuts-work:noexec,nosuid,size=512m
+    environment:
+      OPENCTI_URL: "${OPENCTI_URL:-http://opencti:8080}"
+      OPENCTI_TOKEN: "${OPENCTI_TOKEN:-changeme}"
+      CONNECTOR_ID: "${CONNECTOR_ID:-cuts-anything-dfir}"
+      CUTS_BIN: "/usr/local/bin/cuts"
+      CUTS_WORKDIR: "/tmp/cuts-work"
+      CUTS_ZIP_PASSWORD: "${CUTS_ZIP_PASSWORD:-infected}"

@@ -16,6 +16,7 @@ pub(crate) mod detail;
 mod features;
 mod matcher;
 mod result;
+pub mod semantic_diff;
 
 use std::{
     sync::Arc,

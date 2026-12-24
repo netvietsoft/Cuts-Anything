@@ -113,6 +113,7 @@ pub mod dex_store;
 pub mod dex_sweep;
 pub mod discovery;
 pub mod dmg;
+pub mod dotnet_aot;
 mod dyld_analysis;
 pub mod dyld_cache;
 pub mod dyld_cli;
@@ -318,6 +319,7 @@ mod mips64;
 mod mips64_ir;
 // Library function signatures (batch 10b, libsig track).
 pub mod libsig;
+pub mod llvm_bitcode;
 // Text inside long string runs (batch 12, losses track).
 pub mod string_runs;
 // Group 1-3: Game engines, static unpack/deobfuscation, and specialized domains.
@@ -345,3 +347,54 @@ pub mod unity_webgl;
 pub mod unreal;
 pub mod upx;
 pub mod web_game_kit;
+// Universal bytecode/VM decoders & native-language AST lifters (Group 1 + Group 2).
+pub mod backend_vm;
+pub mod delphi_vb6_ast;
+pub mod game_vm_extra;
+pub mod go_ast;
+pub mod js_vm;
+pub mod rust_ast;
+pub mod shader_ast;
+pub mod systems_func_ast;
+pub mod ue5_zen;
+pub mod web3_vm;
+pub mod win_script;
+// DFIR, Malware Analysis, CTI, Memory, Firmware & Security Triage Suite (v0.3.x).
+pub mod api_hash;
+pub mod auto_unpack;
+pub mod capa_map;
+pub mod config_extract;
+pub mod deobfuscate_dse;
+pub mod dropper_triage;
+pub mod ioc_db;
+pub mod iot_fs;
+pub mod malware_triage;
+pub mod mem_triage;
+pub mod quarantine_zip;
+pub mod sim_index;
+pub mod stix2_export;
+pub mod string_decode;
+pub mod taint_audit;
+pub mod uefi_triage;
+pub mod yara_scan;
+// Delta-1..Delta-3: Safe-Rust Binary Builder, Pure-Rust Authenticode & Clean Code Project Emitter.
+pub mod authenticode;
+pub mod elf_macho_builder;
+pub mod pe_builder;
+pub mod project_emitter;
+// Wave 4 (Tier-0 Pro): True Hand-Written Fidelity, Driver BYOVD Auditor, VM Devirt & Crash Slicing.
+pub mod crash_slice;
+pub mod crt_locator;
+pub mod verify_syntax;
+pub mod vm_devirt;
+pub mod win_driver_audit;
+// Wave 5 (Real-World Split-APK, FlatBuffers, Unity Addressables & Direct HIR-to-Rust).
+pub mod flatbuffers_recover;
+pub mod split_apk;
+pub mod unity_addressables;
+// Wave 7 (Desktop Setup Installers & Node Single-Exe Unpackers).
+pub mod desktop_installer;
+pub mod node_sea_pkg;
+// Wave 8 (AAB Protobuf XML/Resources & Xamarin/MAUI Assembly Store Unpacker).
+pub mod aab_proto;
+pub mod xamarin_blob;

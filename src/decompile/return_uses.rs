@@ -943,8 +943,7 @@ impl CallerIndex {
                 if live == 0 || !seen.insert((address, live)) {
                     break;
                 }
-                if stayed_in_enclosing
-                    && !enclosing.as_ref().is_some_and(|r| r.contains(&address))
+                if stayed_in_enclosing && !enclosing.as_ref().is_some_and(|r| r.contains(&address))
                 {
                     stayed_in_enclosing = false;
                 }

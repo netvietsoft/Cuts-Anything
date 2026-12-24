@@ -414,16 +414,61 @@ fn classify_and_lift_web_module(raw_id: &str, raw_js: &str) -> WebComponentRecor
     for marker in [
         "ipcRenderer.invoke(",
         "ipcRenderer.send(",
+        "ipcRenderer.on(",
         "ipcMain.handle(",
+        "ipcMain.on(",
     ] {
         let mut c = 0usize;
         while let Some(rel) = raw_js[c..].find(marker) {
             let s = c + rel + marker.len();
             if let Some(q) = raw_js.as_bytes().get(s).copied()
+                && (q == b'"' || q == b'\'' || q == b'`')
+                && let Some(end) = raw_js[s + 1..].find(q as char)
+            {
+                let ch = raw_js[s + 1..s + 1 + end].trim();
+                if !ch.is_empty() && ch.len() <= 128 && !ipc_channels.contains(&ch.to_owned()) {
+                    ipc_channels.push(ch.to_owned());
+                }
+            }
+            c = s;
+        }
+    }
+    if raw_js.contains("contextBridge.exposeInMainWorld(") {
+        let mut c = 0usize;
+        while let Some(rel) = raw_js[c..].find("contextBridge.exposeInMainWorld(") {
+            let s = c + rel + "contextBridge.exposeInMainWorld(".len();
+            if let Some(q) = raw_js.as_bytes().get(s).copied()
                 && (q == b'"' || q == b'\'')
                 && let Some(end) = raw_js[s + 1..].find(q as char)
             {
-                ipc_channels.push(raw_js[s + 1..s + 1 + end].to_owned());
+                let tag = format!("contextBridge:{}", &raw_js[s + 1..s + 1 + end]);
+                if !ipc_channels.contains(&tag) {
+                    ipc_channels.push(tag);
+                }
+            }
+            c = s;
+        }
+    }
+    for sp in ["child_process.spawn(", "spawn(", "execFile("] {
+        let mut c = 0usize;
+        while let Some(rel) = raw_js[c..].find(sp) {
+            let s = c + rel + sp.len();
+            if let Some(q) = raw_js.as_bytes().get(s).copied()
+                && (q == b'"' || q == b'\'')
+                && let Some(end) = raw_js[s + 1..].find(q as char)
+            {
+                let target = raw_js[s + 1..s + 1 + end].trim();
+                if (target.ends_with(".exe")
+                    || target.contains("python")
+                    || target.contains("uvicorn")
+                    || target.contains("node"))
+                    && !target.contains('\n')
+                {
+                    let tag = format!("spawn:{target}");
+                    if !ipc_channels.contains(&tag) {
+                        ipc_channels.push(tag);
+                    }
+                }
             }
             c = s;
         }
@@ -440,6 +485,10 @@ fn classify_and_lift_web_module(raw_id: &str, raw_js: &str) -> WebComponentRecor
     let is_react = raw_js.contains("React.createElement")
         || raw_js.contains("_jsxRuntime")
         || raw_js.contains("jsx(")
+        || raw_js.contains("jsxs(")
+        || raw_js.contains("jsxDEV(")
+        || raw_js.contains("react/jsx-runtime")
+        || raw_js.contains("createElement(")
         || !hooks.is_empty()
         || raw_id.ends_with(".tsx")
         || raw_id.ends_with(".jsx");
@@ -507,6 +556,56 @@ fn classify_and_lift_web_module(raw_id: &str, raw_js: &str) -> WebComponentRecor
     }
 }
 
+fn extract_vite_esm_components(js: &str) -> Vec<(String, String)> {
+    let mut comps = Vec::new();
+    let mut seen = BTreeSet::new();
+    if !(js.contains("jsx(")
+        || js.contains("jsxs(")
+        || js.contains("jsxDEV(")
+        || js.contains("createElement("))
+    {
+        return comps;
+    }
+    let mut pos = 0usize;
+    while let Some(rel) = js[pos..].find("function ") {
+        let start = pos + rel;
+        let after = start + "function ".len();
+        let name_end = js[after..]
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+            .map(|r| after + r)
+            .unwrap_or(js.len());
+        let name = &js[after..name_end];
+        pos = name_end.max(start + 9);
+        if name.len() < 2
+            || !name.as_bytes()[0].is_ascii_uppercase()
+            || !js[name_end..].trim_start().starts_with('(')
+        {
+            continue;
+        }
+        if let Some(brace_rel) = js[name_end..name_end.saturating_add(256).min(js.len())].find('{')
+        {
+            let brace_pos = name_end + brace_rel;
+            let end = js[brace_pos..brace_pos.saturating_add(4096).min(js.len())]
+                .find("\nfunction ")
+                .map(|r| brace_pos + r)
+                .unwrap_or(brace_pos.saturating_add(1200).min(js.len()));
+            let body = &js[start..end];
+            if (body.contains("jsx(")
+                || body.contains("jsxs(")
+                || body.contains("jsxDEV(")
+                || body.contains("createElement("))
+                && seen.insert(name.to_owned())
+            {
+                comps.push((name.to_owned(), body.to_owned()));
+                if comps.len() >= 128 {
+                    break;
+                }
+            }
+        }
+    }
+    comps
+}
+
 pub fn unbundle_web_artifacts(
     input: &Path,
     output_dir: Option<&Path>,
@@ -522,34 +621,25 @@ pub fn unbundle_web_artifacts(
             h[..n].to_vec()
         };
         if asar::has_magic(&head) {
-            let mut f = File::open(input)?;
-            let len = f.metadata()?.len();
-            let rep = asar::inspect_file(&mut f, len, 0, 500);
-            for entry in &rep.entries {
-                if entry.unpacked {
-                    continue;
-                }
-                let lower = entry.path.to_ascii_lowercase();
-                if (lower.ends_with(".js") || lower.ends_with(".mjs") || lower.ends_with(".cjs"))
-                    && !lower.contains("node_modules/")
-                    && entry.size <= MAX_BUNDLE_SCAN_BYTES as u64
-                {
-                    let mut buf = Vec::new();
-                    if asar::extract_entry(
-                        &mut f,
-                        len,
-                        &entry.path,
-                        MAX_BUNDLE_SCAN_BYTES as u64,
-                        &mut buf,
-                    )
-                    .is_ok()
-                    {
-                        js_blobs.push((
-                            entry.path.clone(),
-                            String::from_utf8_lossy(&buf).into_owned(),
-                        ));
-                    }
-                }
+            if let Ok(entries) =
+                asar::read_asar_text_files(input, true, MAX_BUNDLE_SCAN_BYTES * 2, MAX_WEB_MODULES)
+            {
+                js_blobs.extend(entries);
+            }
+        } else if let Ok(vc) = crate::desktop_installer::VirtualDesktopContainer::open(input)
+            && let Some(hit) = vc
+                .entries
+                .iter()
+                .find(|e| e.virtual_path.to_ascii_lowercase().ends_with("app.asar"))
+            && let Ok(asar_bytes) = vc.read_entry(&hit.virtual_path)
+            && let Ok(td) = crate::oss_resolver::create_scoped_temp_dir("web_installer_asar")
+        {
+            let p = td.path().join("app.asar");
+            if fs::write(&p, asar_bytes).is_ok()
+                && let Ok(entries) =
+                    asar::read_asar_text_files(&p, true, MAX_BUNDLE_SCAN_BYTES * 2, MAX_WEB_MODULES)
+            {
+                js_blobs.extend(entries);
             }
         } else {
             let raw = fs::read(input)?;
@@ -619,6 +709,19 @@ pub fn unbundle_web_artifacts(
         if !wp.is_empty() {
             for (mid, mcode) in wp {
                 let mut rec = classify_and_lift_web_module(&mid, &mcode);
+                while !seen_paths.insert(rec.relative_path.clone()) {
+                    rec.relative_path = rec.relative_path.replacen('.', "_dup.", 1);
+                }
+                components.push(rec);
+            }
+            continue;
+        }
+        // Wave 7.3: Extract Vite / Rollup ESM React components (`function Foo(...) { return jsx(...) }`)
+        let vite_comps = extract_vite_esm_components(btext);
+        if !vite_comps.is_empty() {
+            for (cname, csrc) in vite_comps {
+                let mut rec = classify_and_lift_web_module(&format!("{cname}.jsx"), &csrc);
+                rec.name = cname;
                 while !seen_paths.insert(rec.relative_path.clone()) {
                     rec.relative_path = rec.relative_path.replacen('.', "_dup.", 1);
                 }

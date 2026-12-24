@@ -1437,10 +1437,13 @@ fn rust_legacy_component(component: &str) -> Option<String> {
 ///   Itanium name. Parameter types are not decoded, and names that use
 ///   templates, substitutions, or operators are left alone.
 ///
+/// - `rust_v0`: an RFC 2603 `_R...` symbol decoded by [`crate::rust_ast::demangle_rust_v0`].
 /// - `swift`: a Swift symbol decoded by [`crate::demangle_swift`].
-///
-/// Rust v0 (`_R`) names are not decoded.
 pub fn demangle(name: &str) -> Option<(String, &'static str)> {
+    // Rust v0 (`_R`, Mach-O `__R`): RFC 2603 bounded decoder.
+    if name.starts_with("_R") || name.starts_with("__R") {
+        return crate::rust_ast::demangle_rust_v0(name).map(|text| (text, "rust_v0"));
+    }
     // Swift names (`$s`, `_$s`, `$S`, `_T0`): a partially decoded name
     // keeps its raw form (objc-swift track: see `crate::demangle_swift`).
     if crate::demangle_swift::is_swift_symbol(name) {
@@ -1912,13 +1915,16 @@ mod tests {
             "_ZSt4cout",
             "_ZN3fooIiE3barEv",
             "_ZN3fooplERKS_",
-            "_RNvCs1234_7mycrate3foo",
             "_ZN",
             "_ZN3fo",
             "_Z0",
         ] {
             assert_eq!(demangle(name), None, "{name}");
         }
+        assert_eq!(
+            demangle("_RNvCs1234_7mycrate3foo"),
+            Some(("mycrate::foo".to_owned(), "rust_v0"))
+        );
     }
 
     #[test]

@@ -126,3 +126,72 @@ fn write_seed_corpus() {
         eprintln!("{name}: {written} seed(s)");
     }
 }
+
+#[test]
+fn fuzz_il2cpp_metadata_reg() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        &[0xaf, 0x1b, 0xb1, 0xfa],
+        &[0xaf, 0x1b, 0xb1, 0xfa, 31, 0, 0, 0, 0xff, 0xff, 0xff, 0xff],
+        &[0x00; 512],
+        &[0xff; 256],
+    ];
+    for sample in inputs {
+        let _ = cuts::il2cpp::try_deobfuscate_metadata_bytes(sample);
+        let _ = cuts::il2cpp::parse_metadata(sample);
+        let _ = cuts::il2cpp::inspect_metadata(sample, 0, 8);
+    }
+}
+
+#[test]
+fn fuzz_desktop_installer() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"MZ\x90\x00\x03\x00",
+        b"7z\xbc\xaf\x27\x1c\x00\x04\xff\xff\xff\xff",
+        b"NullsoftInst\x00\x00\x00\x00",
+        b"NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2\x00PAYLOAD_POSITION",
+        b"\n---- Bun! ----\n",
+        b"d3n0l4nd\x00\x00\x00\x00",
+        &[0xaa; 1024],
+    ];
+    for sample in inputs {
+        cuts::desktop_installer::fuzz_probe_installer_bytes(sample);
+        cuts::node_sea_pkg::fuzz_probe_node_bytes(sample);
+    }
+}
+
+#[test]
+fn fuzz_v8_jsc() {
+    let mut hdr = vec![0u8; 64];
+    hdr[0..4].copy_from_slice(&0xc0de_0591u32.to_le_bytes());
+    let inputs: &[&[u8]] = &[
+        &[],
+        &[0xc0, 0xde, 0x00, 0x00],
+        &hdr,
+        &[
+            0xbb, 0xbc, 0xbd, 0xbe, 0x5f, 0x60, 0x7e, 0x80, 0x81, 0x82, 0xaa,
+        ],
+        &[0xff; 256],
+    ];
+    for sample in inputs {
+        let _ = cuts::js_vm::has_v8_jsc_magic(sample);
+        let _ = cuts::js_vm::decompile_js_vm_bytes(sample);
+    }
+}
+
+#[test]
+fn fuzz_aab_and_xamarin_blob() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        &[0x0a, 0x04, 0x1a, 0x02, b'a', b'b'],
+        &[0x12, 0xff, 0xff, 0xff, 0x7f],
+        b"XABA\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00",
+        b"XALZ\x00\x00\x00\x00\xff\xff\xff\xff\x00\x00",
+        &[0x0a; 128],
+    ];
+    for sample in inputs {
+        cuts::aab_proto::fuzz_probe_aab_bytes(sample);
+        cuts::xamarin_blob::fuzz_probe_xamarin_bytes(sample);
+    }
+}

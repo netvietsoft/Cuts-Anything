@@ -700,6 +700,8 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
     }
     let mut as3_classes_decompiled = 0usize;
     let as3_dir = script_dir.join("as3");
+    let as2_dir = script_dir.join("as2");
+    let mut as2_idx = 0usize;
     for (tt, payload) in &parsed.tags {
         if (*tt == 72 || *tt == 82)
             && let Ok(classes) = crate::game_formats::decompile_avm2_abc(payload, *tt == 82)
@@ -712,6 +714,28 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
                 fs::write(&dest, cls.source.as_bytes())?;
                 as3_classes_decompiled += 1;
             }
+        } else if (*tt == 12 || *tt == 59)
+            && let Ok(as2_src) = crate::game_vm_extra::decompile_swf_avm1_actions(
+                if *tt == 59 && payload.len() >= 2 {
+                    &payload[2..]
+                } else {
+                    payload
+                },
+                Some(if *tt == 59 {
+                    "init_action"
+                } else {
+                    "do_action"
+                }),
+            )
+        {
+            let prefix = if *tt == 59 { "init" } else { "frame" };
+            let dest = as2_dir.join(format!("{prefix}_{as2_idx}.as"));
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&dest, as2_src.as_bytes())?;
+            as2_idx += 1;
+            as3_classes_decompiled += 1;
         }
     }
 

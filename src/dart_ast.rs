@@ -26,6 +26,7 @@ pub struct DartDecompileOptions {
     pub package_filter: Option<String>,
     pub oss_policy: OssPolicy,
     pub oss_cache: Option<PathBuf>,
+    pub app_only: bool,
 }
 
 impl Default for DartDecompileOptions {
@@ -35,6 +36,7 @@ impl Default for DartDecompileOptions {
             package_filter: None,
             oss_policy: OssPolicy::Auto,
             oss_cache: None,
+            app_only: false,
         }
     }
 }
@@ -185,12 +187,41 @@ pub fn decompile_dart_bytes_or_path(
     store_root: Option<&Path>,
     opts: &DartDecompileOptions,
 ) -> Result<DartAstReport, String> {
-    let bytes = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+    let _split_td;
+    let effective_path = if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)
+            .map_err(|e| format!("failed to open split container {}: {e}", path.display()))?;
+        let hit = vc
+            .find_by_suffix("lib/arm64-v8a/libapp.so")
+            .into_iter()
+            .next()
+            .or_else(|| {
+                vc.find_by_suffix("lib/armeabi-v7a/libapp.so")
+                    .into_iter()
+                    .next()
+            })
+            .or_else(|| vc.find_by_suffix("libapp.so").into_iter().next())
+            .ok_or_else(|| format!("no Flutter libapp.so found inside {}", path.display()))?;
+        let so_bytes = vc
+            .read_specific(&hit.inner_apk, &hit.virtual_path)
+            .map_err(|e| format!("failed reading {}: {e}", hit.virtual_path))?;
+        let td = oss_resolver::create_scoped_temp_dir("dart_split_ast")
+            .map_err(|e| format!("tempdir error: {e}"))?;
+        let p = td.path().join("libapp.so");
+        fs::write(&p, so_bytes).map_err(|e| format!("write error: {e}"))?;
+        _split_td = Some(td);
+        p
+    } else {
+        _split_td = None;
+        path.to_path_buf()
+    };
+    let bytes = fs::read(&effective_path)
+        .map_err(|e| format!("failed to read {}: {e}", effective_path.display()))?;
     let is_standalone = dart_aot::has_snapshot_magic(&bytes);
     let probe = if is_standalone {
         Some(dart_aot::inspect_standalone_snapshot(&bytes))
     } else {
-        dart_aot::probe_flutter_image(path).map_err(|e| format!("{e:#}"))?
+        dart_aot::probe_flutter_image(&effective_path).map_err(|e| format!("{e:#}"))?
     };
 
     let Some(report) = probe else {
@@ -234,6 +265,14 @@ pub fn decompile_dart_bytes_or_path(
     let mut skipped_pkgs = BTreeSet::new();
 
     for uri in &uris {
+        if opts.app_only
+            && (uri.starts_with("dart:")
+                || uri.starts_with("package:flutter/")
+                || uri.starts_with("package:flutter_"))
+        {
+            oss_packages_skipped += 1;
+            continue;
+        }
         if let Some(ref flt) = opts.package_filter
             && !uri.contains(flt.as_str())
         {
@@ -278,9 +317,13 @@ pub fn decompile_dart_bytes_or_path(
         temp_dir_guard.path().to_path_buf()
     };
     let native_ctx = if !is_standalone && object::File::parse(&*bytes).is_ok() {
-        let img = Image::open(path).ok();
-        let snap =
-            store::snapshot_input(path, &active_store, store::default_max_input_bytes()).ok();
+        let img = Image::open(&effective_path).ok();
+        let snap = store::snapshot_input(
+            &effective_path,
+            &active_store,
+            store::default_max_input_bytes(),
+        )
+        .ok();
         img.zip(snap)
     } else {
         None

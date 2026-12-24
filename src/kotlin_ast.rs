@@ -83,6 +83,7 @@ pub struct KotlinDecompileOptions {
     pub oss_policy: OssPolicy,
     pub only_kotlin: bool,
     pub semantic_names: bool,
+    pub app_only: bool,
 }
 
 impl Default for KotlinDecompileOptions {
@@ -93,6 +94,7 @@ impl Default for KotlinDecompileOptions {
             oss_policy: OssPolicy::Auto,
             only_kotlin: true,
             semantic_names: true,
+            app_only: false,
         }
     }
 }
@@ -1844,6 +1846,15 @@ pub fn decompile_dex_kotlin_bytes(
     opts: &KotlinDecompileOptions,
     external_lineage: Option<&LineageGraph>,
 ) -> Result<KotlinAstReport, &'static str> {
+    decompile_dex_kotlin_bytes_with_pkg(bytes, opts, external_lineage, None)
+}
+
+pub fn decompile_dex_kotlin_bytes_with_pkg(
+    bytes: &[u8],
+    opts: &KotlinDecompileOptions,
+    external_lineage: Option<&LineageGraph>,
+    app_package: Option<&str>,
+) -> Result<KotlinAstReport, &'static str> {
     let dex = DalvikReferences::parse(bytes)?;
     let mut kotlin_metas: BTreeMap<
         String,
@@ -1854,18 +1865,31 @@ pub fn decompile_dex_kotlin_bytes(
             Vec<String>,
         ),
     > = BTreeMap::new();
+    let max_c = opts.max_classes.unwrap_or(2048);
 
     for idx in 0..dex.class_count() {
         let Ok(cls) = dex.class_def(idx) else {
             continue;
         };
+        let desc = cls.descriptor.value.as_str();
+        let fqn = desc
+            .trim_start_matches('L')
+            .trim_end_matches(';')
+            .replace('/', ".");
+        // Pre-filter before touching annotation / protobuf metadata on 74-DEX super-apps.
+        if let Some(ref cf) = opts.class_filter
+            && !desc.contains(cf)
+            && !fqn.contains(cf)
+        {
+            continue;
+        }
+        if opts.app_only
+            && opts.class_filter.is_none()
+            && crate::dalvik_java::is_known_ad_or_framework_class(&fqn, app_package)
+        {
+            continue;
+        }
         if let Some(km) = dex.kotlin_class_metadata(&cls) {
-            let fqn = cls
-                .descriptor
-                .value
-                .trim_start_matches('L')
-                .trim_end_matches(';')
-                .replace('/', ".");
             let super_fqn = cls
                 .superclass_type_index
                 .and_then(|s| dex.type_descriptor(s, cls.class_def_offset).ok())
@@ -1886,17 +1910,44 @@ pub fn decompile_dex_kotlin_bytes(
                 .collect();
             let decoded_proto = decode_kotlin_metadata_proto(&km);
             kotlin_metas.insert(fqn, (km, decoded_proto, super_fqn, ifaces));
+            if opts.only_kotlin && kotlin_metas.len() >= max_c.saturating_mul(2) {
+                break;
+            }
         }
     }
 
+    if opts.only_kotlin && kotlin_metas.is_empty() {
+        return Ok(KotlinAstReport {
+            status: "ok".into(),
+            metadata_classes_found: 0,
+            classes_emitted: 0,
+            oss_classes_skipped: 0,
+            functions_lifted: 0,
+            suspend_functions_lifted: 0,
+            external_functions_lifted: 0,
+            files: Vec::new(),
+            oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), Vec::new()),
+            symbol_suggestions: Vec::new(),
+        });
+    }
+
+    let allow_fqns = opts.only_kotlin.then(|| {
+        kotlin_metas
+            .keys()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>()
+    });
     let j_opts = JavaDecompileOptions {
         class_filter: opts.class_filter.clone(),
         method_filter: None,
-        max_classes: opts.max_classes.unwrap_or(2048),
+        max_classes: max_c,
         max_methods_per_class: 256,
         hide_synthetic: false,
+        app_only: opts.app_only,
+        allow_fqns,
     };
     let mut ctx = JavaLinkContext {
+        app_package: app_package.map(str::to_owned),
         oss_policy: opts.oss_policy,
         apply_semantic_names: opts.semantic_names,
         ..JavaLinkContext::default()
@@ -1993,6 +2044,100 @@ pub fn decompile_kotlin_path(
     path: &Path,
     opts: &KotlinDecompileOptions,
 ) -> Result<KotlinAstReport, String> {
+    if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path).map_err(|e| e.to_string())?;
+        let app_pkg = vc.package_name.clone();
+        let dex_entries = vc
+            .read_entries_batch(|e| {
+                let n = e.virtual_path.to_ascii_lowercase();
+                (n.starts_with("classes") && n.ends_with(".dex") && !n.contains('/'))
+                    || (n.ends_with(".dex")
+                        && (n.starts_with("dex/classes") || n.contains("/dex/classes")))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut merged_files = Vec::new();
+        let mut meta_total = 0usize;
+        let mut skipped_total = 0usize;
+        let mut fns_total = 0usize;
+        let mut susp_total = 0usize;
+        let mut ext_total = 0usize;
+        let mut oss_acc = Vec::new();
+        let mut sug_acc = Vec::new();
+        let cap = opts.max_classes;
+        for (_, _, blob) in dex_entries {
+            let mut slice_opts = opts.clone();
+            if let Some(m) = cap {
+                let rem = m.saturating_sub(merged_files.len());
+                if rem == 0 {
+                    break;
+                }
+                slice_opts.max_classes = Some(rem);
+            }
+            if let Ok(rep) =
+                decompile_dex_kotlin_bytes_with_pkg(&blob, &slice_opts, None, app_pkg.as_deref())
+            {
+                meta_total += rep.metadata_classes_found;
+                skipped_total += rep.oss_classes_skipped;
+                fns_total += rep.functions_lifted;
+                susp_total += rep.suspend_functions_lifted;
+                ext_total += rep.external_functions_lifted;
+                oss_acc.push(rep.oss_report);
+                sug_acc.extend(rep.symbol_suggestions);
+                for f in rep.files {
+                    if opts.app_only
+                        && opts.class_filter.is_none()
+                        && crate::dalvik_java::is_known_ad_or_framework_class(
+                            &f.fqn,
+                            app_pkg.as_deref(),
+                        )
+                    {
+                        skipped_total += 1;
+                        continue;
+                    }
+                    merged_files.push(f);
+                    if let Some(m) = cap
+                        && merged_files.len() >= m
+                    {
+                        break;
+                    }
+                }
+                if let Some(m) = cap
+                    && merged_files.len() >= m
+                {
+                    break;
+                }
+            }
+        }
+        merged_files.sort_by_key(|f| {
+            let is_sdk =
+                crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg.as_deref());
+            let is_app = app_pkg
+                .as_deref()
+                .is_some_and(|p| !p.is_empty() && f.fqn.starts_with(p));
+            if is_app && !is_sdk {
+                0u8
+            } else if !is_sdk {
+                1
+            } else {
+                2
+            }
+        });
+        if let Some(m) = opts.max_classes {
+            merged_files.truncate(m);
+        }
+        return Ok(KotlinAstReport {
+            status: "ok".into(),
+            metadata_classes_found: meta_total,
+            classes_emitted: merged_files.len(),
+            oss_classes_skipped: skipped_total,
+            functions_lifted: fns_total,
+            suspend_functions_lifted: susp_total,
+            external_functions_lifted: ext_total,
+            files: merged_files,
+            oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
+            symbol_suggestions: sug_acc,
+        });
+    }
     let bytes = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
     if bytes.starts_with(b"dex\n") {
         return decompile_dex_kotlin_bytes(&bytes, opts, None).map_err(str::to_owned);
@@ -2043,8 +2188,17 @@ pub fn decompile_kotlin_path(
         let mut ext_total = 0usize;
         let mut oss_acc = Vec::new();
         let mut sug_acc = Vec::new();
+        let cap = opts.max_classes;
         for blob in &dex_blobs {
-            if let Ok(rep) = decompile_dex_kotlin_bytes(blob, opts, None) {
+            let mut slice_opts = opts.clone();
+            if let Some(m) = cap {
+                let rem = m.saturating_sub(merged_files.len());
+                if rem == 0 {
+                    break;
+                }
+                slice_opts.max_classes = Some(rem);
+            }
+            if let Ok(rep) = decompile_dex_kotlin_bytes_with_pkg(blob, &slice_opts, None, None) {
                 meta_total += rep.metadata_classes_found;
                 skipped_total += rep.oss_classes_skipped;
                 fns_total += rep.functions_lifted;
@@ -2053,7 +2207,7 @@ pub fn decompile_kotlin_path(
                 oss_acc.push(rep.oss_report);
                 sug_acc.extend(rep.symbol_suggestions);
                 merged_files.extend(rep.files);
-                if let Some(m) = opts.max_classes
+                if let Some(m) = cap
                     && merged_files.len() >= m
                 {
                     merged_files.truncate(m);

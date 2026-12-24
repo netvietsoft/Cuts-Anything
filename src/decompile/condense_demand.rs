@@ -154,14 +154,18 @@ pub fn run(function: &mut Function) -> bool {
     let mut rwork: Vec<ValueId> = live_ids.clone();
     for block in &function.blocks {
         block.term.for_each_operand(|operand| {
-            if (operand as usize) < count && !std::mem::replace(&mut reachable[operand as usize], true) {
+            if (operand as usize) < count
+                && !std::mem::replace(&mut reachable[operand as usize], true)
+            {
                 rwork.push(operand);
             }
         });
     }
     while let Some(id) = rwork.pop() {
         function.values[id as usize].op.for_each_operand(|operand| {
-            if (operand as usize) < count && !std::mem::replace(&mut reachable[operand as usize], true) {
+            if (operand as usize) < count
+                && !std::mem::replace(&mut reachable[operand as usize], true)
+            {
                 rwork.push(operand);
             }
         });
@@ -242,11 +246,7 @@ pub fn run(function: &mut Function) -> bool {
                         } if reads.len() == args.len() => {
                             let any_out = writes.iter().enumerate().any(|(idx, _)| {
                                 u8::try_from(idx).ok().is_some_and(|u| {
-                                    intrinsic_result_demand
-                                        .get(&(id, u))
-                                        .copied()
-                                        .unwrap_or(0)
-                                        != 0
+                                    intrinsic_result_demand.get(&(id, u)).copied().unwrap_or(0) != 0
                                 })
                             });
                             if !*side_effect && !any_out && wanted == 0 && !is_placed_root {
@@ -262,7 +262,9 @@ pub fn run(function: &mut Function) -> bool {
                                     {
                                         out |= u8::try_from(idx)
                                             .ok()
-                                            .and_then(|u| intrinsic_result_demand.get(&(id, u)).copied())
+                                            .and_then(|u| {
+                                                intrinsic_result_demand.get(&(id, u)).copied()
+                                            })
                                             .unwrap_or(if placed[id as usize] && *side_effect {
                                                 0
                                             } else {
@@ -283,9 +285,7 @@ pub fn run(function: &mut Function) -> bool {
                                     let ok = operands.iter().all(|op| {
                                         collect_ir_value_register_demand(op, &mut reg_demands)
                                     });
-                                    if ok
-                                        && let (Some(ds), Some(ms)) = (destination, merge_from)
-                                    {
+                                    if ok && let (Some(ds), Some(ms)) = (destination, merge_from) {
                                         let high = out_demand_for_root(&ds.root) & !mask(*fbits);
                                         *reg_demands.entry(ms.root.to_string()).or_insert(0) |=
                                             high & slice_mask(ms);
@@ -301,9 +301,7 @@ pub fn run(function: &mut Function) -> bool {
                                 } => {
                                     let ok =
                                         collect_ir_value_register_demand(source, &mut reg_demands);
-                                    if ok
-                                        && let (Some(ds), Some(ms)) = (destination, merge_from)
-                                    {
+                                    if ok && let (Some(ds), Some(ms)) = (destination, merge_from) {
                                         let high =
                                             out_demand_for_root(&ds.root) & !mask(*floating_bits);
                                         *reg_demands.entry(ms.root.to_string()).or_insert(0) |=
@@ -321,8 +319,8 @@ pub fn run(function: &mut Function) -> bool {
                                             .entry(op_slice.root.to_string())
                                             .or_insert(0) |= slice_mask(op_slice);
                                     }
-                                    let preserved_high =
-                                        out_demand_for_root(&destination.root) & !slice_mask(destination);
+                                    let preserved_high = out_demand_for_root(&destination.root)
+                                        & !slice_mask(destination);
                                     if preserved_high != 0 {
                                         *reg_demands
                                             .entry(destination.root.to_string())
@@ -337,7 +335,11 @@ pub fn run(function: &mut Function) -> bool {
                                     if (arg as usize) >= count {
                                         continue;
                                     }
-                                    let arg_mask = match function.vars.get(usize::from(rvar)).map(|v| &v.variable) {
+                                    let arg_mask = match function
+                                        .vars
+                                        .get(usize::from(rvar))
+                                        .map(|v| &v.variable)
+                                    {
                                         Some(Variable::Register { root })
                                             if root != "fpcr" && root != "fpsr" =>
                                         {

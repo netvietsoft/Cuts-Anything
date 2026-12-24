@@ -574,6 +574,7 @@ pub fn reconstruct_android_components(
 ) -> Result<AndroidComponentsReport> {
     let mut xml_entries = Vec::new();
     let mut arsc_bytes_opt: Option<Vec<u8>> = None;
+    let mut pb_res_bytes_opt: Option<Vec<u8>> = None;
     let mut dex_blobs = Vec::new();
 
     if input.is_file() {
@@ -582,20 +583,54 @@ pub fn reconstruct_android_components(
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if ext == "apk" || ext == "zip" {
+        if crate::split_apk::is_split_container_path(input) {
+            let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
+            let batch = vc.read_entries_batch(|e| {
+                let lower = e.virtual_path.to_ascii_lowercase();
+                let is_xml = lower == "androidmanifest.xml"
+                    || lower.ends_with("/androidmanifest.xml")
+                    || (lower.ends_with(".xml")
+                        && (lower.contains("/layout")
+                            || lower.contains("/navigation")
+                            || lower.contains("/menu")
+                            || lower.contains("/xml")));
+                let is_res = lower == "resources.arsc"
+                    || lower == "resources.pb"
+                    || lower.ends_with("/resources.pb");
+                let is_dex = lower.ends_with(".dex")
+                    && (lower.starts_with("classes") || lower.contains("/dex/classes"));
+                is_xml || is_res || is_dex
+            })?;
+            for (_, vp, buf) in batch {
+                let lower = vp.to_ascii_lowercase();
+                if lower == "resources.arsc" && arsc_bytes_opt.is_none() {
+                    arsc_bytes_opt = Some(buf);
+                } else if (lower == "resources.pb" || lower.ends_with("/resources.pb"))
+                    && pb_res_bytes_opt.is_none()
+                {
+                    pb_res_bytes_opt = Some(buf);
+                } else if lower.ends_with(".dex") && dex_blobs.len() < 8 {
+                    dex_blobs.push(buf);
+                } else if lower.ends_with(".xml") && xml_entries.len() < MAX_LAYOUT_FILES {
+                    xml_entries.push((vp, buf));
+                }
+            }
+        } else if ext == "apk" || ext == "zip" {
             collect_xml_entries_from_apk(
                 input,
                 &mut xml_entries,
                 &mut arsc_bytes_opt,
                 &mut dex_blobs,
             )?;
-        } else if android_axml::has_magic(&fs::read(input).unwrap_or_default()) {
-            let b = fs::read(input)?;
-            let nm = input
-                .file_name()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "layout.xml".into());
-            xml_entries.push((format!("res/layout/{nm}"), b));
+        } else {
+            let raw = fs::read(input).unwrap_or_default();
+            if android_axml::has_magic(&raw) || crate::aab_proto::looks_like_pb_xml(&raw) {
+                let nm = input
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "layout.xml".into());
+                xml_entries.push((format!("res/layout/{nm}"), raw));
+            }
         }
     } else if input.is_dir() {
         let mut stack = vec![input.to_path_buf()];
@@ -643,23 +678,47 @@ pub fn reconstruct_android_components(
         }
     }
 
-    let (res_id_map, values_files) = match arsc_bytes_opt.as_deref() {
-        Some(ab) => reconstruct_values_from_arsc(ab),
-        None => (BTreeMap::new(), BTreeMap::new()),
+    let (res_id_map, values_files) = match (arsc_bytes_opt.as_deref(), pb_res_bytes_opt.as_deref())
+    {
+        (Some(ab), _) => reconstruct_values_from_arsc(ab),
+        (None, Some(pb)) => {
+            if let Ok(sum) = crate::aab_proto::decode_pb_resources(pb) {
+                let mut vf = BTreeMap::new();
+                if !sum.string_values.is_empty() {
+                    let mut sx =
+                        String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+                    for (k, v) in &sum.string_values {
+                        let _ = writeln!(
+                            sx,
+                            "  <string name=\"{}\">{}</string>",
+                            escape_xml(k),
+                            escape_xml(v)
+                        );
+                    }
+                    sx.push_str("</resources>\n");
+                    vf.insert("android/res/values/strings.xml".into(), sx);
+                }
+                (sum.id_to_name, vf)
+            } else {
+                (BTreeMap::new(), BTreeMap::new())
+            }
+        }
+        (None, None) => (BTreeMap::new(), BTreeMap::new()),
     };
 
     let mut decoded_layouts = Vec::new();
     let mut xml_outputs: Vec<(String, String)> = Vec::new();
     for (arch_path, raw) in &xml_entries {
-        let decoded_str = if android_axml::has_magic(raw) {
-            android_axml::decode_with_resource_map(raw, true, Some(&res_id_map))
-                .ok()
-                .and_then(|r| r.xml)
-        } else if raw.starts_with(b"<?xml") || raw.starts_with(b"<") {
-            Some(String::from_utf8_lossy(raw).into_owned())
-        } else {
-            None
-        };
+        let decoded_str =
+            if android_axml::has_magic(raw) || crate::aab_proto::looks_like_pb_xml(raw) {
+                android_axml::decode_with_resource_map(raw, true, Some(&res_id_map))
+                    .ok()
+                    .and_then(|r| r.xml)
+            } else if raw.starts_with(b"<?xml") || raw.starts_with(b"<") {
+                Some(String::from_utf8_lossy(raw).into_owned())
+            } else {
+                None
+            };
         let Some(xml_text) = decoded_str else {
             continue;
         };

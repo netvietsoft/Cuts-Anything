@@ -311,6 +311,50 @@ fn render_architecture_md(
             },
             pr.signing_chains_recovered
         );
+        if !pr.endpoints.is_empty() {
+            md.push_str("| Method | Path | Auth / Headers | Framework |\n");
+            md.push_str("|---|---|---|---|\n");
+            for ep in pr.endpoints.iter().take(64) {
+                let hdrs = if ep.headers.is_empty() {
+                    "—".to_owned()
+                } else {
+                    ep.headers.join(", ")
+                };
+                let _ = writeln!(
+                    md,
+                    "| `{}` | `{}` | {} | {} |",
+                    ep.method, ep.path, hdrs, ep.framework
+                );
+            }
+            md.push('\n');
+        }
+    }
+
+    // Wave 7.3: 4-part Hybrid Desktop Architecture Summary (IPC <-> Python/Node backends <-> Native .pyd <-> API).
+    let ipc_edges: Vec<(String, String)> = cg
+        .components
+        .iter()
+        .filter(|c| c.ecosystem == "Web/Electron")
+        .flat_map(|c| {
+            c.metadata
+                .get("ipc_channels")
+                .map(|s| {
+                    s.split(',')
+                        .filter(|t| !t.is_empty())
+                        .map(|t| (c.name.clone(), t.to_owned()))
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    if !ipc_edges.is_empty() {
+        md.push_str("## Hybrid Desktop IPC & Local Backend Map\n\n");
+        md.push_str("| Component | Bridge / Process Target |\n");
+        md.push_str("|---|---|\n");
+        for (src_comp, ch) in ipc_edges.iter().take(64) {
+            let _ = writeln!(md, "| `{src_comp}` | `{ch}` |");
+        }
+        md.push('\n');
     }
 
     if let Some(sf) = state_flow {
@@ -483,13 +527,17 @@ pub fn build_system_architecture(
                     child_components: wc.child_components.clone(),
                 });
             } else {
+                let mut md_map = BTreeMap::new();
+                if !wc.ipc_channels.is_empty() {
+                    md_map.insert("ipc_channels".into(), wc.ipc_channels.join(","));
+                }
                 components.push(UnifiedComponent {
                     id: format!("web_comp:{}", wc.name),
                     kind: kind_s,
                     ecosystem: "Web/Electron".into(),
                     name: wc.name.clone(),
                     container_id: None,
-                    metadata: BTreeMap::new(),
+                    metadata: md_map,
                 });
             }
             add_domain_item("Web/Electron", &wc.name);

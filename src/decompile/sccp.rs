@@ -216,13 +216,14 @@ impl Solver<'_> {
                 target, targets, ..
             } if !targets.is_empty() => match self.of(*target) {
                 Lattice::Unseen => Err(()),
-                Lattice::Constant(constant) => Ok(u64::try_from(constant).ok().and_then(
-                    |dest_addr| {
-                        targets.iter().copied().find(|&cand| {
-                            self.function.blocks[cand as usize].start == dest_addr
-                        })
-                    },
-                )),
+                Lattice::Constant(constant) => {
+                    Ok(u64::try_from(constant).ok().and_then(|dest_addr| {
+                        targets
+                            .iter()
+                            .copied()
+                            .find(|&cand| self.function.blocks[cand as usize].start == dest_addr)
+                    }))
+                }
                 Lattice::Varies => Ok(None),
             },
             _ => Ok(None),

@@ -65,7 +65,7 @@ cuts pyc-sweep-modules <binary-id> <sweep-id> [--store DIR] [--offset N] [--limi
 cuts pyc-sweep-page <binary-id> <sweep-id> [--store DIR] [--offset N] [--limit N]
 cuts pyc-dump <path-or-id> [--store DIR] [--module SUBSTR] [--scripts-only] [--code-index N] [--max-modules N] [--text]
 cuts lua-dump <path> [--proto N] [--xxtea-key KEY] [--xxtea-sign SIGN] [--inspect-only] [--json]
-cuts hermes-dump <path> [--function NAME_OR_ID] [--inspect-only] [--json]
+cuts hermes-dump <path> [--function NAME_OR_ID] [--inspect-only] [--app-only] [--json]
 cuts il2cpp-inspect <metadata> [--binary FILE] [--store DIR] [--offset N] [--limit N] [--json]
 cuts il2cpp-decompile --metadata <metadata> --method <method> <binary> [--apply-annotations] [--store DIR] [--json]
 cuts axml-dump <path> [--member MEMBER] [--inspect-only] [--json]
@@ -73,11 +73,68 @@ cuts unityfs-inspect <path> [--member MEMBER] [--offset N] [--limit N] [--extrac
 cuts dart-inspect <path> [--decompile NAME_OR_ADDR] [--store DIR] [--json]
 cuts unreal-dump <path> [--export INDEX] [--extract ENTRY] [--output PATH] [--aes-key HEX] [--offset N] [--limit N] [--json]
 cuts upx-unpack <path> [--output FILE] [--inspect-only] [--json]
-cuts deobfuscate --function <name-or-address> <path> [--emulate-init] [--store DIR] [--json]
+cuts deobfuscate --function <name-or-address> <path> [--emulate-init] [--dse] [--store DIR] [--json]
+cuts malware-triage <path> [--zip-password PASS] [--ioc-db FILE] [--export-stix2 FILE]
+cuts ioc-db-build <input.csv|json> --output <file.cuts-ioc> [--attribution TEXT]
+cuts api-hash-resolve <path> [--zip-password PASS] [--extra-dll FILE]
+cuts string-decode <path> [--zip-password PASS]
+cuts yara-scan <path> [--zip-password PASS] [--rules FILE] [--emit-draft]
+cuts capa-map <path> [--zip-password PASS] [--rules FILE]
+cuts dropper-triage <path> [--zip-password PASS]
+cuts auto-unpack <path> [--zip-password PASS] [--out-dir DIR]
+cuts config-extract <path> [--zip-password PASS] [--rc4-key KEY]
+cuts sim-index <dir> --output <file.cuts-sim>
+cuts sim-match <path> --index <file.cuts-sim> [--min-score 0.15] [--top-k 10] [--zip-password PASS]
+cuts mem-triage <path> [--zip-password PASS]
+cuts taint-audit <path> [--zip-password PASS]
+cuts uefi-triage <path> [--zip-password PASS]
+cuts iot-fs <path> [--zip-password PASS]
+cuts pe-add-section <path> --name .cuts --data <blob> [--perms r|rw|rx|rwx] [--shift-headers] --out <out.exe>
+cuts pe-add-import <path> --dll <name.dll> --func <fn|#ord> [--section-name .cuts_im] --out <out.exe>
+cuts pe-rebuild-iat <dump.bin> --iat-map <map.json> [--oep 0xVA] [--fix-unmapped-dump] [--disable-aslr] --out <fixed.exe>
+cuts authenticode-inspect <path>
+cuts authenticode-verify <path> [--trust-store <ca.pem>]
+cuts authenticode-sign <path> --cert <dev.pem> --key <key.pem> --out <signed.exe>
+cuts elf-add-needed <path> --soname <lib.so> --out <out.elf>
+cuts macho-add-dylib <path> --install-name <name> [--refresh-adhoc-sign] --out <out>
+cuts clean-emit <path> --out <dir> [--style hand-written|annotated] [--with-report] [--include-crt] [--verify-compile] [--max-functions 64] [--store DIR]
+cuts win-driver-audit <driver.sys> [--zip-password <pwd>] [--export-stix2 <bundle.json>]
+cuts patch-audit <old> <new> [--focus security|game-offsets] [--max-pairs 64] [--store DIR] [--out DIR]
+cuts vm-devirt [<path>] [--entry 0xVA] [--expr <mba>] [--max-handlers 256] [--out-c <clean.c>]
+cuts crash-slice <path> [--crash-ip 0xVA] [--minidump <crash.dmp>] [--store DIR]
+cuts xapk-inspect <sample_game.xapk>
+cuts il2cpp-recover <sample_game.xapk> [--binary <libil2cpp.so>] [--out <recovered-metadata.dat>] [--with-types]
+cuts flatbuffers-recover <sample_game.xapk> [--out-dir <dir>] [--max-items 32]
+cuts unity-addressables <sample_game.xapk> [--max-entries 128]
+cuts dex-java <app.xapk> [--app-only] [--max-classes 64]
+cuts kotlin-ast <app.xapk> [--app-only] [--max-classes 64]
+cuts installer-unpack <desktop_setup.exe> [--out <dir>] [--list-only]
+cuts node-pkg-unpack <node_backend.exe> [--out <dir>] [--list-only]
+cuts asar-extract <app.asar> --out <dir> [--include-vendor]
+cuts xamarin-unpack <maui_app.apk> [--out <dir>] [--list-only]
 cuts spirv-dump <path> [--inspect-only] [--json]
 cuts evm-dump <path> [--function SELECTOR] [--inspect-only] [--json]
 cuts ebpf-dump <path> [--section NAME] [--inspect-only] [--json]
 cuts legacy-dump <path> [--function NAME_OR_ADDR] [--json]
+cuts jsvm-dump <path> [--output FILE] [--json]
+cuts ue5-utoc <path> [--ucas FILE] [--output DIR] [--aes-key HEX] [--offset N] [--limit N]
+cuts rgss-ruby <path> [--output DIR] [--json]
+cuts luau-dump <path> [--output FILE] [--json]
+cuts squirrel-dump <path> [--output FILE] [--json]
+cuts hlsl-dump <path> [--output FILE] [--json]
+cuts metal-dump <path> [--output FILE] [--json]
+cuts winscript-dump <path> [--output FILE] [--json]
+cuts beam-dump <path> [--output FILE] [--json]
+cuts php-opcache <path> [--output FILE] [--json]
+cuts perltcl-dump <path> [--output FILE] [--json]
+cuts move-dump <path> [--output FILE] [--json]
+cuts solana-anchor <path> [--output DIR] [--json]
+cuts cairo-dump <path> [--output FILE] [--json]
+cuts go-ast <path> [--output-dir DIR] [--package-filter SUBSTR] [--max-functions N] [--oss-policy auto|replace|graft|stub|decompile] [--store DIR]
+cuts rust-ast <path> [--output-dir DIR] [--crate-filter SUBSTR] [--max-functions N] [--oss-policy auto|replace|graft|stub|decompile] [--store DIR]
+cuts delphi-ast <path> [--output-dir DIR] [--store DIR]
+cuts vb6-dump <path> [--output-dir DIR]
+cuts native-lang-ast <path> [--lang auto|zig|nim|d|ocaml|haskell|fortran] [--output-dir DIR] [--max-functions N] [--store DIR]
 cuts source-import <directory> [--store DIR]
 cuts source-inventory <snapshot-id> [--store DIR] [--offset N] [--limit N]
 cuts source-search <snapshot-id> <query> [--store DIR] [--offset N] [--limit N]
@@ -386,10 +443,10 @@ Build a pinned reference index from the published graphs of any sweep. A target 
   Lifts Kotlin `@kotlin.Metadata` classes from DEX/APK/JAR/`.class` inputs into idiomatic `.kt` files (`data class`, `object`, `companion object`, `enum`, properties, KDoc lineage, stripped `Intrinsics`). MCP equivalent: `render_kotlin_ast`.
 - `cuts cpp-ast <PATH> [--class FILTER] [--max-functions N] [--oss-policy POLICY] [--oss-cache DIR] [--output-dir DIR] [--json]`
   Decompiles every function of an ELF/PE/Mach-O binary into a C++ source tree for reading: one `.hpp`/`.cpp` pair per C++ scope its symbols or RTTI name, `free_functions*.cpp` for the rest, and a `README.md` with the counts and conventions. `--max-functions N` decompiles at most N functions (default 0: all of them); a function left out, or one without pseudocode, is a comment that says so, never a made-up body. Declarations spell the demangled symbol (parameter types, `const`, a function template's return type, constructor and destructor variants merged), and on AArch64 name each parameter after the register the convention puts it in, as the definition does, where the types fix it; definitions are the decompiler's text as `cuts decompile` prints it with the class facts, its declaration line keeping the types the decompiler found (which the body's arithmetic is written for), with mangled names demangled and the STL's inline namespaces collapsed (`std::string`, `std::wstring`). The first parameter location is named `this` only for a proven non-static member on an ABI that passes the object there: a constructor, destructor, `const`, `volatile` or ref-qualified member, assignment operator, `operator->` or conversion function by its symbol, or a slot of a vtable that RTTI or a symbol describes. An unnamed function in a vtable is `Class::slot_N`, as its calls show. A scope is a class when RTTI or such a member or template arguments prove it, and otherwise a namespace (with a note when the symbols do not say); a class whose enclosing scope is a known namespace (`std`, an anonymous namespace) is declared inside it. MCP equivalent: `render_cpp_ast`.
-- `cuts csharp-ast <PATH> [--metadata PATH] [--class FILTER] [--max-types N] [--oss-policy POLICY] [--no-semantic-names] [--output-dir DIR] [--json]`
-  Reconstructs `.cs` source files with XML `/// <summary>` docs, auto-properties, `[DllImport]` P/Invoke signatures, `override` lineage, and `csc.exe`-compilable bodies from ECMA-335 `.NET CIL` assemblies or Unity IL2CPP `global-metadata.dat` pairs. MCP equivalent: `render_csharp_ast`.
-- `cuts dart-ast <PATH> [--package FILTER] [--max-functions N] [--oss-policy POLICY] [--output-dir DIR] [--json]`
-  Reconstructs Dart `.dart` classes with `///` DartDoc, Flutter `MethodChannel` bridge extraction, and `pubspec.yaml` from Dart AOT snapshots (`libapp.so` / APK / Mach-O / snapshot blob). MCP equivalent: `render_dart_ast`.
+- `cuts csharp-ast <PATH> [--metadata PATH] [--class FILTER] [--max-types N] [--oss-policy POLICY] [--no-semantic-names] [--no-fold-properties] [--verify-syntax] [--output-dir DIR] [--json]`
+  Reconstructs `.cs` source files with XML `/// <summary>` docs, auto-properties (folded by default from `<Prop>k__BackingField`), `[DllImport]` P/Invoke signatures, `override` lineage, structural syntax gate (`--verify-syntax`), and `csc.exe`-compilable bodies from ECMA-335 `.NET CIL` assemblies, Xamarin/MAUI `assemblies.blob` (`XABA`/`XALZ`), or Unity IL2CPP `global-metadata.dat` pairs (including `.xapk`/`.apks`/`.aab`). MCP equivalent: `render_csharp_ast` (also accepts `fold_properties` and `verify_syntax`).
+- `cuts dart-ast <PATH> [--package FILTER] [--max-functions N] [--oss-policy POLICY] [--app-only] [--output-dir DIR] [--json]`
+  Reconstructs Dart `.dart` classes with `///` DartDoc, Flutter `MethodChannel` bridge extraction, and `pubspec.yaml` from Dart AOT snapshots (`libapp.so` / APK / `.xapk` / `.apks` / `.aab` / Mach-O / snapshot blob). `--app-only` filters `dart:*` and `package:flutter/*` libraries. MCP equivalent: `render_dart_ast`. Read-only Wave 7–8 MCP equivalents: `inspect_desktop_installer`, `inspect_node_single_exe`, `inspect_aab_bundle`, `audit_mobile_protectors`.
 
 ## System Architecture Reconstructor (SAR Engine, Tiers 3-7 — Batch 19)
 

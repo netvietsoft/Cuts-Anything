@@ -121,6 +121,94 @@ pub fn families() -> Vec<Family> {
             4_000,
         ),
         family("spirv", corpus::spirv_seeds, check_spirv, 8_000),
+        family("v8_quickjs", v8_quickjs_seeds, check_v8_quickjs, 2_000),
+        family("ue5_utoc", ue5_utoc_seeds, check_ue5_utoc, 2_000),
+        family("rgss_yarv", rgss_yarv_seeds, check_rgss_yarv, 2_000),
+        family(
+            "luau_squirrel",
+            luau_squirrel_seeds,
+            check_luau_squirrel,
+            2_000,
+        ),
+        family(
+            "dxbc_metallib",
+            dxbc_metallib_seeds,
+            check_dxbc_metallib,
+            2_000,
+        ),
+        family("autoit_a3x", autoit_a3x_seeds, check_autoit_a3x, 2_000),
+        family(
+            "beam_opcache",
+            beam_opcache_seeds,
+            check_beam_opcache,
+            2_000,
+        ),
+        family(
+            "move_bytecode",
+            move_bytecode_seeds,
+            check_move_bytecode,
+            2_000,
+        ),
+        family(
+            "dotnet_nativeaot",
+            dotnet_nativeaot_seeds,
+            check_dotnet_nativeaot,
+            2_000,
+        ),
+        family(
+            "llvm_bitcode",
+            llvm_bitcode_seeds,
+            check_llvm_bitcode,
+            2_000,
+        ),
+        family(
+            "fuzz_quarantine_zip",
+            fuzz_quarantine_zip_seeds,
+            check_fuzz_quarantine_zip,
+            2_000,
+        ),
+        family(
+            "fuzz_dropper_triage",
+            fuzz_dropper_triage_seeds,
+            check_fuzz_dropper_triage,
+            2_000,
+        ),
+        family(
+            "fuzz_mem_triage",
+            fuzz_mem_triage_seeds,
+            check_fuzz_mem_triage,
+            2_000,
+        ),
+        family(
+            "fuzz_uefi_triage",
+            fuzz_uefi_triage_seeds,
+            check_fuzz_uefi_triage,
+            2_000,
+        ),
+        family(
+            "fuzz_pe_builder",
+            fuzz_pe_builder_seeds,
+            check_fuzz_pe_builder,
+            2_000,
+        ),
+        family(
+            "fuzz_authenticode",
+            fuzz_authenticode_seeds,
+            check_fuzz_authenticode,
+            2_000,
+        ),
+        family(
+            "fuzz_win_driver_audit",
+            fuzz_win_driver_audit_seeds,
+            check_fuzz_win_driver_audit,
+            2_000,
+        ),
+        family(
+            "fuzz_flatbuffers_recover",
+            fuzz_flatbuffers_recover_seeds,
+            check_fuzz_flatbuffers_recover,
+            2_000,
+        ),
         Family {
             // The magic strings of the two derived descriptor kinds are not
             // part of the public interface, so only the dyld descriptor is
@@ -980,6 +1068,348 @@ pub fn check_real(scratch: &Scratch, bytes: &[u8]) -> Verdict {
         ArtifactKind::Il2CppMetadata => check_il2cpp_metadata(scratch, bytes),
         ArtifactKind::UnrealPak => check_unreal_pak(scratch, bytes),
         ArtifactKind::Spirv => check_spirv(scratch, bytes),
+        ArtifactKind::V8Bytecode => check_v8_quickjs(scratch, bytes),
+        ArtifactKind::Ue5IoStoreToc => check_ue5_utoc(scratch, bytes),
+        ArtifactKind::RgssArchive | ArtifactKind::RubyYarv => check_rgss_yarv(scratch, bytes),
+        ArtifactKind::SquirrelBytecode => check_luau_squirrel(scratch, bytes),
+        ArtifactKind::AppleMetallib => check_dxbc_metallib(scratch, bytes),
+        ArtifactKind::AutoItA3x => check_autoit_a3x(scratch, bytes),
+        ArtifactKind::BeamModule | ArtifactKind::PhpOpcache | ArtifactKind::PerlBytecode => {
+            check_beam_opcache(scratch, bytes)
+        }
+        ArtifactKind::MoveBytecode => check_move_bytecode(scratch, bytes),
         _ => check_dispatch(scratch, bytes),
     }
+}
+
+fn v8_quickjs_seeds() -> Vec<Seed> {
+    let mut v8 = Vec::new();
+    v8.extend_from_slice(&0xC0DE_0542u32.to_le_bytes());
+    v8.extend_from_slice(&0x1234_5678u32.to_le_bytes());
+    v8.extend_from_slice(&0x20u32.to_le_bytes());
+    v8.extend_from_slice(&[0u8; 20]);
+    v8.extend_from_slice(b"verifyDemo\0V8BC\x01\x02\x04\x00\x00\x00\x0c\x2a\x28\x00\xa9");
+    vec![Seed::new("v8_jsc", v8)]
+}
+
+fn check_v8_quickjs(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::js_vm::decompile_js_vm_bytes(bytes))
+}
+
+fn ue5_utoc_seeds() -> Vec<Seed> {
+    let mut utoc = vec![0u8; 144];
+    utoc[..16].copy_from_slice(&cuts::ue5_zen::UTOC_MAGIC);
+    utoc[16] = 3;
+    utoc[20..24].copy_from_slice(&144u32.to_le_bytes());
+    utoc[24..28].copy_from_slice(&0u32.to_le_bytes());
+    utoc[28..32].copy_from_slice(&0u32.to_le_bytes());
+    utoc[32..36].copy_from_slice(&12u32.to_le_bytes());
+    utoc[36..40].copy_from_slice(&0u32.to_le_bytes());
+    utoc[40..44].copy_from_slice(&32u32.to_le_bytes());
+    utoc[44..48].copy_from_slice(&65536u32.to_le_bytes());
+    utoc[52..56].copy_from_slice(&1u32.to_le_bytes());
+    vec![Seed::new("ue5_utoc", utoc)]
+}
+
+fn check_ue5_utoc(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::ue5_zen::inspect_utoc_bytes(bytes, None, 0, 16))
+}
+
+fn rgss_yarv_seeds() -> Vec<Seed> {
+    let mut yarb = b"YARB".to_vec();
+    yarb.extend_from_slice(&1u32.to_le_bytes());
+    yarb.extend_from_slice(&0u32.to_le_bytes());
+    yarb.extend_from_slice(&[0u8; 12]);
+    yarb.extend_from_slice(b"demo\0YBC\0\x00\x01\x0e");
+    vec![Seed::new("ruby_yarb", yarb)]
+}
+
+fn check_rgss_yarv(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::game_vm_extra::decompile_rgss_or_ruby_bytes(bytes))
+}
+
+fn luau_squirrel_seeds() -> Vec<Seed> {
+    let mut sq = vec![0xFA, 0xFA];
+    sq.extend_from_slice(b"RIQS");
+    sq.extend_from_slice(&1u32.to_le_bytes());
+    sq.extend_from_slice(b"SQOP\x01\x00\x00\x00\x00\x00\x00\x00\x17\xff\x00\x00");
+    vec![Seed::new("squirrel_cnut", sq)]
+}
+
+fn check_luau_squirrel(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    if cuts::game_vm_extra::has_squirrel_magic(bytes) {
+        by_status(&cuts::game_vm_extra::decompile_squirrel_cnut(bytes))
+    } else {
+        by_status(&cuts::game_vm_extra::decompile_luau_bytecode(bytes))
+    }
+}
+
+fn dxbc_metallib_seeds() -> Vec<Seed> {
+    let mut mtlb = vec![0u8; 88];
+    mtlb[..4].copy_from_slice(cuts::shader_ast::MTLB_MAGIC);
+    mtlb[6..8].copy_from_slice(&2u16.to_le_bytes());
+    mtlb[24..32].copy_from_slice(&88u64.to_le_bytes());
+    let mut entry = b"NAME\x05\x00main\0TYPE\x01\x00\x01ENDT".to_vec();
+    let rec_sz = (entry.len() + 4) as u32;
+    let mut fl = 1u32.to_le_bytes().to_vec();
+    fl.extend_from_slice(&rec_sz.to_le_bytes());
+    fl.append(&mut entry);
+    mtlb[32..40].copy_from_slice(&(fl.len() as u64).to_le_bytes());
+    mtlb.extend_from_slice(&fl);
+    vec![Seed::new("metallib", mtlb)]
+}
+
+fn check_dxbc_metallib(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    if cuts::shader_ast::has_metallib_magic(bytes) {
+        by_status(&cuts::shader_ast::decompile_metallib_to_metal(bytes))
+    } else {
+        by_status(&cuts::shader_ast::decompile_directx_to_hlsl(bytes))
+    }
+}
+
+fn autoit_a3x_seeds() -> Vec<Seed> {
+    let mut a3x = cuts::win_script::AU3_MAGIC.to_vec();
+    a3x.extend_from_slice(b"AU3!EA06");
+    a3x.extend_from_slice(&1u32.to_le_bytes());
+    a3x.extend_from_slice(&[0x05, 1, 0, 0, 0, 0x7F]);
+    vec![Seed::new("autoit_a3x", a3x)]
+}
+
+fn check_autoit_a3x(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::win_script::decompile_winscript_bytes(bytes))
+}
+
+fn beam_opcache_seeds() -> Vec<Seed> {
+    let mut atu8 = vec![0, 0, 0, 1, 4, b'd', b'e', b'm', b'o'];
+    let mut beam = b"FOR1".to_vec();
+    beam.extend_from_slice(&((12 + atu8.len()) as u32).to_be_bytes());
+    beam.extend_from_slice(b"BEAMAtU8");
+    beam.extend_from_slice(&(atu8.len() as u32).to_be_bytes());
+    beam.append(&mut atu8);
+    beam.extend_from_slice(&[0, 0, 0]); // pad to 4
+    vec![Seed::new("beam_mod", beam)]
+}
+
+fn check_beam_opcache(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    if cuts::backend_vm::has_beam_magic(bytes) {
+        by_status(&cuts::backend_vm::decompile_beam_module(bytes))
+    } else if cuts::backend_vm::has_php_opcache_magic(bytes) {
+        by_status(&cuts::backend_vm::decompile_php_opcache(bytes))
+    } else {
+        by_status(&cuts::backend_vm::decompile_perl_or_tcl(bytes))
+    }
+}
+
+fn move_bytecode_seeds() -> Vec<Seed> {
+    let mut mv = cuts::web3_vm::MOVE_MAGIC.to_vec();
+    mv.extend_from_slice(&6u32.to_le_bytes());
+    mv.push(1);
+    mv.extend_from_slice(&[0x07, 0, 6, 5, b'a', b's', b's', b'e', b't']);
+    vec![Seed::new("move_mod", mv)]
+}
+
+fn check_move_bytecode(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::web3_vm::decompile_move_module(bytes))
+}
+
+fn dotnet_nativeaot_seeds() -> Vec<Seed> {
+    let mut buf = b"NMT1".to_vec();
+    buf.extend_from_slice(&1u32.to_le_bytes());
+    buf.extend_from_slice(b"DemoApp.Program\0");
+    vec![Seed::new("dotnet_nativeaot", buf)]
+}
+
+fn check_dotnet_nativeaot(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::dotnet_aot::decompile_nativeaot_bytes(
+        bytes,
+        "fuzz.exe",
+        cuts::oss_resolver::OssPolicy::Auto,
+    ))
+}
+
+fn llvm_bitcode_seeds() -> Vec<Seed> {
+    // Minimal LLVM bitcode wrapper header (`0x0B17_C0DE`) + `BC\xC0\xDE`.
+    let mut bc = vec![0u8; 24];
+    bc[0..4].copy_from_slice(&0x0B17_C0DEu32.to_le_bytes());
+    bc[8..12].copy_from_slice(&20u32.to_le_bytes());
+    bc[12..16].copy_from_slice(&4u32.to_le_bytes());
+    bc[20..24].copy_from_slice(&[b'B', b'C', 0xC0, 0xDE]);
+    vec![Seed::new("llvm_bitcode", bc)]
+}
+
+fn check_llvm_bitcode(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    match cuts::llvm_bitcode::parse_module(bytes) {
+        Ok(m) => {
+            bounded(&m)?;
+            Ok(Outcome::Accepted)
+        }
+        Err(_) => Ok(Outcome::Rejected),
+    }
+}
+
+fn fuzz_quarantine_zip_seeds() -> Vec<Seed> {
+    use std::io::Write as _;
+    let cursor = std::io::Cursor::new(Vec::new());
+    let mut zw = zip::ZipWriter::new(cursor);
+    let opts = zip::write::SimpleFileOptions::default();
+    let _ = zw.start_file("seed.bin", opts);
+    let _ = zw.write_all(b"CUTS_SEED");
+    let out = zw.finish().map(|c| c.into_inner()).unwrap_or_default();
+    vec![Seed::new("quarantine_zip", out)]
+}
+
+fn check_fuzz_quarantine_zip(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let path = scratch.path().join("cuts_fuzz_qzip.zip");
+    if std::fs::write(&path, bytes).is_err() {
+        return Ok(Outcome::Rejected);
+    }
+    let res = cuts::quarantine_zip::load_input_bytes_maybe_zip(&path, Some("infected"), None);
+    let _ = std::fs::remove_file(&path);
+    match res {
+        Ok(_) => Ok(Outcome::Accepted),
+        Err(_) => Ok(Outcome::Rejected),
+    }
+}
+
+fn fuzz_dropper_triage_seeds() -> Vec<Seed> {
+    vec![Seed::new(
+        "pdf_dropper",
+        b"%PDF-1.7\n1 0 obj << /OpenAction 2 0 R >> endobj\n".to_vec(),
+    )]
+}
+
+fn check_fuzz_dropper_triage(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::dropper_triage::triage_bytes("fuzz.bin", bytes))
+}
+
+fn fuzz_mem_triage_seeds() -> Vec<Seed> {
+    let mut dmp = vec![0u8; 64];
+    dmp[0..4].copy_from_slice(b"MDMP");
+    dmp[12..16].copy_from_slice(&32u32.to_le_bytes());
+    vec![Seed::new("mdmp_seed", dmp)]
+}
+
+fn check_fuzz_mem_triage(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::mem_triage::triage_memory_bytes("fuzz.dmp", bytes))
+}
+
+fn fuzz_uefi_triage_seeds() -> Vec<Seed> {
+    let mut rom = vec![0xFFu8; 128];
+    rom[0x20..0x28].copy_from_slice(&128u64.to_le_bytes());
+    rom[0x28..0x2C].copy_from_slice(b"_FVH");
+    rom[0x30..0x32].copy_from_slice(&0x0048u16.to_le_bytes());
+    vec![Seed::new("uefi_seed", rom)]
+}
+
+fn check_fuzz_uefi_triage(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::uefi_triage::triage_uefi_bytes("fuzz.rom", bytes))
+}
+
+fn minimal_fuzz_pe64() -> Vec<u8> {
+    let mut pe = vec![0u8; 0x600];
+    pe[0..2].copy_from_slice(b"MZ");
+    pe[0x3C..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+    pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+    pe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+    pe[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+    pe[0x94..0x96].copy_from_slice(&0xF0u16.to_le_bytes());
+    let opt = 0x98usize;
+    pe[opt..opt + 2].copy_from_slice(&0x020Bu16.to_le_bytes());
+    pe[opt + 16..opt + 20].copy_from_slice(&0x1000u32.to_le_bytes());
+    pe[opt + 24..opt + 32].copy_from_slice(&0x1_4000_0000u64.to_le_bytes());
+    pe[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes());
+    pe[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes());
+    pe[opt + 56..opt + 60].copy_from_slice(&0x2000u32.to_le_bytes());
+    pe[opt + 60..opt + 64].copy_from_slice(&0x400u32.to_le_bytes());
+    pe[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes());
+    let sec = opt + 0xF0;
+    pe[sec..sec + 5].copy_from_slice(b".text");
+    pe[sec + 8..sec + 12].copy_from_slice(&0x200u32.to_le_bytes());
+    pe[sec + 12..sec + 16].copy_from_slice(&0x1000u32.to_le_bytes());
+    pe[sec + 16..sec + 20].copy_from_slice(&0x200u32.to_le_bytes());
+    pe[sec + 20..sec + 24].copy_from_slice(&0x400u32.to_le_bytes());
+    pe[0x400] = 0xC3;
+    pe
+}
+
+fn fuzz_pe_builder_seeds() -> Vec<Seed> {
+    vec![Seed::new("pe64_builder_seed", minimal_fuzz_pe64())]
+}
+
+fn check_fuzz_pe_builder(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let res = cuts::pe_builder::pe_add_section(
+        bytes,
+        &cuts::pe_builder::AddSectionOpts {
+            name: ".cuts".to_owned(),
+            data: b"SEED".to_vec(),
+            perms: cuts::pe_builder::SectionPerms::Rx,
+            shift_headers: true,
+        },
+    );
+    match res {
+        Ok((_, rep)) => {
+            bounded(&rep)?;
+            Ok(Outcome::Accepted)
+        }
+        Err(_) => Ok(Outcome::Rejected),
+    }
+}
+
+fn fuzz_authenticode_seeds() -> Vec<Seed> {
+    let unsigned = minimal_fuzz_pe64();
+    let mut seeds = vec![Seed::new("pe64_auth_seed", unsigned.clone())];
+    if let Ok((cert_pem, key_pem)) =
+        cuts::authenticode::generate_ephemeral_dev_p256_cert_pem("Fuzz Seed")
+        && let Ok((signed, _)) = cuts::authenticode::authenticode_sign(
+            &unsigned,
+            cert_pem.as_bytes(),
+            key_pem.as_bytes(),
+        )
+    {
+        seeds.push(Seed::new("pe64_auth_signed_seed", signed));
+    }
+    seeds
+}
+
+fn check_fuzz_authenticode(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::authenticode::authenticode_inspect(bytes))
+}
+
+fn fuzz_win_driver_audit_seeds() -> Vec<Seed> {
+    let mut sys = minimal_fuzz_pe64();
+    // Set IMAGE_SUBSYSTEM_NATIVE (1) and insert a synthetic CMP EAX, CTL_CODE.
+    sys[0x98 + 68..0x98 + 70].copy_from_slice(&1u16.to_le_bytes());
+    sys[0x400] = 0x3D;
+    sys[0x401..0x405].copy_from_slice(&0x0022_2007u32.to_le_bytes());
+    sys[0x405] = 0xC3;
+    vec![Seed::new("win_driver_sys_seed", sys)]
+}
+
+fn check_fuzz_win_driver_audit(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(&cuts::win_driver_audit::audit_win_driver_bytes(
+        "fuzz_demo.sys",
+        bytes,
+    ))
+}
+
+fn fuzz_flatbuffers_recover_seeds() -> Vec<Seed> {
+    let mut b = vec![0u8; 0x28];
+    b[0..4].copy_from_slice(&0x10u32.to_le_bytes());
+    b[4..6].copy_from_slice(&10u16.to_le_bytes());
+    b[6..8].copy_from_slice(&12u16.to_le_bytes());
+    b[8..10].copy_from_slice(&4u16.to_le_bytes());
+    b[10..12].copy_from_slice(&8u16.to_le_bytes());
+    b[12..14].copy_from_slice(&0u16.to_le_bytes());
+    b[0x10..0x14].copy_from_slice(&12i32.to_le_bytes());
+    b[0x14..0x18].copy_from_slice(&42i32.to_le_bytes());
+    b[0x18..0x1C].copy_from_slice(&4u32.to_le_bytes());
+    b[0x1C..0x20].copy_from_slice(&5u32.to_le_bytes());
+    b[0x20..0x26].copy_from_slice(b"level\0");
+    vec![Seed::new("flatbuffer_seed", b)]
+}
+
+fn check_fuzz_flatbuffers_recover(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    by_status(
+        &cuts::flatbuffers_recover::decode_flatbuffer_bytes("fuzz.bytes", bytes).map(|(_, v, _)| v),
+    )
 }

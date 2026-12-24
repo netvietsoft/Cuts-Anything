@@ -40,6 +40,7 @@ const MAX_CIL_OPS: usize = 4096;
 pub enum CSharpMode {
     DotNetCil,
     UnityIl2Cpp,
+    DotNetNativeAot,
 }
 
 #[derive(Debug, Clone)]
@@ -50,6 +51,8 @@ pub struct CSharpDecompileOptions {
     pub oss_policy: OssPolicy,
     pub oss_cache: Option<PathBuf>,
     pub semantic_names: bool,
+    pub fold_properties: bool,
+    pub verify_syntax: bool,
 }
 
 impl Default for CSharpDecompileOptions {
@@ -61,6 +64,8 @@ impl Default for CSharpDecompileOptions {
             oss_policy: OssPolicy::Auto,
             oss_cache: None,
             semantic_names: true,
+            fold_properties: true,
+            verify_syntax: false,
         }
     }
 }
@@ -94,6 +99,8 @@ pub struct CSharpAstReport {
     pub oss_report: OssResolutionReport,
     pub symbol_suggestions: Vec<SymbolSuggestion>,
     pub lineage: LineageGraph,
+    #[serde(skip_deserializing, default, skip_serializing_if = "Option::is_none")]
+    pub syntax_report: Option<crate::verify_syntax::SyntaxCheckReport>,
 }
 
 // ---------------------------------------------------------------------------
@@ -2338,6 +2345,7 @@ fn decompile_dotnet_pe(
         oss_report,
         symbol_suggestions: suggestions,
         lineage,
+        syntax_report: None,
     })
 }
 
@@ -2398,7 +2406,8 @@ fn decompile_unity_il2cpp(
         None
     };
 
-    let mut va_to_cs_method: BTreeMap<u64, String> = BTreeMap::new();
+    let mut va_to_cs_method: std::collections::HashMap<u64, String> =
+        std::collections::HashMap::with_capacity(parsed.methods.len());
     for m in &parsed.methods {
         if let Some(v) = m.va {
             let cls = sanitize_cs_ident(&m.declaring_type);
@@ -2406,6 +2415,30 @@ fn decompile_unity_il2cpp(
             va_to_cs_method.insert(v, format!("{cls}.{mn}"));
         }
     }
+
+    let type_fields_by_simple: std::collections::HashMap<
+        String,
+        Vec<(u32, String, Option<String>)>,
+    > = parsed
+        .types
+        .iter()
+        .map(|t| {
+            let mut entries = Vec::with_capacity(t.fields.len());
+            for (fi, f) in t.fields.iter().enumerate() {
+                let off = f.byte_offset.unwrap_or(((fi + 2) * 8) as u32);
+                entries.push((off, sanitize_cs_ident(&f.name), f.resolved_type.clone()));
+            }
+            (sanitize_cs_ident(&t.name), entries)
+        })
+        .collect();
+
+    let ptr_size: u64 = native_ctx
+        .as_ref()
+        .map(|(img, _)| match img.info.architecture.as_str() {
+            "aarch64" | "x86_64" | "riscv64" => 8,
+            _ => 4,
+        })
+        .unwrap_or(8);
 
     let type_names: Vec<String> = parsed
         .types
@@ -2548,99 +2581,257 @@ fn decompile_unity_il2cpp(
                 None,
             ));
         }
-        let base_s = lineage
+        let base_raw = lineage
             .classes
             .get(&fqn)
             .and_then(|cn| cn.super_fqn.as_deref())
-            .filter(|s| *s != "System.Object")
-            .map(|s| format!(" : {s}"))
-            .unwrap_or_default();
-        let simple_cls = sanitize_cs_ident(&ty.name);
-        let _ = writeln!(
-            cs,
-            "{pad_cls}public class {simple_cls}{base_s}\n{pad_cls}{{"
-        );
-
-        for f in &ty.fields {
-            if f.name.is_empty() {
-                continue;
-            }
-            let _ = writeln!(
-                cs,
-                "{pad_mem}public object {}; // IL2CPP field token 0x{:08x}",
-                sanitize_cs_ident(&f.name),
-                f.token
-            );
+            .filter(|s| {
+                !matches!(
+                    *s,
+                    "System.Object"
+                        | "System.ValueType"
+                        | "System.Enum"
+                        | "Object"
+                        | "ValueType"
+                        | "Enum"
+                )
+            });
+        let mut bases: Vec<String> = Vec::new();
+        if !ty.is_enum
+            && !ty.is_valuetype
+            && let Some(b) = base_raw
+        {
+            bases.push(b.to_owned());
         }
+        for iface in &ty.interfaces {
+            if !iface.is_empty() && !bases.contains(iface) {
+                bases.push(iface.clone());
+            }
+        }
+        let base_s = if bases.is_empty() {
+            String::new()
+        } else {
+            format!(" : {}", bases.join(", "))
+        };
+        let is_interface = (ty.flags & 0x20) != 0;
+        let is_abstract = (ty.flags & 0x80) != 0;
+        let is_sealed = (ty.flags & 0x100) != 0;
+        let type_kw = if ty.is_enum {
+            "public enum"
+        } else if is_interface {
+            "public interface"
+        } else if ty.is_valuetype {
+            "public struct"
+        } else if is_abstract && is_sealed {
+            "public static class"
+        } else if is_abstract {
+            "public abstract class"
+        } else if is_sealed {
+            "public sealed class"
+        } else {
+            "public class"
+        };
+        let simple_cls = sanitize_cs_ident(&ty.name);
+        let _ = writeln!(cs, "{pad_cls}{type_kw} {simple_cls}{base_s}\n{pad_cls}{{");
 
         let type_ms = methods_by_type.get(&fqn).cloned().unwrap_or_default();
-        let mut lifted_here = 0usize;
-        for m in type_ms {
-            let va_info =
-                m.va.map(|v| format!("Native VA: 0x{v:x}, token 0x{:08x}", m.token));
-            cs.push_str(&dev_polish::render_method_doc(
-                DocStyle::CSharpXml,
-                indent + 1,
-                &MethodDocContext {
-                    summary: va_info.as_deref(),
-                    overrides: None,
-                    callers: &[],
-                    resource_refs: &[],
-                    jni_library: None,
-                    jni_va: m.va,
-                    jni_symbol: Some(&m.c_symbol_name()),
-                    jni_c_file: None,
-                    native_crypto: &[],
-                    managed_crypto: &[],
-                    channel_links: &[],
-                },
-            ));
-            let plist: Vec<String> = m
-                .param_names
-                .iter()
-                .map(|pn| format!("object {}", sanitize_cs_ident(pn)))
-                .collect();
-            let (lifted_lines, returns_value) = if let (Some(va), Some((img, snap))) =
-                (m.va, &native_ctx)
-                && native_budget > 0
-            {
-                native_budget -= 1;
-                let (c_body, _) = reconstruct::decompile_one_to_clean_c(
-                    &active_store,
-                    &snap.binary_id,
-                    img,
-                    va,
-                    &m.c_symbol_name(),
-                );
-                translate_il2cpp_c_to_csharp_body(
-                    &c_body,
-                    &ty.fields,
-                    &va_to_cs_method,
-                    &parsed.string_literal_va_map,
-                    &m.param_names,
-                )
-            } else {
-                (
-                    vec![format!(
-                        "// Metadata-recovered method token 0x{:08x} ({} params)",
-                        m.token,
-                        m.param_names.len()
-                    )],
-                    false,
-                )
-            };
-            let ret_ty = if returns_value { "long" } else { "void" };
-            let _ = writeln!(
-                cs,
-                "{pad_mem}public {ret_ty} {}({})\n{pad_mem}{{",
-                sanitize_cs_ident(&m.name),
-                plist.join(", ")
-            );
-            for line in lifted_lines {
-                let _ = writeln!(cs, "{pad_mem}    {line}");
+        let mut folded_fields: BTreeSet<String> = BTreeSet::new();
+        let mut folded_methods: BTreeSet<String> = BTreeSet::new();
+        let mut props_emitted = 0usize;
+
+        if opts.fold_properties && !ty.is_enum && !is_interface {
+            let method_map: std::collections::HashMap<&str, &il2cpp::MethodRecord> =
+                type_ms.iter().map(|m| (m.name.as_str(), *m)).collect();
+            for f in &ty.fields {
+                if let Some(prop_name) = extract_backing_property_name(&f.name) {
+                    let getter_name = format!("get_{prop_name}");
+                    let setter_name = format!("set_{prop_name}");
+                    let getter = method_map.get(getter_name.as_str()).copied();
+                    let setter = method_map.get(setter_name.as_str()).copied();
+                    if getter.is_some() || setter.is_some() {
+                        let prop_ty = clean_cs_type_name(
+                            f.resolved_type
+                                .as_deref()
+                                .or_else(|| getter.and_then(|g| g.return_type.as_deref()))
+                                .unwrap_or("object"),
+                        );
+                        let is_static_prop = getter
+                            .map(|g| (g.flags & 0x10) != 0)
+                            .or_else(|| setter.map(|s| (s.flags & 0x10) != 0))
+                            .unwrap_or(false);
+                        let static_kw = if is_static_prop { "static " } else { "" };
+                        let accessor = match (getter, setter) {
+                            (Some(_), Some(s)) => {
+                                if (s.flags & 0x07) == 0x06 {
+                                    "{ get; set; }"
+                                } else {
+                                    "{ get; private set; }"
+                                }
+                            }
+                            (Some(_), None) => "{ get; }",
+                            (None, Some(_)) => "{ set; }",
+                            (None, None) => continue,
+                        };
+                        let clean_prop = sanitize_cs_ident(&prop_name);
+                        let _ = writeln!(
+                            cs,
+                            "{pad_mem}public {static_kw}{prop_ty} {clean_prop} {accessor}"
+                        );
+                        folded_fields.insert(f.name.clone());
+                        if getter.is_some() {
+                            folded_methods.insert(getter_name);
+                        }
+                        if setter.is_some() {
+                            folded_methods.insert(setter_name);
+                        }
+                        props_emitted += 1;
+                    }
+                }
             }
-            let _ = writeln!(src_pad(&mut cs), "{pad_mem}}}\n");
-            lifted_here += 1;
+        }
+
+        if ty.is_enum {
+            let enum_fields: Vec<&il2cpp::Il2CppFieldRecord> = ty
+                .fields
+                .iter()
+                .filter(|f| !f.name.is_empty() && f.name != "value__")
+                .collect();
+            for (ei, f) in enum_fields.iter().enumerate() {
+                let comma = if ei + 1 < enum_fields.len() { "," } else { "" };
+                if let Some(ref val) = f.const_value {
+                    let _ = writeln!(cs, "{pad_mem}{} = {val}{comma}", sanitize_cs_ident(&f.name));
+                } else {
+                    let _ = writeln!(cs, "{pad_mem}{}{comma}", sanitize_cs_ident(&f.name));
+                }
+            }
+        } else {
+            for f in &ty.fields {
+                if f.name.is_empty() || folded_fields.contains(&f.name) {
+                    continue;
+                }
+                let f_ty = clean_cs_type_name(f.resolved_type.as_deref().unwrap_or("object"));
+                let off_note = f
+                    .byte_offset
+                    .map(|o| format!(" // offset 0x{o:x}"))
+                    .unwrap_or_else(|| format!(" // token 0x{:08x}", f.token));
+                let _ = writeln!(
+                    cs,
+                    "{pad_mem}public {f_ty} {};{off_note}",
+                    sanitize_cs_ident(&f.name)
+                );
+            }
+        }
+
+        let mut lifted_here = 0usize;
+        if !ty.is_enum {
+            for m in type_ms {
+                if folded_methods.contains(&m.name) {
+                    continue;
+                }
+                let va_info =
+                    m.va.map(|v| format!("Native VA: 0x{v:x}, token 0x{:08x}", m.token));
+                cs.push_str(&dev_polish::render_method_doc(
+                    DocStyle::CSharpXml,
+                    indent + 1,
+                    &MethodDocContext {
+                        summary: va_info.as_deref(),
+                        overrides: None,
+                        callers: &[],
+                        resource_refs: &[],
+                        jni_library: None,
+                        jni_va: m.va,
+                        jni_symbol: Some(&m.c_symbol_name()),
+                        jni_c_file: None,
+                        native_crypto: &[],
+                        managed_crypto: &[],
+                        channel_links: &[],
+                    },
+                ));
+                let is_static = (m.flags & 0x10) != 0;
+                let is_method_abstract = (m.flags & 0x400) != 0;
+                let plist: Vec<String> = m
+                    .param_names
+                    .iter()
+                    .enumerate()
+                    .map(|(pi, pn)| {
+                        let pty = m
+                            .param_types
+                            .get(pi)
+                            .map(|s| clean_cs_type_name(s))
+                            .unwrap_or_else(|| "object".to_owned());
+                        format!("{pty} {}", sanitize_cs_ident(pn))
+                    })
+                    .collect();
+                let meta_ret = m.return_type.as_deref().map(clean_cs_type_name);
+                let static_prefix = if is_static && !is_interface {
+                    "static "
+                } else {
+                    ""
+                };
+                if is_interface || (is_method_abstract && m.va.is_none()) {
+                    let ret_ty = meta_ret.unwrap_or_else(|| "void".to_owned());
+                    let decl_kw = if is_interface { "" } else { "public abstract " };
+                    let _ = writeln!(
+                        cs,
+                        "{pad_mem}{decl_kw}{ret_ty} {}({});\n",
+                        sanitize_cs_ident(&m.name),
+                        plist.join(", ")
+                    );
+                    lifted_here += 1;
+                    continue;
+                }
+                let (lifted_lines, returns_value) = if let (Some(va), Some((img, snap))) =
+                    (m.va, &native_ctx)
+                    && native_budget > 0
+                {
+                    native_budget -= 1;
+                    let (c_body, _) = reconstruct::decompile_one_to_clean_c(
+                        &active_store,
+                        &snap.binary_id,
+                        img,
+                        va,
+                        &m.c_symbol_name(),
+                    );
+                    translate_il2cpp_c_to_csharp_body_v2(
+                        &c_body,
+                        &ty.fields,
+                        &va_to_cs_method,
+                        &parsed.string_literal_va_map,
+                        &m.param_names,
+                        &type_fields_by_simple,
+                        is_static,
+                        meta_ret.as_deref(),
+                        ptr_size,
+                    )
+                } else {
+                    (
+                        vec![format!(
+                            "// Metadata-recovered method token 0x{:08x} ({} params)",
+                            m.token,
+                            m.param_names.len()
+                        )],
+                        false,
+                    )
+                };
+                let ret_ty = meta_ret.unwrap_or_else(|| {
+                    if returns_value {
+                        "long".to_owned()
+                    } else {
+                        "void".to_owned()
+                    }
+                });
+                let _ = writeln!(
+                    cs,
+                    "{pad_mem}public {static_prefix}{ret_ty} {}({})\n{pad_mem}{{",
+                    sanitize_cs_ident(&m.name),
+                    plist.join(", ")
+                );
+                for line in lifted_lines {
+                    let _ = writeln!(cs, "{pad_mem}    {line}");
+                }
+                let _ = writeln!(src_pad(&mut cs), "{pad_mem}}}\n");
+                lifted_here += 1;
+            }
         }
         let _ = writeln!(cs, "{pad_cls}}}");
         if !ty.namespace.is_empty() {
@@ -2662,7 +2853,7 @@ fn decompile_unity_il2cpp(
             assembly_name: ty.image_name.clone(),
             relative_path: rel_path,
             disposition: disp,
-            properties_emitted: 0,
+            properties_emitted: props_emitted,
             pinvokes_emitted: 0,
             methods_lifted: lifted_here,
             csharp_source: cs,
@@ -2697,6 +2888,15 @@ fn decompile_unity_il2cpp(
     }
 
     let deobfuscated_items = deobfuscate_confuserex_files(&mut files);
+    let syntax_report = if opts.verify_syntax {
+        let pairs: Vec<(&str, &str)> = files
+            .iter()
+            .map(|f| (f.relative_path.as_str(), f.csharp_source.as_str()))
+            .collect();
+        Some(crate::verify_syntax::verify_csharp_files(&pairs))
+    } else {
+        None
+    };
 
     Ok(CSharpAstReport {
         status: "ok".into(),
@@ -2710,6 +2910,7 @@ fn decompile_unity_il2cpp(
         oss_report,
         symbol_suggestions: Vec::new(),
         lineage,
+        syntax_report,
     })
 }
 
@@ -2717,52 +2918,380 @@ fn src_pad(s: &mut String) -> &mut String {
     s
 }
 
-fn translate_il2cpp_c_to_csharp_body(
-    c_body: &str,
-    fields: &[il2cpp::Il2CppFieldRecord],
-    va_to_cs_method: &BTreeMap<u64, String>,
-    string_literals: &BTreeMap<u64, String>,
-    param_names: &[String],
-) -> (Vec<String>, bool) {
-    let mut out = Vec::new();
-    let mut returns_value = false;
-    for line in c_body.lines().skip(1) {
-        let mut s = line.trim().to_owned();
-        if s.is_empty() || s == "{" || s == "}" {
+fn extract_backing_property_name(field_name: &str) -> Option<String> {
+    if let Some(rest) = field_name.strip_prefix('<')
+        && let Some(prop) = rest.strip_suffix(">k__BackingField")
+        && !prop.is_empty()
+    {
+        return Some(prop.to_owned());
+    }
+    if let Some(rest) = field_name.strip_prefix('_')
+        && let Some(prop) = rest.strip_suffix("_k__BackingField")
+        && !prop.is_empty()
+    {
+        return Some(prop.to_owned());
+    }
+    None
+}
+
+fn clean_cs_type_name(raw: &str) -> String {
+    let s = raw.trim();
+    if s.is_empty() {
+        return "object".to_owned();
+    }
+    match s {
+        "System.Void" => "void".to_owned(),
+        "System.Boolean" => "bool".to_owned(),
+        "System.Int32" => "int".to_owned(),
+        "System.UInt32" => "uint".to_owned(),
+        "System.Int64" => "long".to_owned(),
+        "System.UInt64" => "ulong".to_owned(),
+        "System.Int16" => "short".to_owned(),
+        "System.UInt16" => "ushort".to_owned(),
+        "System.Byte" => "byte".to_owned(),
+        "System.SByte" => "sbyte".to_owned(),
+        "System.Single" => "float".to_owned(),
+        "System.Double" => "double".to_owned(),
+        "System.Char" => "char".to_owned(),
+        "System.String" => "string".to_owned(),
+        "System.Object" => "object".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+fn is_nested_c_signature_line(line: &str) -> bool {
+    let t = line.trim();
+    if !t.ends_with('{') || t.starts_with("//") {
+        return false;
+    }
+    let head = t.trim_end_matches('{').trim();
+    if matches!(
+        head.split_whitespace().next(),
+        Some(
+            "if" | "else"
+                | "for"
+                | "while"
+                | "switch"
+                | "do"
+                | "try"
+                | "catch"
+                | "finally"
+                | "using"
+                | "lock"
+        )
+    ) {
+        return false;
+    }
+    let Some(open_p) = head.find('(') else {
+        return false;
+    };
+    let prefix = &head[..open_p];
+    head.contains(')')
+        && prefix.contains(' ')
+        && (prefix.contains('.')
+            || prefix.contains("::")
+            || prefix.contains("sub_")
+            || prefix.contains("arm_r"))
+}
+
+fn parse_offset_token(tok: &str) -> Option<u32> {
+    let t = tok.trim();
+    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        u32::from_str_radix(hex, 16).ok()
+    } else {
+        t.parse::<u32>().ok()
+    }
+}
+
+fn replace_word_tokens(line: &str, map: &std::collections::HashMap<String, String>) -> String {
+    let mut out = String::with_capacity(line.len());
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut in_str = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+            in_str = !in_str;
+            out.push('"');
+            i += 1;
             continue;
         }
-        // Replace field pointer offsets on `this` (`arg0` / `x0` / `rcx` / `rdi`)
-        for (fi, fld) in fields.iter().enumerate() {
-            let off = (fi as u64 + 2) * 8;
-            let fnm = sanitize_cs_ident(&fld.name);
-            for this_reg in ["arg0", "x0", "rdi", "rcx"] {
-                s = s.replace(
-                    &format!("*({this_reg} + 0x{off:x})"),
-                    &format!("this.{fnm}"),
-                );
-                s = s.replace(&format!("{this_reg} + 0x{off:x}"), &format!("this.{fnm}"));
+        if !in_str && (b.is_ascii_alphanumeric() || b == b'_') {
+            let start = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let tok = &line[start..i];
+            if let Some(rep) = map.get(tok) {
+                out.push_str(rep);
+            } else if let Some(rest) = tok.strip_prefix("arm_r")
+                && rest.chars().all(|c| c.is_ascii_digit())
+                && !rest.is_empty()
+            {
+                if rest == "13" {
+                    out.push_str("stackFrame");
+                } else {
+                    out.push_str("v_r");
+                    out.push_str(rest);
+                }
+            } else if let Some(rest) = tok.strip_prefix("unknown_arm_") {
+                out.push_str("tmp_");
+                out.push_str(&sanitize_cs_ident(rest));
+            } else if let Some(rest) = tok.strip_prefix("unknown_nzcv_") {
+                out.push_str("cond_");
+                out.push_str(&sanitize_cs_ident(rest));
+            } else {
+                out.push_str(tok);
+            }
+        } else {
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+fn rewrite_this_field_derefs(
+    line: &str,
+    field_by_off: &std::collections::HashMap<u32, String>,
+    this_regs: &[&str],
+) -> String {
+    let mut s = line.to_owned();
+    // Match typed & untyped derefs `*(<cast>*)(<reg> + <off>)` and `*(<reg> + <off>)`.
+    for &reg in this_regs {
+        for needle in [format!("({reg} + "), format!("({reg}+")] {
+            let mut search_from = 0usize;
+            while let Some(rel) = s[search_from..].find(&needle) {
+                let start_paren = search_from + rel;
+                let after = start_paren + needle.len();
+                let Some(end_rel) = s[after..].find(')') else {
+                    break;
+                };
+                let off_tok = &s[after..after + end_rel];
+                if let Some(off) = parse_offset_token(off_tok)
+                    && let Some(fname) = field_by_off.get(&off)
+                {
+                    let end_paren = after + end_rel + 1;
+                    // Expand leftward if preceded by `*(<type>*)` or `*`
+                    let mut replace_start = start_paren;
+                    let prefix = &s[..start_paren];
+                    if let Some(deref_pos) = prefix.rfind('*') {
+                        let between = prefix[deref_pos + 1..].trim();
+                        if between.is_empty()
+                            || (between.starts_with('(') && between.ends_with(')'))
+                        {
+                            replace_start = deref_pos;
+                        } else if prefix.ends_with("*)")
+                            && let Some(cast_open) = prefix[..prefix.len() - 2].rfind('(')
+                            && let Some(outer_star) = prefix[..cast_open].rfind('*')
+                            && prefix[outer_star + 1..cast_open].trim().is_empty()
+                        {
+                            replace_start = outer_star;
+                        }
+                    }
+                    let repl = format!("this.{fname}");
+                    s.replace_range(replace_start..end_paren, &repl);
+                    search_from = replace_start + repl.len();
+                    continue;
+                }
+                search_from = after + end_rel + 1;
             }
         }
-        // Rewrite IL2CPP method pointers (`sub_<hex>`) to recovered `Class.Method` names
-        for (&va, cs_name) in va_to_cs_method {
-            let pat = format!("sub_{va:x}(");
-            if s.contains(&pat) {
-                s = s.replace(&pat, &format!("{cs_name}("));
+    }
+    s
+}
+
+fn rewrite_calls_and_literals_o1(
+    line: &str,
+    va_to_cs_method: &std::collections::HashMap<u64, String>,
+    string_literals: &BTreeMap<u64, String>,
+) -> String {
+    let mut out = String::with_capacity(line.len());
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    let mut in_str = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+            in_str = !in_str;
+            out.push('"');
+            i += 1;
+            continue;
+        }
+        if !in_str && (b.is_ascii_alphanumeric() || b == b'_') {
+            let start = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let tok = &line[start..i];
+            if let Some(hex) = tok.strip_prefix("sub_")
+                && let Ok(va) = u64::from_str_radix(hex, 16)
+                && bytes.get(i) == Some(&b'(')
+                && let Some(cs_name) = va_to_cs_method.get(&va)
+            {
+                out.push_str(cs_name);
+                continue;
+            }
+            if let Some(hex) = tok.strip_prefix("DAT_")
+                && let Ok(va) = u64::from_str_radix(hex, 16)
+                && let Some(lit) = string_literals.get(&va)
+            {
+                let escaped = lit.replace('"', "\\\"");
+                out.push('"');
+                out.push_str(&escaped);
+                out.push('"');
+                continue;
+            }
+            if let Some(hex) = tok.strip_prefix("0x").or_else(|| tok.strip_prefix("0X"))
+                && let Ok(va) = u64::from_str_radix(hex, 16)
+                && let Some(lit) = string_literals.get(&va)
+            {
+                let escaped = lit.replace('"', "\\\"");
+                out.push('"');
+                out.push_str(&escaped);
+                out.push('"');
+                continue;
+            }
+            out.push_str(tok);
+        } else {
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+fn translate_il2cpp_c_to_csharp_body_v2(
+    c_body: &str,
+    fields: &[il2cpp::Il2CppFieldRecord],
+    va_to_cs_method: &std::collections::HashMap<u64, String>,
+    string_literals: &BTreeMap<u64, String>,
+    param_names: &[String],
+    type_fields_by_simple: &std::collections::HashMap<String, Vec<(u32, String, Option<String>)>>,
+    is_static: bool,
+    meta_ret: Option<&str>,
+    ptr_size: u64,
+) -> (Vec<String>, bool) {
+    let mut field_by_off: std::collections::HashMap<u32, String> =
+        std::collections::HashMap::with_capacity(fields.len());
+    let mut field_type_by_name: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    for (fi, fld) in fields.iter().enumerate() {
+        let off = fld
+            .byte_offset
+            .unwrap_or(((fi as u64 + 2) * ptr_size) as u32);
+        let fnm = sanitize_cs_ident(&fld.name);
+        field_by_off.insert(off, fnm.clone());
+        if let Some(ref rt) = fld.resolved_type {
+            field_type_by_name.insert(fnm, rt.clone());
+        }
+    }
+
+    let mut reg_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let base_idx = if is_static { 0usize } else { 1usize };
+    let arm32_regs = ["arm_r0", "arm_r1", "arm_r2", "arm_r3"];
+    let arm64_x = ["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7"];
+    let arm64_w = ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"];
+    let win64_regs = ["rcx", "rdx", "r8", "r9"];
+    for (pi, pn) in param_names.iter().enumerate() {
+        let clean_pn = sanitize_cs_ident(pn);
+        let ri = pi + base_idx;
+        if let Some(&r) = arm32_regs.get(ri) {
+            reg_map.insert(r.to_owned(), clean_pn.clone());
+        }
+        if let Some(&r) = arm64_x.get(ri) {
+            reg_map.insert(r.to_owned(), clean_pn.clone());
+        }
+        if let Some(&r) = arm64_w.get(ri) {
+            reg_map.insert(r.to_owned(), clean_pn.clone());
+        }
+        if let Some(&r) = win64_regs.get(ri) {
+            reg_map.insert(r.to_owned(), clean_pn.clone());
+        }
+        reg_map.insert(format!("arg{ri}"), clean_pn);
+    }
+
+    let this_regs: &[&str] = if is_static {
+        &[]
+    } else {
+        &["arm_r0", "x0", "w0", "rcx", "rdi", "arg0"]
+    };
+
+    let mut out = Vec::new();
+    let mut returns_value = false;
+    let mut local_types: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    let mut skipped_outer_sig = false;
+
+    let raw_lines: Vec<&str> = c_body.lines().collect();
+    for (idx, raw) in raw_lines.iter().enumerate() {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !skipped_outer_sig
+            && idx < 4
+            && (trimmed.starts_with("//") || is_nested_c_signature_line(trimmed))
+        {
+            if is_nested_c_signature_line(trimmed) {
+                skipped_outer_sig = true;
+            }
+            continue;
+        }
+        if is_nested_c_signature_line(trimmed) {
+            continue;
+        }
+        if trimmed == "{" || trimmed == "}" {
+            continue;
+        }
+        // Elide IL2CPP runtime initialization & null-check traps
+        if trimmed.contains("il2cpp_codegen_initialize_runtime_metadata")
+            || trimmed.contains("il2cpp_codegen_raise_null_reference_exception")
+            || trimmed.contains("__opaque(")
+        {
+            continue;
+        }
+
+        // 1. Resolve `this.<Field>` from exact `fieldOffsets`
+        let mut s = rewrite_this_field_derefs(trimmed, &field_by_off, this_regs);
+
+        // 2. Track simple 1-hop ref locals (`v = this._model;` -> `*(v + off)` -> `this._model.Field`)
+        if let Some((lhs, rhs)) = s.split_once('=') {
+            let lhs_id = lhs
+                .trim()
+                .rsplit_once(' ')
+                .map(|(_, n)| n)
+                .unwrap_or(lhs.trim())
+                .trim_matches('*');
+            let rhs_clean = rhs.trim().trim_end_matches(';');
+            if let Some(fld_name) = rhs_clean.strip_prefix("this.")
+                && let Some(ty_name) = field_type_by_name.get(fld_name)
+                && !lhs_id.is_empty()
+            {
+                local_types.insert(lhs_id.to_owned(), format!("this.{fld_name}|{ty_name}"));
             }
         }
-        // Rewrite known string literal VAs / DAT_ placeholders
-        for (&sva, lit) in string_literals {
-            let escaped = lit.replace('"', "\\\"");
-            let hex_s = format!("0x{sva:x}");
-            if s.contains(&hex_s) {
-                s = s.replace(&hex_s, &format!("\"{escaped}\""));
-            }
-            let dat_s = format!("DAT_{sva:x}");
-            if s.contains(&dat_s) {
-                s = s.replace(&dat_s, &format!("\"{escaped}\""));
+        for (loc, meta) in &local_types {
+            if let Some((expr_prefix, ty_name)) = meta.split_once('|')
+                && let Some(target_flds) = type_fields_by_simple.get(ty_name)
+            {
+                let mut tf_map = std::collections::HashMap::new();
+                for (o, n, _) in target_flds {
+                    tf_map.insert(*o, n.clone());
+                }
+                let replaced = rewrite_this_field_derefs(&s, &tf_map, &[loc.as_str()]);
+                if replaced != s {
+                    s = replaced.replace("this.", &format!("{expr_prefix}."));
+                }
             }
         }
-        // Strip C-only scalar pointer casts & normalize C scalar decls to valid C# types
+
+        // 3. O(1) call-target & string-literal rewrite
+        s = rewrite_calls_and_literals_o1(&s, va_to_cs_method, string_literals);
+
+        // 4. Strip C scalar casts & normalize types
         for cast in [
             "(int64_t)",
             "(uint64_t)",
@@ -2770,6 +3299,11 @@ fn translate_il2cpp_c_to_csharp_body(
             "(uint32_t)",
             "(uintptr_t)",
             "(void*)",
+            "(void *)",
+            "(uint32_t*)",
+            "(uint32_t *)",
+            "(int32_t*)",
+            "(int32_t *)",
         ] {
             s = s.replace(cast, "");
         }
@@ -2778,15 +3312,44 @@ fn translate_il2cpp_c_to_csharp_body(
             .replace("int64_t ", "long ")
             .replace("uint32_t ", "int ")
             .replace("int32_t ", "int ");
-        for (pi, pn) in param_names.iter().enumerate() {
-            let arg_idx = pi + 1;
-            let clean_pn = sanitize_cs_ident(pn);
-            s = s.replace(&format!("arg{arg_idx}"), &clean_pn);
+
+        // 5. Word-boundary ABI register -> parameter name + clean residual `arm_r*`/`unknown_*`
+        s = replace_word_tokens(&s, &reg_map);
+
+        // 6. Clean `bool` / reference / `void` return idioms
+        if let Some(mr) = meta_ret {
+            if mr == "bool" {
+                s = s
+                    .replace("return 0;", "return false;")
+                    .replace("return 1;", "return true;");
+            } else if mr == "void" && s.starts_with("return ") && s != "return;" {
+                s = format!(
+                    "{}; return;",
+                    s.trim_start_matches("return ").trim_end_matches(';')
+                );
+            } else if !matches!(
+                mr,
+                "int"
+                    | "uint"
+                    | "long"
+                    | "ulong"
+                    | "short"
+                    | "ushort"
+                    | "byte"
+                    | "sbyte"
+                    | "float"
+                    | "double"
+                    | "char"
+                    | "bool"
+                    | "void"
+            ) && s == "return 0;"
+            {
+                s = "return null;".to_owned();
+            }
         }
         if s.starts_with("return ") && s != "return;" {
             returns_value = true;
         }
-        // Comment out residual raw C dereference lines that cannot compile directly in safe C#
         if s.contains("*(") || s.contains("goto ") {
             out.push(format!("// {s}"));
         } else {
@@ -2805,7 +3368,70 @@ pub fn decompile_csharp_path(
     store_root: Option<&Path>,
     opts: &CSharpDecompileOptions,
 ) -> Result<CSharpAstReport, String> {
+    if crate::split_apk::is_split_container_path(input) {
+        if let Ok((_src, meta_bytes, _parsed)) =
+            il2cpp::discover_and_parse_metadata_from_container(input)
+        {
+            let vc = crate::split_apk::VirtualSplitContainer::open(input)
+                .map_err(|e| format!("failed to open split APK: {e}"))?;
+            let so_hit = vc
+                .find_by_suffix("lib/arm64-v8a/libil2cpp.so")
+                .into_iter()
+                .next()
+                .or_else(|| vc.find_by_suffix("libil2cpp.so").into_iter().next());
+            let _td;
+            let native_p = if let Some(hit) = so_hit {
+                let td = crate::oss_resolver::create_scoped_temp_dir("csharp_split_so")
+                    .map_err(|e| e.to_string())?;
+                let p = td.path().join("libil2cpp.so");
+                let so_bytes = vc
+                    .read_specific(&hit.inner_apk, &hit.virtual_path)
+                    .map_err(|e| e.to_string())?;
+                fs::write(&p, so_bytes).map_err(|e| e.to_string())?;
+                _td = Some(td);
+                Some(p)
+            } else {
+                _td = None;
+                None
+            };
+            return decompile_unity_il2cpp(&meta_bytes, native_p.as_deref(), store_root, opts);
+        }
+        // Fallback: Xamarin.Android / .NET MAUI `assemblies.blob` (`XABA`/`XALZ`) inside split APK / AAB.
+        if let Ok((_fmt, dlls)) = crate::xamarin_blob::load_xamarin_assemblies_from_path(input)
+            && let Some((_nm, dll_bytes)) = dlls.iter().max_by_key(|(_, b)| b.len())
+        {
+            return decompile_dotnet_pe(dll_bytes, opts);
+        }
+        return Err(
+            "failed to recover IL2CPP metadata or Xamarin/MAUI assemblies from split container"
+                .to_owned(),
+        );
+    }
     let bytes = fs::read(input).map_err(|e| format!("failed to read {}: {e}", input.display()))?;
+    if bytes.starts_with(crate::xamarin_blob::XALZ_MAGIC) {
+        let dec = crate::xamarin_blob::decompress_xalz(&bytes)
+            .map_err(|e| format!("failed to decompress XALZ assembly: {e}"))?;
+        return decompile_dotnet_pe(&dec, opts);
+    }
+    if bytes.starts_with(crate::xamarin_blob::XABA_MAGIC)
+        || (bytes.starts_with(b"\x7fELF")
+            && bytes
+                .windows(4)
+                .any(|w| w == crate::xamarin_blob::XABA_MAGIC))
+    {
+        let dlls = crate::xamarin_blob::unpack_xaba_bytes(&bytes)
+            .map_err(|e| format!("failed to unpack XABA blob: {e}"))?;
+        if let Some((_nm, dll_bytes)) = dlls.iter().max_by_key(|(_, b)| b.len()) {
+            return decompile_dotnet_pe(dll_bytes, opts);
+        }
+        return Err("XABA blob contained no readable managed assemblies".to_owned());
+    }
+    if bytes.starts_with(b"PK\x03\x04")
+        && let Ok((_fmt, dlls)) = crate::xamarin_blob::load_xamarin_assemblies_from_path(input)
+        && let Some((_nm, dll_bytes)) = dlls.iter().max_by_key(|(_, b)| b.len())
+    {
+        return decompile_dotnet_pe(dll_bytes, opts);
+    }
     if il2cpp::has_metadata_magic(&bytes) {
         return decompile_unity_il2cpp(&bytes, None, store_root, opts);
     }
@@ -2813,6 +3439,15 @@ pub fn decompile_csharp_path(
         let meta_bytes =
             fs::read(meta_p).map_err(|e| format!("failed to read {}: {e}", meta_p.display()))?;
         return decompile_unity_il2cpp(&meta_bytes, Some(input), store_root, opts);
+    }
+    if crate::dotnet_aot::is_dotnet_nativeaot_bytes(&bytes) {
+        let name = input
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "NativeAotApp".to_owned());
+        return crate::dotnet_aot::decompile_nativeaot_bytes(&bytes, &name, opts.oss_policy)
+            .map(|r| r.csharp_report)
+            .map_err(|e| e.to_string());
     }
     decompile_dotnet_pe(&bytes, opts)
 }
@@ -3111,8 +3746,8 @@ fn fold_confuserex_line(line: &str) -> (String, usize) {
         let mut i = 0usize;
         while i < wbytes.len() {
             if wbytes[i] == b'(' {
-                let preceded_by_ident = i > 0
-                    && (wbytes[i - 1].is_ascii_alphanumeric() || wbytes[i - 1] == b'_');
+                let preceded_by_ident =
+                    i > 0 && (wbytes[i - 1].is_ascii_alphanumeric() || wbytes[i - 1] == b'_');
                 open_stack.push(if preceded_by_ident { usize::MAX } else { i });
             } else if wbytes[i] == b')'
                 && let Some(open_idx) = open_stack.pop()
@@ -3389,7 +4024,10 @@ namespace Demo
         }];
 
         let count = deobfuscate_confuserex_files(&mut files);
-        assert!(count >= 4, "expected >= 4 folded/inlined items, got {count}");
+        assert!(
+            count >= 4,
+            "expected >= 4 folded/inlined items, got {count}"
+        );
         let clean = &files[0].csharp_source;
         assert!(clean.contains("int key = 66;"), "got:\n{clean}");
         assert!(clean.contains("int limit = 255;"), "got:\n{clean}");

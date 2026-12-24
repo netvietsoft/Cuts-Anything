@@ -2886,6 +2886,36 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         | ArtifactKind::MachOSliceView
         | ArtifactKind::DyldCacheView
         | ArtifactKind::RawFirmwareView => return None,
+        ArtifactKind::V8Bytecode => {
+            "this is V8 cached bytecode (bytenode .jsc): use CLI jsvm-dump (MCP decompile_js_vm_bytecode)"
+        }
+        ArtifactKind::Ue5IoStoreToc => {
+            "this is an Unreal Engine 5 Zen IOStore (.utoc): use CLI ue5-utoc (MCP inspect_ue5_iostore)"
+        }
+        ArtifactKind::RgssArchive | ArtifactKind::RubyYarv => {
+            "this is an RPG Maker RGSS archive or Ruby YARV bytecode: use CLI rgss-ruby (MCP decompile_ruby_or_rgss)"
+        }
+        ArtifactKind::SquirrelBytecode => {
+            "this is Squirrel VM bytecode (.cnut): use CLI squirrel-dump (MCP decompile_squirrel_cnut)"
+        }
+        ArtifactKind::AppleMetallib => {
+            "this is an Apple metallib shader library: use CLI metal-dump (MCP decompile_apple_metallib)"
+        }
+        ArtifactKind::AutoItA3x => {
+            "this is an AutoIt v3 script (.a3x): use CLI winscript-dump (MCP decompile_windows_script)"
+        }
+        ArtifactKind::BeamModule => {
+            "this is an Erlang/Elixir BEAM module: use CLI beam-dump (MCP decompile_beam_module)"
+        }
+        ArtifactKind::PhpOpcache => {
+            "this is PHP Zend OPcache bytecode: use CLI php-opcache (MCP decompile_php_opcache)"
+        }
+        ArtifactKind::PerlBytecode => {
+            "this is Perl B::Bytecode (PLBC): use CLI perltcl-dump (MCP decompile_perl_or_tcl_bytecode)"
+        }
+        ArtifactKind::MoveBytecode => {
+            "this is Move VM bytecode (.mv): use CLI move-dump (MCP decompile_move_module)"
+        }
         ArtifactKind::Unknown => {
             "unrecognized input format: it has no ELF, PE, Mach-O, COFF, WebAssembly, JVM, DEX \
              or container header cuts reads, so there is no code layout to sweep. If it is raw \

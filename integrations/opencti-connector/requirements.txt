@@ -1,0 +1,2 @@
+# Optional OpenCTI client dependency (not required for offline mock unit tests).
+pycti>=6.0.0

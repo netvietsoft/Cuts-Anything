@@ -25,6 +25,11 @@ exclude = [
 # mimalloc as the global allocator: 10 to 17% less sweep CPU, 24 to 46% more
 # peak RSS (benchmarks/results/speed-batch7). Off by default.
 mimalloc = ["dep:mimalloc"]
+# Marker features for optional DFIR/solver integrations (clean-room pure-Rust
+# backends remain built-in with zero extra external dependencies).
+yara = []
+iot-fs = []
+z3-solver = []
 
 # Lint levels for every target of the package. `unsafe` is confined to the
 # five modules that call operating-system file APIs (capsule,

@@ -14,7 +14,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde_json::Value;
 use cuts::{
     analysis::{self, Limits},
     annotations, artifact, classes, demangle_msvc, demangle_swift,
@@ -24,6 +23,7 @@ use cuts::{
     instruction_window, interop, lookup, macho_fixups, macho_meta_query, native_preview,
     native_view, objc_types, onecall, pe_metadata, store, sweep, symbols, types,
 };
+use serde_json::Value;
 
 use crate::common::{Scratch, checks};
 

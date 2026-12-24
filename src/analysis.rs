@@ -534,6 +534,95 @@ fn thumb_return_site(
     None
 }
 
+/// Score the first 32 bytes of an ELF32 ARM executable entry point to infer
+/// Thumb-2 vs ARM32 mode when no mapping symbol or explicit mode exists.
+/// Never runs on `raw_firmware` or odd addresses so strict firmware tests stay unchanged.
+fn infer_elf_arm32_entry_mode(image: &Image, entry: u64) -> Option<ArmMode> {
+    if image.info.format != "elf" || !entry.is_multiple_of(2) {
+        return None;
+    }
+    if !image.info.segments.iter().any(|s| {
+        s.executable && entry >= s.address && entry < s.address.saturating_add(s.memory_size)
+    }) {
+        return None;
+    }
+    let mb = image.read_mapped_prefix(entry, 32).ok()?;
+    let bytes = &mb.bytes;
+    if bytes.len() < 4 {
+        return None;
+    }
+
+    let mut arm_score: i32 = 0;
+    if entry.is_multiple_of(4) && bytes.len() >= 8 {
+        for chunk in bytes.chunks_exact(4).take(8) {
+            let w = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            if w == 0 || w == 0xFFFF_FFFF {
+                arm_score -= 3;
+                continue;
+            }
+            if (w >> 28) == 0xE {
+                arm_score += 1;
+            }
+            if (w & 0xFFFF_0000) == 0xE92D_0000
+                || w == 0xE52D_E004
+                || (w & 0xFFF0_F000) == 0xE24D_D000
+                || w == 0xE12F_FF1E
+            {
+                arm_score += 4;
+            }
+        }
+    }
+
+    let mut thumb_score: i32 = 0;
+    let h0 = u16::from_le_bytes([bytes[0], bytes[1]]);
+    let h1 = if bytes.len() >= 4 {
+        u16::from_le_bytes([bytes[2], bytes[3]])
+    } else {
+        0
+    };
+    if (h0 & 0xFE00) == 0xB400 {
+        thumb_score += 5; // push {.., lr?}
+    }
+    if h0 == 0xE92D && (h1 & 0xA000) == 0 {
+        thumb_score += 6; // push.w {.., lr}
+    }
+    if (h0 & 0xFF80) == 0xB080 {
+        thumb_score += 4; // sub sp, #imm
+    }
+    if (h0 & 0xFF00) == 0x4600 {
+        thumb_score += 2; // mov r, r
+    }
+    if h0 == 0x4770 || h1 == 0x4770 {
+        thumb_score += 3; // bx lr
+    }
+    let mut off = 0usize;
+    for _ in 0..4 {
+        if off >= bytes.len() {
+            break;
+        }
+        let dec = arm32::decode_with_profile(
+            ArmMode::Thumb,
+            &bytes[off..],
+            entry + off as u64,
+            DecodeProfile::Transfers,
+        );
+        let sz = dec.len();
+        if sz == 0 || dec.flow().is_none() {
+            break;
+        }
+        thumb_score += 1;
+        off += sz;
+    }
+
+    if thumb_score > arm_score && thumb_score >= 2 {
+        Some(ArmMode::Thumb)
+    } else if arm_score >= 2 {
+        Some(ArmMode::Arm)
+    } else {
+        None
+    }
+}
+
 pub(crate) fn observed_arm_mode(image: &Image, address: u64) -> Option<ArmMode> {
     if image.info.format == "macho" && image.info.architecture == "arm" {
         return image
@@ -2062,7 +2151,10 @@ fn analyze_function_as(
         {
             bail!("0x{entry:x} conflicts with verified ARM32 code mode");
         }
-        let Some(mode) = observed.or(inferred_arm_mode) else {
+        let Some(mode) = observed
+            .or(inferred_arm_mode)
+            .or_else(|| infer_elf_arm32_entry_mode(image, entry))
+        else {
             bail!("0x{entry:x} has no verified ARM32 code mode");
         };
         InstructionSet::Arm32(mode)

@@ -47,6 +47,12 @@ Cuts Anything đóng gói thành **2 file thực thi độc lập**, không cầ
 | **Flutter, Web & Apple** | Flutter/Dart AOT (`libapp.so` Snapshot + `MethodChannel`), React Native Hermes (`.hbc` -> JS), Electron `app.asar` & Webpack/Vite (`React` `.tsx`/`.vue`), Apple `.ipa`/`.app`/IPSW/kernelcache/dyld shared cache (ObjC, Swift `enum` có payload/`indirect case`, `Protocols.swift` `__swift5_proto` & `__swift5_conform` witness tables, `bplist00`, FairPlay check, ad-hoc repack `.ipa`). |
 | **Container, Đóng gói & Rối mã** | ByteDance Komprese (`\x7fKOM`), UPX tĩnh (`NRV2B/2D/2E/LZMA` + `CT`), PyInstaller `MEI` `CArchive`/`PYZ`/`.pyc` (2.7–3.14), Nuitka C-compiled Python (`nuitka-inspect`), ConfuserEx `.NET` constant-XOR/proxy-call deobfuscation, phân tích bảng handler VM dispatcher tĩnh, OLLVM CFF unflattener, MBA/opaque-predicate reducer, `.init_array` sandboxed string decryptor, SPIR-V/DXBC -> GLSL, EVM -> Solidity, eBPF -> C. |
 | **Mật mã & Kiểm chứng** | Quét hằng số AES/SHA/secp256k1/P-256/XXTEA, `ecrecover`/Low-S/reused-nonce ECDSA, bộ giải đại số 128-bit & giả lập Shor 20-qubit, bộ **NIST Post-Quantum (FIPS 203 ML-KEM, FIPS 204 ML-DSA, FIPS 205 SLH-DSA, HQC/Hybrid)**, tự động sinh SDK Stub và kiểm tra biên dịch thực tế (`verify-build`). |
+| **DFIR, Malware Triage & CTI (v0.3.x)** | `malware-triage` (Entropy, MD5/SHA1/SHA256/imphash/Rich/TLSH, Authenticode, IOC, xuất **STIX 2.1**), đọc mẫu trực tiếp từ ZIP khóa mật khẩu (`--zip-password`) trong RAM, `ioc-db-build` (`.cuts-ioc` CC BY 4.0 offline), `api-hash-resolve` (ROR13/DJB2/FNV-1a/CRC32/Murmur3/Jenkins), `string-decode`, `yara-scan`, `capa-map` (MITRE ATT&CK), `dropper-triage` (OLE2/OOXML/PDF/`.lnk`/`.msi`/`.hta`/`.vbs`/`.vbe`), `auto-unpack`, `config-extract`, `sim-index`/`sim-match` (MinHash + LSH), `mem-triage` (clean-room `MDMP` & ELF Core), `taint-audit`, `uefi-triage`, `iot-fs`, và cờ `--dse` trên `deobfuscate`. |
+| **Binary Builder, Authenticode & Clean Code (Delta-1..3)** | `pe-add-section` (`--shift-headers`, bảo toàn overlay, cập nhật `CheckSum`), `pe-add-import` (`.cuts_imp`, xóa Bound Import), `pe-rebuild-iat` (sửa ảnh dump RAM + OEP + tắt ASLR), `authenticode-inspect`/`verify`/`sign` thuần RustCrypto offline (`p256` + `sha2` + DER/RSA clean-room, `0` OpenSSL), `elf-add-needed`, `macho-add-dylib`, và `clean-emit --style hand-written --with-report` (7-pass xuất project C99 + `readability_report.json`). |
+| **Tier-0 Pro Engine & Kiểm chứng Compiler (`Wave 4.1..4.4`)** | Sửa DSE bảo toàn nhánh `if/else`, lọc CRT hành vi & tìm `user_main` (`--include-crt`), kiểm chứng cú pháp `gcc -std=c99 -fsyntax-only` (`--verify-compile`) & `ra_ap_parser` Rust 2024 (`--verify-syntax`), gấp `try/catch` FH4/LSDA, thunk đa kế thừa C++, giải nén `async/await`, `win-driver-audit` (`.sys` CTL_CODE/BYOVD), `patch-audit` (1-Day & `offsets_migration.json`), `vm-devirt` (E-graph MBA thuần Rust), `crash-slice`, và **Studio Workbench v0.4** (4 tab mới). |
+| **Split-APK, IL2CPP v30, FlatBuffers & HIR-to-Rust (`Wave 5.1..5.4`)** | `xapk-inspect` (ghép ảo `.xapk`/`.apks`/`.aab` trong RAM, chặn zip-bomb `100:1`), `il2cpp-recover` (tìm metadata ngụy trang, đảo biến đổi `word_add_k_mod256`/XOR, đọc theo mảnh `4096 B` giải `CodeGenModule` trên ARM32/ARM64/PE), suy luận mode ARM32/Thumb-2 trên ELF, `flatbuffers-recover` (khôi phục `.fbs` + JSON không cần schema), `unity-addressables` (giải mã `catalog.json`), khử trùng `SharedLayout_<N>`, nâng `rust-ast` trực tiếp (`native_body_ratio`), cờ `--app-only` cho `dex-java`/`kotlin-ast`, 4 công cụ MCP read-only (`inspect_split_apk`, `recover_il2cpp_container`, `recover_flatbuffers_schema`, `inspect_unity_addressables`), và **Studio Workbench v0.5** (15 tab song ngữ VI/EN, Sáng/Tối). |
+| **C# IL2CPP Viết Tay & IR ARM32 / VFPv3 (`Wave 6.1..6.4`)** | `il2cpp-recover --with-types` giải `Il2CppMetadataRegistration` (`Il2CppType`, `properties`, `enum`, `interfaces`, `fieldOffsets`), `csharp-ast --verify-syntax` (tự gấp auto-property `{ get; set; }`, tắt bằng `--no-fold-properties`, loại chữ ký C lồng nhau & rò `arm_r*`, lookup `O(1)`), và nâng đầy đủ ARM32/Thumb-2/VFPv3 (`movw`/`movt`, `mla`/`mls`/`sdiv`/`udiv`, `ubfx`/`sbfx`/`bfi`/`rbit`, `ldrd`/`strd`/`ldrb`/`strb`, `vldr`/`vstr`/`vmrs`/`vmov`/`vabs`/`vneg`, guard khối `IT`). |
+| **Desktop Installer, Node Single-Exe & Siêu Ứng Dụng Di Động (`Wave 7.1..8.4`)** | `installer-unpack` (`NSIS-3`, `7z` Copy/LZMA/LZMA2+BCJ x86 thuần Rust, Squirrel `.nupkg`, Inno banner), `node-pkg-unpack` (Vercel `pkg`, Node 20+ SEA, Bun standalone, Deno compile), giải mã V8 `.jsc` Ignition, `asar-extract` (lọc `monaco-editor` mặc định), chuẩn hóa URL template ES6, giải mã Google Play `.aab` Protobuf (`aapt.pb.XmlNode`/`ResourceTable`), tăng tốc `kotlin-ast --app-only` trên multi-DEX, Flutter/Dart 3.x `FullAOT` chunked scan (`dart-ast --app-only`), Hermes `v84–v96` trực tiếp từ `.xapk`/`.apks`/`.aab` (`hermes-dump --app-only`), Xamarin/MAUI `XABA`/`XALZ` LZ4 (`xamarin-unpack`), giải nén trong suốt `.so` `\x7fKOM`, kiểm toán `PairIP`/store stub/`DexGuard`/`SQLCipher`/`MMKV`/AI `.tflite`/`.onnx`, 4 công cụ MCP read-only (`inspect_desktop_installer`, `inspect_node_single_exe`, `inspect_aab_bundle`, `audit_mobile_protectors`), và **Studio Workbench v0.8** (17 tab song ngữ VI/EN, Sáng/Tối). |
 
 ---
 
@@ -67,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 Các tham số tùy chọn trên Windows:
 - `-BuildFromSource`: ép biên dịch lại từ mã nguồn Rust bằng Cargo.
 - `-InstallDir "C:\Tools\cuts"`: chọn thư mục cài đặt tùy ý thay vì mặc định.
-- `-McpTools all`: mở toàn bộ 206 MCP tools trực tiếp thay vì gói gọn `compact` (22 tools + `discover_tools`).
+- `-McpTools all`: mở toàn bộ 210 MCP tools trực tiếp thay vì gói gọn `compact` (22 tools + `discover_tools`).
 - `-ForceMcp`: ghi đè cấu hình `cuts` đã có trong Cursor / Claude Desktop.
 - `-SkipMcpSetup`: chỉ cài `cuts.exe` và `cuts-mcp.exe` vào `PATH`, bỏ qua bước cấu hình MCP.
 
@@ -165,7 +171,7 @@ Lệnh `cuts-mcp setup` tự động nhận diện **Claude Code**, **Claude Des
 
 - Dùng `--tools compact` (mặc định): lộ sẵn 22 tools cốt lõi + `discover_tools`/`invoke_tool` (nhẹ context, chỉ ~32 KB schema).
 - Dùng `--tools core`: 32 tools cốt lõi trực tiếp (`--tools core,apple` nếu chuyên phân tích iOS/macOS).
-- Dùng `--tools all`: mở toàn bộ 206 tools trực tiếp.
+- Dùng `--tools all`: mở toàn bộ 210 tools trực tiếp.
 
 ### Đăng ký toàn cục cho Claude Code hoặc Codex
 
@@ -308,6 +314,25 @@ cuts renpy-unpack ./archive.rpa --output ./renpy_out
 cuts spine-json ./skeleton.skel --output ./skeleton.json
 cuts gamemaker-unpack ./data.win --output ./gm_out
 cuts nuitka-inspect ./compiled_py.exe
+cuts jsvm-dump ./app.jsc --output ./app.js
+cuts ue5-utoc ./pakchunk0.utoc --output ./ue5_out
+cuts rgss-ruby ./Game.rgss3a --output ./ruby_src
+cuts luau-dump ./script.luau.bc --output ./script.luau
+cuts squirrel-dump ./mod.cnut --output ./mod.nut
+cuts hlsl-dump ./shader.dxbc --output ./shader.hlsl
+cuts metal-dump ./default.metallib --output ./default.metal
+cuts winscript-dump ./launcher.a3x --output ./launcher.au3
+cuts beam-dump ./Elixir.App.beam --output ./app.ex
+cuts php-opcache ./script.bin --output ./script.php
+cuts perltcl-dump ./script.tbc --output ./script.tcl
+cuts move-dump ./coin.mv --output ./coin.move
+cuts solana-anchor ./program.so --output ./anchor_out
+cuts cairo-dump ./contract.sierra.json --output ./contract.cairo
+cuts go-ast ./server --output-dir ./go_src
+cuts rust-ast ./cli --output-dir ./rs_src
+cuts delphi-ast ./app.exe --output-dir ./pas_src
+cuts vb6-dump ./legacy.exe --output-dir ./vb6_src
+cuts native-lang-ast ./bin --lang auto --output-dir ./src_out
 
 # Vá hàm đã chỉnh sửa ngược về nhị phân (2-way rebuild) hoặc trao đổi annotation với Ghidra/IDA
 cuts rebuild ./ws_app --output ./app_patched.exe

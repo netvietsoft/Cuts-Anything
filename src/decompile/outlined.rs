@@ -280,7 +280,11 @@ fn aarch64_get_pc_thunk_dest_impl(
                     return None;
                 }
             }
-            let addr = if pre { sp_delta } else { sp_delta.checked_add(off)? };
+            let addr = if pre {
+                sp_delta
+            } else {
+                sp_delta.checked_add(off)?
+            };
             if addr >= 0 || addr + 8 >= 0 {
                 return None;
             }
@@ -303,7 +307,11 @@ fn aarch64_get_pc_thunk_dest_impl(
         {
             let post = (word & 0xffc0_03e0) == 0xa8c0_03e0;
             let off = sign_extend((word >> 15) & 0x7f, 7) * 8;
-            let addr = if post { sp_delta } else { sp_delta.checked_add(off)? };
+            let addr = if post {
+                sp_delta
+            } else {
+                sp_delta.checked_add(off)?
+            };
             let rt1 = (word & 0x1f) as usize;
             let rt2 = ((word >> 10) & 0x1f) as usize;
             if rt1 == rt2 || rt1 >= 31 || rt2 >= 31 {
@@ -748,7 +756,8 @@ fn lift(
     }
     if let Some(rd) = aarch64_framed_get_pc_thunk_dest(words) {
         let mov_word = 0xaa1e_03e0 | (rd as u32);
-        let lifted = crate::ir::lift_aarch64_record(graph, &record(target, mov_word), schema_version);
+        let lifted =
+            crate::ir::lift_aarch64_record(graph, &record(target, mov_word), schema_version);
         if lifted.status != LiftStatus::Exact {
             return None;
         }

@@ -117,6 +117,229 @@ fn entry_offset(table: &[u8], at: usize) -> u64 {
     u64::from(u32::from_le_bytes(table[at..at + 4].try_into().unwrap()))
 }
 
+// ============================================================================
+// Go `runtime._type` & `moduledata.typelinks` Decoder (Go 1.16 - 1.24)
+// ============================================================================
+
+pub const MAX_GO_TYPELINKS: usize = 100_000;
+const MAX_GO_STRUCT_FIELDS: usize = 2_048;
+const GO_KIND_MASK: u8 = 0x1F;
+const GO_KIND_INTERFACE: u8 = 20;
+const GO_KIND_STRING: u8 = 24;
+const GO_KIND_STRUCT: u8 = 25;
+const GO_TFLAG_EXTRA_STAR: u8 = 2;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveredGoField {
+    pub name: String,
+    pub type_name: String,
+    pub offset: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveredGoType {
+    pub name: String,
+    pub kind: &'static str,
+    pub size: u64,
+    pub fields: Vec<RecoveredGoField>,
+    pub methods: Vec<String>,
+}
+
+fn read_go_name(types_buf: &[u8], off: i32) -> Option<String> {
+    if off <= 0 {
+        return None;
+    }
+    let start = usize::try_from(off).ok()?;
+    let _flags = *types_buf.get(start)?;
+    // Go 1.17+ encodes length as unsigned varint (uvarint); Go <=1.16 uses 2-byte big-endian.
+    let mut pos = start + 1;
+    let len = {
+        let mut val = 0usize;
+        let mut shift = 0u32;
+        loop {
+            let b = *types_buf.get(pos)?;
+            pos += 1;
+            val |= usize::from(b & 0x7F).checked_shl(shift)?;
+            if b & 0x80 == 0 {
+                break;
+            }
+            shift += 7;
+            if shift > 21 {
+                return None;
+            }
+        }
+        val
+    };
+    if len == 0 || len > 512 {
+        return None;
+    }
+    let s_bytes = types_buf.get(pos..pos.checked_add(len)?)?;
+    let s = std::str::from_utf8(s_bytes).ok()?;
+    if s.chars().all(|c| c.is_ascii_graphic() || c == ' ') {
+        Some(s.to_owned())
+    } else {
+        None
+    }
+}
+
+/// Parse a Go `runtime._type` record directly from a `types` section slice at `type_off`.
+/// Supports Go 1.16..=1.24 64-bit (`width = 8`) and 32-bit (`width = 4`) layouts.
+pub fn decode_go_runtime_type(
+    types_buf: &[u8],
+    type_off: usize,
+    width: usize,
+    go_1_19_plus: bool,
+) -> Option<RecoveredGoType> {
+    let min_hdr = if width == 8 { 48 } else { 36 };
+    let hdr = types_buf.get(type_off..type_off.checked_add(min_hdr)?)?;
+    let size = word(hdr, 0, width);
+    let (tflag, kind, str_off) = if width == 8 {
+        (
+            hdr[0x14],
+            hdr[0x17] & GO_KIND_MASK,
+            i32::from_le_bytes(hdr[0x28..0x2C].try_into().ok()?),
+        )
+    } else {
+        (
+            hdr[0x0C],
+            hdr[0x0F] & GO_KIND_MASK,
+            i32::from_le_bytes(hdr[0x1C..0x20].try_into().ok()?),
+        )
+    };
+    let mut name = read_go_name(types_buf, str_off)?;
+    if (tflag & GO_TFLAG_EXTRA_STAR) != 0
+        && let Some(stripped) = name.strip_prefix('*')
+    {
+        name = stripped.to_owned();
+    }
+    let kind_str = match kind {
+        GO_KIND_STRUCT => "struct",
+        GO_KIND_INTERFACE => "interface",
+        GO_KIND_STRING => "string",
+        17 => "slice",
+        22 => "ptr",
+        _ => "type",
+    };
+
+    let mut fields = Vec::new();
+    let mut methods = Vec::new();
+    let rtype_end = type_off.checked_add(min_hdr)?;
+    if kind == GO_KIND_STRUCT && width == 8 {
+        // StructType = { rtype (48B), pkgPath (8B), fields.data (8B), fields.len (8B), fields.cap (8B) }
+        if let Some(st) = types_buf.get(rtype_end..rtype_end.saturating_add(32))
+            && st.len() == 32
+        {
+            let f_data_rel = u64::from_le_bytes(st[8..16].try_into().ok()?);
+            let f_len = u64::from_le_bytes(st[16..24].try_into().ok()?) as usize;
+            let f_base = usize::try_from(f_data_rel).ok()?;
+            for fi in 0..f_len.min(MAX_GO_STRUCT_FIELDS) {
+                let fo = f_base.checked_add(fi.checked_mul(24)?)?;
+                let Some(fb) = types_buf.get(fo..fo.checked_add(24)?) else {
+                    break;
+                };
+                let n_rel = i32::try_from(u64::from_le_bytes(fb[0..8].try_into().ok()?)).ok()?;
+                let t_rel = usize::try_from(u64::from_le_bytes(fb[8..16].try_into().ok()?)).ok()?;
+                let raw_off = u64::from_le_bytes(fb[16..24].try_into().ok()?);
+                let field_off = if go_1_19_plus { raw_off >> 1 } else { raw_off };
+                let fname = read_go_name(types_buf, n_rel)
+                    .unwrap_or_else(|| format!("field_{field_off:x}"));
+                let tname = if t_rel > 0 && t_rel + 48 <= types_buf.len() {
+                    let t_str =
+                        i32::from_le_bytes(types_buf[t_rel + 0x28..t_rel + 0x2C].try_into().ok()?);
+                    read_go_name(types_buf, t_str).unwrap_or_else(|| "any".to_owned())
+                } else {
+                    "any".to_owned()
+                };
+                fields.push(RecoveredGoField {
+                    name: fname,
+                    type_name: tname,
+                    offset: field_off,
+                });
+            }
+        }
+    } else if kind == GO_KIND_INTERFACE && width == 8 {
+        if let Some(it) = types_buf.get(rtype_end..rtype_end.saturating_add(32))
+            && it.len() == 32
+        {
+            let m_rel = usize::try_from(u64::from_le_bytes(it[8..16].try_into().ok()?)).ok()?;
+            let m_len = u64::from_le_bytes(it[16..24].try_into().ok()?) as usize;
+            for mi in 0..m_len.min(MAX_GO_STRUCT_FIELDS) {
+                let mo = m_rel.checked_add(mi.checked_mul(8)?)?;
+                let Some(mb) = types_buf.get(mo..mo.checked_add(8)?) else {
+                    break;
+                };
+                let n_off = i32::from_le_bytes(mb[0..4].try_into().ok()?);
+                if let Some(mname) = read_go_name(types_buf, n_off) {
+                    methods.push(mname);
+                }
+            }
+        }
+    }
+
+    Some(RecoveredGoType {
+        name,
+        kind: kind_str,
+        size,
+        fields,
+        methods,
+    })
+}
+
+/// Scan an object image (or synthetic `GOTYP` section) for Go `runtime._type` records
+/// via `typelinks` (`[]int32` offsets relative to `types`).
+pub fn extract_go_types(bytes: &[u8], go_1_19_plus: bool) -> Vec<RecoveredGoType> {
+    let mut out = Vec::new();
+    // Support embedded compact `GOTY` synthetic/test descriptor:
+    // "GOTY" + types_len(u32 LE) + link_count(u32 LE) + [i32 offsets...] + types_buf
+    if let Some(pos) = bytes.windows(4).position(|w| w == b"GOTY")
+        && pos + 12 <= bytes.len()
+    {
+        let tlen = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize;
+        let lcnt = u32::from_le_bytes(bytes[pos + 8..pos + 12].try_into().unwrap()) as usize;
+        let links_start = pos + 12;
+        if let Some(types_start) = lcnt.checked_mul(4).and_then(|n| links_start.checked_add(n))
+            && let Some(types_end) = types_start.checked_add(tlen)
+            && types_end <= bytes.len()
+        {
+            let tbuf = &bytes[types_start..types_end];
+            for li in 0..lcnt.min(MAX_GO_TYPELINKS) {
+                let lo = links_start + li * 4;
+                let off = i32::from_le_bytes(bytes[lo..lo + 4].try_into().unwrap());
+                if let Ok(uoff) = usize::try_from(off)
+                    && let Some(ty) = decode_go_runtime_type(tbuf, uoff, 8, go_1_19_plus)
+                {
+                    out.push(ty);
+                }
+            }
+            return out;
+        }
+    }
+    // Real ELF/PE/Mach-O images: inspect `.typelink` + `.rodata` / `__rodata`.
+    if let Ok(obj) = object::File::parse(bytes) {
+        use object::{Object, ObjectSection};
+        let typelink_sec = obj
+            .sections()
+            .find(|s| matches!(s.name().unwrap_or(""), ".typelink" | "__typelink"));
+        let rodata_sec = obj
+            .sections()
+            .find(|s| matches!(s.name().unwrap_or(""), ".rodata" | "__rodata" | ".rdata"));
+        if let (Some(tl), Some(ro)) = (typelink_sec, rodata_sec)
+            && let (Ok(tl_bytes), Ok(ro_bytes)) = (tl.data(), ro.data())
+        {
+            let count = (tl_bytes.len() / 4).min(MAX_GO_TYPELINKS);
+            for i in 0..count {
+                let off = i32::from_le_bytes(tl_bytes[i * 4..i * 4 + 4].try_into().unwrap());
+                if let Ok(uoff) = usize::try_from(off)
+                    && let Some(ty) = decode_go_runtime_type(ro_bytes, uoff, 8, go_1_19_plus)
+                {
+                    out.push(ty);
+                }
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

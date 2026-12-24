@@ -6,11 +6,136 @@ use super::{
 };
 
 pub(super) fn lift(mode: ArmMode, bytes: &[u8], address: u64) -> Option<Lifted> {
+    if mode == ArmMode::Arm && bytes.len() == 4 {
+        return lift_a32(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+    }
     lift_thumb(mode, bytes, address, false)
 }
 
 pub(super) fn lift_in_it(mode: ArmMode, bytes: &[u8], address: u64) -> Option<Lifted> {
     lift_thumb(mode, bytes, address, true)
+}
+
+fn lift_a32(word: u32) -> Option<Lifted> {
+    if word >> 28 != 0xe {
+        return None;
+    }
+    let rd = (word >> 12) & 0xf;
+    let rn = (word >> 16) & 0xf;
+    // MOVT rd, #imm16 (A32)
+    if word & 0x0ff0_0000 == 0x0340_0000 && general_register(rd) {
+        let high = constant(((rn << 12) | (word & 0xfff)) << 16);
+        let low = binary(BinaryOp::And, read(rd), constant(0xffff), 32);
+        return write(rd, binary(BinaryOp::Or, low, high, 32), false);
+    }
+    // Multiply / Multiply-Accumulate / Multiply-Subtract (S == 0)
+    if word & 0x0f90_00f0 == 0x0000_0090 {
+        let m_rd = (word >> 16) & 0xf;
+        let m_ra = (word >> 12) & 0xf;
+        let m_rm = (word >> 8) & 0xf;
+        let m_rn = word & 0xf;
+        if ![m_rd, m_rm, m_rn].into_iter().all(general_register) {
+            return None;
+        }
+        let prod = binary(BinaryOp::Multiply, read(m_rn), read(m_rm), 32);
+        return match (word >> 21) & 0x7 {
+            0 => write(m_rd, prod, false), // MUL
+            1 if general_register(m_ra) => {
+                write(m_rd, binary(BinaryOp::Add, prod, read(m_ra), 32), false) // MLA
+            }
+            3 if general_register(m_ra) => {
+                write(
+                    m_rd,
+                    binary(BinaryOp::Subtract, read(m_ra), prod, 32),
+                    false,
+                ) // MLS
+            }
+            _ => None,
+        };
+    }
+    // UMULL / SMULL (S == 0)
+    if word & 0x0fb0_00f0 == 0x0080_0090 {
+        let rd_hi = (word >> 16) & 0xf;
+        let rd_lo = (word >> 12) & 0xf;
+        let rm = (word >> 8) & 0xf;
+        let rn = word & 0xf;
+        if ![rd_hi, rd_lo, rm, rn].into_iter().all(general_register) || rd_hi == rd_lo {
+            return None;
+        }
+        let signed = (word & 0x0040_0000) != 0;
+        let l64 = Value::Extend {
+            value: Box::new(read(rn)),
+            bits: 64,
+            signed,
+        };
+        let r64 = Value::Extend {
+            value: Box::new(read(rm)),
+            bits: 64,
+            signed,
+        };
+        let p64 = binary(BinaryOp::Multiply, l64, r64, 64);
+        let lo = binary(BinaryOp::And, p64.clone(), constant(0xffff_ffff), 32);
+        let hi = binary(BinaryOp::ShiftRight, p64, constant(32), 64);
+        let hi32 = binary(BinaryOp::And, hi, constant(0xffff_ffff), 32);
+        return Some((
+            super::LiftStatus::Exact,
+            vec![
+                write(rd_lo, lo, false)?.1.pop()?,
+                write(rd_hi, hi32, false)?.1.pop()?,
+            ],
+        ));
+    }
+    // SDIV / UDIV (A32)
+    if word & 0x0fd0_f0f0 == 0x0710_f010 {
+        let d_rd = (word >> 16) & 0xf;
+        let d_rm = (word >> 8) & 0xf;
+        let d_rn = word & 0xf;
+        if ![d_rd, d_rm, d_rn].into_iter().all(general_register) {
+            return None;
+        }
+        let signed = (word & 0x0020_0000) == 0;
+        return write(
+            d_rd,
+            Value::MipsDivide {
+                left: Box::new(read(d_rn)),
+                right: Box::new(read(d_rm)),
+                signed,
+                remainder: false,
+            },
+            false,
+        );
+    }
+    // SMMUL (A32)
+    if word & 0x0ff0_f0d0 == 0x0750_f010 {
+        let d_rd = (word >> 16) & 0xf;
+        let d_rm = (word >> 8) & 0xf;
+        let d_rn = word & 0xf;
+        if ![d_rd, d_rm, d_rn].into_iter().all(general_register) {
+            return None;
+        }
+        let l64 = Value::Extend {
+            value: Box::new(read(d_rn)),
+            bits: 64,
+            signed: true,
+        };
+        let r64 = Value::Extend {
+            value: Box::new(read(d_rm)),
+            bits: 64,
+            signed: true,
+        };
+        let hi = binary(
+            BinaryOp::ShiftRight,
+            binary(BinaryOp::Multiply, l64, r64, 64),
+            constant(32),
+            64,
+        );
+        return write(
+            d_rd,
+            binary(BinaryOp::And, hi, constant(0xffff_ffff), 32),
+            false,
+        );
+    }
+    None
 }
 
 fn lift_thumb(mode: ArmMode, bytes: &[u8], address: u64, in_it: bool) -> Option<Lifted> {
@@ -98,10 +223,109 @@ fn wide(first: u16, second: u16) -> Option<Lifted> {
     }
     let imm12 =
         (u32::from(first & 0x0400) << 1) | u32::from(((second & 0x7000) >> 4) | (second & 0xff));
+    if first & 0xfbf0 == 0xf240 && general_register(rd) {
+        return write(rd, constant((rn << 12) | imm12), false);
+    }
     if first & 0xfbf0 == 0xf2c0 && general_register(rd) {
         let high = constant(((rn << 12) | imm12) << 16);
         let low = binary(BinaryOp::And, read(rd), constant(0xffff), 32);
         return write(rd, binary(BinaryOp::Or, low, high, 32), false);
+    }
+
+    // Thumb-2 multiply / divide families (0xfb00..0xfbff, second[15] == 0 or 0xf0xx).
+    if first & 0xff00 == 0xfb00 {
+        let ra = u32::from((second >> 12) & 0xf);
+        let op1 = (first >> 4) & 0xf;
+        let op2 = (second >> 4) & 0xf;
+        if op1 == 0 && op2 == 0 && [rd, rn, rm].into_iter().all(general_register) {
+            let prod = binary(BinaryOp::Multiply, read(rn), read(rm), 32);
+            return if ra == 15 {
+                write(rd, prod, false) // MUL
+            } else if general_register(ra) {
+                write(rd, binary(BinaryOp::Add, prod, read(ra), 32), false) // MLA
+            } else {
+                None
+            };
+        }
+        if op1 == 0 && op2 == 1 && [rd, rn, rm, ra].into_iter().all(general_register) {
+            let prod = binary(BinaryOp::Multiply, read(rn), read(rm), 32);
+            return write(rd, binary(BinaryOp::Subtract, read(ra), prod, 32), false); // MLS
+        }
+        if (op1 == 0x9 || op1 == 0xb)
+            && ra == 15
+            && op2 == 0xf
+            && [rd, rn, rm].into_iter().all(general_register)
+        {
+            return write(
+                rd,
+                Value::MipsDivide {
+                    left: Box::new(read(rn)),
+                    right: Box::new(read(rm)),
+                    signed: op1 == 0x9,
+                    remainder: false,
+                },
+                false,
+            ); // SDIV / UDIV
+        }
+        if (op1 == 0x8 || op1 == 0xa)
+            && op2 == 0
+            && [ra, rd, rn, rm].into_iter().all(general_register)
+            && ra != rd
+        {
+            let signed = op1 == 0x8;
+            let l64 = Value::Extend {
+                value: Box::new(read(rn)),
+                bits: 64,
+                signed,
+            };
+            let r64 = Value::Extend {
+                value: Box::new(read(rm)),
+                bits: 64,
+                signed,
+            };
+            let p64 = binary(BinaryOp::Multiply, l64, r64, 64);
+            let lo = binary(BinaryOp::And, p64.clone(), constant(0xffff_ffff), 32);
+            let hi = binary(
+                BinaryOp::And,
+                binary(BinaryOp::ShiftRight, p64, constant(32), 64),
+                constant(0xffff_ffff),
+                32,
+            );
+            return Some((
+                super::LiftStatus::Exact,
+                vec![
+                    write(ra, lo, false)?.1.pop()?,
+                    write(rd, hi, false)?.1.pop()?,
+                ],
+            )); // SMULL / UMULL
+        }
+        if op1 == 0x5
+            && ra == 15
+            && (op2 == 0 || op2 == 1)
+            && [rd, rn, rm].into_iter().all(general_register)
+        {
+            let l64 = Value::Extend {
+                value: Box::new(read(rn)),
+                bits: 64,
+                signed: true,
+            };
+            let r64 = Value::Extend {
+                value: Box::new(read(rm)),
+                bits: 64,
+                signed: true,
+            };
+            let hi = binary(
+                BinaryOp::ShiftRight,
+                binary(BinaryOp::Multiply, l64, r64, 64),
+                constant(32),
+                64,
+            );
+            return write(
+                rd,
+                binary(BinaryOp::And, hi, constant(0xffff_ffff), 32),
+                false,
+            ); // SMMUL
+        }
     }
 
     if first & 0x10 != 0 {

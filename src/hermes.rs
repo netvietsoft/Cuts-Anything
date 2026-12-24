@@ -78,6 +78,135 @@ struct ParsedHermes {
     global_code_index: u32,
     functions: Vec<HermesFunctionSummary>,
     strings: Vec<String>,
+    array_buffer: Vec<u8>,
+    obj_key_buffer: Vec<u8>,
+    obj_val_buffer: Vec<u8>,
+}
+
+/// Load Hermes bytecode directly from `.hbc`/`.bundle` OR auto-locate
+/// `assets/index.android.bundle` / `**/*.hbc` inside `.apk`/`.xapk`/`.apks`/`.aab`.
+pub fn load_hermes_bytes_from_path(path: &std::path::Path) -> Result<Vec<u8>> {
+    if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)?;
+        let hit = vc
+            .find_by_suffix("assets/index.android.bundle")
+            .into_iter()
+            .next()
+            .or_else(|| vc.find_by_suffix("index.android.bundle").into_iter().next())
+            .or_else(|| vc.find_by_suffix(".hbc").into_iter().next())
+            .context("no Hermes bundle found inside Android container")?;
+        return vc.read_specific(&hit.inner_apk, &hit.virtual_path);
+    }
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ext == "apk" || ext == "zip" {
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(path)?)?;
+        let mut target = None;
+        for i in 0..zip.len() {
+            if let Ok(e) = zip.by_index_raw(i)
+                && let Ok(nm) = e.name().map(|c| c.into_owned())
+            {
+                let low = nm.to_ascii_lowercase();
+                if low.ends_with("assets/index.android.bundle") || low.ends_with(".hbc") {
+                    target = Some(nm);
+                    break;
+                }
+            }
+        }
+        let nm = target.context("no Hermes bundle found inside APK/ZIP")?;
+        let mut entry = zip.by_name(&nm)?;
+        let mut buf = Vec::new();
+        std::io::Read::read_to_end(&mut entry, &mut buf)?;
+        return Ok(buf);
+    }
+    Ok(std::fs::read(path)?)
+}
+
+fn decode_hermes_slp_values(
+    buf: &[u8],
+    start_off: usize,
+    max_items: usize,
+    strings: &[String],
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut pos = start_off;
+    while pos < buf.len() && out.len() < max_items {
+        let hdr = buf[pos];
+        pos += 1;
+        let tag = (hdr >> 4) & 0x07;
+        let mut len = usize::from(hdr & 0x0f);
+        if (hdr & 0x80) != 0 {
+            let Some(&next_b) = buf.get(pos) else {
+                break;
+            };
+            pos += 1;
+            len = (len << 8) | usize::from(next_b);
+        }
+        if len == 0 {
+            continue;
+        }
+        for _ in 0..len {
+            if out.len() >= max_items {
+                break;
+            }
+            match tag {
+                0 => out.push("null".to_owned()),
+                1 => out.push("true".to_owned()),
+                2 => out.push("false".to_owned()),
+                3 => {
+                    let Some(s) = buf.get(pos..pos + 8) else {
+                        return out;
+                    };
+                    pos += 8;
+                    let v = f64::from_le_bytes(s.try_into().unwrap());
+                    out.push(format!("{v}"));
+                }
+                4 => {
+                    let Some(s) = buf.get(pos..pos + 4) else {
+                        return out;
+                    };
+                    pos += 4;
+                    let idx = u32::from_le_bytes(s.try_into().unwrap()) as usize;
+                    out.push(quote_js_string(
+                        strings.get(idx).map(String::as_str).unwrap_or(""),
+                    ));
+                }
+                5 => {
+                    let Some(s) = buf.get(pos..pos + 2) else {
+                        return out;
+                    };
+                    pos += 2;
+                    let idx = u16::from_le_bytes(s.try_into().unwrap()) as usize;
+                    out.push(quote_js_string(
+                        strings.get(idx).map(String::as_str).unwrap_or(""),
+                    ));
+                }
+                6 => {
+                    let Some(&b) = buf.get(pos) else {
+                        return out;
+                    };
+                    pos += 1;
+                    let idx = usize::from(b);
+                    out.push(quote_js_string(
+                        strings.get(idx).map(String::as_str).unwrap_or(""),
+                    ));
+                }
+                7 => {
+                    let Some(s) = buf.get(pos..pos + 4) else {
+                        return out;
+                    };
+                    pos += 4;
+                    let v = i32::from_le_bytes(s.try_into().unwrap());
+                    out.push(v.to_string());
+                }
+                _ => return out,
+            }
+        }
+    }
+    out
 }
 
 fn read_u32(bytes: &[u8], off: usize) -> Result<u32> {
@@ -302,12 +431,71 @@ fn parse_hermes(bytes: &[u8]) -> Result<ParsedHermes> {
         });
     }
 
+    // Wave 8.1: Parse optional BigInt/RegExp + Array/ObjectKey/ObjectValue literal buffers (v84..=v96).
+    let (array_buffer, obj_key_buffer, obj_val_buffer) = {
+        let mut cur = align4(str_storage_end);
+        let (big_cnt, big_sz, rx_cnt, rx_sz, arr_sz, ok_sz, ov_sz) = if version >= 87 {
+            (
+                read_u32(bytes, 64).unwrap_or(0) as usize,
+                read_u32(bytes, 68).unwrap_or(0) as usize,
+                read_u32(bytes, 72).unwrap_or(0) as usize,
+                read_u32(bytes, 76).unwrap_or(0) as usize,
+                read_u32(bytes, 80).unwrap_or(0) as usize,
+                read_u32(bytes, 84).unwrap_or(0) as usize,
+                read_u32(bytes, 88).unwrap_or(0) as usize,
+            )
+        } else {
+            (
+                0,
+                0,
+                read_u32(bytes, 64).unwrap_or(0) as usize,
+                read_u32(bytes, 68).unwrap_or(0) as usize,
+                read_u32(bytes, 72).unwrap_or(0) as usize,
+                read_u32(bytes, 76).unwrap_or(0) as usize,
+                read_u32(bytes, 80).unwrap_or(0) as usize,
+            )
+        };
+        let skip_opt = big_cnt
+            .checked_mul(8)
+            .and_then(|v| v.checked_add(big_sz))
+            .and_then(|v| v.checked_add(rx_cnt.checked_mul(8)?))
+            .and_then(|v| v.checked_add(rx_sz));
+        let mut ab = Vec::new();
+        let mut okb = Vec::new();
+        let mut ovb = Vec::new();
+        if let Some(sk) = skip_opt
+            && let Some(c1) = cur.checked_add(sk)
+            && c1 <= bytes.len()
+        {
+            cur = align4(c1);
+            if arr_sz <= 8 * 1024 * 1024
+                && cur.checked_add(arr_sz).is_some_and(|e| e <= bytes.len())
+            {
+                ab = bytes[cur..cur + arr_sz].to_vec();
+                cur = align4(cur + arr_sz);
+            }
+            if ok_sz <= 8 * 1024 * 1024 && cur.checked_add(ok_sz).is_some_and(|e| e <= bytes.len())
+            {
+                okb = bytes[cur..cur + ok_sz].to_vec();
+                cur = align4(cur + ok_sz);
+            }
+            if ov_sz <= 8 * 1024 * 1024 && cur.checked_add(ov_sz).is_some_and(|e| e <= bytes.len())
+            {
+                ovb = bytes[cur..cur + ov_sz].to_vec();
+            }
+        }
+        (ab, okb, ovb)
+    };
+
     Ok(ParsedHermes {
         version,
         file_length,
         global_code_index,
         functions,
         strings,
+        array_buffer,
+        obj_key_buffer,
+        obj_val_buffer,
     })
 }
 
@@ -910,6 +1098,63 @@ fn lift_hbc_single(ctx: &mut JsLift<'_>, ins: &DecodedHbcInsn) {
         "LoadConstFalse" => ctx.set_reg(dst, "false".to_owned()),
         "NewObject" => ctx.set_reg(dst, "{}".to_owned()),
         "NewArray" => ctx.set_reg(dst, format!("new Array({})", uint_val(ins.ops.get(1)))),
+        "NewObjectWithBuffer" | "NewObjectWithBufferLong" => {
+            let num_keys = uint_val(ins.ops.get(2)) as usize;
+            let key_off = uint_val(ins.ops.get(3)) as usize;
+            let val_off = uint_val(ins.ops.get(4)) as usize;
+            let keys = decode_hermes_slp_values(
+                &ctx.parsed.obj_key_buffer,
+                key_off,
+                num_keys.min(32),
+                &ctx.parsed.strings,
+            );
+            let vals = decode_hermes_slp_values(
+                &ctx.parsed.obj_val_buffer,
+                val_off,
+                num_keys.min(32),
+                &ctx.parsed.strings,
+            );
+            if !keys.is_empty() && keys.len() == vals.len() {
+                let pairs: Vec<String> = keys
+                    .into_iter()
+                    .zip(vals)
+                    .map(|(k, v)| format!("{k}: {v}"))
+                    .collect();
+                ctx.set_reg(dst, format!("{{ {} }}", pairs.join(", ")));
+            } else {
+                ctx.set_reg(dst, "{}".to_owned());
+            }
+        }
+        "NewArrayWithBuffer" | "NewArrayWithBufferLong" => {
+            let num_elems = uint_val(ins.ops.get(2)) as usize;
+            let arr_off = uint_val(ins.ops.get(3)) as usize;
+            let elems = decode_hermes_slp_values(
+                &ctx.parsed.array_buffer,
+                arr_off,
+                num_elems.min(64),
+                &ctx.parsed.strings,
+            );
+            if !elems.is_empty() {
+                ctx.set_reg(dst, format!("[{}]", elems.join(", ")));
+            } else {
+                ctx.set_reg(dst, format!("new Array({})", uint_val(ins.ops.get(1))));
+            }
+        }
+        "AddEmptyString" => {
+            let s = ctx.get_reg(reg_idx(ins.ops.get(1)));
+            ctx.set_reg(dst, format!("String({s})"));
+        }
+        "ThrowIfEmpty" | "ThrowIfUndefined" => {
+            let v = ctx.get_reg(reg_idx(ins.ops.get(1)));
+            ctx.set_reg(dst, v);
+        }
+        "CallBuiltin" | "GetBuiltinClosure" => {
+            let bid = uint_val(ins.ops.get(1));
+            ctx.set_reg(dst, format!("__hermesBuiltin_{bid}()"));
+        }
+        "HbcExt" => {
+            ctx.set_reg(dst, format!("/* ext_op_0x{:02x} */ undefined", ins.opcode));
+        }
         "GetByIdShort" | "GetById" | "GetByIdLong" | "TryGetById" | "TryGetByIdLong" => {
             let obj = ctx.get_reg(reg_idx(ins.ops.get(1)));
             let prop = ctx.str_at(uint_val(ins.ops.get(3)) as usize);

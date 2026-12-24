@@ -959,8 +959,28 @@ fn should_skip_url(u: &str) -> bool {
         || lower.contains("googlesource.com")
         || lower.contains("mozilla.org")
         || lower.contains("openssl.org")
+        || lower.contains("reactjs.org")
+        || lower.contains("react.dev")
+        || lower.contains("radix-ui.com")
+        || lower.contains("npmjs.com")
+        || lower.contains("github.com")
+        || lower.contains("electronjs.org")
+        || lower.contains("typescriptlang.org")
+        || lower.contains("tailwindcss.com")
+        || lower.contains("vitejs.dev")
     {
         return true;
+    }
+    // Allow relative API paths (`/api/...`, `/v1/...`) and ES6 template-base paths (`{API}/v1/...`).
+    if (u.starts_with('/') || u.starts_with('{'))
+        && u.len() >= 4
+        && u.len() <= 240
+        && !u.contains(' ')
+        && !u.contains('`')
+        && !u.contains(';')
+        && u.contains('/')
+    {
+        return false;
     }
     let after_scheme = u.split_once("://").map(|(_, rest)| rest).unwrap_or(u);
     let host_port = after_scheme
@@ -974,6 +994,45 @@ fn should_skip_url(u: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
         && (host.contains('.') || host == "localhost");
     !valid_host || (!lower.contains("localhost") && u.len() < 10)
+}
+
+/// Normalize ES6 template-literal URL paths (e.g. `` `/api/items/${this.table}`;let `` -> `/api/items/{table}`).
+pub fn sanitize_es6_template_url(raw: &str) -> String {
+    let trimmed = raw
+        .trim()
+        .trim_start_matches('`')
+        .split('`')
+        .next()
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim();
+    let mut out = String::with_capacity(trimmed.len());
+    let mut rest = trimmed;
+    while let Some(pos) = rest.find("${") {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + 2..];
+        if let Some(close) = after.find('}') {
+            let expr = after[..close].trim();
+            let param = expr
+                .rsplit('.')
+                .next()
+                .unwrap_or("param")
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect::<String>();
+            out.push('{');
+            out.push_str(if param.is_empty() { "param" } else { &param });
+            out.push('}');
+            rest = &after[close + 1..];
+        } else {
+            break;
+        }
+    }
+    out.push_str(rest);
+    out.trim_end_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':' | ')' | '"' | '\''))
+        .to_owned()
 }
 
 fn collect_urls_from_text(
@@ -992,12 +1051,14 @@ fn collect_urls_from_text(
             let end = text[s..]
                 .find(|ch: char| {
                     ch.is_ascii_whitespace()
-                        || matches!(ch, '"' | '\'' | '<' | '>' | ')' | '\\' | '\0')
+                        || matches!(ch, '"' | '\'' | '`' | '<' | '>' | ')' | '\\' | '\0' | ';')
                 })
                 .map(|r| s + r)
                 .unwrap_or(text.len());
-            let full_url =
+            let raw_url =
                 text[s..end].trim_end_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'));
+            let cleaned_url = sanitize_es6_template_url(raw_url);
+            let full_url = cleaned_url.as_str();
             if !should_skip_url(full_url) {
                 let root_end = full_url[scheme.len()..]
                     .find('/')
@@ -1113,6 +1174,7 @@ pub fn extract_protocol_and_schemas(
 ) -> Result<ProtocolSchemaReport> {
     let mut raw_blobs: Vec<Vec<u8>> = Vec::new();
     let mut literal_proto_texts: Vec<(String, String)> = Vec::new();
+    let mut owned_sources: Vec<(String, String)> = Vec::new();
 
     if input.is_file() {
         let ext = input
@@ -1120,7 +1182,34 @@ pub fn extract_protocol_and_schemas(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if ext == "apk" || ext == "zip" || ext == "jar" || ext == "ipa" {
+        if crate::asar::is_asar_file(input) {
+            if let Ok(files) = crate::asar::read_asar_text_files(input, true, 16 * 1024 * 1024, 128)
+            {
+                owned_sources.extend(files);
+            }
+        } else if crate::split_apk::is_split_container_path(input) {
+            if let Ok(vc) = crate::split_apk::VirtualSplitContainer::open(input)
+                && let Ok(batch) = vc.read_entries_batch(|e| {
+                    let lower = e.virtual_path.to_ascii_lowercase();
+                    e.size <= MAX_PROTO_SCAN_BYTES as u64
+                        && (lower.ends_with(".proto")
+                            || lower.ends_with(".dex")
+                            || lower.ends_with(".so")
+                            || lower.ends_with("global-metadata.dat")
+                            || lower.ends_with(".db")
+                            || lower.ends_with(".sqlite"))
+                })
+            {
+                for (_, nm, buf) in batch {
+                    let lower = nm.to_ascii_lowercase();
+                    if lower.ends_with(".proto") {
+                        literal_proto_texts.push((nm, String::from_utf8_lossy(&buf).into_owned()));
+                    } else if raw_blobs.len() < 24 {
+                        raw_blobs.push(buf);
+                    }
+                }
+            }
+        } else if ext == "apk" || ext == "zip" || ext == "jar" || ext == "ipa" || ext == "nupkg" {
             let f = File::open(input)?;
             let mut zip = ZipArchive::new(f)?;
             for i in 0..zip.len() {
@@ -1139,6 +1228,17 @@ pub fn extract_protocol_and_schemas(
                     if e.read_to_string(&mut s).is_ok() {
                         literal_proto_texts.push((nm, s));
                     }
+                } else if (lower.ends_with(".js")
+                    || lower.ends_with(".mjs")
+                    || lower.ends_with(".ts")
+                    || lower.ends_with(".tsx"))
+                    && !crate::asar::is_vendor_bloat_path(&nm, e.size())
+                    && owned_sources.len() < 64
+                {
+                    let mut s = String::new();
+                    if e.read_to_string(&mut s).is_ok() {
+                        owned_sources.push((nm, s));
+                    }
                 } else if (lower.ends_with(".dex")
                     || lower.ends_with(".so")
                     || lower.ends_with(".dll")
@@ -1155,6 +1255,56 @@ pub fn extract_protocol_and_schemas(
                     let mut buf = Vec::new();
                     if e.read_to_end(&mut buf).is_ok() {
                         raw_blobs.push(buf);
+                    }
+                }
+            }
+        } else if (ext == "exe" || ext == "7z")
+            && let Ok(vc) = crate::desktop_installer::VirtualDesktopContainer::open(input)
+            && !vc.entries.is_empty()
+        {
+            // Scan embedded desktop installer `.asar` or author JS entries in a scoped temp dir.
+            let asar_hits: Vec<String> = vc
+                .entries
+                .iter()
+                .filter(|e| e.virtual_path.to_ascii_lowercase().ends_with(".asar"))
+                .map(|e| e.virtual_path.clone())
+                .take(4)
+                .collect();
+            if !asar_hits.is_empty()
+                && let Ok(td) = crate::oss_resolver::create_scoped_temp_dir("proto_installer_asar")
+            {
+                let _ = vc.extract_to_dir(td.path());
+                let mut stack = vec![td.path().to_path_buf()];
+                while let Some(d) = stack.pop() {
+                    let Ok(rd) = fs::read_dir(&d) else { continue };
+                    for entry in rd.flatten() {
+                        let p = entry.path();
+                        if p.is_dir() {
+                            stack.push(p);
+                        } else if p
+                            .extension()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|s| s.eq_ignore_ascii_case("asar"))
+                            && let Ok(files) =
+                                crate::asar::read_asar_text_files(&p, true, 16 * 1024 * 1024, 128)
+                        {
+                            owned_sources.extend(files);
+                        }
+                    }
+                }
+            } else {
+                for e in vc.entries.iter().take(256) {
+                    let low = e.virtual_path.to_ascii_lowercase();
+                    if (low.ends_with(".js") || low.ends_with(".mjs") || low.ends_with(".ts"))
+                        && !crate::asar::is_vendor_bloat_path(&e.virtual_path, e.size)
+                        && e.size <= 2 * 1024 * 1024
+                        && owned_sources.len() < 64
+                        && let Ok(bytes) = vc.read_entry(&e.virtual_path)
+                    {
+                        owned_sources.push((
+                            e.virtual_path.clone(),
+                            String::from_utf8_lossy(&bytes).into_owned(),
+                        ));
                     }
                 }
             }
@@ -1229,7 +1379,17 @@ pub fn extract_protocol_and_schemas(
             }
         }
     }
-    for pf in synthesize_proto_from_lite_sources(source_texts) {
+    let combined_sources: Vec<(String, String)> = if owned_sources.is_empty() {
+        Vec::new()
+    } else {
+        source_texts.iter().cloned().chain(owned_sources).collect()
+    };
+    let effective_sources: &[(String, String)] = if combined_sources.is_empty() {
+        source_texts
+    } else {
+        &combined_sources
+    };
+    for pf in synthesize_proto_from_lite_sources(effective_sources) {
         if seen_proto.insert(pf.file_name.clone()) {
             proto_files.push(pf);
         }
@@ -1237,7 +1397,7 @@ pub fn extract_protocol_and_schemas(
 
     // Extract SQL DDL statements from raw blobs (including embedded SQLite3 databases) + source texts
     let mut sql_set = BTreeSet::new();
-    for (_, src) in source_texts {
+    for (_, src) in effective_sources {
         extract_sql_statements_from_text(src, &mut sql_set);
     }
     for blob in &raw_blobs {
@@ -1259,7 +1419,7 @@ pub fn extract_protocol_and_schemas(
     let mut signing_chains = Vec::new();
     let mut seen_chains = BTreeSet::new();
 
-    for (owner, src) in source_texts {
+    for (owner, src) in effective_sources {
         let mut file_headers = Vec::new();
         for pat in ["@Header(\"", "addHeader(\"", "header(\""] {
             let mut c = 0usize;
@@ -1286,7 +1446,7 @@ pub fn extract_protocol_and_schemas(
             &mut seen_eps,
         );
 
-        // Scan Retrofit/ASP.NET/Fetch/Dio annotations & calls
+        // Scan Retrofit/ASP.NET/Fetch/Dio annotations & calls (including ES6 backtick templates)
         for (pat, method, fw) in [
             ("@GET(\"", "GET", "Retrofit"),
             ("@POST(\"", "POST", "Retrofit"),
@@ -1297,24 +1457,41 @@ pub fn extract_protocol_and_schemas(
             ("UnityWebRequest.Get(\"", "GET", "UnityWebRequest"),
             ("UnityWebRequest.Post(\"", "POST", "UnityWebRequest"),
             ("fetch(\"", "GET", "WebFetch"),
+            ("fetch(`", "GET", "WebFetch"),
             ("axios.post(\"", "POST", "Axios"),
+            ("axios.post(`", "POST", "Axios"),
             ("axios.get(\"", "GET", "Axios"),
+            ("axios.get(`", "GET", "Axios"),
             ("dio.post(\"", "POST", "DartDio"),
             ("dio.get(\"", "GET", "DartDio"),
         ] {
+            let delim = if pat.ends_with('`') { '`' } else { '"' };
             let mut c = 0usize;
             while let Some(rel) = src[c..].find(pat) {
                 let s = c + rel + pat.len();
-                if let Some(end) = src[s..].find('"') {
-                    let ep = &src[s..s + end];
-                    if !ep.is_empty() && seen_eps.insert((method.to_owned(), ep.to_owned())) {
-                        let tier = classify_url_or_endpoint_tier(ep, owner).to_owned();
+                if let Some(end) = src[s..].find(delim) {
+                    let raw_ep = &src[s..s + end];
+                    let ep = sanitize_es6_template_url(raw_ep);
+                    let mut ep_headers = file_headers.clone();
+                    let ctx_win = &src[s..src.len().min(s + 320)];
+                    for auth_hdr in ["Authorization", "X-API-Key", "X-Signature", "x-api-key"] {
+                        if ctx_win.contains(auth_hdr)
+                            && !ep_headers.iter().any(|h| h.eq_ignore_ascii_case(auth_hdr))
+                        {
+                            ep_headers.push(auth_hdr.to_owned());
+                        }
+                    }
+                    if !ep.is_empty()
+                        && !should_skip_url(&ep)
+                        && seen_eps.insert((method.to_owned(), ep.clone()))
+                    {
+                        let tier = classify_url_or_endpoint_tier(&ep, owner).to_owned();
                         endpoints.push(ApiEndpointSpec {
                             method: method.into(),
-                            path: ep.to_owned(),
+                            path: ep,
                             base_url: servers_set.iter().next().cloned(),
                             owner: owner.clone(),
-                            headers: file_headers.clone(),
+                            headers: ep_headers,
                             query_params: Vec::new(),
                             framework: fw.into(),
                             tier,

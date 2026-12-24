@@ -2313,13 +2313,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Inspect or decompile React Native Hermes `.hbc` bytecode into JavaScript.
+    /// Inspect or decompile React Native Hermes `.hbc` bytecode into JavaScript (accepts `.hbc`, `.bundle`, `.apk`, `.xapk`, `.apks`, `.aab`).
     HermesDump {
         path: PathBuf,
         #[arg(long)]
         function: Option<u32>,
         #[arg(long)]
         inspect_only: bool,
+        /// Hide `node_modules` / framework boilerplate lines from emitted JS output.
+        #[arg(long)]
+        app_only: bool,
         #[arg(long)]
         json: bool,
     },
@@ -2402,6 +2405,9 @@ enum Command {
         function: String,
         #[arg(long)]
         emulate_init: bool,
+        /// Apply pure-Rust Dead Store Elimination (DSE) over lifted pseudocode.
+        #[arg(long)]
+        dse: bool,
         #[arg(long, default_value = ".cuts")]
         store: PathBuf,
         #[arg(long)]
@@ -2535,11 +2541,465 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Decompile V8 cached bytecode (bytenode `.jsc`) or QuickJS bytecode into JavaScript (`.js`).
+    JsvmDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or extract an Unreal Engine 5 Zen IOStore (`.utoc` + `.ucas`) archive and Zen package headers.
+    Ue5Utoc {
+        path: PathBuf,
+        #[arg(long)]
+        ucas: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        aes_key: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
+    },
+    /// Unpack RPG Maker RGSS (`.rgssad`/`.rgss2a`/`.rgss3a`), Ruby Marshal (`Scripts.rvdata2`), or Ruby YARV (`YARB`) into `.rb`.
+    RgssRuby {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Roblox / Open-Source Luau bytecode (`v3..=v6`) into typed `.luau`.
+    LuauDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Squirrel VM bytecode (`.cnut`) into `.nut`.
+    SquirrelDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile DirectX `DXBC` (SM4/SM5) or `DXIL` (SM6) shaders into readable HLSL (`.hlsl`).
+    HlslDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Apple `metallib` (`MTLB` + AIR) shader libraries into Metal Shading Language (`.metal`).
+    MetalDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile AutoIt v3 (`.a3x` / PE overlay) or packaged PowerShell/Batch wrappers into `.au3`/`.ps1`/`.bat`.
+    WinscriptDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Erlang/Elixir `BEAM` (`.beam`) modules into `.erl` or `.ex`.
+    BeamDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile PHP Zend OPcache (`OPCACHE\0`) into `.php` (or detect ionCube/SourceGuardian loader stubs).
+    PhpOpcache {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Perl `B::Bytecode` (`PLBC`) or TclPro `.tbc` bytecode into `.pl`/`.tcl`.
+    PerltclDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Sui/Aptos Move VM (`.mv`) bytecode into `.move`.
+    MoveDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct Solana SBF ELF programs into Anchor Rust (`.rs`) and `idl.json`.
+    SolanaAnchor {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decompile Starknet Sierra JSON contract classes into Cairo 2 (`.cairo`).
+    CairoDump {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct Go native binaries (`gopclntab`) into idiomatic `.go` packages and `go.mod`.
+    GoAst {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        package_filter: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        max_functions: usize,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+    },
+    /// Reconstruct Rust native binaries (`_R` v0 & legacy) into idiomatic `.rs` modules and `Cargo.toml`.
+    RustAst {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        crate_filter: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        max_functions: usize,
+        #[arg(long, default_value = "auto")]
+        oss_policy: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        include_crt: bool,
+        #[arg(long)]
+        verify_syntax: bool,
+    },
+    /// Reconstruct Delphi/Object Pascal PE executables (`TPF0` `.dfm` + VMT) into `.pas` and `.dfm`.
+    DelphiAst {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+    },
+    /// Reconstruct Visual Basic 6 (`VB5!` P-Code / Native) PE executables into `.vbp`/`.frm`.
+    Vb6Dump {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+    },
+    /// Reconstruct Zig, Nim, Dlang, OCaml, Haskell, or Fortran native binaries into idiomatic source files.
+    NativeLangAst {
+        path: PathBuf,
+        #[arg(long, default_value = "auto")]
+        lang: String,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        max_functions: usize,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+    },
     /// Convert a Spine 2D binary skeleton (`.skel` 3.8 / 4.x) into Spine `.json`.
     SpineJson {
         path: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
+    },
+    /// One-shot DFIR malware triage (entropy, MD5/SHA1/SHA256/imphash/Rich/TLSH, Authenticode, IOC, optional STIX 2.1).
+    MalwareTriage {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        ioc_db: Option<PathBuf>,
+        #[arg(long)]
+        export_stix2: Option<PathBuf>,
+    },
+    /// Compile offline threat-intel CSV/JSON (CC BY 4.0) into a binary `.cuts-ioc` lookup table.
+    IocDbBuild {
+        input: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "Infoblox Threat Intelligence (CC BY 4.0)")]
+        attribution: String,
+    },
+    /// Resolve dynamic API hash constants (`ROR13`/`DJB2`/`FNV1a`/`CRC32`/`Murmur3`/`Jenkins`).
+    ApiHashResolve {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        extra_dll: Option<PathBuf>,
+    },
+    /// Recover stack strings, single-/multi-byte XOR, sub, Base64, UTF-16LE, and RC4 indicators.
+    StringDecode {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Scan a file (or password-protected ZIP in RAM) against built-in and custom YARA rules.
+    YaraScan {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        rules: Option<PathBuf>,
+        #[arg(long)]
+        emit_draft: bool,
+    },
+    /// Map imports, resolved API hashes, and decoded strings to MITRE ATT&CK techniques.
+    CapaMap {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        rules: Option<PathBuf>,
+    },
+    /// Statically inspect Office OLE2/OOXML macros, PDF streams, `.lnk`, `.msi`, `.hta`, `.vbs`, and `.vbe`.
+    DropperTriage {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Statically detect packers and carve plain or single-byte XOR embedded PE payloads.
+    AutoUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+    },
+    /// Extract embedded C2/runtime JSON, key=value, decoded-string, or explicit RC4 configs.
+    ConfigExtract {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        rc4_key: Option<String>,
+    },
+    /// Build a 128-lane MinHash + 16x8 LSH `.cuts-sim` similarity index from a directory.
+    SimIndex {
+        dir: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// Query a `.cuts-sim` index for nearest binary variants.
+    SimMatch {
+        path: PathBuf,
+        #[arg(long)]
+        index: PathBuf,
+        #[arg(long, default_value_t = 0.15)]
+        min_score: f64,
+        #[arg(long, default_value_t = 10)]
+        top_k: usize,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Clean-room triage of Windows Minidump (`MDMP`) and Linux ELF64 `ET_CORE` dumps.
+    MemTriage {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Static source-to-sink taint flow audit for command injection, overflow, and loader risks.
+    TaintAudit {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Inspect UEFI Firmware Volumes (`_FVH`), FFS entries, PE modules, and SMM/protocol GUIDs.
+    UefiTriage {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Inspect IoT firmware filesystems (SquashFS v4 `hsqs`, JFFS2 `0x1985`, UBIFS `0x06101831`).
+    IotFs {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+    },
+    /// Append a PE32/PE32+ section (`--shift-headers`, overlay preservation, checksum update).
+    PeAddSection {
+        path: PathBuf,
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        data: PathBuf,
+        #[arg(long, default_value = "rx")]
+        perms: String,
+        #[arg(long)]
+        shift_headers: bool,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Non-destructively insert a new DLL import (`.cuts_imp`, clears Bound Import).
+    PeAddImport {
+        path: PathBuf,
+        #[arg(long)]
+        dll: String,
+        #[arg(long = "func", required = true)]
+        funcs: Vec<String>,
+        #[arg(long, default_value = ".cuts_im")]
+        section_name: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Rebuild a PE Import Directory from a resolved RAM-dump IAT JSON map (`{ "0xva": "dll!func" }`).
+    PeRebuildIat {
+        path: PathBuf,
+        #[arg(long)]
+        iat_map: PathBuf,
+        #[arg(long)]
+        oep: Option<String>,
+        #[arg(long)]
+        fix_unmapped_dump: bool,
+        #[arg(long)]
+        disable_aslr: bool,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Inspect PE Authenticode `WIN_CERTIFICATE` PKCS#7 metadata and X.509 certificate chain.
+    AuthenticodeInspect { path: PathBuf },
+    /// Verify PE Authenticode Image Digest (including PE Overlay) and signature offline.
+    AuthenticodeVerify {
+        path: PathBuf,
+        #[arg(long)]
+        trust_store: Option<PathBuf>,
+    },
+    /// Sign a PE executable using an explicit developer ECDSA P-256 certificate & PKCS#8 key PEM.
+    AuthenticodeSign {
+        path: PathBuf,
+        #[arg(long)]
+        cert: PathBuf,
+        #[arg(long)]
+        key: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Add a `DT_NEEDED` entry to an ELF64 LE binary via a new page-aligned `PT_LOAD` segment.
+    ElfAddNeeded {
+        path: PathBuf,
+        #[arg(long)]
+        soname: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Insert an `LC_LOAD_DYLIB` entry into a Mach-O 64 LE binary (+ optional ad-hoc signature refresh).
+    MachoAddDylib {
+        path: PathBuf,
+        #[arg(long)]
+        install_name: String,
+        #[arg(long)]
+        refresh_adhoc_sign: bool,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Emit a clean multi-file C99 project + `readability_report.json` via the 7-pass pipeline.
+    CleanEmit {
+        path: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "hand-written")]
+        style: String,
+        #[arg(long)]
+        with_report: bool,
+        #[arg(long, default_value_t = 64)]
+        max_functions: usize,
+        #[arg(long)]
+        store: Option<PathBuf>,
+        #[arg(long)]
+        include_crt: bool,
+        #[arg(long)]
+        verify_compile: bool,
+    },
+    /// Statically audit a Windows kernel driver (`.sys` WDM/KMDF/Minifilter) for IOCTL `CTL_CODE`s and BYOVD risks.
+    WinDriverAudit {
+        path: PathBuf,
+        #[arg(long)]
+        zip_password: Option<String>,
+        #[arg(long)]
+        export_stix2: Option<PathBuf>,
+    },
+    /// Semantically diff two binaries or C sources for 1-Day security patches or game-update RVA migrations.
+    PatchAudit {
+        old_path: PathBuf,
+        new_path: PathBuf,
+        #[arg(long, default_value = "security")]
+        focus: String,
+        #[arg(long, default_value_t = 64)]
+        max_pairs: usize,
+        #[arg(long)]
+        store: Option<PathBuf>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Devirtualize simple stack-VM bytecode or simplify nested MBA expressions via bounded pure-Rust E-graph.
+    VmDevirt {
+        path: Option<PathBuf>,
+        #[arg(long)]
+        entry: Option<String>,
+        #[arg(long)]
+        expr: Option<String>,
+        #[arg(long, default_value_t = 256)]
+        max_handlers: usize,
+        #[arg(long)]
+        out_c: Option<PathBuf>,
+    },
+    /// Slice backward from a faulting IP or Windows Minidump (`.dmp`) exception to unchecked inputs on Clean-C.
+    CrashSlice {
+        path: PathBuf,
+        #[arg(long)]
+        crash_ip: Option<String>,
+        #[arg(long)]
+        minidump: Option<PathBuf>,
+        #[arg(long)]
+        store: Option<PathBuf>,
+    },
+    /// Inspect a split Android package (`.xapk`, `.apks`, `.aab`, or nested-APK `.zip`) without extracting to disk.
+    XapkInspect { path: PathBuf },
+    /// Locate and de-obfuscate plain or disguised/index-shifted IL2CPP metadata inside `.dat`, `.apk`, or `.xapk` packages.
+    Il2cppRecover {
+        path: PathBuf,
+        #[arg(long)]
+        binary: Option<PathBuf>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Include resolved MetadataRegistration type, property, and field-offset summaries in JSON output.
+        #[arg(long)]
+        with_types: bool,
+    },
+    /// Recover schema-less Google FlatBuffers (`.fbs` + `.json`) from `.bytes`, directories, UnityFS `.bundle`, or `.xapk`.
+    FlatbuffersRecover {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, default_value_t = 32)]
+        max_items: usize,
+    },
+    /// Decode Unity Addressables `catalog.json` binary locator keys, buckets, and entries from `.json`, `.apk`, or `.xapk`.
+    UnityAddressables {
+        path: PathBuf,
+        #[arg(long, default_value_t = 128)]
+        max_entries: usize,
     },
     /// Inspect or unpack a GameMaker IFF `FORM` (`data.win`/`game.unx`/`game.droid`) container and decompile GML VM bytecode to `.gml`.
     GamemakerUnpack {
@@ -2560,9 +3020,7 @@ enum Command {
         json: bool,
     },
     /// Detect Nuitka C-compiled Python binary markers, compiled `modulecode_*` modules, and constant string pools.
-    NuitkaInspect {
-        path: PathBuf,
-    },
+    NuitkaInspect { path: PathBuf },
     /// Inspect or unpack a Defold HTML5 archive (`archive_files.json`, `game.arci` v4/v5, split `game*.arcd` LZ4 chunks, `game.dmanifest`).
     DefoldUnpack {
         path: PathBuf,
@@ -2874,6 +3332,8 @@ enum Command {
         output_dir: Option<PathBuf>,
         #[arg(long)]
         hide_synthetic: bool,
+        #[arg(long)]
+        app_only: bool,
         #[arg(long, default_value = "auto")]
         oss_policy: String,
         #[arg(long)]
@@ -2890,6 +3350,8 @@ enum Command {
         oss_policy: String,
         #[arg(long)]
         all_classes: bool,
+        #[arg(long)]
+        app_only: bool,
         #[arg(long)]
         no_semantic_names: bool,
         #[arg(long)]
@@ -2914,7 +3376,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Reconstruct C# `.cs` files from managed `.NET CIL` PEs or Unity IL2CPP `global-metadata.dat` pairs.
+    /// Reconstruct C# `.cs` files from managed `.NET CIL` PEs, Xamarin/MAUI `assemblies.blob`, or Unity IL2CPP `global-metadata.dat` pairs.
     CsharpAst {
         path: PathBuf,
         #[arg(long)]
@@ -2927,12 +3389,18 @@ enum Command {
         oss_policy: String,
         #[arg(long)]
         no_semantic_names: bool,
+        /// Disable folding backing fields + getter/setter pairs into C# auto-properties.
+        #[arg(long)]
+        no_fold_properties: bool,
+        /// Run balanced-brace & lexical syntax verification on emitted `.cs` files.
+        #[arg(long)]
+        verify_syntax: bool,
         #[arg(long)]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
-    /// Lift Flutter/Dart AOT snapshots into `.dart` libraries and extract `MethodChannel` bridges.
+    /// Lift Flutter/Dart AOT snapshots (or `.apk`/`.xapk`/`.apks`/`.aab`) into `.dart` libraries and extract `MethodChannel` bridges.
     DartAst {
         path: PathBuf,
         #[arg(long = "package")]
@@ -2941,6 +3409,9 @@ enum Command {
         max_functions: usize,
         #[arg(long, default_value = "auto")]
         oss_policy: String,
+        /// Emit only app-author Dart libraries (exclude `dart:*` and `package:flutter/*`).
+        #[arg(long)]
+        app_only: bool,
         #[arg(long)]
         output_dir: Option<PathBuf>,
         #[arg(long)]
@@ -2974,6 +3445,38 @@ enum Command {
     },
     /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
     VerifyBuild { workspace: PathBuf },
+    /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ, Squirrel `.nupkg`, Inno banner).
+    InstallerUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
+    /// Inspect or unpack Node.js single-executable binaries (`pkg`, Node 20+ SEA, Bun standalone, Deno compile).
+    NodePkgUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
+    /// Extract an Electron `app.asar` archive (filtering `monaco-editor` / vendor bloat by default).
+    AsarExtract {
+        path: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        include_vendor: bool,
+    },
+    /// Inspect or unpack Xamarin.Android / .NET MAUI `assemblies.blob` (`XABA` / `XALZ` LZ4) from `.blob`, `.so`, `.dll`, or split APK/AAB.
+    XamarinUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
     /// Launch the embedded CUTS Studio interactive 2-way Web UI workbench, or export a standalone offline `file:///` HTML snapshot (`--export-html`).
     Studio {
         workspace: PathBuf,
@@ -3058,7 +3561,8 @@ fn parse_full_command(
     // stack is given back when it ends, and its allocations come from an
     // arena that the next thread reuses, not from the main heap.
     //
-    // Debug builds of the parser can overflow a default spawned thread.
+    // Debug builds of the parser can overflow an 8 MiB spawned thread on
+    // Windows GNU once the full subcommand tree is constructed.
     // Both the initial parse and store rebind use this stack reservation.
     let parse = |args: &[OsString], command: &dyn Fn() -> clap::Command| {
         let mut matches = command().get_matches_from(args);
@@ -3069,7 +3573,7 @@ fn parse_full_command(
     let worker_command = command.clone();
     match std::thread::Builder::new()
         .name("cuts-args".to_owned())
-        .stack_size(8 << 20)
+        .stack_size(32 * 1024 * 1024)
         .spawn(move || parse(&owned, &worker_command))
     {
         Ok(thread) => thread
@@ -5634,8 +6138,9 @@ fn run(command: Command) -> Result<()> {
             path,
             function,
             inspect_only,
+            app_only,
             json,
-        } => run_hermes_dump(&path, function, inspect_only, json)?,
+        } => run_hermes_dump(&path, function, inspect_only, app_only, json)?,
         Command::Il2cppInspect {
             metadata,
             binary,
@@ -5698,9 +6203,10 @@ fn run(command: Command) -> Result<()> {
             path,
             function,
             emulate_init,
+            dse,
             store,
             json,
-        } => run_deobfuscate(&path, &function, emulate_init, &store, json)?,
+        } => run_deobfuscate(&path, &function, emulate_init, dse, &store, json)?,
         Command::SpirvDump {
             path,
             inspect_only,
@@ -5838,6 +6344,294 @@ fn run(command: Command) -> Result<()> {
                 print!("{gd}");
             }
         }
+        Command::JsvmDump { path, output, json } => {
+            let rep = cuts::js_vm::decompile_js_vm_path(&path)?;
+            if let Some(out) = output {
+                if let Some(parent) = out.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out, rep.javascript.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.javascript);
+            }
+        }
+        Command::Ue5Utoc {
+            path,
+            ucas,
+            output,
+            aes_key,
+            offset,
+            limit,
+        } => {
+            if let Some(out) = output {
+                let rep = cuts::ue5_zen::extract_iostore(
+                    &path,
+                    ucas.as_deref(),
+                    &out,
+                    aes_key.as_deref(),
+                    limit,
+                )?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let rep =
+                    cuts::ue5_zen::inspect_utoc_path(&path, aes_key.as_deref(), offset, limit)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::RgssRuby { path, output, json } => {
+            let rep = cuts::game_vm_extra::decompile_rgss_or_ruby_path(&path)?;
+            if let Some(out) = output {
+                std::fs::create_dir_all(&out)?;
+                for s in &rep.scripts {
+                    let safe: String = s
+                        .name
+                        .chars()
+                        .map(|c| {
+                            if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') {
+                                c
+                            } else {
+                                '_'
+                            }
+                        })
+                        .collect();
+                    let dest = out.join(if safe.ends_with(".rb") {
+                        safe
+                    } else {
+                        format!("{safe}.rb")
+                    });
+                    std::fs::write(dest, s.ruby_source.as_bytes())?;
+                }
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.ruby_source);
+            }
+        }
+        Command::LuauDump { path, output, json } => {
+            let rep = cuts::game_vm_extra::decompile_luau_bytecode(&std::fs::read(&path)?)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.luau_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.luau_source);
+            }
+        }
+        Command::SquirrelDump { path, output, json } => {
+            let rep = cuts::game_vm_extra::decompile_squirrel_cnut(&std::fs::read(&path)?)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.squirrel_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.squirrel_source);
+            }
+        }
+        Command::HlslDump { path, output, json } => {
+            let rep = cuts::shader_ast::decompile_directx_path(&path)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.hlsl.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.hlsl);
+            }
+        }
+        Command::MetalDump { path, output, json } => {
+            let rep = cuts::shader_ast::decompile_metallib_path(&path)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.metal_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.metal_source);
+            }
+        }
+        Command::WinscriptDump { path, output, json } => {
+            let rep = cuts::win_script::decompile_winscript_path(&path)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.script_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.script_source);
+            }
+        }
+        Command::BeamDump { path, output, json } => {
+            let rep = cuts::backend_vm::decompile_beam_path(&path)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.source);
+            }
+        }
+        Command::PhpOpcache { path, output, json } => {
+            let rep = cuts::backend_vm::decompile_php_opcache(&std::fs::read(&path)?)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.php_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.php_source);
+            }
+        }
+        Command::PerltclDump { path, output, json } => {
+            let rep = cuts::backend_vm::decompile_perl_or_tcl(&std::fs::read(&path)?)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.source);
+            }
+        }
+        Command::MoveDump { path, output, json } => {
+            let rep = cuts::web3_vm::decompile_move_path(&path)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.move_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.move_source);
+            }
+        }
+        Command::SolanaAnchor { path, output, json } => {
+            let rep = cuts::web3_vm::reconstruct_solana_anchor(&std::fs::read(&path)?)?;
+            if let Some(out) = output {
+                std::fs::create_dir_all(&out)?;
+                std::fs::write(out.join("lib.rs"), rep.anchor_rust.as_bytes())?;
+                std::fs::write(
+                    out.join("idl.json"),
+                    serde_json::to_string_pretty(&rep.idl_json)?,
+                )?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.anchor_rust);
+            }
+        }
+        Command::CairoDump { path, output, json } => {
+            let rep = cuts::web3_vm::decompile_starknet_sierra(&std::fs::read(&path)?)?;
+            if let Some(out) = output {
+                std::fs::write(&out, rep.cairo_source.as_bytes())?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.cairo_source);
+            }
+        }
+        Command::GoAst {
+            path,
+            output_dir,
+            package_filter,
+            max_functions,
+            oss_policy,
+            store,
+        } => {
+            let policy = cuts::oss_resolver::OssPolicy::parse(&oss_policy)?;
+            let rep = cuts::go_ast::decompile_go_path(
+                &path,
+                Some(&store),
+                &cuts::go_ast::GoAstOptions {
+                    max_functions,
+                    package_filter,
+                    oss_policy: policy,
+                },
+            )?;
+            if let Some(dir) = output_dir {
+                let _ = cuts::go_ast::write_go_project(&rep, &dir)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::RustAst {
+            path,
+            output_dir,
+            crate_filter,
+            max_functions,
+            oss_policy,
+            store,
+            include_crt,
+            verify_syntax,
+        } => {
+            let policy = cuts::oss_resolver::OssPolicy::parse(&oss_policy)?;
+            let rep = cuts::rust_ast::decompile_rust_path(
+                &path,
+                Some(&store),
+                &cuts::rust_ast::RustAstOptions {
+                    max_functions,
+                    crate_filter,
+                    oss_policy: policy,
+                    include_crt,
+                    verify_syntax,
+                },
+            )?;
+            if let Some(dir) = output_dir {
+                let _ = cuts::rust_ast::write_rust_project(&rep, &dir)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DelphiAst {
+            path,
+            output_dir,
+            store,
+        } => {
+            let rep = cuts::delphi_vb6_ast::reconstruct_delphi_pe(&path, Some(&store))?;
+            if let Some(dir) = output_dir {
+                let _ = cuts::delphi_vb6_ast::write_delphi_project(&rep, &dir)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Vb6Dump { path, output_dir } => {
+            let rep = cuts::delphi_vb6_ast::decompile_vb6_pe(&path)?;
+            if let Some(dir) = output_dir {
+                for (rel, body) in &rep.files {
+                    let dest = dir.join(rel);
+                    if let Some(par) = dest.parent() {
+                        std::fs::create_dir_all(par)?;
+                    }
+                    std::fs::write(dest, body)?;
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::NativeLangAst {
+            path,
+            lang,
+            output_dir,
+            max_functions,
+            store,
+        } => {
+            let lang_opt = cuts::systems_func_ast::NativeLangKind::parse(&lang)?;
+            let rep = cuts::systems_func_ast::decompile_native_lang_path(
+                &path,
+                Some(&store),
+                lang_opt,
+                max_functions,
+            )?;
+            if let Some(dir) = output_dir {
+                let _ = cuts::systems_func_ast::write_native_lang_project(&rep, &dir)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
         Command::SpineJson { path, output } => {
             let raw = std::fs::read(&path)?;
             let val = cuts::game_formats::convert_spine_skel_to_json(&raw)?;
@@ -5860,6 +6654,469 @@ fn run(command: Command) -> Result<()> {
             } else {
                 println!("{pretty}");
             }
+        }
+        Command::MalwareTriage {
+            path,
+            zip_password,
+            ioc_db,
+            export_stix2,
+        } => {
+            let rep = cuts::malware_triage::triage_path(
+                &path,
+                zip_password.as_deref(),
+                None,
+                ioc_db.as_deref(),
+            )?;
+            if let Some(stix_out) = export_stix2 {
+                let capa_rep = cuts::capa_map::map_path(&path, zip_password.as_deref(), None).ok();
+                let attack_techniques: Vec<(String, String)> = capa_rep
+                    .map(|c| {
+                        c.matches
+                            .into_iter()
+                            .map(|m| (m.technique_id, m.name))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let input = cuts::stix2_export::StixExportInput {
+                    sample_name: rep.sample_name.clone(),
+                    md5: rep.hashes.md5.clone(),
+                    sha1: rep.hashes.sha1.clone(),
+                    sha256: rep.hashes.sha256.clone(),
+                    imphash: rep.hashes.imphash.clone(),
+                    tlsh: rep.hashes.tlsh.clone(),
+                    ipv4s: rep.iocs.ipv4.clone(),
+                    domains: rep.iocs.domains.clone(),
+                    urls: rep.iocs.urls.clone(),
+                    yara_rules: Vec::new(),
+                    attack_techniques,
+                    offline_attributions: rep
+                        .offline_matches
+                        .iter()
+                        .map(|m| (m.indicator.clone(), m.attribution.clone()))
+                        .collect(),
+                };
+                let _ = cuts::stix2_export::write_stix2_bundle(&input, &stix_out)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::IocDbBuild {
+            input,
+            output,
+            attribution,
+        } => {
+            let hdr = cuts::ioc_db::build_ioc_db(&input, &output, Some(&attribution))?;
+            println!("{}", serde_json::to_string_pretty(&hdr)?);
+        }
+        Command::ApiHashResolve {
+            path,
+            zip_password,
+            extra_dll,
+        } => {
+            let rep = cuts::api_hash::resolve_api_hashes_path(
+                &path,
+                zip_password.as_deref(),
+                None,
+                extra_dll.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::StringDecode { path, zip_password } => {
+            let rep =
+                cuts::string_decode::decode_strings_path(&path, zip_password.as_deref(), None)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::YaraScan {
+            path,
+            zip_password,
+            rules,
+            emit_draft,
+        } => {
+            let rep = cuts::yara_scan::scan_yara_path(
+                &path,
+                zip_password.as_deref(),
+                None,
+                rules.as_deref(),
+                true,
+                emit_draft,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CapaMap {
+            path,
+            zip_password,
+            rules,
+        } => {
+            let rep = cuts::capa_map::map_path(&path, zip_password.as_deref(), rules.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DropperTriage { path, zip_password } => {
+            let rep = cuts::dropper_triage::triage_path(&path, zip_password.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AutoUnpack {
+            path,
+            zip_password,
+            out_dir,
+        } => {
+            let rep =
+                cuts::auto_unpack::unpack_path(&path, zip_password.as_deref(), out_dir.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::ConfigExtract {
+            path,
+            zip_password,
+            rc4_key,
+        } => {
+            let rep = cuts::config_extract::extract_config_path(
+                &path,
+                zip_password.as_deref(),
+                rc4_key.as_deref().map(str::as_bytes),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SimIndex { dir, output } => {
+            let count = cuts::sim_index::build_index_from_dir(&dir, &output)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "complete",
+                    "indexed_count": count,
+                    "output": output.display().to_string(),
+                }))?
+            );
+        }
+        Command::SimMatch {
+            path,
+            index,
+            min_score,
+            top_k,
+            zip_password,
+        } => {
+            let (name, bytes) = cuts::quarantine_zip::load_input_bytes_maybe_zip(
+                &path,
+                zip_password.as_deref(),
+                None,
+            )?;
+            let idx = cuts::sim_index::SimIndex::load(&index)?;
+            let rep = idx.query(&name, &bytes, min_score, top_k);
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MemTriage { path, zip_password } => {
+            let rep = cuts::mem_triage::triage_memory_path(&path, zip_password.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::TaintAudit { path, zip_password } => {
+            let rep = cuts::taint_audit::audit_path(&path, zip_password.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::UefiTriage { path, zip_password } => {
+            let rep = cuts::uefi_triage::triage_uefi_path(&path, zip_password.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::IotFs { path, zip_password } => {
+            let rep = cuts::iot_fs::inspect_iot_path(&path, zip_password.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PeAddSection {
+            path,
+            name,
+            data,
+            perms,
+            shift_headers,
+            out,
+        } => {
+            let payload = std::fs::read(&data)?;
+            let rep = cuts::pe_builder::pe_add_section_path(
+                &path,
+                &out,
+                &cuts::pe_builder::AddSectionOpts {
+                    name,
+                    data: payload,
+                    perms: cuts::pe_builder::SectionPerms::parse(&perms)?,
+                    shift_headers,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PeAddImport {
+            path,
+            dll,
+            funcs,
+            section_name,
+            out,
+        } => {
+            let rep = cuts::pe_builder::pe_add_import_path(
+                &path,
+                &out,
+                &cuts::pe_builder::AddImportOpts {
+                    dll_name: dll,
+                    functions: funcs,
+                    section_name,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PeRebuildIat {
+            path,
+            iat_map,
+            oep,
+            fix_unmapped_dump,
+            disable_aslr,
+            out,
+        } => {
+            let raw_map: std::collections::BTreeMap<String, String> =
+                serde_json::from_str(&std::fs::read_to_string(&iat_map)?)?;
+            let mut parsed_map = std::collections::BTreeMap::new();
+            for (k, v) in raw_map {
+                let s = k.trim();
+                let addr = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                    u64::from_str_radix(h, 16)?
+                } else {
+                    s.parse::<u64>()?
+                };
+                parsed_map.insert(addr, v);
+            }
+            let oep_va = if let Some(os) = oep {
+                let s = os.trim();
+                Some(
+                    if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                        u64::from_str_radix(h, 16)?
+                    } else {
+                        s.parse::<u64>()?
+                    },
+                )
+            } else {
+                None
+            };
+            let rep = cuts::pe_builder::pe_rebuild_iat_path(
+                &path,
+                &out,
+                &cuts::pe_builder::RebuildIatOpts {
+                    iat_map: parsed_map,
+                    oep: oep_va,
+                    fix_unmapped_dump,
+                    disable_aslr,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AuthenticodeInspect { path } => {
+            let rep = cuts::authenticode::authenticode_inspect_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AuthenticodeVerify { path, trust_store } => {
+            let rep = cuts::authenticode::authenticode_verify_path(&path, trust_store.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AuthenticodeSign {
+            path,
+            cert,
+            key,
+            out,
+        } => {
+            let rep = cuts::authenticode::authenticode_sign_path(&path, &cert, &key, &out)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::ElfAddNeeded { path, soname, out } => {
+            let rep = cuts::elf_macho_builder::elf_add_needed_path(&path, &out, &soname)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MachoAddDylib {
+            path,
+            install_name,
+            refresh_adhoc_sign,
+            out,
+        } => {
+            let rep = cuts::elf_macho_builder::macho_add_dylib_path(
+                &path,
+                &out,
+                &install_name,
+                refresh_adhoc_sign,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CleanEmit {
+            path,
+            out,
+            style,
+            with_report,
+            max_functions,
+            store,
+            include_crt,
+            verify_compile,
+        } => {
+            let rep = cuts::project_emitter::emit_clean_project(
+                &path,
+                &out,
+                &cuts::project_emitter::CleanEmitOpts {
+                    style: cuts::decompile::clean_code::CleanEmitStyle::parse(&style),
+                    with_report,
+                    max_functions,
+                    store_dir: store,
+                    include_crt,
+                    verify_compile,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::WinDriverAudit {
+            path,
+            zip_password,
+            export_stix2,
+        } => {
+            let rep = cuts::win_driver_audit::audit_win_driver_path(
+                &path,
+                zip_password.as_deref(),
+                export_stix2.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PatchAudit {
+            old_path,
+            new_path,
+            focus,
+            max_pairs,
+            store,
+            out,
+        } => {
+            let rep = cuts::bindiff::semantic_diff::audit_patch_paths(
+                &old_path,
+                &new_path,
+                cuts::bindiff::semantic_diff::PatchFocus::parse(&focus),
+                max_pairs,
+                store.as_deref(),
+            )?;
+            if let Some(dir) = out {
+                std::fs::create_dir_all(&dir)?;
+                std::fs::write(
+                    dir.join("offsets_migration.json"),
+                    serde_json::to_string_pretty(&rep.offsets_migration)?,
+                )?;
+                std::fs::write(
+                    dir.join("patch_audit.json"),
+                    serde_json::to_string_pretty(&rep)?,
+                )?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::VmDevirt {
+            path,
+            entry,
+            expr,
+            max_handlers,
+            out_c,
+        } => {
+            if let Some(ex) = expr {
+                let rep = cuts::vm_devirt::simplify_mba_egraph(&ex);
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                let target =
+                    path.ok_or_else(|| anyhow::anyhow!("supply <path> or --expr <mba>"))?;
+                let entry_va = entry
+                    .as_deref()
+                    .and_then(|s| u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+                    .unwrap_or(0x1_4000_0000);
+                let rep = cuts::vm_devirt::devirtualize_vm_path(&target, entry_va, max_handlers)?;
+                if let Some(dest) = out_c {
+                    std::fs::write(&dest, &rep.clean_c)?;
+                }
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::CrashSlice {
+            path,
+            crash_ip,
+            minidump,
+            store,
+        } => {
+            let ip = crash_ip
+                .as_deref()
+                .and_then(|s| u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok());
+            let rep = cuts::crash_slice::slice_crash_path(
+                &path,
+                ip,
+                minidump.as_deref(),
+                store.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::XapkInspect { path } => {
+            let rep = cuts::split_apk::inspect_split_apk(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Il2cppRecover {
+            path,
+            binary,
+            out,
+            with_types,
+        } => {
+            let rep =
+                cuts::il2cpp::recover_il2cpp_from_path(&path, binary.as_deref(), out.as_deref())?;
+            if with_types {
+                let mut val = serde_json::to_value(&rep)?;
+                if let Ok((_, meta_bytes, mut parsed)) =
+                    cuts::il2cpp::discover_and_parse_metadata_from_container(&path)
+                {
+                    if let Some(bin_p) = binary.as_deref()
+                        && let Ok(img) = cuts::image::Image::open(bin_p)
+                    {
+                        let _ = cuts::il2cpp::resolve_metadata_registration(&img, &mut parsed);
+                    }
+                    let samples: Vec<serde_json::Value> = parsed
+                        .types
+                        .iter()
+                        .take(32)
+                        .map(|t| {
+                            let fq = if t.namespace.is_empty() {
+                                t.name.clone()
+                            } else {
+                                format!("{}.{}", t.namespace, t.name)
+                            };
+                            serde_json::json!({
+                                "full_name": fq,
+                                "is_enum": t.is_enum,
+                                "is_valuetype": t.is_valuetype,
+                                "properties": t.properties.len(),
+                                "fields": t.fields.len(),
+                                "interfaces": t.interfaces,
+                            })
+                        })
+                        .collect();
+                    if let Some(obj) = val.as_object_mut() {
+                        obj.insert(
+                            "type_summary".to_owned(),
+                            serde_json::json!({
+                                "metadata_bytes": meta_bytes.len(),
+                                "total_types": parsed.types.len(),
+                                "resolved_type_count": parsed.resolved_type_count,
+                                "resolved_field_offset_count": parsed.resolved_field_offset_count,
+                                "metadata_registration_va": parsed.metadata_registration_va,
+                                "metadata_usage_count": parsed.metadata_usage_count,
+                                "sample_types": samples,
+                            }),
+                        );
+                    }
+                }
+                println!("{}", serde_json::to_string_pretty(&val)?);
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::FlatbuffersRecover {
+            path,
+            out,
+            max_items,
+        } => {
+            let rep = cuts::flatbuffers_recover::recover_flatbuffers_path(
+                &path,
+                out.as_deref(),
+                max_items,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::UnityAddressables { path, max_entries } => {
+            let rep = cuts::unity_addressables::inspect_addressables_path(&path, max_entries)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::GamemakerUnpack {
             path,
@@ -6382,6 +7639,7 @@ fn run(command: Command) -> Result<()> {
             max_classes,
             output_dir,
             hide_synthetic,
+            app_only,
             oss_policy,
             json,
         } => run_dex_java_cli(
@@ -6393,6 +7651,7 @@ fn run(command: Command) -> Result<()> {
             max_classes,
             output_dir.as_deref(),
             hide_synthetic,
+            app_only,
             &oss_policy,
             json,
         )?,
@@ -6402,6 +7661,7 @@ fn run(command: Command) -> Result<()> {
             max_classes,
             oss_policy,
             all_classes,
+            app_only,
             no_semantic_names,
             output_dir,
             json,
@@ -6411,6 +7671,7 @@ fn run(command: Command) -> Result<()> {
             max_classes,
             &oss_policy,
             !all_classes,
+            app_only,
             !no_semantic_names,
             output_dir.as_deref(),
             json,
@@ -6439,6 +7700,8 @@ fn run(command: Command) -> Result<()> {
             max_types,
             oss_policy,
             no_semantic_names,
+            no_fold_properties,
+            verify_syntax,
             output_dir,
             json,
         } => run_csharp_ast_cli(
@@ -6448,6 +7711,8 @@ fn run(command: Command) -> Result<()> {
             max_types,
             &oss_policy,
             !no_semantic_names,
+            !no_fold_properties,
+            verify_syntax,
             output_dir.as_deref(),
             json,
         )?,
@@ -6456,6 +7721,7 @@ fn run(command: Command) -> Result<()> {
             package_filter,
             max_functions,
             oss_policy,
+            app_only,
             output_dir,
             json,
         } => run_dart_ast_cli(
@@ -6463,6 +7729,7 @@ fn run(command: Command) -> Result<()> {
             package_filter,
             max_functions,
             &oss_policy,
+            app_only,
             output_dir.as_deref(),
             json,
         )?,
@@ -6517,6 +7784,44 @@ fn run(command: Command) -> Result<()> {
             let rep = cuts::verify_build::verify_workspace_build(&workspace)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
+        Command::InstallerUnpack {
+            path,
+            out,
+            list_only,
+        } => {
+            let rep = cuts::desktop_installer::inspect_or_unpack_installer(
+                &path,
+                out.as_deref(),
+                list_only,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::NodePkgUnpack {
+            path,
+            out,
+            list_only,
+        } => {
+            let rep =
+                cuts::node_sea_pkg::inspect_or_unpack_node_exe(&path, out.as_deref(), list_only)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AsarExtract {
+            path,
+            out,
+            include_vendor,
+        } => {
+            let rep = cuts::asar::extract_asar_to_dir(&path, &out, !include_vendor)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::XamarinUnpack {
+            path,
+            out,
+            list_only,
+        } => {
+            let rep =
+                cuts::xamarin_blob::inspect_or_unpack_xamarin(&path, out.as_deref(), list_only)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
         Command::Studio {
             workspace,
             host,
@@ -6527,9 +7832,9 @@ fn run(command: Command) -> Result<()> {
                 let rep = cuts::studio_server::export_studio_html(&workspace, &export_path)?;
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             } else {
-                tokio::runtime::Runtime::new()?.block_on(cuts::studio_server::serve_studio_http(
-                    &workspace, &host, port,
-                ))?;
+                tokio::runtime::Runtime::new()?.block_on(
+                    cuts::studio_server::serve_studio_http(&workspace, &host, port),
+                )?;
             }
         }
     }
@@ -7342,9 +8647,10 @@ fn run_hermes_dump(
     path: &Path,
     function: Option<u32>,
     inspect_only: bool,
+    app_only: bool,
     json: bool,
 ) -> Result<()> {
-    let bytes = std::fs::read(path)?;
+    let bytes = cuts::hermes::load_hermes_bytes_from_path(path)?;
     if inspect_only {
         let rep = cuts::hermes::inspect(&bytes, 0, 128);
         println!("{}", serde_json::to_string_pretty(&rep)?);
@@ -7353,7 +8659,16 @@ fn run_hermes_dump(
         }
         return Ok(());
     }
-    let dec = cuts::hermes::decompile(&bytes, function)?;
+    let mut dec = cuts::hermes::decompile(&bytes, function)?;
+    if app_only {
+        let filtered: String = dec
+            .javascript
+            .lines()
+            .filter(|l| !l.contains("node_modules/") && !l.contains("react-native/Libraries/"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        dec.javascript = filtered;
+    }
     if json {
         println!("{}", serde_json::to_string_pretty(&dec)?);
     } else {
@@ -7733,20 +9048,35 @@ fn run_deobfuscate(
     path: &Path,
     function: &str,
     emulate_init: bool,
+    dse: bool,
     store: &Path,
     json: bool,
 ) -> Result<()> {
     let va = resolve_cli_function_va(path, function)?;
-    let rep = cuts::deobfuscate::deobfuscate_function(store, path, va, emulate_init)?;
+    let mut rep = cuts::deobfuscate::deobfuscate_function(store, path, va, emulate_init)?;
+    let mut dse_removed = 0usize;
+    if dse {
+        let (cleaned, removed) = cuts::deobfuscate_dse::eliminate_dead_c_assignments(&rep.clean_c);
+        rep.clean_c = cleaned;
+        dse_removed = removed;
+    }
     if json {
-        println!("{}", serde_json::to_string_pretty(&rep)?);
+        let mut val = serde_json::to_value(&rep)?;
+        if dse && let Some(obj) = val.as_object_mut() {
+            obj.insert(
+                "dse_removed_assignments".to_owned(),
+                serde_json::json!(dse_removed),
+            );
+        }
+        println!("{}", serde_json::to_string_pretty(&val)?);
     } else {
         println!(
-            "// Deobfuscated {} (CFF unflattened={}, states={}, MBA simplified={}, strings decrypted={})",
+            "// Deobfuscated {} (CFF unflattened={}, states={}, MBA simplified={}, DSE removed={}, strings decrypted={})",
             rep.function,
             rep.cff_unflattened,
             rep.recovered_states,
             rep.mba_expressions_simplified,
+            dse_removed,
             rep.decrypted_strings.len()
         );
         for ds in &rep.decrypted_strings {
@@ -8370,6 +9700,7 @@ fn run_dex_java_cli(
     max_classes: usize,
     output_dir: Option<&Path>,
     hide_synthetic: bool,
+    app_only: bool,
     oss_policy: &str,
     json: bool,
 ) -> Result<()> {
@@ -8417,12 +9748,14 @@ fn run_dex_java_cli(
         max_classes,
         max_methods_per_class: 256,
         hide_synthetic,
+        app_only,
+        allow_fqns: None,
     };
     let rep = cuts::dalvik_java::decompile_dex_or_apk_path(path, &opts, arsc, natives)?;
     if let Some(dir) = output_dir {
         std::fs::create_dir_all(dir)?;
         let mut written = Vec::new();
-        if let (Some(r_rel), Some(r_src)) = (&rep.r_java_path, &rep.r_java_source) {
+        if !app_only && let (Some(r_rel), Some(r_src)) = (&rep.r_java_path, &rep.r_java_source) {
             write_rel_output(dir, r_rel, r_src, &mut written)?;
         }
         for cls in &rep.classes {
@@ -8446,7 +9779,7 @@ fn run_dex_java_cli(
     } else if json {
         println!("{}", serde_json::to_string_pretty(&rep)?);
     } else {
-        if let Some(ref r_src) = rep.r_java_source {
+        if !app_only && let Some(ref r_src) = rep.r_java_source {
             println!("{r_src}");
         }
         for cls in &rep.classes {
@@ -8463,6 +9796,7 @@ fn run_kotlin_ast_cli(
     max_classes: Option<usize>,
     oss_policy: &str,
     only_kotlin: bool,
+    app_only: bool,
     semantic_names: bool,
     output_dir: Option<&Path>,
     json: bool,
@@ -8476,6 +9810,7 @@ fn run_kotlin_ast_cli(
             oss_policy: policy,
             only_kotlin,
             semantic_names,
+            app_only,
         },
     )
     .map_err(|e| anyhow::anyhow!(e))?;
@@ -8569,6 +9904,8 @@ fn run_csharp_ast_cli(
     max_types: Option<usize>,
     oss_policy: &str,
     semantic_names: bool,
+    fold_properties: bool,
+    verify_syntax: bool,
     output_dir: Option<&Path>,
     json: bool,
 ) -> Result<()> {
@@ -8584,6 +9921,8 @@ fn run_csharp_ast_cli(
             oss_policy: policy,
             oss_cache: None,
             semantic_names,
+            fold_properties,
+            verify_syntax,
         },
     )
     .map_err(|e| anyhow::anyhow!(e))?;
@@ -8601,6 +9940,7 @@ fn run_csharp_ast_cli(
                 "types_found": rep.types_found,
                 "files_emitted": rep.files_emitted,
                 "methods_lifted": rep.methods_lifted,
+                "syntax_report": rep.syntax_report,
                 "written_files": written,
             }))?
         );
@@ -8619,6 +9959,7 @@ fn run_dart_ast_cli(
     package_filter: Option<String>,
     max_functions: usize,
     oss_policy: &str,
+    app_only: bool,
     output_dir: Option<&Path>,
     json: bool,
 ) -> Result<()> {
@@ -8631,6 +9972,7 @@ fn run_dart_ast_cli(
             package_filter,
             oss_policy: policy,
             oss_cache: None,
+            app_only,
         },
     )
     .map_err(|e| anyhow::anyhow!(e))?;
@@ -8671,7 +10013,7 @@ mod version_tests {
         // The debug build of the command tree needs more than a test
         // thread's default stack on Windows (as in `parse_command`).
         let rendered = std::thread::Builder::new()
-            .stack_size(8 << 20)
+            .stack_size(32 << 20)
             .spawn(|| Cli::command().render_version())
             .expect("spawn")
             .join()
@@ -8687,7 +10029,7 @@ mod dex_sweep_cli_tests {
     #[test]
     fn full_dex_sweep_flags_preserve_the_bounded_default() {
         std::thread::Builder::new()
-            .stack_size(8 << 20)
+            .stack_size(32 << 20)
             .spawn(|| {
                 let parse = |options: &[&str]| {
                     Cli::try_parse_from(

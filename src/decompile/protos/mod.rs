@@ -598,6 +598,7 @@ pub fn convention_code(convention: DeclaredConvention) -> u8 {
         DeclaredConvention::Vectorcall => 4,
         DeclaredConvention::MsAbi => 5,
         DeclaredConvention::SysvAbi => 6,
+        DeclaredConvention::BorlandRegister => 7,
     }
 }
 
@@ -609,6 +610,7 @@ fn convention_from_code(code: u8) -> DeclaredConvention {
         4 => DeclaredConvention::Vectorcall,
         5 => DeclaredConvention::MsAbi,
         6 => DeclaredConvention::SysvAbi,
+        7 => DeclaredConvention::BorlandRegister,
         _ => DeclaredConvention::C,
     }
 }

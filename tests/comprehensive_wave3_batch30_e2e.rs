@@ -18,9 +18,12 @@ use cuts::{
     apple_bundle,
     behavioral_twin::{MockRouteSpec, MockServerSpec},
     csharp_ast::{DecompiledCSharpFile, deobfuscate_confuserex_files},
-    decompile::{DecompilationStatus, callees::CalleeNames, pipeline::{self, Context}},
-    deobfuscate,
-    game_formats,
+    decompile::{
+        DecompilationStatus,
+        callees::CalleeNames,
+        pipeline::{self, Context},
+    },
+    deobfuscate, game_formats,
     image::Image,
     macho_meta::MetaStatus,
     objc::ObjcMetadata,
@@ -58,36 +61,36 @@ fn track1_batch30_aarch64_get_pc_thunk_constant_indirect_jump_and_v8_demanded_bi
     //       Because upper 64 bits of V8 are never demanded, `unknown_v8` is eliminated (`Complete`).
     let words: &[(u64, u32)] = &[
         // 0x00: via_get_pc(x0)
-        (0x00, 0xa9be_7bfd),        // stp x29, x30, [sp, #-0x20]!
-        (0x04, 0xf900_0bf3),        // str x19, [sp, #0x10]
-        (0x08, 0xaa00_03f3),        // mov x19, x0
-        (0x0c, bl(0x0c, 0x40)),     // bl get_pc_thunk -> x0 = TEXT + 0x10
-        (0x10, 0x9100_4001),        // add x1, x0, #0x10 -> TEXT + 0x20
-        (0x14, 0xd61f_0020),        // br x1 -> resolved to 0x20!
-        (0x18, 0xd420_0020),        // brk #1 (unreachable trap skipped by resolved jump)
-        (0x20, 0x9100_1e60),        // add x0, x19, #7
-        (0x24, 0xf940_0bf3),        // ldr x19, [sp, #0x10]
-        (0x28, 0xa8c2_7bfd),        // ldp x29, x30, [sp], #0x20
+        (0x00, 0xa9be_7bfd),    // stp x29, x30, [sp, #-0x20]!
+        (0x04, 0xf900_0bf3),    // str x19, [sp, #0x10]
+        (0x08, 0xaa00_03f3),    // mov x19, x0
+        (0x0c, bl(0x0c, 0x40)), // bl get_pc_thunk -> x0 = TEXT + 0x10
+        (0x10, 0x9100_4001),    // add x1, x0, #0x10 -> TEXT + 0x20
+        (0x14, 0xd61f_0020),    // br x1 -> resolved to 0x20!
+        (0x18, 0xd420_0020),    // brk #1 (unreachable trap skipped by resolved jump)
+        (0x20, 0x9100_1e60),    // add x0, x19, #7
+        (0x24, 0xf940_0bf3),    // ldr x19, [sp, #0x10]
+        (0x28, 0xa8c2_7bfd),    // ldp x29, x30, [sp], #0x20
         (0x2c, RET),
         // 0x40: balanced negative-stack Get-PC link-reader thunk
-        (0x40, 0xd100_43ff),        // sub sp, sp, #0x10
-        (0x44, 0xa900_7bfd),        // stp x29, x30, [sp]
-        (0x48, 0xf940_07e0),        // ldr x0, [sp, #8]
-        (0x4c, 0xa940_7bfd),        // ldp x29, x30, [sp]
-        (0x50, 0x9100_43ff),        // add sp, sp, #0x10
+        (0x40, 0xd100_43ff), // sub sp, sp, #0x10
+        (0x44, 0xa900_7bfd), // stp x29, x30, [sp]
+        (0x48, 0xf940_07e0), // ldr x0, [sp, #8]
+        (0x4c, 0xa940_7bfd), // ldp x29, x30, [sp]
+        (0x50, 0x9100_43ff), // add sp, sp, #0x10
         (0x54, RET),
         // 0x80: v8_low_only(x0)
-        (0x80, 0xa9be_7bfd),        // stp x29, x30, [sp, #-0x20]!
-        (0x84, 0xfd00_0be8),        // str d8, [sp, #0x10]
-        (0x88, bl(0x88, 0xc0)),     // bl helper_int
-        (0x8c, 0x4e08_1c08),        // mov v8.d[0], x0
-        (0x90, 0x4e08_3d00),        // mov x0, v8.d[0]
-        (0x94, 0xfd40_0be8),        // ldr d8, [sp, #0x10]
-        (0x98, 0xa8c2_7bfd),        // ldp x29, x30, [sp], #0x20
+        (0x80, 0xa9be_7bfd),    // stp x29, x30, [sp, #-0x20]!
+        (0x84, 0xfd00_0be8),    // str d8, [sp, #0x10]
+        (0x88, bl(0x88, 0xc0)), // bl helper_int
+        (0x8c, 0x4e08_1c08),    // mov v8.d[0], x0
+        (0x90, 0x4e08_3d00),    // mov x0, v8.d[0]
+        (0x94, 0xfd40_0be8),    // ldr d8, [sp, #0x10]
+        (0x98, 0xa8c2_7bfd),    // ldp x29, x30, [sp], #0x20
         (0x9c, RET),
         // 0xc0: helper_int(x0) -> x0 + 1
         (0xc0, PUSH_FRAME),
-        (0xc4, 0x9100_0400),        // add x0, x0, #1
+        (0xc4, 0x9100_0400), // add x0, x0, #1
         (0xc8, POP_FRAME),
         (0xcc, RET),
     ];
@@ -106,7 +109,12 @@ fn track1_batch30_aarch64_get_pc_thunk_constant_indirect_jump_and_v8_demanded_bi
     let image = Image::open(&elf_path)?;
 
     let g_getpc = analysis::analyze_function(&image, TEXT + 0x00, LIMITS)?;
-    assert_eq!(g_getpc.status, AnalysisStatus::Complete, "{:?}", g_getpc.warnings);
+    assert_eq!(
+        g_getpc.status,
+        AnalysisStatus::Complete,
+        "{:?}",
+        g_getpc.warnings
+    );
     let ctx = Context::current();
     let callees = CalleeNames::build(&image, None);
     let out_getpc = pipeline::run_with(&g_getpc, &ctx, &callees);
@@ -247,7 +255,12 @@ fn track3_and_track4_nuitka_confuserex_swift_and_studio_workbench_e2e() -> Resul
     );
     assert!(nuitka_rep.is_nuitka);
     assert_eq!(nuitka_rep.python_version_hint.as_deref(), Some("3.11"));
-    assert!(nuitka_rep.modules.iter().any(|m| m.python_module == "net.packet"));
+    assert!(
+        nuitka_rep
+            .modules
+            .iter()
+            .any(|m| m.python_module == "net.packet")
+    );
 
     // Track 3B: ConfuserEx C# constant & proxy-call deobfuscator
     let mut cs_files = vec![DecompiledCSharpFile {
@@ -265,7 +278,11 @@ fn track3_and_track4_nuitka_confuserex_swift_and_studio_workbench_e2e() -> Resul
     let folded = deobfuscate_confuserex_files(&mut cs_files);
     assert!(folded >= 3);
     assert!(cs_files[0].csharp_source.contains("int mask = 511;"));
-    assert!(cs_files[0].csharp_source.contains("return Math.Abs(v ^ mask);"));
+    assert!(
+        cs_files[0]
+            .csharp_source
+            .contains("return Math.Abs(v ^ mask);")
+    );
 
     // Track 3C: Apple Swift enum + protocol + conformance AST
     let mut sm = SwiftMetadata::default();
@@ -312,16 +329,30 @@ fn track3_and_track4_nuitka_confuserex_swift_and_studio_workbench_e2e() -> Resul
         status: MetaStatus::Complete,
         problems: Vec::new(),
     });
-    let swift_files = apple_bundle::render_swift_source(&sm, &ObjcMetadata::default(), None, &[], 0);
-    assert!(swift_files.iter().any(|(p, b)| p == "apple/swift/Protocols.swift" && b.contains("associatedtype Frame")));
-    assert!(swift_files.iter().any(|(p, b)| p == "apple/swift/WireMsg.swift" && b.contains("case data(Swift.String)") && b.contains("case ping")));
+    let swift_files =
+        apple_bundle::render_swift_source(&sm, &ObjcMetadata::default(), None, &[], 0);
+    assert!(
+        swift_files
+            .iter()
+            .any(|(p, b)| p == "apple/swift/Protocols.swift" && b.contains("associatedtype Frame"))
+    );
+    assert!(
+        swift_files
+            .iter()
+            .any(|(p, b)| p == "apple/swift/WireMsg.swift"
+                && b.contains("case data(Swift.String)")
+                && b.contains("case ping"))
+    );
 
     // Track 4: Studio `--export-html` offline snapshot
     let ws = scratch.path().join("studio_ws");
     std::fs::create_dir_all(ws.join("dotnet/src/Sec"))?;
     std::fs::create_dir_all(ws.join("diagrams"))?;
     std::fs::create_dir_all(ws.join("mock_server"))?;
-    std::fs::write(ws.join("dotnet/src/Sec/TokenCheck.cs"), &cs_files[0].csharp_source)?;
+    std::fs::write(
+        ws.join("dotnet/src/Sec/TokenCheck.cs"),
+        &cs_files[0].csharp_source,
+    )?;
     std::fs::write(
         ws.join("diagrams/feature-tree.md"),
         "```mermaid\nflowchart LR\n  Client[Client] --> TokenCheck[TokenCheck]\n```\n",
@@ -340,7 +371,10 @@ fn track3_and_track4_nuitka_confuserex_swift_and_studio_workbench_e2e() -> Resul
         }],
         active_crypto_algorithms: vec!["ML-DSA-65".into()],
     };
-    std::fs::write(ws.join("mock_server/routes.json"), serde_json::to_string_pretty(&twin)?)?;
+    std::fs::write(
+        ws.join("mock_server/routes.json"),
+        serde_json::to_string_pretty(&twin)?,
+    )?;
 
     let html_out = scratch.path().join("studio_offline.html");
     let exp = studio_server::export_studio_html(&ws, &html_out)?;

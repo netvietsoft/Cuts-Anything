@@ -392,3 +392,129 @@ path = "fuzz_targets/spirv.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "v8_quickjs"
+path = "fuzz_targets/v8_quickjs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ue5_utoc"
+path = "fuzz_targets/ue5_utoc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rgss_yarv"
+path = "fuzz_targets/rgss_yarv.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "luau_squirrel"
+path = "fuzz_targets/luau_squirrel.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dxbc_metallib"
+path = "fuzz_targets/dxbc_metallib.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "autoit_a3x"
+path = "fuzz_targets/autoit_a3x.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "beam_opcache"
+path = "fuzz_targets/beam_opcache.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "move_bytecode"
+path = "fuzz_targets/move_bytecode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dotnet_nativeaot"
+path = "fuzz_targets/dotnet_nativeaot.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "llvm_bitcode"
+path = "fuzz_targets/llvm_bitcode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_quarantine_zip"
+path = "fuzz_targets/fuzz_quarantine_zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dropper_triage"
+path = "fuzz_targets/fuzz_dropper_triage.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_mem_triage"
+path = "fuzz_targets/fuzz_mem_triage.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_uefi_triage"
+path = "fuzz_targets/fuzz_uefi_triage.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_pe_builder"
+path = "fuzz_targets/fuzz_pe_builder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_authenticode"
+path = "fuzz_targets/fuzz_authenticode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_win_driver_audit"
+path = "fuzz_targets/fuzz_win_driver_audit.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_flatbuffers_recover"
+path = "fuzz_targets/fuzz_flatbuffers_recover.rs"
+test = false
+doc = false
+bench = false

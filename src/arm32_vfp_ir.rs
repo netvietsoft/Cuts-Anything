@@ -9,6 +9,343 @@ use crate::thumb_it::ThumbItSlot;
 const SP: u32 = 13;
 const AL: u8 = 14;
 
+pub(super) fn lift_with_bytes(
+    decoded: &Decoded,
+    mode: crate::arm32::ArmMode,
+    bytes: &[u8],
+    slot: Option<ThumbItSlot>,
+) -> Option<Lifted> {
+    if let Some(stack) = lift(decoded, slot) {
+        return Some(stack);
+    }
+    if bytes.len() != 4 {
+        return None;
+    }
+    let word = match mode {
+        crate::arm32::ArmMode::Arm => u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+        crate::arm32::ArmMode::Thumb => {
+            let first = u32::from(u16::from_le_bytes([bytes[0], bytes[1]]));
+            let second = u32::from(u16::from_le_bytes([bytes[2], bytes[3]]));
+            (first << 16) | second
+        }
+    };
+    let cond = match mode {
+        crate::arm32::ArmMode::Arm => (word >> 28) as u8,
+        crate::arm32::ArmMode::Thumb => slot.map(|s| s.condition).unwrap_or(AL),
+    };
+    if cond != AL && cond >= 14 {
+        return None;
+    }
+    lift_vfp_scalar(word, cond)
+}
+
+fn decode_vfp_imm8_f64(imm8: u8) -> u64 {
+    let sign = u64::from((imm8 >> 7) & 1) << 63;
+    let b6 = u64::from((imm8 >> 6) & 1);
+    let exp_low = u64::from((imm8 >> 4) & 3);
+    let exp = ((b6 ^ 1) << 10) | (b6 * 0x0ff << 2) | exp_low;
+    let frac = u64::from(imm8 & 0xf) << 48;
+    sign | (exp << 52) | frac
+}
+
+fn decode_vfp_imm8_f32(imm8: u8) -> u32 {
+    let sign = u32::from((imm8 >> 7) & 1) << 31;
+    let b6 = u32::from((imm8 >> 6) & 1);
+    let exp_low = u32::from((imm8 >> 4) & 3);
+    let exp = ((b6 ^ 1) << 7) | (b6 * 0x1f << 2) | exp_low;
+    let frac = u32::from(imm8 & 0xf) << 19;
+    sign | (exp << 23) | frac
+}
+
+fn vfp_double_reg(idx: u8) -> RegisterSlice {
+    RegisterSlice {
+        root: format!("arm_d{idx}").into(),
+        low_bit: 0,
+        bits: 64,
+    }
+}
+
+fn lift_vfp_scalar(word: u32, cond: u8) -> Option<Lifted> {
+    if (word & 0x0e00_0e00) != 0x0c00_0a00 {
+        return None;
+    }
+    let double = (word & 0x0000_0100) != 0;
+    let d_bit = (word >> 22) & 1;
+    let vd_lo = (word >> 12) & 0xf;
+    let vd = if double {
+        (d_bit << 4) | vd_lo
+    } else {
+        (vd_lo << 1) | d_bit
+    } as u8;
+    let dest_slice = if double {
+        vfp_double_reg(vd)
+    } else {
+        vfp_word(vd)
+    };
+    let bits: u16 = if double { 64 } else { 32 };
+
+    // VLDR / VSTR (word & 0x0f30_0e00 == 0x0d10_0a00 or 0x0d00_0a00)
+    if (word & 0x0f20_0e00) == 0x0d00_0a00 {
+        let load = (word & 0x0010_0000) != 0;
+        let rn = (word >> 16) & 0xf;
+        let add = (word & 0x0080_0000) != 0;
+        let imm = i64::from((word & 0xff) * 4);
+        let disp = if add { imm } else { -imm };
+        if rn == 15 {
+            return None;
+        }
+        let mem = Location::Memory {
+            address: super::EffectiveAddress::from(super::EffectiveAddressParts {
+                segment: None,
+                linear_bits: None,
+                base: Some(register(rn)),
+                index: None,
+                index_signed: false,
+                scale: 1,
+                displacement: disp,
+                address_bits: 32,
+                absolute: None,
+            }),
+            bits,
+        };
+        let (destination, value) = if load {
+            (Location::Register { slice: dest_slice }, read_location(mem))
+        } else {
+            (mem, read_location(Location::Register { slice: dest_slice }))
+        };
+        let val = if cond < 14 {
+            super::Value::Select {
+                condition: super::SelectCondition::Arm32 { code: cond },
+                when_true: Box::new(value),
+                when_false: Box::new(read_location(destination.clone())),
+                bits,
+            }
+        } else {
+            value
+        };
+        return Some((
+            LiftStatus::Exact,
+            vec![Effect::Write {
+                destination,
+                value: val,
+                zero_extend_upper: false,
+            }],
+        ));
+    }
+
+    // VMRS APSR_nzcv, FPSCR (0x0ef1_fa10)
+    if (word & 0x0fff_ffff) == 0x0ef1_fa10 {
+        let fpscr = Location::Register {
+            slice: RegisterSlice {
+                root: "arm_fpscr".into(),
+                low_bit: 0,
+                bits: 32,
+            },
+        };
+        return Some((
+            LiftStatus::Exact,
+            vec![Effect::Write {
+                destination: Location::Register {
+                    slice: RegisterSlice {
+                        root: "arm_nzcv".into(),
+                        low_bit: 0,
+                        bits: 4,
+                    },
+                },
+                value: binary(BinaryOp::ShiftRight, read_location(fpscr), constant(28), 32),
+                zero_extend_upper: false,
+            }],
+        ));
+    }
+
+    // VMOV core <-> single (0x0e00_0a10 / 0x0e10_0a10)
+    if (word & 0x0fe0_0f7f) == 0x0e00_0a10 {
+        let to_core = (word & 0x0010_0000) != 0;
+        let rt = (word >> 12) & 0xf;
+        let n_bit = (word >> 7) & 1;
+        let vn = (((word >> 16) & 0xf) << 1) | n_bit;
+        if rt == 15 {
+            return None;
+        }
+        let s_loc = Location::Register {
+            slice: vfp_word(vn as u8),
+        };
+        let g_loc = Location::Register {
+            slice: register(rt),
+        };
+        let (dst, src) = if to_core {
+            (g_loc, s_loc)
+        } else {
+            (s_loc, g_loc)
+        };
+        return Some((
+            LiftStatus::Exact,
+            vec![Effect::Write {
+                destination: dst,
+                value: read_location(src),
+                zero_extend_upper: false,
+            }],
+        ));
+    }
+
+    // VMOV immediate (0x0eb0_0a00)
+    if (word & 0x0fb0_0ef0) == 0x0eb0_0a00 {
+        let imm8 = (((word >> 16) & 0xf) << 4 | (word & 0xf)) as u8;
+        let imm_val = if double {
+            super::Value::Constant {
+                value: decode_vfp_imm8_f64(imm8),
+                bits: 64,
+            }
+        } else {
+            constant(decode_vfp_imm8_f32(imm8))
+        };
+        return Some((
+            LiftStatus::Exact,
+            vec![Effect::Write {
+                destination: Location::Register { slice: dest_slice },
+                value: imm_val,
+                zero_extend_upper: false,
+            }],
+        ));
+    }
+
+    let vm_lo = word & 0xf;
+    let m_bit = (word >> 5) & 1;
+    let vm = if double {
+        (m_bit << 4) | vm_lo
+    } else {
+        (vm_lo << 1) | m_bit
+    } as u8;
+    let vm_slice = if double {
+        vfp_double_reg(vm)
+    } else {
+        vfp_word(vm)
+    };
+
+    // Unary VFP data-processing (0x0eb0_0a40): VMOV reg, VABS, VNEG, VSQRT, VCVT
+    if (word & 0x0fb0_0e50) == 0x0eb0_0a40 {
+        let opc2 = (word >> 16) & 0xf;
+        let opc3 = (word >> 6) & 0x3;
+        match (opc2, opc3) {
+            (0, 1) => {
+                // VMOV (reg)
+                return Some((
+                    LiftStatus::Exact,
+                    vec![Effect::Write {
+                        destination: Location::Register { slice: dest_slice },
+                        value: read_location(Location::Register { slice: vm_slice }),
+                        zero_extend_upper: false,
+                    }],
+                ));
+            }
+            (0, 3) => {
+                // VABS: clear IEEE-754 sign bit (bit-exact)
+                let mask = if double {
+                    super::Value::Constant {
+                        value: 0x7fff_ffff_ffff_ffff,
+                        bits: 64,
+                    }
+                } else {
+                    constant(0x7fff_ffff)
+                };
+                return Some((
+                    LiftStatus::Exact,
+                    vec![Effect::Write {
+                        destination: Location::Register { slice: dest_slice },
+                        value: binary(
+                            BinaryOp::And,
+                            read_location(Location::Register { slice: vm_slice }),
+                            mask,
+                            bits,
+                        ),
+                        zero_extend_upper: false,
+                    }],
+                ));
+            }
+            (1, 1) => {
+                // VNEG: flip IEEE-754 sign bit (bit-exact)
+                let sign = if double {
+                    super::Value::Constant {
+                        value: 0x8000_0000_0000_0000,
+                        bits: 64,
+                    }
+                } else {
+                    constant(0x8000_0000)
+                };
+                return Some((
+                    LiftStatus::Exact,
+                    vec![Effect::Write {
+                        destination: Location::Register { slice: dest_slice },
+                        value: binary(
+                            BinaryOp::Xor,
+                            read_location(Location::Register { slice: vm_slice }),
+                            sign,
+                            bits,
+                        ),
+                        zero_extend_upper: false,
+                    }],
+                ));
+            }
+            (4 | 5, _) => {
+                // VCMP / VCMPE -> updates arm_fpscr
+                return Some((
+                    LiftStatus::Partial,
+                    vec![Effect::Write {
+                        destination: Location::Register {
+                            slice: RegisterSlice {
+                                root: "arm_fpscr".into(),
+                                low_bit: 0,
+                                bits: 32,
+                            },
+                        },
+                        value: read_location(Location::Register { slice: dest_slice }),
+                        zero_extend_upper: false,
+                    }],
+                ));
+            }
+            (1, 3) | (7 | 8 | 12 | 13, _) => {
+                // VSQRT / VCVT: preserve destination SSA def explicitly as VFP partial effect
+                return Some((
+                    LiftStatus::Partial,
+                    vec![
+                        Effect::Write {
+                            destination: Location::Register { slice: dest_slice },
+                            value: read_location(Location::Register { slice: vm_slice }),
+                            zero_extend_upper: false,
+                        },
+                        Effect::Opaque {
+                            reason: "VFP conversion/sqrt pending exact IEEE-754 semantics"
+                                .to_owned(),
+                        },
+                    ],
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    // Binary VFP arithmetic (VMLA, VMLS, VMUL, VADD, VSUB, VDIV)
+    if (word & 0x0f00_0e10) == 0x0e00_0a00 && (word & 0x00b0_0000) != 0x00b0_0000 {
+        return Some((
+            LiftStatus::Partial,
+            vec![
+                Effect::Write {
+                    destination: Location::Register {
+                        slice: dest_slice.clone(),
+                    },
+                    value: read_location(Location::Register { slice: vm_slice }),
+                    zero_extend_upper: false,
+                },
+                Effect::Opaque {
+                    reason: "VFP arithmetic pending exact IEEE-754 semantics".to_owned(),
+                },
+            ],
+        ));
+    }
+
+    None
+}
+
 pub(super) fn lift(decoded: &Decoded, slot: Option<ThumbItSlot>) -> Option<Lifted> {
     let transfer = decoded.vfp_stack()?;
     if transfer
