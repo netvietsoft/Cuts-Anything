@@ -2313,11 +2313,11 @@ pub(crate) fn decompile_one_to_clean_c(
     )
 }
 
-/// Decompile multiple functions reusing a single `onecall::Session` and store handle
-/// (avoids re-opening multi-100 MB native binaries once per method).
-pub(crate) fn decompile_many_to_clean_c(
+/// Decompile multiple functions directly from `binary_path` without copying the binary
+/// into the content-addressed store (avoids multi-100 MB copy + SHA-256 on fast queries).
+pub(crate) fn decompile_many_direct_to_clean_c(
     store_root: &Path,
-    binary_id: &str,
+    binary_path: &Path,
     img: &Image,
     targets: &[(u64, String)],
 ) -> std::collections::HashMap<u64, String> {
@@ -2325,12 +2325,16 @@ pub(crate) fn decompile_many_to_clean_c(
     if targets.is_empty() {
         return out;
     }
+    let dummy_id = "0000000000000000000000000000000000000000000000000000000000000000";
     let open = || {
-        let p = store::open_snapshot(store_root, binary_id)?;
-        let opened = crate::lookup::open_image_in_store(store_root, binary_id)?;
-        Ok((p, opened))
+        Ok((
+            binary_path.to_path_buf(),
+            crate::lookup::OpenedImage::Image(Box::new(Image::open(binary_path)?)),
+        ))
     };
-    let mut session = onecall::Session::new(store_root, binary_id, &open);
+    let index_cache = onecall::IndexCache::default();
+    let mut session = onecall::Session::new(store_root, dummy_id, &open);
+    session.cache = Some(&index_cache);
     session.budget = onecall::Budget::unbounded();
     for (va, name) in targets {
         if out.contains_key(va) {

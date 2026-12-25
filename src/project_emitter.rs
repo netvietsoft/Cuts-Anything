@@ -513,6 +513,27 @@ pub fn emit_clean_project(
             .find('{')
             .map(|p| &r.clean_source[p + 1..])
             .unwrap_or("");
+        for line in body.lines() {
+            let t = line.trim();
+            for pfx in [
+                "uintptr_t ",
+                "uint64_t ",
+                "int64_t ",
+                "uint32_t ",
+                "int32_t ",
+            ] {
+                if let Some(rest) = t.strip_prefix(pfx)
+                    && let Some((lhs, _)) = rest.split_once(" = ")
+                {
+                    let name = lhs.trim().trim_start_matches('*').trim();
+                    if !name.is_empty()
+                        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    {
+                        sig_params.insert(name.to_owned());
+                    }
+                }
+            }
+        }
         for tok in body.split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_') {
             if is_hardware_reg_ident(tok) && !sig_params.contains(tok) {
                 bare_regs.insert(tok.to_owned());
@@ -846,6 +867,8 @@ fn is_stdlib_header_symbol(sym: &str) -> bool {
 fn collect_undeclared_locals(src: &str) -> Vec<String> {
     let mut declared = BTreeSet::new();
     let mut referenced = BTreeSet::new();
+    let mut active_for_vars: BTreeMap<String, i32> = BTreeMap::new();
+    let mut brace_depth = 0i32;
     let is_local_tok = |tok: &str| {
         tok.strip_prefix("local_")
             .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
@@ -856,13 +879,27 @@ fn collect_undeclared_locals(src: &str) -> Vec<String> {
             continue;
         }
         let code = t.split("//").next().unwrap_or(t);
+        // Track C99 `for (T local_N = ...)` scoped induction variables so we never shadow them.
+        let is_for_hdr = t.starts_with("for (") || t.starts_with("for(");
+        let mut for_hdr_vars: BTreeSet<String> = BTreeSet::new();
+        if is_for_hdr
+            && let Some(open) = code.find('(')
+            && let Some(init_clause) = code[open + 1..].split(';').next()
+        {
+            let lhs_init = init_clause.split('=').next().unwrap_or(init_clause);
+            for tok in lhs_init.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+                if is_local_tok(tok) {
+                    active_for_vars.insert(tok.to_owned(), brace_depth + 1);
+                    for_hdr_vars.insert(tok.to_owned());
+                }
+            }
+        }
         // Strip inline block comments conservatively for declaration matching.
         let is_ctrl = t.starts_with("if ")
             || t.starts_with("if(")
             || t.starts_with("while ")
             || t.starts_with("while(")
-            || t.starts_with("for ")
-            || t.starts_with("for(")
+            || is_for_hdr
             || t.starts_with("switch ")
             || t.starts_with("switch(")
             || t.starts_with("} else ");
@@ -872,6 +909,7 @@ fn collect_undeclared_locals(src: &str) -> Vec<String> {
                     declared.insert(tok.to_owned());
                 }
             }
+            brace_depth += 1;
             continue;
         }
         let is_decl_line = code.starts_with("uint")
@@ -915,8 +953,19 @@ fn collect_undeclared_locals(src: &str) -> Vec<String> {
             }
         }
         for tok in code.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
-            if is_local_tok(tok) {
+            if is_local_tok(tok)
+                && !active_for_vars.contains_key(tok)
+                && !for_hdr_vars.contains(tok)
+            {
                 referenced.insert(tok.to_owned());
+            }
+        }
+        for ch in code.chars() {
+            if ch == '{' {
+                brace_depth += 1;
+            } else if ch == '}' {
+                brace_depth -= 1;
+                active_for_vars.retain(|_, &mut scope_depth| brace_depth >= scope_depth);
             }
         }
     }

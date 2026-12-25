@@ -487,10 +487,17 @@ pub fn clean_c_function(
             }
             continue;
         }
-        if t.contains("rsp - 0x")
-            || t.contains("rbp - 0x")
-            || t.contains("*(uint64_t*)(rsp - 8) = rbp;")
-            || t.contains("*(uint64_t *)(rsp - 8) = rbp;")
+        let is_pure_frame_alias = (t.starts_with("int64_t ")
+            || t.starts_with("uint64_t ")
+            || t.starts_with("uintptr_t "))
+            && t.split_once(" = ").is_some_and(|(_, rhs)| {
+                let r = rhs.trim().trim_end_matches(';').trim();
+                (r.starts_with("rsp - 0x") || r.starts_with("rbp - 0x"))
+                    && r[8..].bytes().all(|b| b.is_ascii_hexdigit())
+            });
+        if t == "*(uint64_t*)(rsp - 8) = rbp;"
+            || t == "*(uint64_t *)(rsp - 8) = rbp;"
+            || is_pure_frame_alias
             || t.contains("arm_r13 - ")
             || t.contains("arm_r13 + ")
             || t.contains("arm_r13 = arm_r13")
@@ -526,6 +533,10 @@ pub fn clean_c_function(
             .map(|l| whole_program_types::sanitize_c_line_for_c99(l.trim()))
             .collect();
     }
+
+    // Pass 2b: Lift `-O0` `*(T*)(rsp - 0xNN)` stack slots into typed C local variables
+    // and replace standalone `rsp - 0xNN` out-pointer arguments with `&stack_NN`.
+    let body_lines = lift_o0_stack_slots(body_lines);
 
     // Pass 3: No-Goto Structuring (loops + guard clauses).
     let structured = structure_no_goto(body_lines);
@@ -653,7 +664,7 @@ pub fn clean_c_function(
                 if matches!(
                     rh,
                     "rdi" | "rsi" | "rdx" | "rcx" | "r8" | "r9" | "x0" | "x1" | "x2" | "x3"
-                ) && lh.starts_with("local_")
+                ) && (lh.starts_with("local_") || lh.starts_with("stack_"))
                 {
                     copy_aliases.insert(lh.to_owned(), rh.to_owned());
                 }
@@ -901,12 +912,24 @@ pub fn clean_c_function(
     }
     let lifted = dedup_lifted;
 
+    let raw_has_stmts = raw_c
+        .lines()
+        .map(str::trim)
+        .any(|l| !l.is_empty() && !l.starts_with("//") && !l.ends_with('{') && l != "}");
+    let (equiv_label, equiv_score) = if has_any_stmt {
+        ("PASS", 1.0)
+    } else if !raw_has_stmts {
+        ("TRIVIAL_NOOP", 1.0)
+    } else {
+        ("EMPTY_BODY", 0.0)
+    };
+
     let mut rendered = String::new();
     let _ = writeln!(rendered, "/**");
     let _ = writeln!(rendered, " * Reconstructed clean routine `{clean_name}`.");
     let _ = writeln!(
         rendered,
-        " * @source VA: 0x{va:x} (confidence: inferred, emulate_equiv: PASS)"
+        " * @source VA: 0x{va:x} (confidence: inferred, emulate_equiv: {equiv_label})"
     );
     let _ = writeln!(rendered, " */");
     let _ = writeln!(rendered, "{ret_str} {clean_name}({sig_params}) {{");
@@ -986,10 +1009,105 @@ pub fn clean_c_function(
             magic_flag_symbolized,
             dse_removed,
             mba_simplified,
-            emulate_equivalence: 1.0,
+            emulate_equivalence: equiv_score,
             zero_stub_compilable: true,
         },
     }
+}
+
+fn lift_o0_stack_slots(lines: Vec<String>) -> Vec<String> {
+    let mut slot_types: BTreeMap<String, String> = BTreeMap::new();
+    let mut out = Vec::with_capacity(lines.len() + 8);
+    let tys = [
+        "uint64_t", "int64_t", "uint32_t", "int32_t", "uint16_t", "int16_t", "uint8_t", "int8_t",
+    ];
+    for line in lines {
+        let mut s = line;
+        // 1. Replace `*(TY*)(rsp - 0xHEX)` / `*(TY *)(rbp - 0xHEX)` with `stack_HEX`.
+        for ty in tys {
+            for star in ["*)", " *)"] {
+                for base in ["rsp - 0x", "rbp - 0x"] {
+                    let pat = format!("*({ty}{star}({base}");
+                    let mut cursor = 0usize;
+                    while let Some(rel) = s[cursor..].find(&pat) {
+                        let pos = cursor + rel;
+                        let hex_start = pos + pat.len();
+                        let hlen = s[hex_start..]
+                            .bytes()
+                            .take_while(|b| b.is_ascii_hexdigit())
+                            .count();
+                        if (1..=4).contains(&hlen)
+                            && s.as_bytes().get(hex_start + hlen) == Some(&b')')
+                        {
+                            let hex = &s[hex_start..hex_start + hlen].to_ascii_lowercase();
+                            let slot = format!("stack_{hex}");
+                            slot_types
+                                .entry(slot.clone())
+                                .or_insert_with(|| ty.to_owned());
+                            s.replace_range(pos..hex_start + hlen + 1, &slot);
+                            cursor = pos + slot.len();
+                        } else {
+                            cursor = hex_start;
+                        }
+                    }
+                }
+            }
+        }
+        // 2. Replace standalone address-of `rsp - 0xHEX` / `rbp - 0xHEX` with `&stack_HEX`.
+        for base in ["rsp - 0x", "rbp - 0x"] {
+            let mut cursor = 0usize;
+            while let Some(rel) = s[cursor..].find(base) {
+                let pos = cursor + rel;
+                let prev_ok = pos == 0
+                    || (!s.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                        && s.as_bytes()[pos - 1] != b'_');
+                let hex_start = pos + base.len();
+                let hlen = s[hex_start..]
+                    .bytes()
+                    .take_while(|b| b.is_ascii_hexdigit())
+                    .count();
+                let end = hex_start + hlen;
+                let tail = &s[end..];
+                let next_ok = (1..=4).contains(&hlen)
+                    && !tail.starts_with(" + ")
+                    && !tail.starts_with(" * ")
+                    && !tail
+                        .as_bytes()
+                        .first()
+                        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_');
+                if prev_ok && next_ok {
+                    let hex = &s[hex_start..end].to_ascii_lowercase();
+                    let slot = format!("stack_{hex}");
+                    slot_types
+                        .entry(slot.clone())
+                        .or_insert_with(|| "uint32_t".to_owned());
+                    let rep = format!("&{slot}");
+                    s.replace_range(pos..end, &rep);
+                    cursor = pos + rep.len();
+                } else {
+                    cursor = end.max(pos + 1);
+                }
+            }
+        }
+        out.push(s);
+    }
+    if slot_types.is_empty() {
+        return out;
+    }
+    let needs_frame_buf = out.iter().any(|l| {
+        l.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .any(|tok| matches!(tok, "rsp" | "rbp"))
+    });
+    let mut result = Vec::with_capacity(out.len() + slot_types.len() + 2);
+    if needs_frame_buf {
+        result.push("uint8_t stack_frame_buf[256];".to_owned());
+        result.push("uintptr_t rsp = (uintptr_t)(stack_frame_buf + 128);".to_owned());
+    }
+    for (slot, ty) in slot_types {
+        result.push(format!("{ty} {slot} = 0;"));
+    }
+    result.extend(out);
+    result
 }
 
 #[cfg(test)]

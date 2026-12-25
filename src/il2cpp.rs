@@ -583,6 +583,7 @@ pub struct ParsedMetadata {
     pub metadata_usage_count: usize,
     pub reloc_source: &'static str,
     pub encryption_report: Option<Il2CppEncryptionReport>,
+    pub generic_method_va_map: HashMap<u64, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1280,6 +1281,7 @@ fn parse_metadata_raw(bytes: &[u8]) -> Result<ParsedMetadata> {
         metadata_usage_count: 0,
         reloc_source: "none",
         encryption_report: None,
+        generic_method_va_map: HashMap::new(),
     })
 }
 
@@ -1714,6 +1716,7 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
         metadata_usage_count: 0,
         reloc_source: "none",
         encryption_report: None,
+        generic_method_va_map: HashMap::new(),
     })
 }
 
@@ -2822,6 +2825,24 @@ pub fn recover_method_addresses_with_opts(
     use_reloc_overlay: bool,
     image_filter: Option<&HashSet<String>>,
 ) -> Result<ParsedMetadata> {
+    let (meta, _, _) = recover_method_addresses_core(
+        binary_path,
+        metadata_bytes,
+        use_reloc_overlay,
+        image_filter,
+        None,
+    )?;
+    Ok(meta)
+}
+
+fn recover_method_addresses_core(
+    binary_path: &Path,
+    metadata_bytes: &[u8],
+    use_reloc_overlay: bool,
+    image_filter: Option<&HashSet<String>>,
+    needed_type_defs: Option<&HashSet<usize>>,
+) -> Result<(ParsedMetadata, Option<(u64, u32, u64, u64)>, RelocOverlay)> {
+    let _ = image_filter;
     let raw_meta = crate::unity_webgl::extract_il2cpp_metadata_from_bytes(metadata_bytes)?;
     if matches!(
         crate::unity_webgl::probe_file(binary_path)?,
@@ -2831,24 +2852,28 @@ pub fn recover_method_addresses_with_opts(
             binary_path,
             (crate::wasm::MAX_MODULE_BYTES as usize) + 1,
         )?;
-        return recover_wasm_method_indices(&wasm_bytes, &raw_meta);
+        let m = recover_wasm_method_indices(&wasm_bytes, &raw_meta)?;
+        return Ok((m, None, RelocOverlay::empty(4)));
     }
 
     let mut meta = parse_metadata(&raw_meta)?;
-    let raw_head = std::fs::read(binary_path).ok().and_then(|b| {
-        if crate::apple_bundle::is_fat_macho(&b) {
-            Some(b)
-        } else {
-            None
-        }
-    });
+    let is_fat = std::fs::File::open(binary_path)
+        .ok()
+        .and_then(|mut f| {
+            use std::io::Read;
+            let mut h = [0u8; 64];
+            let n = f.read(&mut h).ok()?;
+            Some(crate::apple_bundle::is_fat_macho(&h[..n]))
+        })
+        .unwrap_or(false);
     let _thin_guard;
-    let open_path = if let Some(ref raw_fat) = raw_head {
+    let open_path = if is_fat {
+        let raw_fat = std::fs::read(binary_path)?;
         let td = crate::oss_resolver::create_scoped_temp_dir("il2cpp_thin_macho")?;
         let p = td.path().join("thin_unity_macho");
         std::fs::write(
             &p,
-            crate::apple_bundle::extract_preferred_macho_slice(raw_fat),
+            crate::apple_bundle::extract_preferred_macho_slice(&raw_fat),
         )?;
         _thin_guard = Some(td);
         p
@@ -2903,6 +2928,7 @@ pub fn recover_method_addresses_with_opts(
     // Strategy 0: `Il2CppCodeRegistration` tail scan (`codeGenModulesCount == meta.images.len()`,
     // `codeGenModules` -> `[const Il2CppCodeGenModule*; count]`) — supports `DT_RELA`-zeroed ELF up to Unity 6 v39.
     let mut module_methods: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+    let mut matched_code_reg_va: Option<u64> = None;
     let expected_img_cnt = meta.images.len() as u64;
     if expected_img_cnt >= 1 {
         let mut cr_candidates: Vec<(u64, u64)> = Vec::new();
@@ -3005,11 +3031,8 @@ pub fn recover_method_addresses_with_opts(
                     ptr_size,
                 ) && let Some(name_ptr) =
                     read_ptr_at_va_relocated(&image, &overlay, mva, ptr_size)
-                    && let Some(mname) = read_cstr_at_va(&image, name_ptr, 160)
+                    && read_cstr_at_va(&image, name_ptr, 160).is_some()
                 {
-                    if image_filter.is_some_and(|flt| !flt.contains(&mname)) {
-                        continue;
-                    }
                     if let Some((mn, arr)) =
                         read_codegen_module_at(&image, &overlay, mva, ptr_size, is_arm32)
                     {
@@ -3018,9 +3041,53 @@ pub fn recover_method_addresses_with_opts(
                 }
             }
             if !module_methods.is_empty() {
+                matched_code_reg_va = Some(_va);
                 break;
             }
         }
+    }
+
+    // Locate `genericMethodPointers` table just before `codeGenModulesCount` in `Il2CppCodeRegistration`.
+    let mut generic_method_ptrs: Option<(u64, usize)> = None;
+    if let Some(cr_va) = matched_code_reg_va {
+        let mut best_gmp: Option<(u64, usize)> = None;
+        let scan_start = cr_va.saturating_sub((ptr_size * 18) as u64);
+        let mut cur = scan_start;
+        while cur + (ptr_size * 2) as u64 <= cr_va {
+            if let (Some(cnt_raw), Some(ptr_va)) = (
+                read_ptr_at_va_relocated(&image, &overlay, cur, ptr_size),
+                read_ptr_at_va_relocated(&image, &overlay, cur + ptr_size as u64, ptr_size),
+            ) {
+                let cnt = (cnt_raw as u32) as usize;
+                if (16..=500_000).contains(&cnt) && is_mapped_any(&image, ptr_va) {
+                    let probe_n = cnt.min(32);
+                    let mut ok_exec = 0usize;
+                    let mut bad = false;
+                    for pi in 0..probe_n {
+                        if let Some(fn_va) = read_ptr_at_va_relocated(
+                            &image,
+                            &overlay,
+                            ptr_va + (pi * ptr_size) as u64,
+                            ptr_size,
+                        ) && fn_va != 0
+                        {
+                            let clean_va = if is_arm32 { fn_va & !1 } else { fn_va };
+                            if is_exec_addr(&image, clean_va) {
+                                ok_exec += 1;
+                            } else {
+                                bad = true;
+                                break;
+                            }
+                        }
+                    }
+                    if !bad && ok_exec > 0 && best_gmp.is_none_or(|(_, bc)| cnt > bc) {
+                        best_gmp = Some((ptr_va, cnt));
+                    }
+                }
+            }
+            cur += ptr_size as u64;
+        }
+        generic_method_ptrs = best_gmp;
     }
 
     // Strategy 1: Scan writable/relocated data segments for standalone `Il2CppCodeGenModule`
@@ -3237,9 +3304,15 @@ pub fn recover_method_addresses_with_opts(
     }
 
     // Wave 6.1 + 9.1: Locate and decode `Il2CppMetadataRegistration` with `RelocOverlay` & `.rodata` support.
-    resolve_metadata_registration_relocated(&image, &overlay, &mut meta);
+    let reg_info = resolve_metadata_registration_relocated(
+        &image,
+        &overlay,
+        &mut meta,
+        needed_type_defs,
+        generic_method_ptrs,
+    );
 
-    Ok(meta)
+    Ok((meta, reg_info, overlay))
 }
 
 const MAX_IL2CPP_GENERIC_DEPTH: usize = 8;
@@ -3376,119 +3449,178 @@ fn decode_il2cpp_type_at(
 /// `typeDefinitionsSizesCount == types.len()`, `types` pointer array valid).
 pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
     let overlay = RelocOverlay::from_image(image);
-    resolve_metadata_registration_relocated(image, &overlay, meta);
+    let _ = resolve_metadata_registration_relocated(image, &overlay, meta, None, None);
 }
 
-fn resolve_metadata_registration_relocated(
+fn populate_generic_method_va_map(
     image: &Image,
     overlay: &RelocOverlay,
+    ptr_size: usize,
+    is_arm32: bool,
+    generic_method_ptrs: Option<(u64, usize)>,
+    gmt: (usize, u64),
+    ms: (usize, u64),
     meta: &mut ParsedMetadata,
 ) {
-    let type_cnt = meta.types.len();
-    if type_cnt == 0 || type_cnt > MAX_ITEMS {
+    let Some((gmp_va, gmp_cnt)) = generic_method_ptrs else {
+        return;
+    };
+    let (gmt_cnt, gmt_va) = gmt;
+    let (ms_cnt, ms_va) = ms;
+    if gmt_cnt == 0
+        || ms_cnt == 0
+        || gmt_cnt > MAX_ITEMS
+        || ms_cnt > MAX_ITEMS
+        || !is_mapped_any(image, gmt_va)
+        || !is_mapped_any(image, ms_va)
+    {
         return;
     }
-    let ptr_size = match image.info.architecture.as_str() {
-        "aarch64" | "x86_64" | "riscv64" => 8usize,
-        _ => 4usize,
+    let Some(gmp_raw) = read_segment_bytes_relocated(image, overlay, gmp_va, gmp_cnt * ptr_size)
+    else {
+        return;
     };
-    let read_u32_at = |buf: &[u8], off: usize| -> u32 {
-        u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
+    let gmt_stride = if gmt_cnt > 0
+        && read_segment_bytes_relocated(image, overlay, gmt_va, (gmt_cnt.min(16)) * 12).is_some()
+    {
+        12usize
+    } else {
+        16usize
     };
-    let read_ptr_at = |buf: &[u8], off: usize| -> u64 {
-        if ptr_size == 8 {
-            u64::from_le_bytes(buf[off..off + 8].try_into().unwrap_or([0; 8]))
-        } else {
-            u64::from(read_u32_at(buf, off))
+    let Some(gmt_raw) =
+        read_segment_bytes_relocated(image, overlay, gmt_va, gmt_cnt.saturating_mul(gmt_stride))
+    else {
+        return;
+    };
+    let Some(ms_raw) = read_segment_bytes_relocated(image, overlay, ms_va, ms_cnt * 12) else {
+        return;
+    };
+    let r_i32_s = |b: &[u8], off: usize| -> Option<i32> {
+        Some(i32::from_le_bytes(b.get(off..off + 4)?.try_into().ok()?))
+    };
+    let mut inserted = 0usize;
+    for gi in 0..gmt_cnt.min(250_000) {
+        let goff = gi * gmt_stride;
+        let (Some(ms_idx), Some(mp_idx)) = (r_i32_s(&gmt_raw, goff), r_i32_s(&gmt_raw, goff + 4))
+        else {
+            break;
+        };
+        if ms_idx < 0 || mp_idx < 0 || (ms_idx as usize) >= ms_cnt || (mp_idx as usize) >= gmp_cnt {
+            continue;
         }
-    };
-
-    let pair = ptr_size * 2;
-    let reg_size = pair * 8;
-    let has_writable = image
-        .info
-        .segments
-        .iter()
-        .any(|s| s.writable && !s.executable && s.file_size >= reg_size as u64);
-    let mut found: Option<(u64, u32, u64, u64, u64, usize)> = None;
-
-    for pass in 0..2 {
-        for seg in &image.info.segments {
-            if seg.executable || seg.file_size < reg_size as u64 {
-                continue;
-            }
-            if pass == 0 && has_writable && !seg.writable {
-                continue;
-            }
-            let scan_len = (seg.file_size as usize).min(128 * 1024 * 1024);
-            let Some(data) = read_segment_bytes_relocated(image, overlay, seg.address, scan_len)
-            else {
-                continue;
-            };
-            let mut off = 0usize;
-            while off + reg_size <= data.len() {
-                let fo_cnt = read_u32_at(&data, off + pair * 5) as usize;
-                let tds_cnt = read_u32_at(&data, off + pair * 6) as usize;
-                if fo_cnt == type_cnt && tds_cnt == type_cnt {
-                    let types_cnt = read_u32_at(&data, off + pair * 3) as usize;
-                    let types_va = read_ptr_at(&data, off + pair * 3 + ptr_size);
-                    let fo_va = read_ptr_at(&data, off + pair * 5 + ptr_size);
-                    let tds_va = read_ptr_at(&data, off + pair * 6 + ptr_size);
-                    let usages_cnt = read_ptr_at(&data, off + pair * 7) as usize;
-                    if types_cnt >= 1
-                        && types_cnt <= MAX_ITEMS
-                        && is_mapped_any(image, types_va)
-                        && is_mapped_any(image, fo_va)
-                        && is_mapped_any(image, tds_va)
-                    {
-                        found = Some((
-                            seg.address + off as u64,
-                            types_cnt as u32,
-                            types_va,
-                            fo_va,
-                            tds_va,
-                            usages_cnt.min(MAX_ITEMS),
-                        ));
-                        break;
-                    }
-                }
-                off += ptr_size;
-            }
-            if found.is_some() {
+        let Some(mdef_idx) = r_i32_s(&ms_raw, (ms_idx as usize) * 12) else {
+            continue;
+        };
+        if mdef_idx < 0 || (mdef_idx as usize) >= meta.methods.len() {
+            continue;
+        }
+        let poff = (mp_idx as usize) * ptr_size;
+        let Some(psl) = gmp_raw.get(poff..poff + ptr_size) else {
+            continue;
+        };
+        let fn_va = if ptr_size == 8 {
+            u64::from_le_bytes(psl.try_into().unwrap_or([0; 8]))
+        } else {
+            u64::from(u32::from_le_bytes(psl.try_into().unwrap_or([0; 4])))
+        };
+        let clean_va = if is_arm32 { fn_va & !1 } else { fn_va };
+        if clean_va != 0 && is_exec_addr(image, clean_va) {
+            let m = &meta.methods[mdef_idx as usize];
+            meta.generic_method_va_map
+                .entry(clean_va)
+                .or_insert_with(|| format!("{}.{}", m.declaring_type, m.name));
+            inserted += 1;
+            if inserted >= 200_000 {
                 break;
             }
         }
-        if found.is_some() || !has_writable {
-            break;
-        }
     }
+}
 
-    let Some((reg_va, types_cnt, types_va, fo_va, _tds_va, usages_cnt)) = found else {
-        return;
-    };
-    meta.metadata_registration_va = Some(reg_va);
-    meta.metadata_usage_count = usages_cnt;
-
+fn decode_types_and_field_offsets(
+    image: &Image,
+    overlay: &RelocOverlay,
+    ptr_size: usize,
+    types_cnt: u32,
+    types_va: u64,
+    fo_va: u64,
+    meta: &mut ParsedMetadata,
+    needed_type_defs: Option<&HashSet<usize>>,
+) {
+    let type_cnt = meta.types.len();
     let mut resolved_types: Vec<Option<String>> = vec![None; types_cnt as usize];
+    let needed_il2cpp_idxs: Option<HashSet<usize>> = needed_type_defs.map(|wanted| {
+        let mut s = HashSet::new();
+        for &ti in wanted {
+            if let Some(ty) = meta.types.get(ti) {
+                for fld in &ty.fields {
+                    if fld.type_index >= 0 {
+                        s.insert(fld.type_index as usize);
+                    }
+                }
+                for &if_i in &ty.interface_type_indices {
+                    if if_i >= 0 {
+                        s.insert(if_i as usize);
+                    }
+                }
+                let ms = ty.method_start as usize;
+                let me = ms
+                    .saturating_add(usize::from(ty.method_count))
+                    .min(meta.methods.len());
+                for m in &meta.methods[ms.min(meta.methods.len())..me] {
+                    if m.return_type_index >= 0 {
+                        s.insert(m.return_type_index as usize);
+                    }
+                    for &pi in &m.param_type_indices {
+                        if pi >= 0 {
+                            s.insert(pi as usize);
+                        }
+                    }
+                }
+            }
+        }
+        s
+    });
+
     if let Some(raw_type_ptrs) =
         read_segment_bytes_relocated(image, overlay, types_va, (types_cnt as usize) * ptr_size)
     {
         let mut ok_cnt = 0usize;
-        for idx in 0..(types_cnt as usize) {
-            let start = idx * ptr_size;
-            let Some(slice) = raw_type_ptrs.get(start..start + ptr_size) else {
-                break;
-            };
-            let t_va = if ptr_size == 8 {
-                u64::from_le_bytes(slice.try_into().unwrap_or([0; 8]))
-            } else {
-                u64::from(u32::from_le_bytes(slice.try_into().unwrap_or([0; 4])))
-            };
-            if let Some(name) =
-                decode_il2cpp_type_at(image, overlay, t_va, ptr_size, &meta.types, 0)
-            {
-                resolved_types[idx] = Some(name);
-                ok_cnt += 1;
+        if let Some(ref only_idxs) = needed_il2cpp_idxs {
+            for &idx in only_idxs {
+                let start = idx.saturating_mul(ptr_size);
+                let Some(slice) = raw_type_ptrs.get(start..start + ptr_size) else {
+                    continue;
+                };
+                let t_va = if ptr_size == 8 {
+                    u64::from_le_bytes(slice.try_into().unwrap_or([0; 8]))
+                } else {
+                    u64::from(u32::from_le_bytes(slice.try_into().unwrap_or([0; 4])))
+                };
+                if let Some(name) =
+                    decode_il2cpp_type_at(image, overlay, t_va, ptr_size, &meta.types, 0)
+                {
+                    resolved_types[idx] = Some(name);
+                    ok_cnt += 1;
+                }
+            }
+        } else {
+            for idx in 0..(types_cnt as usize) {
+                let start = idx * ptr_size;
+                let Some(slice) = raw_type_ptrs.get(start..start + ptr_size) else {
+                    break;
+                };
+                let t_va = if ptr_size == 8 {
+                    u64::from_le_bytes(slice.try_into().unwrap_or([0; 8]))
+                } else {
+                    u64::from(u32::from_le_bytes(slice.try_into().unwrap_or([0; 4])))
+                };
+                if let Some(name) =
+                    decode_il2cpp_type_at(image, overlay, t_va, ptr_size, &meta.types, 0)
+                {
+                    resolved_types[idx] = Some(name);
+                    ok_cnt += 1;
+                }
             }
         }
         meta.resolved_type_count = ok_cnt;
@@ -3499,6 +3631,9 @@ fn resolve_metadata_registration_relocated(
         read_segment_bytes_relocated(image, overlay, fo_va, type_cnt * ptr_size)
     {
         for (ti, ty) in meta.types.iter_mut().enumerate() {
+            if needed_type_defs.is_some_and(|w| !w.contains(&ti)) {
+                continue;
+            }
             if !ty.fields.is_empty() {
                 let start = ti * ptr_size;
                 if let Some(slice) = raw_fo_ptrs.get(start..start + ptr_size) {
@@ -3573,6 +3708,586 @@ fn resolve_metadata_registration_relocated(
             })
             .collect();
     }
+}
+
+fn resolve_metadata_registration_relocated(
+    image: &Image,
+    overlay: &RelocOverlay,
+    meta: &mut ParsedMetadata,
+    needed_type_defs: Option<&HashSet<usize>>,
+    generic_method_ptrs: Option<(u64, usize)>,
+) -> Option<(u64, u32, u64, u64)> {
+    let type_cnt = meta.types.len();
+    if type_cnt == 0 || type_cnt > MAX_ITEMS {
+        return None;
+    }
+    let ptr_size = match image.info.architecture.as_str() {
+        "aarch64" | "x86_64" | "riscv64" => 8usize,
+        _ => 4usize,
+    };
+    let is_arm32 = matches!(image.info.architecture.as_str(), "arm" | "arm32");
+    let read_u32_at = |buf: &[u8], off: usize| -> u32 {
+        u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
+    };
+    let read_ptr_at = |buf: &[u8], off: usize| -> u64 {
+        if ptr_size == 8 {
+            u64::from_le_bytes(buf[off..off + 8].try_into().unwrap_or([0; 8]))
+        } else {
+            u64::from(read_u32_at(buf, off))
+        }
+    };
+
+    let pair = ptr_size * 2;
+    let reg_size = pair * 8;
+    let has_writable = image
+        .info
+        .segments
+        .iter()
+        .any(|s| s.writable && !s.executable && s.file_size >= reg_size as u64);
+    let mut found: Option<(u64, u32, u64, u64, u64, usize, (usize, u64), (usize, u64))> = None;
+
+    for pass in 0..2 {
+        for seg in &image.info.segments {
+            if seg.executable || seg.file_size < reg_size as u64 {
+                continue;
+            }
+            if pass == 0 && has_writable && !seg.writable {
+                continue;
+            }
+            let scan_len = (seg.file_size as usize).min(128 * 1024 * 1024);
+            let Some(data) = read_segment_bytes_relocated(image, overlay, seg.address, scan_len)
+            else {
+                continue;
+            };
+            let mut off = 0usize;
+            while off + reg_size <= data.len() {
+                let fo_cnt = read_u32_at(&data, off + pair * 5) as usize;
+                let tds_cnt = read_u32_at(&data, off + pair * 6) as usize;
+                if fo_cnt == type_cnt && tds_cnt == type_cnt {
+                    let gmt_cnt = read_u32_at(&data, off + pair * 2) as usize;
+                    let gmt_va = read_ptr_at(&data, off + pair * 2 + ptr_size);
+                    let types_cnt = read_u32_at(&data, off + pair * 3) as usize;
+                    let types_va = read_ptr_at(&data, off + pair * 3 + ptr_size);
+                    let ms_cnt = read_u32_at(&data, off + pair * 4) as usize;
+                    let ms_va = read_ptr_at(&data, off + pair * 4 + ptr_size);
+                    let fo_va = read_ptr_at(&data, off + pair * 5 + ptr_size);
+                    let tds_va = read_ptr_at(&data, off + pair * 6 + ptr_size);
+                    let usages_cnt = read_ptr_at(&data, off + pair * 7) as usize;
+                    if types_cnt >= 1
+                        && types_cnt <= MAX_ITEMS
+                        && is_mapped_any(image, types_va)
+                        && is_mapped_any(image, fo_va)
+                        && is_mapped_any(image, tds_va)
+                    {
+                        found = Some((
+                            seg.address + off as u64,
+                            types_cnt as u32,
+                            types_va,
+                            fo_va,
+                            tds_va,
+                            usages_cnt.min(MAX_ITEMS),
+                            (gmt_cnt, gmt_va),
+                            (ms_cnt, ms_va),
+                        ));
+                        break;
+                    }
+                }
+                off += ptr_size;
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        if found.is_some() || !has_writable {
+            break;
+        }
+    }
+
+    let Some((reg_va, types_cnt, types_va, fo_va, _tds_va, usages_cnt, gmt, ms)) = found else {
+        return None;
+    };
+    meta.metadata_registration_va = Some(reg_va);
+    meta.metadata_usage_count = usages_cnt;
+
+    populate_generic_method_va_map(
+        image,
+        overlay,
+        ptr_size,
+        is_arm32,
+        generic_method_ptrs,
+        gmt,
+        ms,
+        meta,
+    );
+    decode_types_and_field_offsets(
+        image,
+        overlay,
+        ptr_size,
+        types_cnt,
+        types_va,
+        fo_va,
+        meta,
+        needed_type_defs,
+    );
+    Some((reg_va, types_cnt, types_va, fo_va))
+}
+
+/// Result of single-pass cached IL2CPP extraction & fast index loading.
+pub struct CachedIl2CppContainer {
+    pub meta_bytes: Vec<u8>,
+    pub so_path: Option<std::path::PathBuf>,
+    pub parsed: ParsedMetadata,
+}
+
+const IL2CPP_CACHE_MAGIC: &[u8; 4] = b"CUI2";
+const MAX_IL2CPP_CACHE_DIRS: usize = 3;
+
+fn fnv1a_64_bytes(data: &[u8], seed: u64) -> u64 {
+    let mut h = seed;
+    for &b in data {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x1000_0000_01b3);
+    }
+    h
+}
+
+fn is_skip_split_apk_name(name: &str) -> bool {
+    let low = name.to_ascii_lowercase();
+    if low.contains("assetpack") || low.contains("asset_pack") {
+        return true;
+    }
+    if let Some(stem) = low
+        .strip_prefix("config.")
+        .and_then(|s| s.strip_suffix(".apk"))
+    {
+        if stem.ends_with("dpi") {
+            return true;
+        }
+        if stem.len() == 2 && stem.bytes().all(|b| b.is_ascii_lowercase()) {
+            return true;
+        }
+    }
+    false
+}
+
+fn abi_split_rank(name: &str) -> u8 {
+    let low = name.to_ascii_lowercase();
+    if low.contains("arm64_v8a") || low.contains("arm64-v8a") {
+        0
+    } else if low.contains("armeabi_v7a") || low.contains("armeabi-v7a") {
+        1
+    } else if low.contains("x86_64") {
+        2
+    } else if low.contains("x86") {
+        3
+    } else {
+        9
+    }
+}
+
+fn prune_il2cpp_cache_dirs(cache_base: &Path) {
+    let Ok(rd) = std::fs::read_dir(cache_base) else {
+        return;
+    };
+    let mut dirs: Vec<(std::time::SystemTime, std::path::PathBuf)> = rd
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let p = e.path();
+            if p.is_dir()
+                && p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with("xapk_"))
+            {
+                let m = e
+                    .metadata()
+                    .and_then(|md| md.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                Some((m, p))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if dirs.len() < MAX_IL2CPP_CACHE_DIRS {
+        return;
+    }
+    dirs.sort_by_key(|(t, _)| *t);
+    let drop_n = dirs.len() + 1 - MAX_IL2CPP_CACHE_DIRS;
+    for (_, p) in dirs.into_iter().take(drop_n) {
+        let _ = std::fs::remove_dir_all(p);
+    }
+}
+
+fn extract_il2cpp_pair_single_pass(container_path: &Path, cache_dir: &Path) -> Result<()> {
+    use std::io::Read;
+    std::fs::create_dir_all(cache_dir)?;
+    let meta_dest = cache_dir.join("metadata.dat");
+    let so_dest = cache_dir.join("libil2cpp.so");
+    let file = std::fs::File::open(container_path)?;
+    let mut outer = zip::ZipArchive::new(file)?;
+
+    let mut inner_apks: Vec<(String, usize)> = Vec::new();
+    let mut direct_meta: Vec<(u8, String, usize)> = Vec::new();
+    let mut direct_so: Vec<(u8, String, usize)> = Vec::new();
+    for i in 0..outer.len().min(262_144) {
+        let Ok(e) = outer.by_index_raw(i) else {
+            continue;
+        };
+        if e.is_dir() {
+            continue;
+        }
+        let Ok(nm) = e.name().map(|c| c.into_owned()) else {
+            continue;
+        };
+        let low = nm.to_ascii_lowercase();
+        if low.ends_with(".apk") && !low.contains('/') && !is_skip_split_apk_name(&nm) {
+            inner_apks.push((nm, i));
+        } else if low.ends_with("global-metadata.dat")
+            || (low.starts_with("assets/bin/data/managed/")
+                && (low.ends_with(".dat") || low.ends_with(".bin")))
+        {
+            let prio = if low.ends_with("global-metadata.dat") {
+                0
+            } else {
+                1
+            };
+            direct_meta.push((prio, nm, i));
+        } else if low.ends_with("libil2cpp.so") {
+            direct_so.push((abi_split_rank(&low), nm, i));
+        }
+    }
+
+    if inner_apks.is_empty() {
+        direct_meta.sort_by_key(|x| x.0);
+        for (_, _, idx) in direct_meta {
+            let mut e = outer.by_index(idx)?;
+            if e.size() > MAX_METADATA_BYTES as u64 {
+                continue;
+            }
+            let mut buf = Vec::with_capacity((e.size() as usize).min(4 * 1024 * 1024));
+            e.by_ref()
+                .take((MAX_METADATA_BYTES as u64) + 1)
+                .read_to_end(&mut buf)?;
+            if let Ok((dec, _, _)) = try_deobfuscate_metadata_bytes(&buf) {
+                std::fs::write(&meta_dest, dec)?;
+                break;
+            }
+        }
+        direct_so.sort_by_key(|x| x.0);
+        if let Some((_, _, idx)) = direct_so.first() {
+            let mut e = outer.by_index(*idx)?;
+            let mut out = std::fs::File::create(&so_dest)?;
+            std::io::copy(&mut e, &mut out)?;
+        }
+        return Ok(());
+    }
+
+    let mut base_apks: Vec<(String, usize)> = Vec::new();
+    let mut abi_apks: Vec<(u8, String, usize)> = Vec::new();
+    for (nm, idx) in inner_apks {
+        let low = nm.to_ascii_lowercase();
+        if low.starts_with("config.") {
+            let r = abi_split_rank(&low);
+            if r < 9 {
+                abi_apks.push((r, nm, idx));
+            }
+        } else {
+            base_apks.push((nm, idx));
+        }
+    }
+    abi_apks.sort_by_key(|x| x.0);
+    let mut have_meta = meta_dest.is_file();
+    let mut have_so = so_dest.is_file();
+
+    let scan_inner = |outer_zip: &mut zip::ZipArchive<std::fs::File>,
+                      idx: usize,
+                      want_meta: bool,
+                      want_so: bool,
+                      m_dst: &Path,
+                      s_dst: &Path|
+     -> Result<(bool, bool)> {
+        let mut got_m = false;
+        let mut got_s = false;
+        let inner_buf = {
+            let e = outer_zip.by_index(idx)?;
+            let mut b = Vec::with_capacity((e.size() as usize).min(16 * 1024 * 1024));
+            e.take((crate::split_apk::MAX_INNER_APK_BYTES as u64) + 1)
+                .read_to_end(&mut b)?;
+            b
+        };
+        let mut inner = zip::ZipArchive::new(std::io::Cursor::new(inner_buf))?;
+        let mut meta_idxs = Vec::new();
+        let mut so_idxs = Vec::new();
+        for j in 0..inner.len() {
+            let Ok(e) = inner.by_index_raw(j) else {
+                continue;
+            };
+            if e.is_dir() {
+                continue;
+            }
+            let Ok(nm) = e.name().map(|c| c.into_owned()) else {
+                continue;
+            };
+            let low = nm.to_ascii_lowercase();
+            if want_meta
+                && (low.ends_with("global-metadata.dat")
+                    || (low.starts_with("assets/bin/data/managed/")
+                        && (low.ends_with(".dat") || low.ends_with(".bin"))))
+            {
+                let prio = if low.ends_with("global-metadata.dat") {
+                    0u8
+                } else {
+                    1u8
+                };
+                meta_idxs.push((prio, e.size(), j));
+            } else if want_so && low.ends_with("libil2cpp.so") {
+                so_idxs.push((abi_split_rank(&low), j));
+            }
+        }
+        meta_idxs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
+        for (_, sz, j) in meta_idxs {
+            if sz > MAX_METADATA_BYTES as u64 {
+                continue;
+            }
+            let mut e = inner.by_index(j)?;
+            let mut b = Vec::with_capacity((sz as usize).min(4 * 1024 * 1024));
+            e.by_ref()
+                .take((MAX_METADATA_BYTES as u64) + 1)
+                .read_to_end(&mut b)?;
+            if let Ok((dec, _, _)) = try_deobfuscate_metadata_bytes(&b) {
+                std::fs::write(m_dst, dec)?;
+                got_m = true;
+                break;
+            }
+        }
+        so_idxs.sort_by_key(|x| x.0);
+        if let Some((_, j)) = so_idxs.first() {
+            let mut e = inner.by_index(*j)?;
+            let mut out = std::fs::File::create(s_dst)?;
+            std::io::copy(&mut e, &mut out)?;
+            got_s = true;
+        }
+        Ok((got_m, got_s))
+    };
+
+    for (_, idx) in base_apks {
+        if have_meta && have_so {
+            break;
+        }
+        if let Ok((gm, gs)) =
+            scan_inner(&mut outer, idx, !have_meta, !have_so, &meta_dest, &so_dest)
+        {
+            have_meta |= gm;
+            have_so |= gs;
+        }
+    }
+    if !have_so {
+        for (_, _, idx) in abi_apks {
+            if let Ok((_, gs)) = scan_inner(&mut outer, idx, false, true, &meta_dest, &so_dest)
+                && gs
+            {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn write_il2cpp_index_cache(
+    path: &Path,
+    meta: &ParsedMetadata,
+    reg_info: Option<(u64, u32, u64, u64)>,
+    overlay: &RelocOverlay,
+) {
+    let mut buf = Vec::with_capacity(
+        64 + meta.methods.len() * 8
+            + meta.generic_method_va_map.len() * 32
+            + overlay.ptr_patches.len() * 16,
+    );
+    buf.extend_from_slice(IL2CPP_CACHE_MAGIC);
+    buf.extend_from_slice(&(meta.methods.len() as u32).to_le_bytes());
+    let (reg_va, types_cnt, types_va, fo_va) = reg_info.unwrap_or((0, 0, 0, 0));
+    buf.extend_from_slice(&reg_va.to_le_bytes());
+    buf.extend_from_slice(&types_cnt.to_le_bytes());
+    buf.extend_from_slice(&types_va.to_le_bytes());
+    buf.extend_from_slice(&fo_va.to_le_bytes());
+    for m in &meta.methods {
+        buf.extend_from_slice(&m.va.unwrap_or(0).to_le_bytes());
+    }
+    buf.extend_from_slice(&(meta.generic_method_va_map.len() as u32).to_le_bytes());
+    for (va, nm) in &meta.generic_method_va_map {
+        let nb = nm.as_bytes();
+        let len = nb.len().min(u16::MAX as usize);
+        buf.extend_from_slice(&va.to_le_bytes());
+        buf.extend_from_slice(&(len as u16).to_le_bytes());
+        buf.extend_from_slice(&nb[..len]);
+    }
+    buf.extend_from_slice(&(overlay.ptr_patches.len() as u32).to_le_bytes());
+    buf.push(overlay.ptr_size as u8);
+    for &(slot, target) in &overlay.ptr_patches {
+        buf.extend_from_slice(&slot.to_le_bytes());
+        buf.extend_from_slice(&target.to_le_bytes());
+    }
+    let _ = std::fs::write(path, buf);
+}
+
+fn read_il2cpp_index_cache(
+    path: &Path,
+    meta: &mut ParsedMetadata,
+) -> Option<(Option<(u64, u32, u64, u64)>, RelocOverlay)> {
+    let raw = std::fs::read(path).ok()?;
+    if raw.len() < 40 || &raw[..4] != IL2CPP_CACHE_MAGIC {
+        return None;
+    }
+    let mut pos = 4usize;
+    let mcnt = u32::from_le_bytes(raw.get(pos..pos + 4)?.try_into().ok()?) as usize;
+    pos += 4;
+    if mcnt != meta.methods.len() {
+        return None;
+    }
+    let reg_va = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+    pos += 8;
+    let types_cnt = u32::from_le_bytes(raw.get(pos..pos + 4)?.try_into().ok()?);
+    pos += 4;
+    let types_va = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+    pos += 8;
+    let fo_va = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+    pos += 8;
+    for m in &mut meta.methods {
+        let va = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+        pos += 8;
+        m.va = (va != 0).then_some(va);
+    }
+    let gcnt = u32::from_le_bytes(raw.get(pos..pos + 4)?.try_into().ok()?) as usize;
+    pos += 4;
+    for _ in 0..gcnt {
+        let va = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+        pos += 8;
+        let slen = u16::from_le_bytes(raw.get(pos..pos + 2)?.try_into().ok()?) as usize;
+        pos += 2;
+        let s = std::str::from_utf8(raw.get(pos..pos + slen)?).ok()?;
+        pos += slen;
+        meta.generic_method_va_map.insert(va, s.to_owned());
+    }
+    let rcnt = u32::from_le_bytes(raw.get(pos..pos + 4)?.try_into().ok()?) as usize;
+    pos += 4;
+    let ptr_sz = usize::from(*raw.get(pos)?);
+    pos += 1;
+    let mut patches = Vec::with_capacity(rcnt.min(MAX_RELOC_ENTRIES));
+    for _ in 0..rcnt.min(MAX_RELOC_ENTRIES) {
+        let slot = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+        pos += 8;
+        let target = u64::from_le_bytes(raw.get(pos..pos + 8)?.try_into().ok()?);
+        pos += 8;
+        patches.push((slot, target));
+    }
+    let reg_info = (reg_va != 0 && types_cnt > 0 && types_va != 0 && fo_va != 0)
+        .then_some((reg_va, types_cnt, types_va, fo_va));
+    let overlay = RelocOverlay {
+        ptr_patches: patches,
+        ptr_size: ptr_sz,
+        reloc_source: "il2cpp_cache",
+        truncated: false,
+    };
+    Some((reg_info, overlay))
+}
+
+fn wanted_type_defs_for_filter(
+    meta: &ParsedMetadata,
+    class_filter: Option<&str>,
+) -> Option<HashSet<usize>> {
+    let flt = class_filter?;
+    let mut wanted = HashSet::new();
+    for (ti, ty) in meta.types.iter().enumerate() {
+        let fqn = if ty.namespace.is_empty() {
+            ty.name.clone()
+        } else {
+            format!("{}.{}", ty.namespace, ty.name)
+        };
+        if fqn.contains(flt) {
+            wanted.insert(ti);
+        }
+    }
+    Some(wanted)
+}
+
+/// Extract (once) and load IL2CPP metadata + `libil2cpp.so` + binary pointer index cache
+/// with demand-driven `MetadataRegistration` type/fieldOffset decoding for `--class` queries.
+pub fn load_cached_il2cpp_container(
+    container_path: &Path,
+    store_root: Option<&Path>,
+    class_filter: Option<&str>,
+) -> Result<CachedIl2CppContainer> {
+    let md = std::fs::metadata(container_path)?;
+    let canon =
+        std::fs::canonicalize(container_path).unwrap_or_else(|_| container_path.to_path_buf());
+    let modified_ns = md
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0u128, |d| d.as_nanos());
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    h = fnv1a_64_bytes(canon.to_string_lossy().as_bytes(), h);
+    h = fnv1a_64_bytes(&md.len().to_le_bytes(), h);
+    h = fnv1a_64_bytes(&modified_ns.to_le_bytes(), h);
+
+    let cache_base = store_root
+        .map(|s| s.join("il2cpp_cache"))
+        .unwrap_or_else(|| std::env::temp_dir().join("cuts_il2cpp_cache"));
+    let cache_dir = cache_base.join(format!("xapk_{h:016x}"));
+    let meta_dest = cache_dir.join("metadata.dat");
+    let so_dest = cache_dir.join("libil2cpp.so");
+    let idx_dest = cache_dir.join("il2cpp_index_v1.bin");
+
+    if !meta_dest.is_file() {
+        prune_il2cpp_cache_dirs(&cache_base);
+        extract_il2cpp_pair_single_pass(container_path, &cache_dir)?;
+    }
+    ensure!(
+        meta_dest.is_file(),
+        "no valid IL2CPP metadata found in container {}",
+        container_path.display()
+    );
+    let meta_bytes = std::fs::read(&meta_dest)?;
+    let mut parsed = parse_metadata(&meta_bytes)?;
+    let so_path = so_dest.is_file().then_some(so_dest);
+
+    if let Some(ref sp) = so_path {
+        let wanted = wanted_type_defs_for_filter(&parsed, class_filter);
+        if let Some((reg_info, overlay)) = read_il2cpp_index_cache(&idx_dest, &mut parsed) {
+            if let Ok(image) = Image::open(sp)
+                && let Some((reg_va, types_cnt, types_va, fo_va)) = reg_info
+            {
+                let ptr_size = match image.info.architecture.as_str() {
+                    "aarch64" | "x86_64" | "riscv64" => 8usize,
+                    _ => 4usize,
+                };
+                parsed.metadata_registration_va = Some(reg_va);
+                parsed.reloc_source = overlay.reloc_source;
+                decode_types_and_field_offsets(
+                    &image,
+                    &overlay,
+                    ptr_size,
+                    types_cnt,
+                    types_va,
+                    fo_va,
+                    &mut parsed,
+                    wanted.as_ref(),
+                );
+            }
+        } else {
+            let (full, reg_info, overlay) =
+                recover_method_addresses_core(sp, &meta_bytes, true, None, wanted.as_ref())?;
+            write_il2cpp_index_cache(&idx_dest, &full, reg_info, &overlay);
+            parsed = full;
+        }
+    }
+
+    Ok(CachedIl2CppContainer {
+        meta_bytes,
+        so_path,
+        parsed,
+    })
 }
 
 /// Write recovered C# method names & prototypes into Cuts Anything's annotation log

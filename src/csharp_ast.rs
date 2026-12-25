@@ -26,7 +26,6 @@ use crate::il2cpp;
 use crate::image::Image;
 use crate::oss_resolver::{self, ItemDisposition, OssPolicy, OssResolutionReport};
 use crate::reconstruct;
-use crate::store;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -2388,7 +2387,15 @@ fn decompile_unity_il2cpp(
     } else {
         base_parsed
     };
+    decompile_unity_il2cpp_with_parsed(parsed, native_binary, store_root, opts)
+}
 
+fn decompile_unity_il2cpp_with_parsed(
+    parsed: il2cpp::ParsedMetadata,
+    native_binary: Option<&Path>,
+    store_root: Option<&Path>,
+    opts: &CSharpDecompileOptions,
+) -> Result<CSharpAstReport, String> {
     let temp_dir_guard;
     let active_store = if let Some(sr) = store_root {
         sr.to_path_buf()
@@ -2399,15 +2406,24 @@ fn decompile_unity_il2cpp(
     };
 
     let _thin_native_guard;
-    let native_ctx = if let Some(bin_path) = native_binary {
-        let raw_head = fs::read(bin_path).unwrap_or_default();
-        let actual_path = if crate::apple_bundle::is_fat_macho(&raw_head) {
+    let native_direct_ctx = if let Some(bin_path) = native_binary {
+        let is_fat = fs::File::open(bin_path)
+            .ok()
+            .and_then(|mut f| {
+                use std::io::Read;
+                let mut h = [0u8; 64];
+                let n = f.read(&mut h).ok()?;
+                Some(crate::apple_bundle::is_fat_macho(&h[..n]))
+            })
+            .unwrap_or(false);
+        let actual_path = if is_fat {
+            let raw_fat = fs::read(bin_path).unwrap_or_default();
             let td = oss_resolver::create_scoped_temp_dir("csharp_thin_macho")
                 .map_err(|e| format!("tempdir error: {e}"))?;
             let p = td.path().join("thin_unity_macho");
             fs::write(
                 &p,
-                crate::apple_bundle::extract_preferred_macho_slice(&raw_head),
+                crate::apple_bundle::extract_preferred_macho_slice(&raw_fat),
             )
             .map_err(|e| format!("write error: {e}"))?;
             _thin_native_guard = Some(td);
@@ -2416,26 +2432,40 @@ fn decompile_unity_il2cpp(
             _thin_native_guard = None;
             bin_path.to_path_buf()
         };
-        let img = Image::open(&actual_path).ok();
-        let snap = store::snapshot_input(
-            &actual_path,
-            &active_store,
-            store::default_max_input_bytes(),
-        )
-        .ok();
-        img.zip(snap)
+        Image::open(&actual_path).ok().map(|img| (img, actual_path))
     } else {
         _thin_native_guard = None;
         None
     };
 
-    let mut va_to_cs_method: std::collections::HashMap<u64, String> =
-        std::collections::HashMap::with_capacity(parsed.methods.len());
+    let mut va_to_method_meta: std::collections::HashMap<u64, Il2CppCalleeMeta> =
+        std::collections::HashMap::with_capacity(
+            parsed.methods.len() + parsed.generic_method_va_map.len(),
+        );
     for m in &parsed.methods {
         if let Some(v) = m.va {
-            let cls = sanitize_cs_ident(&m.declaring_type);
-            let mn = sanitize_cs_ident(&m.name);
-            va_to_cs_method.insert(v, format!("{cls}.{mn}"));
+            let entry = Il2CppCalleeMeta {
+                declaring_cls: sanitize_cs_ident(&m.declaring_type),
+                method_name: sanitize_cs_ident(&m.name),
+                is_static: (m.flags & 0x10) != 0,
+                param_count: m.param_names.len(),
+                is_generic_inst: false,
+            };
+            va_to_method_meta.entry(v).or_insert_with(|| entry.clone());
+            va_to_method_meta.entry(v & !1).or_insert(entry);
+        }
+    }
+    for (&v, fqn) in &parsed.generic_method_va_map {
+        if let Some((cls, mn)) = fqn.rsplit_once('.') {
+            let entry = Il2CppCalleeMeta {
+                declaring_cls: sanitize_cs_ident(cls),
+                method_name: sanitize_cs_ident(mn),
+                is_static: false,
+                param_count: 0,
+                is_generic_inst: true,
+            };
+            va_to_method_meta.entry(v).or_insert_with(|| entry.clone());
+            va_to_method_meta.entry(v & !1).or_insert(entry);
         }
     }
 
@@ -2455,7 +2485,7 @@ fn decompile_unity_il2cpp(
         })
         .collect();
 
-    let ptr_size: u64 = native_ctx
+    let ptr_size: u64 = native_direct_ctx
         .as_ref()
         .map(|(img, _)| match img.info.architecture.as_str() {
             "aarch64" | "x86_64" | "riscv64" => 8,
@@ -2602,7 +2632,7 @@ fn decompile_unity_il2cpp(
         let is_iface = (ty.flags & 0x20) != 0;
         if !ty.is_enum
             && !is_iface
-            && native_ctx.is_some()
+            && native_direct_ctx.is_some()
             && let Some(ms) = methods_by_type.get(&fqn)
         {
             for m in ms {
@@ -2622,10 +2652,10 @@ fn decompile_unity_il2cpp(
         selected_types.push((ty, fqn, disp));
     }
 
-    let decompiled_bodies: std::collections::HashMap<u64, String> = if let Some((img, snap)) =
-        &native_ctx
+    let decompiled_bodies: std::collections::HashMap<u64, String> = if let Some((img, bin_path)) =
+        &native_direct_ctx
     {
-        reconstruct::decompile_many_to_clean_c(&active_store, &snap.binary_id, img, &batch_targets)
+        reconstruct::decompile_many_direct_to_clean_c(&active_store, bin_path, img, &batch_targets)
     } else {
         std::collections::HashMap::new()
     };
@@ -2875,7 +2905,7 @@ fn decompile_unity_il2cpp(
                     translate_il2cpp_c_to_csharp_body_v2(
                         c_body,
                         &ty.fields,
-                        &va_to_cs_method,
+                        &va_to_method_meta,
                         &parsed.string_literal_va_map,
                         &m.param_names,
                         &type_fields_by_simple,
@@ -3367,10 +3397,266 @@ fn rewrite_calls_and_literals_o1(
     out
 }
 
+#[derive(Debug, Clone)]
+struct Il2CppCalleeMeta {
+    declaring_cls: String,
+    method_name: String,
+    is_static: bool,
+    param_count: usize,
+    is_generic_inst: bool,
+}
+
+fn split_top_level_args(args_str: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let mut start = 0usize;
+    let bytes = args_str.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+            in_str = !in_str;
+        } else if !in_str {
+            match b {
+                b'(' | b'[' => depth += 1,
+                b')' | b']' => depth -= 1,
+                b',' if depth == 0 => {
+                    let seg = args_str[start..i].trim();
+                    if !seg.is_empty() {
+                        out.push(seg.to_owned());
+                    }
+                    start = i + 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    let tail = args_str[start..].trim();
+    if !tail.is_empty() {
+        out.push(tail.to_owned());
+    }
+    out
+}
+
+fn find_matching_paren_cs(s: &str, open_idx: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let bytes = s.as_bytes();
+    for (i, &b) in bytes.iter().enumerate().skip(open_idx) {
+        if b == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+            in_str = !in_str;
+        } else if !in_str {
+            if b == b'(' {
+                depth += 1;
+            } else if b == b')' {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn rewrite_il2cpp_byte_comment_offsets(
+    line: &str,
+    field_by_off: &std::collections::HashMap<u32, String>,
+    this_regs: &[&str],
+) -> String {
+    let mut s = line.to_owned();
+    for &reg in this_regs {
+        // Match `<reg> + 0x12 /* 0x48 bytes */` (and wrapped in `Mem.Read(...)` or `*(T*)(...)`).
+        let prefix = format!("{reg} + ");
+        let mut cursor = 0usize;
+        while let Some(rel) = s[cursor..].find(&prefix) {
+            let pos = cursor + rel;
+            let prev_ok = pos == 0
+                || (!s.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                    && s.as_bytes()[pos - 1] != b'_');
+            let after = pos + prefix.len();
+            if !prev_ok {
+                cursor = after;
+                continue;
+            }
+            if let Some(c_rel) = s[after..].find("/* 0x")
+                && c_rel <= 12
+                && let Some(b_rel) = s[after + c_rel + 5..].find(" bytes */")
+            {
+                let hex_str = &s[after + c_rel + 5..after + c_rel + 5 + b_rel];
+                if let Ok(byte_off) = u32::from_str_radix(hex_str.trim(), 16) {
+                    let end = after + c_rel + 5 + b_rel + " bytes */".len();
+                    let fname = field_by_off
+                        .get(&byte_off)
+                        .cloned()
+                        .unwrap_or_else(|| format!("field_0x{byte_off:x}"));
+                    let rep = format!("this.{fname}");
+                    // Also swallow an enclosing `Mem.Read(...)` or `*(T*)(...)`.
+                    if s[..pos].ends_with("Mem.Read(") && s.as_bytes().get(end) == Some(&b')') {
+                        let rs = pos - "Mem.Read(".len();
+                        s.replace_range(rs..end + 1, &rep);
+                        cursor = rs + rep.len();
+                        continue;
+                    }
+                    if s[..pos].ends_with('(') && s.as_bytes().get(end) == Some(&b')') {
+                        let before_p = &s[..pos - 1];
+                        if before_p.ends_with("*)")
+                            && let Some(co) = before_p[..before_p.len() - 2].rfind('(')
+                            && let Some(st) = before_p[..co].rfind('*')
+                            && before_p[st + 1..co].trim().is_empty()
+                        {
+                            s.replace_range(st..end + 1, &rep);
+                            cursor = st + rep.len();
+                            continue;
+                        }
+                        if before_p.ends_with('*') {
+                            let st = before_p.len() - 1;
+                            s.replace_range(st..end + 1, &rep);
+                            cursor = st + rep.len();
+                            continue;
+                        }
+                    }
+                    s.replace_range(pos..end, &rep);
+                    cursor = pos + rep.len();
+                    continue;
+                }
+            }
+            cursor = after;
+        }
+        // Rewrite `<reg>->field_<HEX>` / `this->field_<HEX>`.
+        let arrow = format!("{reg}->field_");
+        cursor = 0;
+        while let Some(rel) = s[cursor..].find(&arrow) {
+            let pos = cursor + rel;
+            let prev_ok = pos == 0
+                || (!s.as_bytes()[pos - 1].is_ascii_alphanumeric()
+                    && s.as_bytes()[pos - 1] != b'_');
+            let hs = pos + arrow.len();
+            let hlen = s[hs..]
+                .bytes()
+                .take_while(|b| b.is_ascii_hexdigit())
+                .count();
+            if prev_ok
+                && hlen > 0
+                && let Ok(off) = u32::from_str_radix(&s[hs..hs + hlen], 16)
+            {
+                let fname = field_by_off
+                    .get(&off)
+                    .cloned()
+                    .unwrap_or_else(|| format!("field_0x{off:x}"));
+                let rep = format!("this.{fname}");
+                s.replace_range(pos..hs + hlen, &rep);
+                cursor = pos + rep.len();
+            } else {
+                cursor = hs;
+            }
+        }
+    }
+    s
+}
+
+fn rewrite_il2cpp_calls_idiomatic(
+    line: &str,
+    va_to_meta: &std::collections::HashMap<u64, Il2CppCalleeMeta>,
+    string_literals: &BTreeMap<u64, String>,
+    is_static_caller: bool,
+    ctor_hit: &mut Option<(String, String)>,
+) -> String {
+    let mut s = line.to_owned();
+    let mut cursor = 0usize;
+    while let Some(rel) = s[cursor..].find("sub_") {
+        let pos = cursor + rel;
+        let prev_ok = pos == 0
+            || (!s.as_bytes()[pos - 1].is_ascii_alphanumeric() && s.as_bytes()[pos - 1] != b'_');
+        let hs = pos + 4;
+        let hlen = s[hs..]
+            .bytes()
+            .take_while(|b| b.is_ascii_hexdigit())
+            .count();
+        if !prev_ok || hlen == 0 || s.as_bytes().get(hs + hlen) != Some(&b'(') {
+            cursor = hs;
+            continue;
+        }
+        let Ok(va) = u64::from_str_radix(&s[hs..hs + hlen], 16) else {
+            cursor = hs;
+            continue;
+        };
+        let open_idx = hs + hlen;
+        let Some(close_idx) = find_matching_paren_cs(&s, open_idx) else {
+            cursor = open_idx + 1;
+            continue;
+        };
+        let Some(callee) = va_to_meta.get(&va).or_else(|| va_to_meta.get(&(va & !1))) else {
+            cursor = open_idx + 1;
+            continue;
+        };
+        let inner = s[open_idx + 1..close_idx].to_owned();
+        let mut args = split_top_level_args(&inner);
+        // Strip trailing IL2CPP hidden `MethodInfo*` argument `0`.
+        let expected_with_this = callee.param_count + usize::from(!callee.is_static);
+        if args.last().is_some_and(|a| a == "0")
+            && (callee.is_generic_inst || args.len() > expected_with_this)
+        {
+            args.pop();
+        }
+        if !is_static_caller {
+            for a in &mut args {
+                if matches!(a.as_str(), "x0" | "arm_r0" | "rcx") {
+                    *a = "this".to_owned();
+                }
+            }
+        }
+        let rep = if callee.method_name == "_ctor" && !args.is_empty() {
+            let target_var = args[0].clone();
+            let ctor_args = args[1..].join(", ");
+            let new_expr = format!("new {}({ctor_args})", callee.declaring_cls);
+            *ctor_hit = Some((target_var.clone(), new_expr.clone()));
+            format!("{target_var} = {new_expr}")
+        } else if callee.declaring_cls == "Object"
+            && callee.method_name == "op_Equality"
+            && args.len() == 2
+        {
+            let rhs = if args[1] == "0" { "null" } else { &args[1] };
+            format!("({} == {rhs})", args[0])
+        } else if callee.declaring_cls == "Object"
+            && callee.method_name == "op_Inequality"
+            && args.len() == 2
+        {
+            let rhs = if args[1] == "0" { "null" } else { &args[1] };
+            format!("({} != {rhs})", args[0])
+        } else if !callee.is_static && !args.is_empty() {
+            let recv = args[0].clone();
+            let rest = &args[1..];
+            if let Some(prop) = callee.method_name.strip_prefix("get_")
+                && rest.is_empty()
+            {
+                format!("{recv}.{prop}")
+            } else if let Some(prop) = callee.method_name.strip_prefix("set_")
+                && rest.len() == 1
+            {
+                format!("{recv}.{prop} = {}", rest[0])
+            } else {
+                format!("{recv}.{}({})", callee.method_name, rest.join(", "))
+            }
+        } else {
+            format!(
+                "{}.{}({})",
+                callee.declaring_cls,
+                callee.method_name,
+                args.join(", ")
+            )
+        };
+        s.replace_range(pos..=close_idx, &rep);
+        cursor = pos + rep.len();
+    }
+    // Rewrite string literal references (`DAT_...` / `0x...`).
+    let empty_va_map: std::collections::HashMap<u64, String> = std::collections::HashMap::new();
+    rewrite_calls_and_literals_o1(&s, &empty_va_map, string_literals)
+}
+
 fn translate_il2cpp_c_to_csharp_body_v2(
     c_body: &str,
     fields: &[il2cpp::Il2CppFieldRecord],
-    va_to_cs_method: &std::collections::HashMap<u64, String>,
+    va_to_meta: &std::collections::HashMap<u64, Il2CppCalleeMeta>,
     string_literals: &BTreeMap<u64, String>,
     param_names: &[String],
     type_fields_by_simple: &std::collections::HashMap<String, Vec<(u32, String, Option<String>)>>,
@@ -3379,8 +3665,10 @@ fn translate_il2cpp_c_to_csharp_body_v2(
     ptr_size: u64,
 ) -> (Vec<String>, bool) {
     let mut field_by_off: std::collections::HashMap<u32, String> =
-        std::collections::HashMap::with_capacity(fields.len());
+        std::collections::HashMap::with_capacity(fields.len() * 2);
     let mut field_type_by_name: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    let mut vec_struct_fields: std::collections::HashMap<u32, (String, usize)> =
         std::collections::HashMap::new();
     for (fi, fld) in fields.iter().enumerate() {
         let off = fld
@@ -3389,7 +3677,26 @@ fn translate_il2cpp_c_to_csharp_body_v2(
         let fnm = sanitize_cs_ident(&fld.name);
         field_by_off.insert(off, fnm.clone());
         if let Some(ref rt) = fld.resolved_type {
-            field_type_by_name.insert(fnm, rt.clone());
+            field_type_by_name.insert(fnm.clone(), rt.clone());
+            let short = rt.rsplit('.').next().unwrap_or(rt.as_str());
+            let lanes: &[&str] = match short {
+                "Vector2" => &["x", "y"],
+                "Vector3" => &["x", "y", "z"],
+                "Vector4" | "Quaternion" => &["x", "y", "z", "w"],
+                "Color" => &["r", "g", "b", "a"],
+                _ => &[],
+            };
+            if !lanes.is_empty() {
+                vec_struct_fields.insert(off, (fnm.clone(), lanes.len()));
+                for (li, lane) in lanes.iter().enumerate() {
+                    let sub_off = off + (li as u32) * 4;
+                    if li > 0 {
+                        field_by_off
+                            .entry(sub_off)
+                            .or_insert_with(|| format!("{fnm}.{lane}"));
+                    }
+                }
+            }
         }
     }
 
@@ -3423,18 +3730,226 @@ fn translate_il2cpp_c_to_csharp_body_v2(
         &["arm_r0", "x0", "w0", "rcx", "rdi", "arg0"]
     };
 
+    // Structured pre-pass: drop `struct s_* { ... };`, `extern`, callee-save spills,
+    // IL2CPP runtime-init blocks, null-check trap blocks, and fold SIMD struct-return triples.
+    let raw_lines: Vec<&str> = c_body.lines().collect();
+    let mut pre_lines: Vec<String> = Vec::with_capacity(raw_lines.len());
+    let mut i = 0usize;
+    let mut skipped_outer_sig = false;
+    while i < raw_lines.len() {
+        let t = raw_lines[i].trim();
+        if t.is_empty() {
+            i += 1;
+            continue;
+        }
+        if t.starts_with("struct ") && t.ends_with('{') {
+            let mut d = 1i32;
+            i += 1;
+            while i < raw_lines.len() && d > 0 {
+                for ch in raw_lines[i].chars() {
+                    if ch == '{' {
+                        d += 1;
+                    } else if ch == '}' {
+                        d -= 1;
+                    }
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if !skipped_outer_sig && i < 8 && (t.starts_with("//") || is_nested_c_signature_line(t)) {
+            if is_nested_c_signature_line(t) {
+                skipped_outer_sig = true;
+            }
+            i += 1;
+            continue;
+        }
+        if is_nested_c_signature_line(t)
+            || t.starts_with("// assumes:")
+            || t.starts_with("// name:")
+            || t.starts_with("extern ")
+            || t.contains("il2cpp_codegen_initialize_runtime_metadata")
+            || t.contains("il2cpp_codegen_raise_null_reference_exception")
+            || t.contains("__opaque(")
+            || t.contains("__no_fallthrough();")
+        {
+            i += 1;
+            continue;
+        }
+        // Drop pure callee-save spill lines (`local_30 = x30;`, `local_30 = local_30;`)
+        if let Some((lhs, rhs)) = t.strip_suffix(';').and_then(|s| s.split_once(" = ")) {
+            let lh = lhs.trim();
+            let rh = rhs.trim();
+            let is_callee_save = matches!(
+                rh,
+                "x19"
+                    | "x20"
+                    | "x21"
+                    | "x22"
+                    | "x23"
+                    | "x24"
+                    | "x25"
+                    | "x26"
+                    | "x27"
+                    | "x28"
+                    | "x29"
+                    | "x30"
+                    | "w19"
+                    | "w20"
+                    | "w21"
+                    | "w22"
+            );
+            if (lh.starts_with("local_") && is_callee_save) || lh == rh {
+                i += 1;
+                continue;
+            }
+        }
+        // Drop uninitialized C local declarations (`long local_30, local_20;`, `uint128_t v6;`, `struct s_* *v121;`).
+        if !t.contains('=')
+            && !t.contains('(')
+            && t.ends_with(';')
+            && (t.starts_with("long local_")
+                || t.starts_with("uint64_t ")
+                || t.starts_with("int64_t ")
+                || t.starts_with("uint32_t ")
+                || t.starts_with("int32_t ")
+                || t.starts_with("uint128_t ")
+                || t.starts_with("struct ")
+                || t.starts_with("long *")
+                || t.starts_with("int *")
+                || t.starts_with("byte *")
+                || t.starts_with("long v")
+                || t.starts_with("int v"))
+        {
+            i += 1;
+            continue;
+        }
+        // Elide balanced IL2CPP runtime-init `if (!__extract8_1_at0(g_...)) { ... }` blocks.
+        if (t.starts_with("if (!__extract8_1_at0(g_") || t.starts_with("if ((g_"))
+            && t.ends_with('{')
+        {
+            let mut j = i + 1;
+            let mut d = 1i32;
+            let mut only_init = true;
+            while j < raw_lines.len() && d > 0 {
+                let bt = raw_lines[j].trim();
+                for ch in bt.chars() {
+                    if ch == '{' {
+                        d += 1;
+                    } else if ch == '}' {
+                        d -= 1;
+                    }
+                }
+                if d > 0
+                    && !bt.is_empty()
+                    && !bt.contains("g_")
+                    && !bt.contains("sub_")
+                    && !bt.contains(" = 1;")
+                {
+                    only_init = false;
+                }
+                j += 1;
+            }
+            if only_init && d == 0 {
+                i = j;
+                continue;
+            }
+        }
+        // Elide balanced IL2CPP null-check trap `if (v == 0) { ... __no_fallthrough(); }` blocks.
+        if t.starts_with("if (") && t.contains("== 0)") && t.ends_with('{') {
+            let mut j = i + 1;
+            let mut d = 1i32;
+            let mut has_trap = false;
+            while j < raw_lines.len() && d > 0 && j <= i + 6 {
+                let bt = raw_lines[j].trim();
+                if bt.contains("__no_fallthrough") || bt.contains("raise_null_reference_exception")
+                {
+                    has_trap = true;
+                }
+                for ch in bt.chars() {
+                    if ch == '{' {
+                        d += 1;
+                    } else if ch == '}' {
+                        d -= 1;
+                    }
+                }
+                j += 1;
+            }
+            if has_trap && d == 0 {
+                i = j;
+                continue;
+            }
+        }
+        // Fold ARM64 SIMD `Vector2/3/4/Color/Quaternion` return triples (`__result_v0..vN`).
+        if t.contains("sub_")
+            && t.ends_with(';')
+            && i + 4 < raw_lines.len()
+            && raw_lines[i + 1].contains("__result_v0()")
+        {
+            let mut lanes = 0usize;
+            while i + 1 + lanes < raw_lines.len()
+                && raw_lines[i + 1 + lanes].contains(&format!("__result_v{lanes}()"))
+            {
+                lanes += 1;
+            }
+            if (2..=4).contains(&lanes) && i + 1 + lanes * 2 <= raw_lines.len() {
+                let first_store = raw_lines[i + 1 + lanes].trim();
+                let mut base_off_opt = None;
+                for &reg in this_regs {
+                    let arrow = format!("{reg}->field_");
+                    if let Some(rest) = first_store.strip_prefix(&arrow)
+                        && let Some((hx, _)) = rest.split_once(" = ")
+                    {
+                        base_off_opt = u32::from_str_radix(hx.trim(), 16).ok();
+                        break;
+                    }
+                }
+                if let Some(boff) = base_off_opt
+                    && let Some((fld_name, expected_lanes)) = vec_struct_fields.get(&boff)
+                    && *expected_lanes == lanes
+                {
+                    let call_rhs = t
+                        .split_once(" = ")
+                        .map(|(_, r)| r)
+                        .unwrap_or(t)
+                        .trim_end_matches(';')
+                        .trim();
+                    pre_lines.push(format!("this.{fld_name} = {call_rhs};"));
+                    i += 1 + lanes * 2;
+                    continue;
+                }
+            }
+        }
+        pre_lines.push(t.to_owned());
+        i += 1;
+    }
+    // Strip the single trailing outer closing brace of the C function definition if balanced.
+    if pre_lines.last().is_some_and(|l| l == "}") {
+        let opens: usize = pre_lines
+            .iter()
+            .map(|l| l.chars().filter(|&c| c == '{').count())
+            .sum();
+        let closes: usize = pre_lines
+            .iter()
+            .map(|l| l.chars().filter(|&c| c == '}').count())
+            .sum();
+        if closes > opens {
+            pre_lines.pop();
+        }
+    }
+
     let mut out = Vec::new();
     let mut returns_value = false;
     let mut local_types: std::collections::HashMap<String, String> =
         std::collections::HashMap::new();
     let mut this_aliases: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
     let mut ref_locals: BTreeSet<String> = BTreeSet::new();
-    let mut skipped_outer_sig = false;
+    let mut indent_depth = 0usize;
+    let mut last_store: Option<(String, String)> = None;
 
-    let raw_lines: Vec<&str> = c_body.lines().collect();
     let any_indexed_at_object_offset = |var: &str, elem_sz: u32| -> bool {
         let pat = format!("{var}[");
-        raw_lines.iter().any(|l| {
+        pre_lines.iter().any(|l| {
             let Some(pos) = l.find(&pat) else {
                 return false;
             };
@@ -3470,32 +3985,14 @@ fn translate_il2cpp_c_to_csharp_body_v2(
         }
     };
 
-    for (idx, raw) in raw_lines.iter().enumerate() {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
+    for trimmed in &pre_lines {
+        if trimmed == "}" {
+            indent_depth = indent_depth.saturating_sub(1);
+            out.push(format!("{}}}", "    ".repeat(indent_depth)));
             continue;
         }
-        if !skipped_outer_sig
-            && idx < 4
-            && (trimmed.starts_with("//") || is_nested_c_signature_line(trimmed))
-        {
-            if is_nested_c_signature_line(trimmed) {
-                skipped_outer_sig = true;
-            }
-            continue;
-        }
-        if is_nested_c_signature_line(trimmed) {
-            continue;
-        }
-        if trimmed == "{" || trimmed == "}" {
-            continue;
-        }
-        // Elide IL2CPP runtime initialization & null-check traps
-        if trimmed.contains("il2cpp_codegen_initialize_runtime_metadata")
-            || trimmed.contains("il2cpp_codegen_raise_null_reference_exception")
-            || trimmed.contains("__opaque(")
-        {
-            continue;
+        if trimmed.starts_with("} else") {
+            indent_depth = indent_depth.saturating_sub(1);
         }
 
         // 0. Track `this` pointer aliases (`T *v = (T *)x0;`, `int *v1 = *(int **)x0;`)
@@ -3530,13 +4027,22 @@ fn translate_il2cpp_c_to_csharp_body_v2(
                     continue;
                 }
                 ref_locals.insert(lhs_id.to_owned());
-                out.push(format!("var {lhs_id} = this;"));
+                out.push(format!(
+                    "{}var {lhs_id} = this;",
+                    "    ".repeat(indent_depth)
+                ));
                 continue;
             }
         }
 
-        // 1. Resolve `this.<Field>` from exact `fieldOffsets`
-        let mut s = rewrite_this_field_derefs(trimmed, &field_by_off, this_regs);
+        let mut s = trimmed
+            .replace(" /* arguments inferred */", "")
+            .replace("/*float*/ ", "")
+            .replace("/*double*/ ", "");
+
+        // 1. Resolve `this.<Field>` from exact `fieldOffsets` + byte-comment offsets + `x0->field_XX`.
+        s = rewrite_il2cpp_byte_comment_offsets(&s, &field_by_off, this_regs);
+        s = rewrite_this_field_derefs(&s, &field_by_off, this_regs);
 
         // 1b. Rewrite `v[idx]` and `v == 0` for `this` aliases and direct `this` registers (`x0[idx]`).
         for (alias, elem_sz) in &this_aliases {
@@ -3581,10 +4087,40 @@ fn translate_il2cpp_c_to_csharp_body_v2(
             }
         }
 
-        // 3. O(1) call-target & string-literal rewrite
-        s = rewrite_calls_and_literals_o1(&s, va_to_cs_method, string_literals);
+        // Elide IL2CPP GC write barriers immediately following `this.<fld> = <val>;`.
+        if let Some((ref lf, ref lv)) = last_store
+            && s.starts_with("sub_")
+            && let Some(op) = s.find('(')
+            && let Some(cp) = find_matching_paren_cs(&s, op)
+        {
+            let bargs = split_top_level_args(&s[op + 1..cp]);
+            if bargs.len() == 2
+                && (bargs[0] == *lf || bargs[0] == format!("&{lf}"))
+                && bargs[1] == *lv
+            {
+                last_store = None;
+                continue;
+            }
+        }
 
-        // 4. Strip C scalar casts & normalize types
+        // 3. Idiomatic cross-assembly & generic call rewrite + string literals.
+        let mut ctor_hit: Option<(String, String)> = None;
+        s = rewrite_il2cpp_calls_idiomatic(
+            &s,
+            va_to_meta,
+            string_literals,
+            is_static,
+            &mut ctor_hit,
+        );
+        if let Some((var, new_expr)) = ctor_hit
+            && let Some(prev) = out.last_mut()
+            && prev.trim_start().starts_with(&format!("var {var} = "))
+        {
+            *prev = format!("{}var {var} = {new_expr};", "    ".repeat(indent_depth));
+            continue;
+        }
+
+        // 4. Strip C scalar casts & normalize declarations to C# `var` / `byte`.
         for cast in [
             "(int64_t)",
             "(uint64_t)",
@@ -3600,24 +4136,61 @@ fn translate_il2cpp_c_to_csharp_body_v2(
         ] {
             s = s.replace(cast, "");
         }
+        for c_decl in [
+            "uint128_t ",
+            "uint64_t ",
+            "int64_t ",
+            "uint32_t ",
+            "int32_t ",
+            "uint8_t ",
+            "long *",
+            "int *",
+            "byte *",
+            "long ",
+        ] {
+            if let Some(rest) = s.strip_prefix(c_decl)
+                && rest.contains(" = ")
+            {
+                let rest = rest.trim_start().trim_start_matches('*').trim_start();
+                s = format!("var {rest}");
+                break;
+            }
+        }
         s = s
             .replace("uint64_t ", "long ")
             .replace("int64_t ", "long ")
             .replace("uint32_t ", "int ")
-            .replace("int32_t ", "int ");
+            .replace("int32_t ", "int ")
+            .replace("uint8_t ", "byte ");
 
-        // 5. Word-boundary ABI register -> parameter name + clean residual `arm_r*`/`unknown_*`
+        // 5. Word-boundary ABI register -> parameter name + clean residual `arm_r*`/`unknown_*`.
         s = replace_word_tokens(&s, &reg_map);
         s = clean_arm_pseudo_intrinsics(&s);
-        // Clean residual `*(type *)(base + 0xNN)` into readable field/mem access.
         s = rewrite_residual_derefs(&s);
+        // Unwrap `Mem.Read(this.<field>)` -> `this.<field>`.
+        while let Some(pos) = s.find("Mem.Read(this.") {
+            let start = pos + "Mem.Read(".len();
+            if let Some(rel_end) = s[start..].find(')') {
+                let fld = s[start..start + rel_end].to_owned();
+                if fld
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+                {
+                    s.replace_range(pos..start + rel_end + 1, &fld);
+                } else {
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
         for rl in &ref_locals {
             s = s
                 .replace(&format!("({rl} == 0)"), &format!("({rl} == null)"))
                 .replace(&format!("({rl} != 0)"), &format!("({rl} != null)"));
         }
 
-        // 6. Clean `bool` / reference / `void` return idioms (including inline `if (...) return 0;`)
+        // 6. Clean `bool` / reference / `void` return idioms.
         if let Some(mr) = meta_ret {
             if mr == "bool" {
                 s = s
@@ -3649,14 +4222,37 @@ fn translate_il2cpp_c_to_csharp_body_v2(
                 s = s.replace("return 0;", "return null;");
             }
         }
+        // Collapse dead `v8; return;` emitted by void epilogues (must run after step 6).
+        if let Some((prefix, _)) = s.split_once("; return;") {
+            let p = prefix.trim();
+            if !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                s = "return;".to_owned();
+            }
+        }
         if s.contains("return ") && !s.contains("return;") {
             returns_value = true;
         }
-        if s.contains("goto ") {
-            out.push(format!("// {s}"));
+        if let Some((lhs, rhs)) = s.strip_suffix(';').and_then(|x| x.split_once(" = "))
+            && lhs.trim().starts_with("this.")
+        {
+            last_store = Some((lhs.trim().to_owned(), rhs.trim().to_owned()));
         } else {
-            out.push(s);
+            last_store = None;
         }
+
+        let pad = "    ".repeat(indent_depth);
+        if s.contains("goto ") {
+            out.push(format!("{pad}// {s}"));
+        } else {
+            out.push(format!("{pad}{s}"));
+        }
+        if s.ends_with('{') {
+            indent_depth = (indent_depth + 1).min(8);
+        }
+    }
+    while indent_depth > 0 {
+        indent_depth -= 1;
+        out.push(format!("{}}}", "    ".repeat(indent_depth)));
     }
     if out.is_empty() {
         out.push("// Lifted empty body".into());
@@ -3761,32 +4357,15 @@ pub fn decompile_csharp_path(
     opts: &CSharpDecompileOptions,
 ) -> Result<CSharpAstReport, String> {
     if crate::split_apk::is_split_container_path(input) {
-        if let Ok((_src, meta_bytes, _parsed)) =
-            il2cpp::discover_and_parse_metadata_from_container(input)
+        if let Ok(cached) =
+            il2cpp::load_cached_il2cpp_container(input, store_root, opts.class_filter.as_deref())
         {
-            let vc = crate::split_apk::VirtualSplitContainer::open(input)
-                .map_err(|e| format!("failed to open split APK: {e}"))?;
-            let so_hit = vc
-                .find_by_suffix("lib/arm64-v8a/libil2cpp.so")
-                .into_iter()
-                .next()
-                .or_else(|| vc.find_by_suffix("libil2cpp.so").into_iter().next());
-            let _td;
-            let native_p = if let Some(hit) = so_hit {
-                let td = crate::oss_resolver::create_scoped_temp_dir("csharp_split_so")
-                    .map_err(|e| e.to_string())?;
-                let p = td.path().join("libil2cpp.so");
-                let so_bytes = vc
-                    .read_specific(&hit.inner_apk, &hit.virtual_path)
-                    .map_err(|e| e.to_string())?;
-                fs::write(&p, so_bytes).map_err(|e| e.to_string())?;
-                _td = Some(td);
-                Some(p)
-            } else {
-                _td = None;
-                None
-            };
-            return decompile_unity_il2cpp(&meta_bytes, native_p.as_deref(), store_root, opts);
+            return decompile_unity_il2cpp_with_parsed(
+                cached.parsed,
+                cached.so_path.as_deref(),
+                store_root,
+                opts,
+            );
         }
         // Fallback: Xamarin.Android / .NET MAUI `assemblies.blob` (`XABA`/`XALZ`) inside split APK / AAB.
         if let Ok((_fmt, dlls)) = crate::xamarin_blob::load_xamarin_assemblies_from_path(input)
@@ -3812,52 +4391,17 @@ pub fn decompile_csharp_path(
             f.read_exact(&mut h).ok().map(|_| h == *b"PK\x03\x04")
         })
         .unwrap_or(false);
-    // Wave 9.1: Stream single `.apk`/`.zip` IL2CPP containers without reading 800 MB into RAM.
+    // Wave 9.1 + v1.1.0: Single-pass cached extraction + demand-driven `MetadataRegistration`.
     if (ext_low == "apk" || (is_zip_head && ext_low != "dll" && ext_low != "exe"))
-        && let Ok((_src, meta_bytes, _parsed)) =
-            il2cpp::discover_and_parse_metadata_from_container(input)
+        && let Ok(cached) =
+            il2cpp::load_cached_il2cpp_container(input, store_root, opts.class_filter.as_deref())
     {
-        let _td;
-        let native_p = if let Ok(f) = fs::File::open(input)
-            && let Ok(mut zip) = zip::ZipArchive::new(f)
-        {
-            let mut so_name: Option<String> = None;
-            for i in 0..zip.len().min(262_144) {
-                if let Ok(e) = zip.by_index_raw(i)
-                    && let Ok(nc) = e.name()
-                {
-                    let n = nc.into_owned();
-                    let low = n.to_ascii_lowercase();
-                    if low.ends_with("libil2cpp.so") {
-                        if so_name.is_none() || low.contains("arm64-v8a") {
-                            so_name = Some(n);
-                        }
-                    }
-                }
-            }
-            if let Some(sn) = so_name
-                && let Ok(mut entry) = zip.by_name(&sn)
-                && let Ok(td) = crate::oss_resolver::create_scoped_temp_dir("csharp_apk_so")
-            {
-                let p = td.path().join("libil2cpp.so");
-                if let Ok(mut out) = fs::File::create(&p)
-                    && std::io::copy(&mut entry, &mut out).is_ok()
-                {
-                    _td = Some(td);
-                    Some(p)
-                } else {
-                    _td = None;
-                    None
-                }
-            } else {
-                _td = None;
-                None
-            }
-        } else {
-            _td = None;
-            None
-        };
-        return decompile_unity_il2cpp(&meta_bytes, native_p.as_deref(), store_root, opts);
+        return decompile_unity_il2cpp_with_parsed(
+            cached.parsed,
+            cached.so_path.as_deref(),
+            store_root,
+            opts,
+        );
     }
     let bytes = fs::read(input).map_err(|e| format!("failed to read {}: {e}", input.display()))?;
     if bytes.starts_with(crate::xamarin_blob::XALZ_MAGIC) {

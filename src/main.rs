@@ -3283,6 +3283,48 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Unified extractor for mobile/3D game formats (`BLK\x1a` Zstd+DDS/ASTC+Frames, `BIN1` XML, `FGUI`/raw `.astc`/`.csb`/`.blu`, and `YPM\x07` -> `.glb`).
+    MobileAssets {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack `BLK\x1a` v3 Zstd containers (DDS ASTC/BCn/ETC/DX10 -> PNG + `<Frames>` XML sprite slices) and report v4/`PLXE` entries.
+    BlkUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+    },
+    /// Decode `BIN1` NUL-delimited binary XML files to UTF-8 XML and detect `TextureAtlas`, 9-slice `Insets`, and half-mirror sprites.
+    Bin1Decode {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+    },
+    /// Unpack `FGUI` (`.fui`) UI packages, raw ARM `.astc` (`13 ab a1 5c`) atlases, `.csb` FlatBuffers UI, and `.blu` voxel blueprints.
+    FguiUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+    },
+    /// Decode gzipped `YPM\x07` 11-stream compressed 3D models and embedded textures into binary glTF 2.0 `.glb`.
+    YpmDecode {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+    },
     /// Reconstruct Android `res/layout/*.xml`, `res/values/*.xml`, View Containers & Dagger/Hilt DI graphs.
     AndroidRes {
         path: PathBuf,
@@ -7654,6 +7696,49 @@ fn run(command: Command) -> Result<()> {
             if json || true {
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             }
+        }
+        Command::MobileAssets {
+            path,
+            output,
+            limit,
+            json: _,
+        } => {
+            let rep =
+                cuts::mobile_game_assets::extract_mobile_assets(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::BlkUnpack {
+            path,
+            output,
+            limit,
+        } => {
+            let rep = cuts::mobile_game_assets::unpack_blk_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Bin1Decode {
+            path,
+            output,
+            limit,
+        } => {
+            let rep = cuts::mobile_game_assets::decode_bin1_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FguiUnpack {
+            path,
+            output,
+            limit,
+        } => {
+            let rep =
+                cuts::mobile_game_assets::unpack_fgui_suite_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::YpmDecode {
+            path,
+            output,
+            limit,
+        } => {
+            let rep = cuts::mobile_game_assets::decode_ypm_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::AndroidRes { path, output, json } => {
             let rep = cuts::android_components::reconstruct_android_components(
