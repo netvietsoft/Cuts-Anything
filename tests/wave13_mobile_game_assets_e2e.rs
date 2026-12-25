@@ -1334,3 +1334,333 @@ fn test_gdx_atlas_rotate_split_and_mobile_game_kit_standalone() {
     assert_eq!(&rrgba[4 * 4..4 * 4 + 4], &[0, 0, 255, 255]);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_wave15_cocos_uuid_pkm_pvr_ccz_and_bundle_slicing() {
+    use cuts::mobile_game_assets::{
+        ImageExportFlags, decode_cocos_uuid, decode_pkm_to_rgba8, decode_pvr_or_ccz_to_rgba8,
+        unpack_cocos_path_with_flags,
+    };
+    use cuts::unity_media::encode_rgba8_png;
+    use flate2::Compression;
+    use flate2::write::ZlibEncoder;
+    use std::io::Write;
+
+    // 1. Cocos Creator 22-char and 23-char UUID decompression.
+    let u22 = decode_cocos_uuid("f0BIwQ8D5Ml7nTNQbh1YlS").unwrap();
+    assert_eq!(u22, "f0048c10-f03e-4c97-b9d3-3506e1d58952");
+    let u23 = decode_cocos_uuid("a1b2c3d4e5f6g7h8i9j0k1l").unwrap();
+    assert_eq!(u23.len(), 36);
+    assert_eq!(
+        decode_cocos_uuid("f0BIwQ8D5Ml7nTNQbh1YlS@f9941").unwrap(),
+        "f0048c10-f03e-4c97-b9d3-3506e1d58952@f9941"
+    );
+
+    // 2. PKM 10 (ETC1 4x4 block -> 4x4 RGBA8).
+    let mut pkm = Vec::new();
+    pkm.extend_from_slice(b"PKM 10");
+    pkm.extend_from_slice(&0u16.to_be_bytes());
+    pkm.extend_from_slice(&4u16.to_be_bytes());
+    pkm.extend_from_slice(&4u16.to_be_bytes());
+    pkm.extend_from_slice(&4u16.to_be_bytes());
+    pkm.extend_from_slice(&4u16.to_be_bytes());
+    pkm.extend_from_slice(&[0u8; 8]);
+    let (kw, kh, krgba) = decode_pkm_to_rgba8(&pkm).unwrap();
+    assert_eq!((kw, kh), (4, 4));
+    assert_eq!(krgba.len(), 4 * 4 * 4);
+
+    // 3. PVRv3 RGBA8888 wrapped in CCZ! zlib (compression type 0).
+    let mut pvr = vec![0u8; 52 + 2 * 2 * 4];
+    pvr[0..4].copy_from_slice(b"PVR\x03");
+    let rgba_fmt = u64::from_le_bytes([b'r', b'g', b'b', b'a', 8, 8, 8, 8]);
+    pvr[8..16].copy_from_slice(&rgba_fmt.to_le_bytes());
+    pvr[24..28].copy_from_slice(&2u32.to_le_bytes());
+    pvr[28..32].copy_from_slice(&2u32.to_le_bytes());
+    pvr[52..].copy_from_slice(&[
+        255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
+    ]);
+    let mut zenc = ZlibEncoder::new(Vec::new(), Compression::default());
+    zenc.write_all(&pvr).unwrap();
+    let zbody = zenc.finish().unwrap();
+    let mut ccz = Vec::new();
+    ccz.extend_from_slice(b"CCZ!");
+    ccz.extend_from_slice(&0u16.to_be_bytes());
+    ccz.extend_from_slice(&2u16.to_be_bytes());
+    ccz.extend_from_slice(&0u32.to_be_bytes());
+    ccz.extend_from_slice(&(pvr.len() as u32).to_be_bytes());
+    ccz.extend_from_slice(&zbody);
+    let (pw, ph, prgba) = decode_pvr_or_ccz_to_rgba8(&ccz).unwrap();
+    assert_eq!((pw, ph), (2, 2));
+    assert_eq!(&prgba[0..4], &[255, 0, 0, 255]);
+    // Encrypted CCZp must fail cleanly.
+    assert!(
+        decode_pvr_or_ccz_to_rgba8(b"CCZp\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+            .is_err()
+    );
+
+    // 4. Synthetic Cocos bundle (`config.json` + `import/` SpriteFrame + `.png` atlas + `.pkm`).
+    let dir = temp_dir("w15_cocos");
+    let in_dir = dir.join("bundle");
+    let out_dir = dir.join("out");
+    fs::create_dir_all(in_dir.join("import")).unwrap();
+    fs::create_dir_all(in_dir.join("native")).unwrap();
+    fs::write(
+        in_dir.join("config.json"),
+        serde_json::json!({
+            "uuids": ["f0BIwQ8D5Ml7nTNQbh1YlS"],
+            "paths": { "0": ["ui/btn_play", 1] }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(
+        in_dir
+            .join("native")
+            .join("f0048c10-f03e-4c97-b9d3-3506e1d58952.png"),
+        encode_rgba8_png(8, 8, &vec![200u8, 80, 40, 255].repeat(64)).unwrap(),
+    )
+    .unwrap();
+    fs::write(in_dir.join("native").join("icon.pkm"), &pkm).unwrap();
+    fs::write(in_dir.join("native").join("card.pvr.ccz"), &ccz).unwrap();
+    fs::write(
+        in_dir.join("import").join("frame.json"),
+        serde_json::json!({
+            "name": "btn_play",
+            "texture": "f0BIwQ8D5Ml7nTNQbh1YlS",
+            "rect": { "x": 1, "y": 1, "width": 4, "height": 4 },
+            "rotated": false,
+            "capInsets": [1, 1, 1, 1]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let rep =
+        unpack_cocos_path_with_flags(&in_dir, Some(&out_dir), 50, &ImageExportFlags::default())
+            .unwrap();
+    assert_eq!(rep.configs_parsed, 1);
+    assert_eq!(rep.uuids_mapped, 1);
+    assert_eq!(rep.pkm_decoded, 1);
+    assert_eq!(rep.pvr_ccz_decoded, 1);
+    assert_eq!(rep.sprites_sliced, 1);
+    assert_eq!(rep.nine_slice_hints, 1);
+    assert!(out_dir.join("cocos_sprites").join("btn_play.png").is_file());
+    assert!(out_dir.join("uuid-map.json").is_file());
+    assert!(out_dir.join("css_hints.json").is_file());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_wave15_spine38_skel_to_json_roundtrip() {
+    use cuts::spine_skel::decode_spine_skel_to_json;
+
+    fn push_varint(out: &mut Vec<u8>, mut v: u32) {
+        loop {
+            let mut b = (v & 0x7f) as u8;
+            v >>= 7;
+            if v != 0 {
+                b |= 0x80;
+            }
+            out.push(b);
+            if v == 0 {
+                break;
+            }
+        }
+    }
+    fn push_str(out: &mut Vec<u8>, s: &str) {
+        push_varint(out, s.len() as u32 + 1);
+        out.extend_from_slice(s.as_bytes());
+    }
+    fn push_f32(out: &mut Vec<u8>, f: f32) {
+        out.extend_from_slice(&f.to_be_bytes());
+    }
+
+    let mut b = Vec::new();
+    // Header: hash, version "3.8.99", x, y, w, h, nonessential=false
+    push_str(&mut b, "abc123hash");
+    push_str(&mut b, "3.8.99");
+    for v in [0.0f32, 0.0, 128.0, 256.0] {
+        push_f32(&mut b, v);
+    }
+    b.push(0); // nonessential = false
+    // String table: 1 string ("hero_body")
+    push_varint(&mut b, 1);
+    push_str(&mut b, "hero_body");
+    // Bones: 1 root bone
+    push_varint(&mut b, 1);
+    push_str(&mut b, "root");
+    for v in [0.0f32, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 10.0] {
+        push_f32(&mut b, v);
+    }
+    push_varint(&mut b, 0); // transform mode normal
+    b.push(0); // skinRequired false
+    // Slots: 1 slot
+    push_varint(&mut b, 1);
+    push_str(&mut b, "body_slot");
+    push_varint(&mut b, 0); // bone 0
+    b.extend_from_slice(&0xffff_ffffu32.to_be_bytes()); // color
+    b.extend_from_slice(&0xffff_ffffu32.to_be_bytes()); // dark = unset
+    push_varint(&mut b, 1); // string ref #1 ("hero_body")
+    push_varint(&mut b, 0); // blend normal
+    // IK, Transform, Path = 0 each
+    push_varint(&mut b, 0);
+    push_varint(&mut b, 0);
+    push_varint(&mut b, 0);
+    // Default skin: 1 slot -> 1 region attachment
+    push_varint(&mut b, 1);
+    push_varint(&mut b, 0); // slot 0
+    push_varint(&mut b, 1); // 1 attachment
+    push_varint(&mut b, 1); // key "hero_body"
+    push_varint(&mut b, 1); // inner name "hero_body"
+    b.push(0); // region type
+    push_varint(&mut b, 0); // path null
+    for v in [0.0f32, 0.0, 0.0, 1.0, 1.0, 64.0, 96.0] {
+        push_f32(&mut b, v);
+    }
+    b.extend_from_slice(&0xffff_ffffu32.to_be_bytes());
+    // Extra skins = 0, Events = 0
+    push_varint(&mut b, 0);
+    push_varint(&mut b, 0);
+    // Animations: 1 ("idle"), 0 slots, 1 bone (rotate 2 frames)
+    push_varint(&mut b, 1);
+    push_str(&mut b, "idle");
+    push_varint(&mut b, 0); // slots
+    push_varint(&mut b, 1); // bones
+    push_varint(&mut b, 0); // bone 0
+    push_varint(&mut b, 1); // 1 timeline
+    b.push(0); // rotate
+    push_varint(&mut b, 2); // 2 frames
+    push_f32(&mut b, 0.0);
+    push_f32(&mut b, 0.0);
+    b.push(0); // linear curve
+    push_f32(&mut b, 0.5);
+    push_f32(&mut b, 15.0);
+    // IK, transform, path, deform, drawOrder, events = 0
+    for _ in 0..6 {
+        push_varint(&mut b, 0);
+    }
+
+    let j = decode_spine_skel_to_json(&b).unwrap();
+    assert_eq!(j["skeleton"]["spine"], "3.8.99");
+    assert_eq!(j["bones"][0]["name"], "root");
+    assert_eq!(j["slots"][0]["name"], "body_slot");
+    assert_eq!(
+        j["skins"][0]["attachments"]["body_slot"]["hero_body"]["type"],
+        "region"
+    );
+    assert_eq!(
+        j["animations"]["idle"]["bones"]["root"]["rotate"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // Non-Spine proprietary blob must be rejected cleanly.
+    assert!(decode_spine_skel_to_json(b"H\x9b2B\xc8\x00\x00\x00\x28\x05body\x00").is_err());
+}
+
+#[test]
+fn test_wave15_kit_collision_disambiguation_and_card_grid_splitter() {
+    use cuts::mobile_game_assets::ImageExportFlags;
+    use cuts::mobile_game_kit::{MobileGameKitOptions, build_mobile_game_kit};
+    use cuts::unity_media::encode_rgba8_png;
+
+    let dir = temp_dir("w15_kit");
+    let in_dir = dir.join("in");
+    let out_dir = dir.join("kit");
+    fs::create_dir_all(in_dir.join("sound/a")).unwrap();
+    fs::create_dir_all(in_dir.join("sound/b")).unwrap();
+    fs::write(
+        in_dir.join("sound/a/endgame1.mp3"),
+        b"ID3\x03\x00\x00\x00\x00\x00\x01",
+    )
+    .unwrap();
+    fs::write(
+        in_dir.join("sound/b/endgame1.mp3"),
+        b"ID3\x03\x00\x00\x00\x00\x00\x02",
+    )
+    .unwrap();
+
+    // 13x5 card grid sheet (260x100 => 20x20 per cell), fill 54 cells opaque and leave 11 transparent.
+    let (w, h) = (260usize, 100usize);
+    let mut sheet = vec![0u8; w * h * 4];
+    for idx in 0..54usize {
+        let r = idx / 13;
+        let c = idx % 13;
+        for py in 0..20usize {
+            for px in 0..20usize {
+                let o = ((r * 20 + py) * w + c * 20 + px) * 4;
+                sheet[o..o + 4].copy_from_slice(&[220, 40, 40, 255]);
+            }
+        }
+    }
+    fs::write(
+        in_dir.join("cardall.png"),
+        encode_rgba8_png(w as u32, h as u32, &sheet).unwrap(),
+    )
+    .unwrap();
+
+    let rep = build_mobile_game_kit(
+        &in_dir,
+        &out_dir,
+        &MobileGameKitOptions {
+            limit: 100,
+            image_flags: ImageExportFlags::default(),
+            audio_format: cuts::fmod_unpack::AudioOutputFormat::Native,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep.standalone_audio_copied, 2,
+        "colliding basenames must both be exported"
+    );
+    assert_eq!(
+        rep.card_grid_sprites_sliced, 54,
+        "54 non-empty card cells must be sliced"
+    );
+    assert!(out_dir.join("audio").join("endgame1.mp3").is_file());
+    assert!(
+        out_dir.join("audio").join("a_endgame1.mp3").is_file()
+            || out_dir.join("audio").join("b_endgame1.mp3").is_file(),
+        "expected disambiguated sibling audio file"
+    );
+    assert!(
+        out_dir
+            .join("gameplay")
+            .join("cardall_card_00.png")
+            .is_file()
+    );
+    assert!(
+        out_dir
+            .join("gameplay")
+            .join("cardall_card_53.png")
+            .is_file()
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_wave15_inno_zlb_solid_lzma_strip_check() {
+    let mut raw = b"zlb\x1a".to_vec();
+    let payload = b"hello world inno chunk test";
+    let crc = {
+        let mut h = 0xffff_ffffu32;
+        for &b in payload {
+            h ^= u32::from(b);
+            for _ in 0..8 {
+                h = if (h & 1) != 0 {
+                    (h >> 1) ^ 0xedb8_8320
+                } else {
+                    h >> 1
+                };
+            }
+        }
+        !h
+    };
+    raw.extend_from_slice(&crc.to_le_bytes());
+    raw.extend_from_slice(payload);
+    assert_eq!(
+        cuts::desktop_installer::strip_inno_crc_chunks(&raw).as_deref(),
+        Some(payload.as_slice())
+    );
+}

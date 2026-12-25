@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,14 @@ pub struct MobileGameKitReport {
     pub fmod_samples_exported: usize,
     #[serde(default)]
     pub gdx_sprites_sliced: usize,
+    #[serde(default)]
+    pub cocos_textures_decoded: usize,
+    #[serde(default)]
+    pub cocos_sprites_sliced: usize,
+    #[serde(default)]
+    pub spine_skel_decoded: usize,
+    #[serde(default)]
+    pub card_grid_sprites_sliced: usize,
     #[serde(default)]
     pub standalone_audio_copied: usize,
     pub blk_dds_decoded: usize,
@@ -221,6 +229,54 @@ fn summarize_dir(dir: &Path) -> KitCategorySummary {
     }
 }
 
+fn disambiguated_dest(dst_dir: &Path, vpath: &str, filename: &str) -> PathBuf {
+    let direct = dst_dir.join(filename);
+    if !direct.exists() {
+        return direct;
+    }
+    let norm = vpath.replace('\\', "/");
+    let parts: Vec<&str> = norm.split('/').filter(|s| !s.is_empty()).collect();
+    let parent = parts
+        .iter()
+        .rev()
+        .skip(1)
+        .find(|&&seg| {
+            !matches!(
+                seg.to_ascii_lowercase().as_str(),
+                "assets" | "res" | "sound" | "sounds" | "audio"
+            )
+        })
+        .or_else(|| parts.iter().rev().nth(1))
+        .copied()
+        .unwrap_or("dup");
+    let safe_parent: String = parent
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let pref = dst_dir.join(format!("{safe_parent}_{filename}"));
+    if !pref.exists() {
+        return pref;
+    }
+    let (stem, ext) = filename.rsplit_once('.').unwrap_or((filename, ""));
+    for idx in 2..=9999usize {
+        let cand = if ext.is_empty() {
+            dst_dir.join(format!("{safe_parent}_{stem}_{idx}"))
+        } else {
+            dst_dir.join(format!("{safe_parent}_{stem}_{idx}.{ext}"))
+        };
+        if !cand.exists() {
+            return cand;
+        }
+    }
+    pref
+}
+
 fn copy_files_into(src_dir: &Path, dst_dir: &Path) {
     let mut stack = vec![src_dir.to_path_buf()];
     while let Some(cur) = stack.pop() {
@@ -231,8 +287,10 @@ fn copy_files_into(src_dir: &Path, dst_dir: &Path) {
                 stack.push(p);
                 continue;
             }
-            if let Some(name) = p.file_name() {
-                let _ = fs::copy(&p, dst_dir.join(name));
+            if let Some(name) = p.file_name().map(|s| s.to_string_lossy().into_owned()) {
+                let rel = p.to_string_lossy();
+                let dst = disambiguated_dest(dst_dir, &rel, &name);
+                let _ = fs::copy(&p, dst);
             }
         }
     }
@@ -417,14 +475,22 @@ pub fn build_mobile_game_kit(
         opts.limit,
         &opts.image_flags,
     )?;
+    let cocos_rep = mobile_game_assets::unpack_cocos_path_with_flags(
+        input,
+        Some(&m_stage.join("cocos")),
+        opts.limit,
+        &opts.image_flags,
+    )?;
 
-    // Route BLK/BIN1/FGUI/LibGDX images into ui/, fx/, gameplay/
+    // Route BLK/BIN1/FGUI/LibGDX/Cocos images into ui/, fx/, gameplay/
     for img_root in [
         m_stage.join("blk").join("blk_sprites"),
         m_stage.join("blk").join("blk_textures"),
         m_stage.join("bin1").join("bin1_sprites"),
         m_stage.join("fgui").join("fgui_sprites"),
         m_stage.join("gdx").join("gdx_sprites"),
+        m_stage.join("cocos").join("cocos_sprites"),
+        m_stage.join("cocos").join("cocos_textures"),
     ] {
         if !img_root.is_dir() {
             continue;
@@ -470,15 +536,19 @@ pub fn build_mobile_game_kit(
                 .and_then(|s| s.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            let dst_dir = match ext.as_str() {
-                "wav" | "ogg" | "mp3" | "au" => &aud_dir,
-                "ttf" | "otf" | "html" | "atlas" => &ui_dir,
-                "skel" | "skel3d" | "anim3d" => &mod_dir,
-                "fsh" | "vsh" | "glsl" | "cginc" | "vso" => &fx_dir,
-                "json" | "swl" | "msk2" | "toml" | "meta" => &lvl_dir,
-                _ => continue,
+            let dst_dir = if name.to_ascii_lowercase().ends_with(".skel.json") {
+                &mod_dir
+            } else {
+                match ext.as_str() {
+                    "wav" | "ogg" | "mp3" | "au" => &aud_dir,
+                    "ttf" | "otf" | "html" | "atlas" => &ui_dir,
+                    "skel" | "skel3d" | "anim3d" => &mod_dir,
+                    "fsh" | "vsh" | "glsl" | "cginc" | "vso" => &fx_dir,
+                    "json" | "swl" | "msk2" | "toml" | "meta" => &lvl_dir,
+                    _ => continue,
+                }
             };
-            let dest = dst_dir.join(&name);
+            let dest = disambiguated_dest(dst_dir, &p.to_string_lossy(), &name);
             if fs::copy(&p, &dest).is_ok()
                 && matches!(ext.as_str(), "wav" | "ogg" | "mp3")
                 && opts.audio_format != AudioOutputFormat::Native
@@ -488,11 +558,12 @@ pub fn build_mobile_game_kit(
         }
     }
 
-    // Merge CSS hints from BIN1, FGUI & LibGDX
+    // Merge CSS hints from BIN1, FGUI, LibGDX & Cocos
     for hp in [
         m_stage.join("bin1").join("css_hints.json"),
         m_stage.join("fgui").join("css_hints.json"),
         m_stage.join("gdx").join("css_hints.json"),
+        m_stage.join("cocos").join("css_hints.json"),
     ] {
         if let Ok(raw) = fs::read(&hp)
             && let Ok(Value::Array(arr)) = serde_json::from_slice::<Value>(&raw)
@@ -533,8 +604,8 @@ pub fn build_mobile_game_kit(
         let fname = vp.replace('\\', "/");
         let base = fname.rsplit('/').next().unwrap_or("model.glb");
         if let Ok((norm, stripped)) = strip_glb_dummy_grey_albedo(&bytes) {
-            let dest = mod_dir.join(base);
-            if !dest.exists() && fs::write(&dest, &norm).is_ok() {
+            let dest = disambiguated_dest(&mod_dir, &vp, base);
+            if fs::write(&dest, &norm).is_ok() {
                 standalone_glb_normalized += 1;
                 dummy_albedos_stripped += stripped;
             }
@@ -547,19 +618,20 @@ pub fn build_mobile_game_kit(
         flatbuffers_decoded = fb_rep.files_decoded;
     }
 
-    // Harvest standalone non-Unity audio, fonts, Spine skeletons, and loose images
-    let standalone_audio_copied = harvest_standalone_assets(
-        input,
-        &gdx_rep.page_entries,
-        &gdx_rep.spine_atlas_stems,
-        &ui_dir,
-        &gp_dir,
-        &fx_dir,
-        &aud_dir,
-        &mod_dir,
-        opts,
-        &mut warnings,
-    );
+    // Harvest standalone non-Unity audio, fonts, Spine skeletons, card grids, and loose images
+    let (standalone_audio_copied, standalone_spine_decoded, card_grid_sprites_sliced) =
+        harvest_standalone_assets(
+            input,
+            &gdx_rep.page_entries,
+            &gdx_rep.spine_atlas_stems,
+            &ui_dir,
+            &gp_dir,
+            &fx_dir,
+            &aud_dir,
+            &mod_dir,
+            opts,
+            &mut warnings,
+        );
 
     // Clean staging scratch inside output directory
     let _ = fs::remove_dir_all(&staging);
@@ -584,6 +656,10 @@ pub fn build_mobile_game_kit(
         particle_systems_found,
         fmod_samples_exported: fmod_rep.samples_exported,
         gdx_sprites_sliced: gdx_rep.sprites_sliced,
+        cocos_textures_decoded: cocos_rep.textures_decoded,
+        cocos_sprites_sliced: cocos_rep.sprites_sliced,
+        spine_skel_decoded: blk_rep.spine_skel_decoded + standalone_spine_decoded,
+        card_grid_sprites_sliced,
         standalone_audio_copied,
         blk_dds_decoded: blk_rep.blk_dds_decoded,
         blk_other_decoded: blk_rep.blk_other_decoded,
@@ -618,7 +694,7 @@ fn harvest_standalone_assets(
     mod_dir: &Path,
     opts: &MobileGameKitOptions,
     warnings: &mut Vec<String>,
-) -> usize {
+) -> (usize, usize, usize) {
     use std::collections::HashSet;
     let page_set: HashSet<String> = atlas_pages
         .iter()
@@ -630,6 +706,8 @@ fn harvest_standalone_assets(
         .collect();
 
     let mut copied_audio = 0usize;
+    let mut spine_decoded = 0usize;
+    let mut card_sliced = 0usize;
     let mut copied_misc = 0usize;
     let cap = opts.limit.max(1);
 
@@ -641,7 +719,7 @@ fn harvest_standalone_assets(
             return;
         }
         let base = norm.rsplit('/').next().unwrap_or(&norm);
-        let Some((_, ext_raw)) = base.rsplit_once('.') else {
+        let Some((stem_base, ext_raw)) = base.rsplit_once('.') else {
             return;
         };
         let ext = ext_raw.to_ascii_lowercase();
@@ -650,8 +728,8 @@ fn harvest_standalone_assets(
                 if copied_audio >= cap {
                     return;
                 }
-                let dest = aud_dir.join(base);
-                if !dest.exists() && fs::write(&dest, bytes).is_ok() {
+                let dest = disambiguated_dest(aud_dir, &norm, base);
+                if fs::write(&dest, bytes).is_ok() {
                     copied_audio += 1;
                     if opts.audio_format != AudioOutputFormat::Native {
                         let _ =
@@ -663,28 +741,82 @@ fn harvest_standalone_assets(
                 if copied_misc >= cap {
                     return;
                 }
-                let dest = ui_dir.join(base);
-                if !dest.exists() && fs::write(&dest, bytes).is_ok() {
+                let dest = disambiguated_dest(ui_dir, &norm, base);
+                if fs::write(&dest, bytes).is_ok() {
                     copied_misc += 1;
+                }
+            }
+            "skel" => {
+                if let Ok(val) = crate::spine_skel::decode_spine_skel_to_json(bytes)
+                    && let Ok(txt) = serde_json::to_string_pretty(&val)
+                {
+                    let dest =
+                        disambiguated_dest(mod_dir, &norm, &format!("{stem_base}.skel.json"));
+                    if fs::write(&dest, txt).is_ok() {
+                        spine_decoded += 1;
+                    }
                 }
             }
             "json" => {
                 if let Some(stem) = low.strip_suffix(".json")
                     && spine_set.contains(stem)
                 {
-                    let dest = mod_dir.join(base);
+                    let dest = disambiguated_dest(mod_dir, &norm, base);
                     let _ = fs::write(&dest, bytes);
                 }
             }
             "atlas" => {
-                let dest = mod_dir.join(base);
-                if !dest.exists() {
-                    let _ = fs::write(&dest, bytes);
-                }
+                let dest = disambiguated_dest(mod_dir, &norm, base);
+                let _ = fs::write(&dest, bytes);
             }
             "png" | "webp" => {
                 if page_set.contains(&low) || copied_misc >= cap {
                     return;
+                }
+                // Auto-slice 54-card `13x5` playing-card sprite grid sheets (e.g. `cardall.png`).
+                if ext == "png"
+                    && base.to_ascii_lowercase().contains("card")
+                    && bytes.starts_with(b"\x89PNG")
+                    && let Ok((w, h, rgba)) = decode_png_to_rgba8(bytes)
+                    && w >= 260
+                    && h >= 100
+                    && w % 13 == 0
+                    && h % 5 == 0
+                {
+                    let cw = (w / 13) as usize;
+                    let ch = (h / 5) as usize;
+                    let cell_px = cw * ch;
+                    for row in 0..5usize {
+                        for col in 0..13usize {
+                            let idx = row * 13 + col;
+                            let mut crop = Vec::with_capacity(cell_px * 4);
+                            let mut opaque = 0usize;
+                            for py in 0..ch {
+                                let sy = row * ch + py;
+                                let off = (sy * w as usize + col * cw) * 4;
+                                let slice = &rgba[off..off + cw * 4];
+                                for px in slice.chunks_exact(4) {
+                                    if px[3] > 16 {
+                                        opaque += 1;
+                                    }
+                                }
+                                crop.extend_from_slice(slice);
+                            }
+                            if opaque * 50 >= cell_px
+                                && let Ok((oext, enc)) = encode_rgba8_with_flags(
+                                    cw as u32,
+                                    ch as u32,
+                                    &crop,
+                                    &opts.image_flags,
+                                )
+                            {
+                                let dst = gp_dir.join(format!("{stem_base}_card_{idx:02}.{oext}"));
+                                if fs::write(&dst, &enc).is_ok() {
+                                    card_sliced += 1;
+                                }
+                            }
+                        }
+                    }
                 }
                 let is_fx = is_fx_name(base);
                 let dst_dir = if is_fx {
@@ -694,8 +826,8 @@ fn harvest_standalone_assets(
                 } else {
                     gp_dir
                 };
-                let dest = dst_dir.join(base);
-                if !dest.exists() && fs::write(&dest, bytes).is_ok() {
+                let dest = disambiguated_dest(dst_dir, &norm, base);
+                if fs::write(&dest, bytes).is_ok() {
                     copied_misc += 1;
                 }
             }
@@ -728,6 +860,7 @@ fn harvest_standalone_assets(
                                 | "ttf"
                                 | "otf"
                                 | "fnt"
+                                | "skel"
                                 | "json"
                                 | "atlas"
                                 | "png"
@@ -767,5 +900,5 @@ fn harvest_standalone_assets(
             }
         }
     }
-    copied_audio
+    (copied_audio, spine_decoded, card_sliced)
 }

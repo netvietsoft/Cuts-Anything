@@ -416,3 +416,5 @@ pub mod mobile_game_assets;
 // Wave 14 (Clean-room FMOD .bank/FSB5 Vorbis OGG unpacker & one-shot Mobile Game Kit).
 pub mod fmod_unpack;
 pub mod mobile_game_kit;
+// Wave 15 (Clean-room Spine 2D binary .skel v3.7/3.8 & v4.0-4.2 -> JSON decoder).
+pub mod spine_skel;

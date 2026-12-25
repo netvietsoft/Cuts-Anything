@@ -652,6 +652,19 @@ impl LzmaDecoder {
                 return Err(invalid("LZMA match distance exceeds the dictionary"));
             }
             if output.len() + length > end {
+                if allow_eos {
+                    let take = end - output.len();
+                    let from = output.len() - distance;
+                    if distance >= take {
+                        output.extend_from_within(from..from + take);
+                    } else {
+                        for index in 0..take {
+                            let byte = output[from + index];
+                            output.push(byte);
+                        }
+                    }
+                    return Ok(());
+                }
                 return Err(invalid("LZMA match runs past the chunk size"));
             }
             let from = output.len() - distance;

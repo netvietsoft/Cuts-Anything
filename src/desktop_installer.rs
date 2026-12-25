@@ -914,40 +914,52 @@ fn find_inno_setup1_range(
     ov_off.map(|o| (o, file_len.min(o.saturating_add(64 * 1024 * 1024))))
 }
 
-fn decode_inno_setup1_solid_stream(
-    file: &mut File,
-    file_len: u64,
-    s1_off: u64,
-    s1_end: u64,
-    max_out: usize,
-) -> Option<Vec<u8>> {
-    if s1_off.saturating_add(10) > file_len {
-        return None;
-    }
-    let avail = s1_end.min(file_len).saturating_sub(s1_off);
-    let read_len = avail.min(32 * 1024 * 1024) as usize;
-    if read_len < 10 {
-        return None;
-    }
-    let mut buf = vec![0u8; read_len];
-    file.seek(SeekFrom::Start(s1_off)).ok()?;
-    let got = file.read(&mut buf).ok()?;
-    let slice = &buf[..got];
-    if !slice.starts_with(b"zlb\x1a") {
+fn decode_one_inno_zlb_stream(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
+    if !slice.starts_with(b"zlb\x1a") || slice.len() < 10 {
         return None;
     }
     let body = &slice[4..];
+    // Case A: Inno Setup 5/6 unchunked LZMA1 (`zlb\x1a` + 5-byte props + raw LZMA1 stream).
     if body.len() >= 6 && body[0] < 225 {
-        let p0 = body[0];
-        let lc = u32::from(p0 % 9);
-        let lp = u32::from((p0 / 9) % 5);
-        let pb = u32::from(p0 / 45);
-        if let Ok(out) = pbzx_xz::decode_raw_lzma_stream(lc, lp, pb, &body[5..], max_out)
+        let dict = u32::from_le_bytes([body[1], body[2], body[3], body[4]]);
+        if (4096..=256 * 1024 * 1024).contains(&dict) {
+            let p0 = body[0];
+            let lc = u32::from(p0 % 9);
+            let lp = u32::from((p0 / 9) % 5);
+            let pb = u32::from(p0 / 45);
+            if let Ok(out) = pbzx_xz::decode_raw_lzma_stream(lc, lp, pb, &body[5..], max_out)
+                && !out.is_empty()
+            {
+                return Some(out);
+            }
+        }
+    }
+    // Case B: CRC32-chunked `zlb\x1a` stream (LZMA1 or zlib).
+    if let Some(raw) = strip_inno_crc_chunks(slice) {
+        if raw.len() >= 6 && raw[0] < 225 {
+            let p0 = raw[0];
+            let lc = u32::from(p0 % 9);
+            let lp = u32::from((p0 / 9) % 5);
+            let pb = u32::from(p0 / 45);
+            if let Ok(out) = pbzx_xz::decode_raw_lzma_stream(lc, lp, pb, &raw[5..], max_out)
+                && !out.is_empty()
+            {
+                return Some(out);
+            }
+        }
+        let mut dec = flate2::read::ZlibDecoder::new(raw.as_slice());
+        let mut out = Vec::new();
+        if dec
+            .by_ref()
+            .take(max_out as u64)
+            .read_to_end(&mut out)
+            .is_ok()
             && !out.is_empty()
         {
             return Some(out);
         }
     }
+    // Case C: unchunked zlib immediately after `zlb\x1a`.
     let mut dec = flate2::read::ZlibDecoder::new(body);
     let mut out = Vec::new();
     if dec
@@ -962,6 +974,84 @@ fn decode_inno_setup1_solid_stream(
     None
 }
 
+fn decode_inno_setup1_solid_stream(
+    file: &mut File,
+    file_len: u64,
+    s1_off: u64,
+    s1_end: u64,
+    max_out: usize,
+) -> Option<Vec<u8>> {
+    if s1_off.saturating_add(10) > file_len || max_out == 0 {
+        return None;
+    }
+    let avail = s1_end.min(file_len).saturating_sub(s1_off);
+    let max_comp: u64 = if max_out > 32 * 1024 * 1024 {
+        192 * 1024 * 1024
+    } else {
+        16 * 1024 * 1024
+    };
+    let read_len = avail.min(max_comp) as usize;
+    if read_len < 10 {
+        return None;
+    }
+    let mut buf = vec![0u8; read_len];
+    file.seek(SeekFrom::Start(s1_off)).ok()?;
+    let got = file.read(&mut buf).ok()?;
+    let slice = &buf[..got];
+    let mut out = decode_one_inno_zlb_stream(slice, max_out)?;
+    // Support multi-stream `Setup.1` archives containing up to 16 `zlb\x1a` blocks.
+    let mut pos = 4usize;
+    let mut extra_streams = 0usize;
+    while out.len() < max_out && extra_streams < 16 && pos + 10 <= slice.len() {
+        let Some(rel) = find_bytes(&slice[pos..], b"zlb\x1a") else {
+            break;
+        };
+        let next_off = pos + rel;
+        let remain = max_out - out.len();
+        if let Some(chunk) = decode_one_inno_zlb_stream(&slice[next_off..], remain) {
+            out.extend_from_slice(&chunk);
+            extra_streams += 1;
+        }
+        pos = next_off + 4;
+    }
+    Some(out)
+}
+
+fn pe_extent_from_header(stream: &[u8], off: usize) -> Option<usize> {
+    if off + 0x100 > stream.len() {
+        return None;
+    }
+    let e_lfanew = u32::from_le_bytes(stream[off + 0x3c..off + 0x40].try_into().ok()?) as usize;
+    if e_lfanew < 0x40
+        || e_lfanew >= 0x1000
+        || off + e_lfanew + 24 > stream.len()
+        || &stream[off + e_lfanew..off + e_lfanew + 4] != b"PE\0\0"
+    {
+        return None;
+    }
+    let nsec = usize::from(u16::from_le_bytes(
+        stream[off + e_lfanew + 6..off + e_lfanew + 8]
+            .try_into()
+            .ok()?,
+    ));
+    let opt_sz = usize::from(u16::from_le_bytes(
+        stream[off + e_lfanew + 20..off + e_lfanew + 22]
+            .try_into()
+            .ok()?,
+    ));
+    if !(1..=96).contains(&nsec) || off + e_lfanew + 24 + opt_sz + nsec * 40 > stream.len() {
+        return None;
+    }
+    let mut pe_end = e_lfanew + 24 + opt_sz + nsec * 40;
+    for i in 0..nsec {
+        let so = off + e_lfanew + 24 + opt_sz + i * 40;
+        let rsz = u32::from_le_bytes(stream[so + 16..so + 20].try_into().ok()?) as usize;
+        let rptr = u32::from_le_bytes(stream[so + 20..so + 24].try_into().ok()?) as usize;
+        pe_end = pe_end.max(rptr.saturating_add(rsz));
+    }
+    (pe_end >= 0x400).then_some(pe_end)
+}
+
 fn carve_pe_slices(stream: &[u8]) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut pos = 0usize;
@@ -970,43 +1060,32 @@ fn carve_pe_slices(stream: &[u8]) -> Vec<(usize, usize)> {
             break;
         };
         let off = pos + rel;
-        if off + 0x100 > stream.len() {
-            break;
-        }
-        let e_lfanew =
-            u32::from_le_bytes(stream[off + 0x3c..off + 0x40].try_into().unwrap()) as usize;
-        if e_lfanew >= 0x40
-            && e_lfanew < 0x1000
-            && off + e_lfanew + 24 <= stream.len()
-            && &stream[off + e_lfanew..off + e_lfanew + 4] == b"PE\0\0"
+        if let Some(pe_end) = pe_extent_from_header(stream, off)
+            && off + pe_end <= stream.len()
         {
-            let nsec = usize::from(u16::from_le_bytes(
-                stream[off + e_lfanew + 6..off + e_lfanew + 8]
-                    .try_into()
-                    .unwrap(),
-            ));
-            let opt_sz = usize::from(u16::from_le_bytes(
-                stream[off + e_lfanew + 20..off + e_lfanew + 22]
-                    .try_into()
-                    .unwrap(),
-            ));
-            if (1..=96).contains(&nsec) && off + e_lfanew + 24 + opt_sz + nsec * 40 <= stream.len()
-            {
-                let mut pe_end = e_lfanew + 24 + opt_sz + nsec * 40;
-                for i in 0..nsec {
-                    let so = off + e_lfanew + 24 + opt_sz + i * 40;
-                    let rsz =
-                        u32::from_le_bytes(stream[so + 16..so + 20].try_into().unwrap()) as usize;
-                    let rptr =
-                        u32::from_le_bytes(stream[so + 20..so + 24].try_into().unwrap()) as usize;
-                    pe_end = pe_end.max(rptr.saturating_add(rsz));
-                }
-                if pe_end >= 0x400 && off + pe_end <= stream.len() {
-                    out.push((off, pe_end));
-                    pos = off + pe_end;
-                    continue;
-                }
-            }
+            out.push((off, pe_end));
+            pos = off + pe_end;
+            continue;
+        }
+        pos = off + 2;
+    }
+    out
+}
+
+fn carve_pe_headers_for_inspect(stream: &[u8]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos + 0x100 <= stream.len() && out.len() < 128 {
+        let Some(rel) = find_bytes(&stream[pos..], b"MZ") else {
+            break;
+        };
+        let off = pos + rel;
+        if let Some(pe_end) = pe_extent_from_header(stream, off)
+            && pe_end <= 512 * 1024 * 1024
+        {
+            out.push((off, pe_end));
+            pos = off.saturating_add(pe_end).min(stream.len());
+            continue;
         }
         pos = off + 2;
     }
@@ -2236,7 +2315,7 @@ impl VirtualDesktopContainer {
                     16 * 1024 * 1024,
                 )
             {
-                let pe_slices = carve_pe_slices(&dec);
+                let pe_slices = carve_pe_headers_for_inspect(&dec);
                 let mut pe_idx = 0usize;
                 for e in &mut entries {
                     let low = e.virtual_path.to_ascii_lowercase();
@@ -2615,7 +2694,7 @@ impl VirtualDesktopContainer {
                     self.file_size,
                     s1_off,
                     s1_end,
-                    64 * 1024 * 1024,
+                    MAX_7Z_UNPACK_BYTES,
                 )
             {
                 let pe_slices = carve_pe_slices(&dec);
