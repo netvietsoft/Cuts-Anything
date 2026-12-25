@@ -341,6 +341,8 @@ pub struct BlkUnpackReport {
     pub blk_other_decoded: usize,
     #[serde(default)]
     pub blk_other_exported: usize,
+    #[serde(default)]
+    pub spine_skel_decoded: usize,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub blk_decoded_by_ext: BTreeMap<String, usize>,
     pub blk_v4_encrypted: usize,
@@ -1542,6 +1544,7 @@ pub fn unpack_blk_path_with_flags(
     let mut blk_other_total = 0usize;
     let mut blk_other_decoded = 0usize;
     let mut blk_other_exported = 0usize;
+    let mut spine_skel_decoded = 0usize;
     let mut blk_decoded_by_ext: BTreeMap<String, usize> = BTreeMap::new();
     let mut blk_v4_encrypted = 0usize;
     let mut atlas_xml_matched = 0usize;
@@ -1625,6 +1628,14 @@ pub fn unpack_blk_path_with_flags(
                 let out_path = dir.join(format!("{stem}.{out_ext}"));
                 if fs::write(&out_path, &payload).is_ok() {
                     blk_other_exported += 1;
+                    if out_ext == "skel"
+                        && let Ok(skel_json) =
+                            crate::spine_skel::decode_spine_skel_to_json(&payload)
+                        && let Ok(txt) = serde_json::to_string_pretty(&skel_json)
+                        && fs::write(dir.join(format!("{stem}.skel.json")), txt).is_ok()
+                    {
+                        spine_skel_decoded += 1;
+                    }
                 }
             }
             continue;
@@ -1767,6 +1778,7 @@ pub fn unpack_blk_path_with_flags(
         blk_other_total,
         blk_other_decoded,
         blk_other_exported,
+        spine_skel_decoded,
         blk_decoded_by_ext,
         blk_v4_encrypted,
         plxe_encrypted_xml,
@@ -5928,6 +5940,798 @@ pub fn unpack_gdx_atlas_path_with_flags(
         nine_slice_hints,
         page_entries,
         spine_atlas_stems,
+        output_dir: output_dir.map(|p| p.display().to_string()),
+    })
+}
+
+// ============================================================================
+// Wave 15: Cocos Creator Bundle Unpacker + `.pvr.ccz` / `.pvr` / `.pkm`
+// ============================================================================
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CocosBundleReport {
+    pub status: String,
+    pub configs_parsed: usize,
+    pub uuids_mapped: usize,
+    pub textures_decoded: usize,
+    pub pvr_ccz_decoded: usize,
+    pub pkm_decoded: usize,
+    pub sprites_sliced: usize,
+    pub nine_slice_hints: usize,
+    pub encrypted_cczp_skipped: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sample_paths: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_dir: Option<String>,
+}
+
+const COCOS_B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn b64_idx(ch: u8) -> Option<u8> {
+    COCOS_B64.iter().position(|&c| c == ch).map(|i| i as u8)
+}
+
+fn format_uuid_32(hex32: &str) -> String {
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex32[0..8],
+        &hex32[8..12],
+        &hex32[12..16],
+        &hex32[16..20],
+        &hex32[20..32]
+    )
+}
+
+/// Expand a Cocos Creator 22-char or 23-char compressed Base64 UUID into canonical `8-4-4-4-12`.
+pub fn decode_cocos_uuid(uuid: &str) -> Option<String> {
+    let (base, suffix) = match uuid.split_once('@') {
+        Some((b, s)) => (b, Some(s)),
+        None => (uuid, None),
+    };
+    let expanded = if base.len() == 36
+        && base.as_bytes()[8] == b'-'
+        && base.as_bytes()[13] == b'-'
+        && base.as_bytes()[18] == b'-'
+        && base.as_bytes()[23] == b'-'
+        && base.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+    {
+        base.to_ascii_lowercase()
+    } else if base.len() == 32 && base.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format_uuid_32(&base.to_ascii_lowercase())
+    } else if base.len() == 22 || base.len() == 23 {
+        let prefix_len = if base.len() == 22 { 2 } else { 5 };
+        let bytes = base.as_bytes();
+        if !bytes[..prefix_len].iter().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let mut hex = String::with_capacity(32);
+        hex.push_str(&base[..prefix_len].to_ascii_lowercase());
+        let tail = &bytes[prefix_len..];
+        if tail.len() % 2 != 0 {
+            return None;
+        }
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        for pair in tail.chunks_exact(2) {
+            let a = b64_idx(pair[0])?;
+            let b = b64_idx(pair[1])?;
+            hex.push(HEX[((a >> 2) & 0xf) as usize] as char);
+            hex.push(HEX[(((a & 0x3) << 2) | (b >> 4)) as usize] as char);
+            hex.push(HEX[(b & 0xf) as usize] as char);
+        }
+        if hex.len() != 32 {
+            return None;
+        }
+        format_uuid_32(&hex)
+    } else {
+        return None;
+    };
+    if let Some(suf) = suffix {
+        Some(format!("{expanded}@{suf}"))
+    } else {
+        Some(expanded)
+    }
+}
+
+/// Decode a Khronos `PKM 10` (ETC1) or `PKM 20` (ETC2/EAC) texture to top-down RGBA8.
+pub fn decode_pkm_to_rgba8(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
+    ensure!(
+        bytes.len() >= 16 && &bytes[0..4] == b"PKM ",
+        "not a PKM texture"
+    );
+    let ver = &bytes[4..6];
+    ensure!(ver == b"10" || ver == b"20", "unsupported PKM version");
+    let dtype = u16::from_be_bytes([bytes[6], bytes[7]]);
+    let ext_w = u16::from_be_bytes([bytes[8], bytes[10 - 1]]) as usize;
+    let ext_h = u16::from_be_bytes([bytes[10], bytes[11]]) as usize;
+    let orig_w = u16::from_be_bytes([bytes[12], bytes[13]]) as usize;
+    let orig_h = u16::from_be_bytes([bytes[14], bytes[15]]) as usize;
+    ensure!(
+        (1..=16384).contains(&ext_w)
+            && (1..=16384).contains(&ext_h)
+            && (1..=ext_w).contains(&orig_w)
+            && (1..=ext_h).contains(&orig_h),
+        "invalid PKM dimensions"
+    );
+    let raw = &bytes[16..];
+    let rgba_ext = if ver == b"10" || dtype == 0 {
+        decode_t2d_top_down(ext_w, ext_h, |img| {
+            texture2ddecoder::decode_etc1(raw, ext_w, ext_h, img)
+        })?
+    } else {
+        match dtype {
+            1 => decode_t2d_top_down(ext_w, ext_h, |img| {
+                texture2ddecoder::decode_etc2_rgb(raw, ext_w, ext_h, img)
+            })?,
+            2 | 3 => decode_t2d_top_down(ext_w, ext_h, |img| {
+                texture2ddecoder::decode_etc2_rgba8(raw, ext_w, ext_h, img)
+            })?,
+            4 => decode_t2d_top_down(ext_w, ext_h, |img| {
+                texture2ddecoder::decode_etc2_rgba1(raw, ext_w, ext_h, img)
+            })?,
+            5 | 7 => decode_t2d_top_down(ext_w, ext_h, |img| {
+                texture2ddecoder::decode_eacr(raw, ext_w, ext_h, img)
+            })?,
+            6 | 8 => decode_t2d_top_down(ext_w, ext_h, |img| {
+                texture2ddecoder::decode_eacrg(raw, ext_w, ext_h, img)
+            })?,
+            other => bail!("unsupported PKM 20 format type {other}"),
+        }
+    };
+    if orig_w == ext_w && orig_h == ext_h {
+        return Ok((orig_w as u32, orig_h as u32, rgba_ext));
+    }
+    let mut cropped = Vec::with_capacity(orig_w * orig_h * 4);
+    for y in 0..orig_h {
+        let s = y * ext_w * 4;
+        cropped.extend_from_slice(&rgba_ext[s..s + orig_w * 4]);
+    }
+    Ok((orig_w as u32, orig_h as u32, cropped))
+}
+
+fn decode_uncompressed_pvr_channels(
+    pix: &[u8],
+    w: usize,
+    h: usize,
+    fmt_u64: u64,
+) -> Result<Vec<u8>> {
+    let ch = [
+        (fmt_u64 & 0xff) as u8,
+        ((fmt_u64 >> 8) & 0xff) as u8,
+        ((fmt_u64 >> 16) & 0xff) as u8,
+        ((fmt_u64 >> 24) & 0xff) as u8,
+    ];
+    let bits = [
+        ((fmt_u64 >> 32) & 0xff) as u8,
+        ((fmt_u64 >> 40) & 0xff) as u8,
+        ((fmt_u64 >> 48) & 0xff) as u8,
+        ((fmt_u64 >> 56) & 0xff) as u8,
+    ];
+    let total_px = w * h;
+    let mut rgba = vec![255u8; total_px * 4];
+    match (ch, bits) {
+        ([b'r', b'g', b'b', b'a'], [8, 8, 8, 8]) => {
+            ensure!(pix.len() >= total_px * 4, "truncated RGBA8888 PVR");
+            rgba.copy_from_slice(&pix[..total_px * 4]);
+        }
+        ([b'b', b'g', b'r', b'a'], [8, 8, 8, 8]) => {
+            ensure!(pix.len() >= total_px * 4, "truncated BGRA8888 PVR");
+            for i in 0..total_px {
+                let s = i * 4;
+                rgba[s] = pix[s + 2];
+                rgba[s + 1] = pix[s + 1];
+                rgba[s + 2] = pix[s];
+                rgba[s + 3] = pix[s + 3];
+            }
+        }
+        ([b'r', b'g', b'b', b'a'], [4, 4, 4, 4]) => {
+            ensure!(pix.len() >= total_px * 2, "truncated RGBA4444 PVR");
+            for i in 0..total_px {
+                let v = u16::from_le_bytes([pix[i * 2], pix[i * 2 + 1]]);
+                let r = ((v >> 12) & 0xf) as u8;
+                let g = ((v >> 8) & 0xf) as u8;
+                let b = ((v >> 4) & 0xf) as u8;
+                let a = (v & 0xf) as u8;
+                rgba[i * 4] = (r << 4) | r;
+                rgba[i * 4 + 1] = (g << 4) | g;
+                rgba[i * 4 + 2] = (b << 4) | b;
+                rgba[i * 4 + 3] = (a << 4) | a;
+            }
+        }
+        ([b'r', b'g', b'b', b'a'], [5, 5, 5, 1]) => {
+            ensure!(pix.len() >= total_px * 2, "truncated RGBA5551 PVR");
+            for i in 0..total_px {
+                let v = u16::from_le_bytes([pix[i * 2], pix[i * 2 + 1]]);
+                let r = ((v >> 11) & 0x1f) as u8;
+                let g = ((v >> 6) & 0x1f) as u8;
+                let b = ((v >> 1) & 0x1f) as u8;
+                let a = (v & 1) as u8;
+                rgba[i * 4] = (r << 3) | (r >> 2);
+                rgba[i * 4 + 1] = (g << 3) | (g >> 2);
+                rgba[i * 4 + 2] = (b << 3) | (b >> 2);
+                rgba[i * 4 + 3] = if a != 0 { 255 } else { 0 };
+            }
+        }
+        ([b'r', b'g', b'b', 0], [5, 6, 5, 0]) => {
+            ensure!(pix.len() >= total_px * 2, "truncated RGB565 PVR");
+            for i in 0..total_px {
+                let v = u16::from_le_bytes([pix[i * 2], pix[i * 2 + 1]]);
+                let rgb = expand_565_rgba(v);
+                rgba[i * 4] = rgb[0];
+                rgba[i * 4 + 1] = rgb[1];
+                rgba[i * 4 + 2] = rgb[2];
+                rgba[i * 4 + 3] = 255;
+            }
+        }
+        ([b'r', b'g', b'b', 0], [8, 8, 8, 0]) => {
+            ensure!(pix.len() >= total_px * 3, "truncated RGB888 PVR");
+            for i in 0..total_px {
+                rgba[i * 4] = pix[i * 3];
+                rgba[i * 4 + 1] = pix[i * 3 + 1];
+                rgba[i * 4 + 2] = pix[i * 3 + 2];
+                rgba[i * 4 + 3] = 255;
+            }
+        }
+        ([b'l', b'a', 0, 0], [8, 8, 0, 0]) => {
+            ensure!(pix.len() >= total_px * 2, "truncated LA88 PVR");
+            for i in 0..total_px {
+                let l = pix[i * 2];
+                rgba[i * 4] = l;
+                rgba[i * 4 + 1] = l;
+                rgba[i * 4 + 2] = l;
+                rgba[i * 4 + 3] = pix[i * 2 + 1];
+            }
+        }
+        ([b'l', 0, 0, 0], [8, 0, 0, 0]) => {
+            ensure!(pix.len() >= total_px, "truncated L8 PVR");
+            for i in 0..total_px {
+                let l = pix[i];
+                rgba[i * 4] = l;
+                rgba[i * 4 + 1] = l;
+                rgba[i * 4 + 2] = l;
+                rgba[i * 4 + 3] = 255;
+            }
+        }
+        ([b'a', 0, 0, 0], [8, 0, 0, 0]) => {
+            ensure!(pix.len() >= total_px, "truncated A8 PVR");
+            for i in 0..total_px {
+                rgba[i * 4] = 255;
+                rgba[i * 4 + 1] = 255;
+                rgba[i * 4 + 2] = 255;
+                rgba[i * 4 + 3] = pix[i];
+            }
+        }
+        _ => bail!("unsupported uncompressed PVRv3 channel layout 0x{fmt_u64:016x}"),
+    }
+    Ok(rgba)
+}
+
+/// Decode a `.pvr`, `.pvr.ccz`, or `.ccz` (`CCZ!` zlib/bzip2/gzip/raw) texture to RGBA8.
+/// Encrypted `CCZp` files are rejected cleanly without attempting key recovery.
+pub fn decode_pvr_or_ccz_to_rgba8(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
+    if bytes.starts_with(b"CCZp") {
+        bail!("CCZp encrypted container (DRM/key protected; skipped)");
+    }
+    let pvr_owned: Vec<u8>;
+    let pvr: &[u8] = if bytes.starts_with(b"CCZ!") {
+        ensure!(bytes.len() >= 16, "truncated CCZ! header");
+        let comp = u16::from_be_bytes([bytes[4], bytes[5]]);
+        let unpacked = u32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+        ensure!(
+            unpacked <= 128 * 1024 * 1024,
+            "CCZ! unpacked length exceeds 128 MB"
+        );
+        let body = &bytes[16..];
+        pvr_owned = match comp {
+            0 => {
+                let mut dec = flate2::read::ZlibDecoder::new(body);
+                let mut out = Vec::with_capacity(unpacked.min(16 * 1024 * 1024));
+                dec.by_ref().take(128 * 1024 * 1024).read_to_end(&mut out)?;
+                out
+            }
+            1 => crate::game_formats::decode_bzip2(body, 128 * 1024 * 1024)
+                .map_err(|e| anyhow::anyhow!("CCZ! bzip2 decode failed: {e}"))?,
+            2 => {
+                let mut dec = flate2::read::GzDecoder::new(body);
+                let mut out = Vec::with_capacity(unpacked.min(16 * 1024 * 1024));
+                dec.by_ref().take(128 * 1024 * 1024).read_to_end(&mut out)?;
+                out
+            }
+            3 => body.to_vec(),
+            other => bail!("unsupported CCZ! compression type {other}"),
+        };
+        &pvr_owned
+    } else {
+        bytes
+    };
+
+    // PVRv3 (`PVR\x03` LE or `\x03RVP` BE, 52-byte header).
+    if pvr.len() >= 52 && (&pvr[0..4] == b"PVR\x03" || &pvr[0..4] == b"\x03RVP") {
+        let be = &pvr[0..4] == b"\x03RVP";
+        let r32 = |o: usize| -> u32 {
+            if be {
+                u32::from_be_bytes([pvr[o], pvr[o + 1], pvr[o + 2], pvr[o + 3]])
+            } else {
+                u32::from_le_bytes([pvr[o], pvr[o + 1], pvr[o + 2], pvr[o + 3]])
+            }
+        };
+        let fmt_u64 = if be {
+            u64::from_be_bytes(pvr[8..16].try_into().unwrap())
+        } else {
+            u64::from_le_bytes(pvr[8..16].try_into().unwrap())
+        };
+        let h = r32(24) as usize;
+        let w = r32(28) as usize;
+        let meta_sz = r32(48) as usize;
+        ensure!(
+            (1..=16384).contains(&w) && (1..=16384).contains(&h),
+            "invalid PVRv3 dimensions {w}x{h}"
+        );
+        let data_off = 52usize.saturating_add(meta_sz);
+        ensure!(data_off < pvr.len(), "truncated PVRv3 pixel payload");
+        let pix = &pvr[data_off..];
+        let rgba = if (fmt_u64 >> 32) != 0 {
+            decode_uncompressed_pvr_channels(pix, w, h, fmt_u64)?
+        } else {
+            match fmt_u64 {
+                0 | 1 => decode_t2d_top_down(w, h, |img| {
+                    texture2ddecoder::decode_pvrtc_2bpp(pix, w, h, img)
+                })?,
+                2 | 3 => decode_t2d_top_down(w, h, |img| {
+                    texture2ddecoder::decode_pvrtc_4bpp(pix, w, h, img)
+                })?,
+                6 => {
+                    decode_t2d_top_down(w, h, |img| texture2ddecoder::decode_etc1(pix, w, h, img))?
+                }
+                7 => decode_t2d_top_down(w, h, |img| texture2ddecoder::decode_bc1(pix, w, h, img))?,
+                9 => decode_dxt3_bc2(pix, w, h)?,
+                11 => {
+                    decode_t2d_top_down(w, h, |img| texture2ddecoder::decode_bc3(pix, w, h, img))?
+                }
+                22 => decode_t2d_top_down(w, h, |img| {
+                    texture2ddecoder::decode_etc2_rgb(pix, w, h, img)
+                })?,
+                23 => decode_t2d_top_down(w, h, |img| {
+                    texture2ddecoder::decode_etc2_rgba8(pix, w, h, img)
+                })?,
+                24 => decode_t2d_top_down(w, h, |img| {
+                    texture2ddecoder::decode_etc2_rgba1(pix, w, h, img)
+                })?,
+                25 => {
+                    decode_t2d_top_down(w, h, |img| texture2ddecoder::decode_eacr(pix, w, h, img))?
+                }
+                26 => {
+                    decode_t2d_top_down(w, h, |img| texture2ddecoder::decode_eacrg(pix, w, h, img))?
+                }
+                27..=40 => {
+                    const ASTC_DIMS: [(usize, usize); 14] = [
+                        (4, 4),
+                        (5, 4),
+                        (5, 5),
+                        (6, 5),
+                        (6, 6),
+                        (8, 5),
+                        (8, 6),
+                        (8, 8),
+                        (10, 5),
+                        (10, 6),
+                        (10, 8),
+                        (10, 10),
+                        (12, 10),
+                        (12, 12),
+                    ];
+                    let (bx, by) = ASTC_DIMS[(fmt_u64 - 27) as usize];
+                    decode_t2d_top_down(w, h, |img| {
+                        texture2ddecoder::decode_astc(pix, w, h, bx, by, img)
+                    })?
+                }
+                other => bail!("unsupported PVRv3 pixel format {other}"),
+            }
+        };
+        return Ok((w as u32, h as u32, rgba));
+    }
+
+    // PVRv2 (`PVR!` magic at offset 44, 52-byte header).
+    if pvr.len() >= 52 && &pvr[44..48] == b"PVR!" {
+        let h = u32::from_le_bytes([pvr[4], pvr[5], pvr[6], pvr[7]]) as usize;
+        let w = u32::from_le_bytes([pvr[8], pvr[9], pvr[10], pvr[11]]) as usize;
+        let flags = u32::from_le_bytes([pvr[16], pvr[17], pvr[18], pvr[19]]);
+        let ptype = flags & 0xff;
+        ensure!(
+            (1..=16384).contains(&w) && (1..=16384).contains(&h),
+            "invalid PVRv2 dimensions {w}x{h}"
+        );
+        let pix = &pvr[52..];
+        let rgba = match ptype {
+            0x10 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'r', b'g', b'b', b'a', 4, 4, 4, 4]),
+            )?,
+            0x11 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'r', b'g', b'b', b'a', 5, 5, 5, 1]),
+            )?,
+            0x12 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'r', b'g', b'b', b'a', 8, 8, 8, 8]),
+            )?,
+            0x13 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'r', b'g', b'b', 0, 5, 6, 5, 0]),
+            )?,
+            0x15 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'r', b'g', b'b', 0, 8, 8, 8, 0]),
+            )?,
+            0x16 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'l', 0, 0, 0, 8, 0, 0, 0]),
+            )?,
+            0x17 => decode_uncompressed_pvr_channels(
+                pix,
+                w,
+                h,
+                u64::from_le_bytes([b'l', b'a', 0, 0, 8, 8, 0, 0]),
+            )?,
+            0x18 => decode_t2d_top_down(w, h, |img| {
+                texture2ddecoder::decode_pvrtc_2bpp(pix, w, h, img)
+            })?,
+            0x19 => decode_t2d_top_down(w, h, |img| {
+                texture2ddecoder::decode_pvrtc_4bpp(pix, w, h, img)
+            })?,
+            0x36 => decode_t2d_top_down(w, h, |img| texture2ddecoder::decode_etc1(pix, w, h, img))?,
+            other => bail!("unsupported PVRv2 pixel type 0x{other:02x}"),
+        };
+        return Ok((w as u32, h as u32, rgba));
+    }
+
+    bail!("not a recognized PVRv2, PVRv3, or CCZ! texture")
+}
+
+fn collect_cocos_sprite_frames(
+    val: &Value,
+    uuid_map: &HashMap<String, String>,
+    out: &mut Vec<(String, String, [i32; 4], bool, Option<[i32; 4]>)>,
+) {
+    match val {
+        Value::Object(map) => {
+            if let Some(rect_v) = map.get("rect")
+                && let Some(tex_raw) = map.get("texture").and_then(|v| v.as_str())
+            {
+                let rect = match rect_v {
+                    Value::Object(ro) => Some([
+                        ro.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) as i32,
+                        ro.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) as i32,
+                        ro.get("width")
+                            .or_else(|| ro.get("w"))
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0) as i32,
+                        ro.get("height")
+                            .or_else(|| ro.get("h"))
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0) as i32,
+                    ]),
+                    Value::Array(ra) if ra.len() == 4 => Some([
+                        ra[0].as_f64().unwrap_or(0.0) as i32,
+                        ra[1].as_f64().unwrap_or(0.0) as i32,
+                        ra[2].as_f64().unwrap_or(0.0) as i32,
+                        ra[3].as_f64().unwrap_or(0.0) as i32,
+                    ]),
+                    _ => None,
+                };
+                if let Some(rc) = rect
+                    && rc[2] > 0
+                    && rc[3] > 0
+                {
+                    let name = map
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .or_else(|| map.get("_name").and_then(|v| v.as_str()))
+                        .unwrap_or("sprite")
+                        .to_owned();
+                    let rotated = map
+                        .get("rotated")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let tex_uuid =
+                        decode_cocos_uuid(tex_raw).unwrap_or_else(|| tex_raw.to_ascii_lowercase());
+                    let base_tex = tex_uuid
+                        .split_once('@')
+                        .map(|(b, _)| b.to_owned())
+                        .unwrap_or(tex_uuid);
+                    let cap_insets = if let Some(Value::Array(ci)) = map.get("capInsets")
+                        && ci.len() == 4
+                    {
+                        let l = ci[0].as_f64().unwrap_or(0.0) as i32;
+                        let t = ci[1].as_f64().unwrap_or(0.0) as i32;
+                        let r = ci[2].as_f64().unwrap_or(0.0) as i32;
+                        let b = ci[3].as_f64().unwrap_or(0.0) as i32;
+                        (l > 0 || t > 0 || r > 0 || b > 0).then_some([t, r, b, l])
+                    } else {
+                        let t = map.get("insetTop").and_then(|v| v.as_f64()).unwrap_or(0.0) as i32;
+                        let b = map
+                            .get("insetBottom")
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0) as i32;
+                        let l = map.get("insetLeft").and_then(|v| v.as_f64()).unwrap_or(0.0) as i32;
+                        let r = map
+                            .get("insetRight")
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0) as i32;
+                        (l > 0 || t > 0 || r > 0 || b > 0).then_some([t, r, b, l])
+                    };
+                    let _ = uuid_map;
+                    out.push((name, base_tex, rc, rotated, cap_insets));
+                }
+            }
+            for child in map.values() {
+                collect_cocos_sprite_frames(child, uuid_map, out);
+            }
+        }
+        Value::Array(arr) => {
+            for child in arr {
+                collect_cocos_sprite_frames(child, uuid_map, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Unpack Cocos Creator 2.x/3.x bundles (`config*.json` UUID expansion, `import/**/*.json`
+/// `cc.SpriteFrame` slicing + 9-slice `css_hints.json`) and `.pvr.ccz` / `.pvr` / `.pkm` textures.
+pub fn unpack_cocos_path_with_flags(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+    flags: &ImageExportFlags,
+) -> Result<CocosBundleReport> {
+    let entries = collect_matching_entries(path, |low| {
+        low.ends_with(".json")
+            || low.ends_with(".pvr.ccz")
+            || low.ends_with(".ccz")
+            || low.ends_with(".pvr")
+            || low.ends_with(".pkm")
+            || low.ends_with(".png")
+            || low.ends_with(".webp")
+            || low.ends_with(".astc")
+    })?;
+    let cap = limit.max(1);
+    let tex_dir = output_dir.map(|d| d.join("cocos_textures"));
+    let spr_dir = output_dir.map(|d| d.join("cocos_sprites"));
+
+    let mut configs_parsed = 0usize;
+    let mut uuid_map: BTreeMap<String, String> = BTreeMap::new();
+    let mut uuid_map_hash: HashMap<String, String> = HashMap::new();
+    let mut textures_by_stem: HashMap<String, (u32, u32, Vec<u8>)> = HashMap::new();
+    let mut textures_decoded = 0usize;
+    let mut pvr_ccz_decoded = 0usize;
+    let mut pkm_decoded = 0usize;
+    let mut encrypted_cczp_skipped = 0usize;
+    let mut json_entries: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut sample_paths = Vec::new();
+
+    for (name, bytes) in entries {
+        let low = norm_path(&name);
+        if low.ends_with(".json") {
+            let base = low.rsplit('/').next().unwrap_or(&low);
+            if base.starts_with("config")
+                && let Ok(val) = serde_json::from_slice::<Value>(&bytes)
+                && val.get("uuids").is_some()
+                && val.get("paths").is_some()
+            {
+                configs_parsed += 1;
+                let uuids: Vec<String> = val
+                    .get("uuids")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|u| u.as_str())
+                            .map(|u| decode_cocos_uuid(u).unwrap_or_else(|| u.to_owned()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Some(paths_obj) = val.get("paths").and_then(|v| v.as_object()) {
+                    for (k, v) in paths_obj {
+                        let resolved_uuid = k
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|idx| uuids.get(idx).cloned())
+                            .or_else(|| decode_cocos_uuid(k));
+                        let human = v
+                            .as_array()
+                            .and_then(|a| a.first())
+                            .and_then(|s| s.as_str())
+                            .or_else(|| v.as_str());
+                        if let (Some(u), Some(hp)) = (resolved_uuid, human) {
+                            let base_u = u
+                                .split_once('@')
+                                .map(|(b, _)| b.to_owned())
+                                .unwrap_or(u.clone());
+                            if sample_paths.len() < 20 {
+                                sample_paths.push(format!("{base_u} -> {hp}"));
+                            }
+                            uuid_map.insert(base_u.clone(), hp.to_owned());
+                            uuid_map_hash.insert(base_u, hp.to_owned());
+                        }
+                    }
+                }
+            } else if low.contains("/import/") || base.contains("import") || low.ends_with(".json")
+            {
+                json_entries.push((name, bytes));
+            }
+            continue;
+        }
+
+        let is_pkm = low.ends_with(".pkm") || bytes.starts_with(b"PKM ");
+        let is_pvr = low.ends_with(".pvr.ccz")
+            || low.ends_with(".ccz")
+            || low.ends_with(".pvr")
+            || bytes.starts_with(b"CCZ!")
+            || bytes.starts_with(b"CCZp")
+            || (bytes.len() >= 4 && (&bytes[0..4] == b"PVR\x03" || &bytes[0..4] == b"\x03RVP"));
+        if bytes.starts_with(b"CCZp") {
+            encrypted_cczp_skipped += 1;
+            continue;
+        }
+        let decoded = if is_pkm {
+            decode_pkm_to_rgba8(&bytes).ok().map(|d| {
+                pkm_decoded += 1;
+                d
+            })
+        } else if is_pvr {
+            decode_pvr_or_ccz_to_rgba8(&bytes).ok().map(|d| {
+                pvr_ccz_decoded += 1;
+                d
+            })
+        } else if low.ends_with(".astc") && bytes.starts_with(&RAW_ASTC_MAGIC) {
+            decode_raw_astc_to_rgba8(&bytes)
+                .ok()
+                .map(|(w, h, _, rgba)| (w, h, rgba))
+        } else if low.ends_with(".png") && bytes.starts_with(b"\x89PNG") {
+            decode_png_to_rgba8(&bytes).ok()
+        } else {
+            None
+        };
+        if let Some((w, h, rgba)) = decoded {
+            if is_pkm || is_pvr {
+                textures_decoded += 1;
+                if let Some(ref td) = tex_dir
+                    && textures_decoded <= cap
+                {
+                    let _ = fs::create_dir_all(td);
+                    let fname = low.rsplit('/').next().unwrap_or("tex");
+                    let stem_raw = fname
+                        .strip_suffix(".pvr.ccz")
+                        .or_else(|| fname.strip_suffix(".ccz"))
+                        .or_else(|| fname.strip_suffix(".pvr"))
+                        .or_else(|| fname.strip_suffix(".pkm"))
+                        .unwrap_or(fname);
+                    let out_stem = sanitize_stem(
+                        uuid_map_hash
+                            .get(stem_raw)
+                            .map(|s| s.as_str())
+                            .unwrap_or(stem_raw),
+                        "cocos_tex",
+                    );
+                    if let Ok((oext, enc)) = encode_rgba8_with_flags(w, h, &rgba, flags) {
+                        let _ = fs::write(td.join(format!("{out_stem}.{oext}")), &enc);
+                    }
+                }
+            }
+            let base = low.rsplit('/').next().unwrap_or(&low);
+            let stem_raw = base
+                .strip_suffix(".pvr.ccz")
+                .or_else(|| base.strip_suffix(".ccz"))
+                .or_else(|| base.strip_suffix(".pvr"))
+                .or_else(|| base.strip_suffix(".pkm"))
+                .or_else(|| base.strip_suffix(".astc"))
+                .or_else(|| base.strip_suffix(".png"))
+                .unwrap_or(base)
+                .to_owned();
+            if let Some(exp) = decode_cocos_uuid(&stem_raw) {
+                let bu = exp
+                    .split_once('@')
+                    .map(|(b, _)| b.to_owned())
+                    .unwrap_or(exp);
+                textures_by_stem
+                    .entry(bu)
+                    .or_insert_with(|| (w, h, rgba.clone()));
+            }
+            textures_by_stem.entry(stem_raw).or_insert((w, h, rgba));
+        }
+    }
+
+    // Slice cc.SpriteFrame rectangles from `import/**/*.json` when textures are available.
+    let mut sprites_sliced = 0usize;
+    let mut nine_slice_hints = 0usize;
+    let mut css_hints: Vec<Value> = Vec::new();
+    for (jname, jbytes) in json_entries {
+        if jbytes.len() > 8 * 1024 * 1024 {
+            continue;
+        }
+        let Ok(val) = serde_json::from_slice::<Value>(&jbytes) else {
+            continue;
+        };
+        let mut frames = Vec::new();
+        collect_cocos_sprite_frames(&val, &uuid_map_hash, &mut frames);
+        for (sname, tex_uuid, rc, rotated, cap_insets) in frames {
+            if let Some(ci) = cap_insets {
+                nine_slice_hints += 1;
+                css_hints.push(json!({
+                    "source": jname,
+                    "sprite": sname,
+                    "border_image_slice": ci,
+                }));
+            }
+            if let Some(ref sd) = spr_dir
+                && sprites_sliced < cap
+                && let Some((tw, th, rgba)) = textures_by_stem.get(&tex_uuid)
+                && let Some((cw, ch, crop)) =
+                    crop_rgba8_rect(rgba, *tw, *th, rc[0], rc[1], rc[2], rc[3], false, rotated)
+            {
+                let _ = fs::create_dir_all(sd);
+                let out_stem = sanitize_stem(&sname, &format!("sprite_{sprites_sliced}"));
+                let (oext, enc) = encode_rgba8_with_flags(cw, ch, &crop, flags)?;
+                let mut dst = sd.join(format!("{out_stem}.{oext}"));
+                if dst.exists() {
+                    dst = sd.join(format!("{out_stem}_{sprites_sliced}.{oext}"));
+                }
+                if fs::write(&dst, &enc).is_ok() {
+                    sprites_sliced += 1;
+                }
+            }
+        }
+    }
+
+    if let Some(out) = output_dir {
+        if !uuid_map.is_empty() {
+            fs::create_dir_all(out)?;
+            fs::write(
+                out.join("uuid-map.json"),
+                serde_json::to_string_pretty(&uuid_map)?,
+            )?;
+        }
+        if !css_hints.is_empty() {
+            fs::create_dir_all(out)?;
+            fs::write(
+                out.join("css_hints.json"),
+                serde_json::to_string_pretty(&css_hints)?,
+            )?;
+        }
+    }
+
+    let status = if configs_parsed == 0
+        && textures_decoded == 0
+        && sprites_sliced == 0
+        && encrypted_cczp_skipped > 0
+    {
+        "partial"
+    } else {
+        "complete"
+    };
+
+    Ok(CocosBundleReport {
+        status: status.into(),
+        configs_parsed,
+        uuids_mapped: uuid_map.len(),
+        textures_decoded,
+        pvr_ccz_decoded,
+        pkm_decoded,
+        sprites_sliced,
+        nine_slice_hints,
+        encrypted_cczp_skipped,
+        sample_paths,
         output_dir: output_dir.map(|p| p.display().to_string()),
     })
 }

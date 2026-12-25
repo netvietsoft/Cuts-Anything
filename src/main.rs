@@ -3385,6 +3385,60 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Unpack Cocos Creator 2.x/3.x bundles (`config*.json` UUID expansion, `cc.SpriteFrame` slicing) and `.pvr.ccz`/`.pvr`/`.pkm` textures.
+    CocosUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Slice LibGDX / Spine text `.atlas` sprite sheets into individual PNG/WebP sprites and 9-slice CSS hints.
+    GdxUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Convert Spine 2D binary `.skel` (v3.7/3.8 and v4.0-4.2) skeletons into canonical Spine `.skel.json`.
+    SpineDecode {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// One-shot mobile/hybrid game HTML5 asset kit extractor (`ui/`, `gameplay/`, `fx/`, `audio/`, `models/`, `levels/` + `kit-manifest.json`).
     MobileGameKit {
         path: PathBuf,
@@ -7901,6 +7955,71 @@ fn run(command: Command) -> Result<()> {
             let afmt = cuts::fmod_unpack::AudioOutputFormat::parse(&audio_format)?;
             let rep =
                 cuts::fmod_unpack::unpack_fmod_path(&path, output.as_deref(), afmt, limit, full)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CocosUnpack {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_cocos_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::GdxUnpack {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_gdx_atlas_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SpineDecode {
+            path,
+            output,
+            limit,
+            json: _,
+        } => {
+            let rep = cuts::spine_skel::decode_spine_skel_path(&path, output.as_deref(), limit)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::MobileGameKit {

@@ -107,6 +107,7 @@ impl Plan {
             .canonicalize()
             .context("resolving the scratch parent")?
             .join(format!("cuts-batch-{}-{now}-{serial}", std::process::id()));
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
         {

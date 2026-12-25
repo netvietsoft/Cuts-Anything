@@ -75,7 +75,7 @@ const ANCHORED_HEADER_BYTES: usize = 11;
 const MAX_INDEX_BYTES: u64 = 1024 * 1024 * 1024;
 const ROW_BYTES: usize = 24;
 /// Rows kept in all. Later functions are not indexed once this is reached.
-const MAX_ROWS: usize = 4 * 1024 * 1024;
+const MAX_ROWS: usize = 24 * 1024 * 1024;
 /// Bytes decoded for one function. A longer extent is decoded up to here.
 const MAX_FUNCTION_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_DATA_SCAN_BYTES: u64 = 256 * 1024 * 1024;
