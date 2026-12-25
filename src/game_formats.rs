@@ -3504,4 +3504,511 @@ mod tests {
         assert_eq!(j["skeleton"]["spine"], "3.8.99");
         assert_eq!(j["bones"][0]["name"], "root");
     }
+
+    #[test]
+    fn wave9_4_ccz_zlib_none_gzip_and_encrypted_cczp_and_bzip2() {
+        // 1. CCZ! zlib
+        let raw_png = b"\x89PNG\r\n\x1a\nSyntheticTextureData123456";
+        let mut z = ZlibEncoder::new(Vec::new(), Compression::fast());
+        z.write_all(raw_png).unwrap();
+        let zdata = z.finish().unwrap();
+        let mut ccz = b"CCZ!".to_vec();
+        ccz.extend_from_slice(&0u16.to_be_bytes()); // zlib
+        ccz.extend_from_slice(&2u16.to_be_bytes()); // version 2
+        ccz.extend_from_slice(&0u32.to_be_bytes()); // reserved
+        ccz.extend_from_slice(&(raw_png.len() as u32).to_be_bytes());
+        ccz.extend_from_slice(&zdata);
+
+        let (rep, out) = inspect_or_unpack_ccz(&ccz, None).unwrap();
+        assert_eq!(rep.status, "complete");
+        assert_eq!(rep.compression, "zlib");
+        assert_eq!(rep.inner_format, "png");
+        assert_eq!(out.unwrap(), raw_png);
+
+        // 2. CCZp without key reports encrypted honestly
+        let mut cczp = b"CCZp".to_vec();
+        cczp.extend_from_slice(&0u16.to_be_bytes());
+        cczp.extend_from_slice(&2u16.to_be_bytes());
+        cczp.extend_from_slice(&0u32.to_be_bytes());
+        cczp.extend_from_slice(&16u32.to_be_bytes());
+        cczp.extend_from_slice(&[0xaa; 32]);
+        let (erep, eout) = inspect_or_unpack_ccz(&cczp, None).unwrap();
+        assert_eq!(erep.status, "encrypted");
+        assert!(eout.is_none());
+
+        // 3. Pure-Rust BZip2 empty stream + real multi-symbol Huffman/MTF/BWT/RLE1 vector
+        let bz_empty = b"BZh9\x17\x72\x45\x38\x50\x90\x00\x00\x00\x00";
+        assert!(decode_bzip2(bz_empty, 1024).unwrap().is_empty());
+        let bz_hex = "425a6831314159265359a447721600003bdd806000600010003e001664dc902000902800c469a68d02a92353d09ea7ea46d4d3d4b0d86e381c0dc5c791f076302c2245c448f4224488a0911416181d0b8a8c8ec7d160c8fc3a1519170c8fe2ee48a70a121488ee42c0";
+        let bz_bytes: Vec<u8> = (0..bz_hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&bz_hex[i..i + 2], 16).unwrap())
+            .collect();
+        let expected_bz = b"AAAAABBBBCCCCDDDDEEEEhello world bzip2 test! ".repeat(8);
+        assert_eq!(decode_bzip2(&bz_bytes, 65_536).unwrap(), expected_bz);
+
+        // 4. CCZ! none
+        let mut ccz_none = b"CCZ!".to_vec();
+        ccz_none.extend_from_slice(&3u16.to_be_bytes());
+        ccz_none.extend_from_slice(&2u16.to_be_bytes());
+        ccz_none.extend_from_slice(&0u32.to_be_bytes());
+        ccz_none.extend_from_slice(&5u32.to_be_bytes());
+        ccz_none.extend_from_slice(b"HELLO");
+        let (nrep, nout) = inspect_or_unpack_ccz(&ccz_none, None).unwrap();
+        assert_eq!(nrep.status, "complete");
+        assert_eq!(nout.unwrap(), b"HELLO");
+    }
+}
+
+// ============================================================================
+// Wave 9.3 / 9.4 Shared Pure-Rust BZip2 Decoder & Cocos2d-x `CCZ!` / `CCZp`
+// ============================================================================
+
+pub const MAX_BZ2_BLOCK: usize = 900 * 1024;
+pub const MAX_CCZ_UNPACK_BYTES: usize = 128 * 1024 * 1024;
+
+struct Bz2BitReader<'a> {
+    bytes: &'a [u8],
+    byte_pos: usize,
+    bit_buf: u64,
+    bits_in_buf: u32,
+}
+
+impl<'a> Bz2BitReader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            bytes,
+            byte_pos: 0,
+            bit_buf: 0,
+            bits_in_buf: 0,
+        }
+    }
+
+    fn fill(&mut self, need: u32) {
+        while self.bits_in_buf < need && self.byte_pos < self.bytes.len() {
+            self.bit_buf = (self.bit_buf << 8) | u64::from(self.bytes[self.byte_pos]);
+            self.byte_pos += 1;
+            self.bits_in_buf += 8;
+        }
+    }
+
+    fn read_bits(&mut self, n: u32) -> Option<u32> {
+        if n == 0 {
+            return Some(0);
+        }
+        self.fill(n);
+        if self.bits_in_buf < n {
+            return None;
+        }
+        let shift = self.bits_in_buf - n;
+        let mask = if n == 32 { u32::MAX } else { (1u32 << n) - 1 };
+        let val = ((self.bit_buf >> shift) as u32) & mask;
+        self.bits_in_buf = shift;
+        Some(val)
+    }
+
+    fn read_u48(&mut self) -> Option<u64> {
+        let hi = u64::from(self.read_bits(24)?);
+        let lo = u64::from(self.read_bits(24)?);
+        Some((hi << 24) | lo)
+    }
+}
+
+/// Pure safe-Rust BZip2 decoder (shared by 7z `[0x04,0x02,0x02]`, NSIS BZip2, and Cocos2d-x `CCZ!`).
+pub fn decode_bzip2(input: &[u8], max_out: usize) -> Result<Vec<u8>> {
+    ensure!(input.len() >= 10, "bzip2 stream truncated");
+    ensure!(&input[0..3] == b"BZh", "invalid bzip2 magic");
+    let level = input[3];
+    ensure!(
+        (b'1'..=b'9').contains(&level),
+        "invalid bzip2 block size byte"
+    );
+    let max_block = usize::from(level - b'0') * 100_000;
+    ensure!(max_block <= MAX_BZ2_BLOCK, "bzip2 block size out of bounds");
+
+    let mut br = Bz2BitReader::new(&input[4..]);
+    let mut out = Vec::new();
+    let mut blocks = 0usize;
+
+    loop {
+        let magic = br.read_u48().context("truncated bzip2 block magic")?;
+        if magic == 0x1772_4538_5090 {
+            let _stream_crc = br.read_bits(32).context("truncated bzip2 stream crc")?;
+            break;
+        }
+        ensure!(
+            magic == 0x3141_5926_5359,
+            "invalid bzip2 block magic 0x{magic:x}"
+        );
+        blocks += 1;
+        ensure!(blocks <= 4096, "too many bzip2 blocks");
+        let _block_crc = br.read_bits(32).context("truncated bzip2 block crc")?;
+        let randomised = br.read_bits(1).context("truncated randomised bit")?;
+        ensure!(randomised == 0, "randomised bzip2 blocks unsupported");
+        let orig_ptr = br.read_bits(24).context("truncated origPtr")? as usize;
+
+        // Symbol bitmap
+        let in_use_16 = br.read_bits(16).context("truncated inUse16")?;
+        let mut seq_to_unseq = Vec::with_capacity(256);
+        for i in 0..16u32 {
+            if (in_use_16 & (1 << (15 - i))) != 0 {
+                let bits = br.read_bits(16).context("truncated inUse")?;
+                for j in 0..16u32 {
+                    if (bits & (1 << (15 - j))) != 0 {
+                        seq_to_unseq.push((i * 16 + j) as u8);
+                    }
+                }
+            }
+        }
+        let alpha_size = seq_to_unseq.len() + 2; // RUNA, RUNB, symbols[1..n], EOB
+        ensure!(
+            alpha_size >= 3 && alpha_size <= 258,
+            "invalid bzip2 alphabet size"
+        );
+
+        let n_groups = br.read_bits(3).context("truncated nGroups")? as usize;
+        ensure!((2..=6).contains(&n_groups), "invalid bzip2 Huffman groups");
+        let n_selectors = br.read_bits(15).context("truncated nSelectors")? as usize;
+        ensure!(n_selectors <= 32_768, "too many bzip2 selectors");
+
+        let mut pos_mtf: Vec<u8> = (0..n_groups as u8).collect();
+        let mut selectors = Vec::with_capacity(n_selectors);
+        for _ in 0..n_selectors {
+            let mut j = 0usize;
+            while br.read_bits(1).context("truncated selector unary")? == 1 {
+                j += 1;
+                ensure!(j < n_groups, "bzip2 selector index out of range");
+            }
+            let tmp = pos_mtf.remove(j);
+            pos_mtf.insert(0, tmp);
+            selectors.push(tmp as usize);
+        }
+
+        // Canonical Huffman code lengths per group
+        let mut base = vec![[0i32; 23]; n_groups];
+        let mut limit = vec![[0i32; 23]; n_groups];
+        let mut perm = vec![vec![0u16; alpha_size]; n_groups];
+        let mut min_lens = vec![0usize; n_groups];
+
+        for g in 0..n_groups {
+            let mut cur = br.read_bits(5).context("truncated huffman start len")? as i32;
+            let mut lens = vec![0usize; alpha_size];
+            let mut min_l = 23usize;
+            let mut max_l = 0usize;
+            for l in &mut lens {
+                loop {
+                    ensure!((1..=20).contains(&cur), "invalid bzip2 code len {cur}");
+                    if br.read_bits(1).context("truncated huffman delta")? == 0 {
+                        break;
+                    }
+                    cur += if br.read_bits(1).context("truncated huffman sign")? == 0 {
+                        1
+                    } else {
+                        -1
+                    };
+                }
+                *l = cur as usize;
+                min_l = min_l.min(*l);
+                max_l = max_l.max(*l);
+            }
+            min_lens[g] = min_l;
+            let mut pp = 0usize;
+            for i in min_l..=max_l {
+                for (j, &lj) in lens.iter().enumerate() {
+                    if lj == i {
+                        perm[g][pp] = j as u16;
+                        pp += 1;
+                    }
+                }
+            }
+            let mut b_counts = [0i32; 23];
+            for &lj in &lens {
+                b_counts[lj + 1] += 1;
+            }
+            for i in 1..23 {
+                b_counts[i] += b_counts[i - 1];
+            }
+            let mut vec_val = 0i32;
+            for i in min_l..=max_l {
+                vec_val += b_counts[i + 1] - b_counts[i];
+                limit[g][i] = vec_val - 1;
+                vec_val <<= 1;
+            }
+            for i in (min_l + 1)..=max_l {
+                base[g][i] = ((limit[g][i - 1] + 1) << 1) - b_counts[i];
+            }
+            base[g][min_l] = b_counts[min_l];
+        }
+
+        // Decode Huffman + MTF + RLE2
+        let eob = (alpha_size - 1) as u16;
+        let mut mtf_list: Vec<u8> = (0..seq_to_unseq.len() as u8).collect();
+        let mut unzftab = [0usize; 256];
+        let mut tt: Vec<u8> = Vec::with_capacity(max_block.min(65_536));
+        let mut group_no = 0usize;
+        let mut group_pos = 0usize;
+        let mut run_len = 0usize;
+        let mut run_power = 0u32;
+
+        loop {
+            if group_pos == 0 {
+                ensure!(group_no < selectors.len(), "bzip2 ran out of selectors");
+                group_pos = 50;
+                group_no += 1;
+            }
+            group_pos -= 1;
+            let g = selectors[group_no - 1];
+            let mut zn = min_lens[g];
+            let mut zvec = br.read_bits(zn as u32).context("truncated huff bits")? as i32;
+            while zvec > limit[g][zn] {
+                zn += 1;
+                ensure!(zn <= 20, "invalid bzip2 huffman code");
+                let bit = br.read_bits(1).context("truncated huff ext")? as i32;
+                zvec = (zvec << 1) | bit;
+            }
+            let pidx = (zvec - base[g][zn]) as usize;
+            ensure!(pidx < alpha_size, "bzip2 symbol index OOB");
+            let sym = perm[g][pidx];
+            if sym == eob {
+                break;
+            }
+            if sym == 0 || sym == 1 {
+                let inc = (usize::from(sym) + 1)
+                    .checked_shl(run_power)
+                    .context("bzip2 RLE2 overflow")?;
+                run_len = run_len.saturating_add(inc);
+                run_power = run_power.saturating_add(1);
+                continue;
+            }
+            if run_len > 0 {
+                ensure!(tt.len() + run_len <= max_block, "bzip2 block overflow");
+                let uc = seq_to_unseq[usize::from(mtf_list[0])];
+                unzftab[usize::from(uc)] += run_len;
+                tt.resize(tt.len() + run_len, uc);
+                run_len = 0;
+                run_power = 0;
+            }
+            let idx = usize::from(sym) - 1;
+            ensure!(idx < mtf_list.len(), "bzip2 MTF index OOB");
+            let val = mtf_list.remove(idx);
+            mtf_list.insert(0, val);
+            let uc = seq_to_unseq[usize::from(val)];
+            ensure!(tt.len() < max_block, "bzip2 block overflow");
+            unzftab[usize::from(uc)] += 1;
+            tt.push(uc);
+        }
+        if run_len > 0 {
+            ensure!(tt.len() + run_len <= max_block, "bzip2 block overflow");
+            let uc = seq_to_unseq[usize::from(mtf_list[0])];
+            unzftab[usize::from(uc)] += run_len;
+            tt.resize(tt.len() + run_len, uc);
+        }
+
+        // Inverse Burrows-Wheeler Transform
+        let n = tt.len();
+        ensure!(orig_ptr < n || n == 0, "bzip2 origPtr out of bounds");
+        let mut cftab = [0usize; 257];
+        for i in 1..=256 {
+            cftab[i] = cftab[i - 1] + unzftab[i - 1];
+        }
+        let mut lf = vec![0usize; n];
+        for (i, &b) in tt.iter().enumerate() {
+            let slot = usize::from(b);
+            lf[cftab[slot]] = i;
+            cftab[slot] += 1;
+        }
+
+        // Emit with RLE1 inverse (4 identical consecutive bytes followed by repeat count byte)
+        let mut cur = orig_ptr;
+        let mut run_count = 0usize;
+        let mut last_b = 0u8;
+        let mut emitted = 0usize;
+        while emitted < n {
+            cur = lf[cur];
+            let b = tt[cur];
+            emitted += 1;
+            if run_count == 4 {
+                let extra = usize::from(b);
+                ensure!(out.len() + extra <= max_out, "bzip2 output exceeded cap");
+                out.resize(out.len() + extra, last_b);
+                run_count = 0;
+            } else {
+                ensure!(out.len() < max_out, "bzip2 output exceeded cap");
+                out.push(b);
+                if b == last_b && run_count > 0 {
+                    run_count += 1;
+                } else {
+                    last_b = b;
+                    run_count = 1;
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CczReport {
+    pub status: &'static str,
+    pub magic: String,
+    pub compression: &'static str,
+    pub version: u16,
+    pub declared_len: u32,
+    pub unpacked_len: usize,
+    pub inner_format: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+fn ccz_xxtea_decrypt(data: &mut [u8], key: &[u32; 4]) {
+    if data.len() < 8 {
+        return;
+    }
+    let n = (data.len() / 4).min(512);
+    let mut v: Vec<u32> = (0..n)
+        .map(|i| u32::from_le_bytes(data[i * 4..i * 4 + 4].try_into().unwrap()))
+        .collect();
+    let delta: u32 = 0x9e37_79b9;
+    let rounds = 6 + 52 / n;
+    let mut sum = (rounds as u32).wrapping_mul(delta);
+    let mut y = v[0];
+    for _ in 0..rounds {
+        let e = ((sum >> 2) & 3) as usize;
+        for p in (1..n).rev() {
+            let z = v[p - 1];
+            let mx = (((z >> 5) ^ (y << 2)).wrapping_add((y >> 3) ^ (z << 4)))
+                ^ ((sum ^ y).wrapping_add(key[(p & 3) ^ e] ^ z));
+            v[p] = v[p].wrapping_sub(mx);
+            y = v[p];
+        }
+        let z = v[n - 1];
+        let mx = (((z >> 5) ^ (y << 2)).wrapping_add((y >> 3) ^ (z << 4)))
+            ^ ((sum ^ y).wrapping_add(key[e] ^ z));
+        v[0] = v[0].wrapping_sub(mx);
+        y = v[0];
+        sum = sum.wrapping_sub(delta);
+    }
+    for (i, w) in v.iter().enumerate() {
+        data[i * 4..i * 4 + 4].copy_from_slice(&w.to_le_bytes());
+    }
+}
+
+fn parse_ccz_key_hex(hex: &str) -> Result<[u32; 4]> {
+    let clean = hex.trim().strip_prefix("0x").unwrap_or(hex.trim());
+    ensure!(
+        clean.len() == 32,
+        "CCZ XXTEA key must be 32 hex chars (16 bytes)"
+    );
+    let mut raw = [0u8; 16];
+    for i in 0..16 {
+        raw[i] = u8::from_str_radix(&clean[i * 2..i * 2 + 2], 16)
+            .context("invalid hex digit in --ccz-key")?;
+    }
+    Ok([
+        u32::from_le_bytes(raw[0..4].try_into().unwrap()),
+        u32::from_le_bytes(raw[4..8].try_into().unwrap()),
+        u32::from_le_bytes(raw[8..12].try_into().unwrap()),
+        u32::from_le_bytes(raw[12..16].try_into().unwrap()),
+    ])
+}
+
+fn detect_ccz_inner_format(buf: &[u8]) -> &'static str {
+    if buf.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "png"
+    } else if buf.starts_with(b"PVR\x03") || buf.starts_with(b"PVR!") {
+        "pvr"
+    } else if buf.starts_with(b"<?xml") || buf.starts_with(b"<plist") {
+        "plist"
+    } else if buf.starts_with(b"{") || buf.starts_with(b"[") {
+        "json"
+    } else {
+        "raw"
+    }
+}
+
+/// Wave 9.4: Inspect or unpack a Cocos2d-x `CCZ!` / `CCZp` container (`zlib`/`bzip2`/`gzip`/`none`).
+pub fn inspect_or_unpack_ccz(
+    bytes: &[u8],
+    ccz_key_hex: Option<&str>,
+) -> Result<(CczReport, Option<Vec<u8>>)> {
+    ensure!(bytes.len() >= 16, "CCZ file truncated (< 16 bytes)");
+    let sig = &bytes[0..4];
+    ensure!(sig == b"CCZ!" || sig == b"CCZp", "invalid CCZ magic");
+    let magic = String::from_utf8_lossy(sig).into_owned();
+    let comp_type = u16::from_be_bytes([bytes[4], bytes[5]]);
+    let version = u16::from_be_bytes([bytes[6], bytes[7]]);
+    let declared_len = u32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
+    let compression = match comp_type {
+        0 => "zlib",
+        1 => "bzip2",
+        2 => "gzip",
+        3 => "none",
+        _ => "unknown",
+    };
+
+    if sig == b"CCZp" && ccz_key_hex.is_none() {
+        return Ok((
+            CczReport {
+                status: "encrypted",
+                magic,
+                compression,
+                version,
+                declared_len,
+                unpacked_len: 0,
+                inner_format: "encrypted",
+                message: Some(
+                    "CCZp XXTEA-protected asset; supply --ccz-key <32-hex-chars> to decrypt"
+                        .to_owned(),
+                ),
+            },
+            None,
+        ));
+    }
+
+    ensure!(
+        usize::try_from(declared_len).unwrap_or(usize::MAX) <= MAX_CCZ_UNPACK_BYTES,
+        "CCZ declared length ({declared_len}) exceeds 128 MiB cap"
+    );
+    let mut payload = bytes[16..].to_vec();
+    if sig == b"CCZp"
+        && let Some(kh) = ccz_key_hex
+    {
+        let key = parse_ccz_key_hex(kh)?;
+        ccz_xxtea_decrypt(&mut payload, &key);
+    }
+    let out = match comp_type {
+        0 => {
+            let mut dec = ZlibDecoder::new(payload.as_slice());
+            let mut buf = Vec::new();
+            dec.by_ref()
+                .take(MAX_CCZ_UNPACK_BYTES as u64)
+                .read_to_end(&mut buf)?;
+            buf
+        }
+        1 => decode_bzip2(&payload, MAX_CCZ_UNPACK_BYTES)?,
+        2 => {
+            let mut dec = flate2::read::GzDecoder::new(payload.as_slice());
+            let mut buf = Vec::new();
+            dec.by_ref()
+                .take(MAX_CCZ_UNPACK_BYTES as u64)
+                .read_to_end(&mut buf)?;
+            buf
+        }
+        3 => payload,
+        other => bail!("unsupported CCZ compression type {other}"),
+    };
+    let inner_format = detect_ccz_inner_format(&out);
+    Ok((
+        CczReport {
+            status: "complete",
+            magic,
+            compression,
+            version,
+            declared_len,
+            unpacked_len: out.len(),
+            inner_format,
+            message: None,
+        },
+        Some(out),
+    ))
 }

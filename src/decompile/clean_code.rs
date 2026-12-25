@@ -142,91 +142,120 @@ fn replace_ident_token(line: &str, old: &str, new: &str) -> String {
     out
 }
 
-/// Pass 4 helper: fold well-known compiler magic-division sequences (`x / 10`, `x / 3`, `x / 5`).
+/// Pass 4 helper: fold compiler magic-division sequences and ASCII/bit idioms.
 fn fold_magic_divisions(line: &str) -> String {
-    let mut out = line.to_owned();
-    for (pat, rep) in [
-        (" * 0xcccccccd >> 35", " / 10"),
-        (" * 0xaaaaaaab >> 33", " / 3"),
-        (" * 0x66666667 >> 34", " / 5"),
-        (" * 0xcccccccd) >> 35", ") / 10"),
-    ] {
-        if out.contains(pat) {
-            out = out.replace(pat, rep);
-        }
-    }
-    out
+    let div_folded = crate::native_fidelity::fold_all_magic_divisions(line);
+    crate::native_fidelity::fold_ascii_and_bit_idioms(&div_folded)
 }
 
-/// Extract `*(TYPE *)(BASE + 0xOFF)` occurrences and synthesize named struct fields.
+/// Extract `*(TYPE *)(BASE + 0xOFF)` occurrences across ABI/base pointers and synthesize named fields.
 fn recover_struct_fields(lines: &[String]) -> (BTreeMap<u64, (String, String)>, Vec<String>) {
     let mut fields: BTreeMap<u64, (String, String)> = BTreeMap::new();
     let mut out = Vec::with_capacity(lines.len());
     let mut field_idx_by_off: BTreeMap<u64, String> = BTreeMap::new();
+    // Choose struct base pointer: prefer `a1`, otherwise first register param with >= 2 fixed offsets.
+    let joined = lines.join("\n");
+    let struct_base = ["a1", "rdi", "rcx", "x0"].into_iter().find(|b| {
+        let pat = format!("({b} + 0x");
+        if *b == "a1" {
+            joined.contains(&pat)
+        } else {
+            joined.matches(&pat).count() >= 2
+        }
+    });
 
     for line in lines {
         let mut s = line.clone();
-        // Repeatedly replace `*(<type> *)(a1 + 0xOFF)` -> `ctx->field_OFF`.
-        while let Some(plus_pos) = s.find("(a1 + 0x") {
-            let Some(star_open) = s[..plus_pos].rfind("*(") else {
-                break;
-            };
-            let after_add = plus_pos + "(a1 + 0x".len();
-            let hex: String = s[after_add..]
-                .chars()
-                .take_while(|c| c.is_ascii_hexdigit())
-                .collect();
-            let close_pos = after_add + hex.len();
-            if s.as_bytes().get(close_pos) != Some(&b')') || hex.is_empty() {
-                break;
+        // Repeatedly replace `*(<type> *)(<base> + 0xOFF)` -> `ctx->field_OFF`.
+        if let Some(base) = struct_base {
+            let pat = format!("({base} + 0x");
+            while let Some(plus_pos) = s.find(&pat) {
+                let Some(star_open) = s[..plus_pos].rfind("*(") else {
+                    break;
+                };
+                let after_add = plus_pos + pat.len();
+                let hex: String = s[after_add..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_hexdigit())
+                    .collect();
+                let close_pos = after_add + hex.len();
+                if s.as_bytes().get(close_pos) != Some(&b')') || hex.is_empty() {
+                    break;
+                }
+                let Ok(off) = u64::from_str_radix(&hex, 16) else {
+                    break;
+                };
+                let raw_ty = s[star_open + 2..plus_pos]
+                    .trim()
+                    .trim_end_matches(')')
+                    .trim()
+                    .trim_end_matches('*')
+                    .trim();
+                let c_ty = if raw_ty.is_empty() {
+                    "uint64_t"
+                } else {
+                    raw_ty
+                };
+                let fname = field_idx_by_off
+                    .entry(off)
+                    .or_insert_with(|| {
+                        let guessed = match (off, c_ty) {
+                            (0x18, _)
+                                if lines
+                                    .iter()
+                                    .any(|l| l.contains("& 0x1") || l.contains("& 1")) =>
+                            {
+                                "is_enabled".to_owned()
+                            }
+                            (0x10, "uint64_t" | "uint32_t") => "payload_size".to_owned(),
+                            (0x08, "uint64_t") => "decoded_payload".to_owned(),
+                            _ => format!("field_{off:x}"),
+                        };
+                        fields.insert(off, (c_ty.to_owned(), guessed.clone()));
+                        guessed
+                    })
+                    .clone();
+                s.replace_range(star_open..close_pos + 1, &format!("ctx->{fname}"));
             }
-            let Ok(off) = u64::from_str_radix(&hex, 16) else {
-                break;
-            };
-            let raw_ty = s[star_open + 2..plus_pos]
-                .trim()
-                .trim_end_matches(')')
-                .trim()
-                .trim_end_matches('*')
-                .trim();
-            let c_ty = if raw_ty.is_empty() {
-                "uint64_t"
-            } else {
-                raw_ty
-            };
-            let fname = field_idx_by_off
-                .entry(off)
-                .or_insert_with(|| {
-                    let guessed = match (off, c_ty) {
-                        (0x18, _)
-                            if lines
-                                .iter()
-                                .any(|l| l.contains("& 0x1") || l.contains("& 1")) =>
-                        {
-                            "is_enabled".to_owned()
-                        }
-                        (0x10, "uint64_t" | "uint32_t") => "payload_size".to_owned(),
-                        (0x08, "uint64_t") => "decoded_payload".to_owned(),
-                        _ => format!("field_{off:x}"),
-                    };
-                    fields.insert(off, (c_ty.to_owned(), guessed.clone()));
-                    guessed
-                })
-                .clone();
-            s.replace_range(star_open..close_pos + 1, &format!("ctx->{fname}"));
         }
-        // Rewrite byte-pointer indexed accesses: `*(uint8_t *)(buf + idx)` -> `buf[idx]`.
-        while let Some(cast_pos) = s.find("*(uint8_t *)(") {
-            let inner_start = cast_pos + "*(uint8_t *)(".len();
-            let Some(rel_close) = s[inner_start..].find(')') else {
-                break;
-            };
-            let inner = s[inner_start..inner_start + rel_close].trim();
-            if let Some((base, idx)) = inner.split_once(" + ") {
-                let rep = format!("{}[{}]", base.trim(), idx.trim());
-                s.replace_range(cast_pos..inner_start + rel_close + 1, &rep);
-            } else {
-                break;
+        // Rewrite byte-pointer indexed accesses (with or without space, stripping `(uint64_t)(int32_t)` casts).
+        for cast_pat in ["*(uint8_t *)(", "*(uint8_t*)("] {
+            while let Some(cast_pos) = s.find(cast_pat) {
+                let inner_start = cast_pos + cast_pat.len();
+                let mut depth = 1i32;
+                let mut rel_close = None;
+                for (di, ch) in s[inner_start..].char_indices() {
+                    match ch {
+                        '(' => depth += 1,
+                        ')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                rel_close = Some(di);
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let Some(rel_close) = rel_close else {
+                    break;
+                };
+                let inner = s[inner_start..inner_start + rel_close].trim();
+                if let Some((base, idx_raw)) = inner.split_once(" + ") {
+                    let idx = idx_raw
+                        .trim()
+                        .replace("(uint64_t)(int32_t)", "")
+                        .replace("(uint64_t)(uint32_t)", "")
+                        .replace("(uint64_t)", "")
+                        .replace("(int64_t)", "")
+                        .replace("(int32_t)", "")
+                        .trim()
+                        .to_owned();
+                    let rep = format!("{}[{idx}]", base.trim());
+                    s.replace_range(cast_pos..inner_start + rel_close + 1, &rep);
+                } else {
+                    break;
+                }
             }
         }
         out.push(s);
@@ -352,6 +381,67 @@ fn structure_no_goto(lines: Vec<String>) -> Vec<String> {
             continue;
         }
 
+        // Detect `while ((cast)VAR < (cast)LIMIT)` loops preceded by `VAR = 0;` (or `acc = VAR = 0;`).
+        if let Some(cond_tail) = t
+            .strip_prefix("while (")
+            .and_then(|s| s.strip_suffix(") {"))
+        {
+            let cond_clean = cond_tail
+                .replace("(int32_t)", "")
+                .replace("(uint32_t)", "")
+                .replace("(int64_t)", "")
+                .replace("(uint64_t)", "");
+            if let Some((lhs_raw, lim_raw)) = cond_clean.split_once(" < ") {
+                let lvar = lhs_raw.trim().trim_start_matches('(').trim_end_matches(')');
+                let lim = lim_raw.trim().trim_start_matches('(').trim_end_matches(')');
+                if !lvar.is_empty()
+                    && lvar.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    && let Some(prev) = out.last().cloned()
+                {
+                    let is_init = prev.trim() == format!("{lvar} = 0;")
+                        || prev.trim().ends_with(&format!("= {lvar} = 0;"));
+                    if is_init {
+                        // Find matching closing `}` of the while loop.
+                        let mut depth = 1i32;
+                        let mut close_idx = None;
+                        for (k, ln) in lines.iter().enumerate().skip(i + 1) {
+                            for ch in ln.chars() {
+                                if ch == '{' {
+                                    depth += 1;
+                                } else if ch == '}' {
+                                    depth -= 1;
+                                }
+                            }
+                            if depth == 0 {
+                                close_idx = Some(k);
+                                break;
+                            }
+                        }
+                        if let Some(end_k) = close_idx
+                            && end_k > i + 1
+                            && lines[end_k - 1].trim() == format!("{lvar} = {lvar} + 1;")
+                        {
+                            out.pop();
+                            if let Some(prefix) =
+                                prev.trim().strip_suffix(&format!("= {lvar} = 0;"))
+                            {
+                                out.push(format!("{} = 0;", prefix.trim()));
+                            }
+                            out.push(format!(
+                                "for (int32_t {lvar} = 0; {lvar} < {lim}; {lvar}++) {{"
+                            ));
+                            for bl in &lines[i + 1..end_k - 1] {
+                                out.push(bl.trim().to_owned());
+                            }
+                            out.push("}".to_owned());
+                            i = end_k + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+
         out.push(lines[i].trim().to_owned());
         i += 1;
     }
@@ -366,6 +456,8 @@ pub fn clean_c_function(
     string_literals: &BTreeMap<u64, String>,
     _style: CleanEmitStyle,
 ) -> CleanFunctionReport {
+    let orig_name_sanitized = orig_name.split('@').next().unwrap_or(orig_name).to_owned();
+    let orig_name = orig_name_sanitized.as_str();
     let goto_before = raw_c.matches("goto ").count();
     let raw_off_before = count_raw_offsets(raw_c);
     let temps_before = count_raw_temps(raw_c);
@@ -397,6 +489,8 @@ pub fn clean_c_function(
         }
         if t.contains("rsp - 0x")
             || t.contains("rbp - 0x")
+            || t.contains("*(uint64_t*)(rsp - 8) = rbp;")
+            || t.contains("*(uint64_t *)(rsp - 8) = rbp;")
             || t.contains("arm_r13 - ")
             || t.contains("arm_r13 + ")
             || t.contains("arm_r13 = arm_r13")
@@ -479,12 +573,13 @@ pub fn clean_c_function(
         *line = final_l;
     }
 
-    // Promote return type to `bool` when every `return` emits `0` or `1`.
+    // Promote return type to `bool` when every `return` (including inline `if (...) return 0;`) emits `0` or `1`.
     let ret_vals: Vec<&str> = lifted
         .iter()
         .filter_map(|l| {
-            l.trim()
-                .strip_prefix("return ")
+            let t = l.trim();
+            t.strip_prefix("return ")
+                .or_else(|| t.split(" return ").nth(1))
                 .and_then(|s| s.strip_suffix(';'))
         })
         .collect();
@@ -495,6 +590,10 @@ pub fn clean_c_function(
                 *line = "return true;".to_owned();
             } else if line.trim() == "return 0;" {
                 *line = "return false;".to_owned();
+            } else {
+                *line = line
+                    .replace(" return 1;", " return true;")
+                    .replace(" return 0;", " return false;");
             }
         }
     }
@@ -541,8 +640,99 @@ pub fn clean_c_function(
         }
     }
     let mut renamed_params = extracted.params_decl.clone();
+    // Wave 12.2: Infer typed C parameter roles for bare ABI register parameters (`rdi`, `rsi`, `rdx`, `rcx`, `r8`, `r9`, `x0..x7`).
+    let mut reg_param_renames: BTreeMap<String, String> = BTreeMap::new();
+    let mut out_ptr_derefs: Vec<(String, String)> = Vec::new();
+    if struct_fields.is_empty() && !renamed_params.is_empty() && renamed_params != "void" {
+        let mut copy_aliases: BTreeMap<String, String> = BTreeMap::new();
+        for l in &lifted {
+            let t = l.trim();
+            if let Some((lhs, rhs)) = t.strip_suffix(';').and_then(|s| s.split_once(" = ")) {
+                let lh = lhs.trim();
+                let rh = rhs.trim();
+                if matches!(
+                    rh,
+                    "rdi" | "rsi" | "rdx" | "rcx" | "r8" | "r9" | "x0" | "x1" | "x2" | "x3"
+                ) && lh.starts_with("local_")
+                {
+                    copy_aliases.insert(lh.to_owned(), rh.to_owned());
+                }
+            }
+        }
+        let mut new_decls = Vec::new();
+        for p in renamed_params.split(',') {
+            let pt = p.trim();
+            let Some((_raw_ty, raw_nm)) = pt.rsplit_once(' ') else {
+                new_decls.push(pt.to_owned());
+                continue;
+            };
+            let nm = raw_nm.trim_start_matches('*');
+            let orig_reg: String = renames
+                .iter()
+                .find_map(|(o, n)| (n == nm).then(|| o.clone()))
+                .unwrap_or_else(|| nm.to_owned());
+            if matches!(
+                orig_reg.as_str(),
+                "rdi" | "rsi" | "rdx" | "rcx" | "r8" | "r9" | "x0" | "x1" | "x2" | "x3"
+            ) {
+                let is_indexed = joined_pre_rename.contains(&format!("{orig_reg}["));
+                let out_ty = [
+                    "uint32_t", "int32_t", "uint64_t", "int64_t", "uint16_t", "uint8_t",
+                ]
+                .into_iter()
+                .find(|ty| {
+                    joined_pre_rename.contains(&format!("*({ty}*)({orig_reg}) ="))
+                        || joined_pre_rename.contains(&format!("*({ty} *)({orig_reg}) ="))
+                });
+                let is_len_bound = copy_aliases.iter().any(|(al, reg)| {
+                    reg == &orig_reg && joined_pre_rename.contains(&format!("< {al}"))
+                }) || lifted.iter().any(|l| {
+                    l.contains(&format!("< {orig_reg}"))
+                        || l.contains(&format!("< (int32_t){orig_reg}"))
+                });
+                if is_indexed {
+                    let is_bin = joined_pre_rename.contains('^');
+                    let (ty_s, nm_s) = if is_bin {
+                        ("const uint8_t *", "buf")
+                    } else {
+                        ("const char *", "str")
+                    };
+                    reg_param_renames.insert(nm.to_owned(), nm_s.to_owned());
+                    new_decls.push(format!("{ty_s}{nm_s}"));
+                    continue;
+                } else if let Some(ty) = out_ty {
+                    reg_param_renames.insert(nm.to_owned(), "out_val".to_owned());
+                    out_ptr_derefs.push((orig_reg.to_owned(), ty.to_owned()));
+                    new_decls.push(format!("{ty} *out_val"));
+                    continue;
+                } else if is_len_bound {
+                    reg_param_renames.insert(nm.to_owned(), "len".to_owned());
+                    for (al, reg) in &copy_aliases {
+                        if reg == &orig_reg {
+                            renames.insert(al.clone(), "len".to_owned());
+                            lifted.retain(|l| l.trim() != format!("{al} = {orig_reg};"));
+                        }
+                    }
+                    new_decls.push("int32_t len".to_owned());
+                    continue;
+                }
+            }
+            new_decls.push(pt.to_owned());
+        }
+        renamed_params = new_decls.join(", ");
+    }
     for (old, new) in &renames {
         renamed_params = replace_ident_token(&renamed_params, old, new);
+    }
+    for (old, new) in &reg_param_renames {
+        renames.insert(old.clone(), new.clone());
+    }
+    for line in &mut lifted {
+        for (orig_reg, ty) in &out_ptr_derefs {
+            *line = line
+                .replace(&format!("*({ty}*)({orig_reg})"), "*out_val")
+                .replace(&format!("*({ty} *)({orig_reg})"), "*out_val");
+        }
     }
     let mut indexed_vars: BTreeSet<String> = BTreeSet::new();
     for ol in &lifted {
@@ -597,8 +787,10 @@ pub fn clean_c_function(
         lifted.retain(|l| !l.contains("is_enabled = ctx->is_enabled;"));
     }
 
-    let clean_name = if orig_name.starts_with("sub_") && joined_pre_rename.contains("^ 0x5A") {
-        "decode_payload_buffer".to_owned()
+    let clean_name = if let Some((inferred, _)) =
+        crate::native_fidelity::match_builtin_function_behavior(orig_name, &joined_pre_rename)
+    {
+        inferred.to_owned()
     } else if orig_name.starts_with("sub_") && lifted.iter().any(|l| l.contains("MEM_COMMIT")) {
         format!("alloc_region_{va:x}")
     } else {
@@ -627,6 +819,87 @@ pub fn clean_c_function(
         } else {
             "void".to_owned()
         };
+
+    // Wave 12.2: Strip parameter names and C99 `for (T var = ...)` induction variables
+    // from pure uninitialized scalar local declarations so `gcc -std=c99` emits 0 errors.
+    let mut declared_elsewhere: BTreeSet<String> = BTreeSet::new();
+    if sig_params != "void" {
+        for p in sig_params.split(',') {
+            let pt = p.trim();
+            if let Some((_, rhs)) = pt.rsplit_once([' ', '*']) {
+                let id = rhs.split('[').next().unwrap_or("").trim();
+                if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                    declared_elsewhere.insert(id.to_owned());
+                }
+            }
+        }
+    }
+    for l in &lifted {
+        let t = l.trim();
+        if let Some(rest) = t.strip_prefix("for (") {
+            for ity in ["int32_t ", "uint32_t ", "size_t ", "int64_t ", "uint64_t "] {
+                if let Some(after) = rest.strip_prefix(ity)
+                    && let Some((var, _)) = after.split_once('=')
+                {
+                    let vid = var.trim();
+                    if !vid.is_empty() && vid.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    {
+                        declared_elsewhere.insert(vid.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    let scalar_prefixes = [
+        "uint128_t ",
+        "int128_t ",
+        "uint64_t ",
+        "int64_t ",
+        "uint32_t ",
+        "int32_t ",
+        "uint16_t ",
+        "int16_t ",
+        "uint8_t ",
+        "int8_t ",
+        "size_t ",
+        "uintptr_t ",
+        "bool ",
+        "float ",
+        "double ",
+    ];
+    let mut dedup_lifted: Vec<String> = Vec::with_capacity(lifted.len());
+    for l in lifted {
+        let t = l.trim();
+        if let Some(no_semi) = t.strip_suffix(';')
+            && !no_semi.contains('=')
+            && !no_semi.contains('(')
+            && let Some(pref) = scalar_prefixes.iter().find(|p| no_semi.starts_with(**p))
+        {
+            let rest = &no_semi[pref.len()..];
+            let mut seen_on_line = BTreeSet::new();
+            let kept: Vec<&str> = rest
+                .split(',')
+                .map(str::trim)
+                .filter(|decl| {
+                    let bare = decl
+                        .trim_start_matches('*')
+                        .split('[')
+                        .next()
+                        .unwrap_or("")
+                        .trim();
+                    !bare.is_empty()
+                        && !declared_elsewhere.contains(bare)
+                        && seen_on_line.insert(bare.to_owned())
+                })
+                .collect();
+            if !kept.is_empty() {
+                dedup_lifted.push(format!("{pref}{};", kept.join(", ")));
+            }
+            continue;
+        }
+        dedup_lifted.push(l);
+    }
+    let lifted = dedup_lifted;
 
     let mut rendered = String::new();
     let _ = writeln!(rendered, "/**");

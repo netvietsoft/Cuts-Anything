@@ -559,6 +559,8 @@ fn parse_string_table_types(bytes: &[u8], d2: &[String]) -> Vec<String> {
                             while pk.has_more() {
                                 if let Some(v) = pk.varint() {
                                     rec.substring_indices.push(v as i32);
+                                } else {
+                                    break;
                                 }
                             }
                         }
@@ -574,6 +576,8 @@ fn parse_string_table_types(bytes: &[u8], d2: &[String]) -> Vec<String> {
                             while pk.has_more() {
                                 if let Some(v) = pk.varint() {
                                     rec.replace_chars.push(v as i32);
+                                } else {
+                                    break;
                                 }
                             }
                         }
@@ -909,6 +913,8 @@ pub fn decode_kotlin_metadata_proto(meta: &DexKotlinMetadata) -> Option<KtClassO
                         while pk.has_more() {
                             if let Some(v) = pk.varint() {
                                 out.supertype_ids.push(v as i32);
+                            } else {
+                                break;
                             }
                         }
                     }
@@ -2044,6 +2050,16 @@ pub fn decompile_kotlin_path(
     path: &Path,
     opts: &KotlinDecompileOptions,
 ) -> Result<KotlinAstReport, String> {
+    decompile_kotlin_path_with_parallel(path, opts, true)
+}
+
+/// Wave 9.2: Streaming `ZipArchive<File>` (removes 800 MB `fs::read` & 8,192 entry cap)
+/// with optional `std::thread::scope` parallel multi-DEX `class_def` ranking.
+pub fn decompile_kotlin_path_with_parallel(
+    path: &Path,
+    opts: &KotlinDecompileOptions,
+    parallel_dex: bool,
+) -> Result<KotlinAstReport, String> {
     if crate::split_apk::is_split_container_path(path) {
         let vc = crate::split_apk::VirtualSplitContainer::open(path).map_err(|e| e.to_string())?;
         let app_pkg = vc.package_name.clone();
@@ -2055,119 +2071,110 @@ pub fn decompile_kotlin_path(
                         && (n.starts_with("dex/classes") || n.contains("/dex/classes")))
             })
             .map_err(|e| e.to_string())?;
-        let mut merged_files = Vec::new();
-        let mut meta_total = 0usize;
-        let mut skipped_total = 0usize;
-        let mut fns_total = 0usize;
-        let mut susp_total = 0usize;
-        let mut ext_total = 0usize;
-        let mut oss_acc = Vec::new();
-        let mut sug_acc = Vec::new();
-        let cap = opts.max_classes;
-        for (_, _, blob) in dex_entries {
-            let mut slice_opts = opts.clone();
-            if let Some(m) = cap {
-                let rem = m.saturating_sub(merged_files.len());
-                if rem == 0 {
-                    break;
-                }
-                slice_opts.max_classes = Some(rem);
-            }
-            if let Ok(rep) =
-                decompile_dex_kotlin_bytes_with_pkg(&blob, &slice_opts, None, app_pkg.as_deref())
-            {
-                meta_total += rep.metadata_classes_found;
-                skipped_total += rep.oss_classes_skipped;
-                fns_total += rep.functions_lifted;
-                susp_total += rep.suspend_functions_lifted;
-                ext_total += rep.external_functions_lifted;
-                oss_acc.push(rep.oss_report);
-                sug_acc.extend(rep.symbol_suggestions);
-                for f in rep.files {
-                    if opts.app_only
-                        && opts.class_filter.is_none()
-                        && crate::dalvik_java::is_known_ad_or_framework_class(
-                            &f.fqn,
-                            app_pkg.as_deref(),
-                        )
-                    {
-                        skipped_total += 1;
-                        continue;
-                    }
-                    merged_files.push(f);
-                    if let Some(m) = cap
-                        && merged_files.len() >= m
-                    {
-                        break;
-                    }
-                }
-                if let Some(m) = cap
-                    && merged_files.len() >= m
-                {
-                    break;
-                }
-            }
-        }
-        merged_files.sort_by_key(|f| {
-            let is_sdk =
-                crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg.as_deref());
-            let is_app = app_pkg
-                .as_deref()
-                .is_some_and(|p| !p.is_empty() && f.fqn.starts_with(p));
-            if is_app && !is_sdk {
-                0u8
-            } else if !is_sdk {
-                1
-            } else {
-                2
-            }
-        });
-        if let Some(m) = opts.max_classes {
-            merged_files.truncate(m);
-        }
-        return Ok(KotlinAstReport {
-            status: "ok".into(),
-            metadata_classes_found: meta_total,
-            classes_emitted: merged_files.len(),
-            oss_classes_skipped: skipped_total,
-            functions_lifted: fns_total,
-            suspend_functions_lifted: susp_total,
-            external_functions_lifted: ext_total,
-            files: merged_files,
-            oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
-            symbol_suggestions: sug_acc,
-        });
+        let dex_blobs: Vec<Vec<u8>> = dex_entries.into_iter().map(|(_, _, b)| b).collect();
+        return decompile_multi_dex_kotlin(&dex_blobs, opts, app_pkg.as_deref(), parallel_dex);
     }
-    let bytes = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-    if bytes.starts_with(b"dex\n") {
+
+    // Read only 4-byte magic first so huge 800 MB APKs are streamed via `ZipArchive<File>`.
+    let mut magic = [0u8; 4];
+    let magic_len = fs::File::open(path)
+        .and_then(|mut f| f.read(&mut magic))
+        .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+    if magic_len >= 4 && &magic == b"dex\n" {
+        let bytes =
+            fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         return decompile_dex_kotlin_bytes(&bytes, opts, None).map_err(str::to_owned);
     }
-    // Single .class or .jar/.apk archive
+
     let mut class_blobs = Vec::new();
     let mut dex_blobs = Vec::new();
-    if bytes.starts_with(b"\xca\xfe\xba\xbe") {
+    let mut apk_pkg: Option<String> = None;
+    if magic_len >= 4 && &magic == b"\xca\xfe\xba\xbe" {
+        let bytes =
+            fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         class_blobs.push(bytes);
-    } else if bytes.starts_with(b"PK\x03\x04") {
-        let cursor = std::io::Cursor::new(bytes);
-        let mut archive = zip::ZipArchive::new(cursor)
+    } else if magic_len >= 4 && &magic == b"PK\x03\x04" {
+        let file =
+            fs::File::open(path).map_err(|e| format!("failed to open {}: {e}", path.display()))?;
+        let mut archive = zip::ZipArchive::new(file)
             .map_err(|e| format!("failed to open archive {}: {e}", path.display()))?;
-        for idx in 0..archive.len().min(8192) {
-            let Ok(mut entry) = archive.by_index(idx) else {
+
+        // Extract `package="..."` from `AndroidManifest.xml` so single-APK `app_only` prioritizes app DEX first.
+        if let Ok(mut entry) = archive.by_name("AndroidManifest.xml")
+            && entry.size() <= 8 * 1024 * 1024
+        {
+            let mut m_buf = Vec::with_capacity((entry.size() as usize).min(256 * 1024));
+            if entry.read_to_end(&mut m_buf).is_ok() {
+                apk_pkg = crate::android_axml::decode(&m_buf, false)
+                    .ok()
+                    .and_then(|rep| rep.manifest)
+                    .and_then(|m| m.package)
+                    .filter(|p| !p.is_empty());
+            }
+        }
+
+        // Fast direct lookup for `classes.dex`, `classes2.dex`..`classes128.dex` (instant even on 50k-entry APKs).
+        let mut seen_dex = BTreeSet::new();
+        for idx in 1..=128usize {
+            let name = if idx == 1 {
+                "classes.dex".to_owned()
+            } else {
+                format!("classes{idx}.dex")
+            };
+            if let Ok(mut entry) = archive.by_name(&name)
+                && entry.size() <= 128 * 1024 * 1024
+            {
+                let mut buf = Vec::with_capacity((entry.size() as usize).min(4 * 1024 * 1024));
+                if entry.read_to_end(&mut buf).is_ok() {
+                    seen_dex.insert(name);
+                    dex_blobs.push(buf);
+                }
+            }
+        }
+        // Fallback central-directory scan (up to 262,144 entries, zero payload read for assets).
+        let scan_cap = archive.len().min(262_144);
+        let mut dex_names = Vec::new();
+        let mut class_names = Vec::new();
+        for idx in 0..scan_cap {
+            let Ok(e) = archive.by_index_raw(idx) else {
                 continue;
             };
-            let Ok(ename_cow) = entry.name() else {
+            if e.is_dir() {
+                continue;
+            }
+            let Ok(name_cow) = e.name() else {
                 continue;
             };
-            let name = ename_cow.into_owned();
-            if name.starts_with("classes") && name.ends_with(".dex") {
+            let name = name_cow.into_owned();
+            if name.starts_with("classes") && name.ends_with(".dex") && !seen_dex.contains(&name) {
+                if e.size() <= 128 * 1024 * 1024 && dex_names.len() < 256 {
+                    dex_names.push(name);
+                }
+            } else if dex_blobs.is_empty()
+                && dex_names.is_empty()
+                && name.ends_with(".class")
+                && !name.ends_with("module-info.class")
+                && e.size() <= 8 * 1024 * 1024
+                && class_names.len() < 8192
+            {
+                class_names.push(name);
+            }
+        }
+        for name in dex_names {
+            if let Ok(mut entry) = archive.by_name(&name) {
                 let mut buf = Vec::new();
                 if entry.read_to_end(&mut buf).is_ok() {
                     dex_blobs.push(buf);
                 }
-            } else if name.ends_with(".class") && !name.ends_with("module-info.class") {
-                let mut buf = Vec::new();
-                if entry.read_to_end(&mut buf).is_ok() {
-                    class_blobs.push(buf);
+            }
+        }
+        if dex_blobs.is_empty() {
+            for name in class_names {
+                if let Ok(mut entry) = archive.by_name(&name) {
+                    let mut buf = Vec::new();
+                    if entry.read_to_end(&mut buf).is_ok() {
+                        class_blobs.push(buf);
+                    }
                 }
             }
         }
@@ -2179,54 +2186,7 @@ pub fn decompile_kotlin_path(
     }
 
     if !dex_blobs.is_empty() {
-        // Merge across DEX files
-        let mut merged_files = Vec::new();
-        let mut meta_total = 0usize;
-        let mut skipped_total = 0usize;
-        let mut fns_total = 0usize;
-        let mut susp_total = 0usize;
-        let mut ext_total = 0usize;
-        let mut oss_acc = Vec::new();
-        let mut sug_acc = Vec::new();
-        let cap = opts.max_classes;
-        for blob in &dex_blobs {
-            let mut slice_opts = opts.clone();
-            if let Some(m) = cap {
-                let rem = m.saturating_sub(merged_files.len());
-                if rem == 0 {
-                    break;
-                }
-                slice_opts.max_classes = Some(rem);
-            }
-            if let Ok(rep) = decompile_dex_kotlin_bytes_with_pkg(blob, &slice_opts, None, None) {
-                meta_total += rep.metadata_classes_found;
-                skipped_total += rep.oss_classes_skipped;
-                fns_total += rep.functions_lifted;
-                susp_total += rep.suspend_functions_lifted;
-                ext_total += rep.external_functions_lifted;
-                oss_acc.push(rep.oss_report);
-                sug_acc.extend(rep.symbol_suggestions);
-                merged_files.extend(rep.files);
-                if let Some(m) = cap
-                    && merged_files.len() >= m
-                {
-                    merged_files.truncate(m);
-                    break;
-                }
-            }
-        }
-        return Ok(KotlinAstReport {
-            status: "ok".into(),
-            metadata_classes_found: meta_total,
-            classes_emitted: merged_files.len(),
-            oss_classes_skipped: skipped_total,
-            functions_lifted: fns_total,
-            suspend_functions_lifted: susp_total,
-            external_functions_lifted: ext_total,
-            files: merged_files,
-            oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
-            symbol_suggestions: sug_acc,
-        });
+        return decompile_multi_dex_kotlin(&dex_blobs, opts, apk_pkg.as_deref(), parallel_dex);
     }
 
     // .class / .jar flow using jvm_java_ast + extract_jvm_kotlin_metadata
@@ -2467,4 +2427,217 @@ public final class Greeter {
         assert!(!kt.contains("Intrinsics.checkNotNullParameter"));
         assert!(!kt.contains("/**") || kt.contains(" * "));
     }
+
+    #[test]
+    fn wave9_2_finds_classes_dex_beyond_8192_zip_entries() {
+        use std::io::Write as _;
+        let td = crate::oss_resolver::create_scoped_temp_dir("kt_big_zip").unwrap();
+        let apk_p = td.path().join("many_assets.apk");
+        {
+            let f = fs::File::create(&apk_p).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opt = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            for i in 0..8_250usize {
+                zw.start_file(format!("assets/a_{i}.bin"), opt).unwrap();
+                zw.write_all(b"x").unwrap();
+            }
+            // Place a minimal valid-magic classes.dex past index 8,250.
+            zw.start_file("classes.dex", opt).unwrap();
+            zw.write_all(b"dex\n035\0").unwrap();
+            zw.finish().unwrap();
+        }
+        // Should stream & find classes.dex past entry 8,192 (not fail with "unsupported" or "no valid JVM").
+        let res = decompile_kotlin_path(&apk_p, &KotlinDecompileOptions::default());
+        assert!(res.is_ok(), "unexpected error: {:?}", res.err());
+    }
+}
+
+fn dex_priority_score(
+    blob: &[u8],
+    app_pkg: Option<&str>,
+    class_filter: Option<&str>,
+) -> (u8, usize) {
+    let app_slash = app_pkg
+        .filter(|p| !p.is_empty())
+        .map(|p| p.replace('.', "/"));
+    let fast_has_app = app_slash.as_ref().is_some_and(|s| {
+        let nb = s.as_bytes();
+        blob.windows(nb.len()).any(|w| w == nb)
+    });
+    let Ok(refs) = crate::dex::DalvikReferences::parse(blob) else {
+        return (3, 0);
+    };
+    let total = refs.class_count();
+    let sample = if fast_has_app || class_filter.is_some() {
+        total
+    } else {
+        total.min(2048)
+    };
+    let mut has_app = false;
+    let mut has_non_sdk = false;
+    let mut has_filter = false;
+    let filter_norm = class_filter.map(|f| f.replace('.', "/"));
+    for ci in 0..sample {
+        let Ok(cls) = refs.class_def(ci) else {
+            continue;
+        };
+        let desc = cls.descriptor.value.as_str();
+        let fqn = desc
+            .strip_prefix('L')
+            .and_then(|s| s.strip_suffix(';'))
+            .unwrap_or(desc)
+            .replace('/', ".");
+        if let Some(ref fnm) = filter_norm
+            && desc.contains(fnm.as_str())
+        {
+            has_filter = true;
+        }
+        let is_sdk = crate::dalvik_java::is_known_ad_or_framework_class(&fqn, app_pkg);
+        if !is_sdk {
+            has_non_sdk = true;
+            if app_pkg.is_some_and(|p| !p.is_empty() && fqn.starts_with(p)) {
+                has_app = true;
+            }
+        }
+    }
+    let prio = if has_filter || has_app {
+        0u8
+    } else if has_non_sdk {
+        1
+    } else {
+        2
+    };
+    (prio, total)
+}
+
+fn decompile_multi_dex_kotlin(
+    dex_blobs: &[Vec<u8>],
+    opts: &KotlinDecompileOptions,
+    app_pkg: Option<&str>,
+    parallel_dex: bool,
+) -> Result<KotlinAstReport, String> {
+    // Phase 1: Parallel `class_def` ranking on `>= 4` DEX blobs so SDK-first APKs never starve app code.
+    let mut order: Vec<(usize, u8, usize)> = if parallel_dex && dex_blobs.len() >= 4 {
+        let n_workers = std::thread::available_parallelism()
+            .map(|n| n.get().clamp(1, 4))
+            .unwrap_or(1);
+        let chunk_sz = dex_blobs.len().div_ceil(n_workers);
+        std::thread::scope(|s| {
+            let handles: Vec<_> = dex_blobs
+                .chunks(chunk_sz)
+                .enumerate()
+                .map(|(ci, chunk)| {
+                    let base = ci * chunk_sz;
+                    let flt = opts.class_filter.as_deref();
+                    s.spawn(move || {
+                        chunk
+                            .iter()
+                            .enumerate()
+                            .map(|(off, b)| {
+                                let (p, cnt) = dex_priority_score(b, app_pkg, flt);
+                                (base + off, p, cnt)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .filter_map(|h| h.join().ok())
+                .flatten()
+                .collect()
+        })
+    } else {
+        dex_blobs
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let (p, cnt) = dex_priority_score(b, app_pkg, opts.class_filter.as_deref());
+                (i, p, cnt)
+            })
+            .collect()
+    };
+    order.sort_by_key(|&(idx, prio, _)| (prio, idx));
+
+    // Phase 2: Lift winning DEX blobs first up to `opts.max_classes`.
+    let mut merged_files = Vec::new();
+    let mut meta_total = 0usize;
+    let mut skipped_total = 0usize;
+    let mut fns_total = 0usize;
+    let mut susp_total = 0usize;
+    let mut ext_total = 0usize;
+    let mut oss_acc = Vec::new();
+    let mut sug_acc = Vec::new();
+    let cap = opts.max_classes;
+    let has_app_dex = order.iter().any(|&(_, prio, _)| prio == 0);
+    for (idx, prio, _) in order {
+        if opts.app_only && opts.class_filter.is_none() && has_app_dex && prio >= 1 {
+            continue;
+        }
+        let blob = &dex_blobs[idx];
+        let mut slice_opts = opts.clone();
+        if let Some(m) = cap {
+            let rem = m.saturating_sub(merged_files.len());
+            if rem == 0 {
+                break;
+            }
+            slice_opts.max_classes = Some(rem);
+        }
+        if let Ok(rep) = decompile_dex_kotlin_bytes_with_pkg(blob, &slice_opts, None, app_pkg) {
+            meta_total += rep.metadata_classes_found;
+            skipped_total += rep.oss_classes_skipped;
+            fns_total += rep.functions_lifted;
+            susp_total += rep.suspend_functions_lifted;
+            ext_total += rep.external_functions_lifted;
+            oss_acc.push(rep.oss_report);
+            sug_acc.extend(rep.symbol_suggestions);
+            for f in rep.files {
+                if opts.app_only
+                    && opts.class_filter.is_none()
+                    && crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg)
+                {
+                    skipped_total += 1;
+                    continue;
+                }
+                merged_files.push(f);
+                if let Some(m) = cap
+                    && merged_files.len() >= m
+                {
+                    break;
+                }
+            }
+            if let Some(m) = cap
+                && merged_files.len() >= m
+            {
+                break;
+            }
+        }
+    }
+    merged_files.sort_by_key(|f| {
+        let is_sdk = crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg);
+        let is_app = app_pkg.is_some_and(|p| !p.is_empty() && f.fqn.starts_with(p));
+        if is_app && !is_sdk {
+            0u8
+        } else if !is_sdk {
+            1
+        } else {
+            2
+        }
+    });
+    if let Some(m) = opts.max_classes {
+        merged_files.truncate(m);
+    }
+    Ok(KotlinAstReport {
+        status: "ok".into(),
+        metadata_classes_found: meta_total,
+        classes_emitted: merged_files.len(),
+        oss_classes_skipped: skipped_total,
+        functions_lifted: fns_total,
+        suspend_functions_lifted: susp_total,
+        external_functions_lifted: ext_total,
+        files: merged_files,
+        oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
+        symbol_suggestions: sug_acc,
+    })
 }

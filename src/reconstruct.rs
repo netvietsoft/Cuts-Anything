@@ -2313,6 +2313,45 @@ pub(crate) fn decompile_one_to_clean_c(
     )
 }
 
+/// Decompile multiple functions reusing a single `onecall::Session` and store handle
+/// (avoids re-opening multi-100 MB native binaries once per method).
+pub(crate) fn decompile_many_to_clean_c(
+    store_root: &Path,
+    binary_id: &str,
+    img: &Image,
+    targets: &[(u64, String)],
+) -> std::collections::HashMap<u64, String> {
+    let mut out = std::collections::HashMap::with_capacity(targets.len());
+    if targets.is_empty() {
+        return out;
+    }
+    let open = || {
+        let p = store::open_snapshot(store_root, binary_id)?;
+        let opened = crate::lookup::open_image_in_store(store_root, binary_id)?;
+        Ok((p, opened))
+    };
+    let mut session = onecall::Session::new(store_root, binary_id, &open);
+    session.budget = onecall::Budget::unbounded();
+    for (va, name) in targets {
+        if out.contains_key(va) {
+            continue;
+        }
+        let (code, _) = decompile_in_session(
+            &session,
+            img,
+            *va,
+            name,
+            ProjectView {
+                assume_entry: true,
+                classes: false,
+                keep_own_declaration: false,
+            },
+        );
+        out.insert(*va, code);
+    }
+    out
+}
+
 fn stitch_native_c_project(
     natives: &[ScannedNative],
     opts: &ReconstructOptions,

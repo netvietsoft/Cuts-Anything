@@ -900,7 +900,7 @@ pub fn unflatten_cff_source(src: &str) -> (String, bool, usize) {
     let (Some(sv), Some(entry_state), Some(ls), Some(sw_line)) =
         (state_var, init_state, loop_start, switch_line)
     else {
-        return (src.to_owned(), false, 0);
+        return unflatten_if_else_cff_source(src);
     };
 
     // Match brace depth to find the end of `while (...) { ... }` enclosing the switch.
@@ -1003,6 +1003,166 @@ pub fn unflatten_cff_source(src: &str) -> (String, bool, usize) {
         result.push('\n');
     }
 
+    (result, true, cases.len())
+}
+
+/// Collapse OLLVM ARM64 binary-search `while (...) { if (state == K1) { ... state = K2; } else if (state == K3) { ... } }`
+/// dispatcher loops when `>= 3` integer state branches mutate a single state variable.
+fn unflatten_if_else_cff_source(src: &str) -> (String, bool, usize) {
+    let lines: Vec<&str> = src.lines().collect();
+    let mut found_loop: Option<(usize, usize, String, i128)> = None;
+    for (idx, line) in lines.iter().enumerate() {
+        let t = line.trim();
+        if !t.starts_with("while") && !t.starts_with("for (;;)") && t != "do {" {
+            continue;
+        }
+        let mut depth = 0isize;
+        let mut loop_end = lines.len();
+        for (i, l) in lines.iter().enumerate().skip(idx) {
+            for ch in l.chars() {
+                if ch == '{' {
+                    depth += 1;
+                } else if ch == '}' {
+                    depth -= 1;
+                    if depth == 0 {
+                        loop_end = i;
+                        break;
+                    }
+                }
+            }
+            if depth == 0 && i > idx {
+                break;
+            }
+        }
+        if loop_end <= idx + 3 || loop_end >= lines.len() {
+            continue;
+        }
+        // Detect `if (<sv> == <K>) {` or `} else if (<sv> == <K>) {`.
+        let mut sv_cand: Option<String> = None;
+        let mut branch_count = 0usize;
+        for l in &lines[idx + 1..loop_end] {
+            let lt = l.trim();
+            let cond_opt = lt
+                .strip_prefix("if (")
+                .or_else(|| lt.strip_prefix("} else if ("))
+                .or_else(|| lt.strip_prefix("else if ("))
+                .and_then(|r| r.split_once(") {").map(|(c, _)| c.trim()));
+            if let Some(cond) = cond_opt
+                && let Some((lhs, rhs)) = cond.split_once("==")
+            {
+                let lv = strip_c_cast_prefix(lhs.trim())
+                    .trim_matches(|c| c == '(' || c == ')')
+                    .trim();
+                let rv = strip_c_cast_prefix(rhs.trim())
+                    .trim_matches(|c| c == '(' || c == ')')
+                    .trim();
+                if parse_c_int(rv).is_some()
+                    && !lv.is_empty()
+                    && lv.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                {
+                    if sv_cand.as_deref() == Some(lv) {
+                        branch_count += 1;
+                    } else if sv_cand.is_none() {
+                        sv_cand = Some(lv.to_owned());
+                        branch_count = 1;
+                    }
+                }
+            }
+        }
+        if branch_count >= 3
+            && let Some(sv) = sv_cand
+        {
+            for init_scan in (idx.saturating_sub(16)..idx).rev() {
+                let it = lines[init_scan].trim();
+                if let Some((lhs, rhs)) = it.split_once(" = ")
+                    && lhs.split_whitespace().last() == Some(sv.as_str())
+                    && let Some(val) =
+                        parse_c_int(strip_c_cast_prefix(rhs.trim_end_matches(';').trim()))
+                {
+                    found_loop = Some((idx, loop_end, sv, val));
+                    break;
+                }
+            }
+            if found_loop.is_some() {
+                break;
+            }
+        }
+    }
+    let Some((ls, loop_end, sv, entry_state)) = found_loop else {
+        return (src.to_owned(), false, 0);
+    };
+    let mut cases: BTreeMap<i128, CffCaseBlock> = BTreeMap::new();
+    let mut cur_state: Option<i128> = None;
+    let mut cur_lines: Vec<String> = Vec::new();
+    let mut flush = |st: Option<i128>, buf: &mut Vec<String>| {
+        if let Some(s) = st {
+            cases.insert(s, parse_case_block(s, buf, &sv));
+        }
+        buf.clear();
+    };
+    for l in &lines[ls + 1..loop_end] {
+        let lt = l.trim();
+        let cond_opt = lt
+            .strip_prefix("if (")
+            .or_else(|| lt.strip_prefix("} else if ("))
+            .or_else(|| lt.strip_prefix("else if ("))
+            .and_then(|r| r.split_once(") {").map(|(c, _)| c.trim()));
+        if let Some(cond) = cond_opt
+            && let Some((lhs, rhs)) = cond.split_once("==")
+        {
+            let lv = strip_c_cast_prefix(lhs.trim())
+                .trim_matches(|c| c == '(' || c == ')')
+                .trim();
+            let rv = strip_c_cast_prefix(rhs.trim())
+                .trim_matches(|c| c == '(' || c == ')')
+                .trim();
+            if lv == sv
+                && let Some(k) = parse_c_int(rv)
+            {
+                flush(cur_state, &mut cur_lines);
+                cur_state = Some(k);
+                continue;
+            }
+        }
+        if cur_state.is_some() && lt != "}" && lt != "continue;" && lt != "break;" {
+            cur_lines.push(lt.to_owned());
+        }
+    }
+    flush(cur_state, &mut cur_lines);
+    if cases.len() < 3 || !cases.contains_key(&entry_state) {
+        return (src.to_owned(), false, 0);
+    }
+    let mut structured_body = Vec::new();
+    let mut active_chain = BTreeSet::new();
+    reconstruct_cff_path(
+        &cases,
+        entry_state,
+        &mut active_chain,
+        1,
+        &mut structured_body,
+    );
+    let mut result = String::new();
+    for (idx, line) in lines.iter().enumerate() {
+        if idx == ls {
+            for sline in &structured_body {
+                result.push_str(sline);
+                result.push('\n');
+            }
+            continue;
+        }
+        if idx > ls && idx <= loop_end {
+            continue;
+        }
+        let t = line.trim();
+        if idx < ls
+            && let Some((lhs, _)) = t.split_once(" = ")
+            && lhs.split_whitespace().last() == Some(sv.as_str())
+        {
+            continue;
+        }
+        result.push_str(line);
+        result.push('\n');
+    }
     (result, true, cases.len())
 }
 
@@ -1477,6 +1637,271 @@ pub fn recover_dex_vmp_bindings(image: &Image, binary_path: &Path) -> Vec<DexVmp
                 native_va: format!("0x{fn_ptr:x}"),
                 opcode_handlers,
             });
+        }
+    }
+    for static_b in scan_static_jni_native_method_tables(image) {
+        if !out
+            .iter()
+            .any(|e| e.java_method == static_b.java_method && e.native_va == static_b.native_va)
+        {
+            out.push(static_b);
+        }
+    }
+    out
+}
+
+fn is_valid_java_ident_name(s: &str) -> bool {
+    let mut bytes = s.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    (1..=128).contains(&s.len())
+        && (first.is_ascii_alphabetic() || first == b'_' || first == b'$')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+}
+
+fn is_valid_jni_signature(s: &str) -> bool {
+    if !(3..=256).contains(&s.len()) || !s.starts_with('(') {
+        return false;
+    }
+    let Some((params, ret)) = s[1..].split_once(')') else {
+        return false;
+    };
+    if !params
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'[' | b'/' | b';' | b'_' | b'$'))
+    {
+        return false;
+    }
+    if matches!(ret, "V" | "Z" | "B" | "C" | "S" | "I" | "J" | "F" | "D") {
+        return true;
+    }
+    let trimmed = ret.trim_start_matches('[');
+    if trimmed.len() == 1
+        && matches!(
+            trimmed.as_bytes()[0],
+            b'Z' | b'B' | b'C' | b'S' | b'I' | b'J' | b'F' | b'D'
+        )
+    {
+        return true;
+    }
+    trimmed.starts_with('L')
+        && trimmed.ends_with(';')
+        && trimmed.len() >= 3
+        && trimmed[1..trimmed.len() - 1]
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'$'))
+}
+
+/// Statically scan non-executable mapped data segments of an `Image` (bounded to `16 MiB`)
+/// for pointer-aligned `JNINativeMethod` `(name_ptr, sig_ptr, fn_ptr)` triples.
+pub fn scan_static_jni_native_method_tables(image: &Image) -> Vec<DexVmpBinding> {
+    let ptr_size = match image.info.architecture.as_str() {
+        "aarch64" | "x86_64" | "riscv64" => 8usize,
+        _ => 4usize,
+    };
+    let is_arm32 = image.info.architecture == "arm";
+    let exec_ranges: Vec<(u64, u64)> = image
+        .info
+        .segments
+        .iter()
+        .filter(|s| s.executable)
+        .map(|s| {
+            let sz = s.memory_size.max(s.file_size);
+            (s.address, s.address.saturating_add(sz))
+        })
+        .collect();
+    let in_exec = |va: u64| {
+        let m = if is_arm32 { va & !1 } else { va };
+        exec_ranges.iter().any(|&(s, e)| m >= s && m < e)
+    };
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut scanned = 0usize;
+    const MAX_DATA_SCAN: usize = 16 * 1024 * 1024;
+    for seg in &image.info.segments {
+        if seg.executable || scanned >= MAX_DATA_SCAN {
+            continue;
+        }
+        let seg_len = usize::try_from(seg.file_size)
+            .unwrap_or(0)
+            .min(MAX_DATA_SCAN - scanned);
+        if seg_len < ptr_size * 3 {
+            continue;
+        }
+        let mut buf = Vec::with_capacity(seg_len.min(64 * 1024));
+        let mut cur = seg.address;
+        let mut rem = seg_len;
+        while rem > 0 {
+            let step = rem.min(4096);
+            let Ok(chunk) = image.read_mapped_prefix(cur, step) else {
+                break;
+            };
+            if chunk.bytes.is_empty() {
+                break;
+            }
+            let got = chunk.bytes.len();
+            buf.extend_from_slice(&chunk.bytes);
+            cur = cur.saturating_add(got as u64);
+            rem = rem.saturating_sub(got);
+            if got < step {
+                break;
+            }
+        }
+        if buf.len() < ptr_size * 3 {
+            continue;
+        }
+        scanned += buf.len();
+        let mut off = 0usize;
+        while off + ptr_size * 3 <= buf.len() && out.len() < 128 {
+            let rd_p = |o: usize| -> u64 {
+                if ptr_size == 8 {
+                    u64::from_le_bytes(buf[o..o + 8].try_into().unwrap())
+                } else {
+                    u64::from(u32::from_le_bytes(buf[o..o + 4].try_into().unwrap()))
+                }
+            };
+            let name_ptr = rd_p(off);
+            let sig_ptr = rd_p(off + ptr_size);
+            let fn_ptr = rd_p(off + ptr_size * 2);
+            if name_ptr != 0
+                && sig_ptr != 0
+                && in_exec(fn_ptr)
+                && let Some(sig) = read_mapped_cstr(image, sig_ptr, 256)
+                && is_valid_jni_signature(&sig)
+                && let Some(name) = read_mapped_cstr(image, name_ptr, 128)
+                && is_valid_java_ident_name(&name)
+            {
+                let masked = if is_arm32 { fn_ptr & !1 } else { fn_ptr };
+                if seen.insert((name.clone(), masked)) {
+                    out.push(DexVmpBinding {
+                        java_method: name,
+                        signature: sig,
+                        native_va: format!("0x{masked:x}"),
+                        opcode_handlers: 0,
+                    });
+                }
+                off += ptr_size * 3;
+                continue;
+            }
+            off += ptr_size;
+        }
+    }
+    out
+}
+
+/// Statically scan raw ELF `.so` bytes (applying `dynamic_relocations` addends for `.data.rel.ro`)
+/// for `JNINativeMethod` `(name_ptr, sig_ptr, fn_ptr)` triples.
+pub fn scan_static_jni_native_method_tables_bytes(so_bytes: &[u8]) -> Vec<DexVmpBinding> {
+    use object::ObjectSection;
+    let Ok(obj) = object::File::parse(so_bytes) else {
+        return Vec::new();
+    };
+    let ptr_size = if obj.is_64() { 8usize } else { 4usize };
+    let is_arm32 = matches!(obj.architecture(), object::Architecture::Arm);
+    let mut exec_ranges = Vec::new();
+    let mut va_slices: Vec<(u64, &[u8])> = Vec::new();
+    for sec in obj.sections() {
+        let addr = sec.address();
+        let sz = sec.size();
+        if addr == 0 || sz == 0 {
+            continue;
+        }
+        if matches!(sec.kind(), object::SectionKind::Text) {
+            exec_ranges.push((addr, addr.saturating_add(sz)));
+        }
+        if let Ok(data) = sec.data()
+            && !data.is_empty()
+        {
+            va_slices.push((addr, data));
+        }
+    }
+    let in_exec = |va: u64| {
+        let m = if is_arm32 { va & !1 } else { va };
+        exec_ranges.iter().any(|&(s, e)| m >= s && m < e)
+    };
+    let read_cstr_va = |va: u64, cap: usize| -> Option<String> {
+        for &(base, data) in &va_slices {
+            if va >= base && (va - base) < data.len() as u64 {
+                let start = (va - base) as usize;
+                let end = data.len().min(start + cap);
+                let slice = &data[start..end];
+                let nul = slice.iter().position(|&b| b == 0)?;
+                let raw = &slice[..nul];
+                if raw.iter().all(|&b| (0x20..=0x7E).contains(&b)) {
+                    return std::str::from_utf8(raw).ok().map(str::to_owned);
+                }
+                return None;
+            }
+        }
+        None
+    };
+    let mut relocs = std::collections::HashMap::<u64, u64>::new();
+    for (addr, rel) in obj.dynamic_relocations().into_iter().flatten() {
+        let add = rel.addend();
+        if add > 0 {
+            relocs.insert(addr, add as u64);
+        }
+    }
+
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut scanned = 0usize;
+    const MAX_DATA_SCAN: usize = 16 * 1024 * 1024;
+    for sec in obj.sections() {
+        if scanned >= MAX_DATA_SCAN
+            || !matches!(
+                sec.kind(),
+                object::SectionKind::Data
+                    | object::SectionKind::ReadOnlyData
+                    | object::SectionKind::ReadOnlyDataWithRel
+            )
+        {
+            continue;
+        }
+        let base = sec.address();
+        let Ok(data) = sec.data() else {
+            continue;
+        };
+        let limit = data.len().min(MAX_DATA_SCAN - scanned);
+        scanned += limit;
+        let mut off = 0usize;
+        while off + ptr_size * 3 <= limit && out.len() < 128 {
+            let rd_p = |o: usize| -> u64 {
+                let va = base.saturating_add(o as u64);
+                if let Some(&rel_v) = relocs.get(&va) {
+                    return rel_v;
+                }
+                if ptr_size == 8 {
+                    u64::from_le_bytes(data[o..o + 8].try_into().unwrap())
+                } else {
+                    u64::from(u32::from_le_bytes(data[o..o + 4].try_into().unwrap()))
+                }
+            };
+            let name_ptr = rd_p(off);
+            let sig_ptr = rd_p(off + ptr_size);
+            let fn_ptr = rd_p(off + ptr_size * 2);
+            if name_ptr != 0
+                && sig_ptr != 0
+                && in_exec(fn_ptr)
+                && let Some(sig) = read_cstr_va(sig_ptr, 256)
+                && is_valid_jni_signature(&sig)
+                && let Some(name) = read_cstr_va(name_ptr, 128)
+                && is_valid_java_ident_name(&name)
+            {
+                let masked = if is_arm32 { fn_ptr & !1 } else { fn_ptr };
+                if seen.insert((name.clone(), masked)) {
+                    out.push(DexVmpBinding {
+                        java_method: name,
+                        signature: sig,
+                        native_va: format!("0x{masked:x}"),
+                        opcode_handlers: 0,
+                    });
+                }
+                off += ptr_size * 3;
+                continue;
+            }
+            off += ptr_size;
         }
     }
     out

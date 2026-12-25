@@ -216,6 +216,7 @@ pub mod emulate;
 pub mod macho_meta;
 pub mod macho_meta_query;
 pub mod macho_slice_view;
+pub mod native_fidelity;
 pub mod native_preview;
 pub mod native_view;
 mod nav_file;
@@ -398,3 +399,9 @@ pub mod node_sea_pkg;
 // Wave 8 (AAB Protobuf XML/Resources & Xamarin/MAUI Assembly Store Unpacker).
 pub mod aab_proto;
 pub mod xamarin_blob;
+// Wave 9 (Streaming MSI/CAB/WiX Burn & RAR4/RAR5/SFX Inspectors).
+pub mod msi_cab;
+pub mod rar_inspect;
+// Wave 10 (Hand-Written Swift AST & Sandboxed Dalvik Decryptor).
+pub mod dalvik_decrypt;
+pub mod swift_ast;

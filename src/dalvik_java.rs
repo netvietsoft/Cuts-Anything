@@ -36,7 +36,7 @@ use crate::secp256k1_audit;
 
 const MAX_METHOD_ROWS: usize = 65_536;
 const MAX_ARRAY_PREVIEW_ELEMS: usize = 256;
-const MAX_REGION_DEPTH: usize = 48;
+const MAX_REGION_DEPTH: usize = 24;
 const MAX_DEX_MEMBERS: usize = 32;
 const MAX_SO_SCAN_BYTES: usize = 64 * 1024 * 1024;
 
@@ -158,11 +158,33 @@ pub fn is_known_ad_or_framework_class(java_name: &str, app_package: Option<&str>
         "com.facebook.share.",
         "com.facebook.login.",
         "com.bytedance.",
+        "com.unity3d.",
+        "bitter.jnibridge.",
+        "org.fmod.",
         "com.ironsource.",
-        "com.unity3d.ads.",
         "com.vungle.",
+        "com.chartboost.",
+        "com.inmobi.",
         "com.mbridge.",
+        "com.fyber.",
+        "com.moloco.",
+        "com.adcolony.",
+        "com.pgl.",
+        "com.tapjoy.",
+        "com.adjust.",
+        "com.singular.",
+        "com.onesignal.",
         "io.bidmachine.",
+        "com.amazon.device.ads.",
+        "com.yandex.",
+        "io.appmetrica.",
+        "com.my.target.",
+        "com.safedk.",
+        "sg.bigo.",
+        "com.pubmatic.",
+        "com.cleverads.",
+        "com.smaato.",
+        "com.verve.",
         "org.json.",
         "org.apache.",
         "org.slf4j.",
@@ -623,7 +645,7 @@ fn ingest_apk_zip_bytes(
 ) -> Result<()> {
     let cursor = std::io::Cursor::new(zip_bytes);
     let mut zf = zip::ZipArchive::new(cursor)?;
-    for i in 0..zf.len().min(16_384) {
+    for i in 0..zf.len().min(262_144) {
         let Ok(mut entry) = zf.by_index(i) else {
             continue;
         };
@@ -797,29 +819,96 @@ pub fn decompile_dex_or_apk_path(
             }
         }
     } else {
-        let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-        if bytes.starts_with(b"PK\x03\x04") {
-            ingest_apk_zip_bytes(
-                &bytes,
-                "",
-                &mut manifest_xml,
-                &mut manifest_is_base,
-                &mut arsc_blobs,
-                &mut dex_blobs,
-                &mut native_blobs,
-                true,
-            )?;
-        } else if dex::recognizes(&bytes) {
-            let label = path
-                .file_name()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "classes.dex".to_owned());
-            dex_blobs.push((label, bytes));
+        // Wave 9.2: Stream APK/ZIP archives from `File` instead of loading 800 MB into RAM.
+        let mut magic = [0u8; 4];
+        let got = fs::File::open(path)
+            .and_then(|mut f| std::io::Read::read(&mut f, &mut magic))
+            .with_context(|| format!("reading {}", path.display()))?;
+        if got >= 4 && &magic == b"PK\x03\x04" {
+            let file =
+                fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
+            let mut zf = zip::ZipArchive::new(file)?;
+            let mut wanted_idx: Vec<(String, usize)> = Vec::new();
+            for i in 0..zf.len().min(262_144) {
+                let Ok(entry) = zf.by_index_raw(i) else {
+                    continue;
+                };
+                if entry.is_dir() || entry.size() > 256 * 1024 * 1024 {
+                    continue;
+                }
+                let Ok(name_cow) = entry.name() else {
+                    continue;
+                };
+                let name = name_cow.into_owned();
+                let lower = name.to_ascii_lowercase();
+                if lower == "androidmanifest.xml"
+                    || lower == "resources.arsc"
+                    || (lower.ends_with(".dex") && entry.size() <= MAX_SO_SCAN_BYTES as u64)
+                    || (lower.ends_with(".so") && entry.size() <= MAX_SO_SCAN_BYTES as u64)
+                    || lower.ends_with(".apk")
+                {
+                    wanted_idx.push((name, i));
+                }
+            }
+            for (name, i) in wanted_idx {
+                let Ok(mut entry) = zf.by_index(i) else {
+                    continue;
+                };
+                let lower = name.to_ascii_lowercase();
+                if lower == "androidmanifest.xml" {
+                    let mut raw = Vec::new();
+                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                        maybe_update_manifest(&mut manifest_xml, &mut manifest_is_base, &raw);
+                    }
+                } else if lower == "resources.arsc" {
+                    let mut raw = Vec::new();
+                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                        arsc_blobs.push(raw);
+                    }
+                } else if lower.ends_with(".dex") && dex_blobs.len() < MAX_DEX_MEMBERS {
+                    let mut raw = Vec::new();
+                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
+                        && dex::recognizes(&raw)
+                    {
+                        dex_blobs.push((name, raw));
+                    }
+                } else if lower.ends_with(".so") && native_blobs.len() < 64 {
+                    let mut raw = Vec::new();
+                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                        native_blobs.push((name, raw));
+                    }
+                } else if lower.ends_with(".apk") {
+                    let mut raw = Vec::new();
+                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
+                        && raw.starts_with(b"PK\x03\x04")
+                    {
+                        let _ = ingest_apk_zip_bytes(
+                            &raw,
+                            &name,
+                            &mut manifest_xml,
+                            &mut manifest_is_base,
+                            &mut arsc_blobs,
+                            &mut dex_blobs,
+                            &mut native_blobs,
+                            false,
+                        );
+                    }
+                }
+            }
         } else {
-            bail!(
-                "{} is neither a valid DEX file, APK/ZIP archive, nor extracted Android directory",
-                path.display()
-            );
+            let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+            if dex::recognizes(&bytes) {
+                let label = path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "classes.dex".to_owned());
+                dex_blobs.push((label, bytes));
+            } else {
+                bail!(
+                    "{} is neither a valid DEX file, APK/ZIP archive, nor extracted Android directory",
+                    path.display()
+                );
+            }
         }
     }
 
@@ -951,6 +1040,18 @@ pub(crate) fn index_native_jni_bytes(
             out.entry(name.to_owned()).or_insert_with(|| JniNativeInfo {
                 library: lib_name.to_owned(),
                 va: sym.address(),
+                c_file: c_file.clone(),
+                crypto_algorithms: crypto_vec.clone(),
+            });
+        }
+    }
+    // Also recover stripped `RegisterNatives` targets from static `JNINativeMethod` tables.
+    for binding in crate::deobfuscate::scan_static_jni_native_method_tables_bytes(so_bytes) {
+        if let Ok(va) = u64::from_str_radix(binding.native_va.trim_start_matches("0x"), 16) {
+            let key = format!("RegisterNatives_{}", binding.java_method);
+            out.entry(key).or_insert_with(|| JniNativeInfo {
+                library: lib_name.to_owned(),
+                va,
                 c_file: c_file.clone(),
                 crypto_algorithms: crypto_vec.clone(),
             });
@@ -5900,6 +6001,7 @@ fn escape_java_string(s: &str) -> String {
 
 struct CfgAnalysis {
     rpo: Vec<usize>,
+    rpo_idx: Vec<usize>,
     preds: Vec<Vec<usize>>,
     idom: Vec<Option<usize>>,
     pdom: Vec<Option<usize>>,
@@ -6051,6 +6153,7 @@ fn analyze_cfg(blocks: &[BasicBlock]) -> CfgAnalysis {
 
     CfgAnalysis {
         rpo,
+        rpo_idx,
         preds,
         idom,
         pdom,
@@ -6081,8 +6184,6 @@ fn compute_acyclic_pdom(
     }
 
     let virtual_exit = n;
-    let mut pdom: Vec<Option<usize>> = vec![None; n + 1];
-    pdom[virtual_exit] = Some(virtual_exit);
     let mut rev_idx = vec![usize::MAX; n + 1];
     for (i, &b) in rpo.iter().rev().enumerate() {
         rev_idx[b] = i + 1;
@@ -6101,41 +6202,66 @@ fn compute_acyclic_pdom(
         a
     };
 
-    for _ in 0..32 {
-        let mut changed = false;
-        for &b in rpo.iter().rev() {
-            let succs: Vec<usize> = if rev_succs[b].is_empty() {
-                vec![virtual_exit]
-            } else {
-                rev_succs[b]
-                    .iter()
-                    .copied()
-                    .filter(|&s| pdom[s].is_some())
-                    .collect()
-            };
-            if succs.is_empty() {
-                continue;
+    let run_pdom = |only_non_throw_exits: bool| -> Vec<Option<usize>> {
+        let mut pdom: Vec<Option<usize>> = vec![None; n + 1];
+        pdom[virtual_exit] = Some(virtual_exit);
+        for _ in 0..32 {
+            let mut changed = false;
+            for &b in rpo.iter().rev() {
+                let succs: Vec<usize> = if rev_succs[b].is_empty() {
+                    if !only_non_throw_exits || !matches!(blocks[b].term, BlockTerm::Throw(_)) {
+                        vec![virtual_exit]
+                    } else {
+                        Vec::new()
+                    }
+                } else {
+                    rev_succs[b]
+                        .iter()
+                        .copied()
+                        .filter(|&s| pdom[s].is_some())
+                        .collect()
+                };
+                if succs.is_empty() {
+                    continue;
+                }
+                let mut new_pd = succs[0];
+                for &s in &succs[1..] {
+                    new_pd = intersect_pdom(&pdom, s, new_pd);
+                }
+                if pdom[b] != Some(new_pd) {
+                    pdom[b] = Some(new_pd);
+                    changed = true;
+                }
             }
-            let mut new_pd = succs[0];
-            for &s in &succs[1..] {
-                new_pd = intersect_pdom(&pdom, s, new_pd);
-            }
-            if pdom[b] != Some(new_pd) {
-                pdom[b] = Some(new_pd);
-                changed = true;
+            if !changed {
+                break;
             }
         }
-        if !changed {
-            break;
-        }
+        pdom.truncate(n);
+        pdom
+    };
+
+    let has_normal_exit = exits
+        .iter()
+        .any(|&b| !matches!(blocks[b].term, BlockTerm::Throw(_)));
+    let pdom_all = run_pdom(false);
+    if has_normal_exit {
+        let pdom_norm = run_pdom(true);
+        (0..n)
+            .map(|b| {
+                if let Some(pd) = pdom_norm[b] {
+                    (pd != virtual_exit).then_some(pd)
+                } else {
+                    pdom_all[b].filter(|&pd| pd != virtual_exit)
+                }
+            })
+            .collect()
+    } else {
+        pdom_all
+            .into_iter()
+            .map(|o| o.filter(|&pd| pd != virtual_exit))
+            .collect()
     }
-    pdom.truncate(n);
-    for slot in &mut pdom {
-        if *slot == Some(virtual_exit) {
-            *slot = None;
-        }
-    }
-    pdom
 }
 
 #[derive(Clone, Copy)]
@@ -6152,10 +6278,21 @@ struct Structurer<'a, 'b> {
     opened_try_starts: BTreeSet<usize>,
     opened_loops: BTreeSet<usize>,
     fallback_triggered: bool,
+    block_emissions: usize,
+    max_block_emissions: usize,
+    region_calls: usize,
+    max_region_calls: usize,
+    budget_exceeded: bool,
 }
 
 impl<'a, 'b> Structurer<'a, 'b> {
     fn emit_block_ops(&mut self, bb: usize) -> Vec<JavaStmt> {
+        self.block_emissions += 1;
+        if self.block_emissions > self.max_block_emissions {
+            self.budget_exceeded = true;
+            self.fallback_triggered = true;
+            return Vec::new();
+        }
         let mut out = Vec::new();
         self.pctx.cur_block = bb;
         self.pctx.is_term = false;
@@ -6348,6 +6485,116 @@ impl<'a, 'b> Structurer<'a, 'b> {
         Some((cur_cond_str, cur_t, cur_f))
     }
 
+    fn find_common_forward_merge(
+        &self,
+        arms: &[usize],
+        stop_set: &BTreeSet<usize>,
+        lctx: LoopContext,
+    ) -> Option<usize> {
+        let mut unique_arms = Vec::new();
+        let mut seen_arm = BTreeSet::new();
+        for &a in arms {
+            if !stop_set.contains(&a)
+                && Some(a) != lctx.break_target
+                && Some(a) != lctx.continue_target
+                && seen_arm.insert(a)
+            {
+                unique_arms.push(a);
+            }
+        }
+        if unique_arms.len() < 2 {
+            return None;
+        }
+        let mut counts: BTreeMap<usize, usize> = BTreeMap::new();
+        for a in unique_arms {
+            if self.cfg.rpo_idx.get(a).copied().unwrap_or(usize::MAX) == usize::MAX {
+                continue;
+            }
+            let mut visited = BTreeSet::new();
+            let mut queue = VecDeque::new();
+            visited.insert(a);
+            queue.push_back(a);
+            while let Some(u) = queue.pop_front() {
+                if visited.len() >= 512 {
+                    break;
+                }
+                let u_idx = self.cfg.rpo_idx[u];
+                for v in self.blocks[u].succs() {
+                    let v_idx = self.cfg.rpo_idx.get(v).copied().unwrap_or(usize::MAX);
+                    if v_idx != usize::MAX
+                        && v_idx > u_idx
+                        && !stop_set.contains(&v)
+                        && Some(v) != lctx.break_target
+                        && Some(v) != lctx.continue_target
+                        && visited.insert(v)
+                    {
+                        queue.push_back(v);
+                        if visited.len() >= 512 {
+                            break;
+                        }
+                    }
+                }
+            }
+            for x in visited {
+                *counts.entry(x).or_insert(0) += 1;
+            }
+        }
+        counts
+            .into_iter()
+            .filter(|(_, cnt)| *cnt >= 2)
+            .max_by_key(|&(x, cnt)| (cnt, std::cmp::Reverse(self.cfg.rpo_idx[x])))
+            .map(|(x, _)| x)
+    }
+
+    fn arm_always_aborts(
+        &self,
+        start: usize,
+        stop_set: &BTreeSet<usize>,
+        lctx: LoopContext,
+    ) -> Option<usize> {
+        if stop_set.contains(&start) {
+            return None;
+        }
+        if Some(start) == lctx.break_target || Some(start) == lctx.continue_target {
+            return Some(1);
+        }
+        let mut visited = BTreeSet::new();
+        let mut queue = VecDeque::new();
+        visited.insert(start);
+        queue.push_back(start);
+        while let Some(u) = queue.pop_front() {
+            if visited.len() > 16 {
+                return None;
+            }
+            match &self.blocks[u].term {
+                BlockTerm::Return(_) | BlockTerm::Throw(_) => {}
+                BlockTerm::OpaqueStop(_) => return None,
+                _ => {
+                    let u_idx = self.cfg.rpo_idx.get(u).copied().unwrap_or(usize::MAX);
+                    for s in self.blocks[u].succs() {
+                        if stop_set.contains(&s) {
+                            return None;
+                        }
+                        if Some(s) == lctx.break_target || Some(s) == lctx.continue_target {
+                            continue;
+                        }
+                        let s_idx = self.cfg.rpo_idx.get(s).copied().unwrap_or(usize::MAX);
+                        if s_idx == usize::MAX || u_idx == usize::MAX || s_idx <= u_idx {
+                            return None;
+                        }
+                        if visited.insert(s) {
+                            if visited.len() > 16 {
+                                return None;
+                            }
+                            queue.push_back(s);
+                        }
+                    }
+                }
+            }
+        }
+        Some(visited.len())
+    }
+
     fn structurize_region(
         &mut self,
         start: usize,
@@ -6355,6 +6602,15 @@ impl<'a, 'b> Structurer<'a, 'b> {
         lctx: LoopContext,
         depth: usize,
     ) -> Vec<JavaStmt> {
+        if self.budget_exceeded {
+            return Vec::new();
+        }
+        self.region_calls += 1;
+        if self.region_calls > self.max_region_calls {
+            self.budget_exceeded = true;
+            self.fallback_triggered = true;
+            return Vec::new();
+        }
         if depth > MAX_REGION_DEPTH {
             self.fallback_triggered = true;
             return self.emit_region_fallback(start, stop_set);
@@ -6364,6 +6620,9 @@ impl<'a, 'b> Structurer<'a, 'b> {
         let mut steps = 0usize;
 
         while let Some(bb) = cur {
+            if self.budget_exceeded {
+                break;
+            }
             if stop_set.contains(&bb) {
                 break;
             }
@@ -6660,7 +6919,14 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     default_bb,
                 } => {
                     let scr_str = self.emit_term_expr(bb, scrutinee, &JavaType::Int);
-                    let exit_bb = self.cfg.pdom[bb].filter(|p| !stop_set.contains(p));
+                    let mut exit_bb = self.cfg.pdom[bb].filter(|p| !stop_set.contains(p));
+                    if exit_bb.is_none() {
+                        let mut sw_arms: Vec<usize> = cases.iter().map(|(_, a)| *a).collect();
+                        sw_arms.push(*default_bb);
+                        exit_bb = self
+                            .find_common_forward_merge(&sw_arms, stop_set, lctx)
+                            .filter(|&p| p != bb && !stop_set.contains(&p));
+                    }
                     let mut sw_stops = stop_set.clone();
                     if let Some(ex) = exit_bb {
                         sw_stops.insert(ex);
@@ -6738,7 +7004,23 @@ impl<'a, 'b> Structurer<'a, 'b> {
     ) -> (Vec<JavaStmt>, Option<usize>) {
         // Early-exit guard optimization: if one arm doesn't rejoin the other (or rejoins at stop_set),
         // let the other arm continue inline cleanly!
-        let merge_bb = self.cfg.pdom[bb].filter(|&p| p != bb && !stop_set.contains(&p));
+        let mut merge_bb = self.cfg.pdom[bb].filter(|&p| p != bb && !stop_set.contains(&p));
+        if merge_bb.is_none() {
+            merge_bb = self
+                .find_common_forward_merge(&[t_bb, f_bb], stop_set, lctx)
+                .filter(|&p| p != bb && !stop_set.contains(&p));
+        }
+        if merge_bb.is_none() {
+            let t_ab = self.arm_always_aborts(t_bb, stop_set, lctx);
+            let f_ab = self.arm_always_aborts(f_bb, stop_set, lctx);
+            match (t_ab, f_ab) {
+                (Some(_), None) => merge_bb = Some(f_bb),
+                (None, Some(_)) => merge_bb = Some(t_bb),
+                (Some(ts), Some(fs)) if ts < fs && fs > 1 => merge_bb = Some(f_bb),
+                (Some(ts), Some(fs)) if fs < ts && ts > 1 => merge_bb = Some(t_bb),
+                _ => {}
+            }
+        }
 
         if merge_bb == Some(f_bb) || (merge_bb.is_none() && stop_set.contains(&f_bb)) {
             let mut br_stops = stop_set.clone();
@@ -6790,15 +7072,33 @@ impl<'a, 'b> Structurer<'a, 'b> {
     }
 
     fn emit_region_fallback(&mut self, start: usize, stop_set: &BTreeSet<usize>) -> Vec<JavaStmt> {
+        let mut reachable = BTreeSet::new();
+        let mut queue = VecDeque::new();
+        if start < self.blocks.len() {
+            reachable.insert(start);
+            queue.push_back(start);
+        }
+        while let Some(u) = queue.pop_front() {
+            for s in self.blocks[u].succs() {
+                if !stop_set.contains(&s) && s < self.blocks.len() && reachable.insert(s) {
+                    queue.push_back(s);
+                }
+            }
+            for &(_, hb) in &self.blocks[u].catches {
+                if !stop_set.contains(&hb) && hb < self.blocks.len() && reachable.insert(hb) {
+                    queue.push_back(hb);
+                }
+            }
+        }
         let mut cases = Vec::new();
         for &bb in &self.cfg.rpo {
-            if bb != start && stop_set.contains(&bb) {
+            if !reachable.contains(&bb) {
                 continue;
             }
             let mut stmts = self.emit_block_ops(bb);
             match &self.blocks[bb].term.clone() {
                 BlockTerm::Fall(s) | BlockTerm::Goto(s) => {
-                    if stop_set.contains(s) {
+                    if stop_set.contains(s) || !reachable.contains(s) {
                         stmts.push(JavaStmt::Break(Some("_cuts_dispatch".to_owned())));
                     } else {
                         stmts.push(JavaStmt::ExprStmt(format!("_pc = {s}")));
@@ -6811,12 +7111,12 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     false_bb,
                 } => {
                     let cs = self.emit_term_cond(bb, cond);
-                    let t_s = if stop_set.contains(true_bb) {
+                    let t_s = if stop_set.contains(true_bb) || !reachable.contains(true_bb) {
                         JavaStmt::Break(Some("_cuts_dispatch".to_owned()))
                     } else {
                         JavaStmt::ExprStmt(format!("_pc = {true_bb}"))
                     };
-                    let f_s = if stop_set.contains(false_bb) {
+                    let f_s = if stop_set.contains(false_bb) || !reachable.contains(false_bb) {
                         JavaStmt::Break(Some("_cuts_dispatch".to_owned()))
                     } else {
                         JavaStmt::ExprStmt(format!("_pc = {false_bb}"))
@@ -6836,21 +7136,29 @@ impl<'a, 'b> Structurer<'a, 'b> {
                     let ss = self.emit_term_expr(bb, scrutinee, &JavaType::Int);
                     let mut sw_arms = Vec::new();
                     for (vals, arm_bb) in scases {
-                        sw_arms.push((
-                            vals.clone(),
+                        let arm_stmt = if stop_set.contains(arm_bb) || !reachable.contains(arm_bb) {
+                            vec![JavaStmt::Break(Some("_cuts_dispatch".to_owned()))]
+                        } else {
                             vec![
                                 JavaStmt::ExprStmt(format!("_pc = {arm_bb}")),
                                 JavaStmt::Break(None),
-                            ],
-                        ));
+                            ]
+                        };
+                        sw_arms.push((vals.clone(), arm_stmt));
                     }
+                    let def_stmt =
+                        if stop_set.contains(default_bb) || !reachable.contains(default_bb) {
+                            vec![JavaStmt::Break(Some("_cuts_dispatch".to_owned()))]
+                        } else {
+                            vec![
+                                JavaStmt::ExprStmt(format!("_pc = {default_bb}")),
+                                JavaStmt::Break(None),
+                            ]
+                        };
                     stmts.push(JavaStmt::Switch {
                         expr: ss,
                         arms: sw_arms,
-                        default_body: Some(vec![
-                            JavaStmt::ExprStmt(format!("_pc = {default_bb}")),
-                            JavaStmt::Break(None),
-                        ]),
+                        default_body: Some(def_stmt),
                     });
                     stmts.push(JavaStmt::Break(None));
                 }
@@ -9050,6 +9358,7 @@ fn decompile_single_class(
                     continue_target: None,
                     is_switch: false,
                 };
+                let n_blks = body_blocks.len();
                 let mut structurer = Structurer {
                     blocks: &body_blocks,
                     cfg: &cfg,
@@ -9057,8 +9366,20 @@ fn decompile_single_class(
                     opened_try_starts: BTreeSet::new(),
                     opened_loops: BTreeSet::new(),
                     fallback_triggered: false,
+                    block_emissions: 0,
+                    max_block_emissions: n_blks.saturating_mul(6).clamp(256, 8192),
+                    region_calls: 0,
+                    max_region_calls: n_blks.saturating_mul(12).clamp(512, 16384),
+                    budget_exceeded: false,
                 };
-                let s = structurer.structurize_region(0, &stop_set, lctx, 0);
+                let mut s = structurer.structurize_region(0, &stop_set, lctx, 0);
+                if structurer.budget_exceeded {
+                    structurer.pctx.declared_webs.clear();
+                    structurer.budget_exceeded = false;
+                    structurer.block_emissions = 0;
+                    structurer.max_block_emissions = usize::MAX;
+                    s = structurer.emit_region_fallback(0, &stop_set);
+                }
                 if structurer.fallback_triggered {
                     fallback_dispatch_methods += 1;
                 }

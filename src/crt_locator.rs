@@ -41,6 +41,22 @@ fn count_meaningful_statements(body: &str) -> usize {
 /// Classify a function as compiler CRT startup boilerplate using either its symbol name
 /// or its stripped CFG/API/constant fingerprint.
 pub fn classify_crt_function(name: &str, c_body: &str) -> Option<CrtClassification> {
+    if name.ends_with("@plt")
+        || matches!(
+            name,
+            "_init"
+                | "_fini"
+                | "register_tm_clones"
+                | "deregister_tm_clones"
+                | "__do_global_dtors_aux"
+                | "frame_dummy"
+        )
+    {
+        return Some(CrtClassification {
+            role: "elf_crt_or_plt",
+            confidence: "symbol",
+        });
+    }
     if lang_emit::is_crt_or_import_name(name) {
         return Some(CrtClassification {
             role: "crt_symbol",
@@ -48,6 +64,50 @@ pub fn classify_crt_function(name: &str, c_body: &str) -> Option<CrtClassificati
         });
     }
     let low = c_body.to_ascii_lowercase();
+
+    let stmt_count = count_meaningful_statements(c_body);
+
+    // ELF lazy-binding PLT resolver trampolines (`local_10 = g_...; return import_...(); /* tail call */`).
+    if stmt_count <= 4
+        && c_body.contains("import_")
+        && (c_body.contains("/* tail call */") || c_body.contains("g_"))
+    {
+        return Some(CrtClassification {
+            role: "elf_plt_trampoline",
+            confidence: "behavioral",
+        });
+    }
+
+    // Rust Windows `std::sys::pal::windows::alloc::System` allocator shims.
+    if c_body.contains("GetProcessHeap")
+        && (c_body.contains("HeapFree")
+            || c_body.contains("HeapReAlloc")
+            || c_body.contains("HeapAlloc"))
+        && (low.contains("0x11") || low.contains("0x10") || c_body.contains("rcx - 8"))
+    {
+        return Some(CrtClassification {
+            role: "rust_std_alloc_shim",
+            confidence: "behavioral",
+        });
+    }
+
+    // MinGW/MSVC `_onexit` / `atexit` or WinMain/main startup flag shim.
+    if stmt_count <= 3 && (c_body.contains("_onexit(") || c_body.contains("atexit(")) {
+        return Some(CrtClassification {
+            role: "crt_onexit_wrapper",
+            confidence: "behavioral",
+        });
+    }
+
+    // MinGW `_pei386_runtime_relocator` pseudo-relocation helper.
+    if name.contains("pei386_runtime_relocator")
+        || c_body.contains("bit pseudo relocation at %p out of range")
+    {
+        return Some(CrtClassification {
+            role: "mingw_pseudo_relocator",
+            confidence: "behavioral",
+        });
+    }
 
     // MinGW `pre_c_init`: PE header probe (0x5a4d + 0x4550) + optional magic / __set_app_type.
     if (low.contains("0x5a4d") || c_body.contains("IMAGE_DOS_SIGNATURE"))
@@ -106,7 +166,6 @@ pub fn classify_crt_function(name: &str, c_body: &str) -> Option<CrtClassificati
     }
 
     // Trivial MinGW/MSVC empty or runtime-pointer stub functions.
-    let stmt_count = count_meaningful_statements(c_body);
     if stmt_count == 0 && name.starts_with("sub_") {
         return Some(CrtClassification {
             role: "crt_trivial_stub",
@@ -200,7 +259,6 @@ pub fn extract_user_main_from_crt(name: &str, c_body: &str) -> Option<u64> {
                             args.split(',').count()
                         };
                         if let Some(va) = parse_sub_va(fn_tok)
-                            && arg_count >= 2
                             && arg_count <= 3
                         {
                             candidate = Some(va);

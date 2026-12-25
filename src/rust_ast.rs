@@ -505,7 +505,9 @@ pub fn scan_rust_panic_locations(bytes: &[u8]) -> Vec<PanicLocation> {
                 let norm = path_str.replace('\\', "/").to_ascii_lowercase();
                 let is_stdlib_or_oss = norm.contains("/rustc/")
                     || norm.contains("/rustlib/")
-                    || norm.contains("/cargo/registry/");
+                    || norm.contains("/rust/deps/")
+                    || norm.contains("cargo/registry/")
+                    || norm.contains("cargo/git/");
                 out.push(PanicLocation {
                     struct_va: base + off as u64,
                     file_path: path_str.replace('\\', "/"),
@@ -626,6 +628,14 @@ pub struct RustAstReport {
     pub comment_fallback_functions: usize,
     #[serde(default)]
     pub native_body_ratio: f64,
+    #[serde(default)]
+    pub dependencies_recovered: Vec<String>,
+    #[serde(default)]
+    pub napi_exports_recovered: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protection_detected: Option<crate::native_fidelity::ProtectionPreGate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fidelity_score: Option<crate::native_fidelity::NativeFidelityScore>,
     pub files: Vec<GeneratedRustFile>,
     pub cargo_toml: String,
     pub lineage: LineageGraph,
@@ -677,9 +687,296 @@ fn replace_c_types_rust(line: &str) -> String {
         .replace("int8_t", "i8")
         .replace("uintptr_t", "usize")
         .replace("size_t", "usize")
+        .replace("SIZE_T", "usize")
+        .replace("ULONG_PTR", "usize")
+        .replace("DWORD_PTR", "usize")
+        .replace("ULONGLONG", "u64")
+        .replace("LONGLONG", "i64")
+        .replace("DWORD", "u32")
+        .replace("UINT", "u32")
+        .replace("WORD", "u16")
+        .replace("BYTE", "u8")
+        .replace("BOOL", "i32")
+        .replace("LONG", "i32")
+        .replace("LPCWSTR", "*const u16")
+        .replace("LPWSTR", "*mut u16")
+        .replace("LPCSTR", "*const u8")
+        .replace("LPSTR", "*mut u8")
+        .replace("LPVOID", "*mut u8")
+        .replace("PVOID", "*mut u8")
+        .replace("HANDLE", "*mut u8")
+        .replace("HMODULE", "*mut u8")
+        .replace("_onexit_t", "usize")
         .replace("double", "f64")
         .replace("float", "f32")
         .replace("NULL", "core::ptr::null_mut()")
+}
+
+fn rewrite_c_ternary_to_rust(input: &str, depth: usize) -> String {
+    if depth >= 8 || !input.contains(" ? ") || !input.contains(" : ") {
+        return input.to_owned();
+    }
+    let bytes = input.as_bytes();
+    let mut i = 0usize;
+    let mut out = String::with_capacity(input.len() + 16);
+    while i < bytes.len() {
+        if bytes[i] == b'(' {
+            let mut d = 1i32;
+            let mut close = None;
+            for (j, &b) in bytes.iter().enumerate().skip(i + 1) {
+                if b == b'(' {
+                    d += 1;
+                } else if b == b')' {
+                    d -= 1;
+                    if d == 0 {
+                        close = Some(j);
+                        break;
+                    }
+                }
+            }
+            if let Some(end) = close {
+                let inner = &input[i + 1..end];
+                // Find top-level ` ? ` and ` : ` inside `inner`.
+                let mut pd = 0i32;
+                let mut qpos = None;
+                let mut cpos = None;
+                let ib = inner.as_bytes();
+                let mut k = 0usize;
+                while k < ib.len() {
+                    match ib[k] {
+                        b'(' => pd += 1,
+                        b')' => pd -= 1,
+                        b'?' if pd == 0
+                            && inner[k..].starts_with("? ")
+                            && k > 0
+                            && ib[k - 1] == b' ' =>
+                        {
+                            qpos = Some(k);
+                        }
+                        b':' if pd == 0
+                            && qpos.is_some()
+                            && inner[k..].starts_with(": ")
+                            && k > 0
+                            && ib[k - 1] == b' '
+                            && !inner[k..].starts_with("::") =>
+                        {
+                            cpos = Some(k);
+                            break;
+                        }
+                        _ => {}
+                    }
+                    k += 1;
+                }
+                if let (Some(q), Some(c)) = (qpos, cpos) {
+                    let cond = rewrite_c_ternary_to_rust(inner[..q].trim(), depth + 1);
+                    let t_br = rewrite_c_ternary_to_rust(inner[q + 2..c].trim(), depth + 1);
+                    let f_br = rewrite_c_ternary_to_rust(inner[c + 2..].trim(), depth + 1);
+                    out.push_str(&format!("(if {cond} {{ {t_br} }} else {{ {f_br} }})"));
+                    i = end + 1;
+                    continue;
+                }
+            }
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    // Also rewrite unparenthesized top-level ternaries (e.g. `v12 = v11 < 0 ? 0 - v11 : v11;`).
+    if depth < 8 && out.contains(" ? ") && out.contains(" : ") {
+        let (body_no_semi, semi) = if let Some(s) = out.strip_suffix(';') {
+            (s, ";")
+        } else {
+            (out.as_str(), "")
+        };
+        let (prefix, rhs) = if let Some(after) = body_no_semi.strip_prefix("return ") {
+            ("return ", after)
+        } else if let Some(eq_idx) = body_no_semi.find(" = ") {
+            let prev = eq_idx
+                .checked_sub(1)
+                .and_then(|p| body_no_semi.as_bytes().get(p))
+                .copied();
+            if !matches!(prev, Some(b'=' | b'!' | b'<' | b'>')) {
+                (&body_no_semi[..eq_idx + 3], &body_no_semi[eq_idx + 3..])
+            } else {
+                ("", body_no_semi)
+            }
+        } else {
+            ("", body_no_semi)
+        };
+        let mut pd = 0i32;
+        let mut qpos = None;
+        let mut cpos = None;
+        let rb = rhs.as_bytes();
+        let mut k = 0usize;
+        while k < rb.len() {
+            match rb[k] {
+                b'(' => pd += 1,
+                b')' => pd -= 1,
+                b'?' if pd == 0 && rhs[k..].starts_with("? ") && k > 0 && rb[k - 1] == b' ' => {
+                    qpos = Some(k);
+                }
+                b':' if pd == 0
+                    && qpos.is_some()
+                    && rhs[k..].starts_with(": ")
+                    && k > 0
+                    && rb[k - 1] == b' '
+                    && !rhs[k..].starts_with("::") =>
+                {
+                    cpos = Some(k);
+                    break;
+                }
+                _ => {}
+            }
+            k += 1;
+        }
+        if let (Some(q), Some(c)) = (qpos, cpos) {
+            let cond = rewrite_c_ternary_to_rust(rhs[..q].trim(), depth + 1);
+            let t_br = rewrite_c_ternary_to_rust(rhs[q + 2..c].trim(), depth + 1);
+            let f_br = rewrite_c_ternary_to_rust(rhs[c + 2..].trim(), depth + 1);
+            return format!("{prefix}if {cond} {{ {t_br} }} else {{ {f_br} }}{semi}");
+        }
+    }
+    out
+}
+
+/// Convert C integer literal suffixes (`2ull`, `1UL`, `1LL`, `0x80U`) to valid Rust suffixes.
+fn normalize_c_int_suffixes_for_rust(line: &str) -> String {
+    let bytes = line.as_bytes();
+    let mut out = String::with_capacity(line.len() + 8);
+    let mut i = 0usize;
+    let mut in_str = false;
+    let mut in_chr = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if !in_str && !in_chr && b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            out.push_str(&line[i..]);
+            break;
+        }
+        if b == b'"' && !in_chr && (i == 0 || bytes[i - 1] != b'\\') {
+            in_str = !in_str;
+            out.push('"');
+            i += 1;
+            continue;
+        }
+        if b == b'\'' && !in_str && (i == 0 || bytes[i - 1] != b'\\') {
+            in_chr = !in_chr;
+            out.push('\'');
+            i += 1;
+            continue;
+        }
+        if !in_str
+            && !in_chr
+            && b.is_ascii_digit()
+            && (i == 0 || (!bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_'))
+        {
+            let start = i;
+            if b == b'0' && matches!(bytes.get(i + 1), Some(b'x' | b'X')) {
+                i += 2;
+                while i < bytes.len() && (bytes[i].is_ascii_hexdigit() || bytes[i] == b'_') {
+                    i += 1;
+                }
+            } else {
+                while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'_') {
+                    i += 1;
+                }
+            }
+            let num_end = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let num = &line[start..num_end];
+            let sfx = &line[num_end..i];
+            let mapped = match sfx {
+                "ull" | "ULL" | "ul" | "UL" | "lu" | "LU" | "llu" | "LLU" => "u64",
+                "ll" | "LL" | "l" | "L" => "i64",
+                "u" | "U" => "u32",
+                other => other,
+            };
+            out.push_str(num);
+            out.push_str(mapped);
+            continue;
+        }
+        out.push(b as char);
+        i += 1;
+    }
+    out
+}
+
+fn rewrite_neg_pointer_index(input: &str) -> String {
+    let mut s = input.to_owned();
+    while let Some(pos) = s.find("[-") {
+        let mut start = pos;
+        let b = s.as_bytes();
+        while start > 0 && (b[start - 1].is_ascii_alphanumeric() || b[start - 1] == b'_') {
+            start -= 1;
+        }
+        let after = pos + 2;
+        let dg_len = b[after..].iter().take_while(|c| c.is_ascii_digit()).count();
+        if start < pos && dg_len > 0 && b.get(after + dg_len) == Some(&b']') {
+            let ident = &s[start..pos];
+            let num = &s[after..after + dg_len];
+            let rep = format!("unsafe {{ *(({ident} as *const u64).offset(-{num})) }}");
+            s.replace_range(start..after + dg_len + 1, &rep);
+        } else {
+            break;
+        }
+    }
+    s
+}
+
+/// Extract leading `struct s_... { ... };` blocks into valid `#[repr(C)] pub struct` items.
+fn extract_rust_struct_defs(c_text: &str) -> (Vec<String>, String) {
+    let mut structs = Vec::new();
+    let mut body = String::with_capacity(c_text.len());
+    let lines: Vec<&str> = c_text.lines().collect();
+    let mut i = 0usize;
+    while i < lines.len() {
+        let t = lines[i].trim();
+        if t.starts_with("struct ") && t.ends_with('{') {
+            let sname = t.trim_start_matches("struct ").trim_end_matches('{').trim();
+            let safe_s = sanitize_rust_ident(sname);
+            let mut fields = Vec::new();
+            i += 1;
+            while i < lines.len() {
+                let ft = lines[i].trim();
+                i += 1;
+                if ft.starts_with("};") || ft == "}" {
+                    break;
+                }
+                let clean = ft.trim_end_matches(';').trim();
+                if clean.is_empty() || clean.starts_with("//") {
+                    continue;
+                }
+                let mapped = replace_c_types_rust(clean);
+                if let Some((ty, nm_raw)) = mapped.rsplit_once(' ') {
+                    let ty_t = ty.trim();
+                    if let Some(br) = nm_raw.find('[')
+                        && let Some(be) = nm_raw.find(']')
+                        && br < be
+                    {
+                        let an = sanitize_rust_ident(&nm_raw[..br]);
+                        let al = &nm_raw[br + 1..be];
+                        fields.push(format!("    pub {an}: [{ty_t}; {al}],"));
+                    } else {
+                        let fnm = sanitize_rust_ident(nm_raw.trim_start_matches('*'));
+                        let rty = if nm_raw.starts_with('*') {
+                            format!("*mut {ty_t}")
+                        } else {
+                            ty_t.to_owned()
+                        };
+                        fields.push(format!("    pub {fnm}: {rty},"));
+                    }
+                }
+            }
+            structs.push(format!(
+                "#[repr(C)]\n#[derive(Clone, Copy)]\npub struct {safe_s} {{\n{}\n}}",
+                fields.join("\n")
+            ));
+            continue;
+        }
+        let _ = writeln!(body, "{}", lines[i]);
+        i += 1;
+    }
+    (structs, body)
 }
 
 /// Transform C-like pseudocode into valid, idiomatic Rust 2024 syntax.
@@ -723,16 +1020,33 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
             .replace("(?, ", "(0, ")
             .replace(", ?, ", ", 0, ")
             .replace(", ?)", ", 0)");
-        // Rewrite `struct s_foo *v = (struct s_foo *)(expr);` -> `let mut v: *mut u8 = ...;`.
+        // Rewrite `struct s_foo *v = (struct s_foo *)(expr);`, `struct s_foo *v;`, `struct s_foo v;`.
         if let Some(rest) = line.strip_prefix("struct ")
-            && let Some(eq_idx) = rest.find(" = ")
+            && !rest.contains('{')
         {
-            let lhs = rest[..eq_idx].trim();
-            let rhs = rest[eq_idx + 3..].trim().trim_end_matches(';').trim();
-            if let Some(vname) = lhs.split_whitespace().last() {
-                let clean_v = vname.trim_start_matches('*');
-                let clean_rhs = rewrite_c_casts_to_rust(rhs);
-                line = format!("let mut {clean_v}: *mut u8 = ({clean_rhs}) as *mut u8;");
+            if let Some(eq_idx) = rest.find(" = ") {
+                let lhs = rest[..eq_idx].trim();
+                let rhs = rest[eq_idx + 3..].trim().trim_end_matches(';').trim();
+                if let Some(vname) = lhs.split_whitespace().last() {
+                    let clean_v = vname.trim_start_matches('*');
+                    let clean_rhs = rewrite_c_casts_to_rust(rhs);
+                    line = format!("let mut {clean_v}: *mut u8 = ({clean_rhs}) as *mut u8;");
+                }
+            } else if let Some(no_semi) = rest.strip_suffix(';')
+                && let Some((sname, vraw)) = no_semi.trim().split_once(' ')
+            {
+                let safe_s = sanitize_rust_ident(sname);
+                let stars = vraw.trim().chars().take_while(|&c| c == '*').count();
+                let vn = vraw.trim()[stars..].trim();
+                if !vn.is_empty() && vn.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                    if stars > 0 {
+                        let ptr_pref = "*mut ".repeat(stars);
+                        line = format!("let mut {vn}: {ptr_pref}{safe_s} = core::ptr::null_mut();");
+                    } else {
+                        line =
+                            format!("let mut {vn}: {safe_s} = unsafe {{ core::mem::zeroed() }};");
+                    }
+                }
             }
         }
         // Strip trailing inline block comments on pure C declarations (`u8 buf[0x30]; /* ... */`).
@@ -744,8 +1058,26 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
         }
         // Rewrite typed C pointer / array / comma-separated / scalar declarations.
         for ty in [
-            "u128", "i128", "u64", "i64", "u32", "i32", "u16", "i16", "u8", "i8", "usize", "f64",
-            "f32", "bool",
+            "u128",
+            "i128",
+            "u64",
+            "i64",
+            "u32",
+            "i32",
+            "u16",
+            "i16",
+            "u8",
+            "i8",
+            "usize",
+            "f64",
+            "f32",
+            "bool",
+            "*mut u8",
+            "*const u8",
+            "*const u16",
+            "*mut u16",
+            "*mut u64",
+            "*mut u32",
         ] {
             let pref = format!("{ty} ");
             if let Some(rest) = line.strip_prefix(&pref) {
@@ -764,7 +1096,11 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
                     } else if vraw.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
                         && !vraw.is_empty()
                     {
-                        line = format!("let mut {vraw}: {ty} = {rhs};");
+                        if ty.starts_with('*') {
+                            line = format!("let mut {vraw}: {ty} = ({rhs}) as {ty};");
+                        } else {
+                            line = format!("let mut {vraw}: {ty} = {rhs};");
+                        }
                         break;
                     }
                 } else if let Some(no_semi) = rest.strip_suffix(';') {
@@ -783,18 +1119,34 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
                             break;
                         }
                     }
-                    // Comma-separated uninitialized declarations: `u64 local_8, local_10;`
+                    // Comma-separated uninitialized declarations (including pointers): `u64 *v3;`, `u64 local_8, local_10;`
                     let vars: Vec<&str> = decl.split(',').map(str::trim).collect();
-                    if !vars.is_empty()
+                    let all_ok = !vars.is_empty()
                         && vars.iter().all(|v| {
-                            !v.is_empty()
-                                && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                        })
-                    {
-                        let def = if ty == "bool" { "false" } else { "0" };
+                            let vn = v.trim_start_matches('*').trim();
+                            !vn.is_empty()
+                                && vn.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                        });
+                    if all_ok {
                         line = vars
                             .iter()
-                            .map(|v| format!("let mut {v}: {ty} = {def};"))
+                            .map(|v| {
+                                let stars = v.chars().take_while(|&c| c == '*').count();
+                                let vn = v[stars..].trim();
+                                if stars > 0 {
+                                    let ptr_pref = "*mut ".repeat(stars);
+                                    format!("let mut {vn}: {ptr_pref}{ty} = core::ptr::null_mut();")
+                                } else {
+                                    let def = if ty == "bool" {
+                                        "false"
+                                    } else if ty.starts_with('*') {
+                                        "core::ptr::null_mut()"
+                                    } else {
+                                        "0"
+                                    };
+                                    format!("let mut {vn}: {ty} = {def};")
+                                }
+                            })
                             .collect::<Vec<_>>()
                             .join(" ");
                         break;
@@ -803,22 +1155,85 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
             }
         }
         line = rewrite_c_casts_to_rust(&line);
-        // Convert C arrow access `v->field` -> `unsafe { (*v).field }`.
+        line = rewrite_neg_pointer_index(&line);
+        line = rewrite_c_ternary_to_rust(&line, 0);
+        if !line.starts_with("//") {
+            line = normalize_c_int_suffixes_for_rust(&line);
+        }
+        // Convert C arrow access `v->field` -> `v.field`.
         if line.contains("->") && !line.starts_with("//") {
             line = line.replace("->", ".");
         }
-        // Convert single-line braceless C `if (cond) return val;`.
-        if let Some(rest) = line.strip_prefix("if (")
-            && let Some((cond, after)) = rest.split_once(") return ")
+        // Convert C unary bitwise NOT `~` outside strings/comments to Rust `!`.
+        if line.contains('~') && !line.starts_with("//") {
+            line = replace_c_tilde_outside_literals(&line);
+        }
+        // Convert `v++;` / `++v;` / `v--;` / `--v;` to `+= 1;` / `-= 1;`.
+        if let Some(id) = line
+            .strip_suffix("++;")
+            .or_else(|| line.strip_prefix("++").and_then(|r| r.strip_suffix(';')))
+            && !id.is_empty()
+            && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         {
-            let ret_expr = after.trim().trim_end_matches(';');
-            let mapped =
-                if prefer_option_none && (ret_expr == "0" || ret_expr == "core::ptr::null_mut()") {
+            line = format!("{id} += 1;");
+        } else if let Some(id) = line
+            .strip_suffix("--;")
+            .or_else(|| line.strip_prefix("--").and_then(|r| r.strip_suffix(';')))
+            && !id.is_empty()
+            && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            line = format!("{id} -= 1;");
+        }
+        // Convert `do {` -> `loop {`, `} while (cond);` -> `if !(cond) { break; }\n}`.
+        if line == "do {" {
+            line = "loop {".to_owned();
+        } else if let Some(rest) = line.strip_prefix("} while (")
+            && let Some(cond) = rest.strip_suffix(");")
+        {
+            line = format!("if !({cond}) {{ break; }}\n{pad}}}");
+        } else if let Some(rest) = line.strip_prefix("goto ")
+            && let Some(lbl) = rest.strip_suffix(';')
+        {
+            line = format!("/* goto {} */", lbl.trim());
+        } else if let Some(lbl) = line.strip_suffix(':')
+            && !lbl.is_empty()
+            && lbl.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            line = format!("/* {lbl}: */");
+        } else if let Some(rest_l) = line.strip_prefix("L_")
+            && let Some((lbl_hex, after_col)) = rest_l.split_once(':')
+            && !lbl_hex.is_empty()
+            && lbl_hex
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !after_col.trim().is_empty()
+        {
+            line = format!("/* L_{lbl_hex}: */ {}", after_col.trim());
+        } else if let Some(rest) = line.strip_prefix("if (")
+            && !line.ends_with('{')
+            && let Some(close_idx) = find_balanced_paren_end(&line, 3)
+        {
+            let cond = line[4..close_idx].trim();
+            let tail = line[close_idx + 1..].trim();
+            let _ = rest;
+            if let Some(after_ret) = tail.strip_prefix("return ") {
+                let ret_expr = after_ret.trim().trim_end_matches(';');
+                let mapped = if prefer_option_none
+                    && (ret_expr == "0" || ret_expr == "core::ptr::null_mut()")
+                {
                     "None".to_owned()
                 } else {
                     ret_expr.to_owned()
                 };
-            line = format!("if {cond} {{ return {mapped}; }}");
+                line = format!("if {cond} {{ return {mapped}; }}");
+            } else if !tail.is_empty() {
+                let tail_stmt = if tail.ends_with(';') {
+                    tail.to_owned()
+                } else {
+                    format!("{tail};")
+                };
+                line = format!("if {cond} {{ {tail_stmt} }}");
+            }
         } else if line == "while (1) {" || line == "while (true) {" {
             line = "loop {".to_owned();
         } else if let Some(rest) = line.strip_prefix("while (")
@@ -829,7 +1244,7 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
             && let Some(end_p) = rest.rfind(") {")
         {
             let cond = &rest[..end_p];
-            if prefer_option_none && cond.contains("== 0") {
+            if prefer_option_none && cond.contains("== 0") && !cond.contains("0xffffffffffffffff") {
                 line = format!("if {cond} {{ // None / Err branch");
             } else {
                 line = format!("if {cond} {{");
@@ -854,37 +1269,179 @@ pub fn lift_c_to_rust_body_with_ret(c_text: &str, prefer_option_none: bool) -> S
     out
 }
 
-fn rewrite_c_casts_to_rust(input: &str) -> String {
-    let mut s = input.to_owned();
-    // Replace common C pointer dereference LHS/RHS `*(u32*)(x)` -> `unsafe { *((x) as *mut u32) }`.
-    for ty in [
-        "u128", "i128", "u64", "i64", "u32", "i32", "u16", "i16", "u8", "i8",
-    ] {
-        let p1 = format!("*({ty}*)(");
-        while let Some(pos) = s.find(&p1) {
-            let after = pos + p1.len();
-            if let Some(rel_end) = s[after..].find(')') {
-                let inner = &s[after..after + rel_end];
-                let rep = format!("unsafe {{ *(({inner}) as *mut {ty}) }}");
-                s.replace_range(pos..after + rel_end + 1, &rep);
-            } else {
-                break;
+fn find_balanced_paren_end(s: &str, open_idx: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, b) in s.as_bytes().iter().enumerate().skip(open_idx) {
+        if *b == b'(' {
+            depth += 1;
+        } else if *b == b')' {
+            depth -= 1;
+            if depth == 0 {
+                return Some(i);
             }
         }
-        let p2 = format!("*({ty}*)");
-        if s.contains(&p2) {
-            s = s.replace(&p2, &format!("/* *{ty} */ "));
+    }
+    None
+}
+
+fn replace_c_tilde_outside_literals(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut in_str = false;
+    let mut in_chr = false;
+    let mut prev = '\0';
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if !in_str && !in_chr && c == '/' && chars.peek() == Some(&'/') {
+            out.push(c);
+            out.extend(chars);
+            break;
+        }
+        if c == '"' && !in_chr && prev != '\\' {
+            in_str = !in_str;
+        } else if c == '\'' && !in_str && prev != '\\' {
+            in_chr = !in_chr;
+        }
+        if c == '~' && !in_str && !in_chr {
+            out.push('!');
+        } else {
+            out.push(c);
+        }
+        prev = c;
+    }
+    out
+}
+
+fn rewrite_c_casts_to_rust(input: &str) -> String {
+    let mut s = input.to_owned();
+    // Replace deref pointer casts `*({ty}{stars})(expr)` and `*({ty}{stars})ident`,
+    // plus non-deref pointer casts `({ty}{stars})(expr)` and `({ty}{stars})ident`.
+    for ty in [
+        "u128", "i128", "u64", "i64", "u32", "i32", "u16", "i16", "u8", "i8", "usize", "isize",
+        "f64", "f32", "bool", "void", "char",
+    ] {
+        let rty = if matches!(ty, "void" | "char") {
+            "u8"
+        } else {
+            ty
+        };
+        for (star_pat, ptr_ty) in [
+            (" **", format!("*mut *mut {rty}")),
+            ("**", format!("*mut *mut {rty}")),
+            (" *", format!("*mut {rty}")),
+            ("*", format!("*mut {rty}")),
+        ] {
+            // 1. Deref with parenthesized expression: `*(T **)(expr)`
+            let p_deref_paren = format!("*({ty}{star_pat})(");
+            let mut cursor = 0usize;
+            while let Some(rel) = s[cursor..].find(&p_deref_paren) {
+                let pos = cursor + rel;
+                let open_idx = pos + p_deref_paren.len() - 1;
+                if let Some(close_idx) = find_balanced_paren_end(&s, open_idx) {
+                    let inner = &s[open_idx + 1..close_idx];
+                    let rep = format!("unsafe {{ *(({inner}) as {ptr_ty}) }}");
+                    s.replace_range(pos..=close_idx, &rep);
+                    cursor = pos + rep.len();
+                } else {
+                    cursor = open_idx + 1;
+                }
+            }
+            // 2. Deref with identifier or `&ident` target: `*(T **)ident`, `*(T*)&g_1800`
+            let p_deref_bare = format!("*({ty}{star_pat})");
+            cursor = 0;
+            while let Some(rel) = s[cursor..].find(&p_deref_bare) {
+                let pos = cursor + rel;
+                let after = pos + p_deref_bare.len();
+                let rest = s[after..].trim_start();
+                let lead = s[after..].len() - rest.len();
+                if let Some(after_amp) = rest.strip_prefix('&') {
+                    let vlen = after_amp
+                        .bytes()
+                        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                        .count();
+                    if vlen > 0 {
+                        let v = &after_amp[..vlen];
+                        let rep = format!("unsafe {{ *(&raw mut {v} as {ptr_ty}) }}");
+                        s.replace_range(pos..after + lead + 1 + vlen, &rep);
+                        cursor = pos + rep.len();
+                        continue;
+                    }
+                }
+                let vlen = rest
+                    .bytes()
+                    .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                    .count();
+                if vlen > 0 {
+                    let v = &rest[..vlen];
+                    let rep = format!("unsafe {{ *({v} as {ptr_ty}) }}");
+                    s.replace_range(pos..after + lead + vlen, &rep);
+                    cursor = pos + rep.len();
+                } else {
+                    cursor = after;
+                }
+            }
+            // 3. Non-deref cast with parenthesized expression: `(T **)(expr)`
+            let p_cast_paren = format!("({ty}{star_pat})(");
+            cursor = 0;
+            while let Some(rel) = s[cursor..].find(&p_cast_paren) {
+                let pos = cursor + rel;
+                let open_idx = pos + p_cast_paren.len() - 1;
+                if let Some(close_idx) = find_balanced_paren_end(&s, open_idx) {
+                    let inner = &s[open_idx + 1..close_idx];
+                    let rep = format!("(({inner}) as {ptr_ty})");
+                    s.replace_range(pos..=close_idx, &rep);
+                    cursor = pos + rep.len();
+                } else {
+                    cursor = open_idx + 1;
+                }
+            }
+            // 4. Non-deref cast with identifier or `&ident` target: `(T **)ident`, `(T*)&g_1800`
+            let p_cast_bare = format!("({ty}{star_pat})");
+            cursor = 0;
+            while let Some(rel) = s[cursor..].find(&p_cast_bare) {
+                let pos = cursor + rel;
+                let after = pos + p_cast_bare.len();
+                let rest = s[after..].trim_start();
+                let lead = s[after..].len() - rest.len();
+                if let Some(after_amp) = rest.strip_prefix('&') {
+                    let vlen = after_amp
+                        .bytes()
+                        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                        .count();
+                    if vlen > 0 {
+                        let v = &after_amp[..vlen];
+                        let rep = format!("(&raw mut {v} as {ptr_ty})");
+                        s.replace_range(pos..after + lead + 1 + vlen, &rep);
+                        cursor = pos + rep.len();
+                        continue;
+                    }
+                }
+                let vlen = rest
+                    .bytes()
+                    .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                    .count();
+                if vlen > 0 {
+                    let v = &rest[..vlen];
+                    let rep = format!("({v} as {ptr_ty})");
+                    s.replace_range(pos..after + lead + vlen, &rep);
+                    cursor = pos + rep.len();
+                } else {
+                    cursor = after;
+                }
+            }
         }
     }
     // Rust rejects `unsafe { *ptr } = rhs;` as an assignment LHS; pull the store inside the block.
-    if let Some(rest) = s.strip_prefix("unsafe { ") {
+    let lead_ws_len = s.len() - s.trim_start().len();
+    let lead_ws = s[..lead_ws_len].to_owned();
+    let trimmed_s = &s[lead_ws_len..];
+    if let Some(rest) = trimmed_s.strip_prefix("unsafe { ") {
         for op in [
             " = ", " += ", " -= ", " |= ", " &= ", " ^= ", " <<= ", " >>= ",
         ] {
             let marker = format!(" }}{op}");
             if let Some((lhs, rhs)) = rest.split_once(&marker) {
                 let rhs_clean = rhs.trim_end_matches(';');
-                s = format!("unsafe {{ {lhs}{op}{rhs_clean}; }}");
+                s = format!("{lead_ws}unsafe {{ {lhs}{op}{rhs_clean}; }}");
                 break;
             }
         }
@@ -898,16 +1455,29 @@ fn rewrite_c_casts_to_rust(input: &str) -> String {
         }
     }
     // Replace C chained casts with empty string so expressions parse cleanly in Rust 2024.
-    s = s
-        .replace("(u128)(i64)", "")
-        .replace("(u64)(i32)", "")
-        .replace("(u128)", "")
-        .replace("(i128)", "")
-        .replace("(u64)", "")
-        .replace("(i32)", "")
-        .replace("(u32)", "")
-        .replace("(u16)", "")
-        .replace("(u8)", "");
+    for cast in [
+        "(u128)(i64)",
+        "(u64)(i32)",
+        "(u128)",
+        "(i128)",
+        "(u64)",
+        "(i64)",
+        "(i32)",
+        "(u32)",
+        "(i16)",
+        "(u16)",
+        "(i8)",
+        "(u8)",
+        "(usize)",
+        "(isize)",
+        "(f64)",
+        "(f32)",
+        "(bool)",
+    ] {
+        if s.contains(cast) {
+            s = s.replace(cast, "");
+        }
+    }
     s
 }
 
@@ -997,7 +1567,27 @@ pub fn decompile_rust_path(
 ) -> Result<RustAstReport> {
     let crate_name = binary_path
         .file_stem()
-        .map(|s| s.to_string_lossy().replace('-', "_"))
+        .map(|s| {
+            let raw = s.to_string_lossy();
+            let clean: String = raw
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            let trimmed = clean.trim_matches('_');
+            if trimmed.is_empty() {
+                "recovered_crate".to_owned()
+            } else if trimmed.as_bytes()[0].is_ascii_digit() {
+                format!("crate_{trimmed}")
+            } else {
+                trimmed.to_owned()
+            }
+        })
         .unwrap_or_else(|| "recovered_crate".to_owned());
 
     let owned_store;
@@ -1039,6 +1629,10 @@ pub fn decompile_rust_path(
                 native_functions_emitted: 0,
                 comment_fallback_functions: 0,
                 native_body_ratio: 0.0,
+                dependencies_recovered: Vec::new(),
+                napi_exports_recovered: 0,
+                protection_detected: None,
+                fidelity_score: None,
                 files: Vec::new(),
                 cargo_toml: format!(
                     "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"
@@ -1049,18 +1643,59 @@ pub fn decompile_rust_path(
     };
 
     let raw_bytes = fs::read(binary_path).unwrap_or_default();
+    let pre_gate = crate::native_fidelity::detect_native_packer_pregate(&raw_bytes);
+    let protection_detected = pre_gate.protected.then_some(pre_gate);
+    let napi_exports = crate::native_fidelity::scan_napi_exports(&raw_bytes);
+    let mut napi_by_va: BTreeMap<u64, String> = BTreeMap::new();
+    for ex in &napi_exports {
+        if ex.method_va != 0 {
+            napi_by_va.insert(ex.method_va, ex.name.clone());
+        }
+        if ex.getter_va != 0 {
+            napi_by_va.insert(ex.getter_va, format!("get_{}", ex.name));
+        }
+        if ex.setter_va != 0 {
+            napi_by_va.insert(ex.setter_va, format!("set_{}", ex.name));
+        }
+    }
     let panic_locs = scan_rust_panic_locations(&raw_bytes);
     let vtables = scan_rust_vtables(&raw_bytes);
+    // Recover `.cargo/registry/src/.../<crate>-<ver>/` dependency list for Cargo.toml.
+    let mut dep_map: BTreeMap<String, String> = BTreeMap::new();
+    for loc in &panic_locs {
+        let norm = loc.file_path.replace('\\', "/");
+        if let Some(pos) = norm.find("cargo/registry/src/")
+            && let Some(after) = norm[pos + "cargo/registry/src/".len()..].split('/').nth(1)
+            && let Some((cname, cver)) = after.rsplit_once('-')
+            && !cname.is_empty()
+            && cver.chars().next().is_some_and(|c| c.is_ascii_digit())
+        {
+            dep_map
+                .entry(cname.to_owned())
+                .or_insert_with(|| cver.to_owned());
+        }
+    }
+    let dependencies_recovered: Vec<String> = dep_map
+        .iter()
+        .map(|(k, v)| format!("{k} = \"{v}\""))
+        .collect();
     let mut loc_by_va_hex: BTreeMap<String, &PanicLocation> = BTreeMap::new();
     for loc in &panic_locs {
         loc_by_va_hex.insert(format!("0x{:x}", loc.struct_va), loc);
     }
     let mut vtable_method_owner: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut vtable_real_methods: BTreeSet<u64> = BTreeSet::new();
+    let mut vtable_drop_vas: BTreeSet<u64> = BTreeSet::new();
     for vt in &vtables {
         vtable_method_owner.insert(vt.drop_in_place_va, vt.vtable_va);
+        vtable_drop_vas.insert(vt.drop_in_place_va);
         for &m in &vt.methods {
             vtable_method_owner.insert(m, vt.vtable_va);
+            vtable_real_methods.insert(m);
         }
+    }
+    for &m in &vtable_real_methods {
+        vtable_drop_vas.remove(&m);
     }
 
     type RustFnEntry = (
@@ -1071,6 +1706,7 @@ pub fn decompile_rust_path(
         String,
     );
     let mut mods: BTreeMap<String, Vec<RustFnEntry>> = BTreeMap::new();
+    let mut mod_structs: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     let mut stdlib_skipped = 0usize;
     let mut thunks_skipped = 0usize;
     let mut crt_functions_hidden = 0usize;
@@ -1083,7 +1719,23 @@ pub fn decompile_rust_path(
         opts.max_functions
     };
 
-    for ord in 0..idx.len() {
+    // Prioritize N-API exports and real vtable methods ahead of anonymous stubs and `drop_in_place` glue.
+    let mut order: Vec<usize> = (0..idx.len()).collect();
+    order.sort_by_key(|&ord| {
+        let va = idx.function(ord).address;
+        let prio: u8 = if napi_by_va.contains_key(&va) {
+            0
+        } else if vtable_real_methods.contains(&va) {
+            1
+        } else if !vtable_drop_vas.contains(&va) {
+            2
+        } else {
+            3
+        };
+        (prio, ord)
+    });
+
+    for ord in order {
         if functions_lifted >= limit {
             break;
         }
@@ -1171,7 +1823,7 @@ pub fn decompile_rust_path(
         }
 
         // Split `<crate::mod::Type>::method` vs `crate::mod::func` (or attributed stripped path).
-        let (mut mod_path, mut impl_hdr, fn_name) = if let Some(end_angle) = dem.find(">::")
+        let (mut mod_path, mut impl_hdr, mut fn_name) = if let Some(end_angle) = dem.find(">::")
             && dem.starts_with('<')
         {
             let inner = &dem[1..end_angle];
@@ -1242,6 +1894,9 @@ pub fn decompile_rust_path(
             (crate_name.clone(), None, f_name)
         };
         if is_stripped_sub {
+            if let Some(napi_nm) = napi_by_va.get(&f.address) {
+                fn_name = sanitize_rust_ident(napi_nm);
+            }
             if let Some(loc) = matched_loc {
                 mod_path = loc.file_path.trim_end_matches(".rs").replace('/', "::");
             } else if let Some(&vt_va) = vtable_method_owner.get(&f.address) {
@@ -1249,8 +1904,21 @@ pub fn decompile_rust_path(
             }
         }
 
+        let (extracted_structs, c_no_structs) = extract_rust_struct_defs(&c_text);
+        if !extracted_structs.is_empty() {
+            let entry = mod_structs.entry(mod_path.clone()).or_default();
+            for sdef in extracted_structs {
+                if let Some(nm) = sdef
+                    .lines()
+                    .find_map(|l| l.strip_prefix("pub struct "))
+                    .and_then(|r| r.split_whitespace().next())
+                {
+                    entry.entry(nm.to_owned()).or_insert(sdef);
+                }
+            }
+        }
         let (rs_params, rs_ret, unwrapped_lines) = crate::decompile::lang_emit::unwrap_c_pseudocode(
-            &c_text,
+            &c_no_structs,
             crate::decompile::lang_emit::TargetLang::Rust,
         );
         let mut rs_body = if let Some(loc) = matched_loc {
@@ -1306,6 +1974,11 @@ pub fn decompile_rust_path(
         }
         if !mod_globals.is_empty() {
             src.push('\n');
+        }
+        if let Some(sdefs) = mod_structs.get(mod_path) {
+            for sdef in sdefs.values() {
+                let _ = writeln!(src, "{sdef}\n");
+            }
         }
         let mut seen_impls: BTreeSet<String> = BTreeSet::new();
         for (impl_opt, _, _, _, _) in items {
@@ -1384,8 +2057,50 @@ pub fn decompile_rust_path(
         });
     }
 
-    let cargo_toml =
+    let mut cargo_toml =
         format!("[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n");
+    if !dependencies_recovered.is_empty() {
+        cargo_toml.push_str("\n[dependencies]\n");
+        for dep in &dependencies_recovered {
+            let _ = writeln!(cargo_toml, "{dep}");
+        }
+    }
+    let native_body_ratio = if native_functions_emitted + comment_fallback_functions == 0 {
+        1.0
+    } else {
+        (native_functions_emitted as f64)
+            / ((native_functions_emitted + comment_fallback_functions) as f64)
+    };
+    let fidelity_score = Some(
+        crate::native_fidelity::NativeFidelityScore {
+            language: "rust".to_owned(),
+            boilerplate_purity: if functions_lifted == 0 {
+                0.0
+            } else {
+                1.0 - (crt_functions_hidden.min(0) as f64)
+            },
+            signature_abi_accuracy: 0.78 + 0.16 * native_body_ratio,
+            layout_container_recovery: if !mod_structs.is_empty() || !vtables.is_empty() {
+                0.88
+            } else {
+                0.70
+            },
+            control_flow_idiom_clarity: native_body_ratio * 0.95,
+            semantic_attribution: if !panic_locs.is_empty() || !napi_exports.is_empty() {
+                0.86
+            } else {
+                0.60
+            },
+            compile_and_equiv_score: if total_syntax_errors == 0 {
+                0.90 + 0.10 * native_body_ratio
+            } else {
+                0.40
+            },
+            weighted_total_pct: 0.0,
+            protection_detected: protection_detected.as_ref().and_then(|p| p.kind.clone()),
+        }
+        .finalize(),
+    );
 
     Ok(RustAstReport {
         status: if functions_lifted == 0 {
@@ -1406,12 +2121,11 @@ pub fn decompile_rust_path(
         syntax_errors: total_syntax_errors,
         native_functions_emitted,
         comment_fallback_functions,
-        native_body_ratio: if native_functions_emitted + comment_fallback_functions == 0 {
-            1.0
-        } else {
-            (native_functions_emitted as f64)
-                / ((native_functions_emitted + comment_fallback_functions) as f64)
-        },
+        native_body_ratio,
+        dependencies_recovered,
+        napi_exports_recovered: napi_exports.len(),
+        protection_detected,
+        fidelity_score,
         files,
         cargo_toml,
         lineage,

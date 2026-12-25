@@ -2963,6 +2963,14 @@ enum Command {
         max_handlers: usize,
         #[arg(long)]
         out_c: Option<PathBuf>,
+        /// Run bounded concolic VM dispatcher trace lifting (`VIP`/`VSP` DSE).
+        #[arg(long)]
+        trace_concolic: bool,
+        /// Optionally query `integrations/triton-sidecar/` if present.
+        #[arg(long)]
+        use_triton: bool,
+        #[arg(long, default_value_t = 250_000)]
+        max_trace_insns: usize,
     },
     /// Slice backward from a faulting IP or Windows Minidump (`.dmp`) exception to unchecked inputs on Clean-C.
     CrashSlice {
@@ -2986,6 +2994,9 @@ enum Command {
         /// Include resolved MetadataRegistration type, property, and field-offset summaries in JSON output.
         #[arg(long)]
         with_types: bool,
+        /// Disable in-memory ELF `DT_RELA`/`DT_REL`/`DT_RELR`/`APS2` pointer relocation overlay.
+        #[arg(long)]
+        no_reloc_overlay: bool,
     },
     /// Recover schema-less Google FlatBuffers (`.fbs` + `.json`) from `.bytes`, directories, UnityFS `.bundle`, or `.xapk`.
     FlatbuffersRecover {
@@ -3354,6 +3365,9 @@ enum Command {
         app_only: bool,
         #[arg(long)]
         no_semantic_names: bool,
+        /// Disable parallel multi-DEX `class_def` ranking.
+        #[arg(long)]
+        no_parallel_dex: bool,
         #[arg(long)]
         output_dir: Option<PathBuf>,
         #[arg(long)]
@@ -3445,14 +3459,70 @@ enum Command {
     },
     /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
     VerifyBuild { workspace: PathBuf },
-    /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ, Squirrel `.nupkg`, Inno banner).
+    /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ/BCJ2/BZip2, Squirrel `.nupkg`, Inno, WiX Burn, MSI, CAB, RAR SFX).
     InstallerUnpack {
         path: PathBuf,
         #[arg(long)]
         out: Option<PathBuf>,
         #[arg(long)]
         list_only: bool,
+        /// Optional password for encrypted Inno Setup headers (`shEncrypted`).
+        #[arg(long)]
+        inno_password: Option<String>,
     },
+    /// Inspect a Windows Installer (`.msi`) streaming from disk (`<= 2 GiB`) and optionally extract embedded `.cab` streams.
+    MsiInspect {
+        path: PathBuf,
+        #[arg(long)]
+        extract_cabs: Option<PathBuf>,
+    },
+    /// Inspect or unpack a Microsoft `MSCF` Cabinet (`.cab`: `NONE`, `MSZIP`, `LZX`).
+    CabUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
+    /// List directory entries of a `RAR4`, `RAR5`, or WinRAR PE SFX archive (no password cracking).
+    RarList { path: PathBuf },
+    /// Inspect or unpack a Cocos2d-x `CCZ!` / `CCZp` compressed texture container.
+    CczUnpack {
+        path: PathBuf,
+        /// Optional 32-hex-char (16-byte) XXTEA key for `CCZp`.
+        #[arg(long)]
+        ccz_key: Option<String>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Apply a live 2-way C struct/prototype retype atomically to `annotations/v1/` and print the 1-hop diff.
+    Retype {
+        target: String,
+        #[arg(long)]
+        decl: String,
+        #[arg(long)]
+        va: Option<String>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        no_propagate: bool,
+    },
+    /// Lift Apple `.ipa` or Mach-O binaries into hand-written Swift source (ARC elision, async/await & throws folding).
+    SwiftAst {
+        path: PathBuf,
+        #[arg(long)]
+        module: Option<String>,
+        #[arg(long)]
+        no_hide_arc: bool,
+        #[arg(long)]
+        no_fold_async: bool,
+        #[arg(long)]
+        verify_syntax: bool,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+    },
+    /// Detect and safely evaluate XOR/Base64 Dalvik string decryptors inside `.dex`, `.apk`, or lifted source.
+    DexDecryptStrings { path: PathBuf },
     /// Inspect or unpack Node.js single-executable binaries (`pkg`, Node 20+ SEA, Bun standalone, Deno compile).
     NodePkgUnpack {
         path: PathBuf,
@@ -7005,9 +7075,26 @@ fn run(command: Command) -> Result<()> {
             expr,
             max_handlers,
             out_c,
+            trace_concolic,
+            use_triton,
+            max_trace_insns,
         } => {
             if let Some(ex) = expr {
                 let rep = cuts::vm_devirt::simplify_mba_egraph(&ex);
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else if trace_concolic {
+                let target =
+                    path.ok_or_else(|| anyhow::anyhow!("supply <path> for --trace-concolic"))?;
+                let cfg = cuts::vm_devirt::VmTraceConfig {
+                    entry_va: entry.unwrap_or_else(|| "0x140000000".to_owned()),
+                    max_trace_insns,
+                    max_handlers,
+                    use_triton_sidecar: use_triton,
+                };
+                let rep = cuts::vm_devirt::lift_vm_dispatcher_concolic(&target, &cfg)?;
+                if let Some(dest) = out_c {
+                    std::fs::write(&dest, &rep.lifted_c)?;
+                }
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             } else {
                 let target =
@@ -7049,9 +7136,14 @@ fn run(command: Command) -> Result<()> {
             binary,
             out,
             with_types,
+            no_reloc_overlay,
         } => {
-            let rep =
-                cuts::il2cpp::recover_il2cpp_from_path(&path, binary.as_deref(), out.as_deref())?;
+            let rep = cuts::il2cpp::recover_il2cpp_from_path_with_opts(
+                &path,
+                binary.as_deref(),
+                out.as_deref(),
+                !no_reloc_overlay,
+            )?;
             if with_types {
                 let mut val = serde_json::to_value(&rep)?;
                 if let Ok((_, meta_bytes, mut parsed)) =
@@ -7663,6 +7755,7 @@ fn run(command: Command) -> Result<()> {
             all_classes,
             app_only,
             no_semantic_names,
+            no_parallel_dex,
             output_dir,
             json,
         } => run_kotlin_ast_cli(
@@ -7673,6 +7766,7 @@ fn run(command: Command) -> Result<()> {
             !all_classes,
             app_only,
             !no_semantic_names,
+            !no_parallel_dex,
             output_dir.as_deref(),
             json,
         )?,
@@ -7788,12 +7882,112 @@ fn run(command: Command) -> Result<()> {
             path,
             out,
             list_only,
+            inno_password,
         } => {
-            let rep = cuts::desktop_installer::inspect_or_unpack_installer(
+            let rep = cuts::desktop_installer::inspect_or_unpack_installer_with_opts(
                 &path,
                 out.as_deref(),
-                list_only,
+                list_only || out.is_none(),
+                inno_password.as_deref(),
             )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MsiInspect { path, extract_cabs } => {
+            let rep = cuts::msi_cab::inspect_msi_path(&path, extract_cabs.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CabUnpack {
+            path,
+            out,
+            list_only,
+        } => {
+            let rep = cuts::msi_cab::inspect_or_unpack_cab_path(
+                &path,
+                out.as_deref(),
+                list_only || out.is_none(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::RarList { path } => {
+            let rep = cuts::rar_inspect::inspect_rar_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CczUnpack { path, ccz_key, out } => {
+            let raw = std::fs::read(&path)?;
+            let (rep, decoded) =
+                cuts::game_formats::inspect_or_unpack_ccz(&raw, ccz_key.as_deref())?;
+            if let (Some(dest), Some(bytes)) = (out.as_deref(), decoded.as_deref()) {
+                std::fs::write(dest, bytes)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Retype {
+            target,
+            decl,
+            va,
+            store,
+            no_propagate,
+        } => {
+            let tp = Path::new(&target);
+            let binary_id = if tp.exists() && tp.is_file() {
+                cuts::store::snapshot_input(tp, &store, cuts::store::default_max_input_bytes())?
+                    .binary_id
+            } else {
+                target
+            };
+            let req = cuts::types::live_retype::RetypeRequest {
+                binary_id,
+                c_declaration: decl,
+                target_va: va,
+                propagate_callers: !no_propagate,
+            };
+            let rep = cuts::types::live_retype::apply_live_retype(&store, &req)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SwiftAst {
+            path,
+            module,
+            no_hide_arc,
+            no_fold_async,
+            verify_syntax,
+            output_dir,
+        } => {
+            let opts = cuts::swift_ast::SwiftDecompileOptions {
+                module_filter: module,
+                hide_arc_runtime: !no_hide_arc,
+                fold_async_tasks: !no_fold_async,
+                verify_syntax,
+                ..cuts::swift_ast::SwiftDecompileOptions::default()
+            };
+            let rep = cuts::swift_ast::decompile_swift_path(&path, &opts)?;
+            if let Some(dir) = output_dir {
+                std::fs::create_dir_all(&dir)?;
+                for f in &rep.files {
+                    let dst = dir.join(&f.relative_path);
+                    if let Some(par) = dst.parent() {
+                        std::fs::create_dir_all(par)?;
+                    }
+                    std::fs::write(&dst, &f.source)?;
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DexDecryptStrings { path } => {
+            let raw = if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("apk") || e.eq_ignore_ascii_case("zip"))
+            {
+                let mut z = zip::ZipArchive::new(std::fs::File::open(&path)?)?;
+                let mut buf = Vec::new();
+                if let Ok(mut e) = z.by_name("classes.dex") {
+                    std::io::Read::read_to_end(&mut e, &mut buf)?;
+                }
+                buf
+            } else {
+                std::fs::read(&path)?
+            };
+            let rep = cuts::dalvik_decrypt::decrypt_strings_in_dex_or_source(&raw);
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::NodePkgUnpack {
@@ -9798,11 +9992,12 @@ fn run_kotlin_ast_cli(
     only_kotlin: bool,
     app_only: bool,
     semantic_names: bool,
+    parallel_dex: bool,
     output_dir: Option<&Path>,
     json: bool,
 ) -> Result<()> {
     let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
-    let rep = cuts::kotlin_ast::decompile_kotlin_path(
+    let rep = cuts::kotlin_ast::decompile_kotlin_path_with_parallel(
         path,
         &cuts::kotlin_ast::KotlinDecompileOptions {
             max_classes,
@@ -9812,6 +10007,7 @@ fn run_kotlin_ast_cli(
             semantic_names,
             app_only,
         },
+        parallel_dex,
     )
     .map_err(|e| anyhow::anyhow!(e))?;
     if let Some(dir) = output_dir {

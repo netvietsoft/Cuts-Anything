@@ -76,7 +76,11 @@ pub fn encode_addresses(value: &mut Value) {
                     | "ioctl_handler_va"
                     | "driver_entry_va"
                     | "vm_dispatcher_va"
-                    | "crash_ip_va" => encode_address(field),
+                    | "crash_ip_va"
+                    | "loader_xref_va"
+                    | "target_va"
+                    | "callsite_va"
+                    | "entry_va" => encode_address(field),
                     "successors"
                     | "call_targets"
                     | "definition_addresses"

@@ -20,7 +20,447 @@ use crate::store;
 
 pub const METADATA_MAGIC: u32 = 0xFAB1_1BAF;
 pub const MAX_METADATA_BYTES: usize = 256 * 1024 * 1024;
+pub const MAX_RELOC_ENTRIES: usize = 2_000_000;
 const MAX_ITEMS: usize = 1_000_000;
+
+/// In-memory pointer relocation overlay built from ELF `DT_RELA`/`DT_REL`/`DT_RELR`/`APS2`
+/// without mutating input files on disk.
+#[derive(Debug, Clone, Default)]
+pub struct RelocOverlay {
+    /// Sorted by `slot_va` for `O(log R)` range patching via `partition_point`.
+    pub ptr_patches: Vec<(u64, u64)>,
+    pub ptr_size: usize,
+    pub reloc_source: &'static str,
+    pub truncated: bool,
+}
+
+impl RelocOverlay {
+    pub fn empty(ptr_size: usize) -> Self {
+        Self {
+            ptr_patches: Vec::new(),
+            ptr_size,
+            reloc_source: "none",
+            truncated: false,
+        }
+    }
+
+    pub fn from_image(image: &Image) -> Self {
+        let is_64 = matches!(
+            image.info.architecture.as_str(),
+            "aarch64" | "x86_64" | "riscv64"
+        );
+        let ptr_size = if is_64 { 8usize } else { 4usize };
+        let Ok(Some((dynamic, _))) = image.elf_dynamic_bytes() else {
+            return Self::empty(ptr_size);
+        };
+        let arch = image.info.architecture.as_str();
+        let tags = crate::elf_relocs::parse_dynamic_tags(&dynamic, is_64, true);
+        let mut patches: Vec<(u64, u64)> = Vec::new();
+        let mut truncated = false;
+        let mut source: &'static str = "none";
+        let mut remaining = MAX_RELOC_ENTRIES;
+
+        let read_raw_ptr = |va: u64| -> Option<u64> {
+            let mb = image.read_mapped_prefix(va, ptr_size).ok()?;
+            let s = mb.bytes.get(..ptr_size)?;
+            Some(if is_64 {
+                u64::from_le_bytes(s.try_into().ok()?)
+            } else {
+                u64::from(u32::from_le_bytes(s.try_into().ok()?))
+            })
+        };
+
+        let mut push_relocs =
+            |relocs: &[crate::elf_relocs::DynamicReloc], tag: &'static str| -> bool {
+                let mut added = false;
+                let mut hit_cap = false;
+                for rel in relocs {
+                    if rel.kind != crate::elf_relocs::RelocKind::Relative || rel.r_sym != 0 {
+                        continue;
+                    }
+                    if patches.len() >= MAX_RELOC_ENTRIES {
+                        hit_cap = true;
+                        break;
+                    }
+                    let target = if rel.has_explicit_addend {
+                        rel.addend as u64
+                    } else if let Some(v) = read_raw_ptr(rel.offset) {
+                        v
+                    } else {
+                        continue;
+                    };
+                    if target != 0 {
+                        patches.push((rel.offset, target));
+                        added = true;
+                    }
+                }
+                if added && source == "none" {
+                    source = tag;
+                }
+                hit_cap
+            };
+
+        // 1. Standard DT_RELA / DT_REL
+        let rela_row: usize = if is_64 { 24 } else { 12 };
+        let rel_row: usize = if is_64 { 16 } else { 8 };
+        for (addr_tag, sz_tag, is_rela, label) in [
+            (
+                crate::elf_relocs::DT_RELA,
+                crate::elf_relocs::DT_RELASZ,
+                true,
+                "elf_rela",
+            ),
+            (
+                crate::elf_relocs::DT_REL,
+                crate::elf_relocs::DT_RELSZ,
+                false,
+                "elf_rel",
+            ),
+        ] {
+            if let (Some(&addr), Some(&sz)) = (tags.get(&addr_tag), tags.get(&sz_tag))
+                && sz > 0
+                && remaining > 0
+            {
+                let row_bytes = if is_rela { rela_row } else { rel_row };
+                let rows = ((sz as usize).min(crate::elf_relocs::MAX_TABLE_BYTES)) / row_bytes;
+                let take_rows = rows.min(remaining);
+                if take_rows < rows {
+                    truncated = true;
+                }
+                remaining = remaining.saturating_sub(take_rows);
+                let batch_cap = (64 * 1024) / row_bytes;
+                let mut done = 0usize;
+                while done < take_rows {
+                    let n = (take_rows - done).min(batch_cap);
+                    let Some(cur) = addr.checked_add((done * row_bytes) as u64) else {
+                        break;
+                    };
+                    let Some(buf) = read_segment_bytes(image, cur, n * row_bytes) else {
+                        break;
+                    };
+                    if buf.len() < row_bytes {
+                        break;
+                    }
+                    let (relocs, tr) = if is_rela {
+                        crate::elf_relocs::decode_rela(&buf, is_64, true, arch, n)
+                    } else {
+                        crate::elf_relocs::decode_rel(&buf, is_64, true, arch, n)
+                    };
+                    truncated |= tr;
+                    truncated |= push_relocs(&relocs, label);
+                    done += n;
+                }
+            }
+        }
+
+        // 2. Android packed relocations (APS2)
+        for (addr_tag, sz_tag) in [
+            (
+                crate::elf_relocs::DT_ANDROID_RELA,
+                crate::elf_relocs::DT_ANDROID_RELASZ,
+            ),
+            (
+                crate::elf_relocs::DT_ANDROID_REL,
+                crate::elf_relocs::DT_ANDROID_RELSZ,
+            ),
+        ] {
+            if let (Some(&addr), Some(&sz)) = (tags.get(&addr_tag), tags.get(&sz_tag))
+                && sz > 0
+                && remaining > 0
+            {
+                let cap = (sz as usize).min(crate::elf_relocs::MAX_TABLE_BYTES);
+                if let Some(buf) = read_segment_bytes(image, addr, cap)
+                    && let Ok((relocs, tr)) =
+                        crate::elf_relocs::decode_aps2(&buf, arch, is_64, remaining)
+                {
+                    truncated |= tr;
+                    remaining = remaining.saturating_sub(relocs.len());
+                    truncated |= push_relocs(&relocs, "elf_aps2");
+                }
+            }
+        }
+
+        // 3. Compact relative bitmaps (DT_RELR / DT_ANDROID_RELR)
+        for (addr_tag, sz_tag) in [
+            (crate::elf_relocs::DT_RELR, crate::elf_relocs::DT_RELRSZ),
+            (
+                crate::elf_relocs::DT_ANDROID_RELR,
+                crate::elf_relocs::DT_ANDROID_RELRSZ,
+            ),
+        ] {
+            if let (Some(&addr), Some(&sz)) = (tags.get(&addr_tag), tags.get(&sz_tag))
+                && sz > 0
+                && remaining > 0
+            {
+                let cap = (sz as usize).min(crate::elf_relocs::MAX_TABLE_BYTES);
+                if let Some(buf) = read_segment_bytes(image, addr, cap) {
+                    let (slots, tr) = crate::elf_relocs::decode_relr(&buf, is_64, true, remaining);
+                    truncated |= tr;
+                    remaining = remaining.saturating_sub(slots.len());
+                    let mut added = false;
+                    for slot in slots {
+                        if patches.len() >= MAX_RELOC_ENTRIES {
+                            truncated = true;
+                            break;
+                        }
+                        if let Some(v) = read_raw_ptr(slot)
+                            && v != 0
+                        {
+                            patches.push((slot, v));
+                            added = true;
+                        }
+                    }
+                    if added && source == "none" {
+                        source = "elf_relr";
+                    }
+                }
+            }
+        }
+
+        if !patches.is_empty() {
+            patches.sort_unstable_by_key(|p| p.0);
+            patches.dedup_by_key(|p| p.0);
+        }
+        Self {
+            ptr_patches: patches,
+            ptr_size,
+            reloc_source: source,
+            truncated,
+        }
+    }
+
+    pub fn lookup(&self, slot_va: u64) -> Option<u64> {
+        let idx = self.ptr_patches.partition_point(|&(s, _)| s < slot_va);
+        match self.ptr_patches.get(idx) {
+            Some(&(s, target)) if s == slot_va => Some(target),
+            _ => None,
+        }
+    }
+
+    pub fn apply_to_buffer(&self, base_va: u64, buf: &mut [u8]) {
+        if self.ptr_patches.is_empty() || self.ptr_size == 0 || buf.len() < self.ptr_size {
+            return;
+        }
+        let end_va = base_va.saturating_add(buf.len() as u64);
+        let mut idx = self.ptr_patches.partition_point(|&(s, _)| s < base_va);
+        while let Some(&(slot, target)) = self.ptr_patches.get(idx) {
+            if slot >= end_va {
+                break;
+            }
+            let off = (slot - base_va) as usize;
+            if let Some(dst) = buf.get_mut(off..off + self.ptr_size) {
+                if self.ptr_size == 8 {
+                    dst.copy_from_slice(&target.to_le_bytes());
+                } else {
+                    dst.copy_from_slice(&(target as u32).to_le_bytes());
+                }
+            }
+            idx += 1;
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Il2CppEncryptionKind {
+    Plain,
+    HeaderShiftOrXor,
+    GmevContainer,
+    HighEntropyUnknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppEncryptionReport {
+    pub kind: Il2CppEncryptionKind,
+    pub entropy_head_64k: f32,
+    pub magic_hex: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loader_xref_va: Option<String>,
+    pub diagnostic: String,
+}
+
+fn shannon_entropy_f32(bytes: &[u8]) -> f32 {
+    if bytes.is_empty() {
+        return 0.0;
+    }
+    let mut counts = [0u64; 256];
+    for &b in bytes {
+        counts[usize::from(b)] += 1;
+    }
+    let len = bytes.len() as f64;
+    let mut ent = 0.0f64;
+    for c in counts {
+        if c > 0 {
+            let p = (c as f64) / len;
+            ent -= p * p.log2();
+        }
+    }
+    ent as f32
+}
+
+fn find_metadata_loader_xref(image: &Image) -> Option<u64> {
+    const NEEDLE: &[u8] = b"global-metadata.dat\0";
+    let mut str_vas: Vec<u64> = Vec::new();
+    for seg in &image.info.segments {
+        if seg.writable || seg.file_size < NEEDLE.len() as u64 {
+            continue;
+        }
+        let scan_len = (seg.file_size as usize).min(64 * 1024 * 1024);
+        let Some(data) = read_segment_bytes(image, seg.address, scan_len) else {
+            continue;
+        };
+        let mut pos = 0usize;
+        while pos + NEEDLE.len() <= data.len() {
+            if let Some(rel) = data[pos..].windows(NEEDLE.len()).position(|w| w == NEEDLE) {
+                str_vas.push(seg.address + (pos + rel) as u64);
+                if str_vas.len() >= 8 {
+                    break;
+                }
+                pos += rel + NEEDLE.len();
+            } else {
+                break;
+            }
+        }
+        if !str_vas.is_empty() {
+            break;
+        }
+    }
+    let target = *str_vas.first()?;
+    let target_page = target & !0xfff;
+    let target_lo = (target & 0xfff) as u32;
+    let is_arm64 = image.info.architecture == "aarch64";
+    let is_x64 = image.info.architecture == "x86_64";
+    for seg in &image.info.segments {
+        if !seg.executable || seg.file_size < 8 {
+            continue;
+        }
+        let scan_len = (seg.file_size as usize).min(96 * 1024 * 1024);
+        let Some(code) = read_segment_bytes(image, seg.address, scan_len) else {
+            continue;
+        };
+        if is_arm64 {
+            let mut off = 0usize;
+            while off + 8 <= code.len() {
+                let insn =
+                    u32::from_le_bytes([code[off], code[off + 1], code[off + 2], code[off + 3]]);
+                // ADRP: (insn & 0x9f00_0000) == 0x9000_0000
+                if (insn & 0x9f00_0000) == 0x9000_0000 {
+                    let rd = insn & 0x1f;
+                    let immlo = (insn >> 29) & 0x3;
+                    let immhi = (insn >> 5) & 0x7ffff;
+                    let raw = (immhi << 2) | immlo;
+                    let signed = ((raw as i32) << 11) >> 11;
+                    let pc = seg.address + off as u64;
+                    let page = (pc & !0xfff).wrapping_add((signed as i64 as u64) << 12);
+                    if page == target_page {
+                        let next = u32::from_le_bytes([
+                            code[off + 4],
+                            code[off + 5],
+                            code[off + 6],
+                            code[off + 7],
+                        ]);
+                        // ADD Xd, Xn, #imm12
+                        if (next & 0xffc0_0000) == 0x9100_0000 {
+                            let rn = (next >> 5) & 0x1f;
+                            let imm12 = (next >> 10) & 0xfff;
+                            if rn == rd && imm12 == target_lo {
+                                return Some(pc);
+                            }
+                        }
+                    }
+                }
+                off += 4;
+            }
+        } else if is_x64 {
+            let mut off = 0usize;
+            while off + 7 <= code.len() {
+                // LEA r64, [rip + disp32]: 48/4C 8D (05/0D/15/1D/25/2D/35/3D) disp32
+                let b0 = code[off];
+                let b1 = code[off + 1];
+                let b2 = code[off + 2];
+                if (b0 == 0x48 || b0 == 0x4c) && b1 == 0x8d && (b2 & 0xc7) == 0x05 {
+                    let disp = i32::from_le_bytes([
+                        code[off + 3],
+                        code[off + 4],
+                        code[off + 5],
+                        code[off + 6],
+                    ]);
+                    let pc = seg.address + off as u64;
+                    let dest = pc.wrapping_add(7).wrapping_add(disp as i64 as u64);
+                    if dest == target {
+                        return Some(pc);
+                    }
+                }
+                off += 1;
+            }
+        }
+    }
+    Some(target)
+}
+
+/// Classify plain, obfuscated, GMEV-wrapped, or high-entropy encrypted IL2CPP metadata.
+pub fn inspect_metadata_encryption(
+    meta_bytes: &[u8],
+    image: Option<&Image>,
+) -> Il2CppEncryptionReport {
+    let head = &meta_bytes[..meta_bytes.len().min(65_536)];
+    let entropy = shannon_entropy_f32(head);
+    let magic_hex = meta_bytes[..meta_bytes.len().min(8)]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    if has_metadata_magic(meta_bytes) && parse_metadata_raw(meta_bytes).is_ok() {
+        return Il2CppEncryptionReport {
+            kind: Il2CppEncryptionKind::Plain,
+            entropy_head_64k: entropy,
+            magic_hex,
+            loader_xref_va: None,
+            diagnostic: "Standard plaintext IL2CPP global-metadata.dat (0xFAB11BAF).".to_owned(),
+        };
+    }
+    let loader_xref_va = image
+        .and_then(find_metadata_loader_xref)
+        .map(|v| format!("0x{v:x}"));
+    if meta_bytes.starts_with(b"GMEV") {
+        return Il2CppEncryptionReport {
+            kind: Il2CppEncryptionKind::GmevContainer,
+            entropy_head_64k: entropy,
+            magic_hex,
+            loader_xref_va,
+            diagnostic:
+                "GMEV-protected IL2CPP metadata container detected; inspect loader_xref_va for custom unwrap routine."
+                    .to_owned(),
+        };
+    }
+    if try_deobfuscate_metadata_bytes(meta_bytes).is_ok() {
+        return Il2CppEncryptionReport {
+            kind: Il2CppEncryptionKind::HeaderShiftOrXor,
+            entropy_head_64k: entropy,
+            magic_hex,
+            loader_xref_va,
+            diagnostic: "Header/word obfuscation detected and statically recoverable.".to_owned(),
+        };
+    }
+    if entropy > 7.85 {
+        return Il2CppEncryptionReport {
+            kind: Il2CppEncryptionKind::HighEntropyUnknown,
+            entropy_head_64k: entropy,
+            magic_hex,
+            loader_xref_va,
+            diagnostic: format!(
+                "High-entropy encrypted or compressed metadata (H={entropy:.2} bits/byte); inspect loader_xref_va in native binary."
+            ),
+        };
+    }
+    Il2CppEncryptionReport {
+        kind: Il2CppEncryptionKind::HeaderShiftOrXor,
+        entropy_head_64k: entropy,
+        magic_hex,
+        loader_xref_va,
+        diagnostic: "Unrecognized IL2CPP metadata header layout or custom scramble.".to_owned(),
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Il2CppImageInfo {
@@ -141,6 +581,8 @@ pub struct ParsedMetadata {
     pub resolved_field_offset_count: usize,
     pub metadata_registration_va: Option<u64>,
     pub metadata_usage_count: usize,
+    pub reloc_source: &'static str,
+    pub encryption_report: Option<Il2CppEncryptionReport>,
 }
 
 #[derive(Debug, Clone)]
@@ -278,6 +720,10 @@ pub struct Il2CppRecoverReport {
     pub resolved_field_offsets: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata_registration_va: Option<String>,
+    #[serde(default)]
+    pub reloc_source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encryption_report: Option<Il2CppEncryptionReport>,
     pub sample_types: Vec<String>,
     pub output_path: Option<String>,
 }
@@ -614,13 +1060,28 @@ fn parse_metadata_raw(bytes: &[u8]) -> Result<ParsedMetadata> {
         let rec = types_off + i * type_stride;
         let name = read_pool_cstr(bytes, str_off, str_size, r_u32(bytes, rec)?);
         let namespace = read_pool_cstr(bytes, str_off, str_size, r_u32(bytes, rec + 4)?);
-        let parent_index = if type_stride >= 0x20 {
+        let parent_index = if type_stride == 92 {
+            r_i32(bytes, rec + 0x14).unwrap_or(-1)
+        } else if type_stride >= 0x20 {
             r_i32(bytes, rec + 0x10).unwrap_or(-1)
         } else {
             -1
         };
-        let (flags, is_valuetype, is_enum, iface_indices, type_props) = if type_stride >= 80 {
-            let fl = r_u32(bytes, rec + 0x1c).unwrap_or(0);
+        let (flags, mut is_valuetype, mut is_enum, iface_indices, type_props) = if type_stride >= 80
+        {
+            // Across v24..v31 (`stride` 88/92/96/100), the tail from `flags` through `token` is `0x3c` bytes.
+            // (In v24 `stride == 92`, `+0x1c` is `genericContainerIndex = -1`, NOT `flags`.)
+            let fl_off = if type_stride >= 88 {
+                rec + type_stride - 0x3c
+            } else {
+                rec + 0x1c
+            };
+            let raw_fl = r_u32(bytes, fl_off).unwrap_or(0);
+            let fl = if (raw_fl & 0xFE00_0000) == 0 {
+                raw_fl
+            } else {
+                0
+            };
             let bitfield = r_u32(bytes, rec + type_stride - 8).unwrap_or(0);
             let is_vt = (bitfield & 1) != 0;
             let is_en = (bitfield & 2) != 0;
@@ -665,6 +1126,10 @@ fn parse_metadata_raw(bytes: &[u8]) -> Result<ParsedMetadata> {
         } else {
             Vec::new()
         };
+        if (flags & 0x20) == 0 && type_fields.first().is_some_and(|f| f.name == "value__") {
+            is_enum = true;
+            is_valuetype = true;
+        }
         types.push((
             name,
             namespace,
@@ -813,7 +1278,50 @@ fn parse_metadata_raw(bytes: &[u8]) -> Result<ParsedMetadata> {
         resolved_field_offset_count: 0,
         metadata_registration_va: None,
         metadata_usage_count: 0,
+        reloc_source: "none",
+        encryption_report: None,
     })
+}
+
+/// Read ECMA-335 / IL2CPP `v29+` compressed signed 32-bit integer (`fieldDefaultValuesData`).
+fn read_il2cpp_compressed_i32(bytes: &[u8], off: usize, end: usize) -> Option<i32> {
+    let b0 = *bytes.get(off)?;
+    if off >= end {
+        return None;
+    }
+    let uval: u32 = if (b0 & 0x80) == 0 {
+        u32::from(b0)
+    } else if (b0 & 0xC0) == 0x80 {
+        let b1 = *bytes.get(off + 1)?;
+        if off + 1 >= end {
+            return None;
+        }
+        (u32::from(b0 & 0x3F) << 8) | u32::from(b1)
+    } else if (b0 & 0xE0) == 0xC0 {
+        if off + 3 >= end {
+            return None;
+        }
+        let b1 = *bytes.get(off + 1)?;
+        let b2 = *bytes.get(off + 2)?;
+        let b3 = *bytes.get(off + 3)?;
+        (u32::from(b0 & 0x1F) << 24) | (u32::from(b1) << 16) | (u32::from(b2) << 8) | u32::from(b3)
+    } else if b0 == 0xF0 && off + 4 < end {
+        let v = u32::from_le_bytes([
+            bytes[off + 1],
+            bytes[off + 2],
+            bytes[off + 3],
+            bytes[off + 4],
+        ]);
+        return Some(v as i32);
+    } else if b0 == 0xFE {
+        return Some(i32::MIN);
+    } else if b0 == 0xFF {
+        return Some(-1);
+    } else {
+        return None;
+    };
+    let mag = (uval >> 1) as i32;
+    Some(if (uval & 1) != 0 { !mag } else { mag })
 }
 
 /// Unity 6000.3+ (IL2CPP metadata v38-v39) and Unity 6000.5+ (v100-v115, e.g. v107) parser.
@@ -882,6 +1390,39 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
         }
     }
 
+    // Optional field default values (`fieldDefaultValues` triple at +0x5c, `data` at +0x68).
+    let mut field_defaults: HashMap<usize, String> = HashMap::new();
+    if let (Ok((fdv_off, fdv_sz, fdv_cnt)), Ok((fdv_data_off, fdv_data_sz, _))) =
+        (read_triple(0x5c), read_triple(0x68))
+        && fdv_cnt > 0
+        && fdv_sz.is_multiple_of(fdv_cnt)
+    {
+        let fdv_stride = fdv_sz / fdv_cnt;
+        if fdv_stride == 10 || fdv_stride == 12 {
+            for i in 0..fdv_cnt.min(MAX_ITEMS) {
+                let rec = fdv_off + i * fdv_stride;
+                if rec + fdv_stride > bytes.len() {
+                    break;
+                }
+                let fi = r_u32(bytes, rec).unwrap_or(u32::MAX) as usize;
+                let di = if fdv_stride == 10 {
+                    r_i32(bytes, rec + 6).unwrap_or(-1)
+                } else {
+                    r_i32(bytes, rec + 8).unwrap_or(-1)
+                };
+                if fi < fields_cnt && di >= 0 && (di as usize) < fdv_data_sz {
+                    let val_i32 = read_il2cpp_compressed_i32(
+                        bytes,
+                        fdv_data_off + di as usize,
+                        fdv_data_off + fdv_data_sz,
+                    )
+                    .unwrap_or(0);
+                    field_defaults.insert(fi, val_i32.to_string());
+                }
+            }
+        }
+    }
+
     // Fields (10B packed in v39: nameIndex u32, typeIndex u16, token u32; or 12B fallback)
     let field_stride = if fields_cnt > 0 && fields_sz.is_multiple_of(fields_cnt) {
         fields_sz / fields_cnt
@@ -908,7 +1449,7 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
                 attrs: 0,
                 resolved_type: None,
                 byte_offset: None,
-                const_value: None,
+                const_value: field_defaults.remove(&i),
             });
         }
     }
@@ -1044,6 +1585,23 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
                     fields.extend_from_slice(&all_fields[fs..fe]);
                 }
             }
+            let bitfield = r_u32(bytes, rec + type_stride - 8).unwrap_or(0);
+            let mut is_valuetype = (bitfield & 1) != 0;
+            let mut is_enum = (bitfield & 2) != 0;
+            let raw_flags = match type_stride {
+                76 | 64 => r_u32(bytes, rec + 0x10).unwrap_or(0),
+                72 => r_u32(bytes, rec + 0x16).unwrap_or(0),
+                _ => r_u32(bytes, rec + 0x18).unwrap_or(0),
+            };
+            let flags = if (raw_flags & 0xFE00_0000) == 0 {
+                raw_flags
+            } else {
+                0
+            };
+            if (flags & 0x20) == 0 && fields.first().is_some_and(|f| f.name == "value__") {
+                is_enum = true;
+                is_valuetype = true;
+            }
             let image_name = type_to_image
                 .get(i)
                 .cloned()
@@ -1058,9 +1616,9 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
                 fields,
                 method_start,
                 method_count,
-                flags: 0,
-                is_valuetype: false,
-                is_enum: false,
+                flags,
+                is_valuetype,
+                is_enum,
                 interface_type_indices: Vec::new(),
                 interfaces: Vec::new(),
                 properties: Vec::new(),
@@ -1086,6 +1644,7 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
             }
             let name = read_pool_cstr(bytes, str_off, str_sz, r_u32(bytes, rec)?);
             let token = r_u32(bytes, rec + method_stride - 12)?;
+            let m_flags = r_u16(bytes, rec + method_stride - 8).unwrap_or(0);
             let pcount = r_u16(bytes, rec + method_stride - 2)?;
             let (decl_idx, param_start) = match method_stride {
                 28 => (
@@ -1134,7 +1693,7 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
                 param_types: Vec::new(),
                 return_type_index: -1,
                 return_type: None,
-                flags: 0,
+                flags: m_flags,
                 va: None,
                 wasm_func_index: None,
                 wasm_table_slot: None,
@@ -1153,6 +1712,8 @@ fn parse_metadata_v38_plus(bytes: &[u8], version: u32) -> Result<ParsedMetadata>
         resolved_field_offset_count: 0,
         metadata_registration_va: None,
         metadata_usage_count: 0,
+        reloc_source: "none",
+        encryption_report: None,
     })
 }
 
@@ -1608,6 +2169,22 @@ fn read_ptr_at_va(image: &Image, va: u64, ptr_size: usize) -> Option<u64> {
     })
 }
 
+fn read_ptr_at_va_relocated(
+    image: &Image,
+    overlay: &RelocOverlay,
+    va: u64,
+    ptr_size: usize,
+) -> Option<u64> {
+    if let Some(patched) = overlay.lookup(va) {
+        return Some(if ptr_size == 8 {
+            patched
+        } else {
+            patched & 0xffff_ffff
+        });
+    }
+    read_ptr_at_va(image, va, ptr_size)
+}
+
 fn read_cstr_at_va(image: &Image, va: u64, max_len: usize) -> Option<String> {
     let bytes = image.read_mapped_prefix(va, max_len).ok()?.bytes;
     let end = bytes.iter().position(|&b| b == 0)?;
@@ -1620,6 +2197,47 @@ fn is_exec_addr(image: &Image, addr: u64) -> bool {
         && image.info.segments.iter().any(|s| {
             s.executable && clean >= s.address && clean < s.address.saturating_add(s.memory_size)
         })
+}
+
+fn is_mapped_any(image: &Image, va: u64) -> bool {
+    va != 0
+        && image.info.segments.iter().any(|s| {
+            va >= s.address && va < s.address.saturating_add(s.memory_size.max(s.file_size))
+        })
+}
+
+fn is_valid_field_offset_array(off_bytes: &[u8]) -> bool {
+    if off_bytes.len() < 4 || !off_bytes.len().is_multiple_of(4) {
+        return false;
+    }
+    let mut sane = 0usize;
+    let total = off_bytes.len() / 4;
+    let check = total.min(64);
+    for i in 0..check {
+        let o = i * 4;
+        let v = u32::from_le_bytes([
+            off_bytes[o],
+            off_bytes[o + 1],
+            off_bytes[o + 2],
+            off_bytes[o + 3],
+        ]);
+        // Static/const entries can hold 0 or negative sentinel; instance offsets fit in < 16 MiB.
+        if v < 0x0100_0000 || v == u32::MAX {
+            sane += 1;
+        }
+    }
+    sane * 100 >= check * 80
+}
+
+fn read_segment_bytes_relocated(
+    image: &Image,
+    overlay: &RelocOverlay,
+    address: u64,
+    len: usize,
+) -> Option<Vec<u8>> {
+    let mut buf = read_segment_bytes(image, address, len)?;
+    overlay.apply_to_buffer(address, &mut buf);
+    Some(buf)
 }
 
 fn read_segment_bytes(image: &Image, address: u64, len: usize) -> Option<Vec<u8>> {
@@ -1647,27 +2265,70 @@ fn read_segment_bytes(image: &Image, address: u64, len: usize) -> Option<Vec<u8>
 
 fn read_codegen_module_at(
     image: &Image,
+    overlay: &RelocOverlay,
     mod_va: u64,
     ptr_size: usize,
     is_arm32: bool,
 ) -> Option<(String, Vec<u64>)> {
-    let mod_name_ptr = read_ptr_at_va(image, mod_va, ptr_size)?;
+    let mod_name_ptr = read_ptr_at_va_relocated(image, overlay, mod_va, ptr_size)?;
     let mod_name = read_cstr_at_va(image, mod_name_ptr, 160)?;
     if !(mod_name.ends_with(".dll") || mod_name.ends_with(".exe") || mod_name.contains('.')) {
         return None;
     }
-    let raw_cnt = read_ptr_at_va(image, mod_va + ptr_size as u64, ptr_size)?;
+    let raw_cnt = read_ptr_at_va_relocated(image, overlay, mod_va + ptr_size as u64, ptr_size)?;
     let cnt = (raw_cnt as u32) as u64;
-    let ptrs_va = read_ptr_at_va(image, mod_va + (ptr_size * 2) as u64, ptr_size)?;
-    if !(1..=500_000).contains(&cnt) || ptrs_va == 0 {
-        return None;
-    }
-    let first_fn = read_ptr_at_va(image, ptrs_va, ptr_size)?;
-    if first_fn != 0 && !is_exec_addr(image, first_fn) {
+    let ptrs_va =
+        read_ptr_at_va_relocated(image, overlay, mod_va + (ptr_size * 2) as u64, ptr_size)?;
+    if !(1..=500_000).contains(&cnt) || ptrs_va == 0 || !is_mapped_any(image, ptrs_va) {
         return None;
     }
     let total_bytes = (cnt as usize).checked_mul(ptr_size)?;
-    let raw_ptrs = read_segment_bytes(image, ptrs_va, total_bytes)?;
+    let raw_ptrs = read_segment_bytes_relocated(image, overlay, ptrs_va, total_bytes)?;
+    let sample_n = (cnt as usize).min(64);
+    let mut valid_nonzero = 0usize;
+    for idx in 0..sample_n {
+        let start = idx * ptr_size;
+        let Some(slice) = raw_ptrs.get(start..start + ptr_size) else {
+            return None;
+        };
+        let va = if ptr_size == 8 {
+            u64::from_le_bytes(slice.try_into().unwrap())
+        } else {
+            u64::from(u32::from_le_bytes(slice.try_into().unwrap()))
+        };
+        if va != 0 {
+            if !is_exec_addr(image, va) {
+                return None;
+            }
+            valid_nonzero += 1;
+        }
+    }
+    if valid_nonzero == 0 && cnt > 16 {
+        // Also check one midpoint stride in case the first 64 slots are all generic/abstract.
+        let step = (cnt as usize / 32).max(1);
+        let mut idx = 64usize;
+        while idx < cnt as usize {
+            let start = idx * ptr_size;
+            if let Some(slice) = raw_ptrs.get(start..start + ptr_size) {
+                let va = if ptr_size == 8 {
+                    u64::from_le_bytes(slice.try_into().unwrap())
+                } else {
+                    u64::from(u32::from_le_bytes(slice.try_into().unwrap()))
+                };
+                if va != 0 {
+                    if !is_exec_addr(image, va) {
+                        return None;
+                    }
+                    valid_nonzero += 1;
+                    break;
+                }
+            }
+            idx += step;
+        }
+    }
+    if valid_nonzero == 0 && cnt > 16 {
+        return None;
+    }
     let mut arr = Vec::with_capacity(cnt as usize);
     for idx in 0..(cnt as usize) {
         let start = idx * ptr_size;
@@ -2146,12 +2807,20 @@ pub fn recover_wasm_method_indices(
     Ok(meta)
 }
 
-/// Recover method pointers and MetadataRegistration string literals from `libil2cpp.so` /
-/// `GameAssembly.dll` / Fat Mach-O `UnityFramework`, or indirect function table mappings
-/// from a Unity WebGL `.wasm` (raw, Gzip, or Brotli).
 pub fn recover_method_addresses(
     binary_path: &Path,
     metadata_bytes: &[u8],
+) -> Result<ParsedMetadata> {
+    recover_method_addresses_with_opts(binary_path, metadata_bytes, true, None)
+}
+
+/// Recover method pointers and MetadataRegistration with optional `RelocOverlay` patching
+/// and optional assembly filter (`image_filter`) for fast single-class `csharp-ast` queries.
+pub fn recover_method_addresses_with_opts(
+    binary_path: &Path,
+    metadata_bytes: &[u8],
+    use_reloc_overlay: bool,
+    image_filter: Option<&HashSet<String>>,
 ) -> Result<ParsedMetadata> {
     let raw_meta = crate::unity_webgl::extract_il2cpp_metadata_from_bytes(metadata_bytes)?;
     if matches!(
@@ -2166,14 +2835,20 @@ pub fn recover_method_addresses(
     }
 
     let mut meta = parse_metadata(&raw_meta)?;
-    let raw_head = std::fs::read(binary_path).unwrap_or_default();
+    let raw_head = std::fs::read(binary_path).ok().and_then(|b| {
+        if crate::apple_bundle::is_fat_macho(&b) {
+            Some(b)
+        } else {
+            None
+        }
+    });
     let _thin_guard;
-    let open_path = if crate::apple_bundle::is_fat_macho(&raw_head) {
+    let open_path = if let Some(ref raw_fat) = raw_head {
         let td = crate::oss_resolver::create_scoped_temp_dir("il2cpp_thin_macho")?;
         let p = td.path().join("thin_unity_macho");
         std::fs::write(
             &p,
-            crate::apple_bundle::extract_preferred_macho_slice(&raw_head),
+            crate::apple_bundle::extract_preferred_macho_slice(raw_fat),
         )?;
         _thin_guard = Some(td);
         p
@@ -2189,63 +2864,158 @@ pub fn recover_method_addresses(
         _ => 4usize,
     };
     let is_arm32 = matches!(image.info.architecture.as_str(), "arm" | "arm32");
+    let overlay = if use_reloc_overlay {
+        RelocOverlay::from_image(&image)
+    } else {
+        RelocOverlay::empty(ptr_size)
+    };
+    meta.reloc_source = overlay.reloc_source;
+
+    // Prefer writable non-exec segments (`.data.rel.ro` + `.data`) for speed on 100-250 MB `.so`.
+    let has_writable_data = image
+        .info
+        .segments
+        .iter()
+        .any(|s| s.writable && !s.executable && s.file_size >= (ptr_size * 2) as u64);
+    let data_segs: Vec<&crate::image::Segment> = image
+        .info
+        .segments
+        .iter()
+        .filter(|s| {
+            !s.executable
+                && s.file_size >= (ptr_size * 2) as u64
+                && (!has_writable_data || s.writable)
+        })
+        .collect();
 
     let target_names: HashSet<String> = meta
         .images
         .iter()
         .map(|i| i.name.clone())
         .filter(|s| !s.is_empty())
+        .filter(|s| image_filter.is_none_or(|flt| flt.contains(s)))
         .collect();
 
+    let n_threads = std::thread::available_parallelism()
+        .map(|n| n.get().clamp(1, 4))
+        .unwrap_or(1);
+
     // Strategy 0: `Il2CppCodeRegistration` tail scan (`codeGenModulesCount == meta.images.len()`,
-    // `codeGenModules` -> `[const Il2CppCodeGenModule*; count]`) — supports relocated ELF/Mach-O/PE up to Unity 6.
+    // `codeGenModules` -> `[const Il2CppCodeGenModule*; count]`) — supports `DT_RELA`-zeroed ELF up to Unity 6 v39.
     let mut module_methods: BTreeMap<String, Vec<u64>> = BTreeMap::new();
     let expected_img_cnt = meta.images.len() as u64;
     if expected_img_cnt >= 1 {
-        for seg in &image.info.segments {
-            if seg.executable || seg.file_size < (ptr_size * 2) as u64 {
-                continue;
-            }
+        let mut cr_candidates: Vec<(u64, u64)> = Vec::new();
+        for seg in &data_segs {
             let scan_len = (seg.file_size as usize).min(256 * 1024 * 1024);
-            let Some(data) = read_segment_bytes(&image, seg.address, scan_len) else {
+            let Some(data) = read_segment_bytes_relocated(&image, &overlay, seg.address, scan_len)
+            else {
                 continue;
             };
-            let mut off = 0usize;
-            while off + ptr_size * 2 <= data.len() {
-                let cnt = if ptr_size == 8 {
-                    u64::from(u32::from_le_bytes(data[off..off + 4].try_into().unwrap()))
-                } else {
-                    u64::from(u32::from_le_bytes(data[off..off + 4].try_into().unwrap()))
-                };
-                if cnt == expected_img_cnt {
-                    let arr_va = if ptr_size == 8 {
-                        u64::from_le_bytes(data[off + 8..off + 16].try_into().unwrap())
-                    } else {
-                        u64::from(u32::from_le_bytes(
-                            data[off + 4..off + 8].try_into().unwrap(),
-                        ))
-                    };
-                    if arr_va != 0
-                        && let Some(first_mod_va) = read_ptr_at_va(&image, arr_va, ptr_size)
-                        && first_mod_va != 0
-                        && read_codegen_module_at(&image, first_mod_va, ptr_size, is_arm32)
-                            .is_some()
-                    {
-                        for mi in 0..cnt {
-                            if let Some(mva) =
-                                read_ptr_at_va(&image, arr_va + mi * ptr_size as u64, ptr_size)
-                                && let Some((mname, arr)) =
-                                    read_codegen_module_at(&image, mva, ptr_size, is_arm32)
-                            {
-                                module_methods.insert(mname, arr);
-                            }
-                        }
-                        if !module_methods.is_empty() {
-                            break;
+            let chunk_bytes = (4 * 1024 * 1024usize).max(ptr_size * 2);
+            let chunks: Vec<(usize, &[u8])> = (0..data.len())
+                .step_by(chunk_bytes)
+                .map(|start| {
+                    let end = (start + chunk_bytes + ptr_size * 2).min(data.len());
+                    (start, &data[start..end])
+                })
+                .collect();
+            let found_chunks: Vec<Vec<(u64, u64)>> = if chunks.len() > 1 && n_threads > 1 {
+                std::thread::scope(|s| {
+                    let handles: Vec<_> = chunks
+                        .iter()
+                        .take(n_threads.max(chunks.len()))
+                        .map(|&(base_off, slice)| {
+                            let seg_addr = seg.address;
+                            s.spawn(move || {
+                                let mut hits = Vec::new();
+                                let mut off = 0usize;
+                                while off + ptr_size * 2 <= slice.len() {
+                                    let cnt = u64::from(u32::from_le_bytes(
+                                        slice[off..off + 4].try_into().unwrap(),
+                                    ));
+                                    if cnt == expected_img_cnt {
+                                        let arr_va = if ptr_size == 8 {
+                                            u64::from_le_bytes(
+                                                slice[off + 8..off + 16].try_into().unwrap(),
+                                            )
+                                        } else {
+                                            u64::from(u32::from_le_bytes(
+                                                slice[off + 4..off + 8].try_into().unwrap(),
+                                            ))
+                                        };
+                                        if arr_va != 0 {
+                                            hits.push((seg_addr + (base_off + off) as u64, arr_va));
+                                        }
+                                    }
+                                    off += ptr_size;
+                                }
+                                hits
+                            })
+                        })
+                        .collect();
+                    handles.into_iter().filter_map(|h| h.join().ok()).collect()
+                })
+            } else {
+                let mut hits = Vec::new();
+                let mut off = 0usize;
+                while off + ptr_size * 2 <= data.len() {
+                    let cnt = u64::from(u32::from_le_bytes(data[off..off + 4].try_into().unwrap()));
+                    if cnt == expected_img_cnt {
+                        let arr_va = if ptr_size == 8 {
+                            u64::from_le_bytes(data[off + 8..off + 16].try_into().unwrap())
+                        } else {
+                            u64::from(u32::from_le_bytes(
+                                data[off + 4..off + 8].try_into().unwrap(),
+                            ))
+                        };
+                        if arr_va != 0 {
+                            hits.push((seg.address + off as u64, arr_va));
                         }
                     }
+                    off += ptr_size;
                 }
-                off += ptr_size;
+                vec![hits]
+            };
+            for ch in found_chunks {
+                cr_candidates.extend(ch);
+            }
+        }
+        cr_candidates.sort_unstable_by_key(|c| c.0);
+        cr_candidates.dedup_by_key(|c| c.0);
+        for (_va, arr_va) in cr_candidates {
+            if !is_mapped_any(&image, arr_va) {
+                continue;
+            }
+            let Some(first_mod_va) = read_ptr_at_va_relocated(&image, &overlay, arr_va, ptr_size)
+            else {
+                continue;
+            };
+            if first_mod_va == 0
+                || read_codegen_module_at(&image, &overlay, first_mod_va, ptr_size, is_arm32)
+                    .is_none()
+            {
+                continue;
+            }
+            for mi in 0..expected_img_cnt {
+                if let Some(mva) = read_ptr_at_va_relocated(
+                    &image,
+                    &overlay,
+                    arr_va + mi * ptr_size as u64,
+                    ptr_size,
+                ) && let Some(name_ptr) =
+                    read_ptr_at_va_relocated(&image, &overlay, mva, ptr_size)
+                    && let Some(mname) = read_cstr_at_va(&image, name_ptr, 160)
+                {
+                    if image_filter.is_some_and(|flt| !flt.contains(&mname)) {
+                        continue;
+                    }
+                    if let Some((mn, arr)) =
+                        read_codegen_module_at(&image, &overlay, mva, ptr_size, is_arm32)
+                    {
+                        module_methods.insert(mn, arr);
+                    }
+                }
             }
             if !module_methods.is_empty() {
                 break;
@@ -2256,16 +3026,51 @@ pub fn recover_method_addresses(
     // Strategy 1: Scan writable/relocated data segments for standalone `Il2CppCodeGenModule`
     // matching C-strings of assembly names in `.rodata`/`.data`.
     if module_methods.is_empty() {
+        let mut has_dll_or_exe = false;
+        let mut other_targets: Vec<&str> = Vec::new();
+        for target in &target_names {
+            if target.ends_with(".dll") || target.ends_with(".exe") {
+                has_dll_or_exe = true;
+            } else {
+                other_targets.push(target.as_str());
+            }
+        }
         let mut name_vas: BTreeMap<u64, String> = BTreeMap::new();
         for seg in &image.info.segments {
-            if seg.memory_size == 0 || seg.file_size == 0 {
+            if seg.memory_size == 0 || seg.file_size == 0 || seg.executable {
                 continue;
             }
-            let scan_len = (seg.file_size as usize).min(256 * 1024 * 1024);
+            let scan_len = (seg.file_size as usize).min(128 * 1024 * 1024);
             let Some(data) = read_segment_bytes(&image, seg.address, scan_len) else {
                 continue;
             };
-            for target in &target_names {
+            // Single-pass `.dll\0` / `.exe\0` backward scan (`O(Seg_bytes)` instead of `O(N*M)`).
+            if has_dll_or_exe && data.len() >= 5 {
+                for i in 0..=data.len() - 5 {
+                    let tail = &data[i..i + 5];
+                    if tail != b".dll\0" && tail != b".exe\0" {
+                        continue;
+                    }
+                    let end = i + 4;
+                    let min_start = end.saturating_sub(160);
+                    let mut start = i;
+                    while start > min_start {
+                        let prev = data[start - 1];
+                        if prev == 0 || !prev.is_ascii_graphic() {
+                            break;
+                        }
+                        start -= 1;
+                    }
+                    if let Ok(candidate) = std::str::from_utf8(&data[start..end])
+                        && target_names.contains(candidate)
+                    {
+                        name_vas
+                            .entry(seg.address + start as u64)
+                            .or_insert_with(|| candidate.to_owned());
+                    }
+                }
+            }
+            for target in &other_targets {
                 let mut needle = target.as_bytes().to_vec();
                 needle.push(0);
                 let mut pos = 0usize;
@@ -2275,7 +3080,7 @@ pub fn recover_method_addresses(
                         .position(|w| w == needle.as_slice())
                     {
                         let abs = seg.address + (pos + found) as u64;
-                        name_vas.insert(abs, target.clone());
+                        name_vas.insert(abs, (*target).to_owned());
                         pos += found + 1;
                     } else {
                         break;
@@ -2285,12 +3090,11 @@ pub fn recover_method_addresses(
         }
 
         if !name_vas.is_empty() {
-            for seg in &image.info.segments {
-                if seg.executable || seg.file_size < (ptr_size * 3) as u64 {
-                    continue;
-                }
+            for seg in &data_segs {
                 let scan_len = (seg.file_size as usize).min(256 * 1024 * 1024);
-                let Some(data) = read_segment_bytes(&image, seg.address, scan_len) else {
+                let Some(data) =
+                    read_segment_bytes_relocated(&image, &overlay, seg.address, scan_len)
+                else {
                     continue;
                 };
                 let mut off = 0usize;
@@ -2301,15 +3105,9 @@ pub fn recover_method_addresses(
                         u64::from(u32::from_le_bytes(data[off..off + 4].try_into().unwrap()))
                     };
                     if let Some(mod_name) = name_vas.get(&ptr) {
-                        let cnt = if ptr_size == 8 {
-                            u64::from(u32::from_le_bytes(
-                                data[off + 8..off + 12].try_into().unwrap(),
-                            ))
-                        } else {
-                            u64::from(u32::from_le_bytes(
-                                data[off + 4..off + 8].try_into().unwrap(),
-                            ))
-                        };
+                        let cnt = u64::from(u32::from_le_bytes(
+                            data[off + ptr_size..off + ptr_size + 4].try_into().unwrap(),
+                        ));
                         let ptrs_va = if ptr_size == 8 {
                             u64::from_le_bytes(data[off + 16..off + 24].try_into().unwrap())
                         } else {
@@ -2319,20 +3117,44 @@ pub fn recover_method_addresses(
                         };
                         if (1..=500_000).contains(&cnt)
                             && ptrs_va != 0
-                            && let Some(first_fn) = read_ptr_at_va(&image, ptrs_va, ptr_size)
+                            && is_mapped_any(&image, ptrs_va)
+                            && let Some((mn, arr)) = read_codegen_module_at(
+                                &image,
+                                &overlay,
+                                seg.address + off as u64,
+                                ptr_size,
+                                is_arm32,
+                            )
+                        {
+                            module_methods.insert(mn, arr);
+                        } else if (1..=500_000).contains(&cnt)
+                            && let Some(first_fn) =
+                                read_ptr_at_va_relocated(&image, &overlay, ptrs_va, ptr_size)
                             && (first_fn == 0 || is_exec_addr(&image, first_fn))
                         {
-                            let mut arr = Vec::with_capacity(cnt as usize);
-                            for idx in 0..cnt {
-                                let va = read_ptr_at_va(
-                                    &image,
-                                    ptrs_va + idx * (ptr_size as u64),
-                                    ptr_size,
-                                )
-                                .unwrap_or(0);
-                                arr.push(if is_arm32 { va & !1 } else { va });
+                            let total_bytes = (cnt as usize).saturating_mul(ptr_size);
+                            if let Some(raw_ptrs) =
+                                read_segment_bytes_relocated(&image, &overlay, ptrs_va, total_bytes)
+                            {
+                                let mut arr = Vec::with_capacity(cnt as usize);
+                                for idx in 0..(cnt as usize) {
+                                    let s = idx * ptr_size;
+                                    let va = raw_ptrs
+                                        .get(s..s + ptr_size)
+                                        .map(|sl| {
+                                            if ptr_size == 8 {
+                                                u64::from_le_bytes(sl.try_into().unwrap())
+                                            } else {
+                                                u64::from(u32::from_le_bytes(
+                                                    sl.try_into().unwrap(),
+                                                ))
+                                            }
+                                        })
+                                        .unwrap_or(0);
+                                    arr.push(if is_arm32 { va & !1 } else { va });
+                                }
+                                module_methods.insert(mod_name.clone(), arr);
                             }
-                            module_methods.insert(mod_name.clone(), arr);
                         }
                     }
                     off += ptr_size;
@@ -2346,12 +3168,10 @@ pub fn recover_method_addresses(
     } else if !meta.methods.is_empty() {
         // Strategy 2: Legacy flat `Il2CppCodeRegistration` (`methodPointersCount == meta.methods.len()`).
         let target_cnt = meta.methods.len() as u64;
-        for seg in &image.info.segments {
-            if seg.executable || seg.file_size < (ptr_size * 2) as u64 {
-                continue;
-            }
+        for seg in &data_segs {
             let scan_len = (seg.file_size as usize).min(256 * 1024 * 1024);
-            let Some(data) = read_segment_bytes(&image, seg.address, scan_len) else {
+            let Some(data) = read_segment_bytes_relocated(&image, &overlay, seg.address, scan_len)
+            else {
                 continue;
             };
             let mut off = 0usize;
@@ -2365,12 +3185,14 @@ pub fn recover_method_addresses(
                             data[off + 4..off + 8].try_into().unwrap(),
                         ))
                     };
-                    if let Some(first_fn) = read_ptr_at_va(&image, ptrs_va, ptr_size)
+                    if let Some(first_fn) =
+                        read_ptr_at_va_relocated(&image, &overlay, ptrs_va, ptr_size)
                         && (first_fn == 0 || is_exec_addr(&image, first_fn))
                     {
                         for (idx, m) in meta.methods.iter_mut().enumerate() {
-                            let va = read_ptr_at_va(
+                            let va = read_ptr_at_va_relocated(
                                 &image,
+                                &overlay,
                                 ptrs_va + (idx as u64) * (ptr_size as u64),
                                 ptr_size,
                             )
@@ -2389,15 +3211,16 @@ pub fn recover_method_addresses(
 
     // Populate MetadataRegistration string literal VA hints where `.data` slots hold consecutive
     // zeroed/initialized slots corresponding to `meta.string_literals` addresses.
-    if !meta.string_literals.is_empty() {
+    if image_filter.is_none() && !meta.string_literals.is_empty() {
         let sl_cnt = meta.string_literals.len().min(4096);
-        for seg in &image.info.segments {
-            if seg.executable || seg.file_size < (sl_cnt * ptr_size) as u64 {
+        for seg in &data_segs {
+            if seg.file_size < (sl_cnt * ptr_size) as u64 {
                 continue;
             }
             for idx in 0..sl_cnt {
                 let lit_va = seg.address + (idx * ptr_size) as u64;
-                if let Some(target_cstr_ptr) = read_ptr_at_va(&image, lit_va, ptr_size)
+                if let Some(target_cstr_ptr) =
+                    read_ptr_at_va_relocated(&image, &overlay, lit_va, ptr_size)
                     && let Some(cstr) = read_cstr_at_va(&image, target_cstr_ptr, 128)
                     && cstr == meta.string_literals[idx]
                 {
@@ -2413,8 +3236,8 @@ pub fn recover_method_addresses(
         }
     }
 
-    // Wave 6.1: Locate and decode `Il2CppMetadataRegistration` (`types`, `fieldOffsets`, `metadataUsages`).
-    resolve_metadata_registration(&image, &mut meta);
+    // Wave 6.1 + 9.1: Locate and decode `Il2CppMetadataRegistration` with `RelocOverlay` & `.rodata` support.
+    resolve_metadata_registration_relocated(&image, &overlay, &mut meta);
 
     Ok(meta)
 }
@@ -2430,15 +3253,16 @@ fn is_mapped_non_exec(image: &Image, va: u64) -> bool {
 
 fn decode_il2cpp_type_at(
     image: &Image,
+    overlay: &RelocOverlay,
     type_va: u64,
     ptr_size: usize,
     types: &[Il2CppTypeRecord],
     depth: usize,
 ) -> Option<String> {
-    if depth > MAX_IL2CPP_GENERIC_DEPTH || !is_mapped_non_exec(image, type_va) {
+    if depth > MAX_IL2CPP_GENERIC_DEPTH || !is_mapped_any(image, type_va) {
         return None;
     }
-    let raw = read_segment_bytes(image, type_va, ptr_size + 4)?;
+    let raw = read_segment_bytes_relocated(image, overlay, type_va, ptr_size + 4)?;
     let data = if ptr_size == 8 {
         u64::from_le_bytes(raw[0..8].try_into().ok()?)
     } else {
@@ -2464,7 +3288,7 @@ fn decode_il2cpp_type_at(
         0x0d => "double".to_owned(),
         0x0e => "string".to_owned(),
         0x0f => {
-            let inner = decode_il2cpp_type_at(image, data, ptr_size, types, depth + 1)
+            let inner = decode_il2cpp_type_at(image, overlay, data, ptr_size, types, depth + 1)
                 .unwrap_or_else(|| "void".to_owned());
             format!("{inner}*")
         }
@@ -2478,32 +3302,45 @@ fn decode_il2cpp_type_at(
         }
         0x13 => format!("T{}", data & 0xFFFF),
         0x14 => {
-            let elem_ptr = read_ptr_at_va(image, data, ptr_size).unwrap_or(0);
-            let inner = decode_il2cpp_type_at(image, elem_ptr, ptr_size, types, depth + 1)
+            let elem_ptr = read_ptr_at_va_relocated(image, overlay, data, ptr_size).unwrap_or(0);
+            let inner = decode_il2cpp_type_at(image, overlay, elem_ptr, ptr_size, types, depth + 1)
                 .unwrap_or_else(|| "object".to_owned());
             format!("{inner}[]")
         }
         0x15 => {
-            let g_type_ptr = read_ptr_at_va(image, data, ptr_size)?;
-            let g_inst_ptr = read_ptr_at_va(image, data + ptr_size as u64, ptr_size).unwrap_or(0);
-            let base_name = decode_il2cpp_type_at(image, g_type_ptr, ptr_size, types, depth + 1)
-                .unwrap_or_else(|| "object".to_owned());
+            let g_type_ptr = read_ptr_at_va_relocated(image, overlay, data, ptr_size)?;
+            let g_inst_ptr =
+                read_ptr_at_va_relocated(image, overlay, data + ptr_size as u64, ptr_size)
+                    .unwrap_or(0);
+            let base_name =
+                decode_il2cpp_type_at(image, overlay, g_type_ptr, ptr_size, types, depth + 1)
+                    .unwrap_or_else(|| "object".to_owned());
             let clean_base = base_name
                 .split_once('`')
                 .map(|(h, _)| h)
                 .unwrap_or(base_name.as_str());
-            if is_mapped_non_exec(image, g_inst_ptr) {
-                let argc = read_ptr_at_va(image, g_inst_ptr, ptr_size).unwrap_or(0) as u32;
-                let argv_ptr =
-                    read_ptr_at_va(image, g_inst_ptr + ptr_size as u64, ptr_size).unwrap_or(0);
-                if (1..=16).contains(&argc) && is_mapped_non_exec(image, argv_ptr) {
+            if is_mapped_any(image, g_inst_ptr) {
+                let argc = read_ptr_at_va_relocated(image, overlay, g_inst_ptr, ptr_size)
+                    .unwrap_or(0) as u32;
+                let argv_ptr = read_ptr_at_va_relocated(
+                    image,
+                    overlay,
+                    g_inst_ptr + ptr_size as u64,
+                    ptr_size,
+                )
+                .unwrap_or(0);
+                if (1..=16).contains(&argc) && is_mapped_any(image, argv_ptr) {
                     let mut args = Vec::with_capacity(argc as usize);
                     for ai in 0..(argc as usize) {
-                        let a_va =
-                            read_ptr_at_va(image, argv_ptr + (ai * ptr_size) as u64, ptr_size)
-                                .unwrap_or(0);
+                        let a_va = read_ptr_at_va_relocated(
+                            image,
+                            overlay,
+                            argv_ptr + (ai * ptr_size) as u64,
+                            ptr_size,
+                        )
+                        .unwrap_or(0);
                         args.push(
-                            decode_il2cpp_type_at(image, a_va, ptr_size, types, depth + 1)
+                            decode_il2cpp_type_at(image, overlay, a_va, ptr_size, types, depth + 1)
                                 .unwrap_or_else(|| "object".to_owned()),
                         );
                     }
@@ -2519,7 +3356,7 @@ fn decode_il2cpp_type_at(
         0x19 => "UIntPtr".to_owned(),
         0x1c => "object".to_owned(),
         0x1d => {
-            let inner = decode_il2cpp_type_at(image, data, ptr_size, types, depth + 1)
+            let inner = decode_il2cpp_type_at(image, overlay, data, ptr_size, types, depth + 1)
                 .unwrap_or_else(|| "object".to_owned());
             format!("{inner}[]")
         }
@@ -2538,6 +3375,15 @@ fn decode_il2cpp_type_at(
 /// using structural invariants (`fieldOffsetsCount == types.len()`,
 /// `typeDefinitionsSizesCount == types.len()`, `types` pointer array valid).
 pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
+    let overlay = RelocOverlay::from_image(image);
+    resolve_metadata_registration_relocated(image, &overlay, meta);
+}
+
+fn resolve_metadata_registration_relocated(
+    image: &Image,
+    overlay: &RelocOverlay,
+    meta: &mut ParsedMetadata,
+) {
     let type_cnt = meta.types.len();
     if type_cnt == 0 || type_cnt > MAX_ITEMS {
         return;
@@ -2559,46 +3405,60 @@ pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
 
     let pair = ptr_size * 2;
     let reg_size = pair * 8;
+    let has_writable = image
+        .info
+        .segments
+        .iter()
+        .any(|s| s.writable && !s.executable && s.file_size >= reg_size as u64);
     let mut found: Option<(u64, u32, u64, u64, u64, usize)> = None;
 
-    for seg in &image.info.segments {
-        if seg.executable || seg.file_size < reg_size as u64 {
-            continue;
-        }
-        let scan_len = (seg.file_size as usize).min(128 * 1024 * 1024);
-        let Some(data) = read_segment_bytes(image, seg.address, scan_len) else {
-            continue;
-        };
-        let mut off = 0usize;
-        while off + reg_size <= data.len() {
-            let fo_cnt = read_u32_at(&data, off + pair * 5) as usize;
-            let tds_cnt = read_u32_at(&data, off + pair * 6) as usize;
-            if fo_cnt == type_cnt && tds_cnt == type_cnt {
-                let types_cnt = read_u32_at(&data, off + pair * 3) as usize;
-                let types_va = read_ptr_at(&data, off + pair * 3 + ptr_size);
-                let fo_va = read_ptr_at(&data, off + pair * 5 + ptr_size);
-                let tds_va = read_ptr_at(&data, off + pair * 6 + ptr_size);
-                let usages_cnt = read_ptr_at(&data, off + pair * 7) as usize;
-                if types_cnt >= 1
-                    && types_cnt <= MAX_ITEMS
-                    && is_mapped_non_exec(image, types_va)
-                    && is_mapped_non_exec(image, fo_va)
-                    && is_mapped_non_exec(image, tds_va)
-                {
-                    found = Some((
-                        seg.address + off as u64,
-                        types_cnt as u32,
-                        types_va,
-                        fo_va,
-                        tds_va,
-                        usages_cnt.min(MAX_ITEMS),
-                    ));
-                    break;
-                }
+    for pass in 0..2 {
+        for seg in &image.info.segments {
+            if seg.executable || seg.file_size < reg_size as u64 {
+                continue;
             }
-            off += ptr_size;
+            if pass == 0 && has_writable && !seg.writable {
+                continue;
+            }
+            let scan_len = (seg.file_size as usize).min(128 * 1024 * 1024);
+            let Some(data) = read_segment_bytes_relocated(image, overlay, seg.address, scan_len)
+            else {
+                continue;
+            };
+            let mut off = 0usize;
+            while off + reg_size <= data.len() {
+                let fo_cnt = read_u32_at(&data, off + pair * 5) as usize;
+                let tds_cnt = read_u32_at(&data, off + pair * 6) as usize;
+                if fo_cnt == type_cnt && tds_cnt == type_cnt {
+                    let types_cnt = read_u32_at(&data, off + pair * 3) as usize;
+                    let types_va = read_ptr_at(&data, off + pair * 3 + ptr_size);
+                    let fo_va = read_ptr_at(&data, off + pair * 5 + ptr_size);
+                    let tds_va = read_ptr_at(&data, off + pair * 6 + ptr_size);
+                    let usages_cnt = read_ptr_at(&data, off + pair * 7) as usize;
+                    if types_cnt >= 1
+                        && types_cnt <= MAX_ITEMS
+                        && is_mapped_any(image, types_va)
+                        && is_mapped_any(image, fo_va)
+                        && is_mapped_any(image, tds_va)
+                    {
+                        found = Some((
+                            seg.address + off as u64,
+                            types_cnt as u32,
+                            types_va,
+                            fo_va,
+                            tds_va,
+                            usages_cnt.min(MAX_ITEMS),
+                        ));
+                        break;
+                    }
+                }
+                off += ptr_size;
+            }
+            if found.is_some() {
+                break;
+            }
         }
-        if found.is_some() {
+        if found.is_some() || !has_writable {
             break;
         }
     }
@@ -2611,7 +3471,7 @@ pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
 
     let mut resolved_types: Vec<Option<String>> = vec![None; types_cnt as usize];
     if let Some(raw_type_ptrs) =
-        read_segment_bytes(image, types_va, (types_cnt as usize) * ptr_size)
+        read_segment_bytes_relocated(image, overlay, types_va, (types_cnt as usize) * ptr_size)
     {
         let mut ok_cnt = 0usize;
         for idx in 0..(types_cnt as usize) {
@@ -2624,7 +3484,9 @@ pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
             } else {
                 u64::from(u32::from_le_bytes(slice.try_into().unwrap_or([0; 4])))
             };
-            if let Some(name) = decode_il2cpp_type_at(image, t_va, ptr_size, &meta.types, 0) {
+            if let Some(name) =
+                decode_il2cpp_type_at(image, overlay, t_va, ptr_size, &meta.types, 0)
+            {
                 resolved_types[idx] = Some(name);
                 ok_cnt += 1;
             }
@@ -2633,7 +3495,9 @@ pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
     }
 
     let mut resolved_fo = 0usize;
-    if let Some(raw_fo_ptrs) = read_segment_bytes(image, fo_va, type_cnt * ptr_size) {
+    if let Some(raw_fo_ptrs) =
+        read_segment_bytes_relocated(image, overlay, fo_va, type_cnt * ptr_size)
+    {
         for (ti, ty) in meta.types.iter_mut().enumerate() {
             if !ty.fields.is_empty() {
                 let start = ti * ptr_size;
@@ -2644,8 +3508,11 @@ pub fn resolve_metadata_registration(image: &Image, meta: &mut ParsedMetadata) {
                         u64::from(u32::from_le_bytes(slice.try_into().unwrap_or([0; 4])))
                     };
                     let n_bytes = ty.fields.len().saturating_mul(4);
-                    if is_mapped_non_exec(image, arr_va)
+                    // Allow `.rodata` merged into `PF_R | PF_X` on 2-segment ARM ELFs when contents pass sanity check.
+                    if is_mapped_any(image, arr_va)
                         && let Some(off_bytes) = read_segment_bytes(image, arr_va, n_bytes)
+                        && (is_mapped_non_exec(image, arr_va)
+                            || is_valid_field_offset_array(&off_bytes))
                     {
                         for (fi, fld) in ty.fields.iter_mut().enumerate() {
                             let o = fi * 4;
@@ -3658,7 +4525,14 @@ pub fn discover_and_parse_metadata_from_container(
             if let Ok(mut e) = zip.by_name(&n) {
                 let mut buf = Vec::new();
                 if std::io::Read::read_to_end(&mut e, &mut buf).is_ok() {
-                    let prio = if has_metadata_magic(&buf) { 0 } else { 1 };
+                    let low = n.to_ascii_lowercase();
+                    let prio = if has_metadata_magic(&buf) {
+                        0
+                    } else if low.ends_with("global-metadata.dat") {
+                        1
+                    } else {
+                        2
+                    };
                     ordered.push((prio, n, buf));
                 }
             }
@@ -3697,11 +4571,21 @@ pub fn recover_il2cpp_from_path(
     binary_override: Option<&Path>,
     out_metadata: Option<&Path>,
 ) -> Result<Il2CppRecoverReport> {
+    recover_il2cpp_from_path_with_opts(path, binary_override, out_metadata, true)
+}
+
+pub fn recover_il2cpp_from_path_with_opts(
+    path: &Path,
+    binary_override: Option<&Path>,
+    out_metadata: Option<&Path>,
+    use_reloc_overlay: bool,
+) -> Result<Il2CppRecoverReport> {
     let mut source_member = path
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     let mut raw_best: Option<(Vec<u8>, String, ParsedMetadata)> = None;
+    let mut first_failed_meta: Option<(String, Vec<u8>)> = None;
     let mut auto_native_bytes: Option<Vec<u8>> = None;
 
     if crate::split_apk::is_split_container_path(path) {
@@ -3737,6 +4621,8 @@ pub fn recover_il2cpp_from_path(
                 source_member = vp;
                 raw_best = Some(res);
                 break;
+            } else if first_failed_meta.is_none() {
+                first_failed_meta = Some((vp, bytes));
             }
         }
     } else if path.is_dir() {
@@ -3766,14 +4652,22 @@ pub fn recover_il2cpp_from_path(
             if let Ok(b) = std::fs::read(&f)
                 && b.len() >= 184
                 && b.len() <= MAX_METADATA_BYTES
-                && let Ok(res) = try_deobfuscate_metadata_bytes(&b)
             {
-                source_member = f
-                    .file_name()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                raw_best = Some(res);
-                break;
+                if let Ok(res) = try_deobfuscate_metadata_bytes(&b) {
+                    source_member = f
+                        .file_name()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    raw_best = Some(res);
+                    break;
+                } else if first_failed_meta.is_none() {
+                    first_failed_meta = Some((
+                        f.file_name()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        b,
+                    ));
+                }
             }
         }
     } else {
@@ -3786,7 +4680,7 @@ pub fn recover_il2cpp_from_path(
             let file = std::fs::File::open(path)?;
             let mut zip = zip::ZipArchive::new(file)?;
             let mut names = Vec::new();
-            for i in 0..zip.len() {
+            for i in 0..zip.len().min(262_144) {
                 if let Ok(e) = zip.by_index_raw(i)
                     && let Ok(nc) = e.name()
                 {
@@ -3811,7 +4705,14 @@ pub fn recover_il2cpp_from_path(
                                 auto_native_bytes = Some(buf);
                             }
                         } else {
-                            let prio = if has_metadata_magic(&buf) { 0 } else { 1 };
+                            let low = n.to_ascii_lowercase();
+                            let prio = if has_metadata_magic(&buf) {
+                                0
+                            } else if low.ends_with("global-metadata.dat") {
+                                1
+                            } else {
+                                2
+                            };
                             meta_cands.push((prio, n, buf));
                         }
                     }
@@ -3823,18 +4724,19 @@ pub fn recover_il2cpp_from_path(
                     source_member = n;
                     raw_best = Some(res);
                     break;
+                } else if first_failed_meta.is_none() {
+                    first_failed_meta = Some((n, buf));
                 }
             }
         } else {
             let raw = crate::unity_webgl::load_il2cpp_metadata_from_path(path)?;
-            raw_best = Some(try_deobfuscate_metadata_bytes(&raw)?);
+            match try_deobfuscate_metadata_bytes(&raw) {
+                Ok(res) => raw_best = Some(res),
+                Err(_) => first_failed_meta = Some((source_member.clone(), raw)),
+            }
         }
     }
 
-    let (dec_bytes, transform_applied, mut parsed) =
-        raw_best.context("could not locate or recover any valid IL2CPP metadata")?;
-
-    let mut resolved_methods = 0usize;
     let _tmp_so;
     let native_path_opt: Option<std::path::PathBuf> = if let Some(b) = binary_override {
         _tmp_so = None;
@@ -3850,8 +4752,37 @@ pub fn recover_il2cpp_from_path(
         None
     };
 
+    let Some((dec_bytes, transform_applied, mut parsed)) = raw_best else {
+        if let Some((enc_src, enc_bytes)) = first_failed_meta {
+            let img_opt = native_path_opt.as_deref().and_then(|p| Image::open(p).ok());
+            let enc_rep = inspect_metadata_encryption(&enc_bytes, img_opt.as_ref());
+            return Ok(Il2CppRecoverReport {
+                status: "encrypted",
+                source_member: enc_src,
+                transform_applied: "none".to_owned(),
+                metadata_version: 0,
+                byte_size: enc_bytes.len(),
+                image_count: 0,
+                type_count: 0,
+                method_count: 0,
+                string_literal_count: 0,
+                resolved_methods: 0,
+                resolved_types: 0,
+                resolved_field_offsets: 0,
+                metadata_registration_va: None,
+                reloc_source: "none".to_owned(),
+                encryption_report: Some(enc_rep),
+                sample_types: Vec::new(),
+                output_path: None,
+            });
+        }
+        bail!("could not locate or recover any valid IL2CPP metadata");
+    };
+
+    let mut resolved_methods = 0usize;
     if let Some(ref np) = native_path_opt
-        && let Ok(with_vas) = recover_method_addresses(np, &dec_bytes)
+        && let Ok(with_vas) =
+            recover_method_addresses_with_opts(np, &dec_bytes, use_reloc_overlay, None)
     {
         resolved_methods = with_vas.methods.iter().filter(|m| m.is_resolved()).count();
         parsed = with_vas;
@@ -3897,6 +4828,8 @@ pub fn recover_il2cpp_from_path(
         resolved_types: parsed.resolved_type_count,
         resolved_field_offsets: parsed.resolved_field_offset_count,
         metadata_registration_va: parsed.metadata_registration_va.map(|v| format!("0x{v:x}")),
+        reloc_source: parsed.reloc_source.to_owned(),
+        encryption_report: Some(inspect_metadata_encryption(&dec_bytes, None)),
         sample_types,
         output_path,
     })
@@ -4352,5 +5285,196 @@ mod tests {
             "Sandbox.Core.ItemSpawner.SpawnItem"
         );
         assert_eq!(parsed.methods[0].param_names, vec!["itemId"]);
+    }
+
+    #[test]
+    fn wave9_1_reloc_overlay_zeroed_rela_v39_and_rodata_field_offsets() {
+        // Construct minimal valid ELF64 AArch64 image where `.data.rel.ro` slots are ZERO on disk,
+        // populated exclusively via `DT_RELA` (`R_AARCH64_RELATIVE = 1027`), and `g_FieldOffsetTable`
+        // resides inside an executable `PT_LOAD` (`PF_R | PF_X`, simulating 2-segment ARM ELFs).
+        let md =
+            build_sample_metadata(&[("Sandbox.Core", "VehiclePhysics", "ComputeAccel", &["dt"])]);
+        let parsed_raw = parse_metadata(&md).unwrap();
+        assert_eq!(parsed_raw.images.len(), 1);
+        assert_eq!(parsed_raw.types.len(), 1);
+
+        let mut img_bytes = vec![0u8; 0x6000];
+        // ELF64 header
+        img_bytes[0..4].copy_from_slice(b"\x7fELF");
+        img_bytes[4] = 2; // ELF64
+        img_bytes[5] = 1; // LE
+        img_bytes[6] = 1; // EV_CURRENT
+        img_bytes[16..18].copy_from_slice(&3u16.to_le_bytes()); // ET_DYN
+        img_bytes[18..20].copy_from_slice(&183u16.to_le_bytes()); // EM_AARCH64
+        img_bytes[20..24].copy_from_slice(&1u32.to_le_bytes());
+        img_bytes[32..40].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+        img_bytes[52..54].copy_from_slice(&64u16.to_le_bytes()); // e_ehsize
+        img_bytes[54..56].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+        img_bytes[56..58].copy_from_slice(&3u16.to_le_bytes()); // 2 PT_LOAD + 1 PT_DYNAMIC
+
+        let write_phdr =
+            |buf: &mut [u8], idx: usize, ptype: u32, flags: u32, off: u64, va: u64, sz: u64| {
+                let b = 64 + idx * 56;
+                buf[b..b + 4].copy_from_slice(&ptype.to_le_bytes());
+                buf[b + 4..b + 8].copy_from_slice(&flags.to_le_bytes());
+                buf[b + 8..b + 16].copy_from_slice(&off.to_le_bytes());
+                buf[b + 16..b + 24].copy_from_slice(&va.to_le_bytes());
+                buf[b + 24..b + 32].copy_from_slice(&va.to_le_bytes());
+                buf[b + 32..b + 40].copy_from_slice(&sz.to_le_bytes());
+                buf[b + 40..b + 48].copy_from_slice(&sz.to_le_bytes());
+                buf[b + 48..b + 56].copy_from_slice(&0x1000u64.to_le_bytes());
+            };
+        // PT_LOAD 0: PF_R | PF_X (`.text` + merged `.rodata`) at 0x0..0x2000
+        write_phdr(&mut img_bytes, 0, 1, 5, 0x0, 0x0, 0x2000);
+        // PT_LOAD 1: PF_R | PF_W (`.data.rel.ro` + `.data`) at 0x2000..0x6000
+        write_phdr(&mut img_bytes, 1, 1, 6, 0x2000, 0x2000, 0x4000);
+        // PT_DYNAMIC at 0x3000..0x3100
+        write_phdr(&mut img_bytes, 2, 2, 6, 0x3000, 0x3000, 0x100);
+
+        // `.rodata` string "Assembly-CSharp.dll\0" at 0x1100; dummy code at 0x1200; field offsets [16, 20] at 0x1300
+        let dll_name = b"Assembly-CSharp.dll\0";
+        img_bytes[0x1100..0x1100 + dll_name.len()].copy_from_slice(dll_name);
+        img_bytes[0x1200..0x1204].copy_from_slice(&0xd65f_03c0u32.to_le_bytes()); // RET
+        img_bytes[0x1300..0x1304].copy_from_slice(&16u32.to_le_bytes());
+        img_bytes[0x1304..0x1308].copy_from_slice(&20u32.to_le_bytes());
+        // Il2CppType (`int`: type_enum=0x08 -> bits=0x0008_0000) at 0x1400
+        img_bytes[0x1408..0x140c].copy_from_slice(&0x0008_0000u32.to_le_bytes());
+
+        // `.data.rel.ro` non-pointer scalar counts on disk (pointers left 0x0 on disk!):
+        // CodeRegistration at 0x2000: codeGenModulesCount=1, codeGenModulesPtr=0x2100 (via RELA)
+        img_bytes[0x2000..0x2004].copy_from_slice(&1u32.to_le_bytes());
+        // mod_arr[0] at 0x2100 -> 0x2200 (via RELA)
+        // CodeGenModule at 0x2200: name=0x1100 (RELA), count=1, methodPointers=0x2300 (RELA)
+        img_bytes[0x2208..0x220c].copy_from_slice(&1u32.to_le_bytes());
+        // methodPointers[0] at 0x2300 -> 0x1200 (RELA)
+        // MetadataRegistration at 0x2400: types_cnt=1 (+0x30), types_va=0x2500 (RELA), fo_cnt=1 (+0x50), fo_va=0x2600 (RELA), tds_cnt=1 (+0x60), tds_va=0x2700 (RELA)
+        img_bytes[0x2430..0x2434].copy_from_slice(&1u32.to_le_bytes());
+        img_bytes[0x2450..0x2454].copy_from_slice(&1u32.to_le_bytes());
+        img_bytes[0x2460..0x2464].copy_from_slice(&1u32.to_le_bytes());
+
+        // DT_RELA table at 0x3200
+        let relas: [(u64, u64); 8] = [
+            (0x2008, 0x2100), // CodeReg.codeGenModules
+            (0x2100, 0x2200), // codeGenModules[0]
+            (0x2200, 0x1100), // CodeGenModule.moduleName
+            (0x2210, 0x2300), // CodeGenModule.methodPointers
+            (0x2300, 0x1200), // methodPointers[0]
+            (0x2438, 0x2500), // MetaReg.types
+            (0x2458, 0x2600), // MetaReg.fieldOffsets
+            (0x2468, 0x2700), // MetaReg.typeDefinitionsSizes
+        ];
+        let mut r_all = relas.to_vec();
+        r_all.push((0x2500, 0x1400)); // types[0] -> Il2CppType(int)
+        r_all.push((0x2600, 0x1300)); // fieldOffsets[0] -> [16, 20] inside PF_R|PF_X!
+        for (i, (r_off, r_addend)) in r_all.iter().enumerate() {
+            let b = 0x3200 + i * 24;
+            img_bytes[b..b + 8].copy_from_slice(&r_off.to_le_bytes());
+            img_bytes[b + 8..b + 16].copy_from_slice(&1027u64.to_le_bytes()); // R_AARCH64_RELATIVE
+            img_bytes[b + 16..b + 24].copy_from_slice(&r_addend.to_le_bytes());
+        }
+        // DT_DYNAMIC entries: DT_RELA=7, DT_RELASZ=8, DT_RELAENT=9, DT_NULL=0
+        let dyn_entries: [(u64, u64); 4] =
+            [(7, 0x3200), (8, (r_all.len() * 24) as u64), (9, 24), (0, 0)];
+        for (i, (tag, val)) in dyn_entries.iter().enumerate() {
+            let b = 0x3000 + i * 16;
+            img_bytes[b..b + 8].copy_from_slice(&tag.to_le_bytes());
+            img_bytes[b + 8..b + 16].copy_from_slice(&val.to_le_bytes());
+        }
+
+        let td = crate::oss_resolver::create_scoped_temp_dir("il2cpp_rela_v39_test").unwrap();
+        let so_path = td.path().join("libil2cpp.so");
+        std::fs::write(&so_path, &img_bytes).unwrap();
+
+        let rec = recover_method_addresses_with_opts(&so_path, &md, true, None).unwrap();
+        assert_eq!(rec.reloc_source, "elf_rela");
+        assert_eq!(rec.methods[0].va, Some(0x1200));
+        assert_eq!(rec.resolved_type_count, 1);
+
+        // Without RelocOverlay, zero-filled `.data.rel.ro` cannot resolve pointers.
+        let rec_no_rel = recover_method_addresses_with_opts(&so_path, &md, false, None).unwrap();
+        assert_eq!(rec_no_rel.methods[0].va, None);
+
+        // Also validate field offset sanity checker on `.rodata` PF_R|PF_X tables.
+        let mut fo_buf = Vec::new();
+        for v in [16u32, 20, 24, 32] {
+            fo_buf.extend_from_slice(&v.to_le_bytes());
+        }
+        assert!(is_valid_field_offset_array(&fo_buf));
+    }
+
+    #[test]
+    fn wave9_1_encryption_triage_gmev_and_high_entropy() {
+        let mut gmev = b"GMEV\x01\x00\x00\x00".to_vec();
+        gmev.resize(512, 0xaa);
+        let rep = inspect_metadata_encryption(&gmev, None);
+        assert_eq!(rep.kind, Il2CppEncryptionKind::GmevContainer);
+
+        // Deterministic PRNG filling 64 KiB for entropy > 7.85
+        let mut state: u64 = 0x1234_5678_9abc_def0;
+        let mut high = vec![0u8; 65_536];
+        for b in &mut high {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            *b = (state >> 56) as u8;
+        }
+        let h_rep = inspect_metadata_encryption(&high, None);
+        assert_eq!(h_rep.kind, Il2CppEncryptionKind::HighEntropyUnknown);
+        assert!(h_rep.entropy_head_64k > 7.85);
+    }
+
+    #[test]
+    fn wave9_1_reloc_overlay_reads_tables_larger_than_4kib() {
+        // 320 DT_RELA rows = 7,680 bytes (> MAX_MAPPED_BYTE_READ = 4,096 bytes)
+        let row_cnt = 320usize;
+        let rela_sz = row_cnt * 24;
+        let mut img_bytes = vec![0u8; 0x8000];
+        img_bytes[0..4].copy_from_slice(b"\x7fELF");
+        img_bytes[4] = 2;
+        img_bytes[5] = 1;
+        img_bytes[6] = 1;
+        img_bytes[16..18].copy_from_slice(&3u16.to_le_bytes());
+        img_bytes[18..20].copy_from_slice(&183u16.to_le_bytes());
+        img_bytes[20..24].copy_from_slice(&1u32.to_le_bytes());
+        img_bytes[32..40].copy_from_slice(&64u64.to_le_bytes());
+        img_bytes[52..54].copy_from_slice(&64u16.to_le_bytes());
+        img_bytes[54..56].copy_from_slice(&56u16.to_le_bytes());
+        img_bytes[56..58].copy_from_slice(&3u16.to_le_bytes());
+        let write_ph = |b: &mut [u8], idx: usize, pt: u32, fl: u32, off: u64, va: u64, sz: u64| {
+            let p = 64 + idx * 56;
+            b[p..p + 4].copy_from_slice(&pt.to_le_bytes());
+            b[p + 4..p + 8].copy_from_slice(&fl.to_le_bytes());
+            b[p + 8..p + 16].copy_from_slice(&off.to_le_bytes());
+            b[p + 16..p + 24].copy_from_slice(&va.to_le_bytes());
+            b[p + 24..p + 32].copy_from_slice(&va.to_le_bytes());
+            b[p + 32..p + 40].copy_from_slice(&sz.to_le_bytes());
+            b[p + 40..p + 48].copy_from_slice(&sz.to_le_bytes());
+            b[p + 48..p + 56].copy_from_slice(&0x1000u64.to_le_bytes());
+        };
+        write_ph(&mut img_bytes, 0, 1, 5, 0x1000, 0x1000, 0x1000);
+        write_ph(&mut img_bytes, 1, 1, 6, 0x2000, 0x2000, 0x6000);
+        write_ph(&mut img_bytes, 2, 2, 6, 0x2000, 0x2000, 0x100);
+        let dyn_entries: [(u64, u64); 4] = [(7, 0x3000), (8, rela_sz as u64), (9, 24), (0, 0)];
+        for (i, (tag, val)) in dyn_entries.iter().enumerate() {
+            let b = 0x2000 + i * 16;
+            img_bytes[b..b + 8].copy_from_slice(&tag.to_le_bytes());
+            img_bytes[b + 8..b + 16].copy_from_slice(&val.to_le_bytes());
+        }
+        for i in 0..row_cnt {
+            let b = 0x3000 + i * 24;
+            let slot = 0x5000u64 + (i as u64) * 8;
+            let tgt = 0x1100u64 + (i as u64) * 4;
+            img_bytes[b..b + 8].copy_from_slice(&slot.to_le_bytes());
+            img_bytes[b + 8..b + 16].copy_from_slice(&1027u64.to_le_bytes());
+            img_bytes[b + 16..b + 24].copy_from_slice(&tgt.to_le_bytes());
+        }
+        let td = crate::oss_resolver::create_scoped_temp_dir("il2cpp_reloc_big").unwrap();
+        let p = td.path().join("libil2cpp.so");
+        std::fs::write(&p, &img_bytes).unwrap();
+        let img = Image::open(&p).unwrap();
+        let ov = RelocOverlay::from_image(&img);
+        assert_eq!(ov.reloc_source, "elf_rela");
+        assert_eq!(ov.ptr_patches.len(), row_cnt);
+        assert_eq!(ov.lookup(0x5000 + 319 * 8), Some(0x1100 + 319 * 4));
     }
 }

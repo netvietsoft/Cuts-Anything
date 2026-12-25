@@ -3910,6 +3910,45 @@ struct MobileAuditRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct CczInspectRequest {
+    /// Path to Cocos2d-x `.ccz` asset (read-only).
+    path: String,
+    /// Optional 32-hex-char XXTEA key for `CCZp`.
+    #[serde(default)]
+    ccz_key: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct LiveRetypeMcpRequest {
+    /// Binary SHA-256 ID stored in this cuts store.
+    binary_id: String,
+    /// C struct/union/enum/typedef or function prototype declaration.
+    c_declaration: String,
+    /// Optional hex virtual address (`0x...`) to re-decompile before/after.
+    #[serde(default)]
+    target_va: Option<String>,
+    /// Propagate 1-hop caller/callee neighborhood.
+    #[serde(default = "default_true_flag")]
+    propagate_callers: bool,
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SwiftAstMcpRequest {
+    /// Path to Apple `.ipa` or thin/Fat Mach-O binary (read-only).
+    path: String,
+    #[serde(default)]
+    module_filter: Option<String>,
+    #[serde(default = "default_true_flag")]
+    hide_arc_runtime: bool,
+    #[serde(default = "default_true_flag")]
+    fold_async_tasks: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct Il2CppRecoverRequest {
     /// Path to `.dat`, directory, `.apk`, or `.xapk` container.
     path: String,
@@ -15336,7 +15375,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Sign an imported PE snapshot to an output path using caller-supplied developer ECDSA P-256 certificate and PKCS#8 key PEM."
     )]
     async fn authenticode_sign(
@@ -15360,7 +15403,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Append a new section to a PE32/PE32+ snapshot and write the rebuilt executable (preserving PE Overlay)."
     )]
     async fn pe_add_section(
@@ -15396,7 +15443,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Non-destructively append a DLL import inside a new .cuts_imp section and clear BOUND_IMPORT."
     )]
     async fn pe_add_import(
@@ -15429,7 +15480,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Rebuild a PE Import Directory from a resolved RAM-dump IAT map, optionally fixing unmapped sections, setting OEP, and clearing ASLR."
     )]
     async fn pe_rebuild_iat(
@@ -15489,7 +15544,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Add a DT_NEEDED library entry to an ELF64 LE snapshot via a new trailing PT_LOAD segment."
     )]
     async fn elf_add_needed(
@@ -15512,7 +15571,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Insert an LC_LOAD_DYLIB command into a Mach-O 64 LE snapshot with optional ad-hoc LC_CODE_SIGNATURE refresh."
     )]
     async fn macho_add_dylib(
@@ -15568,7 +15631,11 @@ impl Cuts {
     }
 
     #[tool(
-        annotations(destructive_hint = true, open_world_hint = false),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        ),
         description = "Emit a multi-file hand-written C99 project + readability_report.json from an imported snapshot."
     )]
     async fn clean_emit_project(
@@ -15799,6 +15866,151 @@ impl Cuts {
                 Err(e) => failure(e.into()),
             },
             Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Windows Installer (.msi), MSCF Cabinet (.cab), or WiX Burn (.exe) bootstrapper in read-only mode (0 disk writes)."
+    )]
+    async fn inspect_msi_or_cab(
+        &self,
+        Parameters(request): Parameters<DesktopPathInspectRequest>,
+    ) -> CallToolResult {
+        let p = std::path::Path::new(&request.path);
+        let ext = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let res = if ext == "msi" {
+            cuts::msi_cab::inspect_msi_path(p, None).and_then(|r| Ok(serde_json::to_value(r)?))
+        } else if ext == "cab" {
+            cuts::msi_cab::inspect_or_unpack_cab_path(p, None, true)
+                .and_then(|r| Ok(serde_json::to_value(r)?))
+        } else {
+            cuts::msi_cab::inspect_wixburn_pe(p).and_then(|opt| match opt {
+                Some(r) => Ok(serde_json::to_value(r)?),
+                None => cuts::desktop_installer::inspect_or_unpack_installer(p, None, true)
+                    .and_then(|r| Ok(serde_json::to_value(r)?)),
+            })
+        };
+        match res {
+            Ok(v) => CallToolResult::structured(v),
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "List directory entries of a RAR4, RAR5, or WinRAR PE SFX archive without executing or cracking passwords."
+    )]
+    async fn list_rar_archive(
+        &self,
+        Parameters(request): Parameters<DesktopPathInspectRequest>,
+    ) -> CallToolResult {
+        match cuts::rar_inspect::inspect_rar_path(std::path::Path::new(&request.path)) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect and validate a Cocos2d-x CCZ! / CCZp asset header and compression payload in memory (0 disk writes)."
+    )]
+    async fn inspect_ccz_asset(
+        &self,
+        Parameters(request): Parameters<CczInspectRequest>,
+    ) -> CallToolResult {
+        let p = std::path::Path::new(&request.path);
+        match std::fs::read(p) {
+            Ok(raw) => {
+                match cuts::game_formats::inspect_or_unpack_ccz(&raw, request.ccz_key.as_deref()) {
+                    Ok((rep, _)) => match serde_json::to_value(rep) {
+                        Ok(v) => CallToolResult::structured(v),
+                        Err(e) => failure(e.into()),
+                    },
+                    Err(e) => failure(e),
+                }
+            }
+            Err(e) => failure(e.into()),
+        }
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Atomically apply a C struct/prototype declaration into annotations/v1/ and return the 1-hop Before/After decompilation diff."
+    )]
+    async fn apply_live_retype(
+        &self,
+        Parameters(request): Parameters<LiveRetypeMcpRequest>,
+    ) -> CallToolResult {
+        let req = cuts::types::live_retype::RetypeRequest {
+            binary_id: request.binary_id,
+            c_declaration: request.c_declaration,
+            target_va: request.target_va,
+            propagate_callers: request.propagate_callers,
+        };
+        match cuts::types::live_retype::apply_live_retype(&self.state.store, &req) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Lift Apple .ipa or Mach-O binaries into hand-written Swift AST source with ARC elision, async/throws folding, and syntax validation."
+    )]
+    async fn render_swift_ast(
+        &self,
+        Parameters(request): Parameters<SwiftAstMcpRequest>,
+    ) -> CallToolResult {
+        let opts = cuts::swift_ast::SwiftDecompileOptions {
+            module_filter: request.module_filter,
+            hide_arc_runtime: request.hide_arc_runtime,
+            fold_async_tasks: request.fold_async_tasks,
+            verify_syntax: true,
+            ..cuts::swift_ast::SwiftDecompileOptions::default()
+        };
+        match cuts::swift_ast::decompile_swift_path(std::path::Path::new(&request.path), &opts) {
+            Ok(r) => match serde_json::to_value(r) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Detect and safely evaluate XOR/Base64 Dalvik string decryptors inside an isolated pure-Rust sandbox (0 JNI, 0 IO, 0 network)."
+    )]
+    async fn decrypt_dalvik_strings(
+        &self,
+        Parameters(request): Parameters<DesktopPathInspectRequest>,
+    ) -> CallToolResult {
+        let p = std::path::Path::new(&request.path);
+        match std::fs::read(p) {
+            Ok(raw) => {
+                let rep = cuts::dalvik_decrypt::decrypt_strings_in_dex_or_source(&raw);
+                match serde_json::to_value(rep) {
+                    Ok(v) => CallToolResult::structured(v),
+                    Err(e) => failure(e.into()),
+                }
+            }
+            Err(e) => failure(e.into()),
         }
     }
 
@@ -24970,6 +25182,7 @@ mod tests {
             named(|hints| hints.destructive_hint),
             [
                 "annotate",
+                "apply_live_retype",
                 "apply_signatures",
                 "apply_type",
                 "authenticode_sign",
@@ -25038,6 +25251,7 @@ mod tests {
                 "decompile_starknet_cairo",
                 "decompile_vb6_binary",
                 "decompile_windows_script",
+                "decrypt_dalvik_strings",
                 "devirtualize_vm_function",
                 "dex_sweep_progress",
                 "diagnose_reconstruction",
@@ -25047,12 +25261,14 @@ mod tests {
                 "extract_iot_fs",
                 "extract_protocol_schemas",
                 "inspect_aab_bundle",
+                "inspect_ccz_asset",
                 "inspect_component_graph",
                 "inspect_desktop_installer",
                 "inspect_dyld_image",
                 "inspect_fileset_image",
                 "inspect_gamemaker_form",
                 "inspect_godot_pck",
+                "inspect_msi_or_cab",
                 "inspect_node_single_exe",
                 "inspect_nuitka_binary",
                 "inspect_split_apk",
@@ -25068,6 +25284,7 @@ mod tests {
                 "instructions_at",
                 "invoke_read_tool",
                 "jvm_sweep_progress",
+                "list_rar_archive",
                 "list_store",
                 "map_mitre_capabilities",
                 "match_similarity",
@@ -25135,6 +25352,7 @@ mod tests {
                 "render_kotlin_ast",
                 "render_native_language_ast",
                 "render_rust_ast",
+                "render_swift_ast",
                 "resolve_api_hashes",
                 "scan_crypto_signatures",
                 "scan_ps_tim",

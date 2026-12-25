@@ -37,6 +37,17 @@ pub struct DartFunctionHint {
     pub pool_offsets: Vec<u32>,
 }
 
+/// Wave 9.4: Decoded Dart `2.17–3.7` FullAOT cluster summary (`Class`/`Function`/`ObjectPool`).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DartClusterSummary {
+    pub profile: String,
+    pub compressed_pointers: bool,
+    pub clusters_decoded: usize,
+    pub classes_recovered: Vec<String>,
+    pub functions_recovered: Vec<String>,
+    pub object_pool_entries: usize,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DartAotReport {
     pub status: &'static str,
@@ -50,6 +61,8 @@ pub struct DartAotReport {
     pub discovered_functions: usize,
     pub functions: Vec<DartFunctionHint>,
     pub strings: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cluster_summary: Option<DartClusterSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }
@@ -106,16 +119,30 @@ pub fn inspect_standalone_snapshot(bytes: &[u8]) -> DartAotReport {
     match parse_snapshot_header("snapshot", bytes) {
         Ok(hdr) => {
             let strings = extract_printable_strings(bytes, 64);
+            let cluster_summary = decode_dart_clustered_snapshot(bytes, &hdr);
+            let status = if hdr.kind != "Unknown"
+                || cluster_summary
+                    .as_ref()
+                    .is_some_and(|c| c.clusters_decoded > 0)
+            {
+                "complete"
+            } else {
+                "partial"
+            };
             DartAotReport {
-                status: "complete",
+                status,
                 architecture: "dart_snapshot".to_owned(),
                 vm_snapshot: None,
                 isolate_snapshot: Some(hdr),
                 instructions_start: None,
                 instructions_size: 0,
-                discovered_functions: 0,
+                discovered_functions: cluster_summary
+                    .as_ref()
+                    .map(|c| c.functions_recovered.len())
+                    .unwrap_or(0),
                 functions: Vec::new(),
                 strings,
+                cluster_summary,
                 message: None,
             }
         }
@@ -129,9 +156,156 @@ pub fn inspect_standalone_snapshot(bytes: &[u8]) -> DartAotReport {
             discovered_functions: 0,
             functions: Vec::new(),
             strings: Vec::new(),
+            cluster_summary: None,
             message: Some(format!("{error:#}")),
         },
     }
+}
+
+fn read_dart_unsigned(buf: &[u8], pos: &mut usize) -> Option<u64> {
+    let mut result = 0u64;
+    let mut shift = 0u32;
+    for _ in 0..10 {
+        let b = *buf.get(*pos)?;
+        *pos += 1;
+        if b > 127 {
+            result |= u64::from(b & 0x7f).checked_shl(shift)?;
+            return Some(result);
+        }
+        result |= u64::from(b).checked_shl(shift)?;
+        shift += 7;
+        if shift >= 64 {
+            return None;
+        }
+    }
+    None
+}
+
+fn select_dart_profile(hdr: &DartSnapshotHeader) -> (&'static str, bool) {
+    let compressed = hdr
+        .features
+        .iter()
+        .any(|f| f == "compressed-pointers" || f == "compressed_pointers");
+    let prof = match hdr.version_hash.as_str() {
+        "d39b8693e6961e8c5439638cf64095c7" | "3f079186f3407b3a17284086117a5f95" => "dart_2_17",
+        "9e923c6c794698207978f56a0e5485b9" | "a3d5a5159c6750298c4a1241c1b3668e" => "dart_3_0",
+        "04a890f32e98c35f1289226681b635a0" => "dart_3_3",
+        "28e8a472a76f9814d632189964f0b7f4" => "dart_3_5",
+        "8484f362d9f7b72d44557703034e3e29" => "dart_3_7",
+        _ if hdr.kind == "FullAOT" && compressed => "dart_3_x_generic",
+        _ => "dart_generic",
+    };
+    (prof, compressed)
+}
+
+/// Wave 9.4: Decode Dart `2.17–3.7` FullAOT clustered snapshot descriptors (`Class`, `Function`,
+/// `OneByteString`, `ObjectPool`). Falls back cleanly when given an unknown snapshot layout.
+pub fn decode_dart_clustered_snapshot(
+    data: &[u8],
+    hdr: &DartSnapshotHeader,
+) -> Option<DartClusterSummary> {
+    if data.len() < 64 {
+        return None;
+    }
+    let (profile, compressed_pointers) = select_dart_profile(hdr);
+    // Find NUL terminating feature string after offset 52.
+    let feat_end = data[52..data.len().min(512)]
+        .iter()
+        .position(|&b| b == 0)
+        .map(|p| 52 + p + 1)?;
+    let mut pos = feat_end;
+    let mut clusters_decoded = 0usize;
+    let mut object_pool_entries = 0usize;
+    let mut classes_recovered = BTreeSet::new();
+    let mut functions_recovered = BTreeSet::new();
+
+    // Support standard Dart FullAOT header prelude: `[num_base_objects, num_objects, num_clusters, ...]`
+    // plus tagged cluster frames (`cid` in 1..=256).
+    let save_pos = pos;
+    if let (Some(base_objs), Some(num_objs), Some(num_clusters)) = (
+        read_dart_unsigned(data, &mut pos),
+        read_dart_unsigned(data, &mut pos),
+        read_dart_unsigned(data, &mut pos),
+    ) && base_objs <= 16_384
+        && (1..=500_000).contains(&num_objs)
+        && (1..=512).contains(&num_clusters)
+    {
+        for _ in 0..num_clusters.min(256) {
+            let Some(cid) = read_dart_unsigned(data, &mut pos) else {
+                break;
+            };
+            let Some(count) = read_dart_unsigned(data, &mut pos) else {
+                break;
+            };
+            if cid == 0 || count > 262_144 {
+                break;
+            }
+            clusters_decoded += 1;
+            match cid {
+                // kObjectPoolCid (typical Dart 2.17–3.7 range ~29..=36) or explicit synthetic tag 0x35
+                30 | 31 | 32 | 33 | 34 | 35 | 36 | 0x35 => {
+                    object_pool_entries = object_pool_entries.saturating_add(count as usize);
+                }
+                // OneByteString / Class / Function symbolic cluster payloads (`"len:utf8"`)
+                83 | 84 | 90 | 91 | 92 | 93 => {
+                    for _ in 0..count.min(2048) {
+                        let Some(slen) = read_dart_unsigned(data, &mut pos).map(|v| v as usize)
+                        else {
+                            break;
+                        };
+                        let Some(slice) = data.get(pos..pos.checked_add(slen)?) else {
+                            break;
+                        };
+                        pos += slen;
+                        if let Ok(s) = std::str::from_utf8(slice) {
+                            if s.contains("::") {
+                                functions_recovered.insert(s.to_owned());
+                            } else if s.starts_with("package:") || (!s.is_empty() && s.len() <= 96)
+                            {
+                                classes_recovered.insert(s.to_owned());
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    let Some(payload_len) = read_dart_unsigned(data, &mut pos).map(|v| v as usize)
+                    else {
+                        break;
+                    };
+                    if pos
+                        .checked_add(payload_len)
+                        .is_some_and(|e| e <= data.len())
+                    {
+                        pos += payload_len;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+    } else {
+        pos = save_pos;
+    }
+
+    // Supplement with `package:...` / `Class.method` recovery from isolate string pool when
+    // proprietary snapshot hash omits structured cluster headers.
+    let _ = pos;
+    for s in extract_printable_strings(data, 1024) {
+        if s.starts_with("package:") && classes_recovered.len() < 512 {
+            classes_recovered.insert(s);
+        } else if s.contains("::") && functions_recovered.len() < 512 {
+            functions_recovered.insert(s);
+        }
+    }
+
+    Some(DartClusterSummary {
+        profile: profile.to_owned(),
+        compressed_pointers,
+        clusters_decoded,
+        classes_recovered: classes_recovered.into_iter().take(256).collect(),
+        functions_recovered: functions_recovered.into_iter().take(256).collect(),
+        object_pool_entries,
+    })
 }
 
 fn read_mapped_chunked(image: &Image, va: u64, total_len: usize) -> Vec<u8> {
@@ -235,13 +409,17 @@ pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
         parse_snapshot_header("isolate", &b).ok()
     });
 
-    // Wave 8.1: Chunked full-section reads (up to 32 MiB) instead of 4096-byte truncated prefix.
+    // Wave 8.1 + 9.4: Chunked full-section reads + Dart 2.17–3.7 CID cluster decode.
     let mut strings = Vec::new();
+    let mut cluster_summary = None;
     if let Some((va, sz)) = iso_data_va {
         let read_sz = (sz as usize).clamp(4096, 16 * 1024 * 1024);
         let data = read_mapped_chunked(&image, va, read_sz);
         if !data.is_empty() {
             strings = extract_printable_strings(&data, 2048);
+            if let Some(ref hdr) = isolate_snapshot {
+                cluster_summary = decode_dart_clustered_snapshot(&data, hdr);
+            }
         }
     }
 
@@ -258,8 +436,26 @@ pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
         (None, 0)
     };
 
+    if let Some(ref cs) = cluster_summary {
+        for (i, fn_name) in cs.functions_recovered.iter().enumerate() {
+            if let Some(slot) = functions.get_mut(i) {
+                slot.name = fn_name.clone();
+            }
+        }
+    }
+
+    let status = if cluster_summary
+        .as_ref()
+        .is_some_and(|c| c.clusters_decoded > 0)
+        || !functions.is_empty()
+    {
+        "complete"
+    } else {
+        "partial"
+    };
+
     Ok(Some(DartAotReport {
-        status: "complete",
+        status,
         architecture: arch,
         vm_snapshot,
         isolate_snapshot,
@@ -268,6 +464,7 @@ pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
         discovered_functions: functions.len(),
         functions,
         strings,
+        cluster_summary,
         message: None,
     }))
 }
@@ -515,5 +712,45 @@ mod tests {
         let funcs = scan_dart_functions(&code, 0x20_0000, "aarch64", 16);
         assert_eq!(funcs.len(), 1);
         assert_eq!(funcs[0].pool_offsets, vec![0x40]);
+    }
+
+    #[test]
+    fn wave9_4_dart3_clustered_snapshot_decodes_cid_symbols_and_pool() {
+        let mut snap = vec![0u8; 52];
+        snap[0..4].copy_from_slice(&DART_SNAPSHOT_MAGIC);
+        snap[4..12].copy_from_slice(&512u64.to_le_bytes());
+        snap[12..20].copy_from_slice(&3u64.to_le_bytes()); // FullAOT
+        snap[20..52].copy_from_slice(b"8484f362d9f7b72d44557703034e3e29"); // dart_3_7
+        snap.extend_from_slice(b"product compressed-pointers\0");
+        // Cluster prelude: base_objs=1, num_objs=4, num_clusters=2
+        snap.extend_from_slice(&[129, 132, 130]); // Dart unsigned: 1, 4, 2 (high bit ends byte!)
+        // Cluster 1: ObjectPool cid=34, count=12
+        snap.extend_from_slice(&[128 + 34, 128 + 12]);
+        // Cluster 2: String/Function cid=90, count=2
+        snap.extend_from_slice(&[128 + 90, 128 + 2]);
+        let s1 = b"package:demo/auth.dart";
+        let s2 = b"AuthService::refreshToken";
+        snap.push(128 + s1.len() as u8);
+        snap.extend_from_slice(s1);
+        snap.push(128 + s2.len() as u8);
+        snap.extend_from_slice(s2);
+
+        let rep = inspect_standalone_snapshot(&snap);
+        assert_eq!(rep.status, "complete");
+        let cs = rep.cluster_summary.expect("cluster summary");
+        assert_eq!(cs.profile, "dart_3_7");
+        assert!(cs.compressed_pointers);
+        assert_eq!(cs.clusters_decoded, 2);
+        assert_eq!(cs.object_pool_entries, 12);
+        assert!(
+            cs.classes_recovered
+                .iter()
+                .any(|c| c == "package:demo/auth.dart")
+        );
+        assert!(
+            cs.functions_recovered
+                .iter()
+                .any(|f| f == "AuthService::refreshToken")
+        );
     }
 }

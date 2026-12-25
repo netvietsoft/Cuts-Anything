@@ -28,6 +28,7 @@ pub mod debug;
 pub mod dwarf;
 pub mod embedded;
 pub mod layout;
+pub mod live_retype;
 pub mod model;
 pub mod pdb;
 pub mod present;

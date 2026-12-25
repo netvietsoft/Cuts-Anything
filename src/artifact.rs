@@ -1555,6 +1555,7 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
                         discovered_functions: 0,
                         functions: Vec::new(),
                         strings: Vec::new(),
+                        cluster_summary: None,
                         message: Some(error.to_string()),
                     }
                 }

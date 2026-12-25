@@ -757,8 +757,28 @@ pub fn extract_il2cpp_metadata_from_bytes(raw: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// Extract raw `global-metadata.dat` bytes from a file path (raw, compressed,
-/// `UnityWebData1.0`, or `.apk`/`.zip`).
+/// `UnityWebData1.0`, split `.xapk`/`.apks`/`.aab`, directory, or `.apk`/`.zip`,
+/// including disguised headerless metadata inside `Managed/Resources/*.dat`).
 pub fn load_il2cpp_metadata_from_path(path: &Path) -> Result<Vec<u8>> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let is_container = path.is_dir()
+        || crate::split_apk::is_split_container_path(path)
+        || matches!(ext.as_str(), "apk" | "xapk" | "apks" | "aab" | "zip");
+    if is_container {
+        if let Ok((_src, dec_bytes, _parsed)) =
+            crate::il2cpp::discover_and_parse_metadata_from_container(path)
+        {
+            return Ok(dec_bytes);
+        }
+        if path.is_dir() || crate::split_apk::is_split_container_path(path) {
+            return crate::il2cpp::discover_and_parse_metadata_from_container(path)
+                .map(|(_src, dec_bytes, _parsed)| dec_bytes);
+        }
+    }
     let raw = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     extract_il2cpp_metadata_from_bytes(&raw)
 }

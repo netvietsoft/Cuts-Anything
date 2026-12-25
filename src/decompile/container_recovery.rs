@@ -150,6 +150,82 @@ pub fn recover_inline_containers(text: &str) -> Vec<ContainerHint> {
         });
     }
 
+    // Wave 10.3: Complex C++ STL container layout recovery (`shared_ptr`/`weak_ptr`,
+    // `unique_ptr`, `optional`, `variant`, `unordered_map`, `function`, `span`/`string_view`).
+    if text.contains("_Ref_count")
+        || text.contains("_Sp_counted")
+        || (text.contains("std::shared_ptr")
+            || text.contains("lock_xadd") && text.contains("_Delete_this"))
+    {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::shared_ptr<T>".to_owned(),
+            confidence: "high".to_owned(),
+        });
+    }
+    if text.contains("std::weak_ptr") || text.contains("_Weak_count") {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::weak_ptr<T>".to_owned(),
+            confidence: "high".to_owned(),
+        });
+    }
+    if text.contains("std::unique_ptr") || text.contains("default_delete") {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::unique_ptr<T>".to_owned(),
+            confidence: "high".to_owned(),
+        });
+    }
+    if text.contains("std::optional")
+        || text.contains("_Has_value")
+        || (text.contains("engaged") && text.contains("has_value"))
+    {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::optional<T>".to_owned(),
+            confidence: "medium".to_owned(),
+        });
+    }
+    if text.contains("std::variant")
+        || text.contains("bad_variant_access")
+        || text.contains("_Which")
+    {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::variant<Ts...>".to_owned(),
+            confidence: "medium".to_owned(),
+        });
+    }
+    if text.contains("std::unordered_map")
+        || text.contains("_Hash_node")
+        || (text.contains("bucket_count") && text.contains("rehash"))
+    {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::unordered_map<K, V>".to_owned(),
+            confidence: "high".to_owned(),
+        });
+    }
+    if text.contains("std::function") || text.contains("_Func_impl") || text.contains("_M_manager")
+    {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::function<Sig>".to_owned(),
+            confidence: "high".to_owned(),
+        });
+    }
+    if text.contains("std::span")
+        || text.contains("std::string_view")
+        || text.contains("basic_string_view")
+    {
+        out.push(ContainerHint {
+            language: "cpp".to_owned(),
+            container_type: "std::span<T> / std::string_view".to_owned(),
+            confidence: "medium".to_owned(),
+        });
+    }
+
     out
 }
 
@@ -205,5 +281,27 @@ mod tests {
                 .iter()
                 .any(|c| c.language == "rust" && c.container_type == "Vec<T>")
         );
+    }
+
+    #[test]
+    fn wave10_3_recovers_all_complex_cpp_stl_layouts() {
+        let src = "std::shared_ptr<Node> sp; _Ref_count_base; std::weak_ptr<Node> wp; \
+                   std::unique_ptr<Buf> up; std::optional<int> op; _Has_value; \
+                   std::variant<int, float> va; std::unordered_map<int, int> um; \
+                   std::function<void()> fn; std::string_view sv;";
+        let hints = recover_inline_containers(src);
+        let names: Vec<&str> = hints.iter().map(|h| h.container_type.as_str()).collect();
+        for want in [
+            "std::shared_ptr<T>",
+            "std::weak_ptr<T>",
+            "std::unique_ptr<T>",
+            "std::optional<T>",
+            "std::variant<Ts...>",
+            "std::unordered_map<K, V>",
+            "std::function<Sig>",
+            "std::span<T> / std::string_view",
+        ] {
+            assert!(names.contains(&want), "missing {want} in {names:?}");
+        }
     }
 }

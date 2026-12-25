@@ -358,7 +358,7 @@ fn lzma2(input: &[u8], output: &mut Vec<u8>, limit: usize) -> Result<usize, XzEr
         if output.len() + unpacked > limit {
             return Err(XzError::Limit(limit));
         }
-        decoder.decode_chunk(packed_bytes, output, dict_start, unpacked)?;
+        decoder.decode_chunk(packed_bytes, output, dict_start, unpacked, false)?;
         pos += packed;
     }
 }
@@ -553,6 +553,7 @@ impl LzmaDecoder {
         output: &mut Vec<u8>,
         dict_start: usize,
         unpacked: usize,
+        allow_eos: bool,
     ) -> Result<(), XzError> {
         let mut rc = RangeDecoder::new(packed)?;
         let end = output.len() + unpacked;
@@ -608,6 +609,9 @@ impl LzmaDecoder {
                 self.state = if state < 7 { 7 } else { 10 };
                 self.reps[0] = self.distance(&mut rc, len)?;
                 if self.reps[0] == u32::MAX {
+                    if allow_eos {
+                        return Ok(());
+                    }
                     return Err(invalid("LZMA end marker inside an LZMA2 chunk"));
                 }
                 length = len as usize + 2;
@@ -696,7 +700,25 @@ pub(crate) fn decode_raw_lzma(
     }
     let mut decoder = LzmaDecoder::new(lc, lp, pb);
     let mut out = Vec::with_capacity(unpacked_len.min(64 * 1024 * 1024));
-    decoder.decode_chunk(packed, &mut out, 0, unpacked_len)?;
+    decoder.decode_chunk(packed, &mut out, 0, unpacked_len, false)?;
+    Ok(out)
+}
+
+/// Decompress a raw EOS-terminated LZMA1 stream (e.g., Inno Setup `Setup.0`)
+/// up to `max_unpacked_len` bytes, stopping cleanly at the `u32::MAX` end marker.
+pub(crate) fn decode_raw_lzma_stream(
+    lc: u32,
+    lp: u32,
+    pb: u32,
+    packed: &[u8],
+    max_unpacked_len: usize,
+) -> Result<Vec<u8>, XzError> {
+    if lc > 8 || lp > 4 || pb > 4 || lc + lp > 8 {
+        return Err(invalid("LZMA properties out of range"));
+    }
+    let mut decoder = LzmaDecoder::new(lc, lp, pb);
+    let mut out = Vec::with_capacity(max_unpacked_len.min(1024 * 1024));
+    decoder.decode_chunk(packed, &mut out, 0, max_unpacked_len, true)?;
     Ok(out)
 }
 
