@@ -321,6 +321,10 @@ pub struct BlkAtlasRecord {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlkUnpackReport {
     pub status: String,
+    #[serde(default)]
+    pub blk_total: usize,
+    #[serde(default)]
+    pub blk_decoded: usize,
     pub blk_dds_total: usize,
     pub blk_dds_decoded: usize,
     pub blk_dds_png_exported: usize,
@@ -331,8 +335,20 @@ pub struct BlkUnpackReport {
     pub dds_supercompressed_samples: Vec<String>,
     pub blk_bin_total: usize,
     pub blk_bin_decoded: usize,
+    #[serde(default)]
+    pub blk_other_total: usize,
+    #[serde(default)]
+    pub blk_other_decoded: usize,
+    #[serde(default)]
+    pub blk_other_exported: usize,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub blk_decoded_by_ext: BTreeMap<String, usize>,
     pub blk_v4_encrypted: usize,
     pub plxe_encrypted_xml: usize,
+    #[serde(default)]
+    pub plxe_encrypted_total: usize,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub plxe_by_ext: BTreeMap<String, usize>,
     pub atlas_xml_matched: usize,
     pub atlas_sprites_sliced: usize,
     #[serde(default)]
@@ -365,15 +381,41 @@ pub fn decode_blk_bytes(bytes: &[u8]) -> Result<BlkDecodeOutcome> {
         });
     }
     let hlen = u32_le(bytes, 32).unwrap_or(0) as usize;
-    if hlen < 36 || hlen > bytes.len() || !(hlen - 36).is_multiple_of(4) {
-        if version != 3 {
-            return Ok(BlkDecodeOutcome::EncryptedV4 {
-                version,
-                flags,
-                declared_uncompressed: declared,
-            });
+    if hlen < 40 || hlen > bytes.len() || !(hlen - 36).is_multiple_of(4) {
+        if version == 3 {
+            let search_hi = bytes.len().min(96);
+            if let Some(rel) = bytes
+                .get(32..search_hi)
+                .and_then(|win| win.windows(4).position(|w| w == ZSTD_MAGIC))
+            {
+                let zpos = 32 + rel;
+                let mut dec = ruzstd::decoding::StreamingDecoder::new(&bytes[zpos..])
+                    .map_err(|e| anyhow::anyhow!("ruzstd init single-frame: {e}"))?;
+                let mut out = Vec::with_capacity(declared.min(4 * 1024 * 1024));
+                let mut limited = (&mut dec).take((MAX_UNCOMP_BYTES as u64).saturating_add(1));
+                limited
+                    .read_to_end(&mut out)
+                    .map_err(|e| anyhow::anyhow!("ruzstd decode single-frame: {e}"))?;
+                ensure!(
+                    out.len() <= MAX_UNCOMP_BYTES,
+                    "BLK\\x1a decompressed output exceeds {MAX_UNCOMP_BYTES} bytes"
+                );
+                if !out.is_empty() || declared == 0 {
+                    return Ok(BlkDecodeOutcome::Decompressed {
+                        version,
+                        flags,
+                        frames: 1,
+                        bytes: out,
+                    });
+                }
+            }
+            bail!("invalid BLK\\x1a v3 header length {hlen}");
         }
-        bail!("invalid BLK\\x1a v3 header length {hlen}");
+        return Ok(BlkDecodeOutcome::EncryptedV4 {
+            version,
+            flags,
+            declared_uncompressed: declared,
+        });
     }
     let n_frames = (hlen - 36) / 4;
     if n_frames == 0 {
@@ -1274,33 +1316,210 @@ pub fn unpack_blk_path(
     unpack_blk_path_with_flags(path, output_dir, limit, &ImageExportFlags::default())
 }
 
+fn is_heavy_non_blk_ext(low: &str) -> bool {
+    [
+        ".so", ".dex", ".arsc", ".bank", ".fsb", ".mp4", ".apk", ".obb", ".rsa", ".sf", ".mf",
+    ]
+    .iter()
+    .any(|ext| low.ends_with(ext))
+}
+
+fn lowercase_ext_key(name: &str) -> String {
+    let norm = norm_path(name);
+    let base = norm.rsplit('/').next().unwrap_or(&norm);
+    match base.rsplit_once('.') {
+        Some((_, ext)) if !ext.is_empty() => ext.to_owned(),
+        _ => "none".to_owned(),
+    }
+}
+
+fn read_zip_blk_plxe_or_xml<R: Read + std::io::Seek>(
+    z: &mut ZipArchive<R>,
+    out: &mut Vec<(String, Vec<u8>)>,
+) {
+    for i in 0..z.len() {
+        let Ok(mut e) = z.by_index(i) else {
+            continue;
+        };
+        if e.is_dir() || e.size() > MAX_FILE_BYTES as u64 {
+            continue;
+        }
+        let Ok(name) = e.name() else {
+            continue;
+        };
+        let name_owned = name.into_owned();
+        let low = name_owned.to_ascii_lowercase();
+        if is_heavy_non_blk_ext(&low) {
+            continue;
+        }
+        let is_xml = low.ends_with(".xml");
+        let mut head = [0u8; 4];
+        let mut read_head = 0usize;
+        while read_head < 4 {
+            match e.read(&mut head[read_head..]) {
+                Ok(0) => break,
+                Ok(n) => read_head += n,
+                Err(_) => {
+                    read_head = 0;
+                    break;
+                }
+            }
+        }
+        let magic_match = read_head == 4 && (&head == b"BLK\x1a" || &head == b"PLXE");
+        if !is_xml && !magic_match {
+            continue;
+        }
+        let mut buf = Vec::with_capacity((e.size() as usize).min(4 * 1024 * 1024).max(read_head));
+        buf.extend_from_slice(&head[..read_head]);
+        if e.read_to_end(&mut buf).is_ok() && buf.len() <= MAX_FILE_BYTES {
+            out.push((name_owned, buf));
+        }
+    }
+}
+
+fn collect_blk_plxe_and_frames_entries(path: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut out = Vec::new();
+    if path.is_file() {
+        if split_apk::is_split_container_path(path) {
+            let vc = split_apk::VirtualSplitContainer::open(path)?;
+            if vc.inner_apks.iter().any(|n| n == "<aab>" || n == "<apk>")
+                || vc.inner_apks.iter().any(|n| n.contains('!'))
+            {
+                let batch = vc.read_entries_batch(|e| {
+                    !is_heavy_non_blk_ext(&e.virtual_path.to_ascii_lowercase())
+                })?;
+                for (_, vp, data) in batch {
+                    if data.len() <= MAX_FILE_BYTES
+                        && (data.starts_with(b"BLK\x1a")
+                            || data.starts_with(b"PLXE")
+                            || vp.to_ascii_lowercase().ends_with(".xml"))
+                    {
+                        out.push((vp, data));
+                    }
+                }
+            } else {
+                let f = File::open(&vc.outer_path)
+                    .with_context(|| format!("opening {}", vc.outer_path.display()))?;
+                let mut outer = ZipArchive::new(f)
+                    .with_context(|| format!("reading split {}", vc.outer_path.display()))?;
+                for apk_name in &vc.inner_apks {
+                    let Ok(mut apk_entry) = outer.by_name(apk_name) else {
+                        continue;
+                    };
+                    if apk_entry.size() > split_apk::MAX_INNER_APK_BYTES as u64 {
+                        continue;
+                    }
+                    let mut apk_bytes = Vec::new();
+                    if apk_entry.read_to_end(&mut apk_bytes).is_err() {
+                        continue;
+                    }
+                    if let Ok(mut inner) = ZipArchive::new(std::io::Cursor::new(apk_bytes)) {
+                        read_zip_blk_plxe_or_xml(&mut inner, &mut out);
+                    }
+                }
+            }
+            out.sort_by(|a, b| a.0.cmp(&b.0));
+            return Ok(out);
+        }
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if ext == "apk" || ext == "zip" {
+            let f = File::open(path).with_context(|| format!("opening {}", path.display()))?;
+            let mut z =
+                ZipArchive::new(f).with_context(|| format!("reading zip {}", path.display()))?;
+            read_zip_blk_plxe_or_xml(&mut z, &mut out);
+            out.sort_by(|a, b| a.0.cmp(&b.0));
+            return Ok(out);
+        }
+        let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+        let name = path
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.display().to_string());
+        out.push((name, bytes));
+        return Ok(out);
+    }
+    ensure!(path.is_dir(), "input path not found: {}", path.display());
+    let mut stack = vec![path.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if p.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            let rel = p
+                .strip_prefix(path)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let low = rel.to_ascii_lowercase();
+            if is_heavy_non_blk_ext(&low) {
+                continue;
+            }
+            let Ok(meta) = fs::metadata(&p) else {
+                continue;
+            };
+            if meta.len() > MAX_FILE_BYTES as u64 {
+                continue;
+            }
+            let is_xml = low.ends_with(".xml");
+            if !is_xml {
+                let Ok(mut f) = File::open(&p) else {
+                    continue;
+                };
+                let mut head = [0u8; 4];
+                if f.read_exact(&mut head).is_err() || (&head != b"BLK\x1a" && &head != b"PLXE") {
+                    continue;
+                }
+            }
+            if let Ok(bytes) = fs::read(&p) {
+                out.push((rel, bytes));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(out)
+}
+
 pub fn unpack_blk_path_with_flags(
     path: &Path,
     output_dir: Option<&Path>,
     limit: usize,
     flags: &ImageExportFlags,
 ) -> Result<BlkUnpackReport> {
-    let entries = collect_matching_entries(path, |low| {
-        low.ends_with(".dds") || low.ends_with(".bin") || low.ends_with(".xml")
-    })?;
+    let entries = collect_blk_plxe_and_frames_entries(path)?;
     let cap = limit.max(1);
     let mut atlas_xmls: HashMap<String, (String, Vec<u8>)> = HashMap::new();
     let mut plxe_encrypted_xml = 0usize;
+    let mut plxe_encrypted_total = 0usize;
+    let mut plxe_by_ext: BTreeMap<String, usize> = BTreeMap::new();
     for (name, bytes) in &entries {
         let low = norm_path(name);
-        if low.ends_with(".xml") {
-            if bytes.starts_with(b"PLXE") {
+        if bytes.starts_with(b"PLXE") {
+            let ext = lowercase_ext_key(name);
+            plxe_encrypted_total += 1;
+            *plxe_by_ext.entry(ext.clone()).or_insert(0) += 1;
+            if ext == "xml" {
                 plxe_encrypted_xml += 1;
-            } else if bytes.windows(7).any(|w| w == b"<Frames")
-                && let Some(stem_key) = low.strip_suffix(".xml")
-            {
-                atlas_xmls.insert(stem_key.to_owned(), (name.clone(), bytes.clone()));
             }
+        } else if low.ends_with(".xml")
+            && bytes.windows(7).any(|w| w == b"<Frames")
+            && let Some(stem_key) = low.strip_suffix(".xml")
+        {
+            atlas_xmls.insert(stem_key.to_owned(), (name.clone(), bytes.clone()));
         }
     }
 
     let dds_dir = output_dir.map(|d| d.join("blk_textures"));
     let bin_dir = output_dir.map(|d| d.join("blk_bins"));
+    let files_dir = output_dir.map(|d| d.join("blk_files"));
     let spr_dir = output_dir.map(|d| d.join("blk_sprites"));
     if let Some(ref d) = dds_dir {
         fs::create_dir_all(d)?;
@@ -1320,6 +1539,10 @@ pub fn unpack_blk_path_with_flags(
     let mut dds_supercompressed_samples = Vec::new();
     let mut blk_bin_total = 0usize;
     let mut blk_bin_decoded = 0usize;
+    let mut blk_other_total = 0usize;
+    let mut blk_other_decoded = 0usize;
+    let mut blk_other_exported = 0usize;
+    let mut blk_decoded_by_ext: BTreeMap<String, usize> = BTreeMap::new();
     let mut blk_v4_encrypted = 0usize;
     let mut atlas_xml_matched = 0usize;
     let mut atlas_sprites_sliced = 0usize;
@@ -1328,16 +1551,19 @@ pub fn unpack_blk_path_with_flags(
     let mut atlases = Vec::new();
 
     for (name, bytes) in entries {
-        let low = norm_path(&name);
-        let is_dds = low.ends_with(".dds");
-        let is_bin = low.ends_with(".bin");
-        if (!is_dds && !is_bin) || !bytes.starts_with(b"BLK\x1a") {
+        if !bytes.starts_with(b"BLK\x1a") {
             continue;
         }
+        let low = norm_path(&name);
+        let ext = lowercase_ext_key(&name);
+        let is_dds = ext == "dds";
+        let is_bin = ext == "bin";
         if is_dds {
             blk_dds_total += 1;
-        } else {
+        } else if is_bin {
             blk_bin_total += 1;
+        } else {
+            blk_other_total += 1;
         }
         let outcome = match decode_blk_bytes(&bytes) {
             Ok(o) => o,
@@ -1357,6 +1583,8 @@ pub fn unpack_blk_path_with_flags(
             BlkDecodeOutcome::Decompressed { bytes, .. } => bytes,
         };
 
+        *blk_decoded_by_ext.entry(ext.clone()).or_insert(0) += 1;
+
         if is_bin {
             blk_bin_decoded += 1;
             if let Some(ref dir) = bin_dir
@@ -1365,6 +1593,39 @@ pub fn unpack_blk_path_with_flags(
                 let stem = sanitize_stem(&name, "blk_bin");
                 let out_path = dir.join(format!("{stem}.dec.bin"));
                 let _ = fs::write(&out_path, &payload);
+            }
+            continue;
+        }
+
+        if !is_dds {
+            blk_other_decoded += 1;
+            if let Some(ref dir) = files_dir
+                && blk_other_exported < cap
+            {
+                fs::create_dir_all(dir)?;
+                let base_no_ext = if ext == "none" {
+                    name.as_str()
+                } else {
+                    name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(&name)
+                };
+                let stem = sanitize_stem(base_no_ext, "blk_file");
+                let out_ext = if ext == "au"
+                    && payload.len() >= 12
+                    && &payload[0..4] == b"RIFF"
+                    && &payload[8..12] == b"WAVE"
+                {
+                    "wav"
+                } else if ext == "au" && payload.starts_with(b"OggS") {
+                    "ogg"
+                } else if ext == "none" {
+                    "dec"
+                } else {
+                    ext.as_str()
+                };
+                let out_path = dir.join(format!("{stem}.{out_ext}"));
+                if fs::write(&out_path, &payload).is_ok() {
+                    blk_other_exported += 1;
+                }
             }
             continue;
         }
@@ -1493,6 +1754,8 @@ pub fn unpack_blk_path_with_flags(
 
     Ok(BlkUnpackReport {
         status: status.into(),
+        blk_total: blk_dds_total + blk_bin_total + blk_other_total,
+        blk_decoded: blk_dds_decoded + blk_bin_decoded + blk_other_decoded,
         blk_dds_total,
         blk_dds_decoded,
         blk_dds_png_exported,
@@ -1501,8 +1764,14 @@ pub fn unpack_blk_path_with_flags(
         dds_supercompressed_samples,
         blk_bin_total,
         blk_bin_decoded,
+        blk_other_total,
+        blk_other_decoded,
+        blk_other_exported,
+        blk_decoded_by_ext,
         blk_v4_encrypted,
         plxe_encrypted_xml,
+        plxe_encrypted_total,
+        plxe_by_ext,
         atlas_xml_matched,
         atlas_sprites_sliced,
         ribbons_mirrored,
@@ -5259,4 +5528,406 @@ pub fn encode_rgba8_with_flags(
         return Ok(("webp", encode_rgba8_webp_lossless(cw, ch, &buf)?));
     }
     Ok(("png", encode_rgba8_png(cw, ch, &buf)?))
+}
+
+// ============================================================================
+// LibGDX / Spine Text TextureAtlas (.atlas) Parser & Sprite Slicer
+// ============================================================================
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct GdxAtlasReport {
+    pub status: String,
+    pub atlas_files: usize,
+    pub pages_decoded: usize,
+    pub regions_parsed: usize,
+    pub sprites_sliced: usize,
+    pub nine_slice_hints: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub page_entries: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spine_atlas_stems: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_dir: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct GdxRegionSpec {
+    page_name: String,
+    name: String,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    rotate_deg: i32,
+    index: i32,
+    splits: Option<[i32; 4]>,
+}
+
+fn parse_i32_tuple(val: &str) -> Vec<i32> {
+    val.split(',')
+        .filter_map(|p| p.trim().parse::<i32>().ok())
+        .collect()
+}
+
+fn parse_gdx_atlas_text(text: &str) -> Vec<GdxRegionSpec> {
+    let mut regions = Vec::new();
+    let mut cur_page: Option<String> = None;
+    let mut cur_reg: Option<GdxRegionSpec> = None;
+    let mut expecting_page = true;
+
+    let flush = |reg: &mut Option<GdxRegionSpec>, out: &mut Vec<GdxRegionSpec>| {
+        if let Some(r) = reg.take()
+            && r.w > 0
+            && r.h > 0
+            && !r.page_name.is_empty()
+        {
+            out.push(r);
+        }
+    };
+
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            flush(&mut cur_reg, &mut regions);
+            expecting_page = true;
+            continue;
+        }
+        if expecting_page {
+            if let Some((k, _)) = trimmed.split_once(':') {
+                // Header key-value line on an existing page (e.g. size:, format:, filter:).
+                let kl = k.trim().to_ascii_lowercase();
+                if matches!(
+                    kl.as_str(),
+                    "size" | "format" | "filter" | "repeat" | "pma" | "scale"
+                ) {
+                    continue;
+                }
+            }
+            cur_page = Some(trimmed.replace('\\', "/"));
+            expecting_page = false;
+            continue;
+        }
+        let is_indented = line.starts_with(' ') || line.starts_with('\t');
+        if let Some((k_raw, v_raw)) = trimmed.split_once(':') {
+            let k = k_raw.trim().to_ascii_lowercase();
+            let v = v_raw.trim();
+            if !is_indented
+                && matches!(
+                    k.as_str(),
+                    "size" | "format" | "filter" | "repeat" | "pma" | "scale"
+                )
+                && cur_reg.is_none()
+            {
+                continue;
+            }
+            if let Some(reg) = cur_reg.as_mut() {
+                match k.as_str() {
+                    "rotate" => {
+                        reg.rotate_deg = match v.to_ascii_lowercase().as_str() {
+                            "true" | "90" => 90,
+                            "180" => 180,
+                            "270" => 270,
+                            _ => 0,
+                        };
+                    }
+                    "xy" => {
+                        let t = parse_i32_tuple(v);
+                        if t.len() >= 2 {
+                            reg.x = t[0];
+                            reg.y = t[1];
+                        }
+                    }
+                    "size" => {
+                        let t = parse_i32_tuple(v);
+                        if t.len() >= 2 {
+                            reg.w = t[0];
+                            reg.h = t[1];
+                        }
+                    }
+                    "bounds" => {
+                        let t = parse_i32_tuple(v);
+                        if t.len() >= 4 {
+                            reg.x = t[0];
+                            reg.y = t[1];
+                            reg.w = t[2];
+                            reg.h = t[3];
+                        }
+                    }
+                    "split" | "splits" => {
+                        let t = parse_i32_tuple(v);
+                        if t.len() >= 4 {
+                            reg.splits = Some([t[0], t[1], t[2], t[3]]);
+                        }
+                    }
+                    "index" => {
+                        if let Ok(idx) = v.parse::<i32>() {
+                            reg.index = idx;
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+        }
+        // New region header line (either non-indented or no colon).
+        flush(&mut cur_reg, &mut regions);
+        if let Some(ref page) = cur_page {
+            // If this line ends with a page image extension and we saw no region keys, treat as new page.
+            let low = trimmed.to_ascii_lowercase();
+            if (low.ends_with(".png") || low.ends_with(".webp") || low.ends_with(".jpg"))
+                && !is_indented
+            {
+                cur_page = Some(trimmed.replace('\\', "/"));
+                continue;
+            }
+            cur_reg = Some(GdxRegionSpec {
+                page_name: page.clone(),
+                name: trimmed.to_owned(),
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+                rotate_deg: 0,
+                index: -1,
+                splits: None,
+            });
+        }
+    }
+    flush(&mut cur_reg, &mut regions);
+    regions
+}
+
+fn crop_gdx_region_rgba8(
+    src: &[u8],
+    sw: u32,
+    sh: u32,
+    reg: &GdxRegionSpec,
+) -> Option<(u32, u32, Vec<u8>)> {
+    if reg.w <= 0 || reg.h <= 0 || reg.x < 0 || reg.y < 0 || sw == 0 || sh == 0 {
+        return None;
+    }
+    let (sheet_w, sheet_h) = match reg.rotate_deg {
+        90 | 270 => (reg.h as u32, reg.w as u32),
+        _ => (reg.w as u32, reg.h as u32),
+    };
+    let rx = reg.x as u32;
+    let ry = reg.y as u32;
+    if rx >= sw || ry >= sh {
+        return None;
+    }
+    let rw = sheet_w.min(sw - rx) as usize;
+    let rh = sheet_h.min(sh - ry) as usize;
+    if rw == 0 || rh == 0 {
+        return None;
+    }
+    let sw_u = sw as usize;
+    let mut raw = Vec::with_capacity(rw * rh * 4);
+    for row in 0..rh {
+        let sy = ry as usize + row;
+        let off = (sy * sw_u + rx as usize) * 4;
+        raw.extend_from_slice(&src[off..off + rw * 4]);
+    }
+    match reg.rotate_deg {
+        // LibGDX TextureAtlas stores rotate=true/90 CCW; rotate 90 deg CW to restore upright.
+        90 => {
+            let nw = rh;
+            let nh = rw;
+            let mut out = vec![0u8; nw * nh * 4];
+            for py in 0..rh {
+                for px in 0..rw {
+                    let s = (py * rw + px) * 4;
+                    let nx = rh - 1 - py;
+                    let ny = px;
+                    let d = (ny * nw + nx) * 4;
+                    out[d..d + 4].copy_from_slice(&raw[s..s + 4]);
+                }
+            }
+            Some((nw as u32, nh as u32, out))
+        }
+        180 => {
+            let mut out = vec![0u8; rw * rh * 4];
+            for py in 0..rh {
+                for px in 0..rw {
+                    let s = (py * rw + px) * 4;
+                    let nx = rw - 1 - px;
+                    let ny = rh - 1 - py;
+                    let d = (ny * rw + nx) * 4;
+                    out[d..d + 4].copy_from_slice(&raw[s..s + 4]);
+                }
+            }
+            Some((rw as u32, rh as u32, out))
+        }
+        270 => {
+            let nw = rh;
+            let nh = rw;
+            let mut out = vec![0u8; nw * nh * 4];
+            for py in 0..rh {
+                for px in 0..rw {
+                    let s = (py * rw + px) * 4;
+                    let nx = py;
+                    let ny = rw - 1 - px;
+                    let d = (ny * nw + nx) * 4;
+                    out[d..d + 4].copy_from_slice(&raw[s..s + 4]);
+                }
+            }
+            Some((nw as u32, nh as u32, out))
+        }
+        _ => Some((rw as u32, rh as u32, raw)),
+    }
+}
+
+pub fn unpack_gdx_atlas_path(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+) -> Result<GdxAtlasReport> {
+    unpack_gdx_atlas_path_with_flags(path, output_dir, limit, &ImageExportFlags::default())
+}
+
+pub fn unpack_gdx_atlas_path_with_flags(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+    flags: &ImageExportFlags,
+) -> Result<GdxAtlasReport> {
+    let atlas_entries = collect_matching_entries(path, |low| low.ends_with(".atlas"))?;
+    if atlas_entries.is_empty() {
+        return Ok(GdxAtlasReport {
+            status: "complete".into(),
+            output_dir: output_dir.map(|p| p.display().to_string()),
+            ..Default::default()
+        });
+    }
+    let png_entries = collect_matching_entries(path, |low| low.ends_with(".png"))?;
+    let mut png_by_path: HashMap<String, (String, Vec<u8>)> = HashMap::new();
+    let mut png_by_base: HashMap<String, String> = HashMap::new();
+    for (p, data) in png_entries {
+        let low = norm_path(&p);
+        let base = low.rsplit('/').next().unwrap_or(&low).to_owned();
+        png_by_base.entry(base).or_insert_with(|| low.clone());
+        png_by_path.insert(low, (p, data));
+    }
+
+    let cap = limit.max(1);
+    let spr_root = output_dir.map(|d| d.join("gdx_sprites"));
+    let mut decoded_pages: HashMap<String, Option<(u32, u32, Vec<u8>)>> = HashMap::new();
+    let mut used_page_entries: HashSet<String> = HashSet::new();
+    let mut spine_atlas_stems = Vec::new();
+    let mut css_hints: Vec<Value> = Vec::new();
+    let mut pages_decoded = 0usize;
+    let mut regions_parsed = 0usize;
+    let mut sprites_sliced = 0usize;
+    let mut nine_slice_hints = 0usize;
+
+    for (atlas_path, atlas_bytes) in &atlas_entries {
+        let Ok(text) = std::str::from_utf8(atlas_bytes) else {
+            continue;
+        };
+        let regions = parse_gdx_atlas_text(text);
+        if regions.is_empty() {
+            continue;
+        }
+        let norm_atlas = norm_path(atlas_path);
+        let atlas_dir = norm_atlas.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+        let atlas_stem_full = norm_atlas
+            .strip_suffix(".atlas")
+            .unwrap_or(&norm_atlas)
+            .to_owned();
+        spine_atlas_stems.push(atlas_stem_full.clone());
+        let atlas_folder = sanitize_stem(
+            atlas_stem_full.rsplit('/').next().unwrap_or("atlas"),
+            "atlas",
+        );
+        let sub_dir = spr_root.as_ref().map(|r| r.join(&atlas_folder));
+
+        for reg in regions {
+            regions_parsed += 1;
+            let page_norm = norm_path(&reg.page_name);
+            let rel_candidate = if atlas_dir.is_empty() {
+                page_norm.clone()
+            } else {
+                format!("{atlas_dir}/{page_norm}")
+            };
+            let resolved_key = if png_by_path.contains_key(&rel_candidate) {
+                Some(rel_candidate)
+            } else if png_by_path.contains_key(&page_norm) {
+                Some(page_norm.clone())
+            } else {
+                let base = page_norm.rsplit('/').next().unwrap_or(&page_norm);
+                png_by_base.get(base).cloned()
+            };
+            let Some(page_key) = resolved_key else {
+                continue;
+            };
+            if let Some((orig_name, _)) = png_by_path.get(&page_key) {
+                used_page_entries.insert(norm_path(orig_name));
+            }
+            if !decoded_pages.contains_key(&page_key) {
+                let decoded = png_by_path
+                    .get(&page_key)
+                    .and_then(|(_, bytes)| decode_png_to_rgba8(bytes).ok());
+                if decoded.is_some() {
+                    pages_decoded += 1;
+                }
+                decoded_pages.insert(page_key.clone(), decoded);
+            }
+            let Some(Some((pw, ph, rgba))) = decoded_pages.get(&page_key) else {
+                continue;
+            };
+            if let Some(splits) = reg.splits {
+                nine_slice_hints += 1;
+                css_hints.push(json!({
+                    "source": atlas_path,
+                    "sprite": reg.name,
+                    "border_image_slice": [splits[2], splits[1], splits[3], splits[0]],
+                    "insets_lr_tb": splits,
+                }));
+            }
+            if let Some(ref sd) = sub_dir
+                && sprites_sliced < cap
+                && let Some((cw, ch, crop)) = crop_gdx_region_rgba8(rgba, *pw, *ph, &reg)
+            {
+                let _ = fs::create_dir_all(sd);
+                let base_name = if reg.index >= 0 {
+                    format!("{}_{}", reg.name, reg.index)
+                } else {
+                    reg.name.clone()
+                };
+                let fstem = sanitize_stem(&base_name, &format!("region_{sprites_sliced}"));
+                let (out_ext, enc) = encode_rgba8_with_flags(cw, ch, &crop, flags)?;
+                let dest = sd.join(format!("{fstem}.{out_ext}"));
+                if fs::write(&dest, &enc).is_ok() {
+                    sprites_sliced += 1;
+                }
+            }
+        }
+    }
+
+    if let Some(out) = output_dir
+        && !css_hints.is_empty()
+    {
+        fs::create_dir_all(out)?;
+        fs::write(
+            out.join("css_hints.json"),
+            serde_json::to_string_pretty(&css_hints)?,
+        )?;
+    }
+
+    let mut page_entries: Vec<String> = used_page_entries.into_iter().collect();
+    page_entries.sort();
+    spine_atlas_stems.sort();
+    spine_atlas_stems.dedup();
+
+    Ok(GdxAtlasReport {
+        status: "complete".into(),
+        atlas_files: atlas_entries.len(),
+        pages_decoded,
+        regions_parsed,
+        sprites_sliced,
+        nine_slice_hints,
+        page_entries,
+        spine_atlas_stems,
+        output_dir: output_dir.map(|p| p.display().to_string()),
+    })
 }

@@ -69,6 +69,7 @@ pub mod apple_archive;
 pub mod apple_bundle;
 pub mod ar_archive;
 mod arm32;
+pub mod arm32_data_references;
 pub mod artifact;
 pub mod batch_pack;
 pub mod behavioral_twin;

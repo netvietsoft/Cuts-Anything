@@ -1611,17 +1611,17 @@ const BUILD_REFERENCES: &str = "Run prepare_sweep, then run_sweep_slice until pe
      build_reference_index with include_data: true (CLI: sweep-prepare, sweep-run, xref-build \
      --include-data). Then repeat this call.";
 
-const UNSUPPORTED_REFERENCES: &str = "The reference index records data references for x86-64 and \
-     AArch64 code only, so the users of a string in this image cannot be listed. Look for the \
-     string's address in the pseudocode or instructions of candidate functions (decompile_at, \
-     read_function).";
+const UNSUPPORTED_REFERENCES: &str = "The reference index records data references for x86-64, \
+     AArch64, ARM32 and RISC-V code only, so the users of a string in this image cannot be \
+     listed. Look for the string's address in the pseudocode or instructions of candidate \
+     functions (decompile_at, read_function).";
 
 /// Architectures, as named in the string index, whose graphs produce no data
-/// references: the reference index skips i386, ARM32 and PowerPC operands
+/// references: the reference index skips i386 and PowerPC operands
 /// (PowerPC data uses are found by the quick reference scan behind the
 /// one-call tools instead).
 fn lacks_data_references(architecture: &str) -> bool {
-    matches!(architecture, "i386" | "arm")
+    architecture == "i386"
         || crate::power::Variant::for_architecture(architecture).is_some()
         || crate::sparc::Variant::for_architecture(architecture).is_some()
         || architecture == crate::avr::ARCHITECTURE

@@ -64,7 +64,13 @@ pub struct MobileGameKitReport {
     pub unity_audio_exported: usize,
     pub particle_systems_found: usize,
     pub fmod_samples_exported: usize,
+    #[serde(default)]
+    pub gdx_sprites_sliced: usize,
+    #[serde(default)]
+    pub standalone_audio_copied: usize,
     pub blk_dds_decoded: usize,
+    #[serde(default)]
+    pub blk_other_decoded: usize,
     pub bin1_decoded: usize,
     pub fgui_sprites_sliced: usize,
     pub ypm_decoded: usize,
@@ -75,6 +81,8 @@ pub struct MobileGameKitReport {
     pub nine_slice_hints: usize,
     pub blk_v4_encrypted: usize,
     pub plxe_encrypted_xml: usize,
+    #[serde(default)]
+    pub plxe_encrypted_total: usize,
     pub categories: BTreeMap<String, KitCategorySummary>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
@@ -403,13 +411,20 @@ pub fn build_mobile_game_kit(
         opts.limit,
         false,
     )?;
+    let gdx_rep = mobile_game_assets::unpack_gdx_atlas_path_with_flags(
+        input,
+        Some(&m_stage.join("gdx")),
+        opts.limit,
+        &opts.image_flags,
+    )?;
 
-    // Route BLK/BIN1/FGUI images into ui/, fx/, gameplay/
+    // Route BLK/BIN1/FGUI/LibGDX images into ui/, fx/, gameplay/
     for img_root in [
         m_stage.join("blk").join("blk_sprites"),
         m_stage.join("blk").join("blk_textures"),
         m_stage.join("bin1").join("bin1_sprites"),
         m_stage.join("fgui").join("fgui_sprites"),
+        m_stage.join("gdx").join("gdx_sprites"),
     ] {
         if !img_root.is_dir() {
             continue;
@@ -437,10 +452,47 @@ pub fn build_mobile_game_kit(
         }
     }
 
-    // Merge CSS hints from BIN1 & FGUI
+    // Route unlocked non-DDS BLK v3 files by extension into kit categories
+    let blk_files_dir = m_stage.join("blk").join("blk_files");
+    if blk_files_dir.is_dir()
+        && let Ok(rd) = fs::read_dir(&blk_files_dir)
+    {
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if !p.is_file() {
+                continue;
+            }
+            let Some(name) = p.file_name().map(|s| s.to_string_lossy().into_owned()) else {
+                continue;
+            };
+            let ext = p
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let dst_dir = match ext.as_str() {
+                "wav" | "ogg" | "mp3" | "au" => &aud_dir,
+                "ttf" | "otf" | "html" | "atlas" => &ui_dir,
+                "skel" | "skel3d" | "anim3d" => &mod_dir,
+                "fsh" | "vsh" | "glsl" | "cginc" | "vso" => &fx_dir,
+                "json" | "swl" | "msk2" | "toml" | "meta" => &lvl_dir,
+                _ => continue,
+            };
+            let dest = dst_dir.join(&name);
+            if fs::copy(&p, &dest).is_ok()
+                && matches!(ext.as_str(), "wav" | "ogg" | "mp3")
+                && opts.audio_format != AudioOutputFormat::Native
+            {
+                let _ = maybe_transcode_audio_file(&dest, &ext, opts.audio_format, &mut warnings);
+            }
+        }
+    }
+
+    // Merge CSS hints from BIN1, FGUI & LibGDX
     for hp in [
         m_stage.join("bin1").join("css_hints.json"),
         m_stage.join("fgui").join("css_hints.json"),
+        m_stage.join("gdx").join("css_hints.json"),
     ] {
         if let Ok(raw) = fs::read(&hp)
             && let Ok(Value::Array(arr)) = serde_json::from_slice::<Value>(&raw)
@@ -495,6 +547,20 @@ pub fn build_mobile_game_kit(
         flatbuffers_decoded = fb_rep.files_decoded;
     }
 
+    // Harvest standalone non-Unity audio, fonts, Spine skeletons, and loose images
+    let standalone_audio_copied = harvest_standalone_assets(
+        input,
+        &gdx_rep.page_entries,
+        &gdx_rep.spine_atlas_stems,
+        &ui_dir,
+        &gp_dir,
+        &fx_dir,
+        &aud_dir,
+        &mod_dir,
+        opts,
+        &mut warnings,
+    );
+
     // Clean staging scratch inside output directory
     let _ = fs::remove_dir_all(&staging);
 
@@ -517,7 +583,10 @@ pub fn build_mobile_game_kit(
         unity_audio_exported,
         particle_systems_found,
         fmod_samples_exported: fmod_rep.samples_exported,
+        gdx_sprites_sliced: gdx_rep.sprites_sliced,
+        standalone_audio_copied,
         blk_dds_decoded: blk_rep.blk_dds_decoded,
+        blk_other_decoded: blk_rep.blk_other_decoded,
         bin1_decoded: bin1_rep.bin1_decoded,
         fgui_sprites_sliced: fgui_rep.fui_sprites_sliced,
         ypm_decoded: ypm_rep.ypm_decoded,
@@ -528,10 +597,175 @@ pub fn build_mobile_game_kit(
         nine_slice_hints,
         blk_v4_encrypted: blk_rep.blk_v4_encrypted,
         plxe_encrypted_xml: blk_rep.plxe_encrypted_xml,
+        plxe_encrypted_total: blk_rep.plxe_encrypted_total,
         categories,
         warnings,
         manifest_path: manifest_path.display().to_string(),
     };
     fs::write(&manifest_path, serde_json::to_string_pretty(&report)?)?;
     Ok(report)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn harvest_standalone_assets(
+    input: &Path,
+    atlas_pages: &[String],
+    spine_stems: &[String],
+    ui_dir: &Path,
+    gp_dir: &Path,
+    fx_dir: &Path,
+    aud_dir: &Path,
+    mod_dir: &Path,
+    opts: &MobileGameKitOptions,
+    warnings: &mut Vec<String>,
+) -> usize {
+    use std::collections::HashSet;
+    let page_set: HashSet<String> = atlas_pages
+        .iter()
+        .map(|s| s.replace('\\', "/").to_ascii_lowercase())
+        .collect();
+    let spine_set: HashSet<String> = spine_stems
+        .iter()
+        .map(|s| s.replace('\\', "/").to_ascii_lowercase())
+        .collect();
+
+    let mut copied_audio = 0usize;
+    let mut copied_misc = 0usize;
+    let cap = opts.limit.max(1);
+
+    let mut route = |vpath: &str, bytes: &[u8]| {
+        let norm = vpath.replace('\\', "/");
+        let low = norm.to_ascii_lowercase();
+        // Skip Android framework res/ files and archive internals.
+        if low.starts_with("res/") || low.starts_with("meta-inf/") {
+            return;
+        }
+        let base = norm.rsplit('/').next().unwrap_or(&norm);
+        let Some((_, ext_raw)) = base.rsplit_once('.') else {
+            return;
+        };
+        let ext = ext_raw.to_ascii_lowercase();
+        match ext.as_str() {
+            "mp3" | "ogg" | "wav" => {
+                if copied_audio >= cap {
+                    return;
+                }
+                let dest = aud_dir.join(base);
+                if !dest.exists() && fs::write(&dest, bytes).is_ok() {
+                    copied_audio += 1;
+                    if opts.audio_format != AudioOutputFormat::Native {
+                        let _ =
+                            maybe_transcode_audio_file(&dest, &ext, opts.audio_format, warnings);
+                    }
+                }
+            }
+            "ttf" | "otf" | "fnt" => {
+                if copied_misc >= cap {
+                    return;
+                }
+                let dest = ui_dir.join(base);
+                if !dest.exists() && fs::write(&dest, bytes).is_ok() {
+                    copied_misc += 1;
+                }
+            }
+            "json" => {
+                if let Some(stem) = low.strip_suffix(".json")
+                    && spine_set.contains(stem)
+                {
+                    let dest = mod_dir.join(base);
+                    let _ = fs::write(&dest, bytes);
+                }
+            }
+            "atlas" => {
+                let dest = mod_dir.join(base);
+                if !dest.exists() {
+                    let _ = fs::write(&dest, bytes);
+                }
+            }
+            "png" | "webp" => {
+                if page_set.contains(&low) || copied_misc >= cap {
+                    return;
+                }
+                let is_fx = is_fx_name(base);
+                let dst_dir = if is_fx {
+                    fx_dir
+                } else if is_ui_name(base) {
+                    ui_dir
+                } else {
+                    gp_dir
+                };
+                let dest = dst_dir.join(base);
+                if !dest.exists() && fs::write(&dest, bytes).is_ok() {
+                    copied_misc += 1;
+                }
+            }
+            _ => {}
+        }
+    };
+
+    if input.is_file() {
+        if let Some(ext) = input.extension().and_then(|s| s.to_str())
+            && matches!(ext.to_ascii_lowercase().as_str(), "apk" | "zip")
+            && let Ok(f) = File::open(input)
+            && let Ok(mut z) = ZipArchive::new(f)
+        {
+            for i in 0..z.len() {
+                let Ok(mut e) = z.by_index(i) else { continue };
+                if e.is_dir() || e.size() > 32 * 1024 * 1024 {
+                    continue;
+                }
+                let Ok(name) = e.name() else { continue };
+                let name_owned = name.into_owned();
+                let low = name_owned.to_ascii_lowercase();
+                if low.starts_with("res/")
+                    || low.starts_with("meta-inf/")
+                    || !matches!(
+                        low.rsplit_once('.').map(|(_, x)| x),
+                        Some(
+                            "mp3"
+                                | "ogg"
+                                | "wav"
+                                | "ttf"
+                                | "otf"
+                                | "fnt"
+                                | "json"
+                                | "atlas"
+                                | "png"
+                                | "webp"
+                        )
+                    )
+                {
+                    continue;
+                }
+                let mut buf = Vec::new();
+                if e.read_to_end(&mut buf).is_ok() {
+                    route(&name_owned, &buf);
+                }
+            }
+        }
+    } else if input.is_dir() {
+        let mut stack = vec![input.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let Ok(rd) = fs::read_dir(&dir) else { continue };
+            for ent in rd.flatten() {
+                let p = ent.path();
+                if p.is_dir() {
+                    stack.push(p);
+                    continue;
+                }
+                let rel = p
+                    .strip_prefix(input)
+                    .unwrap_or(&p)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if let Ok(meta) = fs::metadata(&p)
+                    && meta.len() <= 32 * 1024 * 1024
+                    && let Ok(bytes) = fs::read(&p)
+                {
+                    route(&rel, &bytes);
+                }
+            }
+        }
+    }
+    copied_audio
 }

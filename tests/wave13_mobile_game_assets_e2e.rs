@@ -910,3 +910,427 @@ fn test_wave14_p11_p21_webp_trim_mirror_and_kit_layout() {
     assert!(out_dir.join("kit-manifest.json").is_file());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_blk_v3_all_extensions_and_plxe_inventory() {
+    fn wrap_blk_v3(payload: &[u8]) -> Vec<u8> {
+        let frame = zstd_raw_frame(payload);
+        let hlen = 40u32;
+        let eo0 = hlen + frame.len() as u32;
+        let mut blk = Vec::new();
+        blk.extend_from_slice(b"BLK\x1a");
+        blk.extend_from_slice(&3u32.to_le_bytes());
+        blk.extend_from_slice(&0u32.to_le_bytes());
+        blk.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        blk.extend_from_slice(&[0u8; 16]);
+        blk.extend_from_slice(&hlen.to_le_bytes());
+        blk.extend_from_slice(&eo0.to_le_bytes());
+        blk.extend_from_slice(&frame);
+        blk
+    }
+
+    let dir = temp_dir("blk_all_ext");
+    let in_dir = dir.join("in");
+    let out_dir = dir.join("out");
+    fs::create_dir_all(&in_dir).unwrap();
+
+    let mut wav = b"RIFF".to_vec();
+    wav.extend_from_slice(&36u32.to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&[0u8; 28]);
+
+    let assets: &[(&str, &[u8])] = &[
+        ("shader.fsh", b"void main() { gl_FragColor = vec4(1.0); }"),
+        ("shader.vsh", b"void main() { gl_Position = vec4(0.0); }"),
+        ("lib.glsl", b"float fn(float x) { return x; }"),
+        ("scene.vso", b"{\"vso\":true}"),
+        ("rig.skel", b"SKELDATA"),
+        ("font.ttf", b"\x00\x01\x00\x00FONT"),
+        ("meta.json", b"{\"ok\":1}"),
+        ("click.au", &wav),
+    ];
+    for (name, body) in assets {
+        fs::write(in_dir.join(name), wrap_blk_v3(body)).unwrap();
+    }
+    fs::write(in_dir.join("enc.xml"), b"PLXE\x01\x00\x00\x00a").unwrap();
+    fs::write(in_dir.join("enc.lua"), b"PLXE\x01\x00\x00\x00b").unwrap();
+    fs::write(in_dir.join("enc.json"), b"PLXE\x01\x00\x00\x00c").unwrap();
+    // Unrelated plain file must not be counted.
+    fs::write(in_dir.join("plain.txt"), b"hello").unwrap();
+
+    let rep = unpack_blk_path(&in_dir, Some(&out_dir), 50).unwrap();
+    assert_eq!(rep.status, "complete");
+    assert_eq!(rep.blk_total, 8);
+    assert_eq!(rep.blk_decoded, 8);
+    assert_eq!(rep.blk_other_total, 8);
+    assert_eq!(rep.blk_other_decoded, 8);
+    assert_eq!(rep.blk_other_exported, 8);
+    assert_eq!(rep.plxe_encrypted_total, 3);
+    assert_eq!(rep.plxe_encrypted_xml, 1);
+    assert_eq!(rep.plxe_by_ext.get("lua"), Some(&1));
+    assert_eq!(rep.plxe_by_ext.get("json"), Some(&1));
+    for ext in ["fsh", "vsh", "glsl", "vso", "skel", "ttf", "json", "au"] {
+        assert_eq!(
+            rep.blk_decoded_by_ext.get(ext),
+            Some(&1),
+            "missing decoded ext {ext}"
+        );
+    }
+    assert!(out_dir.join("blk_files").join("shader.fsh").is_file());
+    assert!(out_dir.join("blk_files").join("click.wav").is_file());
+    assert_eq!(
+        fs::read(out_dir.join("blk_files").join("meta.json")).unwrap(),
+        b"{\"ok\":1}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_arm32_thumb2_pic_quick_refs_and_sweep_strings_xrefs() {
+    use cuts::discovery::DiscoveryLimits;
+    use cuts::function_index;
+    use cuts::image::Image;
+    use cuts::quick_refs::{self, BuildOutcome, ReferenceSource};
+    use cuts::references;
+    use cuts::store::{open_snapshot, snapshot_input};
+    use cuts::strings::{self, ReferenceIndexState, StringBuild, StringQuery};
+    use cuts::sweep;
+
+    // Minimal ELF32 EM_ARM (40), ET_DYN (3), single RWX PT_LOAD mapped at VA 0x0.
+    // Code at 0x1000 (Thumb, e_entry = 0x1001):
+    //   0x1000: LDR r1, [pc, #0x08]   (0x4902 -> lit_va = ((0x1004)&!3)+8 = 0x100c)
+    //   0x1002: NOP                   (0xbf00)
+    //   0x1004: ADD r1, pc            (0x4479 -> pc+4 = 0x1008; target = 0x1008 + off = 0x2001)
+    //   0x1006: BX lr                 (0x4770)
+    //   0x100c: off = 0x2001 - 0x1008 = 0x00000ff9
+    // String at 0x2001 (odd VA to also guard unaligned Thumb ADD PC bias!):
+    //   "config_manifest.xml\0"
+    let str_va = 0x2001u32;
+    let code_va = 0x1000u32;
+    let add_pc_va = 0x1004u32;
+    let lit_off = str_va.wrapping_sub(add_pc_va.wrapping_add(4));
+    let mut elf = vec![0u8; 0x2100];
+    elf[0..4].copy_from_slice(b"\x7fELF");
+    elf[4] = 1; // ELFCLASS32
+    elf[5] = 1; // ELFDATA2LSB
+    elf[6] = 1; // EV_CURRENT
+    elf[16..18].copy_from_slice(&3u16.to_le_bytes()); // ET_DYN
+    elf[18..20].copy_from_slice(&40u16.to_le_bytes()); // EM_ARM
+    elf[20..24].copy_from_slice(&1u32.to_le_bytes()); // e_version
+    elf[24..28].copy_from_slice(&(code_va | 1).to_le_bytes()); // e_entry (Thumb bit)
+    elf[28..32].copy_from_slice(&52u32.to_le_bytes()); // e_phoff
+    elf[40..42].copy_from_slice(&52u16.to_le_bytes()); // e_ehsize
+    elf[42..44].copy_from_slice(&32u16.to_le_bytes()); // e_phentsize
+    elf[44..46].copy_from_slice(&1u16.to_le_bytes()); // e_phnum
+    // PT_LOAD: offset 0, vaddr 0, paddr 0, filesz 0x2100, memsz 0x2100, flags PF_R|PF_W|PF_X=7
+    let ph = 52usize;
+    elf[ph..ph + 4].copy_from_slice(&1u32.to_le_bytes());
+    elf[ph + 4..ph + 8].copy_from_slice(&0u32.to_le_bytes());
+    elf[ph + 8..ph + 12].copy_from_slice(&0u32.to_le_bytes());
+    elf[ph + 12..ph + 16].copy_from_slice(&0u32.to_le_bytes());
+    let elf_len = elf.len() as u32;
+    elf[ph + 16..ph + 20].copy_from_slice(&elf_len.to_le_bytes());
+    elf[ph + 20..ph + 24].copy_from_slice(&elf_len.to_le_bytes());
+    elf[ph + 24..ph + 28].copy_from_slice(&7u32.to_le_bytes());
+    elf[ph + 28..ph + 32].copy_from_slice(&0x1000u32.to_le_bytes());
+
+    let c = code_va as usize;
+    elf[c..c + 2].copy_from_slice(&0x4902u16.to_le_bytes()); // LDR r1, [pc, #8]
+    elf[c + 2..c + 4].copy_from_slice(&0xbf00u16.to_le_bytes()); // NOP
+    elf[c + 4..c + 6].copy_from_slice(&0x4479u16.to_le_bytes()); // ADD r1, pc
+    elf[c + 6..c + 8].copy_from_slice(&0x4770u16.to_le_bytes()); // BX lr
+    elf[c + 12..c + 16].copy_from_slice(&lit_off.to_le_bytes());
+    let s = str_va as usize;
+    elf[s..s + 20].copy_from_slice(b"config_manifest.xml\0");
+
+    let dir = temp_dir("arm32_pic_xrefs");
+    let src = dir.join("pic_thumb.so");
+    let store = dir.join("store");
+    fs::create_dir_all(&store).unwrap();
+    fs::write(&src, &elf).unwrap();
+
+    let binary_id = snapshot_input(&src, &store, 1024 * 1024).unwrap().binary_id;
+    let snapshot = open_snapshot(&store, &binary_id).unwrap();
+    let image = Image::open(&snapshot).unwrap();
+
+    // 1. Quick-ref one-call index.
+    let fidx = function_index::build(&store, &binary_id, &snapshot, &image).unwrap();
+    let BuildOutcome::Ready(qrefs) =
+        quick_refs::build(&store, &binary_id, &snapshot, &image, &fidx, None, &|_| {}).unwrap()
+    else {
+        panic!("expected Ready quick_refs");
+    };
+    let qhits = qrefs.references_to(u64::from(str_va), u64::from(str_va) + 1, 0, 16);
+    assert!(
+        qhits
+            .1
+            .iter()
+            .any(|r| r.source == u64::from(add_pc_va) && r.target == u64::from(str_va)),
+        "expected quick_refs hit from 0x{add_pc_va:x} -> 0x{str_va:x}, got {:?}",
+        qhits.1
+    );
+
+    // 2. Sweep-based references + strings-xrefs + page_from.
+    let StringBuild::Built(str_idx) = strings::build(&store, &binary_id).unwrap() else {
+        panic!("expected Built string index");
+    };
+    let prepared = sweep::prepare_sweep(&store, &binary_id, DiscoveryLimits::default()).unwrap();
+    while sweep::run_sweep_slice(&store, &binary_id, &prepared.sweep_id, 8)
+        .unwrap()
+        .pending
+        > 0
+    {}
+    let ref_idx =
+        references::build_with_options(&store, &binary_id, &prepared.sweep_id, true).unwrap();
+    assert!(
+        ref_idx.metadata.coverage.data_references > 0,
+        "expected ARM32 data_references > 0"
+    );
+    let rpage = references::page(
+        &store,
+        &binary_id,
+        &ref_idx.index_id,
+        u64::from(str_va),
+        0,
+        8,
+    )
+    .unwrap();
+    assert!(
+        rpage
+            .references
+            .iter()
+            .any(|r| r.source == u64::from(add_pc_va)),
+        "expected sweep reference from 0x{add_pc_va:x} -> 0x{str_va:x}, got {:?}",
+        serde_json::to_string(&rpage).unwrap()
+    );
+    let srefs = strings::references_to_strings(
+        &store,
+        &binary_id,
+        &str_idx.index_id,
+        Some(&ref_idx.index_id),
+        &StringQuery {
+            contains: Some("config_manifest.xml".to_owned()),
+            ..StringQuery::default()
+        },
+        0,
+        4,
+        8,
+    )
+    .unwrap();
+    assert_eq!(srefs.reference_index.state, ReferenceIndexState::Ready);
+    assert!(
+        !srefs.strings[0].references.is_empty(),
+        "expected strings-xrefs hit for config_manifest.xml"
+    );
+    let g_id = &rpage.references[0].graph_artifact_id;
+    let faddr = rpage.references[0].function_address;
+    let dpage = references::page_from(&store, &binary_id, g_id, faddr, 0, 8).unwrap();
+    assert!(
+        dpage
+            .blocks
+            .iter()
+            .flat_map(|b| &b.references)
+            .any(|r| r.target == u64::from(str_va)),
+        "expected references::page_from hit to 0x{str_va:x}"
+    );
+
+    // Clear read-only snapshot bits on Windows before cleanup.
+    fn writable(p: &std::path::Path) {
+        if let Ok(rd) = fs::read_dir(p) {
+            for ent in rd.flatten() {
+                let path = ent.path();
+                if path.is_dir() {
+                    writable(&path);
+                } else if let Ok(md) = path.metadata() {
+                    let mut perm = md.permissions();
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    perm.set_readonly(false);
+                    let _ = fs::set_permissions(&path, perm);
+                }
+            }
+        }
+    }
+    writable(&dir);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_arm32_reg_tracker_modes_and_got_deref() {
+    use cuts::arm32_data_references::{ArmDataKind, ArmImageView, ArmRegTracker};
+    use std::collections::HashMap;
+    let thumb = serde_json::from_str("\"thumb\"").unwrap();
+    let arm = serde_json::from_str("\"arm\"").unwrap();
+
+    // 1. Thumb-16 PIC LDR + ADD PC at aligned (0 mod 4) and unaligned (2 mod 4) callsites.
+    let pic_view = ArmImageView::from_ranges(vec![(0x0, 0x0200_0000)], vec![]);
+    let mut mem = HashMap::new();
+    mem.insert(0x192eaa4u32, 0xff5a_631du32);
+    let mut t = ArmRegTracker::new();
+    let mut hits = Vec::new();
+    for (pc, bytes) in [
+        (0x192e716u64, 0x49e3u16.to_le_bytes().to_vec()),
+        (0x192e718u64, [0x0du8, 0xf1, 0x68, 0x08].to_vec()),
+        (0x192e71cu64, 0x4479u16.to_le_bytes().to_vec()),
+    ] {
+        for h in t
+            .step(thumb, pc, &bytes, &pic_view, &mut |va| {
+                mem.get(&(va as u32)).copied()
+            })
+            .iter()
+        {
+            hits.push((pc, h.kind, h.target));
+        }
+    }
+    assert!(hits.contains(&(0x192e716, ArmDataKind::Read, 0x192eaa4)));
+    assert!(hits.contains(&(0x192e71c, ArmDataKind::Address, 0x00ed_4a3d)));
+    assert!(!hits.iter().any(|h| h.2 == 0xff5a_631d));
+
+    // Unaligned 2 mod 4 ADD r0, pc -> must use pc+4 (0x192913e), not aligned 0x192913c.
+    let odd_target = 0x00ed_4a2eu32;
+    mem.insert(0x192_940c, odd_target.wrapping_sub(0x192_913e));
+    let mut t2 = ArmRegTracker::new();
+    let mut hits2 = Vec::new();
+    for (pc, bytes) in [
+        (0x192_9138u64, 0x48b4u16.to_le_bytes().to_vec()),
+        (0x192_913au64, 0x4478u16.to_le_bytes().to_vec()),
+    ] {
+        for h in t2
+            .step(thumb, pc, &bytes, &pic_view, &mut |va| {
+                mem.get(&(va as u32)).copied()
+            })
+            .iter()
+        {
+            hits2.push((pc, h.kind, h.target));
+        }
+    }
+    assert!(hits2.contains(&(0x192_913a, ArmDataKind::Address, u64::from(odd_target))));
+
+    // 2. Thumb-2 LDR.W + ADD PC (GOT) + MOVW/MOVT + LDR.W [got, reg] + ADR.W.
+    let got_view =
+        ArmImageView::from_ranges(vec![(0x0, 0x0020_0000)], vec![(0x0010_0000, 0x0010_1000)]);
+    let mut gmem = HashMap::new();
+    gmem.insert(0x2000u32, 0x0010_0000u32.wrapping_sub(0x1008));
+    gmem.insert(0x0010_0010u32, 0x0002_1234u32);
+    let mut t3 = ArmRegTracker::new();
+    let mut hits3 = Vec::new();
+    for (pc, bytes) in [
+        (0x1000u64, [0xdfu8, 0xf8, 0xfc, 0x4f].to_vec()),
+        (0x1004u64, 0x447cu16.to_le_bytes().to_vec()),
+        (0x1006u64, [0x40u8, 0xf2, 0x10, 0x02].to_vec()),
+        (0x100au64, [0xc0u8, 0xf2, 0x00, 0x02].to_vec()),
+        (0x100eu64, [0x54u8, 0xf8, 0x02, 0x00].to_vec()),
+        (0x1014u64, [0x0fu8, 0xf2, 0x00, 0x11].to_vec()),
+    ] {
+        for h in t3
+            .step(thumb, pc, &bytes, &got_view, &mut |va| {
+                gmem.get(&(va as u32)).copied()
+            })
+            .iter()
+        {
+            hits3.push((pc, h.kind, h.target));
+        }
+    }
+    assert!(hits3.contains(&(0x100e, ArmDataKind::Address, 0x0002_1234)));
+    assert!(hits3.contains(&(0x1014, ArmDataKind::Address, 0x1118)));
+
+    // 3. A32 fixed-base literal pointer + ADR + MOVW/MOVT + PIC ADD PC.
+    let fixed_view = ArmImageView::from_ranges(vec![(0x1_0000, 0x2_0000)], vec![]);
+    let mut fmem = HashMap::new();
+    fmem.insert(0x1_0108u32, 0x1_8040u32);
+    let mut t4 = ArmRegTracker::new();
+    let mut hits4 = Vec::new();
+    for (pc, w) in [
+        (0x1_0000u64, 0xe59f_0100u32),
+        (0x1_0004u64, 0xe28f_1040u32),
+        (0x1_0008u64, 0xe308_2100u32),
+        (0x1_000cu64, 0xe340_2001u32),
+    ] {
+        for h in t4
+            .step(arm, pc, &w.to_le_bytes(), &fixed_view, &mut |va| {
+                fmem.get(&(va as u32)).copied()
+            })
+            .iter()
+        {
+            hits4.push((pc, h.kind, h.target));
+        }
+    }
+    assert!(hits4.contains(&(0x1_0000, ArmDataKind::Address, 0x1_8040)));
+    assert!(hits4.contains(&(0x1_0004, ArmDataKind::Address, 0x1_004c)));
+    assert!(hits4.contains(&(0x1_000c, ArmDataKind::Address, 0x1_8100)));
+}
+
+#[test]
+fn test_gdx_atlas_rotate_split_and_mobile_game_kit_standalone() {
+    use cuts::mobile_game_assets::{ImageExportFlags, decode_png_to_rgba8};
+    use cuts::mobile_game_kit::{MobileGameKitOptions, build_mobile_game_kit};
+    use cuts::unity_media::encode_rgba8_png;
+
+    let dir = temp_dir("gdx_kit");
+    let in_dir = dir.join("in");
+    let out_dir = dir.join("kit");
+    fs::create_dir_all(&in_dir).unwrap();
+
+    // 8x8 atlas sheet:
+    // - "btn_ok" at (0,0) size 4x2 (rotate: false), red pixels, split 1,1,0,0
+    // - "rot_icon" at (0,4) size 4x2 (rotate: true -> packed 2x4 on sheet!)
+    //   Packed CCW: original top row (y=0, green at x=0..4) sits at sheet column x=0 (y=4..8).
+    let mut sheet = vec![0u8; 8 * 8 * 4];
+    for y in 0..2usize {
+        for x in 0..4usize {
+            let o = (y * 8 + x) * 4;
+            sheet[o..o + 4].copy_from_slice(&[255, 0, 0, 255]);
+        }
+    }
+    for py in 0..4usize {
+        // sheet x=0 is green (rotated top row), sheet x=1 is blue (rotated bottom row)
+        let o0 = ((4 + py) * 8) * 4;
+        sheet[o0..o0 + 4].copy_from_slice(&[0, 255, 0, 255]);
+        let o1 = ((4 + py) * 8 + 1) * 4;
+        sheet[o1..o1 + 4].copy_from_slice(&[0, 0, 255, 255]);
+    }
+    fs::write(
+        in_dir.join("ui.png"),
+        encode_rgba8_png(8, 8, &sheet).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        in_dir.join("ui.atlas"),
+        "\nui.png\nsize: 8,8\nformat: RGBA8888\nfilter: Linear,Linear\nrepeat: none\nbtn_ok\n  rotate: false\n  xy: 0, 0\n  size: 4, 2\n  split: 1, 1, 0, 0\n  orig: 4, 2\n  offset: 0, 0\n  index: -1\nrot_icon\n  rotate: true\n  xy: 0, 4\n  size: 4, 2\n  orig: 4, 2\n  offset: 0, 0\n  index: -1\n",
+    )
+    .unwrap();
+    fs::write(
+        in_dir.join("fx_click.mp3"),
+        b"ID3\x03\x00\x00\x00\x00\x00\x00",
+    )
+    .unwrap();
+    fs::write(
+        in_dir.join("cardall.png"),
+        encode_rgba8_png(4, 4, &vec![200u8; 4 * 4 * 4]).unwrap(),
+    )
+    .unwrap();
+
+    let rep = build_mobile_game_kit(
+        &in_dir,
+        &out_dir,
+        &MobileGameKitOptions {
+            limit: 100,
+            image_flags: ImageExportFlags::default(),
+            audio_format: cuts::fmod_unpack::AudioOutputFormat::Native,
+        },
+    )
+    .unwrap();
+    assert_eq!(rep.gdx_sprites_sliced, 2);
+    assert_eq!(rep.standalone_audio_copied, 1);
+    assert_eq!(rep.nine_slice_hints, 1);
+    assert!(out_dir.join("ui").join("btn_ok.png").is_file());
+    assert!(out_dir.join("audio").join("fx_click.mp3").is_file());
+    assert!(out_dir.join("gameplay").join("cardall.png").is_file());
+    assert!(out_dir.join("ui").join("css_hints.json").is_file());
+    // Verify rot_icon was unrotated back to 4x2 with green on top row and blue on bottom row.
+    let rot_bytes = fs::read(out_dir.join("ui").join("rot_icon.png")).unwrap();
+    let (rw, rh, rrgba) = decode_png_to_rgba8(&rot_bytes).unwrap();
+    assert_eq!((rw, rh), (4, 2));
+    assert_eq!(&rrgba[0..4], &[0, 255, 0, 255]);
+    assert_eq!(&rrgba[4 * 4..4 * 4 + 4], &[0, 0, 255, 255]);
+    let _ = fs::remove_dir_all(&dir);
+}
