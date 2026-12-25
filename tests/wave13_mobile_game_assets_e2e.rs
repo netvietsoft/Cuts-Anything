@@ -648,3 +648,265 @@ fn test_ypm07_11_stream_mesh_and_texture_to_glb() {
     );
     assert!(doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"].is_number());
 }
+
+#[test]
+fn test_wave14_p01_blk_supercompressed_r2_no_panic() {
+    // Synthetic DDS with FourCC "as44", dwReserved2 hi16 = 0x0401 (offset 126..128), 96B truncated payload.
+    let mut dds = vec![0u8; 128 + 96];
+    dds[0..4].copy_from_slice(b"DDS ");
+    dds[4..8].copy_from_slice(&124u32.to_le_bytes());
+    dds[12..16].copy_from_slice(&256u32.to_le_bytes());
+    dds[16..20].copy_from_slice(&256u32.to_le_bytes());
+    dds[80..84].copy_from_slice(&0x04u32.to_le_bytes());
+    dds[84..88].copy_from_slice(b"as44");
+    dds[126..128].copy_from_slice(&0x0401u16.to_le_bytes());
+
+    let err = decode_dds_to_rgba8(&dds).unwrap_err().to_string();
+    assert!(
+        err.contains("supercompressed_r2"),
+        "expected supercompressed_r2 error, got: {err}"
+    );
+
+    // Wrap in BLK\x1a v3 and ensure unpack_blk_path reports partial + dds_supercompressed_r2 == 1.
+    let dir = temp_dir("w14_p01");
+    let frame = zstd_raw_frame(&dds);
+    let hlen = 40u32;
+    let eo0 = hlen + frame.len() as u32;
+    let mut blk = Vec::new();
+    blk.extend_from_slice(b"BLK\x1a");
+    blk.extend_from_slice(&3u32.to_le_bytes());
+    blk.extend_from_slice(&0u32.to_le_bytes());
+    blk.extend_from_slice(&(dds.len() as u32).to_le_bytes());
+    blk.extend_from_slice(&[0u8; 16]);
+    blk.extend_from_slice(&hlen.to_le_bytes());
+    blk.extend_from_slice(&eo0.to_le_bytes());
+    blk.extend_from_slice(&frame);
+    fs::write(dir.join("bad_r2.dds"), &blk).unwrap();
+
+    let rep = unpack_blk_path(&dir, None, 10).unwrap();
+    assert_eq!(rep.status, "partial");
+    assert_eq!(rep.blk_dds_unsupported, 1);
+    assert_eq!(rep.dds_supercompressed_r2, 1);
+    assert_eq!(rep.dds_supercompressed_samples.len(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_wave14_p02_ypm_errors_device_meta_and_dummy_grey_strip() {
+    use cuts::mobile_game_assets::{
+        decode_ypm_path, is_dummy_solid_grey_png, strip_glb_dummy_grey_albedo,
+    };
+    use cuts::unity_media::encode_rgba8_png;
+
+    let dir = temp_dir("w14_p02");
+    fs::write(dir.join("corrupt.ypm"), b"NOT_A_YPM_FILE").unwrap();
+    let bad_rep = decode_ypm_path(&dir, None, 10).unwrap();
+    assert_eq!(bad_rep.status, "failed");
+    assert_eq!(bad_rep.ypm_failed, 1);
+    assert_eq!(bad_rep.sample_errors.len(), 1);
+    let _ = fs::remove_dir_all(&dir);
+
+    // 4x4 uniform grey PNG (128,128,128,255) must be detected & stripped from GLB baseColorTexture.
+    let grey = vec![128u8, 128, 128, 255].repeat(16);
+    let grey_png = encode_rgba8_png(4, 4, &grey).unwrap();
+    assert!(is_dummy_solid_grey_png(&grey_png));
+
+    let color = vec![240u8, 40, 20, 255].repeat(16);
+    let color_png = encode_rgba8_png(4, 4, &color).unwrap();
+    assert!(!is_dummy_solid_grey_png(&color_png));
+
+    let mut bin = grey_png.clone();
+    while !bin.len().is_multiple_of(4) {
+        bin.push(0);
+    }
+    let doc = serde_json::json!({
+        "asset": { "version": "2.0" },
+        "buffers": [{ "byteLength": bin.len() }],
+        "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": grey_png.len() }],
+        "images": [{ "bufferView": 0, "mimeType": "image/png" }],
+        "textures": [{ "source": 0 }],
+        "materials": [{
+            "name": "toy_shell",
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [0.9, 0.2, 0.1, 1.0],
+                "baseColorTexture": { "index": 0 }
+            }
+        }]
+    });
+    let mut jb = serde_json::to_vec(&doc).unwrap();
+    while !jb.len().is_multiple_of(4) {
+        jb.push(0x20);
+    }
+    let total = 12 + 8 + jb.len() + 8 + bin.len();
+    let mut glb = Vec::with_capacity(total);
+    glb.extend_from_slice(&0x4654_6c67u32.to_le_bytes());
+    glb.extend_from_slice(&2u32.to_le_bytes());
+    glb.extend_from_slice(&(total as u32).to_le_bytes());
+    glb.extend_from_slice(&(jb.len() as u32).to_le_bytes());
+    glb.extend_from_slice(&0x4e4f_534au32.to_le_bytes());
+    glb.extend_from_slice(&jb);
+    glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+    glb.extend_from_slice(&0x004e_4942u32.to_le_bytes());
+    glb.extend_from_slice(&bin);
+
+    let (stripped_glb, count) = strip_glb_dummy_grey_albedo(&glb).unwrap();
+    assert_eq!(count, 1);
+    let sjlen = u32::from_le_bytes(stripped_glb[12..16].try_into().unwrap()) as usize;
+    let sdoc: serde_json::Value = serde_json::from_slice(&stripped_glb[20..20 + sjlen]).unwrap();
+    assert!(
+        sdoc["materials"][0]["pbrMetallicRoughness"]
+            .get("baseColorTexture")
+            .is_none()
+    );
+    assert_eq!(
+        sdoc["materials"][0]["extras"]["palette_color_required"],
+        true
+    );
+}
+
+#[test]
+fn test_wave14_p03_fmod_unpack_fsb5_vorbis_v1_32b_alignment() {
+    use cuts::fmod_unpack::{AudioOutputFormat, sample_known_vorbis_crc, unpack_fmod_path};
+
+    let (crc, _entry) = sample_known_vorbis_crc().expect("embedded Vorbis setup");
+    let dir = temp_dir("w14_p03");
+    let out_dir = dir.join("out");
+
+    // Construct a 2-sample FSB5 v1 bank using mode=15 (Vorbis) with 32-byte sample offset units.
+    // Sample 0 at offset 0 (32 B padded), Sample 1 at offset 32 (raw_off=1 -> 1*32=32).
+    let pkt = [0x00u8, 0x01, 0x02, 0x03];
+    let mut sample_data = Vec::new();
+    sample_data.extend_from_slice(&(pkt.len() as u16).to_le_bytes());
+    sample_data.extend_from_slice(&pkt);
+    sample_data.resize(32, 0);
+    sample_data.extend_from_slice(&(pkt.len() as u16).to_le_bytes());
+    sample_data.extend_from_slice(&pkt);
+    sample_data.resize(64, 0);
+
+    let mut shdr = Vec::new();
+    // Sample 0: has_meta=1, freq_idx=8 (44100), ch=0 (1ch), raw_off=0, samples=1024
+    let v0: u64 = 1 | (8 << 1) | (1024u64 << 34);
+    shdr.extend_from_slice(&v0.to_le_bytes());
+    // Meta chunk ctype=11 (vorbis CRC32), csz=4, has_next=0
+    let chdr0: u32 = (4 << 1) | (11 << 25);
+    shdr.extend_from_slice(&chdr0.to_le_bytes());
+    shdr.extend_from_slice(&crc.to_le_bytes());
+
+    // Sample 1: has_meta=1, freq_idx=8 (44100), ch=0 (1ch), raw_off=1 (32B!), samples=1024
+    let v1: u64 = 1 | (8 << 1) | (1u64 << 7) | (1024u64 << 34);
+    shdr.extend_from_slice(&v1.to_le_bytes());
+    shdr.extend_from_slice(&chdr0.to_le_bytes());
+    shdr.extend_from_slice(&crc.to_le_bytes());
+
+    let names = b"\x08\x00\x00\x00\x0e\x00\x00\x00sfx_a\0sfx_b\0\0";
+    let mut fsb = vec![0u8; 60];
+    fsb[0..4].copy_from_slice(b"FSB5");
+    fsb[4..8].copy_from_slice(&1u32.to_le_bytes());
+    fsb[8..12].copy_from_slice(&2u32.to_le_bytes());
+    fsb[12..16].copy_from_slice(&(shdr.len() as u32).to_le_bytes());
+    fsb[16..20].copy_from_slice(&(names.len() as u32).to_le_bytes());
+    fsb[20..24].copy_from_slice(&(sample_data.len() as u32).to_le_bytes());
+    fsb[24..28].copy_from_slice(&15u32.to_le_bytes()); // Vorbis
+
+    let mut bank = b"RIFF\x00\x00\x00\x00FEV ".to_vec();
+    bank.extend_from_slice(&fsb);
+    bank.extend_from_slice(&shdr);
+    bank.extend_from_slice(names);
+    bank.extend_from_slice(&sample_data);
+    fs::write(dir.join("test.bank"), &bank).unwrap();
+
+    let rep = unpack_fmod_path(&dir, Some(&out_dir), AudioOutputFormat::Native, 10, false).unwrap();
+    assert_eq!(rep.samples_total, 2);
+    assert_eq!(rep.samples_decoded, 2);
+    assert_eq!(rep.ogg_exported, 2);
+    let ogg_a = fs::read(out_dir.join("sfx_a.ogg")).unwrap();
+    let ogg_b = fs::read(out_dir.join("sfx_b.ogg")).unwrap();
+    assert!(ogg_a.starts_with(b"OggS"));
+    assert!(ogg_b.starts_with(b"OggS"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_wave14_p11_p21_webp_trim_mirror_and_kit_layout() {
+    use cuts::mobile_game_assets::{
+        ImageExportFlags, decode_png_to_rgba8, encode_rgba8_webp_lossless,
+        maybe_mirror_half_ribbon, trim_and_repack_rgba8,
+    };
+    use cuts::mobile_game_kit::{MobileGameKitOptions, build_mobile_game_kit};
+    use cuts::unity_media::encode_rgba8_png;
+
+    // 1. PNG decode round-trip & VP8L lossless WebP header check.
+    let mut img = vec![0u8; 8 * 8 * 4];
+    for y in 2..6usize {
+        for x in 2..6usize {
+            let o = (y * 8 + x) * 4;
+            img[o..o + 4].copy_from_slice(&[((x * 35) as u8), ((y * 40) as u8), 180, 255]);
+        }
+    }
+    let png = encode_rgba8_png(8, 8, &img).unwrap();
+    let (pw, ph, prgba) = decode_png_to_rgba8(&png).unwrap();
+    assert_eq!((pw, ph), (8, 8));
+    assert_eq!(prgba, img);
+
+    let wp = encode_rgba8_webp_lossless(8, 8, &img).unwrap();
+    assert_eq!(&wp[0..4], b"RIFF");
+    assert_eq!(&wp[8..16], b"WEBPVP8L");
+    if let Some(ffmpeg) = cuts::fmod_unpack::find_ffmpeg_exe() {
+        let wp_dir = temp_dir("w14_vp8l");
+        let wp_path = wp_dir.join("test.webp");
+        fs::write(&wp_path, &wp).unwrap();
+        let out = std::process::Command::new(ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(&wp_path)
+            .args(["-f", "null", "-"])
+            .output()
+            .unwrap();
+        let _ = fs::remove_dir_all(&wp_dir);
+        assert!(
+            out.status.success() && out.stderr.is_empty(),
+            "VP8L ffmpeg check failed: rc={:?}, stderr={}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    // 2. Trim + repack to 0.88 fill ratio.
+    let (tw, th, _) = trim_and_repack_rgba8(8, 8, &img, 0.88);
+    assert_eq!(tw, th);
+    assert!(tw >= 4 && tw <= 6);
+
+    // 3. Half-ribbon mirror detection & stitching.
+    let mut rib = vec![0u8; 10 * 6 * 4];
+    for y in 0..6usize {
+        // Right edge solid (seam), left edge tapered (only center 1 pixel opaque).
+        for x in 1..10usize {
+            let o = (y * 10 + x) * 4;
+            rib[o..o + 4].copy_from_slice(&[255, 80, 120, 255]);
+        }
+    }
+    rib[(2 * 10) * 4 + 3] = 255;
+    let (mw, mh, _) = maybe_mirror_half_ribbon("header_revamp_ribbon", false, 10, 6, &rib).unwrap();
+    assert_eq!((mw, mh), (20, 6));
+
+    // 4. One-shot mobile-game-kit layout on empty synthetic directory.
+    let dir = temp_dir("w14_kit");
+    let in_dir = dir.join("in");
+    let out_dir = dir.join("kit");
+    fs::create_dir_all(&in_dir).unwrap();
+    let rep = build_mobile_game_kit(
+        &in_dir,
+        &out_dir,
+        &MobileGameKitOptions {
+            limit: 10,
+            image_flags: ImageExportFlags::default(),
+            audio_format: cuts::fmod_unpack::AudioOutputFormat::Native,
+        },
+    )
+    .unwrap();
+    assert_eq!(rep.status, "complete");
+    for sub in ["ui", "gameplay", "fx", "audio", "models", "levels"] {
+        assert!(out_dir.join(sub).is_dir(), "missing kit dir {sub}");
+    }
+    assert!(out_dir.join("kit-manifest.json").is_file());
+    let _ = fs::remove_dir_all(&dir);
+}

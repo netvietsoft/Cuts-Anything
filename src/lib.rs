@@ -407,3 +407,6 @@ pub mod dalvik_decrypt;
 pub mod swift_ast;
 // Wave 13 (Mobile/3D Game Container, Binary XML, UI Package, ASTC & Mesh Decoders).
 pub mod mobile_game_assets;
+// Wave 14 (Clean-room FMOD .bank/FSB5 Vorbis OGG unpacker & one-shot Mobile Game Kit).
+pub mod fmod_unpack;
+pub mod mobile_game_kit;

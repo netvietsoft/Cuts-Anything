@@ -458,11 +458,12 @@ fn resolve_typetree_common_string(offset: u32, local_buf: &[u8]) -> String {
     }
 }
 
-fn parse_typetree_blob(
+pub(crate) fn parse_typetree_blob_full(
     bytes: &[u8],
     pos: &mut usize,
     version: u32,
     be: bool,
+    max_nodes: usize,
 ) -> Option<Vec<TypeTreeField>> {
     let node_count = r_i32(bytes, pos, be)?;
     let str_len = r_i32(bytes, pos, be)?;
@@ -491,8 +492,9 @@ fn parse_typetree_blob(
         }
     }
 
-    let mut fields = Vec::with_capacity(n.min(256));
-    for ni in 0..n.min(512) {
+    let take = n.min(max_nodes);
+    let mut fields = Vec::with_capacity(take.min(256));
+    for ni in 0..take {
         let mut npos = nodes_start + ni * node_stride;
         let _ver = r_u16(bytes, &mut npos, be)?;
         let depth = *bytes.get(npos)?;
@@ -513,6 +515,15 @@ fn parse_typetree_blob(
         });
     }
     Some(fields)
+}
+
+fn parse_typetree_blob(
+    bytes: &[u8],
+    pos: &mut usize,
+    version: u32,
+    be: bool,
+) -> Option<Vec<TypeTreeField>> {
+    parse_typetree_blob_full(bytes, pos, version, be, 512)
 }
 
 fn decode_monoscript(

@@ -256,6 +256,42 @@ pub enum BlkDecodeOutcome {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageExportFlags {
+    pub webp: bool,
+    pub webp_quality: u8,
+    pub trim_fill: Option<f32>,
+    pub max_dim: Option<u32>,
+    pub mirror_half_ribbons: bool,
+    pub full_json: bool,
+}
+
+impl Default for ImageExportFlags {
+    fn default() -> Self {
+        Self {
+            webp: false,
+            webp_quality: 90,
+            trim_fill: None,
+            max_dim: None,
+            mirror_half_ribbons: false,
+            full_json: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CssNineSliceHint {
+    pub source: String,
+    pub name: String,
+    pub width: i32,
+    pub height: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub left: i32,
+    pub border_image_css: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlkAtlasFrame {
     pub id: String,
     pub path: String,
@@ -263,6 +299,8 @@ pub struct BlkAtlasFrame {
     pub y: i32,
     pub width: i32,
     pub height: i32,
+    #[serde(default)]
+    pub rotated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_path: Option<String>,
     pub non_transparent_pixels: usize,
@@ -287,14 +325,24 @@ pub struct BlkUnpackReport {
     pub blk_dds_decoded: usize,
     pub blk_dds_png_exported: usize,
     pub blk_dds_unsupported: usize,
+    #[serde(default)]
+    pub dds_supercompressed_r2: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dds_supercompressed_samples: Vec<String>,
     pub blk_bin_total: usize,
     pub blk_bin_decoded: usize,
     pub blk_v4_encrypted: usize,
     pub plxe_encrypted_xml: usize,
     pub atlas_xml_matched: usize,
     pub atlas_sprites_sliced: usize,
+    #[serde(default)]
+    pub ribbons_mirrored: usize,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub unsupported_formats: BTreeMap<String, usize>,
+    #[serde(default)]
+    pub atlases_total: usize,
+    #[serde(default)]
+    pub truncated: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub atlases: Vec<BlkAtlasRecord>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -748,8 +796,19 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
         fourcc[3].to_ascii_lowercase(),
     ];
     let reserved2 = u32_le(dds, 124).unwrap_or(0);
+    let r2_hi16 = u16_le(dds, 126).unwrap_or(0);
     let is_sparse = (reserved2 & 0x0004_0000) != 0;
+    let has_r2_04xx = is_sparse || (r2_hi16 & 0xff00) == 0x0400 || (reserved2 & 0xff00) == 0x0400;
     let has_fourcc = (pf_flags & 0x04) != 0;
+    let wrap_r2_err = |e: anyhow::Error| -> anyhow::Error {
+        if has_r2_04xx {
+            anyhow::anyhow!(
+                "supercompressed_r2_04xx (dwReserved2=0x{reserved2:08x}, r2_126=0x{r2_hi16:04x}): {e}"
+            )
+        } else {
+            e
+        }
+    };
 
     if has_fourcc {
         let data = &dds[128..];
@@ -771,16 +830,23 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
             let need = nb * 16;
             let unpacked;
             let blocks: &[u8] = if is_sparse {
-                let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb * 2)?;
+                let (buf, _) =
+                    unpack_dds_sparse_u64_stream(data, 0, nb * 2).map_err(wrap_r2_err)?;
                 unpacked = buf;
                 &unpacked
             } else {
-                ensure!(data.len() >= need, "truncated DDS ASTC {bx}x{by} payload");
+                if data.len() < need {
+                    return Err(wrap_r2_err(anyhow::anyhow!(
+                        "truncated DDS ASTC {bx}x{by} payload: need {need}, have {}",
+                        data.len()
+                    )));
+                }
                 &data[..need]
             };
             let rgba = decode_t2d_top_down(w, h, |img| {
                 texture2ddecoder::decode_astc(blocks, w, h, bx, by, img)
-            })?;
+            })
+            .map_err(wrap_r2_err)?;
             return Ok((width, height, format!("ASTC_{bx}x{by}"), rgba));
         }
         let nb4 = w.div_ceil(4) * h.div_ceil(4);
@@ -788,42 +854,55 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
             b"bc7 " => {
                 let unpacked;
                 let blocks: &[u8] = if is_sparse {
-                    let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4 * 2)?;
+                    let (buf, _) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4 * 2).map_err(wrap_r2_err)?;
                     unpacked = buf;
                     &unpacked
                 } else {
-                    ensure!(data.len() >= nb4 * 16, "truncated DDS BC7 payload");
+                    if data.len() < nb4 * 16 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS BC7 payload")));
+                    }
                     &data[..nb4 * 16]
                 };
                 let rgba = decode_t2d_top_down(w, h, |img| {
                     texture2ddecoder::decode_bc7(blocks, w, h, img)
-                })?;
+                })
+                .map_err(wrap_r2_err)?;
                 return Ok((width, height, "BC7".into(), rgba));
             }
             b"dxt1" => {
                 let unpacked;
                 let blocks: &[u8] = if is_sparse {
-                    let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4)?;
+                    let (buf, _) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4).map_err(wrap_r2_err)?;
                     unpacked = buf;
                     &unpacked
                 } else {
-                    data
+                    if data.len() < nb4 * 8 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS DXT1 payload")));
+                    }
+                    &data[..nb4 * 8]
                 };
                 let rgba = decode_t2d_top_down(w, h, |img| {
                     texture2ddecoder::decode_bc1(blocks, w, h, img)
-                })?;
+                })
+                .map_err(wrap_r2_err)?;
                 return Ok((width, height, "DXT1".into(), rgba));
             }
             b"dxt3" => {
                 let unpacked;
                 let blocks: &[u8] = if is_sparse {
-                    let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4 * 2)?;
+                    let (buf, _) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4 * 2).map_err(wrap_r2_err)?;
                     unpacked = buf;
                     &unpacked
                 } else {
-                    data
+                    if data.len() < nb4 * 16 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS DXT3 payload")));
+                    }
+                    &data[..nb4 * 16]
                 };
-                let rgba = decode_dxt3_bc2(blocks, w, h)?;
+                let rgba = decode_dxt3_bc2(blocks, w, h).map_err(wrap_r2_err)?;
                 return Ok((width, height, "DXT3".into(), rgba));
             }
             b"dxt5" => {
@@ -834,8 +913,10 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
                     if let Some(fe) = first_end
                         && fe < data.len()
                     {
-                        let (p0, pos1) = unpack_dds_sparse_u64_stream(data, 0, nb4)?;
-                        let (p1, _) = unpack_dds_sparse_u64_stream(data, pos1, nb4)?;
+                        let (p0, pos1) =
+                            unpack_dds_sparse_u64_stream(data, 0, nb4).map_err(wrap_r2_err)?;
+                        let (p1, _) =
+                            unpack_dds_sparse_u64_stream(data, pos1, nb4).map_err(wrap_r2_err)?;
                         let mut inter = Vec::with_capacity(nb4 * 16);
                         for i in 0..nb4 {
                             inter.extend_from_slice(&p1[i * 8..i * 8 + 8]);
@@ -843,71 +924,95 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
                         }
                         unpacked = inter;
                     } else {
-                        let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4 * 2)?;
+                        let (buf, _) =
+                            unpack_dds_sparse_u64_stream(data, 0, nb4 * 2).map_err(wrap_r2_err)?;
                         unpacked = buf;
                     }
                     &unpacked
                 } else {
-                    data
+                    if data.len() < nb4 * 16 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS DXT5 payload")));
+                    }
+                    &data[..nb4 * 16]
                 };
                 let rgba = decode_t2d_top_down(w, h, |img| {
                     texture2ddecoder::decode_bc3(blocks, w, h, img)
-                })?;
+                })
+                .map_err(wrap_r2_err)?;
                 return Ok((width, height, "DXT5".into(), rgba));
             }
             b"ati1" | b"bc4u" => {
                 let unpacked;
                 let blocks: &[u8] = if is_sparse {
-                    let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4)?;
+                    let (buf, _) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4).map_err(wrap_r2_err)?;
                     unpacked = buf;
                     &unpacked
                 } else {
-                    data
+                    if data.len() < nb4 * 8 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS BC4 payload")));
+                    }
+                    &data[..nb4 * 8]
                 };
                 let rgba = decode_t2d_top_down(w, h, |img| {
                     texture2ddecoder::decode_bc4(blocks, w, h, img)
-                })?;
+                })
+                .map_err(wrap_r2_err)?;
                 return Ok((width, height, "BC4".into(), rgba));
             }
             b"ati2" | b"bc5u" => {
                 let unpacked;
                 let blocks: &[u8] = if is_sparse {
-                    let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4 * 2)?;
+                    let (buf, _) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4 * 2).map_err(wrap_r2_err)?;
                     unpacked = buf;
                     &unpacked
                 } else {
-                    data
+                    if data.len() < nb4 * 16 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS BC5 payload")));
+                    }
+                    &data[..nb4 * 16]
                 };
                 let rgba = decode_t2d_top_down(w, h, |img| {
                     texture2ddecoder::decode_bc5(blocks, w, h, img)
-                })?;
+                })
+                .map_err(wrap_r2_err)?;
                 return Ok((width, height, "BC5".into(), rgba));
             }
             b"etc1" => {
                 let unpacked;
                 let blocks: &[u8] = if is_sparse {
-                    let (buf, _) = unpack_dds_sparse_u64_stream(data, 0, nb4)?;
+                    let (buf, _) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4).map_err(wrap_r2_err)?;
                     unpacked = buf;
                     &unpacked
                 } else {
-                    data
+                    if data.len() < nb4 * 8 {
+                        return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS ETC1 payload")));
+                    }
+                    &data[..nb4 * 8]
                 };
                 let rgba = decode_t2d_top_down(w, h, |img| {
                     texture2ddecoder::decode_etc1(blocks, w, h, img)
-                })?;
+                })
+                .map_err(wrap_r2_err)?;
                 return Ok((width, height, "ETC1".into(), rgba));
             }
             b"etc2" => {
                 if is_sparse {
                     if depth == 1 {
-                        let (p0, _) = unpack_dds_sparse_u64_stream(data, 0, nb4)?;
+                        let (p0, _) =
+                            unpack_dds_sparse_u64_stream(data, 0, nb4).map_err(wrap_r2_err)?;
                         let rgba = decode_t2d_top_down(w, h, |img| {
                             texture2ddecoder::decode_etc2_rgb(&p0, w, h, img)
-                        })?;
+                        })
+                        .map_err(wrap_r2_err)?;
                         return Ok((width, height, "ETC2_RGB".into(), rgba));
                     }
-                    let (p0, pos1) = unpack_dds_sparse_u64_stream(data, 0, nb4)?;
-                    let (p1, pos2) = unpack_dds_sparse_u64_stream(data, pos1, nb4)?;
+                    let (p0, pos1) =
+                        unpack_dds_sparse_u64_stream(data, 0, nb4).map_err(wrap_r2_err)?;
+                    let (p1, pos2) =
+                        unpack_dds_sparse_u64_stream(data, pos1, nb4).map_err(wrap_r2_err)?;
                     let mut inter = Vec::with_capacity(nb4 * 16);
                     for i in 0..nb4 {
                         inter.extend_from_slice(&p1[i * 8..i * 8 + 8]);
@@ -915,14 +1020,17 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
                     }
                     let mut rgba = decode_t2d_top_down(w, h, |img| {
                         texture2ddecoder::decode_etc2_rgba8(&inter, w, h, img)
-                    })?;
+                    })
+                    .map_err(wrap_r2_err)?;
                     if depth == 2 {
                         return Ok((width, height, "ETC2_RGBA8".into(), rgba));
                     }
-                    let (p2, _) = unpack_dds_sparse_u64_stream(data, pos2, nb4)?;
+                    let (p2, _) =
+                        unpack_dds_sparse_u64_stream(data, pos2, nb4).map_err(wrap_r2_err)?;
                     let res_rgb = decode_t2d_top_down(w, h, |img| {
                         texture2ddecoder::decode_etc2_rgb(&p2, w, h, img)
-                    })?;
+                    })
+                    .map_err(wrap_r2_err)?;
                     for i in 0..(w * h) {
                         for c in 0..3 {
                             let base = i32::from(rgba[i * 4 + c]);
@@ -935,16 +1043,18 @@ pub fn decode_dds_to_rgba8(dds: &[u8]) -> Result<(u32, u32, String, Vec<u8>)> {
                 if data.len() >= nb4 * 16 {
                     let rgba = decode_t2d_top_down(w, h, |img| {
                         texture2ddecoder::decode_etc2_rgba8(data, w, h, img)
-                    })?;
+                    })
+                    .map_err(wrap_r2_err)?;
                     return Ok((width, height, "ETC2".into(), rgba));
                 }
                 if data.len() >= nb4 * 8 {
                     let rgba = decode_t2d_top_down(w, h, |img| {
                         texture2ddecoder::decode_etc2_rgb(data, w, h, img)
-                    })?;
+                    })
+                    .map_err(wrap_r2_err)?;
                     return Ok((width, height, "ETC2_RGB".into(), rgba));
                 }
-                bail!("truncated DDS ETC2 payload");
+                return Err(wrap_r2_err(anyhow::anyhow!("truncated DDS ETC2 payload")));
             }
             b"dx10" => {
                 ensure!(dds.len() >= 148, "truncated DX10 header");
@@ -1125,6 +1235,13 @@ pub fn parse_frames_atlas_xml(xml_bytes: &[u8]) -> Result<(String, Vec<BlkAtlasF
                         .unwrap_or(0);
                     let id = attrs.get("id").cloned().unwrap_or_default();
                     let path = attrs.get("path").cloned().unwrap_or_default();
+                    let rotated =
+                        attrs
+                            .get("rotated")
+                            .or_else(|| attrs.get("r"))
+                            .is_some_and(|v| {
+                                matches!(v.to_ascii_lowercase().as_str(), "true" | "y" | "1")
+                            });
                     if width > 0 && height > 0 {
                         frames.push(BlkAtlasFrame {
                             id,
@@ -1133,6 +1250,7 @@ pub fn parse_frames_atlas_xml(xml_bytes: &[u8]) -> Result<(String, Vec<BlkAtlasF
                             y,
                             width,
                             height,
+                            rotated,
                             output_path: None,
                             non_transparent_pixels: 0,
                         });
@@ -1152,6 +1270,15 @@ pub fn unpack_blk_path(
     path: &Path,
     output_dir: Option<&Path>,
     limit: usize,
+) -> Result<BlkUnpackReport> {
+    unpack_blk_path_with_flags(path, output_dir, limit, &ImageExportFlags::default())
+}
+
+pub fn unpack_blk_path_with_flags(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+    flags: &ImageExportFlags,
 ) -> Result<BlkUnpackReport> {
     let entries = collect_matching_entries(path, |low| {
         low.ends_with(".dds") || low.ends_with(".bin") || low.ends_with(".xml")
@@ -1189,11 +1316,14 @@ pub fn unpack_blk_path(
     let mut blk_dds_decoded = 0usize;
     let mut blk_dds_png_exported = 0usize;
     let mut blk_dds_unsupported = 0usize;
+    let mut dds_supercompressed_r2 = 0usize;
+    let mut dds_supercompressed_samples = Vec::new();
     let mut blk_bin_total = 0usize;
     let mut blk_bin_decoded = 0usize;
     let mut blk_v4_encrypted = 0usize;
     let mut atlas_xml_matched = 0usize;
     let mut atlas_sprites_sliced = 0usize;
+    let mut ribbons_mirrored = 0usize;
     let mut unsupported_formats: BTreeMap<String, usize> = BTreeMap::new();
     let mut atlases = Vec::new();
 
@@ -1244,11 +1374,11 @@ pub fn unpack_blk_path(
             Ok((w, h, fmt, rgba)) => {
                 if let Some(ref dir) = dds_dir
                     && blk_dds_png_exported < cap
-                    && let Ok(png) = encode_rgba8_png(w, h, &rgba)
                 {
                     let stem = sanitize_stem(&name.trim_end_matches(".dds"), "tex");
-                    let dest = dir.join(format!("{stem}.png"));
-                    fs::write(&dest, &png)?;
+                    let (out_ext, encoded) = encode_rgba8_with_flags(w, h, &rgba, flags)?;
+                    let dest = dir.join(format!("{stem}.{out_ext}"));
+                    fs::write(&dest, &encoded)?;
                     blk_dds_png_exported += 1;
                 }
                 if let Some(stem_key) = low.strip_suffix(".dds")
@@ -1273,21 +1403,32 @@ pub fn unpack_blk_path(
                             fr.width,
                             fr.height,
                             bottom_left,
-                            false,
+                            fr.rotated,
                         ) {
                             fr.non_transparent_pixels = non_transparent_pixels(&crop);
                             if let Some(ref ad) = atlas_sub
                                 && atlas_sprites_sliced < cap
-                                && let Ok(png) = encode_rgba8_png(cw, ch, &crop)
                             {
                                 let fstem = sanitize_stem(
                                     if !fr.id.is_empty() { &fr.id } else { &fr.path },
                                     &format!("frame_{fi}"),
                                 );
-                                let dest = ad.join(format!("{fstem}.png"));
-                                fs::write(&dest, &png)?;
+                                let (out_ext, encoded) =
+                                    encode_rgba8_with_flags(cw, ch, &crop, flags)?;
+                                let dest = ad.join(format!("{fstem}.{out_ext}"));
+                                fs::write(&dest, &encoded)?;
                                 fr.output_path = Some(dest.display().to_string());
                                 atlas_sprites_sliced += 1;
+                                if flags.mirror_half_ribbons
+                                    && let Some((mw, mh, mrgba)) =
+                                        maybe_mirror_half_ribbon(&fstem, false, cw, ch, &crop)
+                                {
+                                    let (mext, menc) =
+                                        encode_rgba8_with_flags(mw, mh, &mrgba, flags)?;
+                                    let _ =
+                                        fs::write(ad.join(format!("{fstem}_full.{mext}")), &menc);
+                                    ribbons_mirrored += 1;
+                                }
                             }
                         }
                     }
@@ -1304,8 +1445,15 @@ pub fn unpack_blk_path(
                 }
             }
             Err(e) => {
+                let es = e.to_string();
                 blk_dds_unsupported += 1;
-                *unsupported_formats.entry(e.to_string()).or_insert(0) += 1;
+                if es.contains("supercompressed_r2") {
+                    dds_supercompressed_r2 += 1;
+                    if dds_supercompressed_samples.len() < 10 {
+                        dds_supercompressed_samples.push(format!("{name}: {es}"));
+                    }
+                }
+                *unsupported_formats.entry(es).or_insert(0) += 1;
             }
         }
     }
@@ -1320,19 +1468,47 @@ pub fn unpack_blk_path(
         )?;
     }
 
+    let status = if blk_dds_total > 0 && blk_dds_decoded == 0 && blk_dds_unsupported > 0 {
+        "failed"
+    } else if blk_dds_unsupported > 0 {
+        "partial"
+    } else {
+        "complete"
+    };
+    let atlases_total = atlases.len();
+    let mut truncated = false;
+    if !flags.full_json {
+        let view_cap = limit.clamp(1, 25);
+        if atlases.len() > view_cap {
+            atlases.truncate(view_cap);
+            truncated = true;
+        }
+        for a in &mut atlases {
+            if a.frames.len() > view_cap {
+                a.frames.truncate(view_cap);
+                truncated = true;
+            }
+        }
+    }
+
     Ok(BlkUnpackReport {
-        status: "complete".into(),
+        status: status.into(),
         blk_dds_total,
         blk_dds_decoded,
         blk_dds_png_exported,
         blk_dds_unsupported,
+        dds_supercompressed_r2,
+        dds_supercompressed_samples,
         blk_bin_total,
         blk_bin_decoded,
         blk_v4_encrypted,
         plxe_encrypted_xml,
         atlas_xml_matched,
         atlas_sprites_sliced,
+        ribbons_mirrored,
         unsupported_formats,
+        atlases_total,
+        truncated,
         atlases,
         output_dir: output_dir.map(|p| p.display().to_string()),
     })
@@ -1368,6 +1544,18 @@ pub struct Bin1AtlasSprite {
     pub h: i32,
     pub px: f32,
     pub py: f32,
+    #[serde(default)]
+    pub rotated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ox: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oy: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ow: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oh: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1404,8 +1592,18 @@ pub struct Bin1DecodeReport {
     pub bin1_failed: usize,
     pub xml_exported: usize,
     pub atlases_found: usize,
+    #[serde(default)]
+    pub bin1_sprites_sliced: usize,
+    #[serde(default)]
+    pub ribbons_mirrored: usize,
     pub nine_slice_refs: usize,
     pub mirror_x_refs: usize,
+    #[serde(default)]
+    pub atlases_total: usize,
+    #[serde(default)]
+    pub ui_sprite_refs_total: usize,
+    #[serde(default)]
+    pub truncated: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub atlases: Vec<Bin1AtlasManifest>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1688,6 +1886,12 @@ fn analyze_bin1_roots(
             let mut sprites = Vec::new();
             for ch in &r.children {
                 if ch.tag == "sprite" {
+                    let rotated = ch
+                        .attr("r")
+                        .or_else(|| ch.attr("rotated"))
+                        .is_some_and(|v| {
+                            matches!(v.to_ascii_lowercase().as_str(), "y" | "true" | "1")
+                        });
                     sprites.push(Bin1AtlasSprite {
                         name: ch.attr("n").unwrap_or("").to_owned(),
                         x: ch.attr("x").and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -1696,6 +1900,12 @@ fn analyze_bin1_roots(
                         h: ch.attr("h").and_then(|v| v.parse().ok()).unwrap_or(0),
                         px: ch.attr("pX").and_then(|v| v.parse().ok()).unwrap_or(0.5),
                         py: ch.attr("pY").and_then(|v| v.parse().ok()).unwrap_or(0.5),
+                        rotated,
+                        ox: ch.attr("oX").and_then(|v| v.parse().ok()),
+                        oy: ch.attr("oY").and_then(|v| v.parse().ok()),
+                        ow: ch.attr("oW").and_then(|v| v.parse().ok()),
+                        oh: ch.attr("oH").and_then(|v| v.parse().ok()),
+                        output_path: None,
                     });
                 }
             }
@@ -1718,12 +1928,32 @@ pub fn decode_bin1_path(
     output_dir: Option<&Path>,
     limit: usize,
 ) -> Result<Bin1DecodeReport> {
+    decode_bin1_path_with_flags(path, output_dir, limit, &ImageExportFlags::default())
+}
+
+pub fn decode_bin1_path_with_flags(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+    flags: &ImageExportFlags,
+) -> Result<Bin1DecodeReport> {
+    let want_slice = output_dir.is_some();
     let entries = collect_matching_entries(path, |low| {
-        low.ends_with(".xml") || low.ends_with(".prefab")
+        low.ends_with(".xml")
+            || low.ends_with(".prefab")
+            || (want_slice
+                && (low.ends_with(".png")
+                    || low.ends_with(".webp")
+                    || low.ends_with(".astc")
+                    || low.ends_with(".dds")))
     })?;
     let cap = limit.max(1);
     let xml_dir = output_dir.map(|d| d.join("bin1_xml"));
+    let spr_dir = output_dir.map(|d| d.join("bin1_sprites"));
     if let Some(ref d) = xml_dir {
+        fs::create_dir_all(d)?;
+    }
+    if let Some(ref d) = spr_dir {
         fs::create_dir_all(d)?;
     }
     let mut bin1_total = 0usize;
@@ -1732,35 +1962,155 @@ pub fn decode_bin1_path(
     let mut xml_exported = 0usize;
     let mut atlases = Vec::new();
     let mut ui_sprite_refs = Vec::new();
+    let mut atlas_images: HashMap<String, Vec<u8>> = HashMap::new();
 
     for (name, bytes) in entries {
-        if bytes.starts_with(b"BIN1") {
-            bin1_total += 1;
-            match decode_bin1_to_xml(&bytes) {
-                Ok((roots, xml)) => {
-                    bin1_decoded += 1;
-                    analyze_bin1_roots(&name, &roots, &mut atlases, &mut ui_sprite_refs);
-                    if let Some(ref d) = xml_dir
-                        && xml_exported < cap
+        let low = norm_path(&name);
+        if low.ends_with(".xml") || low.ends_with(".prefab") {
+            if bytes.starts_with(b"BIN1") {
+                bin1_total += 1;
+                match decode_bin1_to_xml(&bytes) {
+                    Ok((roots, xml)) => {
+                        bin1_decoded += 1;
+                        analyze_bin1_roots(&name, &roots, &mut atlases, &mut ui_sprite_refs);
+                        if let Some(ref d) = xml_dir
+                            && xml_exported < cap
+                        {
+                            let dest = d.join(format!("{}.xml", sanitize_stem(&name, "doc")));
+                            fs::write(&dest, xml.as_bytes())?;
+                            xml_exported += 1;
+                        }
+                    }
+                    Err(_) => bin1_failed += 1,
+                }
+            } else if bytes.starts_with(b"<?xml")
+                && let Ok(roots) = parse_plain_xml_to_elements(&bytes)
+            {
+                analyze_bin1_roots(&name, &roots, &mut atlases, &mut ui_sprite_refs);
+            }
+        } else if want_slice {
+            if let Some(fname) = low.rsplit('/').next() {
+                atlas_images.insert(fname.to_owned(), bytes.clone());
+                if let Some((stem, _)) = fname.rsplit_once('.') {
+                    atlas_images.entry(stem.to_owned()).or_insert(bytes);
+                }
+            }
+        }
+    }
+
+    // Slice `<TextureAtlas>` sheets (supports PNG, ASTC, DDS, and WebP via optional ffmpeg)
+    let mut bin1_sprites_sliced = 0usize;
+    let mut ribbons_mirrored = 0usize;
+    let mirror_names: HashSet<String> = ui_sprite_refs
+        .iter()
+        .filter(|r| r.mirror_x)
+        .map(|r| r.filename.to_ascii_lowercase())
+        .collect();
+    if let Some(ref sdir) = spr_dir {
+        let mut decoded_sheets: HashMap<String, (u32, u32, Vec<u8>)> = HashMap::new();
+        for atlas in &mut atlases {
+            if bin1_sprites_sliced >= cap {
+                break;
+            }
+            let img_low = norm_path(&atlas.image_path);
+            let img_base = img_low.rsplit('/').next().unwrap_or(&img_low);
+            let stem = img_base.rsplit_once('.').map_or(img_base, |(s, _)| s);
+            let raw_opt = atlas_images
+                .get(img_base)
+                .or_else(|| atlas_images.get(&format!("{stem}.webp")))
+                .or_else(|| atlas_images.get(&format!("{stem}.png")))
+                .or_else(|| atlas_images.get(&format!("{stem}_hd.webp")))
+                .or_else(|| atlas_images.get(&format!("{stem}_hd.png")))
+                .or_else(|| atlas_images.get(stem));
+            let Some(raw_img) = raw_opt else {
+                continue;
+            };
+            let sheet_key = img_base.to_owned();
+            if !decoded_sheets.contains_key(&sheet_key) {
+                let dec = if raw_img.starts_with(b"\x89PNG") {
+                    decode_png_to_rgba8(raw_img).ok()
+                } else if raw_img.starts_with(&RAW_ASTC_MAGIC) {
+                    decode_raw_astc_to_rgba8(raw_img)
+                        .ok()
+                        .map(|(w, h, _, r)| (w, h, r))
+                } else if raw_img.starts_with(b"DDS ") {
+                    decode_dds_to_rgba8(raw_img)
+                        .ok()
+                        .map(|(w, h, _, r)| (w, h, r))
+                } else if raw_img.len() >= 12
+                    && &raw_img[..4] == b"RIFF"
+                    && &raw_img[8..12] == b"WEBP"
+                {
+                    decode_webp_via_ffmpeg_optional(raw_img)
+                } else {
+                    None
+                };
+                if let Some(rgba_tuple) = dec {
+                    decoded_sheets.insert(sheet_key.clone(), rgba_tuple);
+                } else {
+                    continue;
+                }
+            }
+            let Some((aw, ah, rgba)) = decoded_sheets.get(&sheet_key) else {
+                continue;
+            };
+            let adir = sdir.join(sanitize_stem(stem, "atlas"));
+            fs::create_dir_all(&adir)?;
+            for sp in &mut atlas.sprites {
+                if bin1_sprites_sliced >= cap {
+                    break;
+                }
+                if let Some((cw, ch, crop)) =
+                    crop_rgba8_rect(rgba, *aw, *ah, sp.x, sp.y, sp.w, sp.h, false, sp.rotated)
+                {
+                    let sp_stem = sanitize_stem(&sp.name, "sprite");
+                    let sp_stem_clean = sp_stem
+                        .strip_suffix(".png")
+                        .or_else(|| sp_stem.strip_suffix(".webp"))
+                        .unwrap_or(&sp_stem);
+                    let (out_ext, encoded) = encode_rgba8_with_flags(cw, ch, &crop, flags)?;
+                    let dest = adir.join(format!("{sp_stem_clean}.{out_ext}"));
+                    fs::write(&dest, &encoded)?;
+                    sp.output_path = Some(dest.display().to_string());
+                    bin1_sprites_sliced += 1;
+
+                    let is_ref_mirror = mirror_names.contains(&sp.name.to_ascii_lowercase())
+                        || mirror_names.contains(&sp_stem.to_ascii_lowercase());
+                    if (flags.mirror_half_ribbons || is_ref_mirror)
+                        && let Some((mw, mh, mrgba)) =
+                            maybe_mirror_half_ribbon(&sp_stem_clean, is_ref_mirror, cw, ch, &crop)
                     {
-                        let dest = d.join(format!("{}.xml", sanitize_stem(&name, "doc")));
-                        fs::write(&dest, xml.as_bytes())?;
-                        xml_exported += 1;
+                        let (mext, menc) = encode_rgba8_with_flags(mw, mh, &mrgba, flags)?;
+                        let _ = fs::write(adir.join(format!("{sp_stem_clean}_full.{mext}")), &menc);
+                        ribbons_mirrored += 1;
                     }
                 }
-                Err(_) => bin1_failed += 1,
             }
-        } else if bytes.starts_with(b"<?xml")
-            && (name.ends_with(".prefab") || name.ends_with(".xml"))
-            && let Ok(roots) = parse_plain_xml_to_elements(&bytes)
-        {
-            analyze_bin1_roots(&name, &roots, &mut atlases, &mut ui_sprite_refs);
         }
     }
 
     let nine_slice_refs = ui_sprite_refs.iter().filter(|r| r.nine_slice).count();
     let mirror_x_refs = ui_sprite_refs.iter().filter(|r| r.mirror_x).count();
     let atlases_found = atlases.len();
+
+    let mut css_hints = Vec::new();
+    for r in &ui_sprite_refs {
+        if r.nine_slice
+            && let Some([l, right, t, b]) = r.insets
+        {
+            let [w, h] = r.size.unwrap_or([0, 0]);
+            css_hints.push(build_css_border_image_hint(
+                "bin1",
+                &r.filename,
+                w,
+                h,
+                t,
+                right,
+                b,
+                l,
+            ));
+        }
+    }
 
     if let Some(out) = output_dir {
         fs::create_dir_all(out)?;
@@ -1776,17 +2126,56 @@ pub fn decode_bin1_path(
                 serde_json::to_string_pretty(&ui_sprite_refs)?,
             )?;
         }
+        if !css_hints.is_empty() {
+            fs::write(
+                out.join("css_hints.json"),
+                serde_json::to_string_pretty(&css_hints)?,
+            )?;
+        }
+    }
+
+    let atlases_total = atlases.len();
+    let ui_sprite_refs_total = ui_sprite_refs.len();
+    let mut truncated = false;
+    if !flags.full_json {
+        let view_cap = limit.clamp(1, 25);
+        if atlases.len() > view_cap {
+            atlases.truncate(view_cap);
+            truncated = true;
+        }
+        for a in &mut atlases {
+            if a.sprites.len() > view_cap {
+                a.sprites.truncate(view_cap);
+                truncated = true;
+            }
+        }
+        if ui_sprite_refs.len() > view_cap {
+            ui_sprite_refs.truncate(view_cap);
+            truncated = true;
+        }
     }
 
     Ok(Bin1DecodeReport {
-        status: "complete".into(),
+        status: if bin1_total > 0 && bin1_decoded == 0 && bin1_failed > 0 {
+            "failed"
+        } else if bin1_failed > 0 {
+            "partial"
+        } else {
+            "complete"
+        }
+        .into(),
         bin1_total,
         bin1_decoded,
         bin1_failed,
         xml_exported,
         atlases_found,
+        bin1_sprites_sliced,
+        ribbons_mirrored,
         nine_slice_refs,
         mirror_x_refs,
+        atlases_total,
+        ui_sprite_refs_total,
+        truncated,
         atlases,
         ui_sprite_refs,
         output_dir: output_dir.map(|p| p.display().to_string()),
@@ -1826,6 +2215,8 @@ pub struct FguiItem {
     pub id: String,
     pub name: String,
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
     pub width: i32,
     pub height: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1864,13 +2255,23 @@ pub struct FguiSuiteReport {
     pub status: String,
     pub fui_total: usize,
     pub fui_decoded: usize,
+    #[serde(default)]
+    pub fui_sprites_matched: usize,
     pub fui_sprites_sliced: usize,
+    #[serde(default)]
+    pub ribbons_mirrored: usize,
     pub raw_astc_total: usize,
     pub raw_astc_decoded: usize,
     pub csb_total: usize,
     pub csb_decoded: usize,
     pub blu_total: usize,
     pub blu_decoded: usize,
+    #[serde(default)]
+    pub packages_total: usize,
+    #[serde(default)]
+    pub blu_models_total: usize,
+    #[serde(default)]
+    pub truncated: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub packages: Vec<FguiPackage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2078,7 +2479,9 @@ pub fn parse_fairygui_fui(source_file: &str, bytes: &[u8]) -> Result<FguiPackage
                 let path = fgui_read_str(s, &mut ip, &strs)
                     .flatten()
                     .unwrap_or_default();
-                let _file = fgui_read_str(s, &mut ip, &strs);
+                let file_opt = fgui_read_str(s, &mut ip, &strs)
+                    .flatten()
+                    .filter(|v| !v.is_empty());
                 let _exp = s.get(ip).copied().unwrap_or(0);
                 ip += 1;
                 let width = i32_be(s, ip).unwrap_or(0);
@@ -2176,6 +2579,7 @@ pub fn parse_fairygui_fui(source_file: &str, bytes: &[u8]) -> Result<FguiPackage
                     id,
                     name,
                     path,
+                    file: file_opt,
                     width,
                     height,
                     scale9_grid,
@@ -2291,6 +2695,15 @@ pub fn unpack_fgui_suite_path(
     output_dir: Option<&Path>,
     limit: usize,
 ) -> Result<FguiSuiteReport> {
+    unpack_fgui_suite_path_with_flags(path, output_dir, limit, &ImageExportFlags::default())
+}
+
+pub fn unpack_fgui_suite_path_with_flags(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+    flags: &ImageExportFlags,
+) -> Result<FguiSuiteReport> {
     let entries = collect_matching_entries(path, |low| {
         low.ends_with(".fui")
             || low.ends_with(".astc")
@@ -2336,24 +2749,27 @@ pub fn unpack_fgui_suite_path(
                 raw_astc_decoded += 1;
                 if let Some(ref d) = astc_dir
                     && raw_astc_decoded <= cap
-                    && let Ok(png) = encode_rgba8_png(w, h, &rgba)
+                    && let Ok((out_ext, encoded)) = encode_rgba8_with_flags(w, h, &rgba, flags)
                 {
                     let stem = sanitize_stem(&name, "astc");
                     let stem_clean = stem
                         .strip_suffix(".astc")
                         .or_else(|| stem.strip_suffix(".png"))
                         .unwrap_or(&stem);
-                    let _ = fs::write(d.join(format!("{stem_clean}.png")), &png);
+                    let _ = fs::write(d.join(format!("{stem_clean}.{out_ext}")), &encoded);
                 }
-                let base_key = norm_path(&name)
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or(&low)
-                    .to_owned();
-                if rgba.len() <= 32 * 1024 * 1024 {
+                let base_key = low.rsplit('/').next().unwrap_or(&low).to_owned();
+                if rgba.len() <= 128 * 1024 * 1024 {
                     decoded_atlases.insert(base_key, (w, h, rgba));
                 }
             }
+        } else if low.ends_with(".png")
+            && bytes.starts_with(b"\x89PNG")
+            && let Ok((w, h, rgba)) = decode_png_to_rgba8(&bytes)
+            && rgba.len() <= 128 * 1024 * 1024
+        {
+            let base_key = low.rsplit('/').next().unwrap_or(&low).to_owned();
+            decoded_atlases.entry(base_key).or_insert((w, h, rgba));
         } else if low.ends_with(".csb") {
             csb_total += 1;
             if let Ok((_, val, _)) = flatbuffers_recover::decode_flatbuffer_bytes(&name, &bytes) {
@@ -2384,8 +2800,11 @@ pub fn unpack_fgui_suite_path(
 
     let fui_total = fui_entries.len();
     let mut fui_decoded = 0usize;
+    let mut fui_sprites_matched = 0usize;
     let mut fui_sprites_sliced = 0usize;
+    let mut ribbons_mirrored = 0usize;
     let mut packages = Vec::new();
+    let mut css_hints = Vec::new();
     for (name, bytes) in fui_entries {
         let Ok(mut pkg) = parse_fairygui_fui(&name, &bytes) else {
             continue;
@@ -2396,42 +2815,84 @@ pub fn unpack_fgui_suite_path(
             .iter()
             .map(|it| (it.id.clone(), it.name.clone()))
             .collect();
+        let atlas_files: HashMap<String, String> = pkg
+            .items
+            .iter()
+            .filter(|it| it.item_type == 4)
+            .filter_map(|it| {
+                let f = it.file.as_deref()?;
+                let base = norm_path(f).rsplit('/').next()?.to_owned();
+                Some((it.id.to_ascii_lowercase(), base))
+            })
+            .collect();
+        for it in &pkg.items {
+            if let Some([gx, gy, gw, gh]) = it.scale9_grid
+                && it.width > 0
+                && it.height > 0
+            {
+                let top = gy.max(0);
+                let left = gx.max(0);
+                let bottom = (it.height - gy - gh).max(0);
+                let right = (it.width - gx - gw).max(0);
+                let label = if !it.name.is_empty() {
+                    &it.name
+                } else {
+                    &it.id
+                };
+                css_hints.push(build_css_border_image_hint(
+                    "fgui", label, it.width, it.height, top, right, bottom, left,
+                ));
+            }
+        }
         let pkg_dir = spr_dir
             .as_ref()
             .map(|d| d.join(sanitize_stem(&pkg.pkg_name, "pkg")));
         for sp in &mut pkg.sprites {
-            let atlas_key = format!(
-                "{}_{}.png",
-                pkg.pkg_name.to_ascii_lowercase(),
-                sp.atlas_id.to_ascii_lowercase()
-            );
-            let atlas_key_alt = format!(
-                "{}_{}.astc",
-                pkg.pkg_name.to_ascii_lowercase(),
-                sp.atlas_id.to_ascii_lowercase()
-            );
-            let found = decoded_atlases
-                .get(&atlas_key)
-                .or_else(|| decoded_atlases.get(&atlas_key_alt));
+            let aid_low = sp.atlas_id.to_ascii_lowercase();
+            let atlas_key_png = format!("{}_{aid_low}.png", pkg.pkg_name.to_ascii_lowercase());
+            let atlas_key_astc = format!("{}_{aid_low}.astc", pkg.pkg_name.to_ascii_lowercase());
+            let explicit_file = atlas_files.get(&aid_low);
+            let explicit_alt = explicit_file.and_then(|ef| {
+                ef.strip_suffix(".png")
+                    .map(|s| format!("{s}.astc"))
+                    .or_else(|| ef.strip_suffix(".astc").map(|s| format!("{s}.png")))
+            });
+            let found = explicit_file
+                .and_then(|k| decoded_atlases.get(k))
+                .or_else(|| explicit_alt.as_ref().and_then(|k| decoded_atlases.get(k)))
+                .or_else(|| decoded_atlases.get(&atlas_key_png))
+                .or_else(|| decoded_atlases.get(&atlas_key_astc));
             if let Some((aw, ah, rgba)) = found
                 && let Some((cw, ch, crop)) = crop_rgba8_rect(
                     rgba, *aw, *ah, sp.rect[0], sp.rect[1], sp.rect[2], sp.rect[3], false,
                     sp.rotated,
                 )
-                && let Some(ref pd) = pkg_dir
-                && fui_sprites_sliced < cap
-                && let Ok(png) = encode_rgba8_png(cw, ch, &crop)
             {
-                fs::create_dir_all(pd)?;
-                let label = item_names
-                    .get(&sp.item_id)
-                    .filter(|s| !s.is_empty())
-                    .map(String::as_str)
-                    .unwrap_or(&sp.item_id);
-                let dest = pd.join(format!("{}.png", sanitize_stem(label, &sp.item_id)));
-                fs::write(&dest, &png)?;
-                sp.output_path = Some(dest.display().to_string());
-                fui_sprites_sliced += 1;
+                fui_sprites_matched += 1;
+                if let Some(ref pd) = pkg_dir
+                    && fui_sprites_sliced < cap
+                {
+                    fs::create_dir_all(pd)?;
+                    let label = item_names
+                        .get(&sp.item_id)
+                        .filter(|s| !s.is_empty())
+                        .map(String::as_str)
+                        .unwrap_or(&sp.item_id);
+                    let fstem = sanitize_stem(label, &sp.item_id);
+                    let (out_ext, encoded) = encode_rgba8_with_flags(cw, ch, &crop, flags)?;
+                    let dest = pd.join(format!("{fstem}.{out_ext}"));
+                    fs::write(&dest, &encoded)?;
+                    sp.output_path = Some(dest.display().to_string());
+                    fui_sprites_sliced += 1;
+                    if flags.mirror_half_ribbons
+                        && let Some((mw, mh, mrgba)) =
+                            maybe_mirror_half_ribbon(&fstem, false, cw, ch, &crop)
+                    {
+                        let (mext, menc) = encode_rgba8_with_flags(mw, mh, &mrgba, flags)?;
+                        let _ = fs::write(pd.join(format!("{fstem}_full.{mext}")), &menc);
+                        ribbons_mirrored += 1;
+                    }
+                }
             }
         }
         packages.push(pkg);
@@ -2451,19 +2912,55 @@ pub fn unpack_fgui_suite_path(
                 serde_json::to_string_pretty(&blu_models)?,
             )?;
         }
+        if !css_hints.is_empty() {
+            fs::write(
+                out.join("css_hints.json"),
+                serde_json::to_string_pretty(&css_hints)?,
+            )?;
+        }
+    }
+
+    let packages_total = packages.len();
+    let blu_models_total = blu_models.len();
+    let mut truncated = false;
+    if !flags.full_json {
+        let view_cap = limit.clamp(1, 25);
+        if packages.len() > view_cap {
+            packages.truncate(view_cap);
+            truncated = true;
+        }
+        for pkg in &mut packages {
+            if pkg.items.len() > view_cap {
+                pkg.items.truncate(view_cap);
+                truncated = true;
+            }
+            if pkg.sprites.len() > view_cap {
+                pkg.sprites.truncate(view_cap);
+                truncated = true;
+            }
+        }
+        if blu_models.len() > view_cap {
+            blu_models.truncate(view_cap);
+            truncated = true;
+        }
     }
 
     Ok(FguiSuiteReport {
         status: "complete".into(),
         fui_total,
         fui_decoded,
+        fui_sprites_matched,
         fui_sprites_sliced,
+        ribbons_mirrored,
         raw_astc_total,
         raw_astc_decoded,
         csb_total,
         csb_decoded,
         blu_total,
         blu_decoded,
+        packages_total,
+        blu_models_total,
+        truncated,
         packages,
         blu_models,
         output_dir: output_dir.map(|p| p.display().to_string()),
@@ -2826,6 +3323,12 @@ struct YpmNode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct YpmDecodeError {
+    pub source_file: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct YpmModelSummary {
     pub source_file: String,
     pub model_name: String,
@@ -2836,6 +3339,16 @@ pub struct YpmModelSummary {
     pub total_vertices: usize,
     pub total_triangles: usize,
     pub glb_bytes: usize,
+    #[serde(default)]
+    pub dummy_textures_stripped: usize,
+    #[serde(default)]
+    pub has_device_meta: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_count: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screw_count: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_meta_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub glb_path: Option<String>,
 }
@@ -2847,6 +3360,16 @@ pub struct YpmDecodeReport {
     pub ypm_decoded: usize,
     pub ypm_failed: usize,
     pub textures_exported: usize,
+    #[serde(default)]
+    pub device_meta_paired: usize,
+    #[serde(default)]
+    pub dummy_textures_stripped: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sample_errors: Vec<YpmDecodeError>,
+    #[serde(default)]
+    pub models_total: usize,
+    #[serde(default)]
+    pub truncated: bool,
     pub models: Vec<YpmModelSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_dir: Option<String>,
@@ -3340,20 +3863,34 @@ pub fn decode_ypm_to_glb(source_file: &str, bytes: &[u8]) -> Result<YpmDecodedMo
         gltf_textures.push(json!({ "source": img_idx, "sampler": 0 }));
     }
 
+    let mut dummy_textures_stripped = 0usize;
+    let dummy_tex_flags: Vec<bool> = textures
+        .iter()
+        .map(|t| t.mime == "image/png" && is_dummy_solid_grey_png(&t.data))
+        .collect();
     for mat in &materials {
         let mut pbr = json!({
             "baseColorFactor": mat.base_color,
             "metallicFactor": mat.metallic,
             "roughnessFactor": mat.roughness,
         });
+        let mut stripped_this = false;
         if let Some(ti) = mat.base_tex {
-            pbr["baseColorTexture"] = json!({ "index": ti });
+            if dummy_tex_flags.get(ti).copied().unwrap_or(false) {
+                stripped_this = true;
+                dummy_textures_stripped += 1;
+            } else {
+                pbr["baseColorTexture"] = json!({ "index": ti });
+            }
         }
         let mut m = json!({
             "name": mat.name,
             "pbrMetallicRoughness": pbr,
             "doubleSided": mat.double_sided,
         });
+        if stripped_this {
+            m["extras"] = json!({ "palette_color_required": true });
+        }
         if mat.emissive.iter().any(|&v| v > 0.0) {
             m["emissiveFactor"] = json!(mat.emissive);
         }
@@ -3616,6 +4153,11 @@ pub fn decode_ypm_to_glb(source_file: &str, bytes: &[u8]) -> Result<YpmDecodedMo
         total_vertices,
         total_triangles,
         glb_bytes: glb.len(),
+        dummy_textures_stripped,
+        has_device_meta: false,
+        part_count: None,
+        screw_count: None,
+        device_meta_path: None,
         glb_path: None,
     };
     Ok(YpmDecodedModel {
@@ -3630,7 +4172,29 @@ pub fn decode_ypm_path(
     output_dir: Option<&Path>,
     limit: usize,
 ) -> Result<YpmDecodeReport> {
-    let entries = collect_matching_entries(path, |low| low.ends_with(".ypm"))?;
+    decode_ypm_path_with_flags(path, output_dir, limit, false)
+}
+
+pub fn decode_ypm_path_with_flags(
+    path: &Path,
+    output_dir: Option<&Path>,
+    limit: usize,
+    full_json: bool,
+) -> Result<YpmDecodeReport> {
+    let all_entries =
+        collect_matching_entries(path, |low| low.ends_with(".ypm") || low.ends_with(".json"))?;
+    let mut entries = Vec::new();
+    let mut sibling_jsons: HashMap<String, Vec<u8>> = HashMap::new();
+    for (name, bytes) in all_entries {
+        let low = norm_path(&name);
+        if low.ends_with(".ypm") {
+            entries.push((name, bytes));
+        } else if low.ends_with(".json")
+            && let Some(stem) = low.rsplit('/').next().and_then(|f| f.strip_suffix(".json"))
+        {
+            sibling_jsons.entry(stem.to_owned()).or_insert(bytes);
+        }
+    }
     let cap = limit.max(1);
     let model_dir = output_dir.map(|d| d.join("ypm_models"));
     let tex_dir = output_dir.map(|d| d.join("ypm_textures"));
@@ -3645,16 +4209,58 @@ pub fn decode_ypm_path(
     let mut ypm_decoded = 0usize;
     let mut ypm_failed = 0usize;
     let mut textures_exported = 0usize;
+    let mut device_meta_paired = 0usize;
+    let mut dummy_textures_stripped = 0usize;
+    let mut sample_errors = Vec::new();
     let mut models = Vec::new();
+    let mut device_meta_index = BTreeMap::<String, Value>::new();
 
     for (name, bytes) in entries {
         match decode_ypm_to_glb(&name, &bytes) {
             Ok(mut decoded) => {
                 ypm_decoded += 1;
+                dummy_textures_stripped += decoded.summary.dummy_textures_stripped;
+                let src_stem = norm_path(&name)
+                    .rsplit('/')
+                    .next()
+                    .and_then(|f| f.strip_suffix(".ypm"))
+                    .unwrap_or("")
+                    .to_owned();
+                let model_stem_low = decoded.summary.model_name.to_ascii_lowercase();
+                let meta_opt = sibling_jsons
+                    .get(&src_stem)
+                    .or_else(|| sibling_jsons.get(&model_stem_low))
+                    .and_then(|jb| serde_json::from_slice::<Value>(jb).ok());
+                let stem = sanitize_stem(&decoded.summary.model_name, "model");
+                if let Some(meta_val) = meta_opt {
+                    decoded.summary.has_device_meta = true;
+                    decoded.summary.part_count = meta_val
+                        .get("partCount")
+                        .and_then(Value::as_u64)
+                        .map(|v| v as usize)
+                        .or_else(|| {
+                            meta_val
+                                .get("parts")
+                                .and_then(Value::as_array)
+                                .map(Vec::len)
+                        });
+                    decoded.summary.screw_count = meta_val
+                        .get("screwCount")
+                        .and_then(Value::as_u64)
+                        .map(|v| v as usize);
+                    device_meta_paired += 1;
+                    if let Some(ref md) = model_dir
+                        && ypm_decoded <= cap
+                    {
+                        let mdest = md.join(format!("{stem}.device-meta.json"));
+                        let _ = fs::write(&mdest, serde_json::to_string_pretty(&meta_val)?);
+                        decoded.summary.device_meta_path = Some(mdest.display().to_string());
+                    }
+                    device_meta_index.insert(stem.clone(), meta_val);
+                }
                 if let Some(ref md) = model_dir
                     && ypm_decoded <= cap
                 {
-                    let stem = sanitize_stem(&decoded.summary.model_name, "model");
                     let dest = md.join(format!("{stem}.glb"));
                     fs::write(&dest, &decoded.glb_bytes)?;
                     decoded.summary.glb_path = Some(dest.display().to_string());
@@ -3677,28 +4283,62 @@ pub fn decode_ypm_path(
                 }
                 models.push(decoded.summary);
             }
-            Err(_) => {
+            Err(e) => {
                 ypm_failed += 1;
+                if sample_errors.len() < 10 {
+                    sample_errors.push(YpmDecodeError {
+                        source_file: name,
+                        error: e.to_string(),
+                    });
+                }
             }
         }
     }
 
-    if let Some(out) = output_dir
-        && !models.is_empty()
-    {
+    if let Some(out) = output_dir {
         fs::create_dir_all(out)?;
-        fs::write(
-            out.join("ypm_models.json"),
-            serde_json::to_string_pretty(&models)?,
-        )?;
+        if !models.is_empty() {
+            fs::write(
+                out.join("ypm_models.json"),
+                serde_json::to_string_pretty(&models)?,
+            )?;
+        }
+        if !device_meta_index.is_empty() {
+            fs::write(
+                out.join("device-meta.json"),
+                serde_json::to_string_pretty(&device_meta_index)?,
+            )?;
+        }
+    }
+
+    let status = if ypm_total > 0 && ypm_decoded == 0 && ypm_failed > 0 {
+        "failed"
+    } else if ypm_decoded > 0 && ypm_failed > 0 {
+        "partial"
+    } else {
+        "complete"
+    };
+    let models_total = models.len();
+    let mut truncated = false;
+    if !full_json {
+        let view_cap = limit.clamp(1, 25);
+        if models.len() > view_cap {
+            models.truncate(view_cap);
+            truncated = true;
+        }
     }
 
     Ok(YpmDecodeReport {
-        status: "complete".into(),
+        status: status.into(),
         ypm_total,
         ypm_decoded,
         ypm_failed,
         textures_exported,
+        device_meta_paired,
+        dummy_textures_stripped,
+        sample_errors,
+        models_total,
+        truncated,
         models,
         output_dir: output_dir.map(|p| p.display().to_string()),
     })
@@ -3759,4 +4399,864 @@ pub fn extract_mobile_assets(
     }
 
     Ok(report)
+}
+
+// ============================================================================
+// Wave 14 Shared Pure-Rust Image Codecs, Post-Processors & GLB Normalizer
+// ============================================================================
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_css_border_image_hint(
+    source: &str,
+    name: &str,
+    width: i32,
+    height: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+    left: i32,
+) -> CssNineSliceHint {
+    let fname = name.replace('\\', "/");
+    let border_image_css = format!(
+        "border-image: url(\"{fname}\") {top} {right} {bottom} {left} fill / {top}px {right}px {bottom}px {left}px stretch;"
+    );
+    CssNineSliceHint {
+        source: source.to_owned(),
+        name: name.to_owned(),
+        width,
+        height,
+        top,
+        right,
+        bottom,
+        left,
+        border_image_css,
+    }
+}
+
+fn paeth_predictor(a: u8, b: u8, c: u8) -> u8 {
+    let ia = i32::from(a);
+    let ib = i32::from(b);
+    let ic = i32::from(c);
+    let p = ia + ib - ic;
+    let pa = (p - ia).abs();
+    let pb = (p - ib).abs();
+    let pc = (p - ic).abs();
+    if pa <= pb && pa <= pc {
+        a
+    } else if pb <= pc {
+        b
+    } else {
+        c
+    }
+}
+
+/// Pure-Rust PNG decoder (`bit_depth == 8`, non-interlaced, color types 0/2/3/4/6) -> RGBA8.
+pub fn decode_png_to_rgba8(png: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
+    const SIG: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    ensure!(png.len() >= 33 && png[0..8] == SIG, "not a valid PNG");
+    let mut pos = 8usize;
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut bit_depth = 0u8;
+    let mut color_type = 0u8;
+    let mut interlace = 0u8;
+    let mut plte: Vec<[u8; 3]> = Vec::new();
+    let mut trns: Vec<u8> = Vec::new();
+    let mut idat: Vec<u8> = Vec::new();
+    let mut saw_ihdr = false;
+
+    while pos + 12 <= png.len() {
+        let len = u32_be(png, pos).unwrap_or(0) as usize;
+        let ctype = &png[pos + 4..pos + 8];
+        let dstart = pos + 8;
+        let Some(dend) = dstart.checked_add(len) else {
+            bail!("PNG chunk overflow");
+        };
+        ensure!(dend + 4 <= png.len(), "truncated PNG chunk");
+        let chunk = &png[dstart..dend];
+        match ctype {
+            b"IHDR" => {
+                ensure!(chunk.len() == 13, "invalid PNG IHDR");
+                width = u32_be(chunk, 0).unwrap_or(0);
+                height = u32_be(chunk, 4).unwrap_or(0);
+                bit_depth = chunk[8];
+                color_type = chunk[9];
+                interlace = chunk[12];
+                saw_ihdr = true;
+            }
+            b"PLTE" => {
+                for rgb in chunk.chunks_exact(3) {
+                    plte.push([rgb[0], rgb[1], rgb[2]]);
+                }
+            }
+            b"tRNS" => {
+                trns.extend_from_slice(chunk);
+            }
+            b"IDAT" => {
+                ensure!(
+                    idat.len() + chunk.len() <= MAX_FILE_BYTES,
+                    "PNG IDAT exceeds limit"
+                );
+                idat.extend_from_slice(chunk);
+            }
+            b"IEND" => break,
+            _ => {}
+        }
+        pos = dend + 4;
+    }
+
+    ensure!(
+        saw_ihdr
+            && width > 0
+            && height > 0
+            && width <= MAX_TEXTURE_DIM
+            && height <= MAX_TEXTURE_DIM,
+        "invalid PNG dimensions"
+    );
+    ensure!(interlace == 0, "interlaced PNG unsupported");
+    ensure!(bit_depth == 8, "unsupported PNG bit depth {bit_depth}");
+    let bpp = match color_type {
+        0 => 1usize,
+        2 => 3usize,
+        3 => 1usize,
+        4 => 2usize,
+        6 => 4usize,
+        other => bail!("unsupported PNG color type {other}"),
+    };
+    let row_bytes = (width as usize)
+        .checked_mul(bpp)
+        .context("PNG row overflow")?;
+    let expected = (row_bytes + 1)
+        .checked_mul(height as usize)
+        .context("PNG image overflow")?;
+    ensure!(expected <= MAX_UNCOMP_BYTES, "PNG exceeds memory budget");
+
+    let mut raw = Vec::with_capacity(expected.min(16 * 1024 * 1024));
+    ZlibDecoder::new(idat.as_slice())
+        .take(expected as u64 + 1)
+        .read_to_end(&mut raw)
+        .context("PNG inflate IDAT")?;
+    ensure!(raw.len() >= expected, "truncated PNG scanline stream");
+
+    let mut recon = vec![0u8; row_bytes * height as usize];
+    for y in 0..height as usize {
+        let filter = raw[y * (row_bytes + 1)];
+        let src = &raw[y * (row_bytes + 1) + 1..(y + 1) * (row_bytes + 1)];
+        let dst_off = y * row_bytes;
+        for x in 0..row_bytes {
+            let left = if x >= bpp {
+                recon[dst_off + x - bpp]
+            } else {
+                0
+            };
+            let up = if y > 0 {
+                recon[dst_off - row_bytes + x]
+            } else {
+                0
+            };
+            let up_left = if y > 0 && x >= bpp {
+                recon[dst_off - row_bytes + x - bpp]
+            } else {
+                0
+            };
+            let val = match filter {
+                0 => src[x],
+                1 => src[x].wrapping_add(left),
+                2 => src[x].wrapping_add(up),
+                3 => src[x].wrapping_add(((u16::from(left) + u16::from(up)) >> 1) as u8),
+                4 => src[x].wrapping_add(paeth_predictor(left, up, up_left)),
+                f => bail!("unsupported PNG filter {f}"),
+            };
+            recon[dst_off + x] = val;
+        }
+    }
+
+    let npx = (width as usize) * (height as usize);
+    let mut rgba = vec![0u8; npx * 4];
+    match color_type {
+        6 => rgba.copy_from_slice(&recon[..npx * 4]),
+        2 => {
+            for i in 0..npx {
+                rgba[i * 4] = recon[i * 3];
+                rgba[i * 4 + 1] = recon[i * 3 + 1];
+                rgba[i * 4 + 2] = recon[i * 3 + 2];
+                rgba[i * 4 + 3] = 255;
+            }
+        }
+        0 => {
+            for i in 0..npx {
+                let g = recon[i];
+                rgba[i * 4] = g;
+                rgba[i * 4 + 1] = g;
+                rgba[i * 4 + 2] = g;
+                rgba[i * 4 + 3] = 255;
+            }
+        }
+        4 => {
+            for i in 0..npx {
+                let g = recon[i * 2];
+                rgba[i * 4] = g;
+                rgba[i * 4 + 1] = g;
+                rgba[i * 4 + 2] = g;
+                rgba[i * 4 + 3] = recon[i * 2 + 1];
+            }
+        }
+        3 => {
+            for i in 0..npx {
+                let idx = usize::from(recon[i]);
+                let rgb = plte.get(idx).copied().unwrap_or([0, 0, 0]);
+                let a = trns.get(idx).copied().unwrap_or(255);
+                rgba[i * 4] = rgb[0];
+                rgba[i * 4 + 1] = rgb[1];
+                rgba[i * 4 + 2] = rgb[2];
+                rgba[i * 4 + 3] = a;
+            }
+        }
+        _ => unreachable!(),
+    }
+    Ok((width, height, rgba))
+}
+
+/// Detect small (`<= 8x8`) uniform solid-grey placeholder PNGs used as dummy albedo maps.
+pub fn is_dummy_solid_grey_png(bytes: &[u8]) -> bool {
+    let Ok((w, h, rgba)) = decode_png_to_rgba8(bytes) else {
+        return false;
+    };
+    if w > 8 || h > 8 || rgba.len() < 4 {
+        return false;
+    }
+    let (r0, g0, b0) = (rgba[0], rgba[1], rgba[2]);
+    if r0.abs_diff(g0) > 1 || g0.abs_diff(b0) > 1 {
+        return false;
+    }
+    rgba.chunks_exact(4)
+        .all(|p| p[0] == r0 && p[1] == g0 && p[2] == b0)
+}
+
+/// Strip `<= 8x8` solid-grey dummy `baseColorTexture` references from an existing `.glb` buffer,
+/// preserving `baseColorFactor` and marking `extras.palette_color_required = true`.
+pub fn strip_glb_dummy_grey_albedo(glb_bytes: &[u8]) -> Result<(Vec<u8>, usize)> {
+    ensure!(
+        glb_bytes.len() >= 20 && u32_le(glb_bytes, 0) == Some(0x4654_6c67),
+        "not a binary glTF (.glb)"
+    );
+    let json_len = u32_le(glb_bytes, 12).context("GLB JSON length")? as usize;
+    ensure!(
+        u32_le(glb_bytes, 16) == Some(0x4e4f_534a) && 20 + json_len <= glb_bytes.len(),
+        "invalid GLB JSON chunk"
+    );
+    let mut doc: Value = serde_json::from_slice(&glb_bytes[20..20 + json_len])?;
+    let bin_start = 20 + json_len;
+    let bin_bytes: &[u8] = if bin_start + 8 <= glb_bytes.len()
+        && u32_le(glb_bytes, bin_start + 4) == Some(0x004e_4942)
+    {
+        let blen = u32_le(glb_bytes, bin_start).unwrap_or(0) as usize;
+        glb_bytes
+            .get(bin_start + 8..bin_start + 8 + blen.min(glb_bytes.len() - bin_start - 8))
+            .unwrap_or(&[])
+    } else {
+        &[]
+    };
+
+    let bvs = doc.get("bufferViews").and_then(Value::as_array);
+    let imgs = doc.get("images").and_then(Value::as_array);
+    let texs = doc.get("textures").and_then(Value::as_array);
+    let mut dummy_tex_indices = HashSet::new();
+    if let (Some(bvs), Some(imgs), Some(texs)) = (bvs, imgs, texs) {
+        for (ti, tval) in texs.iter().enumerate() {
+            let Some(img_idx) = tval.get("source").and_then(Value::as_u64) else {
+                continue;
+            };
+            let Some(img) = imgs.get(img_idx as usize) else {
+                continue;
+            };
+            if img.get("mimeType").and_then(Value::as_str) != Some("image/png") {
+                continue;
+            }
+            let Some(bv_idx) = img.get("bufferView").and_then(Value::as_u64) else {
+                continue;
+            };
+            let Some(bv) = bvs.get(bv_idx as usize) else {
+                continue;
+            };
+            let off = bv.get("byteOffset").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let len = bv.get("byteLength").and_then(Value::as_u64).unwrap_or(0) as usize;
+            if let Some(slice) = bin_bytes.get(off..off.saturating_add(len))
+                && is_dummy_solid_grey_png(slice)
+            {
+                dummy_tex_indices.insert(ti as u64);
+            }
+        }
+    }
+    if dummy_tex_indices.is_empty() {
+        return Ok((glb_bytes.to_vec(), 0));
+    }
+    let mut stripped = 0usize;
+    if let Some(mats) = doc.get_mut("materials").and_then(Value::as_array_mut) {
+        for mat in mats {
+            let hit = mat
+                .get("pbrMetallicRoughness")
+                .and_then(|p| p.get("baseColorTexture"))
+                .and_then(|t| t.get("index"))
+                .and_then(Value::as_u64)
+                .is_some_and(|i| dummy_tex_indices.contains(&i));
+            if hit {
+                if let Some(pbr) = mat
+                    .get_mut("pbrMetallicRoughness")
+                    .and_then(Value::as_object_mut)
+                {
+                    pbr.remove("baseColorTexture");
+                }
+                let extras = mat.as_object_mut().and_then(|m| {
+                    m.entry("extras")
+                        .or_insert_with(|| json!({}))
+                        .as_object_mut()
+                });
+                if let Some(ex) = extras {
+                    ex.insert("palette_color_required".into(), json!(true));
+                }
+                stripped += 1;
+            }
+        }
+    }
+    if stripped == 0 {
+        return Ok((glb_bytes.to_vec(), 0));
+    }
+    let mut jbytes = serde_json::to_vec(&doc)?;
+    while !jbytes.len().is_multiple_of(4) {
+        jbytes.push(0x20);
+    }
+    let tail = &glb_bytes[bin_start..];
+    let total_len = 12 + 8 + jbytes.len() + tail.len();
+    let mut out = Vec::with_capacity(total_len);
+    out.extend_from_slice(&0x4654_6c67u32.to_le_bytes());
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&(total_len as u32).to_le_bytes());
+    out.extend_from_slice(&(jbytes.len() as u32).to_le_bytes());
+    out.extend_from_slice(&0x4e4f_534au32.to_le_bytes());
+    out.extend_from_slice(&jbytes);
+    out.extend_from_slice(tail);
+    Ok((out, stripped))
+}
+
+struct LsbBitWriter {
+    bytes: Vec<u8>,
+    acc: u64,
+    bits: u32,
+}
+
+impl LsbBitWriter {
+    fn new(cap: usize) -> Self {
+        Self {
+            bytes: Vec::with_capacity(cap),
+            acc: 0,
+            bits: 0,
+        }
+    }
+    fn write(&mut self, val: u32, nbits: u32) {
+        self.acc |= u64::from(val) << self.bits;
+        self.bits += nbits;
+        while self.bits >= 8 {
+            self.bytes.push((self.acc & 0xff) as u8);
+            self.acc >>= 8;
+            self.bits -= 8;
+        }
+    }
+    fn finish(mut self) -> Vec<u8> {
+        if self.bits > 0 {
+            self.bytes.push((self.acc & 0xff) as u8);
+        }
+        self.bytes
+    }
+}
+
+fn reverse_bits_u32(mut code: u32, len: u32) -> u32 {
+    let mut r = 0u32;
+    for _ in 0..len {
+        r = (r << 1) | (code & 1);
+        code >>= 1;
+    }
+    r
+}
+
+fn build_limited_huffman_lengths(freqs: &[u64], max_len: u8) -> Vec<u8> {
+    let mut active: Vec<(usize, u64)> = freqs
+        .iter()
+        .enumerate()
+        .filter(|&(_, &c)| c > 0)
+        .map(|(i, &c)| (i, c))
+        .collect();
+    let mut lengths = vec![0u8; freqs.len()];
+    if active.is_empty() {
+        return lengths;
+    }
+    if active.len() == 1 {
+        lengths[active[0].0] = 1;
+        return lengths;
+    }
+    if active.len() == 2 {
+        lengths[active[0].0] = 1;
+        lengths[active[1].0] = 1;
+        return lengths;
+    }
+    // Build standard binary Huffman tree using simple vector merge (alphabet <= 280).
+    let mut nodes: Vec<(u64, Option<usize>, Option<usize>, Option<usize>)> = active
+        .iter()
+        .map(|&(sym, w)| (w, Some(sym), None, None))
+        .collect();
+    let mut live: Vec<usize> = (0..nodes.len()).collect();
+    while live.len() > 1 {
+        live.sort_by_key(|&ni| nodes[ni].0);
+        let a = live.remove(0);
+        let b = live.remove(0);
+        let parent = nodes.len();
+        nodes.push((nodes[a].0 + nodes[b].0, None, Some(a), Some(b)));
+        live.push(parent);
+    }
+    let mut stack = vec![(live[0], 0u8)];
+    let mut overflow = false;
+    while let Some((ni, depth)) = stack.pop() {
+        if let Some(sym) = nodes[ni].1 {
+            let d = depth.max(1);
+            if d > max_len {
+                overflow = true;
+            }
+            lengths[sym] = d.min(max_len);
+        } else {
+            if let Some(l) = nodes[ni].2 {
+                stack.push((l, depth.saturating_add(1)));
+            }
+            if let Some(r) = nodes[ni].3 {
+                stack.push((r, depth.saturating_add(1)));
+            }
+        }
+    }
+    if overflow {
+        // Rebalance strictly into a Kraft-complete tree with all lengths <= max_len.
+        let target = 1i64 << u32::from(max_len);
+        active.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let mut kraft: i64 = lengths
+            .iter()
+            .filter(|&&l| l > 0)
+            .map(|&l| 1i64 << u32::from(max_len - l))
+            .sum();
+        while kraft > target {
+            let mut changed = false;
+            for &(sym, _) in active.iter().rev() {
+                if lengths[sym] > 0 && lengths[sym] < max_len {
+                    let old_c = 1i64 << u32::from(max_len - lengths[sym]);
+                    lengths[sym] += 1;
+                    let new_c = 1i64 << u32::from(max_len - lengths[sym]);
+                    kraft -= old_c - new_c;
+                    changed = true;
+                    if kraft <= target {
+                        break;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        while kraft < target {
+            let mut changed = false;
+            for &(sym, _) in &active {
+                if lengths[sym] > 1 {
+                    let old_c = 1i64 << u32::from(max_len - lengths[sym]);
+                    let gain = old_c; // halving length doubles Kraft share
+                    if kraft + gain <= target {
+                        lengths[sym] -= 1;
+                        kraft += gain;
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+    let target = 1i64 << u32::from(max_len);
+    let kraft_check: i64 = lengths
+        .iter()
+        .filter(|&&l| l > 0)
+        .map(|&l| 1i64 << u32::from(max_len - l))
+        .sum();
+    if kraft_check != target && lengths.len() >= 256 {
+        lengths.fill(0);
+        for slot in &mut lengths[..256] {
+            *slot = 8;
+        }
+    }
+    lengths
+}
+
+fn write_vp8l_prefix_code(bw: &mut LsbBitWriter, freqs: &[u64]) -> Vec<(u32, u32)> {
+    let used: Vec<usize> = freqs
+        .iter()
+        .enumerate()
+        .filter(|&(_, &c)| c > 0)
+        .map(|(i, _)| i)
+        .collect();
+    let mut table = vec![(0u32, 0u32); freqs.len()];
+    if used.is_empty() {
+        // Simple 1-symbol code for symbol 0
+        bw.write(1, 1); // is_simple = true
+        bw.write(0, 1); // num_symbols - 1 = 0
+        bw.write(0, 1); // 1-bit symbol
+        bw.write(0, 1); // symbol = 0
+        return table;
+    }
+    if used.len() == 1 {
+        let s0 = used[0] as u32;
+        bw.write(1, 1); // is_simple = true
+        bw.write(0, 1); // num_symbols - 1 = 0
+        bw.write(1, 1); // is_first_8bits = true
+        bw.write(s0, 8);
+        return table;
+    }
+    if used.len() == 2 && used[0] < 256 && used[1] < 256 {
+        let (s0, s1) = (used[0] as u32, used[1] as u32);
+        bw.write(1, 1); // is_simple = true
+        bw.write(1, 1); // num_symbols - 1 = 1
+        bw.write(1, 1); // is_first_8bits = true
+        bw.write(s0, 8);
+        bw.write(s1, 8);
+        table[s0 as usize] = (0, 1);
+        table[s1 as usize] = (1, 1);
+        return table;
+    }
+
+    let lengths = build_limited_huffman_lengths(freqs, 15);
+    // Assign canonical codes (ascending len, then ascending symbol) and store bit-reversed.
+    let mut bl_count = [0u32; 16];
+    for &l in &lengths {
+        if l > 0 {
+            bl_count[usize::from(l)] += 1;
+        }
+    }
+    let mut next_code = [0u32; 16];
+    let mut code = 0u32;
+    for bits in 1..=15 {
+        code = (code + bl_count[bits - 1]) << 1;
+        next_code[bits] = code;
+    }
+    for (sym, &l) in lengths.iter().enumerate() {
+        if l > 0 {
+            let c = next_code[usize::from(l)];
+            next_code[usize::from(l)] += 1;
+            table[sym] = (reverse_bits_u32(c, u32::from(l)), u32::from(l));
+        }
+    }
+
+    // Normal prefix code with uniform 4-bit code-length-code over symbols 0..=15.
+    // RFC 9649 kCodeLengthCodeOrder = [17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].
+    const ORDER: [u8; 19] = [
+        17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    ];
+    bw.write(0, 1); // is_simple = false
+    bw.write(15, 4); // num_code_lengths = 19 (19 - 4 = 15)
+    for &sym in &ORDER {
+        bw.write(if sym <= 15 { 4 } else { 0 }, 3);
+    }
+    bw.write(0, 1); // use_max_symbol = false
+    for &l in &lengths {
+        bw.write(reverse_bits_u32(u32::from(l), 4), 4);
+    }
+    table
+}
+
+/// Pure-Rust lossless WebP (`VP8L` / RFC 9649) encoder for RGBA8 top-down pixels.
+pub fn encode_rgba8_webp_lossless(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
+    ensure!(
+        width > 0 && height > 0 && width <= MAX_TEXTURE_DIM && height <= MAX_TEXTURE_DIM,
+        "invalid WebP dimensions {width}x{height}"
+    );
+    let npx = (width as usize) * (height as usize);
+    ensure!(rgba.len() == npx * 4, "RGBA8 length mismatch for WebP");
+    let alpha_used = rgba.chunks_exact(4).any(|p| p[3] != 255);
+
+    let mut fg = [0u64; 280];
+    let mut fr = [0u64; 256];
+    let mut fb = [0u64; 256];
+    let mut fa = [0u64; 256];
+    for p in rgba.chunks_exact(4) {
+        fr[usize::from(p[0])] += 1;
+        fg[usize::from(p[1])] += 1;
+        fb[usize::from(p[2])] += 1;
+        fa[usize::from(p[3])] += 1;
+    }
+    let fd = [0u64; 40];
+
+    let mut bw = LsbBitWriter::new(rgba.len().min(4 * 1024 * 1024) + 256);
+    bw.write(0x2f, 8); // VP8L signature
+    bw.write(width - 1, 14);
+    bw.write(height - 1, 14);
+    bw.write(u32::from(alpha_used), 1);
+    bw.write(0, 3); // version = 0
+    bw.write(0, 1); // no transforms
+    bw.write(0, 1); // no color cache
+    bw.write(0, 1); // no meta prefix codes
+
+    let tg = write_vp8l_prefix_code(&mut bw, &fg);
+    let tr = write_vp8l_prefix_code(&mut bw, &fr);
+    let tb = write_vp8l_prefix_code(&mut bw, &fb);
+    let ta = write_vp8l_prefix_code(&mut bw, &fa);
+    let _td = write_vp8l_prefix_code(&mut bw, &fd);
+
+    for p in rgba.chunks_exact(4) {
+        let (cg, lg) = tg[usize::from(p[1])];
+        if lg > 0 {
+            bw.write(cg, lg);
+        }
+        let (cr, lr) = tr[usize::from(p[0])];
+        if lr > 0 {
+            bw.write(cr, lr);
+        }
+        let (cb, lb) = tb[usize::from(p[2])];
+        if lb > 0 {
+            bw.write(cb, lb);
+        }
+        let (ca, la) = ta[usize::from(p[3])];
+        if la > 0 {
+            bw.write(ca, la);
+        }
+    }
+    let vp8l = bw.finish();
+    let pad = vp8l.len() & 1;
+    let riff_size = (4 + 8 + vp8l.len() + pad) as u32;
+    let mut out = Vec::with_capacity(8 + riff_size as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&riff_size.to_le_bytes());
+    out.extend_from_slice(b"WEBP");
+    out.extend_from_slice(b"VP8L");
+    out.extend_from_slice(&(vp8l.len() as u32).to_le_bytes());
+    out.extend_from_slice(&vp8l);
+    if pad == 1 {
+        out.push(0);
+    }
+    Ok(out)
+}
+
+/// Trim transparent alpha margins (`alpha <= 4`) and center in a square canvas so
+/// the visible artwork fills `fill_ratio` (e.g. `0.88`) of the output dimension.
+pub fn trim_and_repack_rgba8(w: u32, h: u32, rgba: &[u8], fill_ratio: f32) -> (u32, u32, Vec<u8>) {
+    if w == 0 || h == 0 || rgba.len() != (w as usize) * (h as usize) * 4 {
+        return (w, h, rgba.to_vec());
+    }
+    if !(0.05..=1.0).contains(&fill_ratio) {
+        return (w, h, rgba.to_vec());
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0u32, 0u32);
+    let mut found = false;
+    for y in 0..h {
+        for x in 0..w {
+            let a = rgba[((y * w + x) * 4 + 3) as usize];
+            if a > 4 {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+                found = true;
+            }
+        }
+    }
+    if !found {
+        return (w, h, rgba.to_vec());
+    }
+    let tw = max_x - min_x + 1;
+    let th = max_y - min_y + 1;
+    let base = tw.max(th);
+    let side = ((base as f32) / fill_ratio).round().max(base as f32) as u32;
+    if side == w && side == h && min_x == 0 && min_y == 0 {
+        return (w, h, rgba.to_vec());
+    }
+    let dst_x0 = (side - tw) / 2;
+    let dst_y0 = (side - th) / 2;
+    let mut out = vec![0u8; (side as usize) * (side as usize) * 4];
+    for row in 0..th {
+        let src_off = (((min_y + row) * w + min_x) * 4) as usize;
+        let dst_off = (((dst_y0 + row) * side + dst_x0) * 4) as usize;
+        let len = (tw * 4) as usize;
+        out[dst_off..dst_off + len].copy_from_slice(&rgba[src_off..src_off + len]);
+    }
+    (side, side, out)
+}
+
+/// Bilinear downscale when `max(w, h) > max_dim`.
+pub fn downscale_rgba8_max_dim(w: u32, h: u32, rgba: &[u8], max_dim: u32) -> (u32, u32, Vec<u8>) {
+    if max_dim == 0 || w.max(h) <= max_dim || w == 0 || h == 0 {
+        return (w, h, rgba.to_vec());
+    }
+    let scale = (max_dim as f32) / (w.max(h) as f32);
+    let nw = ((w as f32) * scale).round().max(1.0) as u32;
+    let nh = ((h as f32) * scale).round().max(1.0) as u32;
+    let mut out = vec![0u8; (nw as usize) * (nh as usize) * 4];
+    for dy in 0..nh {
+        let sy = ((dy as f32 + 0.5) * (h as f32) / (nh as f32) - 0.5).clamp(0.0, (h - 1) as f32);
+        let y0 = sy.floor() as u32;
+        let y1 = (y0 + 1).min(h - 1);
+        let fy = sy - y0 as f32;
+        for dx in 0..nw {
+            let sx =
+                ((dx as f32 + 0.5) * (w as f32) / (nw as f32) - 0.5).clamp(0.0, (w - 1) as f32);
+            let x0 = sx.floor() as u32;
+            let x1 = (x0 + 1).min(w - 1);
+            let fx = sx - x0 as f32;
+            let p00 = ((y0 * w + x0) * 4) as usize;
+            let p10 = ((y0 * w + x1) * 4) as usize;
+            let p01 = ((y1 * w + x0) * 4) as usize;
+            let p11 = ((y1 * w + x1) * 4) as usize;
+            let dst = ((dy * nw + dx) * 4) as usize;
+            for c in 0..4 {
+                let top = f32::from(rgba[p00 + c]) * (1.0 - fx) + f32::from(rgba[p10 + c]) * fx;
+                let bot = f32::from(rgba[p01 + c]) * (1.0 - fx) + f32::from(rgba[p11 + c]) * fx;
+                out[dst + c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    (nw, nh, out)
+}
+
+/// Detect and symmetrically mirror half-ribbon sprites (`[left|flip(left)]` or `[flip(right)|right]`).
+pub fn maybe_mirror_half_ribbon(
+    name: &str,
+    force_mirror: bool,
+    w: u32,
+    h: u32,
+    rgba: &[u8],
+) -> Option<(u32, u32, Vec<u8>)> {
+    if w < 4 || h < 4 || rgba.len() != (w as usize) * (h as usize) * 4 {
+        return None;
+    }
+    let low = name.to_ascii_lowercase();
+    if !force_mirror && !low.contains("ribbon") && !low.contains("header_revamp") {
+        return None;
+    }
+    let mut left_opaque = 0usize;
+    let mut right_opaque = 0usize;
+    for y in 0..h as usize {
+        if rgba[(y * w as usize) * 4 + 3] > 32 {
+            left_opaque += 1;
+        }
+        if rgba[(y * w as usize + (w as usize - 1)) * 4 + 3] > 32 {
+            right_opaque += 1;
+        }
+    }
+    let lr = left_opaque as f32 / h as f32;
+    let rr = right_opaque as f32 / h as f32;
+    let mirror_on_right = if rr >= 0.30 && lr < rr * 0.35 {
+        true
+    } else if lr >= 0.30 && rr < lr * 0.35 {
+        false
+    } else if force_mirror {
+        rr >= lr
+    } else {
+        return None;
+    };
+    let nw = w as usize * 2;
+    let mut out = vec![0u8; nw * h as usize * 4];
+    for y in 0..h as usize {
+        for x in 0..w as usize {
+            let s = (y * w as usize + x) * 4;
+            if mirror_on_right {
+                let d0 = (y * nw + x) * 4;
+                let d1 = (y * nw + (nw - 1 - x)) * 4;
+                out[d0..d0 + 4].copy_from_slice(&rgba[s..s + 4]);
+                out[d1..d1 + 4].copy_from_slice(&rgba[s..s + 4]);
+            } else {
+                let d0 = (y * nw + (w as usize - 1 - x)) * 4;
+                let d1 = (y * nw + w as usize + x) * 4;
+                out[d0..d0 + 4].copy_from_slice(&rgba[s..s + 4]);
+                out[d1..d1 + 4].copy_from_slice(&rgba[s..s + 4]);
+            }
+        }
+    }
+    Some((w * 2, h, out))
+}
+
+/// Optional `ffmpeg`-backed WebP decoder for lossy VP8X/VP8 atlas sheets.
+pub fn decode_webp_via_ffmpeg_optional(webp: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let ffmpeg = crate::fmod_unpack::find_ffmpeg_exe()?;
+    let pid = std::process::id();
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_in = std::env::temp_dir().join(format!("cuts_wp_{pid}_{ts}.webp"));
+    let tmp_out = std::env::temp_dir().join(format!("cuts_wp_{pid}_{ts}.png"));
+    fs::write(&tmp_in, webp).ok()?;
+    let ok = std::process::Command::new(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(&tmp_in)
+        .arg(&tmp_out)
+        .output()
+        .is_ok_and(|o| o.status.success());
+    let res = if ok {
+        fs::read(&tmp_out)
+            .ok()
+            .and_then(|png| decode_png_to_rgba8(&png).ok())
+    } else {
+        None
+    };
+    let _ = fs::remove_file(&tmp_in);
+    let _ = fs::remove_file(&tmp_out);
+    res
+}
+
+/// Encode RGBA8 applying optional `--trim-fill`, `--max-fx-dim`, and `--webp` / `--webp-quality`.
+pub fn encode_rgba8_with_flags(
+    w: u32,
+    h: u32,
+    rgba: &[u8],
+    flags: &ImageExportFlags,
+) -> Result<(&'static str, Vec<u8>)> {
+    let (mut cw, mut ch, mut buf) = if let Some(ratio) = flags.trim_fill {
+        trim_and_repack_rgba8(w, h, rgba, ratio)
+    } else {
+        (w, h, rgba.to_vec())
+    };
+    if let Some(md) = flags.max_dim
+        && md > 0
+        && cw.max(ch) > md
+    {
+        let (dw, dh, dbuf) = downscale_rgba8_max_dim(cw, ch, &buf, md);
+        cw = dw;
+        ch = dh;
+        buf = dbuf;
+    }
+    if flags.webp {
+        if flags.webp_quality < 100
+            && let Some(ffmpeg) = crate::fmod_unpack::find_ffmpeg_exe()
+            && let Ok(png) = encode_rgba8_png(cw, ch, &buf)
+        {
+            let pid = std::process::id();
+            let ts = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let tmp_in = std::env::temp_dir().join(format!("cuts_we_{pid}_{ts}.png"));
+            let tmp_out = std::env::temp_dir().join(format!("cuts_we_{pid}_{ts}.webp"));
+            if fs::write(&tmp_in, &png).is_ok() {
+                let q = flags.webp_quality.clamp(1, 99).to_string();
+                let ok = std::process::Command::new(ffmpeg)
+                    .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+                    .arg(&tmp_in)
+                    .args(["-c:v", "libwebp", "-lossless", "0", "-quality", &q])
+                    .arg(&tmp_out)
+                    .output()
+                    .is_ok_and(|o| o.status.success());
+                let wp = ok.then(|| fs::read(&tmp_out).ok()).flatten();
+                let _ = fs::remove_file(&tmp_in);
+                let _ = fs::remove_file(&tmp_out);
+                if let Some(bytes) = wp
+                    && bytes.len() >= 12
+                {
+                    return Ok(("webp", bytes));
+                }
+            }
+        }
+        return Ok(("webp", encode_rgba8_webp_lossless(cw, ch, &buf)?));
+    }
+    Ok(("png", encode_rgba8_png(cw, ch, &buf)?))
 }

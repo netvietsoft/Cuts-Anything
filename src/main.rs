@@ -3293,21 +3293,49 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Unpack `BLK\x1a` v3 Zstd containers (DDS ASTC/BCn/ETC/DX10 -> PNG + `<Frames>` XML sprite slices) and report v4/`PLXE` entries.
+    /// Unpack `BLK\x1a` v3 Zstd containers (DDS ASTC/BCn/ETC/DX10 -> PNG/WebP + `<Frames>` XML sprite slices) and report v4/`PLXE` entries.
     BlkUnpack {
         path: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
     },
-    /// Decode `BIN1` NUL-delimited binary XML files to UTF-8 XML and detect `TextureAtlas`, 9-slice `Insets`, and half-mirror sprites.
+    /// Decode `BIN1` NUL-delimited binary XML files to UTF-8 XML, slice `<TextureAtlas>`, unrotate 90°, mirror ribbons & emit 9-slice CSS hints.
     Bin1Decode {
         path: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// Unpack `FGUI` (`.fui`) UI packages, raw ARM `.astc` (`13 ab a1 5c`) atlases, `.csb` FlatBuffers UI, and `.blu` voxel blueprints.
     FguiUnpack {
@@ -3316,14 +3344,70 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
     },
-    /// Decode gzipped `YPM\x07` 11-stream compressed 3D models and embedded textures into binary glTF 2.0 `.glb`.
+    /// Decode gzipped `YPM\x07` 11-stream compressed 3D models, pair sibling JSON metadata & strip dummy grey placeholder albedo maps.
     YpmDecode {
         path: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         limit: usize,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack FMOD Studio `.bank` / standalone `FSB5` audio banks (reconstructing playable Ogg Vorbis `.ogg` for `mode == 15`).
+    FmodUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value = "native")]
+        audio_format: String,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// One-shot mobile/hybrid game HTML5 asset kit extractor (`ui/`, `gameplay/`, `fx/`, `audio/`, `models/`, `levels/` + `kit-manifest.json`).
+    MobileGameKit {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long, default_value = "native")]
+        audio_format: String,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// Reconstruct Android `res/layout/*.xml`, `res/values/*.xml`, View Containers & Dagger/Hilt DI graphs.
     AndroidRes {
@@ -7711,33 +7795,141 @@ fn run(command: Command) -> Result<()> {
             path,
             output,
             limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
         } => {
-            let rep = cuts::mobile_game_assets::unpack_blk_path(&path, output.as_deref(), limit)?;
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_blk_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::Bin1Decode {
             path,
             output,
             limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
         } => {
-            let rep = cuts::mobile_game_assets::decode_bin1_path(&path, output.as_deref(), limit)?;
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::decode_bin1_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::FguiUnpack {
             path,
             output,
             limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
         } => {
-            let rep =
-                cuts::mobile_game_assets::unpack_fgui_suite_path(&path, output.as_deref(), limit)?;
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_fgui_suite_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::YpmDecode {
             path,
             output,
             limit,
+            full,
+            json: _,
         } => {
-            let rep = cuts::mobile_game_assets::decode_ypm_path(&path, output.as_deref(), limit)?;
+            let rep = cuts::mobile_game_assets::decode_ypm_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                full,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FmodUnpack {
+            path,
+            output,
+            audio_format,
+            limit,
+            full,
+            json: _,
+        } => {
+            let afmt = cuts::fmod_unpack::AudioOutputFormat::parse(&audio_format)?;
+            let rep =
+                cuts::fmod_unpack::unpack_fmod_path(&path, output.as_deref(), afmt, limit, full)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MobileGameKit {
+            path,
+            output,
+            limit,
+            trim_fill,
+            webp,
+            webp_quality,
+            max_fx_dim,
+            audio_format,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let afmt = cuts::fmod_unpack::AudioOutputFormat::parse(&audio_format)?;
+            let opts = cuts::mobile_game_kit::MobileGameKitOptions {
+                limit,
+                image_flags: cuts::mobile_game_assets::ImageExportFlags {
+                    webp,
+                    webp_quality,
+                    trim_fill,
+                    max_dim: max_fx_dim,
+                    mirror_half_ribbons,
+                    full_json: full,
+                },
+                audio_format: afmt,
+            };
+            let rep = cuts::mobile_game_kit::build_mobile_game_kit(&path, &output, &opts)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::AndroidRes { path, output, json } => {
