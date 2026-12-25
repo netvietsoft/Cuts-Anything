@@ -475,6 +475,8 @@ mod signature {
         open: usize,
         names: Vec<&'a str>,
         stored: Vec<Stored>,
+        /// Each location's type as the decompiler spelled it.
+        spelled: Vec<&'a str>,
     }
 
     /// A parameter type the decompiler prints from the code alone, which
@@ -526,6 +528,7 @@ mod signature {
         let name = token_text(line, function)?;
         let mut names = Vec::with_capacity(params.len());
         let mut stored = Vec::with_capacity(params.len());
+        let mut spellings = Vec::with_capacity(params.len());
         let prefix = format!("{return_type} {name}(");
         let open = prefix.len();
         if line.text.get(..open)? != prefix {
@@ -549,6 +552,7 @@ mod signature {
                 None => return None,
             };
             stored.push(stored_type(spelled)?);
+            spellings.push(spelled);
             let name = token_text(line, token)?;
             names.push(name);
             at = start.checked_add(name.len())?;
@@ -558,6 +562,97 @@ mod signature {
             open,
             names,
             stored,
+            spelled: spellings,
+        })
+    }
+
+    /// Binary operators C gives a meaning by the types of their operands:
+    /// `p + 8` steps by the size of what a typed pointer points to, and a
+    /// pointer is no operand of the others.
+    const ARITHMETIC: [&str; 10] = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"];
+
+    /// Whether the text around one name, `before` and `after` it on its
+    /// line, uses the name by its type. Postfix operators bind tighter than
+    /// prefix ones: `p[1]`, `p->f`, `p++`. A cast or a dereference through
+    /// a cast before the name (`(uint64_t)p + 8`, `*(uint64_t*)p + 8`) is
+    /// the operand of what follows; a bare dereference or negation is not
+    /// (`*p`, `-p`, `~p`). The text prints binary operators between spaces.
+    pub(super) fn typed_use(before: &str, after: &str) -> bool {
+        if ["[", "->", "++", "--"]
+            .iter()
+            .any(|postfix| after.starts_with(postfix))
+        {
+            return true;
+        }
+        if before.ends_with(')') {
+            return false;
+        }
+        if before.ends_with(['*', '-', '~']) {
+            return true;
+        }
+        let around = |operator: &str| {
+            let spaced = format!(" {operator} ");
+            let compound = format!(" {operator}= ");
+            before.ends_with(&spaced)
+                || before.ends_with(&compound)
+                || after.starts_with(&spaced)
+                || after.starts_with(&compound)
+        };
+        ARITHMETIC.iter().any(|operator| around(operator))
+    }
+
+    /// Each place `name` stands as a whole identifier in `text`, outside
+    /// comments and literals: the text before it and the text after it.
+    pub(super) fn occurrences<'t>(text: &'t str, name: &str) -> Vec<(&'t str, &'t str)> {
+        let bytes = text.as_bytes();
+        let identifier = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at < bytes.len() {
+            if bytes[at..].starts_with(b"//") {
+                break;
+            }
+            if bytes[at..].starts_with(b"/*") {
+                match text[at + 2..].find("*/") {
+                    Some(end) => at += end + 4,
+                    None => break,
+                }
+                continue;
+            }
+            if matches!(bytes[at], b'"' | b'\'') {
+                let quote = bytes[at];
+                at += 1;
+                while at < bytes.len() && bytes[at] != quote {
+                    at += if bytes[at] == b'\\' { 2 } else { 1 };
+                }
+                at += 1;
+                continue;
+            }
+            // `name` is ASCII: where it starts and ends are char boundaries.
+            if bytes[at..].starts_with(name.as_bytes())
+                && (at == 0 || !identifier(bytes[at - 1]))
+                && bytes
+                    .get(at + name.len())
+                    .is_none_or(|&next| !identifier(next))
+            {
+                out.push((&text[..at], &text[at + name.len()..]));
+                at += name.len();
+                continue;
+            }
+            at += 1;
+        }
+        out
+    }
+
+    /// Whether the body's texts (`texts`, the declaration left out) use the
+    /// location `name` by its type (`typed_use`): C would read the text
+    /// differently once the declaration gave it the symbol's pointer or
+    /// reference type.
+    fn used_by_type<'t>(texts: impl IntoIterator<Item = &'t str>, name: &str) -> bool {
+        texts.into_iter().any(|text| {
+            occurrences(text, name)
+                .into_iter()
+                .any(|(before, after)| typed_use(before, after))
         })
     }
 
@@ -973,8 +1068,10 @@ mod signature {
             // A renamed function without a saved signature: as before.
             return None;
         }
-        let placed = place(session, answer, entry, artifact, lines, &symbol, &header);
-        let (typed, narrow) = match placed {
+        let placed = place(
+            session, answer, entry, artifact, lines, &symbol, &header, texts, position,
+        );
+        let (typed, narrow, kept) = match placed {
             Ok(placed) => placed,
             Err(reason) => {
                 // Without a saved signature nothing is said, as before.
@@ -1001,9 +1098,24 @@ mod signature {
                 if index > 0 {
                     text.push_str(", ");
                 }
-                text.push_str(&parameter.spelled);
-                text.push(' ');
-                text.push_str(name);
+                match header.spelled.get(index).filter(|_| kept[index]) {
+                    // `uint64_t rdi /* Animal const* */`
+                    Some(stored) => {
+                        text.push_str(stored);
+                        if !stored.ends_with('*') {
+                            text.push(' ');
+                        }
+                        text.push_str(name);
+                        text.push_str(" /* ");
+                        text.push_str(&parameter.spelled);
+                        text.push_str(" */");
+                    }
+                    None => {
+                        text.push_str(&parameter.spelled);
+                        text.push(' ');
+                        text.push_str(name);
+                    }
+                }
             }
             text.push_str(") {");
             if text.len() > MAX_HEADER_BYTES {
@@ -1024,6 +1136,11 @@ mod signature {
                 });
                 if parameter.implicit_this {
                     row["implicit_object"] = json!(true);
+                }
+                // The body uses the location by its type: the declaration
+                // keeps the decompiler's, with the symbol's as a comment.
+                if let Some(stored) = header.spelled.get(index).filter(|_| kept[index]) {
+                    row["declaration_keeps"] = json!(stored.trim_end());
                 }
                 row
             })
@@ -1074,6 +1191,7 @@ mod signature {
     /// The symbol's types on the stored declaration's locations and whether
     /// every return shows a zero-extended 32-bit value, or why the types
     /// are not placed.
+    #[allow(clippy::too_many_arguments)]
     fn place(
         session: &Session<'_>,
         answer: &Value,
@@ -1082,7 +1200,9 @@ mod signature {
         lines: &[SourceLine],
         symbol: &ItaniumSymbol,
         header: &Header<'_>,
-    ) -> Result<(Vec<Typed>, bool), &'static str> {
+        texts: &[String],
+        position: usize,
+    ) -> Result<(Vec<Typed>, bool, Vec<bool>), &'static str> {
         let typed = parameter_types(symbol, header.names.len())?;
         let body = whole_function(session, answer, entry, artifact, lines)
             .ok_or("function_text_not_read")?;
@@ -1120,7 +1240,25 @@ mod signature {
         if typed.is_empty() && !narrow {
             return Err("symbol_states_no_parameter");
         }
-        Ok((typed, narrow))
+        // A pointer or reference the body uses by its type (`p + 8`,
+        // `p[1]`, `*p`, `p->f`) keeps the type the text was printed for:
+        // the symbol's type is shown beside it. The body is read as the
+        // answer shows it (`texts`, its virtual calls named), the
+        // declaration at `position` left out.
+        let shown: Vec<&str> = body
+            .iter()
+            .enumerate()
+            .filter(|&(index, _)| index != position)
+            .map(|(index, line)| texts.get(index).map_or(line.text.as_str(), String::as_str))
+            .collect();
+        let kept = typed
+            .iter()
+            .zip(&header.names)
+            .map(|(parameter, name)| {
+                parameter.passed == Passed::Address && used_by_type(shown.iter().copied(), name)
+            })
+            .collect();
+        Ok((typed, narrow, kept))
     }
 
     /// The signature saved for a function (`type.function_signature`).
@@ -1854,6 +1992,42 @@ mod tests {
         assert_eq!(placed("_ZN2ns1fEi", 1), Err("object_parameter_unknown"));
         assert_eq!(placed("_ZN2ns1fEi", 2), Err("object_parameter_unknown"));
         assert_eq!(placed("_ZTV6Animal", 0), Err("special_symbol"));
+    }
+
+    /// A location the body uses by its type keeps the decompiler's type:
+    /// C would read these uses differently once the declaration gave it a
+    /// pointer to a class.
+    #[test]
+    fn a_location_used_by_its_type_is_told_from_one_used_as_a_value() {
+        use super::signature::typed_use;
+        // (text before the name, text after it, used by its type)
+        for (before, after, typed) in [
+            ("    return *(uint64_t*)(", " + 8);", true),
+            ("    return 8 + ", ";", true),
+            ("    v1 += ", ";", true),
+            ("    return ", " & 7;", true),
+            ("    return ", "[1];", true),
+            ("    return ", "->field_8;", true),
+            ("    return *", ";", true),
+            ("    return -", ";", true),
+            ("    return *(uint64_t*)", ";", false),
+            // The cast is the operand of the sum.
+            ("    return *(uint64_t*)", " + 8;", false),
+            ("    v1 = (uint64_t)", " + 8;", false),
+            ("    sub_1000(", ", 4);", false),
+            ("    if (", " == 0) {", false),
+            ("    if (", " && v1) {", false),
+            ("    v1 = ", ";", false),
+            ("    return !", ";", false),
+        ] {
+            assert_eq!(typed_use(before, after), typed, "`{before}` name `{after}`");
+        }
+        // The name as a whole identifier, outside comments and literals.
+        use super::signature::occurrences;
+        assert_eq!(
+            occurrences("v1 = rdi2 + rdi; /* rdi */ \"rdi\" // rdi", "rdi"),
+            [("v1 = rdi2 + ", "; /* rdi */ \"rdi\" // rdi")]
+        );
     }
 
     #[test]

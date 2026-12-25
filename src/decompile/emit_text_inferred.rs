@@ -315,7 +315,7 @@ impl Printer<'_> {
             // is of that unsigned type.
             Op::Extract { lo, v } if self.use_types && lo > 0 && is_standard(bits) => {
                 let from = self.bits(v);
-                if (is_standard(from) || from == 128) && from >= 32 {
+                if (is_standard(from) || from == 128) && (from >= 32 || self.plain_forms) {
                     promoted(bits)
                 } else {
                     CTy::Other

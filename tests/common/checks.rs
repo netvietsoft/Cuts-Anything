@@ -210,6 +210,42 @@ pub fn families() -> Vec<Family> {
             2_000,
         ),
         Family {
+            seeds_must_be_accepted: false,
+            ..family(
+                "fuzz_wwise_bank",
+                fuzz_wwise_bank_seeds,
+                check_fuzz_wwise_bank,
+                2_000,
+            )
+        },
+        Family {
+            seeds_must_be_accepted: false,
+            ..family(
+                "fuzz_cocos_jsc",
+                fuzz_cocos_jsc_seeds,
+                check_fuzz_cocos_jsc,
+                2_000,
+            )
+        },
+        Family {
+            seeds_must_be_accepted: false,
+            ..family(
+                "fuzz_spine_v37",
+                fuzz_spine_v37_seeds,
+                check_fuzz_spine_v37,
+                2_000,
+            )
+        },
+        Family {
+            seeds_must_be_accepted: false,
+            ..family(
+                "fuzz_fsb5_adpcm_vorbis",
+                fuzz_fsb5_adpcm_vorbis_seeds,
+                check_fuzz_fsb5_adpcm_vorbis,
+                2_000,
+            )
+        },
+        Family {
             // The magic strings of the two derived descriptor kinds are not
             // part of the public interface, so only the dyld descriptor is
             // known to be a valid seed.
@@ -1412,4 +1448,46 @@ fn check_fuzz_flatbuffers_recover(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
     by_status(
         &cuts::flatbuffers_recover::decode_flatbuffer_bytes("fuzz.bytes", bytes).map(|(_, v, _)| v),
     )
+}
+
+fn fuzz_wwise_bank_seeds() -> Vec<Seed> {
+    let mut b = Vec::new();
+    b.extend_from_slice(b"BKHD");
+    b.extend_from_slice(&8u32.to_le_bytes());
+    b.extend_from_slice(&150u32.to_le_bytes());
+    b.extend_from_slice(&1u32.to_le_bytes());
+    vec![Seed::new("wwise_bkhd_seed", b)]
+}
+
+fn check_fuzz_wwise_bank(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let _ = cuts::wwise::parse_bnk_bytes("fuzz.bnk", bytes);
+    let _ = cuts::wwise::parse_pck_bytes("fuzz.pck", bytes);
+    Ok(Outcome::Rejected)
+}
+
+fn fuzz_cocos_jsc_seeds() -> Vec<Seed> {
+    vec![Seed::new("cocos_plain_js", b"console.log('hi');".to_vec())]
+}
+
+fn check_fuzz_cocos_jsc(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let _ = cuts::cocos_jsc::unwrap_cocos_jsc_bytes(bytes, Some(b"demokey123456789"), None);
+    Ok(Outcome::Rejected)
+}
+
+fn fuzz_spine_v37_seeds() -> Vec<Seed> {
+    vec![Seed::new("spine_37_stub", b"\x05hash1\x063.7.94".to_vec())]
+}
+
+fn check_fuzz_spine_v37(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    let _ = cuts::game_formats::convert_spine_skel_to_json(bytes);
+    Ok(Outcome::Rejected)
+}
+
+fn fuzz_fsb5_adpcm_vorbis_seeds() -> Vec<Seed> {
+    vec![Seed::new("fsb5_seed", vec![0u8; 64])]
+}
+
+fn check_fuzz_fsb5_adpcm_vorbis(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    cuts::unity_media::fuzz_probe_fsb5_adpcm_vorbis(bytes);
+    Ok(Outcome::Rejected)
 }

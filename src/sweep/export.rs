@@ -272,8 +272,21 @@ pub fn export_pseudocode(
     sweep_id: &str,
     output: &Path,
 ) -> Result<usize> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    export_pseudocode_with_threads(root, binary_id, sweep_id, output, threads)
+}
+
+/// Export finalized sweep rows using bounded worker threads while preserving
+/// byte-for-byte deterministic address order and output digests.
+pub fn export_pseudocode_with_threads(
+    root: &Path,
+    binary_id: &str,
+    sweep_id: &str,
+    output: &Path,
+    threads: usize,
+) -> Result<usize> {
     let mut archive = ExportFile::open(output)?;
-    let rows = write_sweep(archive.writer(), root, binary_id, sweep_id)?;
+    let rows = write_sweep_parallel(archive.writer(), root, binary_id, sweep_id, threads.max(1))?;
     archive.publish(|| true)?;
     Ok(rows)
 }
@@ -334,7 +347,7 @@ impl ExportFile {
         Ok(Self {
             output,
             temporary: Some(temporary),
-            writer: Some(BufWriter::new(file)),
+            writer: Some(BufWriter::with_capacity(1024 * 1024, file)),
             sealed: false,
             #[cfg(target_os = "macos")]
             parent: parent_guard,
@@ -1023,6 +1036,7 @@ pub(super) struct FreshText {
     body: Option<Vec<u8>>,
     library_types: Option<crate::decompile::library_types::TypeCounts>,
     return_value: Option<DroppedReturn>,
+    primary_partial_reason: Option<String>,
 }
 
 impl FreshText {
@@ -1057,6 +1071,7 @@ impl FreshText {
             body,
             library_types: artifact.library_types.as_ref().map(|types| types.counts),
             return_value: dropped_return(artifact.library_types.as_ref()),
+            primary_partial_reason: primary_partial_reason(artifact.status, &artifact.coverage),
         })
     }
 
@@ -1070,11 +1085,27 @@ impl FreshText {
     }
 }
 
-fn write_sweep(
+fn primary_partial_reason(status: DecompilationStatus, cov: &Coverage) -> Option<String> {
+    if status != DecompilationStatus::Partial {
+        return None;
+    }
+    if cov.output_limited {
+        Some("output_limited".to_owned())
+    } else if cov.rendered_opaque > 0 {
+        Some("opaque_instructions".to_owned())
+    } else if cov.rendered_partial > 0 {
+        Some("partial_ir_coverage".to_owned())
+    } else {
+        Some("incomplete_decompilation".to_owned())
+    }
+}
+
+fn write_sweep_parallel(
     writer: &mut impl Write,
     root: &Path,
     binary_id: &str,
     sweep_id: &str,
+    threads: usize,
 ) -> Result<usize> {
     let (directory, manifest) = open_sweep_page_manifest(root, binary_id, sweep_id)?;
     ensure!(
@@ -1102,6 +1133,7 @@ fn write_sweep(
             offset..end,
             index.as_ref(),
         )?;
+        let mut finalized = Vec::with_capacity(entries.len());
         for entry in entries {
             let address = entry.candidate.address;
             ensure!(
@@ -1112,8 +1144,41 @@ fn write_sweep(
             let result = entry
                 .result
                 .with_context(|| format!("sweep result at {address:#x} is still pending"))?;
-            write_row(writer, root, binary_id, &result)
-                .with_context(|| format!("exporting candidate {address:#x}"))?;
+            finalized.push(result);
+        }
+        if threads > 1 && finalized.len() >= 16 {
+            let chunk_len = finalized.len().div_ceil(threads);
+            let chunks: Vec<Result<Vec<u8>>> = std::thread::scope(|scope| {
+                let handles: Vec<_> = finalized
+                    .chunks(chunk_len)
+                    .map(|chunk| {
+                        scope.spawn(move || -> Result<Vec<u8>> {
+                            let mut buf = Vec::with_capacity(chunk.len() * 512);
+                            for result in chunk {
+                                write_row(&mut buf, root, binary_id, result).with_context(
+                                    || format!("exporting candidate {:#x}", result.address),
+                                )?;
+                            }
+                            Ok(buf)
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| {
+                        h.join()
+                            .map_err(|_| anyhow::anyhow!("export worker panicked"))?
+                    })
+                    .collect()
+            });
+            for chunk in chunks {
+                writer.write_all(&chunk?)?;
+            }
+        } else {
+            for result in &finalized {
+                write_row(writer, root, binary_id, result)
+                    .with_context(|| format!("exporting candidate {:#x}", result.address))?;
+            }
         }
     }
     Ok(count)
@@ -1142,6 +1207,8 @@ struct TextDetails<'a> {
     /// from the text, and why.
     #[serde(skip_serializing_if = "Option::is_none")]
     return_value: Option<DroppedReturn>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    primary_partial_reason: Option<String>,
 }
 
 /// The return-types layer's `void`, with the call sites that ignore the
@@ -1230,6 +1297,7 @@ fn write_verified_row<'a>(
             decompilation_artifact_id: pin,
             library_types: artifact.library_types.as_ref().map(|types| types.counts),
             return_value: dropped_return(artifact.library_types.as_ref()),
+            primary_partial_reason: primary_partial_reason(artifact.status, &artifact.coverage),
         })
     })
 }
@@ -1250,6 +1318,7 @@ fn write_fresh_row(writer: &mut impl Write, result: &SweepResult, text: &FreshTe
             decompilation_artifact_id: pin,
             library_types: text.library_types,
             return_value: text.return_value.clone(),
+            primary_partial_reason: text.primary_partial_reason.clone(),
         })
     })
 }
@@ -1452,6 +1521,7 @@ mod tests {
             body: Some(b"void sub_1000() {}".to_vec()),
             library_types: None,
             return_value: dropped_return(Some(&types)),
+            primary_partial_reason: None,
         };
         let mut written = Vec::new();
         write_fresh_row(&mut written, &result, &text).expect("the fresh row");

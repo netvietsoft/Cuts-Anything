@@ -1012,6 +1012,12 @@ pub struct Function {
     /// allows genuine computed 128-bit SIMD vector returns in `v0`/`xmm0`.
     #[serde(skip, default)]
     pub vector_float_returns: bool,
+    /// Pipeline-scoped (the use-types layer): the checks of Android's
+    /// stack canary at `tpidr_el0 + 0x28` were folded
+    /// (`condense_canary::run_tls`), so a store of that guard to a frame
+    /// slot nothing printed reads is the canary's.
+    #[serde(skip, default)]
+    pub tls_canary: bool,
 }
 
 fn is_zero(value: &usize) -> bool {

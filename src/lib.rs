@@ -391,9 +391,11 @@ pub mod verify_syntax;
 pub mod vm_devirt;
 pub mod win_driver_audit;
 // Wave 5 (Real-World Split-APK, FlatBuffers, Unity Addressables & Direct HIR-to-Rust).
+pub mod cocos_jsc;
 pub mod flatbuffers_recover;
 pub mod split_apk;
 pub mod unity_addressables;
+pub mod wwise;
 // Wave 7 (Desktop Setup Installers & Node Single-Exe Unpackers).
 pub mod desktop_installer;
 pub mod node_sea_pkg;
@@ -403,6 +405,9 @@ pub mod xamarin_blob;
 // Wave 9 (Streaming MSI/CAB/WiX Burn & RAR4/RAR5/SFX Inspectors).
 pub mod msi_cab;
 pub mod rar_inspect;
+// Wave 9 (App Dossier & Deterministic Adversarial Verification Ledger).
+pub mod adversarial_ledger;
+pub mod app_dossier;
 // Wave 10 (Hand-Written Swift AST & Sandboxed Dalvik Decryptor).
 pub mod dalvik_decrypt;
 pub mod swift_ast;

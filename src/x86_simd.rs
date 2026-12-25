@@ -211,6 +211,183 @@ pub(super) fn lift_vex_extract(instruction: &Instruction) -> Option<Effect> {
     scalar_move(instruction, vex_extract_width(instruction)?, true)
 }
 
+/// VEX `VZEROUPPER`, 128-bit XMM VEX moves/bitwise logic, and scalar VEX
+/// floating-point arithmetic, comparisons and conversions (IR schema 61).
+pub(super) fn lift_vex_simd(instruction: &Instruction) -> Option<Vec<Effect>> {
+    use Code::*;
+    use X86FloatOp::*;
+    if instruction.encoding() != EncodingKind::VEX {
+        return None;
+    }
+    if instruction.code() == VEX_Vzeroupper {
+        return Some(vec![Effect::Nop]);
+    }
+    match instruction.code() {
+        VEX_Vmovups_xmm_xmmm128
+        | VEX_Vmovups_xmmm128_xmm
+        | VEX_Vmovupd_xmm_xmmm128
+        | VEX_Vmovupd_xmmm128_xmm
+        | VEX_Vmovaps_xmm_xmmm128
+        | VEX_Vmovaps_xmmm128_xmm
+        | VEX_Vmovapd_xmm_xmmm128
+        | VEX_Vmovapd_xmmm128_xmm
+        | VEX_Vmovdqu_xmm_xmmm128
+        | VEX_Vmovdqu_xmmm128_xmm
+        | VEX_Vmovdqa_xmm_xmmm128
+        | VEX_Vmovdqa_xmmm128_xmm => {
+            return Some(vec![write(
+                operand(instruction, 0, XMM_BITS)?,
+                read(operand(instruction, 1, XMM_BITS)?),
+                false,
+            )]);
+        }
+        VEX_Vmovd_xmm_rm32 | VEX_Vmovd_rm32_xmm => {
+            return Some(vec![scalar_move(instruction, 32, true)?]);
+        }
+        VEX_Vmovq_xmm_rm64 | VEX_Vmovq_rm64_xmm | VEX_Vmovq_xmm_xmmm64 | VEX_Vmovq_xmmm64_xmm => {
+            return Some(vec![scalar_move(instruction, 64, true)?]);
+        }
+        VEX_Vmovss_xmm_m32 | VEX_Vmovss_m32_xmm => {
+            return Some(vec![scalar_move(instruction, 32, false)?]);
+        }
+        VEX_Vmovsd_xmm_m64 | VEX_Vmovsd_m64_xmm => {
+            return Some(vec![scalar_move(instruction, 64, false)?]);
+        }
+        VEX_Vpxor_xmm_xmm_xmmm128
+        | VEX_Vxorps_xmm_xmm_xmmm128
+        | VEX_Vxorpd_xmm_xmm_xmmm128
+        | VEX_Vpand_xmm_xmm_xmmm128
+        | VEX_Vandps_xmm_xmm_xmmm128
+        | VEX_Vandpd_xmm_xmm_xmmm128
+        | VEX_Vpor_xmm_xmm_xmmm128
+        | VEX_Vorps_xmm_xmm_xmmm128
+        | VEX_Vorpd_xmm_xmm_xmmm128 => {
+            let op = match instruction.code() {
+                VEX_Vpxor_xmm_xmm_xmmm128
+                | VEX_Vxorps_xmm_xmm_xmmm128
+                | VEX_Vxorpd_xmm_xmm_xmmm128 => BinaryOp::Xor,
+                VEX_Vpand_xmm_xmm_xmmm128
+                | VEX_Vandps_xmm_xmm_xmmm128
+                | VEX_Vandpd_xmm_xmm_xmmm128 => BinaryOp::And,
+                _ => BinaryOp::Or,
+            };
+            let dst = operand(instruction, 0, XMM_BITS)?;
+            let src1 = operand(instruction, 1, XMM_BITS)?;
+            let src2 = operand(instruction, 2, XMM_BITS)?;
+            let value = if op == BinaryOp::Xor && src1 == src2 {
+                Value::Constant {
+                    value: 0,
+                    bits: XMM_BITS.into(),
+                }
+            } else {
+                binary(op, read(src1), read(src2), XMM_BITS.into())
+            };
+            return Some(vec![write(dst, value, false)]);
+        }
+        _ => {}
+    }
+
+    // 2-operand VEX scalar comparisons
+    let (cmp_op, cmp_bits) = match instruction.code() {
+        VEX_Vcomiss_xmm_xmmm32 => (CompareOrdered, 32),
+        VEX_Vcomisd_xmm_xmmm64 => (CompareOrdered, 64),
+        VEX_Vucomiss_xmm_xmmm32 => (CompareUnordered, 32),
+        VEX_Vucomisd_xmm_xmmm64 => (CompareUnordered, 64),
+        _ => (Add, 0),
+    };
+    if cmp_bits != 0 {
+        let dst = instruction.op0_register();
+        if !dst.is_xmm() || dst.number() >= 16 {
+            return None;
+        }
+        let src = operand(instruction, 1, cmp_bits)?;
+        return Some(vec![Effect::X86Float {
+            op: cmp_op,
+            bits: cmp_bits.into(),
+            integer_bits: None,
+            register: xmm(dst, XMM_BITS),
+            source: read(src),
+        }]);
+    }
+
+    // 2-operand VEX scalar FP -> integer conversions
+    if let Some((op, bits, int_bits)) = match instruction.code() {
+        VEX_Vcvtss2si_r32_xmmm32 => Some((ToSigned, 32, 32u8)),
+        VEX_Vcvtss2si_r64_xmmm32 => Some((ToSigned, 32, 64)),
+        VEX_Vcvtsd2si_r32_xmmm64 => Some((ToSigned, 64, 32)),
+        VEX_Vcvtsd2si_r64_xmmm64 => Some((ToSigned, 64, 64)),
+        VEX_Vcvttss2si_r32_xmmm32 => Some((ToSignedTruncate, 32, 32)),
+        VEX_Vcvttss2si_r64_xmmm32 => Some((ToSignedTruncate, 32, 64)),
+        VEX_Vcvttsd2si_r32_xmmm64 => Some((ToSignedTruncate, 64, 32)),
+        VEX_Vcvttsd2si_r64_xmmm64 => Some((ToSignedTruncate, 64, 64)),
+        _ => None,
+    } {
+        let dst = instruction.op0_register();
+        let register = register_slice(dst).filter(|s| s.bits == int_bits && s.low_bit == 0)?;
+        let src = operand(instruction, 1, bits)?;
+        return Some(vec![Effect::X86Float {
+            op,
+            bits: bits.into(),
+            integer_bits: Some(int_bits.into()),
+            register,
+            source: read(src),
+        }]);
+    }
+
+    // 3-operand VEX scalar FP arithmetic & conversions (dst = op(src1, src2))
+    let (op, bits, int_bits) = match instruction.code() {
+        VEX_Vaddss_xmm_xmm_xmmm32 => (Add, 32, None),
+        VEX_Vaddsd_xmm_xmm_xmmm64 => (Add, 64, None),
+        VEX_Vsubss_xmm_xmm_xmmm32 => (Subtract, 32, None),
+        VEX_Vsubsd_xmm_xmm_xmmm64 => (Subtract, 64, None),
+        VEX_Vmulss_xmm_xmm_xmmm32 => (Multiply, 32, None),
+        VEX_Vmulsd_xmm_xmm_xmmm64 => (Multiply, 64, None),
+        VEX_Vdivss_xmm_xmm_xmmm32 => (Divide, 32, None),
+        VEX_Vdivsd_xmm_xmm_xmmm64 => (Divide, 64, None),
+        VEX_Vminss_xmm_xmm_xmmm32 => (Minimum, 32, None),
+        VEX_Vminsd_xmm_xmm_xmmm64 => (Minimum, 64, None),
+        VEX_Vmaxss_xmm_xmm_xmmm32 => (Maximum, 32, None),
+        VEX_Vmaxsd_xmm_xmm_xmmm64 => (Maximum, 64, None),
+        VEX_Vcvtsi2ss_xmm_xmm_rm32 => (FromSigned, 32, Some(32)),
+        VEX_Vcvtsi2ss_xmm_xmm_rm64 => (FromSigned, 32, Some(64)),
+        VEX_Vcvtsi2sd_xmm_xmm_rm32 => (FromSigned, 64, Some(32)),
+        VEX_Vcvtsi2sd_xmm_xmm_rm64 => (FromSigned, 64, Some(64)),
+        VEX_Vcvtss2sd_xmm_xmm_xmmm32 => (Widen, 64, None),
+        VEX_Vcvtsd2ss_xmm_xmm_xmmm64 => (Narrow, 32, None),
+        _ => return None,
+    };
+    if instruction.op_count() != 3 || instruction.op0_kind() != OpKind::Register {
+        return None;
+    }
+    let dst = instruction.op0_register();
+    let src1 = instruction.op1_register();
+    if !dst.is_xmm() || dst.number() >= 16 || !src1.is_xmm() || src1.number() >= 16 {
+        return None;
+    }
+    let src_bits = u8::try_from(op.source_bits(bits, int_bits)?).ok()?;
+    let src2 = operand(instruction, 2, src_bits)?;
+    let mut effects = Vec::with_capacity(2);
+    if dst != src1 {
+        effects.push(write(
+            Location::Register {
+                slice: xmm(dst, XMM_BITS),
+            },
+            read(Location::Register {
+                slice: xmm(src1, XMM_BITS),
+            }),
+            false,
+        ));
+    }
+    effects.push(Effect::X86Float {
+        op,
+        bits,
+        integer_bits: int_bits,
+        register: xmm(dst, XMM_BITS),
+        source: read(src2),
+    });
+    Some(effects)
+}
+
 fn scalar_move(instruction: &Instruction, bits: u8, integer: bool) -> Option<Effect> {
     let into_xmm =
         instruction.op0_kind() == OpKind::Register && instruction.op0_register().is_xmm();
@@ -697,5 +874,44 @@ mod tests {
         ] {
             assert!(lift_integer_arithmetic(&decode(bytes)).is_none());
         }
+    }
+
+    #[test]
+    fn lifts_vex_vzeroupper_moves_bitwise_and_scalar_fp() {
+        assert_eq!(
+            lift_vex_simd(&decode(&[0xc5, 0xf8, 0x77])),
+            Some(vec![Effect::Nop])
+        );
+        let z = lift_vex_simd(&decode(&[0xc5, 0xf9, 0xef, 0xc0])).unwrap();
+        assert_eq!(
+            z,
+            vec![write(
+                xmm_location(Register::XMM0, 128),
+                Value::Constant {
+                    value: 0,
+                    bits: 128,
+                },
+                false,
+            )]
+        );
+        let mv = lift_vex_simd(&decode(&[0xc5, 0xf8, 0x28, 0xc8])).unwrap();
+        assert_eq!(
+            mv,
+            vec![write(
+                xmm_location(Register::XMM1, 128),
+                read(xmm_location(Register::XMM0, 128)),
+                false,
+            )]
+        );
+        let add = lift_vex_simd(&decode(&[0xc5, 0xf3, 0x58, 0xc2])).unwrap();
+        assert_eq!(add.len(), 2);
+        assert!(matches!(
+            add[1],
+            Effect::X86Float {
+                op: X86FloatOp::Add,
+                bits: 64,
+                ..
+            }
+        ));
     }
 }

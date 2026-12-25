@@ -285,7 +285,7 @@ Each command prepares what it needs inside the call: a function index from disco
 `find-function` prints its rows in `matches`, which was called `functions` before. Each row has a `kind`, a `section` (or `null` when the header tables name none), and `decompilable`, plus `decompilable_reason` when that is false. `kind` is one of four values:
 
 - `function`: a function start in the function index.
-- `import_thunk`: a stub or PLT entry that jumps through an import slot.
+- `import_thunk`: a stub or PLT entry that jumps through an import slot. On x86-64, i386 and AArch64 ELF, the PLT entry of a symbol the image itself exports is one too, under the symbol's name: the loader binds its slot by name, to this definition or to one that interposes it (function index `function-index-v14-elf-plt-exports`; an index built earlier is rebuilt).
 - `import`: an import slot that the loader fills with the imported address. It is not code.
 - `data`: a symbol-table name for an address that no table or discovery marks as a function start, such as a variable, a constant or a pointer. It is not code.
 

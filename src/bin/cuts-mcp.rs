@@ -4047,6 +4047,46 @@ struct ConvertSpineSkelRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct InspectWwiseBankRequest {
+    /// SHA-256 of the imported Wwise `.bnk`/`.pck` or `.apk`/`.xapk`/`.apks` snapshot.
+    binary_id: String,
+    /// Maximum media entries to return (1..=2000).
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectCocosJscRequest {
+    /// SHA-256 of the imported Cocos `.jsc` or `.apk`/`.xapk`/`.apks` snapshot.
+    binary_id: String,
+    /// Optional XXTEA key (UTF-8). If omitted, static ELF discovery is attempted on `libcocos*.so`.
+    xxtea_key: Option<String>,
+    /// Optional XXTEA signature prefix.
+    xxtea_sign: Option<String>,
+    /// Maximum `.jsc` entries to return (1..=512).
+    limit: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectAppDossierRequest {
+    /// SHA-256 of the imported `.apk`/`.xapk`/`.apks`/`.aab` snapshot.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuditAdversarialParityRequest {
+    /// Path to original source package or directory.
+    source_path: String,
+    /// Path to reconstructed APK or workspace directory.
+    rebuilt_path: String,
+    /// Optional comma-separated brand tokens to check for leaks.
+    brand_tokens: Option<String>,
+    /// Optional path to an external runtime verification JSON log.
+    runtime_log_path: Option<String>,
+    /// Require release-grade signing certificate even if filename does not contain "release".
+    require_release_signing: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct InspectGamemakerFormRequest {
     /// SHA-256 of the imported GameMaker IFF `FORM` (`data.win`/`game.unx`/`game.droid`) snapshot.
     binary_id: String,
@@ -14922,11 +14962,151 @@ impl Cuts {
                 raw_fallback: false,
                 decompile_user_limit: 0,
                 store_root: None,
+                bake_spine: false,
+                html_preview: false,
             };
             let summary = cuts::unity_kit::build_unity_html5_kit(&path, None, &opts)?;
             Ok(serde_json::to_value(summary)?)
         })
         .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect a Wwise SoundBank (.bnk BKHD/DIDX/HIRC/STID), .pck (AKPK), or APK/XAPK snapshot for embedded .wem media entries and codecs."
+    )]
+    async fn inspect_wwise_bank(
+        &self,
+        Parameters(request): Parameters<InspectWwiseBankRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let limit = request.limit.unwrap_or(500).clamp(1, 2000);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::wwise::unpack_wwise_path(&path, None, limit)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Inspect Cocos Creator .jsc files (raw/signed XXTEA -> gzip/zlib -> JS/V8/Lua) and attempt static ELF key discovery on libcocos*.so without brute force."
+    )]
+    async fn inspect_cocos_jsc(
+        &self,
+        Parameters(request): Parameters<InspectCocosJscRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let key = request.xxtea_key.map(|s| s.into_bytes());
+        let sign = request.xxtea_sign.map(|s| s.into_bytes());
+        let limit = request.limit.unwrap_or(128).clamp(1, 512);
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::cocos_jsc::unpack_cocos_jsc_path(
+                &path,
+                key.as_deref(),
+                sign.as_deref(),
+                None,
+                limit,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Build a read-only mobile app dossier (manifest, engine stack, SDK/Ads/Billing inventory, clean SQL/API summary, Lottie count) with secrets always redacted."
+    )]
+    async fn inspect_app_dossier(
+        &self,
+        Parameters(request): Parameters<InspectAppDossierRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::app_dossier::build_app_dossier(
+                &path,
+                &cuts::app_dossier::AppDossierOptions {
+                    export_redesign: None,
+                    show_secrets: false,
+                    output_dir: None,
+                    max_kotlin_classes: 0,
+                },
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Run a read-only 6-gate deterministic SHA-256 adversarial parity audit comparing an original package/directory against a rebuilt APK or workspace (never fabricates runtime pass)."
+    )]
+    async fn audit_adversarial_parity(
+        &self,
+        Parameters(request): Parameters<AuditAdversarialParityRequest>,
+    ) -> CallToolResult {
+        let src = std::path::PathBuf::from(request.source_path);
+        let reb = std::path::PathBuf::from(request.rebuilt_path);
+        let tokens: Vec<String> = request
+            .brand_tokens
+            .map(|s| {
+                s.split(',')
+                    .map(|t| t.trim().to_owned())
+                    .filter(|t| !t.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let runtime_log = request.runtime_log_path.map(std::path::PathBuf::from);
+        let require_release_signing = request.require_release_signing.unwrap_or(false);
+        match cuts::adversarial_ledger::run_adversarial_audit(
+            &src,
+            &reb,
+            &cuts::adversarial_ledger::AdversarialAuditOptions {
+                brand_tokens: tokens,
+                runtime_log,
+                output_dir: None,
+                require_release_signing,
+                strict: false,
+            },
+        ) {
+            Ok(rep) => match serde_json::to_value(rep) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(e.into()),
+            },
+            Err(e) => failure(e),
+        }
     }
 
     #[tool(
@@ -16914,6 +17094,7 @@ impl Cuts {
                     only_kotlin: request.only_kotlin.unwrap_or(true),
                     semantic_names: true,
                     app_only: false,
+                    compose_clean: true,
                 },
             )
             .map_err(|e| anyhow::anyhow!(e))?;
@@ -25226,6 +25407,7 @@ mod tests {
             named(|hints| hints.read_only_hint),
             [
                 "analyze_vm_dispatcher",
+                "audit_adversarial_parity",
                 "audit_mobile_protectors",
                 "audit_patch_diff",
                 "audit_post_quantum_crypto",
@@ -25261,7 +25443,9 @@ mod tests {
                 "extract_iot_fs",
                 "extract_protocol_schemas",
                 "inspect_aab_bundle",
+                "inspect_app_dossier",
                 "inspect_ccz_asset",
+                "inspect_cocos_jsc",
                 "inspect_component_graph",
                 "inspect_desktop_installer",
                 "inspect_dyld_image",
@@ -25280,6 +25464,7 @@ mod tests {
                 "inspect_unity_html5_kit",
                 "inspect_unityfs",
                 "inspect_wasm_function",
+                "inspect_wwise_bank",
                 "inspect_xa_audio",
                 "instructions_at",
                 "invoke_read_tool",

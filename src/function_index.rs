@@ -67,11 +67,19 @@ const ORBIS_FUNCTION_INDEX_PROFILE: &str = "function-index-v8-orbis-plt";
 const CELL_FUNCTION_INDEX_PROFILE: &str = "function-index-v9-cell";
 const R5900_ABI2_FUNCTION_INDEX_PROFILE: &str = "function-index-v10-r5900-abi2-frames";
 const MACHO_SELECTOR_TAIL_FUNCTION_INDEX_PROFILE: &str = "function-index-v11-macho-selector-tails";
+/// No longer built: v14 keeps its rules and names more. A v12 file still
+/// opens, and is then rebuilt as v14.
 const AARCH64_ELF_FUNCTION_INDEX_PROFILE: &str = "function-index-v12-aarch64-elf-names";
 /// v13 names the import slots of a PE32 i386 image (its 4-byte import
 /// address table, ordinary and delay-load rows), which v6 left unnamed
 /// (tester report H6). A v6 file of such an image is not reused.
 const PE_I386_FUNCTION_INDEX_PROFILE: &str = "function-index-v13-pe-i386-imports";
+/// v14 names the PLT stubs of the symbols an x86-64, i386 or AArch64 ELF
+/// image itself exports: a `JUMP_SLOT` relocation names the symbol, and the
+/// loader binds the slot by name, as it binds an import's. v6 and v12 left
+/// those stubs unnamed, so their files of such images are rebuilt. On
+/// AArch64 it keeps v12's name rules.
+const ELF_PLT_EXPORTS_FUNCTION_INDEX_PROFILE: &str = "function-index-v14-elf-plt-exports";
 const MAGIC: &[u8; 8] = b"ZWFNIX01";
 /// The name under which a published index is attested (see `store::trust`).
 const TRUST_KIND: &str = "function-index";
@@ -115,7 +123,9 @@ pub mod evidence {
     pub const PLT_PATTERN: u32 = 1 << 10;
     /// A chained PE unwind entry: a fragment of another function.
     pub const FRAGMENT: u32 = 1 << 11;
-    /// The body is one indirect jump through an import slot.
+    /// The body is one indirect jump through an import slot, or through the
+    /// PLT slot of a symbol the ELF image itself exports (the loader binds
+    /// both by name).
     pub const IMPORT_THUNK: u32 = 1 << 12;
     /// The name is inferred: the leading bytes equal a known compiler
     /// runtime helper. No table in the image names the function.
@@ -763,7 +773,9 @@ fn open(
                     && header.profile == MACHO_SELECTOR_TAIL_FUNCTION_INDEX_PROFILE)
                 || (header.format == "elf"
                     && header.architecture == "aarch64"
-                    && header.profile == AARCH64_ELF_FUNCTION_INDEX_PROFILE)),
+                    && header.profile == AARCH64_ELF_FUNCTION_INDEX_PROFILE)
+                || (names_exported_plt_stubs(&header.format, &header.architecture)
+                    && header.profile == ELF_PLT_EXPORTS_FUNCTION_INDEX_PROFILE)),
         "function index has another schema or profile"
     );
     ensure!(
@@ -859,11 +871,32 @@ pub fn load(root: &Path, binary_id: &str) -> Result<Stored> {
             let image = Image::open(&snapshot).ok()?;
             image.function_symbols(MAX_SYMBOL_ROWS).ok()
         }) {
-            Ok(index) if obsolete_native_index(&path, &index.header) => Stored::Absent,
+            Ok(index)
+                if obsolete_native_index(&path, &index.header)
+                    || lacks_exported_plt_names(&index.header) =>
+            {
+                Stored::Absent
+            }
             Ok(index) => Stored::Ready(index),
             Err(error) => Stored::Damaged(format!("{error:#}")),
         },
     })
+}
+
+/// The ELF images whose index names the PLT stubs of the symbols they
+/// export: the instruction sets whose stubs `thunk_slot` reads and whose
+/// `JUMP_SLOT` relocation type `symbols` knows.
+fn names_exported_plt_stubs(format: &str, architecture: &str) -> bool {
+    format == "elf" && matches!(architecture, "x86_64" | "i386" | "aarch64")
+}
+
+/// An index of such an image built before v14 (v6, or v12 on AArch64): it
+/// leaves the PLT stubs of exported symbols unnamed, so it is rebuilt. A
+/// PlayStation 4 image keeps its own profile.
+fn lacks_exported_plt_names(header: &FunctionIndexHeader) -> bool {
+    names_exported_plt_stubs(&header.format, &header.architecture)
+        && header.profile != ELF_PLT_EXPORTS_FUNCTION_INDEX_PROFILE
+        && header.profile != ORBIS_FUNCTION_INDEX_PROFILE
 }
 
 fn obsolete_native_index(path: &Path, header: &FunctionIndexHeader) -> bool {
@@ -1533,6 +1566,11 @@ fn build_index(
     let mut symbol_tables = "not_applicable";
     let mut not_read: Vec<String> = Vec::new();
     let mut import_slots: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut exported_slots: BTreeMap<u64, String> = BTreeMap::new();
+    // v14: the PLT stubs of exported symbols are named. A PlayStation 4
+    // image keeps its v8 profile and its names.
+    let name_exported_plt = names_exported_plt_stubs(&image.info.format, &image.info.architecture)
+        && !(image.info.architecture == "x86_64" && crate::discovery::is_orbis_elf_file(snapshot));
     if image.info.format == crate::xbe::FORMAT
         && let Ok(Some(exports)) = image.xbe_exports()
     {
@@ -1598,6 +1636,15 @@ fn build_index(
                         });
                     }
                     continue;
+                }
+                // The PLT slot of a symbol this image defines and exports.
+                // The loader binds it by name, as it binds an import's slot,
+                // so a stub that jumps through it calls that name (this
+                // definition, or an earlier one that interposes it).
+                for slot in row.slots.iter().filter(|_| name_exported_plt) {
+                    exported_slots
+                        .entry(slot.address)
+                        .or_insert_with(|| name.clone());
                 }
                 let (Some(mut address), true) = (row.address, linked) else {
                     continue;
@@ -1831,11 +1878,12 @@ fn build_index(
     }
 
     // Names inferred from the code of functions no table names: a function
-    // whose body is one jump through a named import slot, and a compiler
-    // runtime helper recognized by its exact leading bytes.
+    // whose body is one jump through a named import slot or through the PLT
+    // slot of an exported symbol, and a compiler runtime helper recognized
+    // by its exact leading bytes.
     let helpers = helper_signatures(isa, &image.info.format);
     if let Some(isa) = isa
-        && (!import_slots.is_empty() || !helpers.is_empty())
+        && (!import_slots.is_empty() || !exported_slots.is_empty() || !helpers.is_empty())
     {
         let named: std::collections::HashSet<u64> = names
             .iter()
@@ -1844,17 +1892,20 @@ fn build_index(
             .collect();
         let mut window = CodeWindow::new(image);
         let mut thunks = Vec::new();
+        let mut exported_thunks = Vec::new();
         let mut recognized = Vec::new();
         for (&address, function) in functions.iter_mut() {
             if named.contains(&address) {
                 continue;
             }
             let bytes = window.get(address, MAX_HELPER_SIGNATURE_BYTES);
-            if let Some(slot) = thunk_slot(isa, address, bytes)
-                && let Some(&import) = import_slots.get(&slot)
-            {
+            let slot = thunk_slot(isa, address, bytes);
+            if let Some(&import) = slot.and_then(|slot| import_slots.get(&slot)) {
                 function.evidence |= evidence::IMPORT_THUNK;
                 thunks.push((address, import));
+            } else if let Some(name) = slot.and_then(|slot| exported_slots.get(&slot)) {
+                function.evidence |= evidence::IMPORT_THUNK;
+                exported_thunks.push((address, name.clone()));
             } else if let Some((_, name)) = helpers
                 .iter()
                 .find(|(signature, _)| bytes.starts_with(signature))
@@ -1867,6 +1918,16 @@ fn build_index(
             names.push(PendingName {
                 name: names[import].name.clone(),
                 detail: names[import].detail.clone(),
+                inferred_from: None,
+                address,
+                kind: NameKind::ImportThunk,
+            });
+        }
+        // No library: the symbol is defined in this image.
+        for (address, name) in exported_thunks {
+            names.push(PendingName {
+                name,
+                detail: None,
                 inferred_from: None,
                 address,
                 kind: NameKind::ImportThunk,
@@ -2134,8 +2195,8 @@ fn build_index(
     };
     let header = FunctionIndexHeader {
         schema_version: FUNCTION_INDEX_SCHEMA_VERSION,
-        profile: if image.info.format == "elf" && image.info.architecture == "aarch64" {
-            AARCH64_ELF_FUNCTION_INDEX_PROFILE
+        profile: if name_exported_plt {
+            ELF_PLT_EXPORTS_FUNCTION_INDEX_PROFILE
         } else if is_pe_i386(&image.info.format, &image.info.architecture) {
             PE_I386_FUNCTION_INDEX_PROFILE
         } else if image.info.format == "elf"
@@ -2668,6 +2729,68 @@ mod tests {
         let mut other = entry;
         other[5] = 0x3f;
         assert_eq!(thunk_slot(rv64, 0x1990, &other), None);
+    }
+
+    #[test]
+    fn a_plt_stub_of_an_exported_symbol_takes_the_symbol_name() {
+        // `fixtures::elf64`, changed: `main` calls a stub at 0x400120 that
+        // jumps through the GOT slot at 0x700290, and that slot's
+        // JUMP_SLOT relocation names `exported_fn` (dynsym 2, defined at
+        // 0x400110) instead of the import `puts`.
+        let mut bytes = fixtures::elf64();
+        // main: call 0x400120; ret; nop; nop
+        bytes[0x100..0x108].copy_from_slice(&[0xe8, 0x1b, 0, 0, 0, 0xc3, 0x90, 0x90]);
+        // 0x400120: jmp qword [rip + 0x30016a], the slot at 0x700290
+        bytes[0x120..0x126].copy_from_slice(&[0xff, 0x25, 0x6a, 0x01, 0x30, 0x00]);
+        bytes[0x468..0x470].copy_from_slice(&((2_u64 << 32) | 7).to_le_bytes());
+        let (scratch, binary_id, index) = built("fnidx-plt-export", &bytes);
+        assert_eq!(index.header.profile, ELF_PLT_EXPORTS_FUNCTION_INDEX_PROFILE);
+        let stub = index.at_entry(0x400120).expect("the stub is a function");
+        assert!(stub.has_evidence(evidence::IMPORT_THUNK));
+        let name = index.function_name(&stub).expect("the stub is named");
+        assert_eq!(name.name, "exported_fn");
+        assert_eq!(name.kind, NameKind::ImportThunk);
+        // No library: the image defines the symbol.
+        assert_eq!(name.detail, None);
+        // The slot is no import, and the definition keeps its own name.
+        assert!(index.import_at(0x700290).is_none());
+        assert_eq!(index.header.import_count, 0);
+        let helper = index.at_entry(0x400110).expect("helper is a function");
+        assert_eq!(
+            index.function_name(&helper).unwrap().kind,
+            NameKind::Function
+        );
+        let Stored::Ready(again) = load(&scratch.0, &binary_id).unwrap() else {
+            panic!("a v14 index is current");
+        };
+        assert_eq!(again.index_id(), index.index_id());
+
+        // An index of this image built before v14 is rebuilt; a PlayStation
+        // 4 image keeps its own profile, and a PE image is not affected.
+        let mut header = index.header.clone();
+        for (format, architecture, profile, stale) in [
+            ("elf", "x86_64", FUNCTION_INDEX_PROFILE, true),
+            ("elf", "i386", FUNCTION_INDEX_PROFILE, true),
+            ("elf", "aarch64", AARCH64_ELF_FUNCTION_INDEX_PROFILE, true),
+            (
+                "elf",
+                "aarch64",
+                ELF_PLT_EXPORTS_FUNCTION_INDEX_PROFILE,
+                false,
+            ),
+            ("elf", "x86_64", ORBIS_FUNCTION_INDEX_PROFILE, false),
+            ("elf", "mips", FUNCTION_INDEX_PROFILE, false),
+            ("pe", "x86_64", FUNCTION_INDEX_PROFILE, false),
+        ] {
+            header.format = format.to_owned();
+            header.architecture = architecture.to_owned();
+            header.profile = profile.to_owned();
+            assert_eq!(
+                lacks_exported_plt_names(&header),
+                stale,
+                "{format} {architecture} {profile}"
+            );
+        }
     }
 
     #[test]

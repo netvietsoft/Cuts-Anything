@@ -123,6 +123,8 @@ pub(crate) const AARCH64_PE_GAPS_IR_SCHEMA_VERSION: u32 = 60;
 /// modeled under `__cdecl`, `__stdcall`, `__fastcall` or `__thiscall` from
 /// the evidence `crate::x86_32_abi` reads (`CallConvention::I386`).
 pub(crate) const I386_ABI_IR_SCHEMA_VERSION: u32 = 49;
+/// VEX `VZEROUPPER`, 128-bit XMM VEX moves/bitwise logic, and scalar VEX FP arithmetic/compares/conversions.
+pub(crate) const X86_VEX_SIMD_IR_SCHEMA_VERSION: u32 = 61;
 
 pub use crate::x86_32_abi::{I386Basis, I386Call, I386Kind};
 
@@ -173,6 +175,7 @@ pub(crate) const fn supports_schema(version: u32) -> bool {
             | X86_PACKED_CONVERT_IR_SCHEMA_VERSION
             | I386_ABI_IR_SCHEMA_VERSION
             | AARCH64_PE_GAPS_IR_SCHEMA_VERSION
+            | X86_VEX_SIMD_IR_SCHEMA_VERSION
     )
 }
 

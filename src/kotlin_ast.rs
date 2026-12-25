@@ -84,6 +84,7 @@ pub struct KotlinDecompileOptions {
     pub only_kotlin: bool,
     pub semantic_names: bool,
     pub app_only: bool,
+    pub compose_clean: bool,
 }
 
 impl Default for KotlinDecompileOptions {
@@ -95,8 +96,25 @@ impl Default for KotlinDecompileOptions {
             only_kotlin: true,
             semantic_names: true,
             app_only: false,
+            compose_clean: true,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComposeScreenNode {
+    pub owner_class: String,
+    pub composable_name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub widgets_used: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_literals: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub color_literals: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub child_composables: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +159,8 @@ pub struct KotlinAstReport {
     pub files: Vec<DecompiledKotlinFile>,
     pub oss_report: OssResolutionReport,
     pub symbol_suggestions: Vec<SymbolSuggestion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub compose_screens: Vec<ComposeScreenNode>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1503,6 +1523,265 @@ fn extract_methods_from_java_source(
     (fields, methods)
 }
 
+fn detect_composable_param_cutoff(
+    params: &[(String, String)],
+    body_lines: &[String],
+) -> Option<usize> {
+    let has_composer_param = params
+        .iter()
+        .position(|(t, _)| t.ends_with("Composer") || t == "androidx.compose.runtime.Composer");
+    if let Some(idx) = has_composer_param {
+        return Some(idx);
+    }
+    if body_lines
+        .iter()
+        .any(|l| l.contains("startRestartGroup(") || l.contains("endRestartGroup("))
+    {
+        return Some(params.len());
+    }
+    None
+}
+
+fn is_compose_boilerplate_line(line: &str) -> bool {
+    const MARKERS: &[&str] = &[
+        "startRestartGroup(",
+        "endRestartGroup(",
+        "updateScope(",
+        "isTraceInProgress(",
+        "traceEventStart(",
+        "traceEventEnd(",
+        "sourceInformation(",
+        "sourceInformationMarkerStart(",
+        "sourceInformationMarkerEnd(",
+        "skipToGroupEnd(",
+        "getSkipping(",
+        "updateChangedFlags(",
+        "startReplaceGroup(",
+        "endReplaceGroup(",
+        "startReplaceableGroup(",
+        "endReplaceableGroup(",
+    ];
+    let t = line.trim();
+    MARKERS.iter().any(|m| t.contains(m))
+        || (t.contains("$dirty")
+            && (t.contains("val ") || t.contains("var ") || t.contains("if (")))
+        || (t.starts_with("if (") && t.contains("endRestartGroup"))
+}
+
+fn extract_quoted_arg_after(line: &str, needle: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = 0usize;
+    while let Some(rel) = line[cur..].find(needle) {
+        let s = cur + rel + needle.len();
+        if let Some(end) = line[s..].find('"') {
+            let val = &line[s..s + end];
+            if !val.is_empty() && val.len() <= 128 {
+                out.push(val.to_owned());
+            }
+            cur = s + end + 1;
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+pub fn clean_composable_kotlin_source(source: &str) -> String {
+    let mut out = Vec::new();
+    let lines: Vec<&str> = source.lines().collect();
+    let mut i = 0usize;
+    while i < lines.len() {
+        let line = lines[i];
+        let t = line.trim();
+        if is_compose_boilerplate_line(t) {
+            i += 1;
+            continue;
+        }
+        // Rewrite `fun Name(..., composer: Composer, $changed: Int[, $default: Int])`
+        if let Some(fun_pos) = line.find("fun ")
+            && let Some(open_rel) = line[fun_pos..].find('(')
+            && let Some(close_rel) = line[fun_pos + open_rel..].find(')')
+            && (line.contains("Composer") || line.contains("$changed"))
+        {
+            let indent = &line[..fun_pos];
+            let p_start = fun_pos + open_rel + 1;
+            let p_end = fun_pos + open_rel + close_rel;
+            let params_raw = &line[p_start..p_end];
+            let cleaned_params: Vec<&str> = params_raw
+                .split(',')
+                .map(str::trim)
+                .filter(|p| {
+                    !p.is_empty()
+                        && !p.contains("Composer")
+                        && !p.contains("$changed")
+                        && !p.contains("$default")
+                })
+                .collect();
+            if !out
+                .last()
+                .is_some_and(|l: &String| l.trim() == "@Composable")
+            {
+                out.push(format!("{indent}@Composable"));
+            }
+            out.push(format!(
+                "{}{}{}",
+                &line[..p_start],
+                cleaned_params.join(", "),
+                &line[p_end..]
+            ));
+            i += 1;
+            continue;
+        }
+        out.push(line.to_owned());
+        i += 1;
+    }
+    out.join("\n")
+}
+
+pub fn extract_compose_screens_from_files(
+    files: &[DecompiledKotlinFile],
+) -> Vec<ComposeScreenNode> {
+    const WIDGETS: &[&str] = &[
+        "Scaffold",
+        "TopAppBar",
+        "NavigationBar",
+        "LazyColumn",
+        "LazyRow",
+        "Row",
+        "Column",
+        "Box",
+        "Text",
+        "Button",
+        "OutlinedButton",
+        "IconButton",
+        "Image",
+        "Icon",
+        "Card",
+        "ModalBottomSheet",
+        "AlertDialog",
+        "TextField",
+        "Surface",
+        "NavHost",
+    ];
+    let mut nodes = Vec::new();
+    for f in files {
+        let mut cur_name: Option<String> = None;
+        let mut pending_comp = false;
+        let mut widgets = std::collections::BTreeSet::new();
+        let mut routes = std::collections::BTreeSet::new();
+        let mut texts = Vec::new();
+        let mut colors = std::collections::BTreeSet::new();
+        let mut children = std::collections::BTreeSet::new();
+        let mut depth = 0i32;
+
+        let flush = |nodes: &mut Vec<ComposeScreenNode>,
+                     cur: &mut Option<String>,
+                     w: &mut std::collections::BTreeSet<String>,
+                     r: &mut std::collections::BTreeSet<String>,
+                     tx: &mut Vec<String>,
+                     cl: &mut std::collections::BTreeSet<String>,
+                     ch: &mut std::collections::BTreeSet<String>| {
+            if let Some(cname) = cur.take() {
+                nodes.push(ComposeScreenNode {
+                    owner_class: f.fqn.clone(),
+                    composable_name: cname,
+                    widgets_used: w.iter().cloned().collect(),
+                    routes: r.iter().cloned().collect(),
+                    text_literals: std::mem::take(tx),
+                    color_literals: cl.iter().cloned().collect(),
+                    child_composables: ch.iter().cloned().collect(),
+                });
+            }
+            w.clear();
+            r.clear();
+            tx.clear();
+            cl.clear();
+            ch.clear();
+        };
+
+        for line in f.kotlin_source.lines() {
+            let t = line.trim();
+            if t == "@Composable" {
+                pending_comp = true;
+                continue;
+            }
+            if pending_comp && let Some(fp) = t.find("fun ") {
+                let rest = &t[fp + 4..];
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                cur_name = (!name.is_empty()).then_some(name);
+                pending_comp = false;
+                depth = 0;
+            }
+            if cur_name.is_some() {
+                for &wg in WIDGETS {
+                    if t.contains(&format!("{wg}(")) || t.contains(&format!("{wg} {{")) || t == wg {
+                        widgets.insert(wg.to_owned());
+                    }
+                }
+                for rt in extract_quoted_arg_after(t, "composable(\"") {
+                    routes.insert(rt);
+                }
+                for tx in extract_quoted_arg_after(t, "Text(\"") {
+                    if texts.len() < 32 {
+                        texts.push(tx);
+                    }
+                }
+                let mut cc = 0usize;
+                while let Some(rel) = t[cc..].find("Color(0x") {
+                    let s = cc + rel;
+                    if let Some(end) = t[s..].find(')') {
+                        colors.insert(t[s..s + end + 1].to_owned());
+                        cc = s + end + 1;
+                    } else {
+                        break;
+                    }
+                }
+                if let Some(call_end) = t.find('(') {
+                    let head = t[..call_end].trim();
+                    if head.len() > 2
+                        && head.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                        && head.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                        && !WIDGETS.contains(&head)
+                    {
+                        children.insert(head.to_owned());
+                    }
+                }
+                for c in t.chars() {
+                    if c == '{' {
+                        depth += 1;
+                    } else if c == '}' {
+                        depth -= 1;
+                    }
+                }
+                if depth <= 0 && t.contains('}') {
+                    flush(
+                        &mut nodes,
+                        &mut cur_name,
+                        &mut widgets,
+                        &mut routes,
+                        &mut texts,
+                        &mut colors,
+                        &mut children,
+                    );
+                }
+            }
+        }
+        flush(
+            &mut nodes,
+            &mut cur_name,
+            &mut widgets,
+            &mut routes,
+            &mut texts,
+            &mut colors,
+            &mut children,
+        );
+    }
+    nodes
+}
+
 fn render_kotlin_source(
     fqn: &str,
     decl_kind: KotlinDeclKind,
@@ -1768,12 +2047,15 @@ fn render_kotlin_source(
         }
 
         // Strip trailing Kotlin Continuation param for suspend fun
+        let compose_cutoff = detect_composable_param_cutoff(&m.params, &m.body_lines);
         let eff_params: Vec<(String, String)> = if is_suspend
             && m.params
                 .last()
                 .is_some_and(|(t, _)| t.contains("Continuation"))
         {
             m.params[..m.params.len() - 1].to_vec()
+        } else if let Some(cut) = compose_cutoff {
+            m.params[..cut].to_vec()
         } else {
             m.params.clone()
         };
@@ -1934,6 +2216,7 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
             files: Vec::new(),
             oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), Vec::new()),
             symbol_suggestions: Vec::new(),
+            compose_screens: Vec::new(),
         });
     }
 
@@ -1999,8 +2282,11 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
             sup,
             ifaces,
         );
-        let (kotlin_source, susp_unfolded) =
+        let (mut kotlin_source, susp_unfolded) =
             crate::state_flow::unfold_kotlin_coroutines(&raw_kotlin_source);
+        if opts.compose_clean {
+            kotlin_source = clean_composable_kotlin_source(&kotlin_source);
+        }
         let susp_cnt = susp_raw + susp_unfolded;
         functions_lifted += fn_cnt;
         suspend_functions_lifted += susp_cnt;
@@ -2032,6 +2318,11 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
         oss_resolver::detect_jvm_oss(&[], &[], &[], None, opts.oss_policy, None)
     });
 
+    let compose_screens = if opts.compose_clean {
+        extract_compose_screens_from_files(&files)
+    } else {
+        Vec::new()
+    };
     Ok(KotlinAstReport {
         status: "ok".into(),
         metadata_classes_found: kotlin_metas.len(),
@@ -2043,6 +2334,7 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
         files,
         oss_report,
         symbol_suggestions: jreport.symbol_suggestions,
+        compose_screens,
     })
 }
 
@@ -2240,8 +2532,11 @@ pub fn decompile_kotlin_path_with_parallel(
             jc.super_fqn.as_deref(),
             &jc.interfaces,
         );
-        let (kotlin_source, susp_unfolded) =
+        let (mut kotlin_source, susp_unfolded) =
             crate::state_flow::unfold_kotlin_coroutines(&raw_kotlin_source);
+        if opts.compose_clean {
+            kotlin_source = clean_composable_kotlin_source(&kotlin_source);
+        }
         let susp_cnt = susp_raw + susp_unfolded;
         functions_lifted += fn_cnt;
         suspend_functions_lifted += susp_cnt;
@@ -2263,6 +2558,11 @@ pub fn decompile_kotlin_path_with_parallel(
         });
     }
 
+    let compose_screens = if opts.compose_clean {
+        extract_compose_screens_from_files(&files)
+    } else {
+        Vec::new()
+    };
     Ok(KotlinAstReport {
         status: "ok".into(),
         metadata_classes_found: kt_metas.len(),
@@ -2274,6 +2574,7 @@ pub fn decompile_kotlin_path_with_parallel(
         files,
         oss_report: jreport.oss_report,
         symbol_suggestions: jreport.symbol_suggestions,
+        compose_screens,
     })
 }
 
@@ -2450,6 +2751,69 @@ public final class Greeter {
         // Should stream & find classes.dex past entry 8,192 (not fail with "unsupported" or "no valid JVM").
         let res = decompile_kotlin_path(&apk_p, &KotlinDecompileOptions::default());
         assert!(res.is_ok(), "unexpected error: {:?}", res.err());
+    }
+
+    #[test]
+    fn cleans_jetpack_compose_state_machine_and_extracts_ui_tree() {
+        let raw_kt = r#"package com.demo.ui;
+
+class HomeScreen {
+    fun HomeContent(title: String, composer: Composer, $changed: Int, $default: Int) {
+        composer = composer.startRestartGroup(12345)
+        if (ComposerKt.isTraceInProgress()) ComposerKt.traceEventStart(12345, $dirty, -1, "Home")
+        if (($dirty and 3) == 0 && composer.getSkipping()) { composer.skipToGroupEnd() }
+        Scaffold {
+            composable("home")
+            Text("Home")
+            val bg = Color(0xFF102030)
+            CustomBanner()
+        }
+        val endRestartGroup = composer.endRestartGroup()
+        if (endRestartGroup != null) endRestartGroup.updateScope { }
+    }
+}
+"#;
+        let cleaned = clean_composable_kotlin_source(raw_kt);
+        assert!(cleaned.contains("@Composable"), "{cleaned}");
+        assert!(
+            cleaned.contains("fun HomeContent(title: String)"),
+            "{cleaned}"
+        );
+        assert!(!cleaned.contains("startRestartGroup("), "{cleaned}");
+        assert!(!cleaned.contains("skipToGroupEnd("), "{cleaned}");
+        assert!(!cleaned.contains("traceEventStart("), "{cleaned}");
+        assert!(!cleaned.contains("endRestartGroup("), "{cleaned}");
+
+        let file = DecompiledKotlinFile {
+            fqn: "com.demo.ui.HomeScreen".into(),
+            package_name: "com.demo.ui".into(),
+            file_name: "HomeScreen.kt".into(),
+            relative_path: "com/demo/ui/HomeScreen.kt".into(),
+            kind: KotlinDeclKind::Class,
+            disposition: ItemDisposition::default(),
+            property_count: 0,
+            function_count: 1,
+            suspend_function_count: 0,
+            external_function_count: 0,
+            kotlin_source: cleaned,
+        };
+        let nodes = extract_compose_screens_from_files(&[file]);
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].composable_name, "HomeContent");
+        assert!(nodes[0].widgets_used.contains(&"Scaffold".to_owned()));
+        assert!(nodes[0].widgets_used.contains(&"Text".to_owned()));
+        assert!(nodes[0].routes.contains(&"home".to_owned()));
+        assert!(nodes[0].text_literals.contains(&"Home".to_owned()));
+        assert!(
+            nodes[0]
+                .color_literals
+                .contains(&"Color(0xFF102030)".to_owned())
+        );
+        assert!(
+            nodes[0]
+                .child_composables
+                .contains(&"CustomBanner".to_owned())
+        );
     }
 }
 
@@ -2628,6 +2992,11 @@ fn decompile_multi_dex_kotlin(
     if let Some(m) = opts.max_classes {
         merged_files.truncate(m);
     }
+    let compose_screens = if opts.compose_clean {
+        extract_compose_screens_from_files(&merged_files)
+    } else {
+        Vec::new()
+    };
     Ok(KotlinAstReport {
         status: "ok".into(),
         metadata_classes_found: meta_total,
@@ -2639,5 +3008,6 @@ fn decompile_multi_dex_kotlin(
         files: merged_files,
         oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
         symbol_suggestions: sug_acc,
+        compose_screens,
     })
 }

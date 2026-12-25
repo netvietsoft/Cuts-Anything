@@ -5550,6 +5550,81 @@ pub fn recover_il2cpp_from_path_with_opts(
     })
 }
 
+/// Recover full `ParsedMetadata` (plus optional auto-discovered native binary name)
+/// from a split APK/XAPK/directory/APK/metadata file, using `RelocOverlay` on native binaries.
+pub fn recover_parsed_metadata_from_container(
+    path: &Path,
+    binary_override: Option<&Path>,
+) -> Result<(ParsedMetadata, Option<String>)> {
+    let mut raw_meta: Option<Vec<u8>> = None;
+    let mut auto_native: Option<(String, Vec<u8>)> = None;
+
+    if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)?;
+        let cands = vc.read_entries_batch(|e| {
+            let low = e.virtual_path.to_ascii_lowercase();
+            (low.starts_with("assets/bin/data/managed/")
+                && (low.ends_with(".dat") || low.ends_with(".bin")))
+                || low.ends_with("global-metadata.dat")
+                || (binary_override.is_none() && low.ends_with("libil2cpp.so"))
+        })?;
+        let mut meta_cands = Vec::new();
+        for (_, vp, bytes) in cands {
+            let low = vp.to_ascii_lowercase();
+            if low.ends_with("libil2cpp.so") {
+                if auto_native.is_none() || low.contains("arm64-v8a") {
+                    auto_native = Some((vp, bytes));
+                }
+                continue;
+            }
+            let prio = if has_metadata_magic(&bytes) {
+                0
+            } else if low.ends_with("global-metadata.dat") {
+                1
+            } else {
+                2
+            };
+            meta_cands.push((prio, bytes));
+        }
+        meta_cands.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.len().cmp(&a.1.len())));
+        for (_, bytes) in meta_cands {
+            if let Ok((dec, _, _)) = try_deobfuscate_metadata_bytes(&bytes) {
+                raw_meta = Some(dec);
+                break;
+            }
+        }
+    } else if let Ok((_, bytes, _)) = discover_and_parse_metadata_from_container(path) {
+        raw_meta = Some(bytes);
+    }
+
+    let dec_bytes = raw_meta.context("could not locate or recover any valid IL2CPP metadata")?;
+    let mut native_label = None;
+    let _tmp_so;
+    let native_path_opt: Option<std::path::PathBuf> = if let Some(b) = binary_override {
+        native_label = Some(b.display().to_string());
+        _tmp_so = None;
+        Some(b.to_path_buf())
+    } else if let Some((vp, so_bytes)) = auto_native {
+        let td = crate::oss_resolver::create_scoped_temp_dir("il2cpp_kit_so")?;
+        let p = td.path().join("libil2cpp.so");
+        std::fs::write(&p, so_bytes)?;
+        native_label = Some(vp);
+        _tmp_so = Some(td);
+        Some(p)
+    } else {
+        _tmp_so = None;
+        None
+    };
+
+    if let Some(ref np) = native_path_opt
+        && let Ok(parsed) = recover_method_addresses_with_opts(np, &dec_bytes, true, None)
+    {
+        return Ok((parsed, native_label));
+    }
+    let parsed = parse_metadata(&dec_bytes)?;
+    Ok((parsed, native_label))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

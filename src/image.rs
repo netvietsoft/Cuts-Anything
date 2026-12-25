@@ -3601,7 +3601,7 @@ impl Image {
     /// truncated tables and malformed unwind rows cannot authorize larger
     /// per-function analysis limits.
     pub(crate) fn pe_x64_unwind_owner_extent(&self, address: u64) -> Option<Range<u64>> {
-        const MAX_OWNER_ROWS: usize = 64 * 1024;
+        const MAX_OWNER_ROWS: usize = 512 * 1024;
         if self.info.format != "pe" || self.info.architecture != "x86_64" {
             return None;
         }

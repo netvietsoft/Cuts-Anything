@@ -748,6 +748,10 @@ fn parse_x509_summary(cert_der: &[u8]) -> Option<(X509CertSummary, DerNode<'_>)>
     ))
 }
 
+pub(crate) fn parse_x509_cert_summary(cert_der: &[u8]) -> Option<X509CertSummary> {
+    parse_x509_summary(cert_der).map(|(sum, _)| sum)
+}
+
 struct ParsedPkcs7<'a> {
     spc_algo: Option<&'static str>,
     spc_digest: Option<Vec<u8>>,

@@ -74,7 +74,7 @@ pub use complete::{
     SweepStopReason, default_sweep_workers, run_sweep_to_completion,
     run_sweep_to_completion_with_snapshot,
 };
-pub use export::{StagedPseudocodeExport, export_pseudocode};
+pub use export::{StagedPseudocodeExport, export_pseudocode, export_pseudocode_with_threads};
 
 pub const MAX_SWEEP_SLICE_CANDIDATES: usize = sweep_results::MAX_BATCH_ROWS;
 /// Maximum number of result batches that can share a pack and directory barrier.

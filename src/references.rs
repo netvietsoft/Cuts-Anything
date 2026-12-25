@@ -43,9 +43,9 @@ pub const MAX_DATA_REFERENCE_BLOCKS: usize = 16;
 /// and 20,000 graphs, which the sweep of an 8 MiB executable exceeds: its
 /// index then ended in the middle of the address space. An index written
 /// under the earlier bounds is read as before.
-const MAX_INSTRUCTIONS: usize = 16_000_000;
-const MAX_REFERENCES: usize = 4_194_304;
-const MAX_GRAPHS: usize = 262_144;
+const MAX_INSTRUCTIONS: usize = 64_000_000;
+const MAX_REFERENCES: usize = 16_777_216;
+const MAX_GRAPHS: usize = 524_288;
 /// Rows sorted in memory at a time. A build with more rows writes each
 /// sorted run to its staging directory and merges the runs, so its memory
 /// does not grow with the index.

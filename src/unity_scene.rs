@@ -109,6 +109,8 @@ pub struct UnityProjectReport {
     pub hierarchy: Vec<GameObjectNode>,
     pub scripts: Vec<MonoScriptInfo>,
     pub files: Vec<EmittedUnityFile>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub scene_index_map: BTreeMap<String, String>,
     #[serde(default)]
     pub written_files: Vec<String>,
 }
@@ -1311,6 +1313,199 @@ fn collect_from_raw_blob(
     }
 }
 
+fn is_unity_scene_blob_entry(lower: &str) -> bool {
+    let norm = lower.replace('\\', "/");
+    let base = norm.rsplit('/').next().unwrap_or(&norm);
+    let fname = match base.rsplit_once(".split") {
+        Some((prefix, idx_s)) if !idx_s.is_empty() && idx_s.bytes().all(|b| b.is_ascii_digit()) => {
+            prefix
+        }
+        _ => base,
+    };
+    fname == "globalgamemanagers"
+        || fname == "globalgamemanagers.assets"
+        || (fname.len() > 5
+            && fname.starts_with("level")
+            && fname[5..].bytes().all(|b| b.is_ascii_digit()))
+        || (fname.starts_with("sharedassets") && fname.ends_with(".assets"))
+        || fname.ends_with(".unity3d")
+        || fname.ends_with(".bundle")
+        || (fname.starts_with("cab-") && !fname.ends_with(".ress") && !fname.ends_with(".resource"))
+}
+
+fn parse_numbered_suffix(lower_name: &str, prefix: &str, suffix: &str) -> Option<usize> {
+    let rest = lower_name.strip_prefix(prefix)?.strip_suffix(suffix)?;
+    if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    rest.parse::<usize>().ok()
+}
+
+fn blob_sort_key(blob: &UnityAssetBlob) -> (u8, usize, String) {
+    let lower = blob.logical_name.to_ascii_lowercase();
+    if lower == "globalgamemanagers" {
+        (0, 0, lower)
+    } else if lower == "globalgamemanagers.assets" {
+        (0, 1, lower)
+    } else if let Some(n) = parse_numbered_suffix(&lower, "level", "") {
+        (1, n, lower)
+    } else if let Some(n) = parse_numbered_suffix(&lower, "sharedassets", ".assets") {
+        (2, n, lower)
+    } else {
+        (3, 0, lower)
+    }
+}
+
+/// Extract ordered `m_Scenes` paths from Unity `BuildSettings` (ClassID 141) inside
+/// `globalgamemanagers`.
+fn extract_build_settings_scenes(blobs: &[UnityAssetBlob]) -> Vec<String> {
+    let Some(ggm) = blobs
+        .iter()
+        .find(|b| b.logical_name.eq_ignore_ascii_case("globalgamemanagers"))
+    else {
+        return Vec::new();
+    };
+    let bytes = &ggm.bytes;
+    if bytes.len() < 48 {
+        return Vec::new();
+    }
+    let mut hpos = 0usize;
+    let Some(_meta_v1) = r_u32(bytes, &mut hpos, true) else {
+        return Vec::new();
+    };
+    let Some(_file_v1) = r_u32(bytes, &mut hpos, true) else {
+        return Vec::new();
+    };
+    let Some(version) = r_u32(bytes, &mut hpos, true) else {
+        return Vec::new();
+    };
+    let Some(data_off_v1) = r_u32(bytes, &mut hpos, true) else {
+        return Vec::new();
+    };
+    let Some(&endian) = bytes.get(hpos) else {
+        return Vec::new();
+    };
+    let be = endian != 0;
+    let (data_offset, mut pos) = if version >= 22 {
+        let mut ext = 20usize;
+        let _ = r_u32(bytes, &mut ext, true);
+        let _ = r_u64(bytes, &mut ext, true);
+        let Some(data_off) = r_u64(bytes, &mut ext, true) else {
+            return Vec::new();
+        };
+        let _ = r_u64(bytes, &mut ext, true);
+        (usize::try_from(data_off).unwrap_or(usize::MAX), 48usize)
+    } else {
+        (data_off_v1 as usize, 20usize)
+    };
+    if data_offset > bytes.len() {
+        return Vec::new();
+    }
+    if r_cstr(bytes, &mut pos, 256).is_none() || r_i32(bytes, &mut pos, be).is_none() {
+        return Vec::new();
+    }
+    let Some(&enable_tt_b) = bytes.get(pos) else {
+        return Vec::new();
+    };
+    let enable_type_tree = enable_tt_b != 0;
+    pos += 1;
+    let Some(type_count) = r_i32(bytes, &mut pos, be) else {
+        return Vec::new();
+    };
+    if !(0..=MAX_SERIALIZED_TYPES as i32).contains(&type_count) {
+        return Vec::new();
+    }
+    let mut type_class_ids = Vec::with_capacity(type_count as usize);
+    for _ in 0..type_count {
+        let Some(class_id) = r_i32(bytes, &mut pos, be) else {
+            return Vec::new();
+        };
+        if version >= 16 {
+            pos = pos.saturating_add(1);
+        }
+        let script_type_index = if version >= 17 {
+            r_i16(bytes, &mut pos, be).unwrap_or(-1)
+        } else {
+            -1
+        };
+        let has_script_id = (version < 16 && class_id < 0)
+            || (version >= 16 && (class_id == 114 || script_type_index >= 0));
+        if has_script_id {
+            pos = pos.saturating_add(16);
+        }
+        pos = pos.saturating_add(16);
+        if enable_type_tree && parse_typetree_blob(bytes, &mut pos, version, be).is_none() {
+            return Vec::new();
+        }
+        if pos > bytes.len() {
+            return Vec::new();
+        }
+        type_class_ids.push(class_id);
+    }
+    let Some(obj_count) = r_i32(bytes, &mut pos, be) else {
+        return Vec::new();
+    };
+    if !(0..=MAX_SERIALIZED_OBJECTS as i32).contains(&obj_count) {
+        return Vec::new();
+    }
+    if version >= 14 {
+        pos = (pos + 3) & !3;
+    }
+    for _ in 0..obj_count {
+        if version >= 14 {
+            pos = (pos + 3) & !3;
+        }
+        let _pid = if version >= 14 {
+            r_i64(bytes, &mut pos, be)
+        } else {
+            r_i32(bytes, &mut pos, be).map(i64::from)
+        };
+        let Some(byte_start) = (if version >= 22 {
+            r_u64(bytes, &mut pos, be)
+        } else {
+            r_u32(bytes, &mut pos, be).map(u64::from)
+        }) else {
+            return Vec::new();
+        };
+        let Some(byte_size) = r_u32(bytes, &mut pos, be) else {
+            return Vec::new();
+        };
+        let Some(type_idx_raw) = r_i32(bytes, &mut pos, be) else {
+            return Vec::new();
+        };
+        if version < 16 {
+            pos = pos.saturating_add(4);
+        }
+        if version == 15 || version == 16 {
+            pos = pos.saturating_add(1);
+        }
+        if type_idx_raw >= 0 && type_class_ids.get(type_idx_raw as usize) == Some(&141) {
+            let start =
+                data_offset.saturating_add(usize::try_from(byte_start).unwrap_or(usize::MAX));
+            let end = start.saturating_add(byte_size as usize);
+            let Some(payload) = bytes.get(start..end) else {
+                return Vec::new();
+            };
+            let mut p = 0usize;
+            let Some(scnt) = r_i32(payload, &mut p, be) else {
+                return Vec::new();
+            };
+            if !(0..=16_384).contains(&scnt) {
+                return Vec::new();
+            }
+            let mut scenes = Vec::with_capacity(scnt as usize);
+            for _ in 0..scnt {
+                let Some(s) = r_aligned_str(payload, &mut p, be) else {
+                    break;
+                };
+                scenes.push(s);
+            }
+            return scenes;
+        }
+    }
+    Vec::new()
+}
+
 pub fn collect_unity_serialized_blobs(input: &Path) -> Result<Vec<UnityAssetBlob>> {
     let mut seen_cabs = HashSet::new();
     if input.is_file() {
@@ -1318,11 +1513,31 @@ pub fn collect_unity_serialized_blobs(input: &Path) -> Result<Vec<UnityAssetBlob
             let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
             let mut out = Vec::new();
             let blobs = vc.read_entries_batch(|e| {
-                let low = e.virtual_path.to_ascii_lowercase();
-                low.ends_with(".unity3d") || low.ends_with(".assets") || low.ends_with(".bundle")
+                is_unity_scene_blob_entry(&e.virtual_path.to_ascii_lowercase())
             })?;
+            let mut split_groups: BTreeMap<String, Vec<(usize, Vec<u8>)>> = BTreeMap::new();
             for (_, vp, data) in blobs {
-                collect_from_raw_blob(&vp, data, &mut out, &mut seen_cabs);
+                let lower = vp.to_ascii_lowercase();
+                if let Some((prefix, idx_s)) = lower.rsplit_once(".split")
+                    && let Ok(split_num) = idx_s.parse::<usize>()
+                {
+                    split_groups
+                        .entry(prefix.to_owned())
+                        .or_default()
+                        .push((split_num, data));
+                } else {
+                    collect_from_raw_blob(&vp, data, &mut out, &mut seen_cabs);
+                }
+            }
+            for (prefix, mut parts) in split_groups {
+                parts.sort_by_key(|(num, _)| *num);
+                let mut combined = Vec::new();
+                for (_, part) in parts {
+                    if combined.len().saturating_add(part.len()) <= MAX_UNITY_ASSET_BYTES {
+                        combined.extend_from_slice(&part);
+                    }
+                }
+                collect_from_raw_blob(&prefix, combined, &mut out, &mut seen_cabs);
             }
             return Ok(out);
         }
@@ -1550,7 +1765,7 @@ pub fn reconstruct_unity_project(
             }
         });
 
-    let blobs = collect_unity_serialized_blobs(input)?;
+    let mut blobs = collect_unity_serialized_blobs(input)?;
     if blobs.is_empty() {
         return Ok(UnityProjectReport {
             status: "no_unity_assets".into(),
@@ -1565,8 +1780,16 @@ pub fn reconstruct_unity_project(
             hierarchy: Vec::new(),
             scripts: Vec::new(),
             files: Vec::new(),
+            scene_index_map: BTreeMap::new(),
             written_files: Vec::new(),
         });
+    }
+
+    blobs.sort_by_key(blob_sort_key);
+    let build_scenes = extract_build_settings_scenes(&blobs);
+    let mut scene_index_map = BTreeMap::new();
+    for (idx, scene_path) in build_scenes.into_iter().enumerate() {
+        scene_index_map.insert(format!("level{idx}"), scene_path);
     }
 
     let mut parsed_assets = Vec::new();
@@ -1615,6 +1838,7 @@ pub fn reconstruct_unity_project(
     let mut components_recovered = 0usize;
     let mut monobehaviours_linked = 0usize;
     let mut emitted_assets = 0usize;
+    let mut used_scene_rel_paths = BTreeSet::new();
 
     for asset in &mut parsed_assets {
         let cur_name = asset.name.clone();
@@ -1823,10 +2047,27 @@ pub fn reconstruct_unity_project(
             let yaml = render_unity_scene_yaml(&asset.name, asset, &go_refs);
             let (kind, rel) = if asset.is_scene {
                 scenes_emitted += 1;
-                (
-                    "unity_scene".to_owned(),
-                    format!("unity/Assets/Scenes/{safe}.unity"),
-                )
+                let lower_name = asset.name.to_ascii_lowercase();
+                let base_stem = if let (Some(idx), Some(scene_path)) = (
+                    parse_numbered_suffix(&lower_name, "level", ""),
+                    scene_index_map.get(&lower_name),
+                ) {
+                    let scene_stem = Path::new(scene_path)
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .map(sanitize_asset_filename)
+                        .unwrap_or_else(|| safe.clone());
+                    format!("level{idx:03}_{scene_stem}")
+                } else {
+                    safe
+                };
+                let mut candidate = format!("unity/Assets/Scenes/{base_stem}.unity");
+                let mut dup = 2usize;
+                while !used_scene_rel_paths.insert(candidate.clone()) {
+                    candidate = format!("unity/Assets/Scenes/{base_stem}_{dup}.unity");
+                    dup += 1;
+                }
+                ("unity_scene".to_owned(), candidate)
             } else {
                 prefabs_emitted += 1;
                 (
@@ -1904,6 +2145,7 @@ pub fn reconstruct_unity_project(
         hierarchy: all_hierarchy,
         scripts: all_scripts,
         files,
+        scene_index_map,
         written_files: Vec::new(),
     };
 
@@ -2211,5 +2453,75 @@ mod tests {
         let mut extracted = Vec::new();
         unity_fs::extract_node_to_writer(&mut cur, len, "0", 1_000_000, &mut extracted).unwrap();
         assert_eq!(extracted, asset);
+    }
+
+    #[test]
+    fn maps_build_settings_scenes_and_reassembles_split_levels_from_xapk() {
+        let mut bs = Vec::new();
+        bs.extend_from_slice(&2i32.to_le_bytes()); // 2 scenes
+        for s in [
+            "Assets/Scenes/LoadingBlank.unity",
+            "Assets/Scenes/Level1.unity",
+        ] {
+            bs.extend_from_slice(&(s.len() as i32).to_le_bytes());
+            bs.extend_from_slice(s.as_bytes());
+            while !bs.len().is_multiple_of(4) {
+                bs.push(0);
+            }
+        }
+        let ggm = build_synthetic_v22_asset(&[(141, -1)], &[(1, 0, bs)], &[]);
+        let mut go = Vec::new();
+        go.extend_from_slice(&0i32.to_le_bytes()); // 0 components
+        go.extend_from_slice(&0u32.to_le_bytes()); // layer
+        go.extend_from_slice(&6u32.to_le_bytes());
+        go.extend_from_slice(b"Camera\0\0");
+        go.extend_from_slice(&0u16.to_le_bytes());
+        go.push(1);
+        go.push(0);
+        let lvl1 = build_synthetic_v22_asset(&[(1, -1)], &[(1, 0, go)], &[]);
+        let mid = lvl1.len() / 2;
+
+        let make_zip = |entries: &[(&str, &[u8])]| -> Vec<u8> {
+            use std::io::Write as _;
+            let mut cur = Cursor::new(Vec::new());
+            {
+                let mut zw = zip::ZipWriter::new(&mut cur);
+                let opts = zip::write::SimpleFileOptions::default();
+                for (name, data) in entries {
+                    zw.start_file(*name, opts).unwrap();
+                    zw.write_all(data).unwrap();
+                }
+                zw.finish().unwrap();
+            }
+            cur.into_inner()
+        };
+        let base_apk = make_zip(&[("assets/bin/Data/globalgamemanagers", &ggm)]);
+        let pack_apk = make_zip(&[
+            ("assets/bin/Data/level1.split0", &lvl1[..mid]),
+            ("assets/bin/Data/level1.split1", &lvl1[mid..]),
+        ]);
+        let xapk = make_zip(&[
+            ("base.apk", &base_apk),
+            ("UnityDataAssetPack.apk", &pack_apk),
+        ]);
+        let dir = crate::oss_resolver::create_scoped_temp_dir("unity_scene_xapk_test").unwrap();
+        let xapk_path = dir.path().join("game.xapk");
+        fs::write(&xapk_path, &xapk).unwrap();
+
+        let rep = reconstruct_unity_project(&xapk_path, None, None, 64).unwrap();
+        assert_eq!(rep.scenes_emitted, 1);
+        assert_eq!(
+            rep.scene_index_map.get("level0").map(String::as_str),
+            Some("Assets/Scenes/LoadingBlank.unity")
+        );
+        assert_eq!(
+            rep.scene_index_map.get("level1").map(String::as_str),
+            Some("Assets/Scenes/Level1.unity")
+        );
+        assert!(
+            rep.files
+                .iter()
+                .any(|f| f.relative_path == "unity/Assets/Scenes/level001_Level1.unity")
+        );
     }
 }
