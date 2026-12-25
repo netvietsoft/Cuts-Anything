@@ -681,13 +681,10 @@ fn a_routine_with_a_call_of_its_own_is_read_in_place_with_that_call() -> Result<
         !text.contains(&format!("sub_{:x}(", TEXT + CALLS_FIELD)),
         "{text}"
     );
-    has(
-        &text,
-        &format!(
-            "return sub_{:x}(x0) /* arguments inferred */;",
-            TEXT + FIELD
-        ),
-    );
+    has(&text, &format!("return sub_{:x}(x0);", TEXT + FIELD));
+    // The header says that the call's arguments are inferred: the call
+    // itself is not marked.
+    assert!(text.contains("call with inferred arguments"), "{text}");
     // The push stores the link the function's `bl` wrote, sixteen bytes
     // below the function's frame, and the text shows that store.
     has(&text, &format!("local_30 = 0x{:x};", TEXT + WRAPS + 0x10));
@@ -733,13 +730,7 @@ fn a_routine_reads_a_slot_of_its_caller_above_its_own_push() -> Result<()> {
         !text.contains(&format!("sub_{:x}(", TEXT + LOADS_SLOT)),
         "{text}"
     );
-    has(
-        &text,
-        &format!(
-            "return sub_{:x}(x0) /* arguments inferred */;",
-            TEXT + FIELD
-        ),
-    );
+    has(&text, &format!("return sub_{:x}(x0);", TEXT + FIELD));
     Ok(())
 }
 
@@ -774,20 +765,8 @@ fn a_routine_that_calls_and_jumps_on_is_read_in_place_with_both_calls() -> Resul
         !text.contains(&format!("sub_{:x}(", TEXT + CALLS_AND_GOES)),
         "{text}"
     );
-    has(
-        &text,
-        &format!(
-            "uint64_t v1 = sub_{:x}(x0) /* arguments inferred */;",
-            TEXT + FIELD
-        ),
-    );
-    has(
-        &text,
-        &format!(
-            "return sub_{:x}(v1) /* arguments inferred */;",
-            TEXT + FIELD
-        ),
-    );
+    has(&text, &format!("uint64_t v1 = sub_{:x}(x0);", TEXT + FIELD));
+    has(&text, &format!("return sub_{:x}(v1);", TEXT + FIELD));
     Ok(())
 }
 

@@ -876,6 +876,7 @@ mod tests {
             }],
             openapi_yaml: None,
             written_files: Vec::new(),
+            warnings: Vec::new(),
         };
 
         let dir = crate::oss_resolver::create_scoped_temp_dir("sys_arch_test").unwrap();

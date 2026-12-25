@@ -42,13 +42,22 @@
 //! keeps the copy in a register up to the call of `__stack_chk_fail`, whose
 //! candidate arguments read it, and that block does not run under the
 //! assumption. Earlier profiles keep the check in the text.
+//!
+//! Android (Bionic) keeps the guard in the thread's TLS block, at slot 5
+//! (`TLS_SLOT_STACK_GUARD`): 0x28 past the thread pointer `tpidr_el0`,
+//! which the code reads with `mrs` before each load. Elsewhere that word
+//! may be a thread-local variable, so the use-types layer takes it for the
+//! guard only where the check says so: every folded comparison decides a
+//! branch whose other arm calls `__stack_chk_fail`, directly or after
+//! jumps (`run_tls`). The assumption and the all-or-nothing rule are the
+//! ones above, with Darwin's rule for readers where the check fails.
 
 use super::calls::{Frame, entry_stack_offset};
-use super::hir::{Function, Op, Pred, Terminator, ValueId, VarId};
+use super::hir::{BlockId, Function, IntrinsicDef, Op, Pred, Target, Terminator, ValueId, VarId};
 use super::literals::LiteralSource;
 use super::origin::Basis;
 use super::simplify;
-use crate::ir::BinaryOp;
+use crate::ir::{Aarch64SystemOp, BinaryOp, Effect};
 use crate::ssa::Variable;
 
 /// The ABI's offset of the stack guard in the thread control block.
@@ -57,6 +66,12 @@ const GUARD_OFFSET: u128 = 0x28;
 /// look at it: a protected frame has one. With more, nothing is folded, so
 /// that the work stays linear in the size of the function.
 const MAX_GUARD_COPIES: usize = 4;
+/// The AArch64 thread pointer, read by `mrs`, whose TLS block holds
+/// Bionic's stack guard at `GUARD_OFFSET`.
+const THREAD_POINTER: &str = "tpidr_el0";
+/// Jumps followed from the failing arm of a check to the block that calls
+/// `__stack_chk_fail`.
+const MAX_FAILURE_JUMPS: usize = 4;
 
 fn var_of(function: &Function, wanted: impl Fn(&Variable) -> bool) -> Option<VarId> {
     function
@@ -84,12 +99,15 @@ fn rsp(function: &Function) -> Option<VarId> {
 /// The stack pointer of a function that reads Darwin's guard: `rsp`, or
 /// AArch64's `sp`.
 pub fn darwin_stack_pointer(function: &Function) -> Option<VarId> {
-    rsp(function).or_else(|| {
-        var_of(
-            function,
-            |variable| matches!(variable, Variable::Register { root } if root == "sp"),
-        )
-    })
+    rsp(function).or_else(|| aarch64_sp(function))
+}
+
+/// AArch64's stack pointer.
+fn aarch64_sp(function: &Function) -> Option<VarId> {
+    var_of(
+        function,
+        |variable| matches!(variable, Variable::Register { root } if root == "sp"),
+    )
 }
 
 /// Where a function finds the stack guard.
@@ -100,6 +118,8 @@ enum Guard<'a> {
     /// At the address a `__got` entry bound to `___stack_chk_guard` holds
     /// (Darwin, the use-types layer).
     Darwin(&'a dyn LiteralSource),
+    /// At `tpidr_el0 + 0x28` (Android, the use-types layer).
+    Tls,
 }
 
 impl Guard<'_> {
@@ -108,8 +128,59 @@ impl Guard<'_> {
         match self {
             Guard::Fs(fs) => guard_load(function, fs, id),
             Guard::Darwin(source) => darwin_guard_load(function, source, id),
+            Guard::Tls => tls_guard_load(function, id),
         }
     }
+}
+
+/// Whether `id` is the 64-bit load at 0x28 past the thread pointer an
+/// `mrs` of `tpidr_el0` read.
+pub fn tls_guard_load(function: &Function, id: ValueId) -> bool {
+    let Some(value) = function.values.get(id as usize) else {
+        return false;
+    };
+    let Op::Load { addr, .. } = value.op else {
+        return false;
+    };
+    if value.bits != 64 {
+        return false;
+    }
+    let Op::Bin(BinaryOp::Add, a, b) = function.value(addr).op else {
+        return false;
+    };
+    let is_offset =
+        |id: ValueId| matches!(function.value(id).op, Op::Const(c) if c == GUARD_OFFSET);
+    (thread_pointer(function, a) && is_offset(b)) || (is_offset(a) && thread_pointer(function, b))
+}
+
+/// Whether `id` is the value an `mrs` of `tpidr_el0` read.
+pub fn thread_pointer(function: &Function, id: ValueId) -> bool {
+    let Op::Result { of, index: 0 } = function.value(id).op else {
+        return false;
+    };
+    let Op::Intrinsic {
+        name: intrinsic, ..
+    } = function.value(of).op
+    else {
+        return false;
+    };
+    matches!(
+        function.intrinsics.get(intrinsic as usize),
+        Some(IntrinsicDef::Effect { effect, .. }) if matches!(
+            effect.as_ref(),
+            Effect::Aarch64System { op: Aarch64SystemOp::ReadRegister, name, .. }
+                if name == THREAD_POINTER
+        )
+    )
+}
+
+/// The TLS guard of an AArch64 function and its stack pointer, when the
+/// function reads the thread pointer.
+fn tls_guard_of(function: &Function) -> Option<(Guard<'static>, VarId)> {
+    let sp = aarch64_sp(function)?;
+    (0..function.values.len())
+        .any(|id| thread_pointer(function, id as ValueId))
+        .then_some((Guard::Tls, sp))
 }
 
 /// The guard source of `function` and its stack pointer: the `fs` form
@@ -196,6 +267,17 @@ pub fn guard_slots_from(
     let Some((guard, sp)) = guard_of(function, source) else {
         return Vec::new();
     };
+    slots_of(function, guard, sp)
+}
+
+/// As `guard_slots`, for Bionic's guard at `tpidr_el0 + 0x28` (the
+/// use-types layer), with the stack pointer the offsets are from.
+pub fn tls_guard_slots(function: &Function) -> Option<(Vec<(ValueId, i64)>, VarId)> {
+    let (guard, sp) = tls_guard_of(function)?;
+    Some((slots_of(function, guard, sp), sp))
+}
+
+fn slots_of(function: &Function, guard: Guard<'_>, sp: VarId) -> Vec<(ValueId, i64)> {
     let mut slots: Vec<(ValueId, i64)> = Vec::new();
     for block in &function.blocks {
         for &id in &block.body {
@@ -251,7 +333,70 @@ pub fn run_from(function: &mut Function, source: Option<&dyn LiteralSource>) -> 
     let Some((guard, sp)) = guard_of(function, source) else {
         return false;
     };
-    let slots = guard_slots_from(function, source);
+    fold(function, guard, sp, None)
+}
+
+/// The use-types layer: fold the checks of Bionic's guard at
+/// `tpidr_el0 + 0x28` in an AArch64 function that reads no other guard,
+/// when each check fails into a call of `__stack_chk_fail` (`fails`: the
+/// direct call target is that function). A fold sets
+/// `Function::tls_canary`, without which the text keeps the guard's
+/// stores: elsewhere that word may be a thread-local variable.
+pub fn run_tls(function: &mut Function, fails: &dyn Fn(u64) -> bool) -> bool {
+    if fs_base(function).is_some() {
+        return false;
+    }
+    let Some((guard, sp)) = tls_guard_of(function) else {
+        return false;
+    };
+    let folded = fold(function, guard, sp, Some(fails));
+    if folded {
+        function.tls_canary = true;
+        free_thread_pointer_reads(function);
+    }
+    folded
+}
+
+/// Take the reads of the thread pointer for what they are, reads of a
+/// register software keeps the thread's pointer in: one changes nothing,
+/// and the simplification after the fold drops a read that the folded
+/// checks alone used. An `mrs` of another system register may have an
+/// effect and stays one, and so does every read in a function that writes
+/// `tpidr_el0`.
+fn free_thread_pointer_reads(function: &mut Function) {
+    let thread_pointer = |effect: &Effect, wanted: fn(Aarch64SystemOp) -> bool| {
+        matches!(effect, Effect::Aarch64System { op, name, .. }
+            if wanted(*op) && name == THREAD_POINTER)
+    };
+    let written = function.intrinsics.iter().any(|def| {
+        matches!(def, IntrinsicDef::Effect { effect, .. }
+            if thread_pointer(effect, |op| op != Aarch64SystemOp::ReadRegister))
+    });
+    if written {
+        return;
+    }
+    for def in &mut function.intrinsics {
+        if let IntrinsicDef::Effect {
+            effect,
+            side_effect,
+            ..
+        } = def
+            && thread_pointer(effect, |op| op == Aarch64SystemOp::ReadRegister)
+        {
+            *side_effect = false;
+        }
+    }
+}
+
+/// Fold the checks of `guard`, copied to frame slots relative to `sp`.
+/// With `fails`, each check must fail into a call it accepts.
+fn fold(
+    function: &mut Function,
+    guard: Guard<'_>,
+    sp: VarId,
+    fails: Option<&dyn Fn(u64) -> bool>,
+) -> bool {
+    let slots = slots_of(function, guard, sp);
     if slots.is_empty() {
         return false;
     }
@@ -340,8 +485,13 @@ pub fn run_from(function: &mut Function, source: Option<&dyn LiteralSource>) -> 
     // the call of `__stack_chk_fail`, whose candidate arguments read it).
     let runs = match guard {
         Guard::Fs(_) => vec![true; function.blocks.len()],
-        Guard::Darwin(_) => blocks_that_run(function, &folded),
+        Guard::Darwin(_) | Guard::Tls => blocks_that_run(function, &folded),
     };
+    if let Some(fails) = fails
+        && !checks_fail_into(function, &folded, fails)
+    {
+        return false;
+    }
     for (index, block) in function.blocks.iter().enumerate() {
         if !runs[index] {
             continue;
@@ -375,6 +525,56 @@ pub fn run_from(function: &mut Function, source: Option<&dyn LiteralSource>) -> 
     }
     function.recount();
     true
+}
+
+/// Whether each folded check (`folded`: the comparison and its constant)
+/// decides a branch, and the arm of every branch on one that its constant
+/// does not select calls a function `fails` accepts.
+fn checks_fail_into(
+    function: &Function,
+    folded: &[(ValueId, u128)],
+    fails: &dyn Fn(u64) -> bool,
+) -> bool {
+    let mut decided = vec![false; folded.len()];
+    for block in &function.blocks {
+        let Terminator::Branch { cond, then_, else_ } = &block.term else {
+            continue;
+        };
+        let Some(index) = folded.iter().position(|(id, _)| id == cond) else {
+            continue;
+        };
+        let failing = if folded[index].1 == 1 { *else_ } else { *then_ };
+        if !calls_failure(function, failing, fails) {
+            return false;
+        }
+        decided[index] = true;
+    }
+    decided.iter().all(|&decided| decided)
+}
+
+/// Whether `block`, or a block it reaches by jumps alone, calls a function
+/// `fails` accepts, or tail-calls one.
+fn calls_failure(function: &Function, mut block: BlockId, fails: &dyn Fn(u64) -> bool) -> bool {
+    let accepted =
+        |target: &Target| matches!(*target, Target::Direct { address } if fails(address));
+    for _ in 0..=MAX_FAILURE_JUMPS {
+        let Some(at) = function.blocks.get(block as usize) else {
+            return false;
+        };
+        if at
+            .body
+            .iter()
+            .any(|&id| matches!(&function.value(id).op, Op::Call(site) if accepted(&site.target)))
+        {
+            return true;
+        }
+        match &at.term {
+            Terminator::TailCall { site, .. } => return accepted(&site.target),
+            Terminator::Jump(next) => block = *next,
+            _ => return false,
+        }
+    }
+    false
 }
 
 /// The blocks some path from the entry reaches when each branch on a

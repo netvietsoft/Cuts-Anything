@@ -2022,7 +2022,7 @@ fn name_json(index: &FunctionIndex, name: &Name<'_>) -> Value {
 /// that is itself such an identifier is looked up; the scan reads every
 /// name once and is used when no name matches as written.
 fn names_spelled(index: &FunctionIndex, text: &str) -> Vec<usize> {
-    use crate::decompile::callees::{c_identifier, go_identifier};
+    use crate::decompile::callees::{c_identifier, display_name, go_identifier};
     if !text
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b':' | b'~'))
@@ -2034,7 +2034,14 @@ fn names_spelled(index: &FunctionIndex, text: &str) -> Vec<usize> {
         .filter(|&ordinal| {
             let name = index.name(ordinal).name;
             let spelled = |name: &str| c_identifier(name) == text || go_identifier(name) == text;
+            // A C++ symbol is printed as its demangled name
+            // (`std::string::append`), not as its mangled text.
+            let demangled = || {
+                let mangled = name.starts_with("_Z") || (macho && name.starts_with("__Z"));
+                mangled && display_name(name, &index.header.format) == text
+            };
             spelled(name)
+                || demangled()
                 || (macho
                     && name
                         .strip_prefix('_')

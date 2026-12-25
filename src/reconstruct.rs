@@ -1376,6 +1376,7 @@ fn emit_dex_filtered_sources(
                 only_kotlin: true,
                 semantic_names: opts.semantic_names,
                 app_only: false,
+                compose_clean: true,
             },
             None,
         )
@@ -4807,6 +4808,7 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                             only_kotlin: true,
                             semantic_names: opts.semantic_names,
                             app_only: false,
+                            compose_clean: true,
                         },
                     )
                 {

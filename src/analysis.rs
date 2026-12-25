@@ -565,7 +565,7 @@ fn infer_elf_arm32_entry_mode(image: &Image, entry: u64) -> Option<ArmMode> {
             }
             if (w & 0xFFFF_0000) == 0xE92D_0000
                 || w == 0xE52D_E004
-                || (w & 0xFFF0_F000) == 0xE24D_D000
+                || (w & 0xFFFF_F000) == 0xE24D_D000
                 || w == 0xE12F_FF1E
             {
                 arm_score += 4;
@@ -8016,5 +8016,43 @@ mod table_proposal_tests {
         );
 
         Ok(())
+    }
+
+    #[test]
+    fn arm32_sub_sp_prologue_scores_as_arm() {
+        let mut elf = vec![0u8; 0x1010];
+        elf[0..4].copy_from_slice(b"\x7fELF");
+        elf[4] = 1; // ELF32
+        elf[5] = 1; // LE
+        elf[6] = 1; // EV_CURRENT
+        elf[16..18].copy_from_slice(&2u16.to_le_bytes()); // ET_EXEC
+        elf[18..20].copy_from_slice(&40u16.to_le_bytes()); // EM_ARM
+        elf[20..24].copy_from_slice(&1u32.to_le_bytes());
+        elf[24..28].copy_from_slice(&0x1000u32.to_le_bytes()); // e_entry
+        elf[28..32].copy_from_slice(&52u32.to_le_bytes()); // e_phoff
+        elf[40..42].copy_from_slice(&52u16.to_le_bytes()); // e_ehsize
+        elf[42..44].copy_from_slice(&32u16.to_le_bytes()); // e_phentsize
+        elf[44..46].copy_from_slice(&1u16.to_le_bytes()); // e_phnum
+        // PT_LOAD r-x mapping file 0x1000..0x1010 -> vaddr 0x1000..0x1010
+        elf[52..56].copy_from_slice(&1u32.to_le_bytes()); // PT_LOAD
+        elf[56..60].copy_from_slice(&0x1000u32.to_le_bytes()); // p_offset
+        elf[60..64].copy_from_slice(&0x1000u32.to_le_bytes()); // p_vaddr
+        elf[64..68].copy_from_slice(&0x1000u32.to_le_bytes()); // p_paddr
+        elf[68..72].copy_from_slice(&0x10u32.to_le_bytes()); // p_filesz
+        elf[72..76].copy_from_slice(&0x10u32.to_le_bytes()); // p_memsz
+        elf[76..80].copy_from_slice(&5u32.to_le_bytes()); // PF_R | PF_X
+        elf[80..84].copy_from_slice(&0x1000u32.to_le_bytes()); // p_align
+        // sub sp, sp, #32 ; bx lr
+        elf[0x1000..0x1004].copy_from_slice(&0xE24D_D020u32.to_le_bytes());
+        elf[0x1004..0x1008].copy_from_slice(&0xE12F_FF1Eu32.to_le_bytes());
+
+        let dir = crate::oss_resolver::create_scoped_temp_dir("arm32_sub_sp").unwrap();
+        let path = dir.path().join("arm32.elf");
+        std::fs::write(&path, &elf).unwrap();
+        let image = Image::open(&path).unwrap();
+        assert_eq!(
+            infer_elf_arm32_entry_mode(&image, 0x1000),
+            Some(ArmMode::Arm)
+        );
     }
 }

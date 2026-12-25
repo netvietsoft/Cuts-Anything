@@ -2691,8 +2691,15 @@ fn parse_spine_body(
     version: String,
     is_v4: bool,
 ) -> Result<Value> {
-    let x = sr.read_f32_be().context("spine x")?;
-    let y = sr.read_f32_be().context("spine y")?;
+    let is_v37 = version.starts_with("3.7");
+    let (x, y) = if is_v37 {
+        (0.0f32, 0.0f32)
+    } else {
+        (
+            sr.read_f32_be().context("spine x")?,
+            sr.read_f32_be().context("spine y")?,
+        )
+    };
     let width = sr.read_f32_be().context("spine width")?;
     let height = sr.read_f32_be().context("spine height")?;
     if is_v4 && (version.starts_with("4.1") || version.starts_with("4.2")) {
@@ -2708,19 +2715,28 @@ fn parse_spine_body(
         audio_path = sr.read_string().flatten().unwrap_or_default();
     }
 
-    // Shared string table
-    let str_cnt = sr.read_varint(true).unwrap_or(0).max(0) as usize;
-    ensure!(str_cnt <= MAX_ITEMS, "Spine string table too large");
-    let mut strings = Vec::with_capacity(str_cnt.min(4096));
-    for _ in 0..str_cnt {
-        strings.push(sr.read_string().flatten().unwrap_or_default());
-    }
+    // Shared string table (absent in Spine 3.7)
+    let strings = if is_v37 {
+        Vec::new()
+    } else {
+        let str_cnt = sr.read_varint(true).unwrap_or(0).max(0) as usize;
+        ensure!(str_cnt <= MAX_ITEMS, "Spine string table too large");
+        let mut pool = Vec::with_capacity(str_cnt.min(4096));
+        for _ in 0..str_cnt {
+            pool.push(sr.read_string().flatten().unwrap_or_default());
+        }
+        pool
+    };
     let read_str_ref = |r: &mut SpineReader<'_>, pool: &[String]| -> Option<Option<String>> {
-        let idx = r.read_varint(true)?;
-        if idx == 0 {
-            Some(None)
+        if is_v37 {
+            r.read_string()
         } else {
-            Some(pool.get((idx - 1) as usize).cloned())
+            let idx = r.read_varint(true)?;
+            if idx == 0 {
+                Some(None)
+            } else {
+                Some(pool.get((idx - 1) as usize).cloned())
+            }
         }
     };
 
@@ -2749,7 +2765,9 @@ fn parse_spine_body(
         let shear_y = sr.read_f32_be().unwrap_or(0.0);
         let length = sr.read_f32_be().unwrap_or(0.0);
         let _transform_mode = sr.read_varint(true).unwrap_or(0);
-        let _skin_required = sr.read_bool().unwrap_or(false);
+        if !is_v37 {
+            let _skin_required = sr.read_bool().unwrap_or(false);
+        }
         if nonessential {
             let _color = sr.read_rgba_hex();
             if is_v4 && (version.starts_with("4.1") || version.starts_with("4.2")) {
@@ -2834,8 +2852,103 @@ fn parse_spine_body(
         }
     }
 
-    Ok(json!({
-        "skeleton": {
+    // Constraints (safely skip when zero; stop skin parse cleanly if non-zero layout varies)
+    let mut default_skin = serde_json::Map::new();
+    let ik_cnt = sr.read_varint(true).unwrap_or(0);
+    let tf_cnt = if ik_cnt == 0 {
+        sr.read_varint(true).unwrap_or(0)
+    } else {
+        -1
+    };
+    let path_cnt = if tf_cnt == 0 {
+        sr.read_varint(true).unwrap_or(0)
+    } else {
+        -1
+    };
+    if ik_cnt == 0 && tf_cnt == 0 && path_cnt == 0 {
+        if let Some(slot_entry_cnt) = sr.read_varint(true)
+            && (0..=16_384).contains(&slot_entry_cnt)
+        {
+            for _ in 0..slot_entry_cnt {
+                let Some(slot_idx) = sr.read_varint(true) else {
+                    break;
+                };
+                let slot_name = slots_json
+                    .get(slot_idx.max(0) as usize)
+                    .and_then(|s| s.get("name"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("slot")
+                    .to_owned();
+                let Some(att_cnt) = sr.read_varint(true) else {
+                    break;
+                };
+                if !(0..=1024).contains(&att_cnt) {
+                    break;
+                }
+                let mut slot_map = serde_json::Map::new();
+                for _ in 0..att_cnt {
+                    let Some(Some(att_name)) = read_str_ref(sr, &strings) else {
+                        break;
+                    };
+                    let Some(Some(name_or_empty)) = read_str_ref(sr, &strings) else {
+                        break;
+                    };
+                    let Some(att_type) = sr.read_u8() else {
+                        break;
+                    };
+                    if att_type == 0 {
+                        let path = read_str_ref(sr, &strings).flatten();
+                        let rotation = sr.read_f32_be().unwrap_or(0.0);
+                        let ax = sr.read_f32_be().unwrap_or(0.0);
+                        let ay = sr.read_f32_be().unwrap_or(0.0);
+                        let sx = sr.read_f32_be().unwrap_or(1.0);
+                        let sy = sr.read_f32_be().unwrap_or(1.0);
+                        let aw = sr.read_f32_be().unwrap_or(0.0);
+                        let ah = sr.read_f32_be().unwrap_or(0.0);
+                        let color = sr.read_rgba_hex().unwrap_or_else(|| "ffffffff".to_owned());
+                        let mut obj = serde_json::Map::new();
+                        obj.insert("type".to_owned(), json!("region"));
+                        if let Some(p) = path.or_else(|| {
+                            (!name_or_empty.is_empty()).then_some(name_or_empty.clone())
+                        }) {
+                            obj.insert("path".to_owned(), json!(p));
+                        }
+                        if rotation != 0.0 {
+                            obj.insert("rotation".to_owned(), json!(rotation));
+                        }
+                        if ax != 0.0 {
+                            obj.insert("x".to_owned(), json!(ax));
+                        }
+                        if ay != 0.0 {
+                            obj.insert("y".to_owned(), json!(ay));
+                        }
+                        if (sx - 1.0).abs() > 1e-5 {
+                            obj.insert("scaleX".to_owned(), json!(sx));
+                        }
+                        if (sy - 1.0).abs() > 1e-5 {
+                            obj.insert("scaleY".to_owned(), json!(sy));
+                        }
+                        obj.insert("width".to_owned(), json!(aw));
+                        obj.insert("height".to_owned(), json!(ah));
+                        if color != "ffffffff" {
+                            obj.insert("color".to_owned(), json!(color));
+                        }
+                        slot_map.insert(att_name, Value::Object(obj));
+                    } else {
+                        break;
+                    }
+                }
+                if !slot_map.is_empty() {
+                    default_skin.insert(slot_name, Value::Object(slot_map));
+                }
+            }
+        }
+    }
+
+    let mut root = serde_json::Map::new();
+    root.insert(
+        "skeleton".to_owned(),
+        json!({
             "hash": hash,
             "spine": version,
             "x": x,
@@ -2846,10 +2959,16 @@ fn parse_spine_body(
             "images": images_path,
             "audio": audio_path,
             "recovered_strings": strings,
-        },
-        "bones": bones_json,
-        "slots": slots_json,
-    }))
+        }),
+    );
+    root.insert("bones".to_owned(), Value::Array(bones_json));
+    root.insert("slots".to_owned(), Value::Array(slots_json));
+    if !default_skin.is_empty() {
+        let mut skins_obj = serde_json::Map::new();
+        skins_obj.insert("default".to_owned(), Value::Object(default_skin));
+        root.insert("skins".to_owned(), Value::Object(skins_obj));
+    }
+    Ok(Value::Object(root))
 }
 
 // ============================================================================
@@ -3503,5 +3622,52 @@ mod tests {
         let j = convert_spine_skel_to_json(&skel).unwrap();
         assert_eq!(j["skeleton"]["spine"], "3.8.99");
         assert_eq!(j["bones"][0]["name"], "root");
+    }
+
+    #[test]
+    fn converts_spine_37_binary_skel_with_default_skin() {
+        let push_vstr = |buf: &mut Vec<u8>, s: &str| {
+            buf.push((s.len() + 1) as u8);
+            buf.extend_from_slice(s.as_bytes());
+        };
+        let mut skel = Vec::new();
+        push_vstr(&mut skel, "h37");
+        push_vstr(&mut skel, "3.7.94");
+        for f in [128.0f32, 64.0] {
+            skel.extend_from_slice(&f.to_bits().to_be_bytes());
+        }
+        skel.push(0); // nonessential = false
+        skel.push(1); // 1 root bone (no string table in 3.7!)
+        push_vstr(&mut skel, "root");
+        for f in [0.0f32, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0] {
+            skel.extend_from_slice(&f.to_bits().to_be_bytes());
+        }
+        skel.push(0); // transform_mode = 0 (no skin_required bool in 3.7)
+        skel.push(1); // 1 slot
+        push_vstr(&mut skel, "body");
+        skel.push(0); // bone_idx = 0
+        skel.extend_from_slice(&[0xff, 0xff, 0xff, 0xff]); // color
+        skel.extend_from_slice(&[0xff, 0xff, 0xff, 0xff]); // dark
+        push_vstr(&mut skel, "hero"); // inline attachment name
+        skel.push(0); // blend = normal
+        skel.extend_from_slice(&[0, 0, 0]); // ik/tf/path = 0
+        skel.push(1); // 1 slot entry in default skin
+        skel.push(0); // slot_idx = 0 ("body")
+        skel.push(1); // 1 attachment
+        push_vstr(&mut skel, "hero");
+        push_vstr(&mut skel, "hero");
+        skel.push(0); // RegionAttachment
+        push_vstr(&mut skel, "hero_tex"); // path
+        for f in [0.0f32, 0.0, 0.0, 1.0, 1.0, 32.0, 48.0] {
+            skel.extend_from_slice(&f.to_bits().to_be_bytes());
+        }
+        skel.extend_from_slice(&[0xff, 0xff, 0xff, 0xff]);
+
+        let j = convert_spine_skel_to_json(&skel).unwrap();
+        assert_eq!(j["skeleton"]["spine"], "3.7.94");
+        assert_eq!(j["bones"][0]["name"], "root");
+        assert_eq!(j["slots"][0]["attachment"], "hero");
+        assert_eq!(j["skins"]["default"]["body"]["hero"]["path"], "hero_tex");
+        assert_eq!(j["skins"]["default"]["body"]["hero"]["width"], 32.0);
     }
 }

@@ -90,7 +90,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::calls::{ArgPlace, CallTable, Callee, CalleeSource, RecoveredCall, Source};
-use super::hir::{Function, Issue, IssueKind, MAX_ISSUES, Op, RetLoc, Terminator, ValueId};
+use super::hir::{
+    Elimination, Fate, Function, Issue, IssueKind, MAX_ISSUES, Op, RetLoc, Terminator, ValueId,
+};
 use crate::ir::{CallConvention, ControlTarget, Effect, FunctionIr, InstructionIr};
 use crate::ssa::{Read, Variable, effect_variables, simple_effect_variables};
 
@@ -1271,7 +1273,29 @@ pub(crate) fn excuse(
     };
     let mut unread = None;
     let mut unread_strict = None;
+    // The places in blocks that cannot run: simplification eliminated
+    // their instructions as never executed, a branch that leads to them
+    // testing a constant (as the checks of a folded stack canary do, under
+    // the assumption the header states). No value reaches such a place.
+    let never_run: BTreeSet<u64> = if use_types {
+        function
+            .insns
+            .iter()
+            .filter(|insn| {
+                insn.fate
+                    == Fate::Eliminated {
+                        reason: Elimination::NeverExecuted,
+                    }
+            })
+            .map(|insn| insn.address)
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
     let mut excused = |entry: &Hidden| {
+        if never_run.contains(&entry.site) {
+            return true;
+        }
         if entry.kind == IssueKind::FloatCallArgumentNotRendered {
             if use_types && entry.origins == ENTRY && !entry.read && own_takes_zero_floats {
                 return true;

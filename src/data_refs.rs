@@ -628,6 +628,19 @@ pub fn scan(
     scan
 }
 
+/// Load the relocation table of `image` directly from `path` for pointer-resolution callers.
+pub(crate) fn load_relocations(image: &Image, path: &Path) -> Loader {
+    let width = match image.info.architecture.as_str() {
+        "aarch64" | "x86_64" | "riscv64" => 8,
+        _ => 4,
+    };
+    let mut source = std::fs::File::open(path).ok().and_then(|file| {
+        let len = file.metadata().ok()?.len();
+        nav_format::Source::new(file, 0, len).ok()
+    });
+    read_loader(image, source.as_mut(), width, &|| false)
+}
+
 fn read_loader(
     image: &Image,
     source: Option<&mut nav_format::Source>,

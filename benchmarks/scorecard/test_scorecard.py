@@ -120,6 +120,17 @@ class Metrics(unittest.TestCase):
         self.assertEqual(score, 0)
         self.assertAlmostEqual(deficit, 8.0)
 
+    def test_anonymous_callees_are_scored(self):
+        # Version 5: a call to sub_<hex> or FUN_<hex> costs the tool that prints it.
+        self.assertEqual(M.METRICS_VERSION, 5)
+        self.assertIn("anonymous_callees", M.COMPOSITE)
+        z = M.measure("void f(void)\n{\n  sub_2000();\n  puts(0);\n}\n")
+        g = M.measure("void f(void)\n{\n  operator_new();\n  puts(0);\n}\n")
+        self.assertEqual((z["anonymous_callees"], g["anonymous_callees"]), (1, 0))
+        score, per, _ = M.compare(z, g)
+        self.assertEqual(per["anonymous_callees"], -1)
+        self.assertEqual(score, -1)
+
     def test_strip_keeps_lines(self):
         self.assertEqual(M.strip_code('a /* x\ny */ "q;r" // c\nb').count("\n"), 2)
         self.assertNotIn(";", M.strip_code('"q;r"'))

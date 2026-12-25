@@ -561,8 +561,11 @@ def cuts_is_effect(name):
 def cuts_is_intrinsic(name):
     """cuts spells every operation without a C operator as `__name`; an
     import or symbol that happens to start with two underscores is a call."""
+    # `__mrs_<register>()` is an AArch64 system register read, printed
+    # without its destination register by cuts's use-types layer: the
+    # recorder captures no system register, so the replay stops there.
     return name.startswith("__") and (
-        name in ZW_STOPS or name == "__u128" or name.startswith(("__float_", "__result_"))
+        name in ZW_STOPS or name == "__u128" or name.startswith(("__float_", "__result_", "__mrs_"))
         or cuts_is_effect(name)
         or bool(ZW_VALUE_OPS.match(name)) or any(f[0].match(name) for f in ZW_FAMILIES))
 

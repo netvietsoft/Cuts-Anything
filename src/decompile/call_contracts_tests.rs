@@ -172,7 +172,17 @@ fn an_ntdll_name_another_image_defines_keeps_inferred_arguments() {
         format: "pe",
     };
     let (before, after) = texts(&graph, &callees);
-    assert_eq!(before, after);
+    // The call keeps the arguments inferred from the code. The use-types
+    // layer leaves their mark to the header line, which counts the call.
+    has(
+        &before,
+        "RtlRestoreLastWin32Error(6, 7) /* arguments inferred */;",
+    );
+    assert_eq!(before.replace(" /* arguments inferred */", ""), after);
+    assert!(
+        after.contains("at 1 call with inferred arguments"),
+        "{after}"
+    );
 }
 
 #[test]
@@ -312,10 +322,10 @@ fn openat_takes_one_optional_argument_at_most() {
         &before,
         "return openat(6, 7, 8, 9, 0xa, 0xb) /* arguments inferred */;",
     );
-    has(
-        &after,
-        "return openat(6, 7, 8, 9) /* arguments inferred */;",
-    );
+    // The header says that the arguments are inferred: the call itself is
+    // not marked.
+    has(&after, "return openat(6, 7, 8, 9);");
+    assert!(after.contains("1 call with inferred arguments"), "{after}");
 }
 
 #[test]

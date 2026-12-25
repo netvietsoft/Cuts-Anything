@@ -54,6 +54,7 @@ impl Sketch {
                 omitted_issues: 0,
                 fragment_exits: Vec::new(),
                 vector_float_returns: false,
+                tls_canary: false,
             },
             block: 0,
             current: 0,

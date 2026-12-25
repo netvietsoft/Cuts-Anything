@@ -25,7 +25,7 @@ use crate::{
 pub const STRING_INDEX_SCHEMA_VERSION: u32 = 1;
 /// Identifies the scanner rules. A change to which bytes become rows needs a
 /// new profile so existing index IDs keep their original contents.
-pub const STRING_PROFILE: &str = "native-strings-v1";
+pub const STRING_PROFILE: &str = "native-strings-v2";
 pub const MAX_STRING_PAGE: usize = 256;
 pub const MAX_STRING_REFERENCE_STRINGS: usize = 32;
 /// Bound on `limit * max_references` for one string reference page, so the
@@ -34,13 +34,13 @@ pub const MAX_STRING_REFERENCE_ROWS: usize = 1024;
 pub const MIN_INDEXED_CHARS: usize = 4;
 /// Longer text is stored as a prefix. The byte length still covers the run.
 pub const MAX_TEXT_BYTES: usize = 256;
-const MAX_STRINGS: usize = 1_000_000;
+const MAX_STRINGS: usize = 4_000_000;
 const MAX_SCAN_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_STORED_REGIONS: usize = 4096;
 const MAX_QUERY_BYTES: usize = 256;
 const ROWS_PER_CHUNK: usize = 1024;
 const ROW_HEADER_BYTES: usize = 31;
-const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
 const TRAILER_MAGIC: &[u8; 8] = b"CUTSAS01";
 const TRAILER_BYTES: u64 = 16;
 const NO_REGION: u16 = u16::MAX;
@@ -875,17 +875,17 @@ fn build_with_limits(
     .map(StringBuild::Built)
 }
 
-fn scan(
+fn scan_range(
     source: &mut Source,
     resolver: &Resolver,
     limits: ScanLimits,
-) -> Result<(Vec<Row>, u64, bool)> {
-    let limit = source.size.min(limits.max_bytes);
+    start: u64,
+    end: u64,
+    buffer: &mut [u8],
+    rows: &mut Vec<Row>,
+    scanned_bytes: &mut u64,
+) -> Result<bool> {
     let mut scanner = Scanner::default();
-    let mut rows = Vec::new();
-    let mut buffer = vec![0_u8; 1024 * 1024];
-    let mut offset = 0_u64;
-    let mut budget_limited = source.size > limit;
     let base = source.base;
     let drain = |found: &mut Vec<Found>, rows: &mut Vec<Row>| {
         for item in found.drain(..) {
@@ -908,25 +908,112 @@ fn scan(
         }
         true
     };
-    'scan: while offset < limit {
-        let want = buffer.len().min((limit - offset) as usize);
+    let mut offset = start;
+    while offset < end {
+        let want = buffer.len().min((end - offset) as usize);
         let read = source.read_into(offset, &mut buffer[..want])?;
         ensure!(read == want, "image ended during the string scan");
         for (index, byte) in buffer[..read].iter().enumerate() {
             scanner.push(offset + index as u64, *byte);
         }
         offset += read as u64;
-        if !drain(&mut scanner.found, &mut rows) {
-            budget_limited = true;
-            break 'scan;
+        *scanned_bytes += read as u64;
+        if !drain(&mut scanner.found, rows) {
+            return Ok(false);
         }
     }
-    if !budget_limited {
-        scanner.finish();
-        budget_limited |= !drain(&mut scanner.found, &mut rows);
+    scanner.finish();
+    Ok(drain(&mut scanner.found, rows))
+}
+
+fn scan(
+    source: &mut Source,
+    resolver: &Resolver,
+    limits: ScanLimits,
+) -> Result<(Vec<Row>, u64, bool)> {
+    let limit = source.size.min(limits.max_bytes);
+    let mut rows = Vec::new();
+    let mut buffer = vec![0_u8; 1024 * 1024];
+    let mut scanned_bytes = 0_u64;
+    let mut row_limit_hit = false;
+
+    // Pass 1: loaded non-executable data regions first so executable code runs
+    // (.text appearing earlier in PE/ELF files) cannot exhaust MAX_STRINGS before
+    // .rdata / .rodata / .data strings are indexed.
+    let source_regions = if !resolver.sections.is_empty() {
+        &resolver.sections
+    } else {
+        &resolver.segments
+    };
+    let mut raw_data_ranges: Vec<(u64, u64)> = source_regions
+        .iter()
+        .filter(|entry| entry.3.loaded && !entry.3.executable)
+        .filter_map(|entry| {
+            let s = entry.0.min(limit);
+            let e = entry.1.min(limit);
+            (s < e).then_some((s, e))
+        })
+        .collect();
+    raw_data_ranges.sort_unstable();
+    let mut data_ranges: Vec<(u64, u64)> = Vec::new();
+    for (s, e) in raw_data_ranges {
+        if let Some(last) = data_ranges.last_mut()
+            && s <= last.1
+        {
+            last.1 = last.1.max(e);
+        } else {
+            data_ranges.push((s, e));
+        }
     }
+
+    // Pass 2: all remaining bytes (headers, .text, unmapped regions).
+    let mut other_ranges: Vec<(u64, u64)> = Vec::new();
+    let mut cursor = 0_u64;
+    for &(s, e) in &data_ranges {
+        if cursor < s {
+            other_ranges.push((cursor, s));
+        }
+        cursor = cursor.max(e);
+    }
+    if cursor < limit {
+        other_ranges.push((cursor, limit));
+    }
+
+    for (s, e) in data_ranges {
+        if !scan_range(
+            source,
+            resolver,
+            limits,
+            s,
+            e,
+            &mut buffer,
+            &mut rows,
+            &mut scanned_bytes,
+        )? {
+            row_limit_hit = true;
+            break;
+        }
+    }
+    if !row_limit_hit {
+        for (s, e) in other_ranges {
+            if !scan_range(
+                source,
+                resolver,
+                limits,
+                s,
+                e,
+                &mut buffer,
+                &mut rows,
+                &mut scanned_bytes,
+            )? {
+                row_limit_hit = true;
+                break;
+            }
+        }
+    }
+    let budget_limited = source.size > limit || row_limit_hit;
     rows.sort_by_key(Row::key);
-    Ok((rows, offset, budget_limited))
+    Ok((rows, scanned_bytes, budget_limited))
 }
 
 fn publish(root: &Path, mut manifest: Manifest, rows: &[Row]) -> Result<StringIndex> {
@@ -2829,5 +2916,85 @@ mod tests {
         }
         // Most single-field changes leave a file the scanner still accepts.
         assert!(scanned > 1000, "{scanned}");
+    }
+
+    #[test]
+    fn data_sections_are_scanned_before_executable_text_budget_exhaustion() {
+        let mut pe = vec![0u8; 0x1000];
+        pe[0..2].copy_from_slice(b"MZ");
+        pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+        pe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes()); // AMD64
+        pe[0x86..0x88].copy_from_slice(&2u16.to_le_bytes()); // 2 sections
+        pe[0x94..0x96].copy_from_slice(&0xf0u16.to_le_bytes()); // opt header size
+        pe[0x96..0x98].copy_from_slice(&0x22u16.to_le_bytes()); // executable image
+        let opt = 0x98usize;
+        pe[opt..opt + 2].copy_from_slice(&0x20bu16.to_le_bytes()); // PE32+
+        pe[opt + 24..opt + 32].copy_from_slice(&0x1_4000_0000u64.to_le_bytes()); // image base
+        pe[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes()); // section alignment
+        pe[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes()); // file alignment
+        pe[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes()); // size of image
+        pe[opt + 60..opt + 64].copy_from_slice(&0x200u32.to_le_bytes()); // size of headers
+        pe[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes()); // num rva and sizes
+
+        // Section 0: .text at file offset 0x200..0x800 (200 printable strings)
+        let s0 = opt + 0xf0;
+        pe[s0..s0 + 5].copy_from_slice(b".text");
+        pe[s0 + 8..s0 + 12].copy_from_slice(&0x600u32.to_le_bytes());
+        pe[s0 + 12..s0 + 16].copy_from_slice(&0x1000u32.to_le_bytes());
+        pe[s0 + 16..s0 + 20].copy_from_slice(&0x600u32.to_le_bytes());
+        pe[s0 + 20..s0 + 24].copy_from_slice(&0x200u32.to_le_bytes());
+        pe[s0 + 36..s0 + 40].copy_from_slice(&0x6000_0020u32.to_le_bytes());
+
+        // Section 1: .rdata at file offset 0x800..0xa00
+        let s1 = s0 + 40;
+        pe[s1..s1 + 6].copy_from_slice(b".rdata");
+        pe[s1 + 8..s1 + 12].copy_from_slice(&0x200u32.to_le_bytes());
+        pe[s1 + 12..s1 + 16].copy_from_slice(&0x2000u32.to_le_bytes());
+        pe[s1 + 16..s1 + 20].copy_from_slice(&0x200u32.to_le_bytes());
+        pe[s1 + 20..s1 + 24].copy_from_slice(&0x800u32.to_le_bytes());
+        pe[s1 + 36..s1 + 40].copy_from_slice(&0x4000_0040u32.to_le_bytes());
+
+        // Fill .text with 150 distinct 4-char NUL-terminated tokens
+        let mut p = 0x200usize;
+        for i in 0..150u32 {
+            let tok = format!("T{i:03}\0");
+            if p + tok.len() <= 0x800 {
+                pe[p..p + tok.len()].copy_from_slice(tok.as_bytes());
+                p += tok.len();
+            }
+        }
+        // Fill .rdata with API strings
+        let rdata_payload = b"/api/configs\0/api/tts/submit\0";
+        pe[0x800..0x800 + rdata_payload.len()].copy_from_slice(rdata_payload);
+
+        let mut source = Source::from_bytes(pe);
+        let result = scan_image(
+            &mut source,
+            ScanLimits {
+                max_rows: 50,
+                max_bytes: MAX_SCAN_BYTES,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert!(result.budget_limited);
+        assert_eq!(result.rows.len(), 50);
+        assert!(
+            result.rows.iter().any(|r| r.text == "/api/configs"),
+            "missing /api/configs"
+        );
+        assert!(
+            result.rows.iter().any(|r| r.text == "/api/tts/submit"),
+            "missing /api/tts/submit"
+        );
+        assert!(
+            result
+                .rows
+                .iter()
+                .filter(|r| r.evidence == StringEvidence::TerminatedReadOnlyData)
+                .count()
+                >= 2
+        );
     }
 }

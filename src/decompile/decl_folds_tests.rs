@@ -333,6 +333,62 @@ fn a_repeated_zero_lane_is_zero() {
     assert!(after.contains("= 0;"), "{after}");
 }
 
+const A64_RET: [u8; 4] = 0xd65f_03c0u32.to_le_bytes();
+
+#[test]
+fn a_system_register_read_is_the_value_read() {
+    // mrs x8, tpidr_el0; ldr x0, [x8, #0x28]; ret. The read has one result,
+    // the register's value: the text does not name the register X8 it
+    // lands in.
+    let graph = graph_for(
+        "aarch64",
+        &[(
+            &[
+                &0xd53b_d048u32.to_le_bytes(),
+                &0xf940_1500u32.to_le_bytes(),
+                &A64_RET,
+            ],
+            None,
+        )],
+    );
+    let (before, after) = texts(graph, &Image(Vec::new()));
+    assert!(before.contains("__mrs_tpidr_el0().x8"), "{before}");
+    assert!(after.contains("__mrs_tpidr_el0()"), "{after}");
+    assert!(!after.contains("__mrs_tpidr_el0()."), "{after}");
+}
+
+/// `ldrb w8, [x0]; tbz w8, #bit, 0x1010; mov w0, #1; ret; 0x1010: mov w0,
+/// #2; ret`: the bit tested is a bit of the byte loaded.
+fn tested_bit(bit: u32) -> (String, String) {
+    let tbz = (0x3600_0068 | (bit << 19)).to_le_bytes();
+    let graph = graph_for(
+        "aarch64",
+        &[
+            (
+                &[&0x3940_0008u32.to_le_bytes(), &tbz],
+                Some((ENTRY + 0x10, true)),
+            ),
+            (&[&0x5280_0020u32.to_le_bytes(), &A64_RET], None),
+            (&[&0x5280_0040u32.to_le_bytes(), &A64_RET], None),
+        ],
+    );
+    texts(graph, &Image(Vec::new()))
+}
+
+#[test]
+fn a_bit_of_a_byte_is_tested_with_c_operators() {
+    // The bit is extracted from the 8-bit value, which C promotes to `int`
+    // whole: `& 1` and `>>` of it read the same bit.
+    let (before, after) = tested_bit(0);
+    assert!(before.contains("__extract8_1_at0("), "{before}");
+    assert!(!after.contains("__extract"), "{after}");
+    assert!(after.contains(" & 1"), "{after}");
+    let (before, after) = tested_bit(3);
+    assert!(before.contains("__extract8_1_at3("), "{before}");
+    assert!(!after.contains("__extract"), "{after}");
+    assert!(after.contains(" >> 3) & 1"), "{after}");
+}
+
 #[test]
 fn a_named_datum_given_to_a_structure_pointer_keeps_one_cast() {
     // As the join above, with C: mov ecx, [rax]; inc ecx; mov [rax], ecx;

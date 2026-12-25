@@ -44,7 +44,7 @@ use super::emit::{Kind, Node, Stmt, Tree, VarIx, printed_operands, terminator_op
 use super::hir::{
     BlockId, Class, Function, IntrinsicDef, Op, RetLoc, Target, Terminator, ValueId, VarId,
 };
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::ir::{BinaryOp, CallConvention};
 use crate::ssa::Variable;
@@ -89,6 +89,9 @@ pub struct Plan {
     /// Whether one of them copies Darwin's guard (`___stack_chk_guard`),
     /// not the one at `fs:0x28`.
     pub quiet_darwin_canary: bool,
+    /// Whether they copy Android's guard at `tpidr_el0 + 0x28` (the
+    /// use-types layer).
+    pub quiet_tls_canary: bool,
     /// Stores of a call's stack argument left out of the text: the call
     /// shows the value.
     pub quiet_argument_stores: usize,
@@ -1263,19 +1266,32 @@ impl Planner<'_> {
         // The use-types layer: Darwin's guard, read through an import
         // pointer slot the names layer found (`Constants::import_source`).
         let darwin = self.calls.constants.import_source();
-        let slots = super::condense_canary::guard_slots_from(function, darwin);
+        let mut slots = super::condense_canary::guard_slots_from(function, darwin);
+        let mut tls_sp = None;
+        // And Android's, at `tpidr_el0 + 0x28`, where its checks were
+        // folded (`Function::tls_canary`).
+        if slots.is_empty()
+            && function.tls_canary
+            && let Some((tls, sp)) = super::condense_canary::tls_guard_slots(function)
+        {
+            slots = tls;
+            tls_sp = Some(sp);
+        }
         if slots.is_empty() {
             return;
         }
-        let Some(sp) = function
-            .vars
-            .iter()
-            .position(|var| matches!(&var.variable, Variable::Register { root } if root == "rsp"))
-            .map(|sp| sp as VarId)
-            .or_else(|| {
-                darwin.and_then(|_| super::condense_canary::darwin_stack_pointer(function))
-            })
-        else {
+        let Some(sp) = tls_sp.or_else(|| {
+            function
+                .vars
+                .iter()
+                .position(
+                    |var| matches!(&var.variable, Variable::Register { root } if root == "rsp"),
+                )
+                .map(|sp| sp as VarId)
+                .or_else(|| {
+                    darwin.and_then(|_| super::condense_canary::darwin_stack_pointer(function))
+                })
+        }) else {
             return;
         };
         for (store, offset) in slots {
@@ -1298,11 +1314,128 @@ impl Planner<'_> {
             if !read {
                 self.plan.quiet[store as usize] = true;
                 self.plan.quiet_canary_stores += 1;
-                if let Op::Store { v, .. } = function.value(store).op {
+                if tls_sp.is_some() {
+                    self.plan.quiet_tls_canary = true;
+                } else if let Op::Store { v, .. } = function.value(store).op {
                     self.plan.quiet_darwin_canary |=
                         !super::condense_canary::is_guard_load(function, v);
                 }
             }
+        }
+        if self.plan.quiet_tls_canary {
+            self.quiet_thread_pointer_reads();
+        }
+    }
+
+    /// Mark the reads of the thread pointer that only the left-out copies
+    /// of Android's guard take: each result of the `mrs` of `tpidr_el0` is
+    /// read only to address the guard, that address only by loads of the
+    /// guard, and each such load only as the value of a quiet store. A join
+    /// that takes one of these values around a loop stands for the value,
+    /// and a call that does not show a value does not read it. Reading the
+    /// register changes nothing, so once the copies are left out the read
+    /// has nothing to show.
+    fn quiet_thread_pointer_reads(&mut self) {
+        let function = self.function;
+        let count = function.values.len();
+        // The placed readers of each value, and whether a terminator the
+        // text prints reads it (a register a caller relies on being
+        // preserved is state the text does not print at a return).
+        let mut users: Vec<Vec<ValueId>> = vec![Vec::new(); count];
+        let mut ends = vec![false; count];
+        let mut operands = Vec::new();
+        for (index, block) in function.blocks.iter().enumerate() {
+            for &id in block.phis.iter().chain(&block.body) {
+                function.value(id).op.for_each_operand(|operand| {
+                    if let Some(users) = users.get_mut(operand as usize) {
+                        users.push(id);
+                    }
+                });
+            }
+            terminator_operands(function, self.calls, index as BlockId, &mut operands);
+            for &operand in &operands {
+                if let Some(end) = ends.get_mut(operand as usize) {
+                    *end = true;
+                }
+            }
+        }
+        let only = |id: ValueId, allowed: &dyn Fn(ValueId) -> bool| {
+            !ends[id as usize] && users[id as usize].iter().all(|&user| allowed(user))
+        };
+        // A call shows its recovered arguments and, through a pointer, its
+        // target: a value it holds only as a candidate (the guard left in
+        // x8 at a call of the convention) does not stand in the text.
+        let unshown_by = |call: ValueId, value: ValueId| {
+            let Op::Call(site) = &function.value(call).op else {
+                return false;
+            };
+            !matches!(site.target, Target::Indirect { value: target } if target == value)
+                && self.calls.of_value(call).is_some_and(|recovered| {
+                    recovered.args.iter().all(|arg| arg.value != value)
+                        && recovered
+                            .carried
+                            .as_ref()
+                            .is_none_or(|arg| arg.value != value)
+                })
+        };
+        // A register that holds a value into a loop holds it at the loop's
+        // join too: the joins that take the value, and the joins that take
+        // those.
+        let joined = |start: ValueId| {
+            let mut members = vec![start];
+            let mut seen = BTreeSet::from([start]);
+            let mut at = 0;
+            while let Some(&member) = members.get(at) {
+                at += 1;
+                for &user in &users[member as usize] {
+                    if matches!(function.value(user).op, Op::Phi { .. }) && seen.insert(user) {
+                        members.push(user);
+                    }
+                }
+            }
+            seen
+        };
+        // Whether each reader of `value`, and of each join that takes it, is
+        // such a join, a call that does not show what it reads, or one
+        // `allowed` (given the reader and the value or join it reads).
+        let held_only = |value: ValueId, allowed: &dyn Fn(ValueId, ValueId) -> bool| {
+            let members = joined(value);
+            members.iter().all(|&member| {
+                only(member, &|user| {
+                    members.contains(&user) || unshown_by(user, member) || allowed(user, member)
+                })
+            })
+        };
+        let quiet_copy = |load: ValueId| {
+            held_only(load, &|user, held| {
+                self.plan.is_quiet(user)
+                    && matches!(function.value(user).op, Op::Store { v, .. } if v == held)
+            })
+        };
+        let guard_address = |address: ValueId| {
+            held_only(address, &|user, held| {
+                matches!(function.value(user).op, Op::Load { addr, .. } if addr == held)
+                    && super::condense_canary::tls_guard_load(function, user)
+                    && quiet_copy(user)
+            })
+        };
+        let reads: Vec<ValueId> = function
+            .blocks
+            .iter()
+            .flat_map(|block| &block.body)
+            .copied()
+            .filter(|&tuple| {
+                matches!(function.value(tuple).op, Op::Intrinsic { .. })
+                    && self.tree.kind.get(tuple as usize) == Some(&Kind::Effect)
+                    && !users[tuple as usize].is_empty()
+                    && only(tuple, &|result| {
+                        super::condense_canary::thread_pointer(function, result)
+                            && held_only(result, &|user, _| guard_address(user))
+                    })
+            })
+            .collect();
+        for tuple in reads {
+            self.plan.quiet[tuple as usize] = true;
         }
     }
 

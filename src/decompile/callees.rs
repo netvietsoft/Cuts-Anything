@@ -1098,7 +1098,118 @@ pub fn display_name(raw: &str, format: &str) -> String {
     {
         return c_identifier(&text);
     }
+    // A name the name-only demangler does not take (the standard library,
+    // templates, operators): the full Itanium decoder's qualified name. A
+    // special name (a vtable, a type's information, a thunk that adjusts
+    // `this`) keeps its symbol: its qualified name is another entity's.
+    if name.starts_with("_Z")
+        && let Some(symbol) = crate::classes::demangle::itanium_symbol(name)
+        && symbol.special.is_none()
+        && !symbol.qualified.is_empty()
+    {
+        return cxx_identifier(&crate::cpp_ast::normalize_stl_types(&symbol.qualified));
+    }
     c_identifier(name)
+}
+
+/// The words that spell an operator's token in an identifier, longest
+/// token first: `operator<<` is `operator_shl`, `operator=` is
+/// `operator_assign`. The overloads of one operator share its name, as in
+/// C++.
+const OPERATOR_WORDS: [(&str, &str); 41] = [
+    (" delete[]", "delete_array"),
+    ("->*", "arrow_star"),
+    ("<<=", "shl_assign"),
+    (">>=", "shr_assign"),
+    ("<=>", "cmp"),
+    ("()", "call"),
+    ("[]", "index"),
+    ("->", "arrow"),
+    ("++", "inc"),
+    ("--", "dec"),
+    ("<<", "shl"),
+    (">>", "shr"),
+    ("==", "eq"),
+    ("!=", "ne"),
+    ("<=", "le"),
+    (">=", "ge"),
+    ("&&", "land"),
+    ("||", "lor"),
+    ("+=", "add_assign"),
+    ("-=", "sub_assign"),
+    ("*=", "mul_assign"),
+    ("/=", "div_assign"),
+    ("%=", "mod_assign"),
+    ("&=", "and_assign"),
+    ("|=", "or_assign"),
+    ("^=", "xor_assign"),
+    ("+", "add"),
+    ("-", "sub"),
+    ("*", "mul"),
+    ("/", "div"),
+    ("%", "mod"),
+    ("&", "and"),
+    ("|", "or"),
+    ("^", "xor"),
+    ("~", "compl"),
+    ("!", "not"),
+    ("=", "assign"),
+    ("<", "lt"),
+    (">", "gt"),
+    (",", "comma"),
+    (" new[]", "new_array"),
+];
+
+/// A demangled C++ name as a C-like identifier, as [`c_identifier`] spells
+/// it, with two rules that keep distinct names distinct: an operator is
+/// spelled by the words of [`OPERATOR_WORDS`] (`operator delete[]` is
+/// `operator_delete_array`), and `::` stands only between the parts of the
+/// name, so a scope inside template arguments does not read as one of them
+/// (`std::vector<ns::T>::push_back` is `std::vector_ns_T_::push_back`).
+pub fn cxx_identifier(name: &str) -> String {
+    let mut spelled = String::with_capacity(name.len());
+    let mut rest = name;
+    while let Some(at) = rest.find("operator") {
+        let (before, from) = rest.split_at(at);
+        spelled.push_str(before);
+        let after = &from["operator".len()..];
+        let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let starts_part = !before.ends_with(word);
+        let ends_word = !after.starts_with(word);
+        let token = OPERATOR_WORDS
+            .iter()
+            .find(|(token, _)| after.starts_with(token));
+        match token {
+            Some((token, word)) if starts_part && ends_word => {
+                spelled.push_str("operator_");
+                spelled.push_str(word);
+                rest = &after[token.len()..];
+            }
+            _ => {
+                spelled.push_str("operator");
+                rest = after;
+            }
+        }
+    }
+    spelled.push_str(rest);
+    // `::` inside template arguments joins words, as other punctuation does.
+    let mut flat = String::with_capacity(spelled.len());
+    let mut depth = 0_usize;
+    let mut chars = spelled.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '<' => depth += 1,
+            '>' => depth = depth.saturating_sub(1),
+            ':' if depth > 0 && chars.peek() == Some(&':') => {
+                chars.next();
+                flat.push('_');
+                continue;
+            }
+            _ => {}
+        }
+        flat.push(c);
+    }
+    c_identifier(&flat)
 }
 
 impl CalleeNames {
@@ -3594,6 +3705,13 @@ impl Builder {
                             }
                         }
                         continue;
+                    }
+                    // The PLT slot of a symbol the image defines and exports
+                    // (`symbols` attaches only those): the loader binds it by
+                    // name, as an import's, so a PLT entry or a call through
+                    // it calls that name.
+                    for slot in &row.slots {
+                        self.slots.push((slot.address, row.name.clone(), None));
                     }
                     let (Some(mut address), true) = (row.address, linked) else {
                         continue;

@@ -1542,10 +1542,17 @@ pub(crate) fn native(
                     ),
                     _ => (0, false),
                 };
+                // And Android's canary, whose checks fail into a call of
+                // `__stack_chk_fail`.
+                let tls_canary = profile.has_use_types()
+                    && stats.limit.is_none()
+                    && super::condense_canary::run_tls(&mut function, &|address| {
+                        callees.name(address).as_deref() == Some("__stack_chk_fail")
+                    });
                 stats.constants += folded;
                 let rounds = stats.rounds;
                 let stats = super::pac::run_and_simplify(&mut function, &ir, &options, stats);
-                let pending = (folded > 0 || canary) && stats.rounds == rounds;
+                let pending = (folded > 0 || canary || tls_canary) && stats.rounds == rounds;
                 super::condense_canary::run_and_simplify(&mut function, &options, stats, pending)
             });
             let mut fallback = None;

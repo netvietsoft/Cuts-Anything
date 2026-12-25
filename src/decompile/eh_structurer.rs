@@ -91,6 +91,24 @@ pub fn fold_exception_handlers(source: &str, show_unwind: bool) -> EhFoldReport 
             }
         }
 
+        // Pattern A2: MSVC SEH trivial constant-return C-scope filter marker.
+        if t.contains("c_scope_filter")
+            && let Some(except_expr) = if t.contains("returns 1") || t.contains("= 1") {
+                Some("EXCEPTION_EXECUTE_HANDLER")
+            } else if t.contains("returns 0") || t.contains("= 0") {
+                Some("EXCEPTION_CONTINUE_SEARCH")
+            } else if t.contains("returns -1") || t.contains("= -1") {
+                Some("EXCEPTION_CONTINUE_EXECUTION")
+            } else {
+                None
+            }
+        {
+            out_lines.push(format!("    __except ({except_expr}) /* {t} */"));
+            catch_clauses_folded += 1;
+            i += 1;
+            continue;
+        }
+
         // Pattern B: Itanium LSDA `__cxa_begin_catch` ... `__cxa_end_catch`.
         if t.contains("__cxa_begin_catch(") {
             out_lines.push("    catch (const std::exception& ex) {".to_owned());
@@ -176,5 +194,16 @@ void demo() {
         assert_eq!(rep2.raii_cleanups_elided, 2);
         assert!(rep2.text.contains("// RAII cleanup:"), "{}", rep2.text);
         assert!(!rep2.text.contains("_Unwind_Resume("), "{}", rep2.text);
+
+        let seh = r#"
+    // c_scope_filter returns 1
+    // c_scope_filter returns 0
+    // c_scope_filter returns -1
+"#;
+        let rep3 = fold_exception_handlers(seh, false);
+        assert_eq!(rep3.catch_clauses_folded, 3);
+        assert!(rep3.text.contains("EXCEPTION_EXECUTE_HANDLER"));
+        assert!(rep3.text.contains("EXCEPTION_CONTINUE_SEARCH"));
+        assert!(rep3.text.contains("EXCEPTION_CONTINUE_EXECUTION"));
     }
 }

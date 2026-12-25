@@ -72,6 +72,9 @@ struct SweepExportArgs {
     /// Mark a candidate failed after this many milliseconds. Defaults to 120000.
     #[arg(long)]
     candidate_deadline_ms: Option<u64>,
+    /// Export formatting threads (0 = auto, up to 8). Output stays byte-for-byte deterministic.
+    #[arg(long, default_value_t = 0)]
+    export_threads: usize,
 }
 
 #[derive(Args)]
@@ -2499,7 +2502,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Export a complete Unity WebGL -> HTML5 port kit (textures, cropped sprites + spritesheet.json, audio, text assets, fonts, 3D meshes OBJ+GLB, scene hierarchy, and filtered Assembly-CSharp scripts/pseudocode).
+    /// Export a complete Unity WebGL or Android `.xapk`/`.apk` -> HTML5 port kit (textures, cropped sprites + spritesheet.json, audio, text assets, fonts, 3D meshes OBJ+GLB, Addressables catalog, scene hierarchy, and IL2CPP scripts/type-layouts).
     UnityHtml5Kit {
         path: PathBuf,
         #[arg(long)]
@@ -2514,8 +2517,38 @@ enum Command {
         decompile_user: usize,
         #[arg(long)]
         raw_fallback: bool,
+        /// Bake Spine 2D `.atlas`/`.json`/`.skel` rigs to PNG under `spine_baked/`.
+        #[arg(long)]
+        bake_spine: bool,
+        /// Emit a zero-CDN interactive `preview/index.html` asset viewer.
+        #[arg(long)]
+        html_preview: bool,
         #[arg(long, default_value = ".cuts")]
         store: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack Wwise SoundBank (`.bnk` / `BKHD`) or File Package (`.pck` / `AKPK`) `.wem` media entries (wrapping PCM directly to `.wav`).
+    WwiseUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unwrap Cocos Creator `.jsc` (raw/signed XXTEA -> gzip/zlib -> JS/V8/Lua) with strictly static ELF key discovery on `libcocos*.so`.
+    CocosJsc {
+        path: PathBuf,
+        #[arg(long)]
+        xxtea_key: Option<String>,
+        #[arg(long)]
+        xxtea_sign: Option<String>,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 512)]
+        limit: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2995,7 +3028,7 @@ enum Command {
         #[arg(long, default_value_t = 32)]
         max_items: usize,
     },
-    /// Decode Unity Addressables `catalog.json` binary locator keys, buckets, and entries from `.json`, `.apk`, or `.xapk`.
+    /// Decode Unity Addressables `catalog.json` or binary `catalog.bin` locator keys, buckets, and entries from `.json`, `.bin`, `.apk`, or `.xapk`.
     UnityAddressables {
         path: PathBuf,
         #[arg(long, default_value_t = 128)]
@@ -3313,6 +3346,41 @@ enum Command {
         #[arg(long, default_value_t = 64)]
         max_functions: usize,
         #[arg(long)]
+        adversarial_ledger: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate a one-shot mobile app dossier (`dossier.json`, `APP_DOSSIER.md`) and optional offline `redesign/` token pack.
+    AppDossier {
+        path: PathBuf,
+        #[arg(long)]
+        export_redesign: Option<PathBuf>,
+        #[arg(long)]
+        show_secrets: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 64)]
+        max_kotlin_classes: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run 6-gate deterministic SHA-256 adversarial verification comparing original source vs rebuilt APK/workspace (`LEDGER_DOI_KHANG.json`).
+    AdversarialAudit {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        rebuilt: PathBuf,
+        #[arg(long)]
+        brand_tokens: Option<String>,
+        #[arg(long)]
+        runtime_log: Option<PathBuf>,
+        #[arg(long)]
+        require_release_signing: bool,
+        #[arg(long)]
+        strict: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
         json: bool,
     },
     /// Decompile DEX, APK, or JVM `.class`/`.jar` classes into structured Java AST with R.*, lineage, and JNI linking.
@@ -3354,6 +3422,9 @@ enum Command {
         app_only: bool,
         #[arg(long)]
         no_semantic_names: bool,
+        /// Keep raw Jetpack Compose `Composer`/`$changed`/`$default` boilerplate instead of cleaning it.
+        #[arg(long)]
+        raw_compose: bool,
         #[arg(long)]
         output_dir: Option<PathBuf>,
         #[arg(long)]
@@ -3444,7 +3515,11 @@ enum Command {
         action: PqcCryptoAction,
     },
     /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
-    VerifyBuild { workspace: PathBuf },
+    VerifyBuild {
+        workspace: PathBuf,
+        #[arg(long)]
+        adversarial_ledger: Option<PathBuf>,
+    },
     /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ, Squirrel `.nupkg`, Inno banner).
     InstallerUnpack {
         path: PathBuf,
@@ -5262,6 +5337,7 @@ fn run(command: Command) -> Result<()> {
             max_instructions,
             max_scan_bytes,
             candidate_deadline_ms,
+            export_threads,
         }) => {
             let started = std::time::Instant::now();
             validate_sweep_export_output(&output)?;
@@ -5333,7 +5409,18 @@ fn run(command: Command) -> Result<()> {
                 Some(match from_fresh {
                     Some(rows) => rows,
                     None => {
-                        sweep::export_pseudocode(&store, &binary_id, &prepared.sweep_id, &output)?
+                        let threads = if export_threads == 0 {
+                            std::thread::available_parallelism().map_or(4, |n| n.get().min(8))
+                        } else {
+                            export_threads.min(16)
+                        };
+                        sweep::export_pseudocode_with_threads(
+                            &store,
+                            &binary_id,
+                            &prepared.sweep_id,
+                            &output,
+                            threads,
+                        )?
                     }
                 })
             } else {
@@ -6273,6 +6360,8 @@ fn run(command: Command) -> Result<()> {
             limit,
             decompile_user,
             raw_fallback,
+            bake_spine,
+            html_preview,
             store,
             json,
         } => run_unity_html5_kit(
@@ -6283,9 +6372,54 @@ fn run(command: Command) -> Result<()> {
             limit,
             decompile_user,
             raw_fallback,
+            bake_spine,
+            html_preview,
             &store,
             json,
         )?,
+        Command::WwiseUnpack {
+            path,
+            output_dir,
+            limit,
+            json,
+        } => {
+            let rep = cuts::wwise::unpack_wwise_path(&path, output_dir.as_deref(), limit)?;
+            if json || output_dir.is_some() {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Wwise: banks={}, entries={}, wav={}, wem={}",
+                    rep.banks.len(),
+                    rep.entries.len(),
+                    rep.wav_wrapped_count,
+                    rep.wem_raw_count
+                );
+            }
+        }
+        Command::CocosJsc {
+            path,
+            xxtea_key,
+            xxtea_sign,
+            output_dir,
+            limit,
+            json,
+        } => {
+            let rep = cuts::cocos_jsc::unpack_cocos_jsc_path(
+                &path,
+                xxtea_key.as_deref().map(str::as_bytes),
+                xxtea_sign.as_deref().map(str::as_bytes),
+                output_dir.as_deref(),
+                limit,
+            )?;
+            if json || output_dir.is_some() {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Cocos .jsc: status={}, found={}, decrypted={}, split_so_missing={}",
+                    rep.status, rep.jsc_files_found, rep.decrypted_count, rep.split_so_missing
+                );
+            }
+        }
         Command::GodotUnpack {
             path,
             output,
@@ -7611,6 +7745,7 @@ fn run(command: Command) -> Result<()> {
             path,
             output,
             max_functions,
+            adversarial_ledger,
             json,
         } => {
             let rep = cuts::sar_diagnostics::diagnose_path_or_workspace(
@@ -7618,16 +7753,88 @@ fn run(command: Command) -> Result<()> {
                 output.as_deref(),
                 max_functions,
             )?;
+            let ledger_val = adversarial_ledger
+                .as_deref()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
             if json {
-                println!("{}", serde_json::to_string_pretty(&rep)?);
+                if let Some(lv) = ledger_val {
+                    let mut v = serde_json::to_value(&rep)?;
+                    if let Some(obj) = v.as_object_mut() {
+                        obj.insert("adversarial_ledger".to_owned(), lv);
+                    }
+                    println!("{}", serde_json::to_string_pretty(&v)?);
+                } else {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                }
             } else {
                 println!(
                     "{}",
                     cuts::sar_diagnostics::format_cuts_notification_banner(&rep)
                 );
+                if let Some(lv) = ledger_val {
+                    let verdict = lv
+                        .get("overall_verdict")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("unknown");
+                    println!("Adversarial Ledger verdict: {verdict}");
+                }
                 if !rep.written_files.is_empty() {
                     println!("Written files:\n  {}", rep.written_files.join("\n  "));
                 }
+            }
+        }
+        Command::AppDossier {
+            path,
+            export_redesign,
+            show_secrets,
+            output,
+            max_kotlin_classes,
+            json: _,
+        } => {
+            let rep = cuts::app_dossier::build_app_dossier(
+                &path,
+                &cuts::app_dossier::AppDossierOptions {
+                    export_redesign,
+                    show_secrets,
+                    output_dir: output,
+                    max_kotlin_classes,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AdversarialAudit {
+            source,
+            rebuilt,
+            brand_tokens,
+            runtime_log,
+            require_release_signing,
+            strict,
+            output,
+            json: _,
+        } => {
+            let tokens: Vec<String> = brand_tokens
+                .map(|s| {
+                    s.split(',')
+                        .map(|t| t.trim().to_owned())
+                        .filter(|t| !t.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let rep = cuts::adversarial_ledger::run_adversarial_audit(
+                &source,
+                &rebuilt,
+                &cuts::adversarial_ledger::AdversarialAuditOptions {
+                    brand_tokens: tokens,
+                    runtime_log,
+                    output_dir: output,
+                    require_release_signing,
+                    strict,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+            if strict && cuts::adversarial_ledger::has_failed_gate(&rep) {
+                std::process::exit(2);
             }
         }
         Command::DexJava {
@@ -7663,6 +7870,7 @@ fn run(command: Command) -> Result<()> {
             all_classes,
             app_only,
             no_semantic_names,
+            raw_compose,
             output_dir,
             json,
         } => run_kotlin_ast_cli(
@@ -7673,6 +7881,7 @@ fn run(command: Command) -> Result<()> {
             !all_classes,
             app_only,
             !no_semantic_names,
+            !raw_compose,
             output_dir.as_deref(),
             json,
         )?,
@@ -7780,9 +7989,23 @@ fn run(command: Command) -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::PqcCrypto { action } => run_pqc_crypto_cli(action)?,
-        Command::VerifyBuild { workspace } => {
+        Command::VerifyBuild {
+            workspace,
+            adversarial_ledger,
+        } => {
             let rep = cuts::verify_build::verify_workspace_build(&workspace)?;
-            println!("{}", serde_json::to_string_pretty(&rep)?);
+            if let Some(lp) = adversarial_ledger
+                && let Ok(txt) = std::fs::read_to_string(&lp)
+                && let Ok(lv) = serde_json::from_str::<serde_json::Value>(&txt)
+            {
+                let mut v = serde_json::to_value(&rep)?;
+                if let Some(obj) = v.as_object_mut() {
+                    obj.insert("adversarial_ledger".to_owned(), lv);
+                }
+                println!("{}", serde_json::to_string_pretty(&v)?);
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
         }
         Command::InstallerUnpack {
             path,
@@ -9313,6 +9536,8 @@ fn run_unity_html5_kit(
     limit: usize,
     decompile_user: usize,
     raw_fallback: bool,
+    bake_spine: bool,
+    html_preview: bool,
     store: &Path,
     json: bool,
 ) -> Result<()> {
@@ -9323,6 +9548,8 @@ fn run_unity_html5_kit(
         raw_fallback,
         decompile_user_limit: decompile_user,
         store_root: Some(store.to_path_buf()),
+        bake_spine,
+        html_preview,
     };
     let summary = cuts::unity_kit::build_unity_html5_kit(path, output, &opts)?;
     if json || output.is_some() {
@@ -9798,6 +10025,7 @@ fn run_kotlin_ast_cli(
     only_kotlin: bool,
     app_only: bool,
     semantic_names: bool,
+    compose_clean: bool,
     output_dir: Option<&Path>,
     json: bool,
 ) -> Result<()> {
@@ -9811,6 +10039,7 @@ fn run_kotlin_ast_cli(
             only_kotlin,
             semantic_names,
             app_only,
+            compose_clean,
         },
     )
     .map_err(|e| anyhow::anyhow!(e))?;
@@ -9820,6 +10049,10 @@ fn run_kotlin_ast_cli(
         for f in &rep.files {
             write_rel_output(dir, &f.relative_path, &f.kotlin_source, &mut written)?;
         }
+        if !rep.compose_screens.is_empty() {
+            let ct = serde_json::to_string_pretty(&rep.compose_screens)?;
+            write_rel_output(dir, "compose-tree.json", &ct, &mut written)?;
+        }
         println!(
             "{}",
             serde_json::to_string_pretty(&serde_json::json!({
@@ -9827,6 +10060,7 @@ fn run_kotlin_ast_cli(
                 "metadata_classes_found": rep.metadata_classes_found,
                 "classes_emitted": rep.classes_emitted,
                 "functions_lifted": rep.functions_lifted,
+                "compose_screens_count": rep.compose_screens.len(),
                 "written_files": written,
             }))?
         );

@@ -17,6 +17,8 @@ use zip::ZipArchive;
 
 const MAX_PROTO_SCAN_BYTES: usize = 32 * 1024 * 1024;
 const MAX_PROTO_FILES: usize = 64;
+const MAX_NATIVE_SECTION_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_NATIVE_TOTAL_SCAN_BYTES: u64 = 128 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProtoFieldSpec {
@@ -123,6 +125,8 @@ pub struct ProtocolSchemaReport {
     pub openapi_yaml: Option<String>,
     #[serde(default)]
     pub written_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 fn read_varint(bytes: &[u8], pos: &mut usize) -> Option<u64> {
@@ -855,19 +859,10 @@ pub fn extract_exact_binary_strings(blob: &[u8], min_len: usize) -> Vec<String> 
             let Ok(data) = sec.data() else {
                 continue;
             };
-            for part in data.split(|&b| b == 0) {
-                if part.len() < min_len || part.len() > 2048 {
-                    continue;
-                }
-                if part
-                    .iter()
-                    .all(|&b| (0x20..0x7f).contains(&b) || b == b'\t')
-                    && let Ok(txt) = std::str::from_utf8(part)
-                {
-                    out.push(txt.to_owned());
-                    if out.len() >= 150_000 {
-                        return out;
-                    }
+            for run in extract_ascii_runs_min_len(data, min_len) {
+                out.push(run);
+                if out.len() >= 200_000 {
+                    return out;
                 }
             }
         }
@@ -915,6 +910,22 @@ pub fn classify_url_or_endpoint_tier(url_or_host: &str, owner: &str) -> &'static
         "amplitude.com",
         "mixpanel.com",
         "branch.io",
+        "revenuecat.com",
+        "adapty.io",
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "crashlytics.com",
+        "app-measurement.com",
+        "agora.io",
+        "zego.im",
+        "vungle.com",
+        "liftoff.io",
+        "bigo.sg",
+        "pangle.io",
+        "ironsrc.com",
+        "supersonicads.com",
+        "unityads.unity3d.com",
     ];
     const SDK_OWNER_PREFIXES: &[&str] = &[
         "com.google.android.gms",
@@ -927,6 +938,12 @@ pub fn classify_url_or_endpoint_tier(url_or_host: &str, owner: &str) -> &'static
         "com.appsflyer",
         "com.bytedance",
         "io.sentry",
+        "com.revenuecat",
+        "com.vungle",
+        "io.agora",
+        "im.zego",
+        "com.mbridge",
+        "com.unity3d.services",
     ];
     if SDK_DOMAINS.iter().any(|d| u.contains(d)) || SDK_OWNER_PREFIXES.iter().any(|p| o.contains(p))
     {
@@ -968,6 +985,30 @@ fn should_skip_url(u: &str) -> bool {
         || lower.contains("typescriptlang.org")
         || lower.contains("tailwindcss.com")
         || lower.contains("vitejs.dev")
+        || lower.contains("/commit/")
+        || lower.contains("/commits/")
+        || lower.contains("/pull/")
+        || lower.contains("/pulls/")
+        || lower.contains("/issues/")
+        || lower.contains("/blob/")
+        || lower.contains("/tree/")
+        || lower.contains("/wiki/")
+        || lower.contains("/releases/tag/")
+        || lower.contains("raw.githubusercontent.com")
+        || lower.contains("issuetracker.google.com")
+        || lower.contains("mvnrepository.com")
+        || lower.contains("repo1.maven.org")
+        || lower.contains("jitpack.io")
+        || lower.contains("stackoverflow.com")
+        || lower.contains("shields.io")
+        || lower.contains("schemas.xmlsoap.org")
+        || lower.contains("ns.adobe.com")
+        || lower.contains("purl.org")
+        || lower.contains("creativecommons.org")
+        || lower.contains("spdx.org")
+        || lower.contains("exoplayer")
+        || lower.contains("androidx/media")
+        || lower.contains("googleapis.com/auth/")
     {
         return true;
     }
@@ -1055,8 +1096,20 @@ fn collect_urls_from_text(
                 })
                 .map(|r| s + r)
                 .unwrap_or(text.len());
-            let raw_url =
+            let mut raw_url =
                 text[s..end].trim_end_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'));
+            // Trim glued second URL scheme (common in Rust `.rdata` adjacent string literals).
+            for next_scheme in ["https://", "http://", "wss://"] {
+                if let Some(pos) = raw_url[scheme.len()..].find(next_scheme) {
+                    raw_url = &raw_url[..scheme.len() + pos];
+                }
+            }
+            for trailing in ["https:", "http:", "wss:", "https", "http", "wss"] {
+                if raw_url.len() > scheme.len() + trailing.len() && raw_url.ends_with(trailing) {
+                    raw_url = raw_url[..raw_url.len() - trailing.len()]
+                        .trim_end_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'));
+                }
+            }
             let cleaned_url = sanitize_es6_template_url(raw_url);
             let full_url = cleaned_url.as_str();
             if !should_skip_url(full_url) {
@@ -1165,6 +1218,146 @@ fn render_openapi_yaml(servers: &[String], endpoints: &[ApiEndpointSpec]) -> Str
     y
 }
 
+fn extract_native_rodata_blobs(path: &Path, warnings: &mut Vec<String>) -> Option<Vec<Vec<u8>>> {
+    use object::{Object as _, ObjectSection as _, SectionKind, read::ReadCache};
+
+    let file = File::open(path).ok()?;
+    let cache = ReadCache::new(file);
+    let obj = object::File::parse(&cache).ok()?;
+    let mut total_read = 0u64;
+    let mut blobs = Vec::new();
+    for sec in obj.sections() {
+        let kind = sec.kind();
+        let name = sec.name().unwrap_or("").to_ascii_lowercase();
+        let wanted_name = matches!(
+            name.as_str(),
+            ".rdata"
+                | ".rodata"
+                | ".data.rel.ro"
+                | ".data"
+                | "__cstring"
+                | "__const"
+                | "__cfstring"
+        );
+        let skip_name = name.starts_with(".debug")
+            || matches!(name.as_str(), ".pdata" | ".reloc" | ".eh_frame" | ".xdata");
+        if kind == SectionKind::Text || skip_name {
+            continue;
+        }
+        let wanted_kind = matches!(
+            kind,
+            SectionKind::ReadOnlyData
+                | SectionKind::ReadOnlyString
+                | SectionKind::ReadOnlyDataWithRel
+                | SectionKind::Data
+        );
+        if !wanted_kind && !wanted_name {
+            continue;
+        }
+        let Some((file_off, file_sz)) = sec.file_range() else {
+            continue;
+        };
+        if file_sz == 0 {
+            continue;
+        }
+        if total_read >= MAX_NATIVE_TOTAL_SCAN_BYTES {
+            warnings.push(format!(
+                "native section scan budget ({MAX_NATIVE_TOTAL_SCAN_BYTES} B) reached before section '{name}'"
+            ));
+            break;
+        }
+        let remaining = MAX_NATIVE_TOTAL_SCAN_BYTES - total_read;
+        let to_read = file_sz.min(MAX_NATIVE_SECTION_BYTES).min(remaining);
+        if to_read < file_sz {
+            warnings.push(format!(
+                "native section '{name}' truncated from {file_sz} B to {to_read} B during protocol scan"
+            ));
+        }
+        let Ok(slice) = object::ReadRef::read_bytes_at(&cache, file_off, to_read) else {
+            continue;
+        };
+        total_read += slice.len() as u64;
+        blobs.push(slice.to_vec());
+    }
+    (!blobs.is_empty()).then_some(blobs)
+}
+
+fn collect_relative_api_paths_from_text(
+    text: &str,
+    servers_set: &BTreeSet<String>,
+    endpoints: &mut Vec<ApiEndpointSpec>,
+    seen_eps: &mut BTreeSet<(String, String)>,
+) {
+    const PREFIXES: &[&str] = &[
+        "/api/", "/v1/", "/v2/", "/v3/", "/graphql", "/oauth/", "/auth/",
+    ];
+    const SKIP_PREFIXES: &[&str] = &[
+        "/usr/", "/etc/", "/proc/", "/var/", "/tmp/", "/.cargo/", "/api/doc",
+    ];
+    let bytes = text.as_bytes();
+    for &prefix in PREFIXES {
+        let mut cursor = 0usize;
+        while let Some(rel) = text[cursor..].find(prefix) {
+            let start = cursor + rel;
+            cursor = start + prefix.len();
+            // Reject paths glued immediately inside a URL authority/word like `foo/api/bar` or `https://.../api/bar`
+            if start > 0 {
+                let prev = bytes[start - 1];
+                if prev.is_ascii_alphanumeric() || matches!(prev, b'_' | b'-' | b'.' | b':') {
+                    continue;
+                }
+            }
+            let mut end = start;
+            while end < bytes.len() && end - start < 120 {
+                let b = bytes[end];
+                if b.is_ascii_alphanumeric()
+                    || matches!(b, b'_' | b'.' | b'/' | b'{' | b'}' | b':' | b'-')
+                {
+                    end += 1;
+                } else {
+                    break;
+                }
+            }
+            let mut candidate =
+                text[start..end].trim_end_matches(|c: char| matches!(c, '.' | ':' | '/'));
+            for embedded in ["https:", "http:", "wss:"] {
+                if let Some(pos) = candidate.find(embedded) {
+                    candidate =
+                        candidate[..pos].trim_end_matches(|c: char| matches!(c, '.' | ':' | '/'));
+                }
+            }
+            if let Some(pos) = candidate[prefix.len()..].find("/api/") {
+                let first_seg = &candidate[..prefix.len() + pos];
+                let rest = &candidate[prefix.len() + pos..];
+                if rest.starts_with(first_seg) {
+                    candidate = first_seg.trim_end_matches('/');
+                }
+            }
+            if candidate.len() < 5
+                || candidate.len() > 120
+                || candidate.contains('%')
+                || SKIP_PREFIXES.iter().any(|p| candidate.starts_with(p))
+                || should_skip_url(candidate)
+            {
+                continue;
+            }
+            if seen_eps.insert(("POST".into(), candidate.to_owned())) {
+                let tier = classify_url_or_endpoint_tier(candidate, "binary_rodata").to_owned();
+                endpoints.push(ApiEndpointSpec {
+                    method: "POST".into(),
+                    path: candidate.to_owned(),
+                    base_url: servers_set.iter().next().cloned(),
+                    owner: "binary_rodata".into(),
+                    headers: Vec::new(),
+                    query_params: Vec::new(),
+                    framework: "BinaryStrings".into(),
+                    tier,
+                });
+            }
+        }
+    }
+}
+
 pub fn extract_protocol_and_schemas(
     input: &Path,
     source_texts: &[(String, String)],
@@ -1175,6 +1368,7 @@ pub fn extract_protocol_and_schemas(
     let mut raw_blobs: Vec<Vec<u8>> = Vec::new();
     let mut literal_proto_texts: Vec<(String, String)> = Vec::new();
     let mut owned_sources: Vec<(String, String)> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
 
     if input.is_file() {
         let ext = input
@@ -1308,10 +1502,20 @@ pub fn extract_protocol_and_schemas(
                     }
                 }
             }
-        } else if let Ok(buf) = fs::read(input)
-            && buf.len() <= MAX_PROTO_SCAN_BYTES
-        {
-            raw_blobs.push(buf);
+        } else if let Some(native_blobs) = extract_native_rodata_blobs(input, &mut warnings) {
+            raw_blobs.extend(native_blobs);
+        } else {
+            let file_len = fs::metadata(input).map(|m| m.len()).unwrap_or(0);
+            if file_len <= MAX_PROTO_SCAN_BYTES as u64 {
+                if let Ok(buf) = fs::read(input) {
+                    raw_blobs.push(buf);
+                }
+            } else {
+                warnings.push(format!(
+                    "skipped standalone file {} ({file_len} B > MAX_PROTO_SCAN_BYTES {MAX_PROTO_SCAN_BYTES} B)",
+                    input.display()
+                ));
+            }
         }
     } else if input.is_dir() {
         let mut stack = vec![input.to_path_buf()];
@@ -1550,7 +1754,40 @@ pub fn extract_protocol_and_schemas(
         }
     }
 
-    // Also harvest base URLs / REST paths directly from binary blobs using exact DEX/NUL boundaries
+    // Also harvest base URLs / REST paths / signing headers directly from binary blobs
+    const NATIVE_SIGN_HEADERS: &[&str] = &[
+        "X-Req-Timestamp",
+        "X-Req-Nonce",
+        "X-Req-Signature",
+        "X-Signature",
+        "X-Api-Signature",
+        "X-Timestamp",
+        "X-Nonce",
+    ];
+    let mut inferred_native_crypto: Vec<String> = crypto_algos.to_vec();
+    if inferred_native_crypto.is_empty() {
+        let mut found_crypto = BTreeSet::new();
+        for blob in &raw_blobs {
+            for run in extract_ascii_runs_min_len(blob, 4) {
+                let lr = run.to_ascii_lowercase();
+                for (needle, label) in [
+                    ("ed25519", "ed25519"),
+                    ("p-256", "p256"),
+                    ("secp256r1", "p256"),
+                    ("sha256", "sha256"),
+                    ("sha-256", "sha256"),
+                    ("blake2b", "blake2b"),
+                    ("hmac", "hmac"),
+                    ("chacha20", "chacha20"),
+                ] {
+                    if lr.contains(needle) {
+                        found_crypto.insert(label.to_owned());
+                    }
+                }
+            }
+        }
+        inferred_native_crypto = found_crypto.into_iter().collect();
+    }
     for blob in &raw_blobs {
         for run in extract_exact_binary_strings(blob, 10) {
             if run.contains("https://") || run.contains("http://") || run.contains("wss://") {
@@ -1564,27 +1801,21 @@ pub fn extract_protocol_and_schemas(
                     &mut seen_eps,
                 );
             }
-            if (run.starts_with("/api/")
-                || run.starts_with("/v1/")
-                || run.starts_with("/v2/")
-                || run.starts_with("/v3/")
-                || run.starts_with("/graphql"))
-                && run.len() <= 96
-                && !run.contains('%')
-                && !run.contains(' ')
-                && seen_eps.insert(("POST".into(), run.clone()))
-            {
-                let tier = classify_url_or_endpoint_tier(&run, "binary_rodata").to_owned();
-                endpoints.push(ApiEndpointSpec {
-                    method: "POST".into(),
-                    path: run,
-                    base_url: servers_set.iter().next().cloned(),
-                    owner: "binary_rodata".into(),
-                    headers: Vec::new(),
-                    query_params: Vec::new(),
-                    framework: "BinaryStrings".into(),
-                    tier,
-                });
+            collect_relative_api_paths_from_text(&run, &servers_set, &mut endpoints, &mut seen_eps);
+            for &hdr in NATIVE_SIGN_HEADERS {
+                if run.contains(hdr)
+                    && seen_chains.insert((hdr.to_owned(), "native_rodata".to_owned()))
+                {
+                    signing_chains.push(SigningChainRecord {
+                        header_or_param: hdr.to_owned(),
+                        managed_caller: "native_rodata".into(),
+                        ffi_symbol: None,
+                        native_library: None,
+                        native_va: None,
+                        crypto_algorithms: inferred_native_crypto.clone(),
+                        canonical_inputs: vec!["timestamp".into(), "nonce".into(), "body".into()],
+                    });
+                }
             }
         }
     }
@@ -1653,6 +1884,7 @@ pub fn extract_protocol_and_schemas(
         signing_chains,
         openapi_yaml,
         written_files: Vec::new(),
+        warnings,
     };
 
     if let Some(out) = output_dir {
@@ -1809,5 +2041,82 @@ mod tests {
             classify_url_or_endpoint_tier(&extracted[1], "Gms"),
             "third_party_sdk_telemetry"
         );
+    }
+
+    #[test]
+    fn large_native_pe_extracts_rodata_paths_sql_and_signing_headers() {
+        let dir = crate::oss_resolver::create_scoped_temp_dir("proto_large_pe").unwrap();
+        let pe_path = dir.path().join("large_native_app.exe");
+        // Build a valid PE32+ > 34 MiB (sparse zero .text + real .rdata)
+        let text_size: u32 = 34 * 1024 * 1024;
+        let rdata_off: usize = 0x200 + text_size as usize;
+        let rdata_size: u32 = 0x1000;
+        let mut pe = vec![0u8; rdata_off + rdata_size as usize];
+        pe[0..2].copy_from_slice(b"MZ");
+        pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+        pe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+        pe[0x86..0x88].copy_from_slice(&2u16.to_le_bytes());
+        pe[0x94..0x96].copy_from_slice(&0xf0u16.to_le_bytes());
+        pe[0x96..0x98].copy_from_slice(&0x22u16.to_le_bytes());
+        let opt = 0x98usize;
+        pe[opt..opt + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+        pe[opt + 24..opt + 32].copy_from_slice(&0x1_4000_0000u64.to_le_bytes());
+        pe[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes());
+        pe[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes());
+        let rdata_rva = 0x1000u32 + text_size;
+        pe[opt + 56..opt + 60].copy_from_slice(&(rdata_rva + 0x1000).to_le_bytes());
+        pe[opt + 60..opt + 64].copy_from_slice(&0x200u32.to_le_bytes());
+        pe[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes());
+        let s0 = opt + 0xf0;
+        pe[s0..s0 + 5].copy_from_slice(b".text");
+        pe[s0 + 8..s0 + 12].copy_from_slice(&text_size.to_le_bytes());
+        pe[s0 + 12..s0 + 16].copy_from_slice(&0x1000u32.to_le_bytes());
+        pe[s0 + 16..s0 + 20].copy_from_slice(&text_size.to_le_bytes());
+        pe[s0 + 20..s0 + 24].copy_from_slice(&0x200u32.to_le_bytes());
+        pe[s0 + 36..s0 + 40].copy_from_slice(&0x6000_0020u32.to_le_bytes());
+        let s1 = s0 + 40;
+        pe[s1..s1 + 6].copy_from_slice(b".rdata");
+        pe[s1 + 8..s1 + 12].copy_from_slice(&rdata_size.to_le_bytes());
+        pe[s1 + 12..s1 + 16].copy_from_slice(&rdata_rva.to_le_bytes());
+        pe[s1 + 16..s1 + 20].copy_from_slice(&rdata_size.to_le_bytes());
+        pe[s1 + 20..s1 + 24].copy_from_slice(&(rdata_off as u32).to_le_bytes());
+        pe[s1 + 36..s1 + 40].copy_from_slice(&0x4000_0040u32.to_le_bytes());
+
+        let payload = b"\xc0\x0c/api/configs\0\xc0\x0f/api/tts/submit\0https://api.example.test/v1/render\0CREATE TABLE configs (\n id TEXT PRIMARY KEY\n);\0X-Req-TimestampX-Req-Nonce sha256\0";
+        pe[rdata_off..rdata_off + payload.len()].copy_from_slice(payload);
+        fs::write(&pe_path, &pe).unwrap();
+
+        let rep = extract_protocol_and_schemas(&pe_path, &[], &[], &[], Some(dir.path())).unwrap();
+        assert!(rep.sql_tables_recovered >= 1, "{:?}", rep.sql_statements);
+        assert!(rep.api_endpoints_recovered >= 3, "{:?}", rep.endpoints);
+        assert!(
+            rep.endpoints.iter().any(|e| e.path == "/api/configs"),
+            "{:?}",
+            rep.endpoints
+        );
+        assert!(
+            rep.endpoints.iter().any(|e| e.path == "/api/tts/submit"),
+            "{:?}",
+            rep.endpoints
+        );
+        assert!(
+            rep.signing_chains_recovered >= 2,
+            "{:?}",
+            rep.signing_chains
+        );
+        assert!(rep.openapi_yaml.is_some());
+    }
+
+    #[test]
+    fn filters_exoplayer_and_androidx_vcs_noise_urls() {
+        assert!(should_skip_url(
+            "https://github.com/google/ExoPlayer/commit/9f352434c72da527d1fa7963447c3cf680db884f"
+        ));
+        assert!(should_skip_url(
+            "/google/ExoPlayer/commit/9f352434c72da527d1fa7963447c3cf680db884f"
+        ));
+        assert!(should_skip_url("/androidx/media/pull/1742"));
+        assert!(!should_skip_url("/api/v1/login"));
     }
 }

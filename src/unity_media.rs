@@ -374,6 +374,44 @@ fn is_stream_resource_name(lower: &str) -> bool {
     lower.ends_with(".ress") || lower.ends_with(".resource")
 }
 
+fn is_unity_level_entry(lower: &str) -> bool {
+    let norm = lower.replace('\\', "/");
+    let base = norm.rsplit('/').next().unwrap_or(&norm);
+    let stem = match base.rsplit_once(".split") {
+        Some((prefix, idx_s)) if !idx_s.is_empty() && idx_s.bytes().all(|b| b.is_ascii_digit()) => {
+            prefix
+        }
+        _ => base,
+    };
+    stem.strip_prefix("level")
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn is_unity_data_hash_entry(lower: &str) -> bool {
+    let norm = lower.replace('\\', "/");
+    if !norm.contains("/bin/data/") {
+        return false;
+    }
+    let base = norm.rsplit('/').next().unwrap_or(&norm);
+    base.len() == 32 && base.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_unity_media_archive_entry(lower: &str) -> bool {
+    is_stream_resource_name(lower)
+        || lower.ends_with(".assets")
+        || lower.ends_with(".unity3d")
+        || lower.ends_with(".bundle")
+        || lower.ends_with(".data")
+        || lower.ends_with(".data.br")
+        || lower.ends_with(".data.gz")
+        || lower.ends_with(".data.unityweb")
+        || lower.contains(".split")
+        || lower.ends_with("/globalgamemanagers")
+        || lower.ends_with("/resources.assets")
+        || is_unity_level_entry(lower)
+        || is_unity_data_hash_entry(lower)
+}
+
 fn sanitize_filename(raw: &str, fallback: &str) -> String {
     let cleaned: String = raw
         .trim()
@@ -633,18 +671,31 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
         if crate::split_apk::is_split_container_path(input) {
             let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
             let blobs = vc.read_entries_batch(|e| {
-                let lower = e.virtual_path.to_ascii_lowercase();
-                is_stream_resource_name(&lower)
-                    || lower.ends_with(".assets")
-                    || lower.ends_with(".unity3d")
-                    || lower.ends_with(".bundle")
-                    || lower.ends_with(".data")
-                    || lower.ends_with(".data.br")
-                    || lower.ends_with(".data.gz")
-                    || lower.ends_with(".data.unityweb")
+                is_unity_media_archive_entry(&e.virtual_path.to_ascii_lowercase())
             })?;
+            let mut split_groups: BTreeMap<String, Vec<(usize, Vec<u8>)>> = BTreeMap::new();
             for (_, ename, buf) in blobs {
-                ingest_raw_blob(&ename, buf, &mut serialized_files, &mut streams);
+                let lower = ename.to_ascii_lowercase();
+                if let Some((prefix, idx_s)) = lower.rsplit_once(".split")
+                    && let Ok(num) = idx_s.parse::<usize>()
+                {
+                    split_groups
+                        .entry(prefix.to_owned())
+                        .or_default()
+                        .push((num, buf));
+                } else {
+                    ingest_raw_blob(&ename, buf, &mut serialized_files, &mut streams);
+                }
+            }
+            for (prefix, mut parts) in split_groups {
+                parts.sort_by_key(|(n, _)| *n);
+                let mut combined = Vec::new();
+                for (_, part) in parts {
+                    if combined.len().saturating_add(part.len()) <= MAX_MEDIA_ASSET_BYTES {
+                        combined.extend_from_slice(&part);
+                    }
+                }
+                ingest_raw_blob(&prefix, combined, &mut serialized_files, &mut streams);
             }
             return Ok(LoadedUnityMedia {
                 source_kind: "split_apk_archive".to_owned(),
@@ -675,17 +726,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 };
                 let ename = ename_cow.into_owned();
                 let lower = ename.to_ascii_lowercase();
-                let is_candidate = is_stream_resource_name(&lower)
-                    || lower.ends_with(".assets")
-                    || lower.ends_with(".unity3d")
-                    || lower.ends_with(".bundle")
-                    || lower.ends_with(".data")
-                    || lower.ends_with(".data.br")
-                    || lower.ends_with(".data.gz")
-                    || lower.ends_with(".data.unityweb")
-                    || lower.contains(".split")
-                    || lower.ends_with("/resources.assets")
-                    || lower.contains("/level");
+                let is_candidate = is_unity_media_archive_entry(&lower);
                 if !is_candidate {
                     continue;
                 }
@@ -819,6 +860,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 || lower.starts_with("level")
                 || lower == "globalgamemanagers"
                 || lower == "globalgamemanagers.assets"
+                || is_unity_data_hash_entry(&p.to_string_lossy().to_ascii_lowercase())
             {
                 candidates.push(p);
             }
@@ -1684,7 +1726,7 @@ fn decode_texture_to_rgba8_top_down(
     Ok(rgba)
 }
 
-fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
     let row_bytes = (width as usize)
         .checked_mul(4)
         .context("PNG row stride overflow")?;
@@ -1712,6 +1754,164 @@ fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
     write_png_chunk(&mut out, b"IDAT", &compressed)?;
     write_png_chunk(&mut out, b"IEND", &[])?;
     Ok(out)
+}
+
+fn paeth_predictor(a: u8, b: u8, c: u8) -> u8 {
+    let a = i32::from(a);
+    let b = i32::from(b);
+    let c = i32::from(c);
+    let p = a + b - c;
+    let pa = (p - a).abs();
+    let pb = (p - b).abs();
+    let pc = (p - c).abs();
+    if pa <= pb && pa <= pc {
+        a as u8
+    } else if pb <= pc {
+        b as u8
+    } else {
+        c as u8
+    }
+}
+
+/// Pure-Rust bounded PNG decoder supporting 8-bit non-interlaced Gray/RGB/Indexed/GrayAlpha/RGBA.
+pub(crate) fn decode_rgba8_png(png: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
+    use flate2::read::ZlibDecoder;
+    use std::io::Read as _;
+
+    ensure!(
+        png.len() >= 33 && &png[..8] == b"\x89PNG\r\n\x1a\n",
+        "invalid PNG signature"
+    );
+    let mut pos = 8usize;
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut bit_depth = 0u8;
+    let mut color_type = 0u8;
+    let mut interlace = 0u8;
+    let mut plte: Vec<[u8; 3]> = Vec::new();
+    let mut trns: Vec<u8> = Vec::new();
+    let mut idat: Vec<u8> = Vec::new();
+    const MAX_IDAT_BYTES: usize = 64 * 1024 * 1024;
+
+    while pos.checked_add(12).is_some_and(|e| e <= png.len()) {
+        let len = u32::from_be_bytes(png[pos..pos + 4].try_into().unwrap()) as usize;
+        let kind = &png[pos + 4..pos + 8];
+        let data_start = pos + 8;
+        let data_end = data_start
+            .checked_add(len)
+            .filter(|&e| e + 4 <= png.len())
+            .context("truncated PNG chunk")?;
+        let data = &png[data_start..data_end];
+        match kind {
+            b"IHDR" => {
+                ensure!(data.len() == 13, "invalid PNG IHDR length");
+                width = u32::from_be_bytes(data[0..4].try_into().unwrap());
+                height = u32::from_be_bytes(data[4..8].try_into().unwrap());
+                bit_depth = data[8];
+                color_type = data[9];
+                interlace = data[12];
+            }
+            b"PLTE" => {
+                for rgb in data.chunks_exact(3).take(256) {
+                    plte.push([rgb[0], rgb[1], rgb[2]]);
+                }
+            }
+            b"tRNS" => {
+                trns = data.iter().take(256).copied().collect();
+            }
+            b"IDAT" => {
+                ensure!(
+                    idat.len().saturating_add(data.len()) <= MAX_IDAT_BYTES,
+                    "PNG IDAT exceeds 64 MiB limit"
+                );
+                idat.extend_from_slice(data);
+            }
+            b"IEND" => break,
+            _ => {}
+        }
+        pos = data_end + 4;
+    }
+
+    ensure!(
+        width > 0 && height > 0 && width <= 8192 && height <= 8192,
+        "PNG dimensions {width}x{height} out of bounds"
+    );
+    ensure!(bit_depth == 8, "unsupported PNG bit depth {bit_depth}");
+    ensure!(interlace == 0, "interlaced PNG is unsupported");
+    let bpp: usize = match color_type {
+        0 | 3 => 1,
+        2 => 3,
+        4 => 2,
+        6 => 4,
+        other => bail!("unsupported PNG color type {other}"),
+    };
+    let stride = (width as usize)
+        .checked_mul(bpp)
+        .context("PNG stride overflow")?;
+    let expected = (stride + 1)
+        .checked_mul(height as usize)
+        .context("PNG size overflow")?;
+    ensure!(
+        expected <= MAX_IDAT_BYTES,
+        "PNG decoded buffer exceeds limit"
+    );
+
+    let mut raw = Vec::new();
+    ZlibDecoder::new(idat.as_slice())
+        .take((expected + 1) as u64)
+        .read_to_end(&mut raw)
+        .context("inflating PNG IDAT")?;
+    ensure!(raw.len() == expected, "PNG scanline length mismatch");
+
+    let mut prev = vec![0u8; stride];
+    let mut cur = vec![0u8; stride];
+    let mut rgba = Vec::with_capacity((width as usize) * (height as usize) * 4);
+    for y in 0..height as usize {
+        let row_start = y * (stride + 1);
+        let filter = raw[row_start];
+        let src = &raw[row_start + 1..row_start + 1 + stride];
+        for i in 0..stride {
+            let a = if i >= bpp { cur[i - bpp] } else { 0 };
+            let b = prev[i];
+            let c = if i >= bpp { prev[i - bpp] } else { 0 };
+            cur[i] = match filter {
+                0 => src[i],
+                1 => src[i].wrapping_add(a),
+                2 => src[i].wrapping_add(b),
+                3 => src[i].wrapping_add(((u16::from(a) + u16::from(b)) / 2) as u8),
+                4 => src[i].wrapping_add(paeth_predictor(a, b, c)),
+                other => bail!("unknown PNG filter {other}"),
+            };
+        }
+        match color_type {
+            6 => rgba.extend_from_slice(&cur),
+            2 => {
+                for px in cur.chunks_exact(3) {
+                    rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+                }
+            }
+            4 => {
+                for px in cur.chunks_exact(2) {
+                    rgba.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
+                }
+            }
+            0 => {
+                for &g in &cur {
+                    rgba.extend_from_slice(&[g, g, g, 255]);
+                }
+            }
+            3 => {
+                for &idx in &cur {
+                    let rgb = plte.get(idx as usize).copied().unwrap_or([0, 0, 0]);
+                    let a = trns.get(idx as usize).copied().unwrap_or(255);
+                    rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], a]);
+                }
+            }
+            _ => {}
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    Ok((width, height, rgba))
 }
 
 fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<()> {
@@ -3066,6 +3266,168 @@ fn parse_audioclip(payload: &[u8], be: bool) -> Option<ParsedAudioClip> {
     })
 }
 
+/// Pure-Rust FMOD FSB5 IMA-ADPCM (mode 7) 4-bit ADPCM decoder -> interleaved PCM16LE bytes.
+/// Each block is `36 * channels` bytes (4B predictor/index header per channel + 8 interleaved
+/// 4B nibble groups per channel), yielding `65` PCM16LE samples per channel per block.
+fn decode_fsb5_ima_adpcm_to_pcm16(src: &[u8], channels: usize) -> Option<Vec<u8>> {
+    const INDEX_TAB: [i32; 16] = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+    const STEP_TAB: [i32; 89] = [
+        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60,
+        66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371,
+        408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878,
+        2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845,
+        8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086,
+        29794, 32767,
+    ];
+    let ch = channels.clamp(1, 8);
+    let block_size = 36 * ch;
+    if src.len() < block_size {
+        return None;
+    }
+    let num_blocks = src.len() / block_size;
+    let mut pcm = Vec::with_capacity(num_blocks * 65 * ch * 2);
+    let step_nibble = |nib: u8, pred: &mut i32, idx: &mut i32| -> i16 {
+        let step = STEP_TAB[(*idx).clamp(0, 88) as usize];
+        let mut diff = step >> 3;
+        if (nib & 1) != 0 {
+            diff += step >> 2;
+        }
+        if (nib & 2) != 0 {
+            diff += step >> 1;
+        }
+        if (nib & 4) != 0 {
+            diff += step;
+        }
+        if (nib & 8) != 0 {
+            *pred -= diff;
+        } else {
+            *pred += diff;
+        }
+        *pred = (*pred).clamp(-32768, 32767);
+        *idx = (*idx + INDEX_TAB[(nib & 0xf) as usize]).clamp(0, 88);
+        *pred as i16
+    };
+
+    for b in 0..num_blocks {
+        let blk = b * block_size;
+        let mut pred = [0i32; 8];
+        let mut idx = [0i32; 8];
+        for c in 0..ch {
+            let h = blk + c * 4;
+            pred[c] = i32::from(i16::from_le_bytes([src[h], src[h + 1]]));
+            idx[c] = i32::from(src[h + 2]).clamp(0, 88);
+            pcm.extend_from_slice(&(pred[c] as i16).to_le_bytes());
+        }
+        let body = blk + ch * 4;
+        for group in 0..8usize {
+            let g_off = body + group * (ch * 4);
+            let mut group_buf = [[0i16; 8]; 8];
+            for c in 0..ch {
+                let c_off = g_off + c * 4;
+                for bi in 0..4usize {
+                    let byte = src[c_off + bi];
+                    group_buf[c][bi * 2] = step_nibble(byte & 0x0f, &mut pred[c], &mut idx[c]);
+                    group_buf[c][bi * 2 + 1] =
+                        step_nibble((byte >> 4) & 0x0f, &mut pred[c], &mut idx[c]);
+                }
+            }
+            for s in 0..8usize {
+                for ch_row in group_buf.iter().take(ch) {
+                    pcm.extend_from_slice(&ch_row[s].to_le_bytes());
+                }
+            }
+        }
+    }
+    Some(pcm)
+}
+
+fn ogg_crc32(data: &[u8]) -> u32 {
+    let mut crc = 0u32;
+    for &byte in data {
+        crc ^= u32::from(byte) << 24;
+        for _ in 0..8 {
+            if (crc & 0x8000_0000) != 0 {
+                crc = (crc << 1) ^ 0x04C1_1DB7;
+            } else {
+                crc <<= 1;
+            }
+        }
+    }
+    crc
+}
+
+/// Pure-Rust OggS page framer with standard CRC-32 (`0x04C11DB7`, MSB-first, no final XOR).
+pub(crate) fn build_ogg_page(
+    serial: u32,
+    seq: u32,
+    header_type: u8,
+    granule_pos: u64,
+    segments: &[&[u8]],
+) -> Vec<u8> {
+    let mut lacing = Vec::new();
+    let mut body_len = 0usize;
+    for seg in segments {
+        let mut rem = seg.len();
+        body_len = body_len.saturating_add(rem);
+        while rem >= 255 {
+            lacing.push(255u8);
+            rem -= 255;
+        }
+        lacing.push(rem as u8);
+    }
+    let mut page = Vec::with_capacity(27 + lacing.len() + body_len);
+    page.extend_from_slice(b"OggS");
+    page.push(0); // version
+    page.push(header_type);
+    page.extend_from_slice(&granule_pos.to_le_bytes());
+    page.extend_from_slice(&serial.to_le_bytes());
+    page.extend_from_slice(&seq.to_le_bytes());
+    page.extend_from_slice(&0u32.to_le_bytes()); // CRC placeholder
+    page.push(lacing.len().min(255) as u8);
+    page.extend_from_slice(&lacing[..lacing.len().min(255)]);
+    for seg in segments {
+        page.extend_from_slice(seg);
+    }
+    let crc = ogg_crc32(&page);
+    page[22..26].copy_from_slice(&crc.to_le_bytes());
+    page
+}
+
+fn extract_fsb5_vorbis_setup_crc32(fsb: &[u8]) -> Option<u32> {
+    if fsb.len() < 60 || &fsb[..4] != b"FSB5" {
+        return None;
+    }
+    let ver = u32::from_le_bytes(fsb[4..8].try_into().ok()?);
+    let num_samples = u32::from_le_bytes(fsb[8..12].try_into().ok()?);
+    let shdr_size = u32::from_le_bytes(fsb[12..16].try_into().ok()?) as usize;
+    let hdr_len = if ver == 0 { 64usize } else { 60usize };
+    let shdr_end = hdr_len.checked_add(shdr_size)?.min(fsb.len());
+    let mut p = hdr_len;
+    for _ in 0..num_samples.min(64) {
+        if p + 8 > shdr_end {
+            break;
+        }
+        let val = u64::from_le_bytes(fsb[p..p + 8].try_into().ok()?);
+        p += 8;
+        let mut has_meta = (val & 1) != 0;
+        while has_meta && p + 4 <= shdr_end {
+            let chdr = u32::from_le_bytes(fsb[p..p + 4].try_into().ok()?);
+            p += 4;
+            has_meta = (chdr & 1) != 0;
+            let csz = ((chdr >> 1) & 0x00ff_ffff) as usize;
+            let ctype = (chdr >> 25) & 0x7f;
+            if p.checked_add(csz).is_none_or(|e| e > shdr_end) {
+                break;
+            }
+            if ctype == 11 && csz >= 4 {
+                return Some(u32::from_le_bytes(fsb[p..p + 4].try_into().ok()?));
+            }
+            p += csz;
+        }
+    }
+    None
+}
+
 /// Pure-Rust FMOD FADPCM (mode 16 in FSB5) 4-bit ADPCM decoder -> interleaved PCM16LE bytes.
 /// Each 140-byte frame decodes 256 samples per channel (12-byte header + 128-byte nibbles).
 fn decode_fadpcm_to_pcm16(src: &[u8], channels: usize) -> Option<Vec<u8>> {
@@ -3230,6 +3592,22 @@ fn prepare_audio_export(
                         "fsb5_pcmfloat",
                         "audio/wav",
                         wrap_pcm_as_wav(payload, ch, freq, 32, true),
+                    );
+                }
+                7 => {
+                    if let Some(pcm16) = decode_fsb5_ima_adpcm_to_pcm16(payload, usize::from(ch)) {
+                        return (
+                            "wav",
+                            "fsb5_ima_adpcm_wav",
+                            "audio/wav",
+                            wrap_pcm_as_wav(&pcm16, ch, freq, 16, false),
+                        );
+                    }
+                    return (
+                        "fsb",
+                        "fsb5_ima_adpcm",
+                        "application/octet-stream",
+                        raw.to_vec(),
                     );
                 }
                 11 => return ("mp3", "fsb5_mp3", "audio/mpeg", payload.to_vec()),
@@ -3467,6 +3845,25 @@ pub fn extract_fmod_bank_audio(
                     "audio/wav",
                     wrap_pcm_as_wav(payload, sample.channels, sample.freq, 32, true),
                 ),
+                7 => {
+                    if let Some(pcm16) =
+                        decode_fsb5_ima_adpcm_to_pcm16(payload, usize::from(sample.channels))
+                    {
+                        (
+                            "wav",
+                            "fmod_fsb5_ima_adpcm_wav",
+                            "audio/wav",
+                            wrap_pcm_as_wav(&pcm16, sample.channels, sample.freq, 16, false),
+                        )
+                    } else {
+                        (
+                            "fsb",
+                            "fmod_fsb5_ima_adpcm_raw",
+                            "application/octet-stream",
+                            payload.to_vec(),
+                        )
+                    }
+                }
                 11 => ("mp3", "fmod_fsb5_mp3", "audio/mpeg", payload.to_vec()),
                 16 => {
                     if let Some(pcm16) =
@@ -3529,7 +3926,17 @@ pub fn extract_fmod_bank_audio(
                 status,
                 output_path: out_path,
                 output_bytes: out_bytes,
-                note: None,
+                note: if mode == 15 {
+                    extract_fsb5_vorbis_setup_crc32(&raw[base..data_end.min(raw.len())]).map(
+                        |crc| {
+                            format!(
+                                "fsb5_vorbis_setup_crc32=0x{crc:08x}; unknown_vorbis_codebook_crc"
+                            )
+                        },
+                    )
+                } else {
+                    None
+                },
             });
         }
         search = data_end;
@@ -4482,6 +4889,15 @@ pub fn extract_unity_media_with_extras(
     Ok(report)
 }
 
+/// Fuzz entry point for FSB5 IMA ADPCM decoder and Ogg page framing helpers.
+pub fn fuzz_probe_fsb5_adpcm_vorbis(bytes: &[u8]) {
+    for ch in [1usize, 2, 6, 8] {
+        let _ = decode_fsb5_ima_adpcm_to_pcm16(bytes, ch);
+    }
+    let _ = extract_fsb5_vorbis_setup_crc32(bytes);
+    let _ = build_ogg_page(0, 0, 1, 0, &[bytes]);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4996,5 +5412,118 @@ mod tests {
         assert_eq!(clips[1].channels, 1);
         assert_eq!(clips[1].frequency, 44100);
         assert!(clips[1].output_path.as_ref().unwrap().ends_with("boom.wav"));
+    }
+
+    #[test]
+    fn reassembles_split_entries_and_detects_hash_data_in_xapk() {
+        assert!(is_unity_level_entry("assets/bin/data/level0"));
+        assert!(is_unity_level_entry("assets/bin/data/level12.split3"));
+        assert!(!is_unity_level_entry("assets/textures/level_bg.png"));
+        assert!(is_unity_data_hash_entry(
+            "assets/bin/data/00000000000000000000000000000000"
+        ));
+        assert!(!is_unity_data_hash_entry(
+            "assets/other/00000000000000000000000000000000"
+        ));
+
+        let dir = crate::oss_resolver::create_scoped_temp_dir("unity_media_xapk_split").unwrap();
+        let make_zip = |entries: &[(&str, &[u8])]| -> Vec<u8> {
+            let mut cur = Cursor::new(Vec::new());
+            {
+                let mut zw = zip::ZipWriter::new(&mut cur);
+                let opts = zip::write::SimpleFileOptions::default();
+                for (name, data) in entries {
+                    zw.start_file(*name, opts).unwrap();
+                    zw.write_all(data).unwrap();
+                }
+                zw.finish().unwrap();
+            }
+            cur.into_inner()
+        };
+
+        // Build a minimal valid v22 SerializedFile with 0 objects split into 2 halves.
+        let mut sf = vec![0u8; 64];
+        sf[8..12].copy_from_slice(&22u32.to_be_bytes()); // version = 22
+        sf[24..32].copy_from_slice(&64u64.to_be_bytes()); // fileSize = 64
+        sf[32..40].copy_from_slice(&64u64.to_be_bytes()); // dataOffset = 64
+        sf[48..59].copy_from_slice(b"6000.0.1f1\0");
+        let mid = sf.len() / 2;
+        let pack_apk = make_zip(&[
+            ("assets/bin/Data/sharedassets2.assets.split0", &sf[..mid]),
+            ("assets/bin/Data/sharedassets2.assets.split1", &sf[mid..]),
+            ("assets/bin/Data/00000000000000000000000000000000", &sf),
+        ]);
+        let xapk = make_zip(&[("UnityDataAssetPack.apk", &pack_apk)]);
+        let xapk_path = dir.path().join("split_test.xapk");
+        fs::write(&xapk_path, &xapk).unwrap();
+
+        let loaded = load_unity_media_sources(&xapk_path).unwrap();
+        assert_eq!(loaded.source_kind, "split_apk_archive");
+        let names: Vec<&str> = loaded
+            .serialized_files
+            .iter()
+            .map(|(n, _)| n.as_str())
+            .collect();
+        assert!(names.contains(&"sharedassets2.assets"));
+        assert!(names.contains(&"00000000000000000000000000000000"));
+    }
+
+    #[test]
+    fn decodes_fsb5_ima_adpcm_png_roundtrip_and_ogg_page_crc() {
+        // 1. FSB5 mode 7 IMA-ADPCM mono & stereo blocks (36 * ch bytes -> 65 * ch * 2 PCM bytes)
+        for ch in [1usize, 2usize] {
+            let mut blk = vec![0u8; 36 * ch];
+            for c in 0..ch {
+                blk[c * 4..c * 4 + 2].copy_from_slice(&1000i16.to_le_bytes());
+                blk[c * 4 + 2] = 10;
+            }
+            let pcm = decode_fsb5_ima_adpcm_to_pcm16(&blk, ch).unwrap();
+            assert_eq!(pcm.len(), 65 * ch * 2);
+            let mut fsb = vec![0u8; 60 + blk.len()];
+            fsb[0..4].copy_from_slice(b"FSB5");
+            fsb[4..8].copy_from_slice(&1u32.to_le_bytes());
+            fsb[8..12].copy_from_slice(&1u32.to_le_bytes());
+            fsb[20..24].copy_from_slice(&(blk.len() as u32).to_le_bytes());
+            fsb[24..28].copy_from_slice(&7u32.to_le_bytes());
+            fsb[60..].copy_from_slice(&blk);
+            let clip = ParsedAudioClip {
+                name: "sfx".into(),
+                channels: ch as i32,
+                frequency: 44100,
+                bits_per_sample: 16,
+                length_seconds: 0.01,
+                resource_source: String::new(),
+                resource_offset: 0,
+                resource_size: 0,
+                compression_format: 1,
+                inline_bytes: Some(fsb.clone()),
+            };
+            let (ext, fmt, _, wav) = prepare_audio_export(&clip, &fsb);
+            assert_eq!(ext, "wav");
+            assert_eq!(fmt, "fsb5_ima_adpcm_wav");
+            assert_eq!(&wav[0..4], b"RIFF");
+            assert_eq!(&wav[8..12], b"WAVE");
+            assert_eq!(wav.len(), 44 + 65 * ch * 2);
+        }
+
+        // 2. PNG encode -> decode round-trip (4x4 RGBA)
+        let mut rgba = Vec::with_capacity(4 * 4 * 4);
+        for i in 0..16u8 {
+            rgba.extend_from_slice(&[i * 16, 255 - i * 16, i * 8, 200]);
+        }
+        let png = encode_rgba8_png(4, 4, &rgba).unwrap();
+        let (w, h, decoded) = decode_rgba8_png(&png).unwrap();
+        assert_eq!((w, h), (4, 4));
+        assert_eq!(decoded, rgba);
+
+        // 3. OggS page framing & CRC verification
+        let page = build_ogg_page(0x1122_3344, 0, 2, 0, &[b"\x01vorbis"]);
+        assert_eq!(&page[0..4], b"OggS");
+        assert_eq!(page[26], 1);
+        assert_eq!(page[27], 7);
+        let stored_crc = u32::from_le_bytes(page[22..26].try_into().unwrap());
+        let mut zeroed = page.clone();
+        zeroed[22..26].copy_from_slice(&[0; 4]);
+        assert_eq!(stored_crc, ogg_crc32(&zeroed));
     }
 }

@@ -1510,14 +1510,21 @@ fn a_call_to_an_own_function_takes_the_types_its_text_gives_itself() {
     let returns = report.returns.as_ref().expect("the return type");
     assert_eq!(returns.ty, "size_t");
     assert_eq!(returns.source, "callee_body");
-    // Without the layer, no callee is read.
+    // Without the layer, no callee is read. (The use-types layer states the
+    // inferred arguments once, in the header, instead of beside the call.)
     let mut unread = Library::new("elf", "x86_64");
     unread.symbols = vec![(0x9000, "strlen", true)];
-    assert_eq!(
-        decompile(&ir, &unread, profile::current())
-            .decompilation
-            .text(),
-        old
+    assert!(
+        old.contains("sub_7000(rsi) /* arguments inferred */"),
+        "{old}"
+    );
+    let plain = decompile(&ir, &unread, profile::current())
+        .decompilation
+        .text();
+    assert_eq!(plain, old.replace(" /* arguments inferred */", ""));
+    assert!(
+        plain.contains("at 1 call with inferred arguments"),
+        "{plain}"
     );
 }
 
