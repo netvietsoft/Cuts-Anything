@@ -889,6 +889,9 @@ fn parse_nsis_datablock_entries(
     entries
 }
 
+/// Locate Inno Setup `Setup.1` data stream range, supporting BOTH separate `off1 < off0`
+/// (`zlb\x1a` LZMA1/LZMA2/Zlib) AND single-file Inno 6.x `off0 == off1` where `Setup.1`
+/// begins immediately after the two `Setup.0` CRC32-framed header blocks.
 fn find_inno_setup1_range(
     file: &mut File,
     file_len: u64,
@@ -907,6 +910,25 @@ fn find_inno_setup1_range(
         if off1 < file_len && off0 > off1 && off0 <= file_len {
             return Some((off1, off0));
         }
+        // Single-file Inno 6.x (`off0 == off1`): walk past Setup0 banner (64B) + block1 + block2!
+        if off0 == off1 && off0 + 82 <= file_len {
+            let mut hdr_probe = [0u8; 9];
+            let p1 = off0 + 64;
+            if file.seek(SeekFrom::Start(p1)).is_ok() && file.read_exact(&mut hdr_probe).is_ok() {
+                let sz1 = u64::from(u32::from_le_bytes(hdr_probe[4..8].try_into().unwrap()));
+                let p2 = p1.saturating_add(9).saturating_add(sz1);
+                if p2 + 9 <= file_len
+                    && file.seek(SeekFrom::Start(p2)).is_ok()
+                    && file.read_exact(&mut hdr_probe).is_ok()
+                {
+                    let sz2 = u64::from(u32::from_le_bytes(hdr_probe[4..8].try_into().unwrap()));
+                    let p3 = p2.saturating_add(9).saturating_add(sz2);
+                    if p3 + 9 < file_len {
+                        return Some((p3, file_len.min(p3.saturating_add(128 * 1024 * 1024))));
+                    }
+                }
+            }
+        }
         if off1 < file_len {
             return Some((off1, file_len.min(off1.saturating_add(64 * 1024 * 1024))));
         }
@@ -914,11 +936,88 @@ fn find_inno_setup1_range(
     ov_off.map(|o| (o, file_len.min(o.saturating_add(64 * 1024 * 1024))))
 }
 
-fn decode_one_inno_zlb_stream(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
-    if !slice.starts_with(b"zlb\x1a") || slice.len() < 10 {
+/// Decode an Inno 5.x/6.x CRC32-framed `TCompressedBlockReader` data block (without `"zlb\x1a"`,
+/// used by Inno 6.3 single-file installers right after `Setup.0` block2).
+fn decode_inno_crc_framed_block(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
+    if slice.len() < 14 {
         return None;
     }
+    let hdr_crc = u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]);
+    let stored_size = u32::from_le_bytes([slice[4], slice[5], slice[6], slice[7]]) as usize;
+    let compressed = slice[8] != 0;
+    if crc32(&slice[4..9]) != hdr_crc
+        || stored_size == 0
+        || stored_size > 128 * 1024 * 1024
+        || 9 + stored_size > slice.len()
+    {
+        return None;
+    }
+    let end = 9 + stored_size;
+    let mut pos = 9usize;
+    let mut raw_stream = Vec::with_capacity(stored_size);
+    while pos + 4 <= end {
+        let ccrc = u32::from_le_bytes([slice[pos], slice[pos + 1], slice[pos + 2], slice[pos + 3]]);
+        pos += 4;
+        let clen = (end - pos).min(4096);
+        let chunk = &slice[pos..pos + clen];
+        if crc32(chunk) != ccrc {
+            return None;
+        }
+        raw_stream.extend_from_slice(chunk);
+        pos += clen;
+    }
+    if !compressed {
+        return Some(raw_stream);
+    }
+    // 1. LZMA1 (5-byte props + raw LZMA1 stream)
+    if raw_stream.len() >= 6 && raw_stream[0] < 225 {
+        let p0 = raw_stream[0];
+        let lc = u32::from(p0 % 9);
+        let lp = u32::from((p0 / 9) % 5);
+        let pb = u32::from(p0 / 45);
+        if let Ok(out) = pbzx_xz::decode_raw_lzma_stream(lc, lp, pb, &raw_stream[5..], max_out)
+            && !out.is_empty()
+        {
+            return Some(out);
+        }
+    }
+    // 2. LZMA2 (1-byte dict prop + raw LZMA2 chunks)
+    if raw_stream.len() >= 4
+        && raw_stream[0] <= 40
+        && let Ok(out) = pbzx_xz::decode_lzma2_raw(&raw_stream[1..], max_out)
+        && !out.is_empty()
+    {
+        return Some(out);
+    }
+    // 3. Zlib
+    let mut dec = flate2::read::ZlibDecoder::new(raw_stream.as_slice());
+    let mut out = Vec::new();
+    if dec
+        .by_ref()
+        .take(max_out as u64)
+        .read_to_end(&mut out)
+        .is_ok()
+        && !out.is_empty()
+    {
+        return Some(out);
+    }
+    None
+}
+
+fn decode_one_inno_zlb_stream(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
+    if !slice.starts_with(b"zlb\x1a") || slice.len() < 10 {
+        // Also support Inno 6.3 CRC-framed inline blocks without `"zlb\x1a"` magic!
+        return decode_inno_crc_framed_block(slice, max_out);
+    }
     let body = &slice[4..];
+    // Case A0: Inno Setup 6.x LZMA2 (`zlb\x1a` + 1-byte dict_prop `<= 40` + LZMA2 chunk control >= 0x80).
+    if body.len() >= 8 && body[0] <= 40 && body[1] >= 0x80 {
+        if let Ok(out) = pbzx_xz::decode_lzma2_raw(&body[1..], max_out)
+            && !out.is_empty()
+        {
+            return Some(out);
+        }
+    }
     // Case A: Inno Setup 5/6 unchunked LZMA1 (`zlb\x1a` + 5-byte props + raw LZMA1 stream).
     if body.len() >= 6 && body[0] < 225 {
         let dict = u32::from_le_bytes([body[1], body[2], body[3], body[4]]);
@@ -934,7 +1033,7 @@ fn decode_one_inno_zlb_stream(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
             }
         }
     }
-    // Case B: CRC32-chunked `zlb\x1a` stream (LZMA1 or zlib).
+    // Case B: CRC32-chunked `zlb\x1a` stream (LZMA1, LZMA2, or zlib).
     if let Some(raw) = strip_inno_crc_chunks(slice) {
         if raw.len() >= 6 && raw[0] < 225 {
             let p0 = raw[0];
@@ -946,6 +1045,14 @@ fn decode_one_inno_zlb_stream(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
             {
                 return Some(out);
             }
+        }
+        if raw.len() >= 8
+            && raw[0] <= 40
+            && raw[1] >= 0x80
+            && let Ok(out) = pbzx_xz::decode_lzma2_raw(&raw[1..], max_out)
+            && !out.is_empty()
+        {
+            return Some(out);
         }
         let mut dec = flate2::read::ZlibDecoder::new(raw.as_slice());
         let mut out = Vec::new();
@@ -967,6 +1074,13 @@ fn decode_one_inno_zlb_stream(slice: &[u8], max_out: usize) -> Option<Vec<u8>> {
         .take(max_out as u64)
         .read_to_end(&mut out)
         .is_ok()
+        && !out.is_empty()
+    {
+        return Some(out);
+    }
+    // Case D: BZip2 immediately after `zlb\x1a`.
+    if body.starts_with(b"BZh")
+        && let Ok(out) = crate::game_formats::decode_bzip2(body, max_out)
         && !out.is_empty()
     {
         return Some(out);
@@ -2719,6 +2833,12 @@ impl VirtualDesktopContainer {
                     }
                     fs::write(&dst, &dec[off..off + sz])?;
                     written.push(rel.to_string_lossy().replace('\\', "/"));
+                }
+                // Always emit raw decompressed solid stream fallback if no PEs were carved.
+                if written.is_empty() && !dec.is_empty() {
+                    let dst = out_dir.join("inno_setup1_decompressed.bin");
+                    fs::write(&dst, &dec)?;
+                    written.push("inno_setup1_decompressed.bin".to_owned());
                 }
             }
         } else if self.kind == InstallerKind::Nsis {

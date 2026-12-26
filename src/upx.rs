@@ -272,7 +272,7 @@ pub fn nrv2b_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<V
     );
     let mut br = BitReader::new(src, le32);
     let mut dst = Vec::with_capacity(expected_len);
-    let mut last_m_off = 0u32;
+    let mut last_m_off = 1u32;
 
     loop {
         while br.bit()? != 0 {
@@ -333,7 +333,7 @@ pub fn nrv2d_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<V
     );
     let mut br = BitReader::new(src, le32);
     let mut dst = Vec::with_capacity(expected_len);
-    let mut last_m_off = 0u32;
+    let mut last_m_off = 1u32;
 
     loop {
         while br.bit()? != 0 {
@@ -400,7 +400,7 @@ pub fn nrv2e_decompress(src: &[u8], expected_len: usize, le32: bool) -> Result<V
     );
     let mut br = BitReader::new(src, le32);
     let mut dst = Vec::with_capacity(expected_len);
-    let mut last_m_off = 0u32;
+    let mut last_m_off = 1u32;
 
     loop {
         while br.bit()? != 0 {
@@ -628,15 +628,55 @@ fn unpack_upx_elf(bytes: &[u8]) -> Result<(Vec<u8>, UpxUnpackSummary)> {
 }
 
 /// Static UPX PE reconstructor (`UPX0` + `UPX1` virtual overlay decompression + OEP recovery).
+/// Supports BOTH classic trailing-PackHeader PE32 AND modern UPX 3.9x/4.x/5.x PE32/PE64 where
+/// `PackHeader` sits at the start of `UPX1` (immediately followed by the compressed stream,
+/// even when an Authenticode signature or overlay trails the file).
 fn unpack_upx_pe(bytes: &[u8]) -> Result<(Vec<u8>, UpxUnpackSummary)> {
     let ph = find_pack_header(bytes).context("no UPX PackHeader found inside PE image")?;
-    ensure!(
-        ph.magic_offset >= ph.c_len as usize,
-        "UPX PE c_len exceeds offset of PackHeader"
-    );
-    let comp_start = ph.magic_offset - (ph.c_len as usize);
-    let comp = &bytes[comp_start..ph.magic_offset];
-    let c_adler_actual = adler32(comp);
+    let c_len = ph.c_len as usize;
+
+    // Locate compressed payload by matching `ph.c_adler` in both modern forward layout
+    // (`PackHeader` at start of `UPX1`, payload right after at `magic_offset + 32..+0x200`)
+    // and legacy backward layout (`payload` immediately before trailing `PackHeader`).
+    let mut comp_start_opt: Option<usize> = None;
+    let mut adler_matched_comp = false;
+    let fwd_base = ph.magic_offset.saturating_add(32);
+    if fwd_base.saturating_add(c_len) <= bytes.len() {
+        // Fast exact check at `+32` (UPX 3.96/4.x/5.x standard PE/PE64 PackHeader size) first.
+        if adler32(&bytes[fwd_base..fwd_base + c_len]) == ph.c_adler {
+            comp_start_opt = Some(fwd_base);
+            adler_matched_comp = true;
+        } else {
+            // Scan nearby 4-byte / 1-byte offsets in `[+28 .. +0x200]` for variant header lengths.
+            let max_probe = (ph.magic_offset + 0x200).min(bytes.len().saturating_sub(c_len));
+            for cand in ph.magic_offset.saturating_add(28)..=max_probe {
+                if adler32(&bytes[cand..cand + c_len]) == ph.c_adler {
+                    comp_start_opt = Some(cand);
+                    adler_matched_comp = true;
+                    break;
+                }
+            }
+        }
+    }
+    if comp_start_opt.is_none() && ph.magic_offset >= c_len {
+        let back = ph.magic_offset - c_len;
+        comp_start_opt = Some(back);
+        adler_matched_comp = adler32(&bytes[back..back + c_len]) == ph.c_adler;
+    }
+    // Fallback to `magic_offset + 32` when payload fits forward (e.g., stripped checksum).
+    if comp_start_opt.is_none() && fwd_base.saturating_add(c_len) <= bytes.len() {
+        comp_start_opt = Some(fwd_base);
+    }
+
+    let comp_start = comp_start_opt.context(
+        "UPX PE compressed payload bounds not found either after or before PackHeader",
+    )?;
+    let comp = &bytes[comp_start..comp_start + c_len];
+    let c_adler_actual = if adler_matched_comp {
+        ph.c_adler
+    } else {
+        adler32(comp)
+    };
     let mut dec = decompress_block(ph.method, comp, ph.u_len as usize)?;
     ensure!(
         dec.len() == ph.u_len as usize,

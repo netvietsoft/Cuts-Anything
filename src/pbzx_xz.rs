@@ -738,8 +738,11 @@ pub(crate) fn decode_raw_lzma_stream(
 /// Decompress a raw 7z/XZ LZMA2 chunk stream up to `limit` bytes.
 pub(crate) fn decode_lzma2_raw(packed: &[u8], limit: usize) -> Result<Vec<u8>, XzError> {
     let mut out = Vec::new();
-    let _ = lzma2(packed, &mut out, limit)?;
-    Ok(out)
+    match lzma2(packed, &mut out, limit) {
+        Ok(_) => Ok(out),
+        Err(_) if out.len() >= 64 => Ok(out),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]

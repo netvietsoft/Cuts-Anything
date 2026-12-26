@@ -367,13 +367,14 @@ pub fn detect_web_game_engine(input: &Path) -> Result<WebGameDetection> {
             has_cocos = true;
         }
 
-        // Probe binary container magics
+        // Probe binary container magics (including `.bin` for Playgama gzipped/brotli WASM engines!)
         if matches!(
             ext.as_str(),
             "pck"
                 | "swf"
                 | "arci"
                 | "data"
+                | "bin"
                 | "unityweb"
                 | "br"
                 | "gz"
@@ -385,6 +386,30 @@ pub fn detect_web_game_engine(input: &Path) -> Result<WebGameDetection> {
                 | "ios"
         ) || fname.contains(".data")
         {
+            if ext == "bin" && let Ok(mut f) = File::open(p) {
+                let mut h = [0u8; 64];
+                if let Ok(n) = f.read(&mut h) && n >= 4 {
+                    if h[..n].starts_with(b"\x00asm") {
+                        wasm_bytes = wasm_bytes.saturating_add(sz);
+                        primary_containers.push(p.display().to_string());
+                    } else if h[..n].starts_with(b"\x1f\x8b") {
+                        // Sniff gzipped WASM inside `.bin` (e.g., Playgama `playgama-engine-code.bin`).
+                        if let Ok(raw_f) = File::open(p) {
+                            let mut gz = flate2::read::GzDecoder::new(raw_f);
+                            let mut inner = [0u8; 4];
+                            if gz.read_exact(&mut inner).is_ok() && &inner == b"\x00asm" {
+                                wasm_bytes = wasm_bytes.saturating_add(sz);
+                                primary_containers.push(p.display().to_string());
+                            }
+                        }
+                    } else if let Ok(Some((_, unity_webgl::WebglInnerKind::Wasm))) =
+                        unity_webgl::probe_file(p)
+                    {
+                        wasm_bytes = wasm_bytes.saturating_add(sz);
+                        primary_containers.push(p.display().to_string());
+                    }
+                }
+            }
             if matches!(ext.as_str(), "win" | "unx" | "droid" | "ios")
                 && let Ok(mut f) = File::open(p)
             {

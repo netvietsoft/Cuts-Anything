@@ -22,7 +22,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 const MAX_XML_ENTRY_BYTES: usize = 16 * 1024 * 1024;
-const MAX_LAYOUT_FILES: usize = 512;
+const MAX_LAYOUT_FILES: usize = 2048;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ViewContainerNode {
@@ -216,14 +216,68 @@ fn parse_view_hierarchy(xml: &str) -> (Option<ViewContainerNode>, Vec<String>) {
     (root, view_ids.into_iter().collect())
 }
 
-/// Builds a full `0x7f...... -> @type/name` map AND reconstructs `values/{strings,colors,integers,bools,ids,public}.xml` from `resources.arsc`.
+/// Decode an Android complex dimension / fraction value into standard XML units (`dp`/`sp`/`px`/`pt`/`in`/`mm`).
+fn format_android_dimension(data: u32) -> String {
+    const UNITS: [&str; 6] = ["px", "dp", "sp", "pt", "in", "mm"];
+    const RADIX_MULTS: [f64; 4] = [
+        1.0 / 256.0,
+        1.0 / (1u32 << 15) as f64,
+        1.0 / (1u32 << 23) as f64,
+        1.0 / (1u32 << 31) as f64,
+    ];
+    let mantissa = (data as i32) >> 8;
+    let radix = ((data >> 4) & 0x3) as usize;
+    let unit = (data & 0xF) as usize;
+    let val = (mantissa as f64) * RADIX_MULTS[radix] * 256.0;
+    let unit_str = UNITS.get(unit).copied().unwrap_or("px");
+    if (val - val.round()).abs() < 1e-4 {
+        format!("{}{}", val.round() as i64, unit_str)
+    } else {
+        format!("{val:.2}{unit_str}")
+    }
+}
+
+fn sanitize_res_filename(raw: &str, fallback_idx: usize) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' || ch == '.' {
+            out.push(ch);
+        } else {
+            let _ = write!(out, "u{:x}", ch as u32);
+        }
+    }
+    let clean = out.trim_matches(['.', '-', '_']).to_owned();
+    if clean.is_empty() {
+        format!("res_{fallback_idx:04}")
+    } else if clean.len() > 80 {
+        format!("{}_{fallback_idx:04}", &clean[..64])
+    } else {
+        clean
+    }
+}
+
+/// Builds a full `0x7f...... -> @type/name` map, archive-path -> `(type, name)` reverse map
+/// (for AndResGuard / MT-ResGuard obfuscated XML entries), AND reconstructs
+/// `values/{strings,colors,dimens,integers,bools,ids,plurals,arrays,styles,public}.xml` from `resources.arsc`.
 pub fn reconstruct_values_from_arsc(
     arsc_bytes: &[u8],
 ) -> (BTreeMap<u32, String>, BTreeMap<String, String>) {
+    let (id_map, values_xml, _) = reconstruct_values_and_paths_from_arsc(arsc_bytes);
+    (id_map, values_xml)
+}
+
+pub fn reconstruct_values_and_paths_from_arsc(
+    arsc_bytes: &[u8],
+) -> (
+    BTreeMap<u32, String>,
+    BTreeMap<String, String>,
+    BTreeMap<String, (String, String)>,
+) {
     let mut id_map = BTreeMap::new();
     let mut values_xml = BTreeMap::new();
+    let mut path_to_res: BTreeMap<String, (String, String)> = BTreeMap::new();
     let Ok(parsed) = android_resources::parse(arsc_bytes) else {
-        return (id_map, values_xml);
+        return (id_map, values_xml, path_to_res);
     };
 
     let mut global_pool_offset: Option<usize> = None;
@@ -266,18 +320,47 @@ pub fn reconstruct_values_from_arsc(
         }
     }
 
+    // Index BagItem rows by `(config_offset, resource_id)` so we can reconstruct
+    // `styles.xml`, `plurals.xml`, and `arrays.xml` in one pass.
+    let mut bag_items_by_res: BTreeMap<(usize, u32), Vec<(u32, android_resources::ResourceValue)>> =
+        BTreeMap::new();
+    for row in &parsed.rows {
+        if let ResourceRecord::BagItem {
+            config_offset,
+            resource_id,
+            name_id,
+            value,
+            ..
+        } = &row.record
+        {
+            bag_items_by_res
+                .entry((*config_offset, *resource_id))
+                .or_default()
+                .push((*name_id, value.clone()));
+        }
+    }
+
     let mut strings_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
     let mut colors_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+    let mut dimens_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
     let mut bools_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
     let mut ints_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
     let mut ids_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+    let mut plurals_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+    let mut arrays_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+    let mut styles_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
     let mut public_xml = String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
-    let mut seen_entries: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut seen_public_ids: BTreeSet<u32> = BTreeSet::new();
+    let mut seen_bags: BTreeSet<u32> = BTreeSet::new();
     let mut has_s = false;
     let mut has_c = false;
+    let mut has_d = false;
     let mut has_b = false;
     let mut has_i = false;
     let mut has_id = false;
+    let mut has_pl = false;
+    let mut has_arr = false;
+    let mut has_st = false;
     let mut has_pub = false;
 
     for row in &parsed.rows {
@@ -296,7 +379,7 @@ pub fn reconstruct_values_from_arsc(
             .unwrap_or("res");
         id_map.insert(entry.resource_id, format!("@{tname}/{key}"));
 
-        if seen_entries.insert((tname.to_owned(), key.clone())) {
+        if seen_public_ids.insert(entry.resource_id) {
             let _ = writeln!(
                 public_xml,
                 "  <public type=\"{}\" name=\"{}\" id=\"0x{:08x}\" />",
@@ -307,73 +390,181 @@ pub fn reconstruct_values_from_arsc(
             has_pub = true;
         }
 
-        let val_opt = match &entry.contents {
-            EntryContents::Simple { value } | EntryContents::Compact { value } => Some(value),
-            EntryContents::Bag { .. } => None,
-        };
-        let Some(val) = val_opt else {
-            if tname == "id" {
-                let _ = writeln!(
-                    ids_xml,
-                    "  <item type=\"id\" name=\"{}\" />",
-                    escape_xml(key)
-                );
-                has_id = true;
+        match &entry.contents {
+            EntryContents::Bag { parent_id, .. } => {
+                if !seen_bags.insert(entry.resource_id) {
+                    continue;
+                }
+                let items = bag_items_by_res
+                    .get(&(entry.config_offset, entry.resource_id))
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                if tname == "plurals" && !items.is_empty() {
+                    let _ = writeln!(plurals_xml, "  <plurals name=\"{}\">", escape_xml(key));
+                    for (nid, v) in items {
+                        let qty = match *nid {
+                            0x0100_0004 => "other",
+                            0x0100_0005 => "zero",
+                            0x0100_0006 => "one",
+                            0x0100_0007 => "two",
+                            0x0100_0008 => "few",
+                            0x0100_0009 => "many",
+                            _ => "other",
+                        };
+                        let p_off = v.string_pool_offset.or(global_pool_offset);
+                        if v.value_type == 0x03
+                            && let Some(po2) = p_off
+                            && let Some(txt) = strings.get(&(po2, v.value_data))
+                        {
+                            let _ = writeln!(
+                                plurals_xml,
+                                "    <item quantity=\"{qty}\">{}</item>",
+                                escape_xml(txt)
+                            );
+                        }
+                    }
+                    plurals_xml.push_str("  </plurals>\n");
+                    has_pl = true;
+                } else if tname == "array" && !items.is_empty() {
+                    let _ = writeln!(arrays_xml, "  <array name=\"{}\">", escape_xml(key));
+                    for (_, v) in items {
+                        let p_off = v.string_pool_offset.or(global_pool_offset);
+                        if v.value_type == 0x03
+                            && let Some(po2) = p_off
+                            && let Some(txt) = strings.get(&(po2, v.value_data))
+                        {
+                            let _ = writeln!(arrays_xml, "    <item>{}</item>", escape_xml(txt));
+                        } else if v.value_type == 0x10 {
+                            let _ = writeln!(arrays_xml, "    <item>{}</item>", v.value_data as i32);
+                        }
+                    }
+                    arrays_xml.push_str("  </array>\n");
+                    has_arr = true;
+                } else if tname == "style" && (!items.is_empty() || *parent_id != 0) {
+                    if *parent_id != 0 {
+                        let _ = writeln!(
+                            styles_xml,
+                            "  <style name=\"{}\" parent=\"@0x{:08x}\">",
+                            escape_xml(key),
+                            parent_id
+                        );
+                    } else {
+                        let _ = writeln!(styles_xml, "  <style name=\"{}\">", escape_xml(key));
+                    }
+                    for (nid, v) in items {
+                        let p_off = v.string_pool_offset.or(global_pool_offset);
+                        let rendered = if v.value_type == 0x03
+                            && let Some(po2) = p_off
+                            && let Some(txt) = strings.get(&(po2, v.value_data))
+                        {
+                            escape_xml(txt)
+                        } else if (0x1c..=0x1f).contains(&v.value_type) {
+                            format!("#{:08x}", v.value_data)
+                        } else if v.value_type == 0x05 {
+                            format_android_dimension(v.value_data)
+                        } else if v.value_type == 0x12 {
+                            if v.value_data != 0 {
+                                "true".into()
+                            } else {
+                                "false".into()
+                            }
+                        } else if v.value_type == 0x01 {
+                            format!("@0x{:08x}", v.value_data)
+                        } else {
+                            format!("0x{:x}", v.value_data)
+                        };
+                        let _ = writeln!(
+                            styles_xml,
+                            "    <item name=\"attr_0x{:08x}\">{rendered}</item>",
+                            nid
+                        );
+                    }
+                    styles_xml.push_str("  </style>\n");
+                    has_st = true;
+                } else if tname == "id" {
+                    let _ = writeln!(
+                        ids_xml,
+                        "  <item type=\"id\" name=\"{}\" />",
+                        escape_xml(key)
+                    );
+                    has_id = true;
+                }
+                continue;
             }
-            continue;
-        };
-
-        match tname {
-            "string" if val.value_type == 0x03 => {
-                let pool_key = val.string_pool_offset.or(global_pool_offset);
-                if let Some(p_off) = pool_key
+            EntryContents::Simple { value: val } | EntryContents::Compact { value: val } => {
+                // Record archive file-path -> (type, key) reverse index for obfuscated AXML layouts/menus/xmls.
+                if val.value_type == 0x03
+                    && let Some(p_off) = val.string_pool_offset.or(global_pool_offset)
                     && let Some(text_val) = strings.get(&(p_off, val.value_data))
                 {
-                    let _ = writeln!(
-                        strings_xml,
-                        "  <string name=\"{}\">{}</string>",
-                        escape_xml(key),
-                        escape_xml(text_val)
-                    );
-                    has_s = true;
+                    if tname != "string"
+                        && !text_val.is_empty()
+                        && !text_val.contains('\n')
+                        && text_val.len() <= 256
+                    {
+                        path_to_res
+                            .entry(text_val.clone())
+                            .or_insert_with(|| (tname.to_owned(), key.clone()));
+                    }
+                    if tname == "string" {
+                        let _ = writeln!(
+                            strings_xml,
+                            "  <string name=\"{}\">{}</string>",
+                            escape_xml(key),
+                            escape_xml(text_val)
+                        );
+                        has_s = true;
+                    }
+                } else {
+                    match tname {
+                        "color" if (0x1c..=0x1f).contains(&val.value_type) => {
+                            let _ = writeln!(
+                                colors_xml,
+                                "  <color name=\"{}\">#{:08x}</color>",
+                                escape_xml(key),
+                                val.value_data
+                            );
+                            has_c = true;
+                        }
+                        "dimen" if val.value_type == 0x05 => {
+                            let _ = writeln!(
+                                dimens_xml,
+                                "  <dimen name=\"{}\">{}</dimen>",
+                                escape_xml(key),
+                                format_android_dimension(val.value_data)
+                            );
+                            has_d = true;
+                        }
+                        "bool" if val.value_type == 0x12 => {
+                            let _ = writeln!(
+                                bools_xml,
+                                "  <bool name=\"{}\">{}</bool>",
+                                escape_xml(key),
+                                if val.value_data != 0 { "true" } else { "false" }
+                            );
+                            has_b = true;
+                        }
+                        "integer" if val.value_type == 0x10 => {
+                            let _ = writeln!(
+                                ints_xml,
+                                "  <integer name=\"{}\">{}</integer>",
+                                escape_xml(key),
+                                val.value_data as i32
+                            );
+                            has_i = true;
+                        }
+                        "id" => {
+                            let _ = writeln!(
+                                ids_xml,
+                                "  <item type=\"id\" name=\"{}\" />",
+                                escape_xml(key)
+                            );
+                            has_id = true;
+                        }
+                        _ => {}
+                    }
                 }
             }
-            "color" if (0x1c..=0x1f).contains(&val.value_type) => {
-                let _ = writeln!(
-                    colors_xml,
-                    "  <color name=\"{}\">#{:08x}</color>",
-                    escape_xml(key),
-                    val.value_data
-                );
-                has_c = true;
-            }
-            "bool" if val.value_type == 0x12 => {
-                let _ = writeln!(
-                    bools_xml,
-                    "  <bool name=\"{}\">{}</bool>",
-                    escape_xml(key),
-                    if val.value_data != 0 { "true" } else { "false" }
-                );
-                has_b = true;
-            }
-            "integer" if val.value_type == 0x10 => {
-                let _ = writeln!(
-                    ints_xml,
-                    "  <integer name=\"{}\">{}</integer>",
-                    escape_xml(key),
-                    val.value_data as i32
-                );
-                has_i = true;
-            }
-            "id" => {
-                let _ = writeln!(
-                    ids_xml,
-                    "  <item type=\"id\" name=\"{}\" />",
-                    escape_xml(key)
-                );
-                has_id = true;
-            }
-            _ => {}
         }
     }
 
@@ -384,6 +575,10 @@ pub fn reconstruct_values_from_arsc(
     if has_c {
         colors_xml.push_str("</resources>\n");
         values_xml.insert("android/res/values/colors.xml".into(), colors_xml);
+    }
+    if has_d {
+        dimens_xml.push_str("</resources>\n");
+        values_xml.insert("android/res/values/dimens.xml".into(), dimens_xml);
     }
     if has_b {
         bools_xml.push_str("</resources>\n");
@@ -397,11 +592,36 @@ pub fn reconstruct_values_from_arsc(
         ids_xml.push_str("</resources>\n");
         values_xml.insert("android/res/values/ids.xml".into(), ids_xml);
     }
+    if has_pl {
+        plurals_xml.push_str("</resources>\n");
+        values_xml.insert("android/res/values/plurals.xml".into(), plurals_xml);
+    }
+    if has_arr {
+        arrays_xml.push_str("</resources>\n");
+        values_xml.insert("android/res/values/arrays.xml".into(), arrays_xml);
+    }
+    if has_st {
+        styles_xml.push_str("</resources>\n");
+        values_xml.insert("android/res/values/styles.xml".into(), styles_xml);
+    }
     if has_pub {
         public_xml.push_str("</resources>\n");
         values_xml.insert("android/res/values/public.xml".into(), public_xml);
     }
-    (id_map, values_xml)
+    (id_map, values_xml, path_to_res)
+}
+
+fn is_unlikely_axml_asset(lower: &str) -> bool {
+    const NON_XML_EXTS: &[&str] = &[
+        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ico", ".mp3", ".ogg", ".wav", ".m4a",
+        ".mp4", ".webm", ".ttf", ".otf", ".woff", ".woff2", ".dex", ".so", ".arsc", ".sf", ".rsa",
+        ".dsa", ".ec", ".mf", ".bin", ".dat", ".pak", ".json", ".txt", ".properties", ".kotlin_builtins",
+        ".version", ".pro", ".cfg", ".cert", ".pem",
+    ];
+    lower.starts_with("meta-inf/")
+        || lower.starts_with("lib/")
+        || lower.starts_with("assets/")
+        || NON_XML_EXTS.iter().any(|ext| lower.ends_with(ext))
 }
 
 fn collect_xml_entries_from_apk(
@@ -425,19 +645,7 @@ fn collect_xml_entries_from_apk(
         };
         let name = name_cow.into_owned();
         let lower = name.to_ascii_lowercase();
-        let is_xml = lower == "androidmanifest.xml"
-            || (lower.starts_with("res/")
-                && lower.ends_with(".xml")
-                && (lower.contains("/layout")
-                    || lower.contains("/navigation")
-                    || lower.contains("/menu")
-                    || lower.contains("/xml")));
-        if is_xml && out.len() < MAX_LAYOUT_FILES {
-            let mut buf = Vec::new();
-            if entry.read_to_end(&mut buf).is_ok() {
-                out.push((name, buf));
-            }
-        } else if lower == "resources.arsc" && arsc_out.is_none() {
+        if lower == "resources.arsc" && arsc_out.is_none() {
             let mut buf = Vec::new();
             if entry.read_to_end(&mut buf).is_ok() {
                 *arsc_out = Some(buf);
@@ -446,6 +654,39 @@ fn collect_xml_entries_from_apk(
             let mut buf = Vec::new();
             if entry.read_to_end(&mut buf).is_ok() {
                 dex_out.push(buf);
+            }
+        } else if out.len() < MAX_LAYOUT_FILES {
+            let explicit_xml = lower == "androidmanifest.xml"
+                || (lower.starts_with("res/")
+                    && lower.ends_with(".xml")
+                    && (lower.contains("/layout")
+                        || lower.contains("/navigation")
+                        || lower.contains("/menu")
+                        || lower.contains("/xml")));
+            // Also detect obfuscated AndResGuard / MT-ResGuard binary AXML files anywhere
+            // (root Unicode `*.xml`, `res/<obf>`, `r/<obf>`) by inspecting the 4-byte AXML magic `0x00080003`.
+            let probe_axml = !explicit_xml
+                && entry.size() >= 8
+                && entry.size() <= 4 * 1024 * 1024
+                && !is_unlikely_axml_asset(&lower)
+                && (lower.ends_with(".xml")
+                    || lower.starts_with("res/")
+                    || lower.starts_with("r/")
+                    || !lower.contains('/'));
+            if explicit_xml {
+                let mut buf = Vec::new();
+                if entry.read_to_end(&mut buf).is_ok() {
+                    out.push((name, buf));
+                }
+            } else if probe_axml {
+                let mut hdr = [0u8; 4];
+                if entry.read_exact(&mut hdr).is_ok() && android_axml::has_magic(&hdr) {
+                    let mut buf = Vec::with_capacity(entry.size() as usize);
+                    buf.extend_from_slice(&hdr);
+                    if entry.read_to_end(&mut buf).is_ok() {
+                        out.push((name, buf));
+                    }
+                }
             }
         }
     }
@@ -587,19 +828,32 @@ pub fn reconstruct_android_components(
             let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
             let batch = vc.read_entries_batch(|e| {
                 let lower = e.virtual_path.to_ascii_lowercase();
-                let is_xml = lower == "androidmanifest.xml"
-                    || lower.ends_with("/androidmanifest.xml")
-                    || (lower.ends_with(".xml")
-                        && (lower.contains("/layout")
-                            || lower.contains("/navigation")
-                            || lower.contains("/menu")
-                            || lower.contains("/xml")));
                 let is_res = lower == "resources.arsc"
                     || lower == "resources.pb"
                     || lower.ends_with("/resources.pb");
                 let is_dex = lower.ends_with(".dex")
                     && (lower.starts_with("classes") || lower.contains("/dex/classes"));
-                is_xml || is_res || is_dex
+                let skip_media = lower.ends_with(".png")
+                    || lower.ends_with(".webp")
+                    || lower.ends_with(".jpg")
+                    || lower.ends_with(".jpeg")
+                    || lower.ends_with(".gif")
+                    || lower.ends_with(".mp3")
+                    || lower.ends_with(".ogg")
+                    || lower.ends_with(".wav")
+                    || lower.ends_with(".mp4")
+                    || lower.ends_with(".so")
+                    || lower.ends_with(".ttf")
+                    || lower.ends_with(".otf")
+                    || lower.ends_with(".rsa")
+                    || lower.ends_with(".sf")
+                    || lower.ends_with(".mf")
+                    || lower.starts_with("meta-inf/");
+                let is_xml_cand = lower == "androidmanifest.xml"
+                    || lower.ends_with("/androidmanifest.xml")
+                    || lower.ends_with(".xml")
+                    || (!skip_media && e.size >= 16 && e.size <= 512 * 1024);
+                is_xml_cand || is_res || is_dex
             })?;
             for (_, vp, buf) in batch {
                 let lower = vp.to_ascii_lowercase();
@@ -611,7 +865,11 @@ pub fn reconstruct_android_components(
                     pb_res_bytes_opt = Some(buf);
                 } else if lower.ends_with(".dex") && dex_blobs.len() < 8 {
                     dex_blobs.push(buf);
-                } else if lower.ends_with(".xml") && xml_entries.len() < MAX_LAYOUT_FILES {
+                } else if (android_axml::has_magic(&buf)
+                    || crate::aab_proto::looks_like_pb_xml(&buf)
+                    || lower.ends_with(".xml"))
+                    && xml_entries.len() < MAX_LAYOUT_FILES
+                {
                     xml_entries.push((vp, buf));
                 }
             }
@@ -678,37 +936,38 @@ pub fn reconstruct_android_components(
         }
     }
 
-    let (res_id_map, values_files) = match (arsc_bytes_opt.as_deref(), pb_res_bytes_opt.as_deref())
-    {
-        (Some(ab), _) => reconstruct_values_from_arsc(ab),
-        (None, Some(pb)) => {
-            if let Ok(sum) = crate::aab_proto::decode_pb_resources(pb) {
-                let mut vf = BTreeMap::new();
-                if !sum.string_values.is_empty() {
-                    let mut sx =
-                        String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
-                    for (k, v) in &sum.string_values {
-                        let _ = writeln!(
-                            sx,
-                            "  <string name=\"{}\">{}</string>",
-                            escape_xml(k),
-                            escape_xml(v)
-                        );
+    let (res_id_map, values_files, path_to_res) =
+        match (arsc_bytes_opt.as_deref(), pb_res_bytes_opt.as_deref()) {
+            (Some(ab), _) => reconstruct_values_and_paths_from_arsc(ab),
+            (None, Some(pb)) => {
+                if let Ok(sum) = crate::aab_proto::decode_pb_resources(pb) {
+                    let mut vf = BTreeMap::new();
+                    if !sum.string_values.is_empty() {
+                        let mut sx =
+                            String::from("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+                        for (k, v) in &sum.string_values {
+                            let _ = writeln!(
+                                sx,
+                                "  <string name=\"{}\">{}</string>",
+                                escape_xml(k),
+                                escape_xml(v)
+                            );
+                        }
+                        sx.push_str("</resources>\n");
+                        vf.insert("android/res/values/strings.xml".into(), sx);
                     }
-                    sx.push_str("</resources>\n");
-                    vf.insert("android/res/values/strings.xml".into(), sx);
+                    (sum.id_to_name, vf, BTreeMap::new())
+                } else {
+                    (BTreeMap::new(), BTreeMap::new(), BTreeMap::new())
                 }
-                (sum.id_to_name, vf)
-            } else {
-                (BTreeMap::new(), BTreeMap::new())
             }
-        }
-        (None, None) => (BTreeMap::new(), BTreeMap::new()),
-    };
+            (None, None) => (BTreeMap::new(), BTreeMap::new(), BTreeMap::new()),
+        };
 
     let mut decoded_layouts = Vec::new();
     let mut xml_outputs: Vec<(String, String)> = Vec::new();
-    for (arch_path, raw) in &xml_entries {
+    let mut used_out_paths: BTreeSet<String> = BTreeSet::new();
+    for (entry_idx, (arch_path, raw)) in xml_entries.iter().enumerate() {
         let decoded_str =
             if android_axml::has_magic(raw) || crate::aab_proto::looks_like_pb_xml(raw) {
                 android_axml::decode_with_resource_map(raw, true, Some(&res_id_map))
@@ -723,25 +982,54 @@ pub fn reconstruct_android_components(
             continue;
         };
         let norm = arch_path.replace('\\', "/");
-        let clean_rel = if norm.starts_with("android/") {
-            norm.clone()
-        } else {
-            format!("android/{norm}")
-        };
-        let layout_name = Path::new(&norm)
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| norm.clone());
-        let kind = if norm.contains("/navigation") {
-            "navigation"
-        } else if norm.contains("/menu") {
-            "menu"
-        } else if norm.eq_ignore_ascii_case("AndroidManifest.xml") {
-            "manifest"
-        } else {
-            "layout"
-        };
+        let arsc_hint = path_to_res.get(&norm);
         let (root, view_ids) = parse_view_hierarchy(&xml_text);
+        let root_tag = root.as_ref().map(|n| n.tag.as_str()).unwrap_or("");
+        let kind: &str = if norm.eq_ignore_ascii_case("AndroidManifest.xml") {
+            "manifest"
+        } else if let Some((rt, _)) = arsc_hint {
+            match rt.as_str() {
+                "layout" => "layout",
+                "menu" => "menu",
+                "navigation" => "navigation",
+                "drawable" | "color" => "drawable",
+                "anim" | "animator" | "interpolator" => "anim",
+                "xml" => "xml",
+                _ => "xml",
+            }
+        } else if norm.contains("/navigation") || root_tag == "navigation" {
+            "navigation"
+        } else if norm.contains("/menu") || root_tag == "menu" {
+            "menu"
+        } else if norm.contains("/layout") || is_android_container_tag(root_tag) {
+            "layout"
+        } else if matches!(root_tag, "vector" | "selector" | "shape" | "layer-list" | "ripple" | "animated-selector") {
+            "drawable"
+        } else {
+            "xml"
+        };
+        let layout_name = if let Some((_, rk)) = arsc_hint {
+            sanitize_res_filename(rk, entry_idx)
+        } else {
+            Path::new(&norm)
+                .file_stem()
+                .map(|s| sanitize_res_filename(&s.to_string_lossy(), entry_idx))
+                .unwrap_or_else(|| format!("res_{entry_idx:04}"))
+        };
+        let mut clean_rel = if norm.eq_ignore_ascii_case("AndroidManifest.xml") {
+            "android/AndroidManifest.xml".to_owned()
+        } else if norm.starts_with("android/") && norm.is_ascii() {
+            norm.clone()
+        } else if norm.starts_with("res/") && norm.ends_with(".xml") && norm.is_ascii() {
+            format!("android/{norm}")
+        } else {
+            format!("android/res/{kind}/{layout_name}.xml")
+        };
+        let low_rel = clean_rel.to_ascii_lowercase();
+        if !used_out_paths.insert(low_rel) {
+            clean_rel = format!("android/res/{kind}/{layout_name}_{entry_idx:04}.xml");
+            used_out_paths.insert(clean_rel.to_ascii_lowercase());
+        }
         let elem_count = xml_text.matches('<').count().saturating_sub(1);
         decoded_layouts.push(DecodedLayoutSummary {
             archive_path: norm,

@@ -1088,6 +1088,9 @@ enum Command {
         /// Maximum number of matched modules to output.
         #[arg(long, default_value_t = 64)]
         max_modules: usize,
+        /// Write reconstructed standalone `.py` files into this directory (Wave W4).
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: Option<PathBuf>,
         /// Print reconstructed Python pseudocode text instead of JSON.
         #[arg(long)]
         text: bool,
@@ -2400,7 +2403,7 @@ enum Command {
     /// Statically detect or unpack a UPX-compressed ELF/PE executable (NRV2B/2D/2E/LZMA + CT).
     UpxUnpack {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
         #[arg(long)]
         inspect_only: bool,
@@ -2701,7 +2704,7 @@ enum Command {
     /// Reconstruct Go native binaries (`gopclntab`) into idiomatic `.go` packages and `go.mod`.
     GoAst {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         package_filter: Option<String>,
@@ -2711,6 +2714,9 @@ enum Command {
         oss_policy: String,
         #[arg(long, default_value = ".cuts")]
         store: PathBuf,
+        /// Include full `.go` file sources in stdout JSON even when `--output-dir` is set.
+        #[arg(long)]
+        inline_source: bool,
     },
     /// Reconstruct Rust native binaries (`_R` v0 & legacy) into idiomatic `.rs` modules and `Cargo.toml`.
     RustAst {
@@ -3113,10 +3119,10 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Inspect or extract images, sounds, SymbolClass names, and ActionScript 3 DoABC blocks from a Flash `.swf` (`FWS`/`CWS`).
+    /// Inspect or extract images, sounds, SymbolClass names, AVM1/AVM2 scripts from a Flash `.swf` (`FWS`/`CWS`/`ZWS`).
     SwfUnpack {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         limit: usize,
@@ -3533,7 +3539,7 @@ enum Command {
     /// Reconstruct Android `res/layout/*.xml`, `res/values/*.xml`, View Containers & Dagger/Hilt DI graphs.
     AndroidRes {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: PathBuf,
         #[arg(long)]
         json: bool,
@@ -3582,7 +3588,7 @@ enum Command {
         export_redesign: Option<PathBuf>,
         #[arg(long)]
         show_secrets: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 64)]
         max_kotlin_classes: usize,
@@ -3621,7 +3627,7 @@ enum Command {
         natives: Vec<PathBuf>,
         #[arg(long, default_value_t = 64)]
         max_classes: usize,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         hide_synthetic: bool,
@@ -3653,7 +3659,7 @@ enum Command {
         /// Keep raw Jetpack Compose `Composer`/`$changed`/`$default` boilerplate instead of cleaning it.
         #[arg(long)]
         raw_compose: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
@@ -3670,7 +3676,7 @@ enum Command {
         oss_policy: String,
         #[arg(long)]
         oss_cache: Option<PathBuf>,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         /// Optional persistent store directory for `--compilable` (defaults to `<output_dir>/.cuts_cpp17_store`).
         #[arg(long)]
@@ -3708,6 +3714,9 @@ enum Command {
         class_filter: Option<String>,
         #[arg(long)]
         max_types: Option<usize>,
+        /// Maximum native IL2CPP method bodies to lift into C# (default 512).
+        #[arg(long, default_value_t = 512)]
+        max_native_methods: usize,
         #[arg(long, default_value = "auto")]
         oss_policy: String,
         #[arg(long)]
@@ -3718,7 +3727,7 @@ enum Command {
         /// Run balanced-brace & lexical syntax verification on emitted `.cs` files.
         #[arg(long)]
         verify_syntax: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
@@ -3735,7 +3744,7 @@ enum Command {
         /// Emit only app-author Dart libraries (exclude `dart:*` and `package:flutter/*`).
         #[arg(long)]
         app_only: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
@@ -3775,7 +3784,7 @@ enum Command {
     /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ/BCJ2/BZip2, Squirrel `.nupkg`, Inno, WiX Burn, MSI, CAB, RAR SFX).
     InstallerUnpack {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
         out: Option<PathBuf>,
         #[arg(long)]
         list_only: bool,
@@ -3870,6 +3879,148 @@ enum Command {
         /// Write a self-contained offline clickable HTML snapshot (`file:///` compatible) and exit.
         #[arg(long)]
         export_html: Option<PathBuf>,
+    },
+    /// Deobfuscate JavaScript files (string arrays, hex/unicode escapes, constant folding, property cleanup, Webpack modules).
+    JsDeobf {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+    },
+    /// Inspect or unpack Chromium/Electron DataPack `.pak` v4/v5 resource bundles with MIME sniffing.
+    PakUnpack {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+        #[arg(long, default_value_t = 4096)]
+        max_entries: usize,
+    },
+    /// Remap obfuscated Java/Kotlin sources using ProGuard/R8/Tiny v2 mapping files and/or Unicode identifier auto-deobfuscation.
+    Remap {
+        path: PathBuf,
+        #[arg(long)]
+        mapping: Option<PathBuf>,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        auto_unicode: bool,
+    },
+    /// Decompile a WebAssembly `.wasm` or compressed `.bin` (e.g., Playgama/Unity WebGL) into structured C-like AST functions.
+    WasmAst {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 128)]
+        max_functions: usize,
+    },
+    /// Run bounded symbolic execution and opaque-predicate / branch-constraint solving over a native function.
+    Symexec {
+        path: PathBuf,
+        #[arg(long, value_parser = parse_address)]
+        address: Option<u64>,
+        #[arg(long, value_parser = parse_address)]
+        target: Option<u64>,
+    },
+    /// Evaluate an ImHex-style `.hexpat` declarative binary struct template (inline string or `.hexpat` file path).
+    Hexpat {
+        path: PathBuf,
+        #[arg(long)]
+        pattern: String,
+    },
+    /// Generate benign Frida JS, GDB, or x64dbg function-tracing scripts from native exports or Android DEX classes.
+    HookGen {
+        path: PathBuf,
+        #[arg(long, default_value = "frida")]
+        target: String,
+        #[arg(long)]
+        filter: Option<String>,
+        #[arg(long, default_value_t = 64)]
+        max_hooks: usize,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+    },
+    /// Recover static Unreal Engine 4/5 C++ struct/class header layouts (`SDK_Structs.hpp`) from a binary.
+    UeSdk {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+    },
+    /// Inspect or unpack a `.NET 5–9` SingleFile AppHost bundle (`<PublishSingleFile>true</PublishSingleFile>`).
+    DotnetBundle {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
+    /// Export Perfare `Il2CppDumper`-compatible `script.json` and `il2cpp.h` from an IL2CPP APK/XAPK/metadata pair.
+    Il2cppPerfareExport {
+        path: PathBuf,
+        #[arg(long)]
+        metadata: Option<PathBuf>,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: PathBuf,
+    },
+    /// Export store annotations into a BinSync-compatible JSON or TOML collaboration state with behavioral function hashes.
+    BinsyncExport {
+        binary_id: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = "analyst")]
+        user: String,
+        #[arg(long, visible_aliases = ["out"])]
+        output: PathBuf,
+        #[arg(long)]
+        toml: bool,
+    },
+    /// Import a BinSync JSON state into the local store for a binary.
+    BinsyncImport {
+        binary_id: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        state: PathBuf,
+    },
+    /// Generate universal `RE_DOSSIER.md`, optional `GAME.md`, and compact `ai_context_pack.json` for any binary/app/game.
+    ReaDossier {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        game: bool,
+    },
+    /// Run a static Android DEX/APK source-to-sink security taint & permission-to-API mapping audit.
+    AndroidTaint { path: PathBuf },
+    /// Export the compact `CUTS_SKILL.md` AI Agent routing guide for Cuts Anything v2.0.
+    SkillExport {
+        #[arg(long, visible_aliases = ["out"])]
+        output: Option<PathBuf>,
+    },
+    /// Install or preview a `cuts-mcp` server configuration for Claude Desktop, Claude Code, Cursor, VS Code, or Antigravity.
+    McpInstall {
+        #[arg(long)]
+        client: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = ".")]
+        import_root: PathBuf,
+        #[arg(long, default_value = "compact")]
+        tools: String,
+        #[arg(long)]
+        print_only: bool,
+    },
+    /// Export a workspace (annotations, diagnostics, diagrams, reconstructed sources) into a single `.cutsproj` archive.
+    CutsprojExport {
+        workspace: PathBuf,
+        #[arg(long, visible_aliases = ["out"])]
+        output: PathBuf,
+    },
+    /// Unpack a `.cutsproj` single-file project bundle safely into an output directory.
+    CutsprojImport {
+        archive: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: PathBuf,
     },
 }
 
@@ -5115,6 +5266,7 @@ fn run(command: Command) -> Result<()> {
             scripts_only,
             code_index,
             max_modules,
+            output_dir,
             text,
         } => {
             run_pyc_dump(
@@ -5125,6 +5277,7 @@ fn run(command: Command) -> Result<()> {
                 scripts_only,
                 code_index,
                 max_modules,
+                output_dir.as_deref(),
                 text,
             )?;
         }
@@ -7006,6 +7159,7 @@ fn run(command: Command) -> Result<()> {
             max_functions,
             oss_policy,
             store,
+            inline_source,
         } => {
             let policy = cuts::oss_resolver::OssPolicy::parse(&oss_policy)?;
             let rep = cuts::go_ast::decompile_go_path(
@@ -7018,9 +7172,28 @@ fn run(command: Command) -> Result<()> {
                 },
             )?;
             if let Some(dir) = output_dir {
-                let _ = cuts::go_ast::write_go_project(&rep, &dir)?;
+                let written = cuts::go_ast::write_go_project(&rep, &dir)?;
+                if inline_source {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": rep.status,
+                            "go_version": rep.go_version,
+                            "module_path": rep.module_path,
+                            "packages_recovered": rep.packages_recovered,
+                            "functions_lifted": rep.functions_lifted,
+                            "stdlib_skipped": rep.stdlib_skipped,
+                            "files_emitted": rep.files.len(),
+                            "syntax_errors": rep.syntax_errors,
+                            "written_files": written,
+                        }))?
+                    );
+                }
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
             }
-            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::RustAst {
             path,
@@ -8555,6 +8728,7 @@ fn run(command: Command) -> Result<()> {
             metadata,
             class_filter,
             max_types,
+            max_native_methods,
             oss_policy,
             no_semantic_names,
             no_fold_properties,
@@ -8566,6 +8740,7 @@ fn run(command: Command) -> Result<()> {
             metadata.as_deref(),
             class_filter,
             max_types,
+            max_native_methods,
             &oss_policy,
             !no_semantic_names,
             !no_fold_properties,
@@ -8807,6 +8982,223 @@ fn run(command: Command) -> Result<()> {
                     cuts::studio_server::serve_studio_http(&workspace, &host, port),
                 )?;
             }
+        }
+        Command::JsDeobf { path, output } => {
+            let rep = cuts::js_deobf::deobfuscate_js_path(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PakUnpack {
+            path,
+            output,
+            list_only,
+            max_entries,
+        } => {
+            let out_opt = if list_only { None } else { output.as_deref() };
+            let rep = cuts::chromium_pak::unpack_chromium_pak_path(&path, out_opt, max_entries)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Remap {
+            path,
+            mapping,
+            output,
+            auto_unicode,
+        } => {
+            let rep = cuts::jvm_dex_deobf::remap_path_with_mapping(
+                &path,
+                mapping.as_deref(),
+                output.as_deref(),
+                auto_unicode,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::WasmAst {
+            path,
+            output_dir,
+            max_functions,
+        } => {
+            let rep =
+                cuts::wasm::decompile_wasm_file_to_ast(&path, output_dir.as_deref(), max_functions)?;
+            if output_dir.is_some() {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": rep.status,
+                        "input_path": rep.input_path,
+                        "was_compressed": rep.was_compressed,
+                        "raw_wasm_bytes": rep.raw_wasm_bytes,
+                        "function_count": rep.function_count,
+                        "imported_count": rep.imported_count,
+                        "exported_count": rep.exported_count,
+                        "decompiled_count": rep.decompiled_count,
+                        "written_files": rep.written_files,
+                    }))?
+                );
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::Symexec {
+            path,
+            address,
+            target,
+        } => {
+            let va = match address {
+                Some(v) => v,
+                None => artifact::inspect_page(&path, 0, 1)
+                    .ok()
+                    .and_then(|p| p.image.and_then(|i| i.entry))
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("no --address provided and binary has no entry point")
+                    })?,
+            };
+            let rep = cuts::symexec::run_symexec_on_binary(&path, va, target)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Hexpat { path, pattern } => {
+            let rep = cuts::hexpat::evaluate_hexpat_path(&path, &pattern)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HookGen {
+            path,
+            target,
+            filter,
+            max_hooks,
+            output,
+        } => {
+            let backend = cuts::hook_gen::HookBackend::parse(&target)?;
+            let rep = cuts::hook_gen::generate_hooks_for_path(
+                &path,
+                backend,
+                filter.as_deref(),
+                max_hooks,
+                output.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::UeSdk { path, output } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::unreal::dump_unreal_cpp_sdk(&bytes);
+            if let Some(out) = output {
+                if let Some(parent) = out.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out, &rep.cpp_header)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DotnetBundle {
+            path,
+            output,
+            list_only,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let out_opt = if list_only { None } else { output.as_deref() };
+            let rep = cuts::dotnet_aot::unpack_dotnet_singlefile_bundle(&bytes, out_opt)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Il2cppPerfareExport {
+            path,
+            metadata,
+            output_dir,
+        } => {
+            let (parsed, native_hint) = if let Some(meta_path) = metadata {
+                let raw_meta = std::fs::read(&meta_path)?;
+                let pm = cuts::il2cpp::recover_method_addresses(&path, &raw_meta)?;
+                (pm, Some(path.display().to_string()))
+            } else {
+                cuts::il2cpp::recover_parsed_metadata_from_container(&path, None)?
+            };
+            let (methods_exported, strings_exported) =
+                cuts::il2cpp::export_perfare_script_and_header(&parsed, &output_dir)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "ok",
+                    "metadata_version": parsed.version,
+                    "native_binary": native_hint,
+                    "methods_exported": methods_exported,
+                    "strings_exported": strings_exported,
+                    "script_json": output_dir.join("script.json").display().to_string(),
+                    "il2cpp_h": output_dir.join("il2cpp.h").display().to_string(),
+                }))?
+            );
+        }
+        Command::BinsyncExport {
+            binary_id,
+            store,
+            user,
+            output,
+            toml,
+        } => {
+            let rep =
+                cuts::binsync::export_binsync_state(&store, &binary_id, &user, &output, toml)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::BinsyncImport {
+            binary_id,
+            store,
+            state,
+        } => {
+            let rep = cuts::binsync::import_binsync_state(&store, &binary_id, &state, None)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::ReaDossier {
+            path,
+            output_dir,
+            game,
+        } => {
+            let rep = cuts::app_dossier::generate_rea_dossier(
+                &path,
+                &cuts::app_dossier::ReaDossierOptions {
+                    output_dir,
+                    game_mode: game,
+                    max_items: 64,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AndroidTaint { path } => {
+            let rep = cuts::taint_audit::audit_android_dex_taint(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SkillExport { output } => {
+            let md = cuts::binsync::export_ai_skill_markdown(output.as_deref())?;
+            if let Some(p) = output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": "ok",
+                        "output": p.display().to_string(),
+                        "bytes": md.len(),
+                    }))?
+                );
+            } else {
+                print!("{md}");
+            }
+        }
+        Command::McpInstall {
+            client,
+            store,
+            import_root,
+            tools,
+            print_only,
+        } => {
+            let rep =
+                cuts::binsync::install_mcp_config(&client, &store, &import_root, &tools, print_only)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CutsprojExport { workspace, output } => {
+            let rep = cuts::studio_server::export_cutsproj(&workspace, &output)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CutsprojImport {
+            archive,
+            output_dir,
+        } => {
+            let rep = cuts::studio_server::import_cutsproj(&archive, &output_dir)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
     }
     Ok(())
@@ -9368,6 +9760,7 @@ fn run_pyc_dump(
     scripts_only: bool,
     code_filter: Option<usize>,
     max_modules: usize,
+    output_dir: Option<&Path>,
     text: bool,
 ) -> Result<()> {
     let target = onecall::resolve_cli_target(store_path, target_arg, max_input_bytes)?;
@@ -9427,9 +9820,14 @@ fn run_pyc_dump(
 
     let mut output_modules = Vec::new();
     let mut rendered_text = String::new();
+    let mut written_py_files = Vec::new();
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+    }
     for ord in selected_ordinals {
         let m = &modules_meta[ord];
         let mut codes_json = Vec::new();
+        let mut codes_for_py: Vec<(usize, Vec<cuts::pyc_pseudocode::PycPseudocodeLine>)> = Vec::new();
         if text {
             rendered_text.push_str(&format!(
                 "# ================================================================\n# Module: {} ({}) [code_objects: {}]\n# ================================================================\n",
@@ -9463,7 +9861,9 @@ fn run_pyc_dump(
                     }
                 }
             }
-            if text {
+            if output_dir.is_some() {
+                codes_for_py.push((entry.code_index, lines_all));
+            } else if text {
                 if entry.code_index > 0 {
                     rendered_text.push('\n');
                 }
@@ -9479,7 +9879,36 @@ fn run_pyc_dump(
                 }));
             }
         }
-        if !text {
+        if let Some(dir) = output_dir {
+            let py_source = cuts::pyc_pseudocode::render_standalone_python_file(&codes_for_py);
+            let raw_name = if m.module_name.contains(':') {
+                m.module_name
+                    .rsplit(['/', '\\', ':'])
+                    .next()
+                    .unwrap_or("module")
+            } else {
+                m.module_name.as_str()
+            };
+            let stem: String = raw_name
+                .replace('\\', "/")
+                .trim_matches('/')
+                .trim_end_matches(".pyc")
+                .trim_end_matches(".py")
+                .replace("..", "_")
+                .chars()
+                .map(|c| match c {
+                    '<' | '>' | ':' | '"' | '|' | '?' | '*' => '_',
+                    _ => c,
+                })
+                .collect();
+            let stem = stem.trim_matches('_');
+            let rel = if stem.is_empty() {
+                format!("module_{ord}.py")
+            } else {
+                format!("{stem}.py")
+            };
+            write_rel_output(dir, &rel, &py_source, &mut written_py_files)?;
+        } else if !text {
             output_modules.push(serde_json::json!({
                 "module_ordinal": ord,
                 "module_name": m.module_name,
@@ -9493,7 +9922,17 @@ fn run_pyc_dump(
         }
     }
 
-    if text {
+    if output_dir.is_some() {
+        let report = serde_json::json!({
+            "binary_id": progress.binary_id,
+            "sweep_id": progress.sweep_id,
+            "status": progress.status,
+            "module_count": progress.module_count,
+            "code_object_count": progress.code_object_count,
+            "written_files": written_py_files,
+        });
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else if text {
         print!("{rendered_text}");
     } else {
         let report = serde_json::json!({
@@ -10881,11 +11320,13 @@ fn run_cpp_ast_cli(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn run_csharp_ast_cli(
     path: &Path,
     metadata: Option<&Path>,
     class_filter: Option<String>,
     max_types: Option<usize>,
+    max_native_methods: usize,
     oss_policy: &str,
     semantic_names: bool,
     fold_properties: bool,
@@ -10900,7 +11341,7 @@ fn run_csharp_ast_cli(
         None,
         &cuts::csharp_ast::CSharpDecompileOptions {
             max_types,
-            max_native_methods: 96,
+            max_native_methods,
             class_filter,
             oss_policy: policy,
             oss_cache: None,

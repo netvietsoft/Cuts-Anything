@@ -170,14 +170,147 @@ pub fn extract_dart_uris_and_channels(
     (uris.into_iter().collect(), channels)
 }
 
+/// Fast full-binary scanner for Dart `package:<pkg>/<path>.dart` URIs and Flutter
+/// `MethodChannel` / `EventChannel` strings (works across 25+ MB `libapp.so` binaries
+/// where the first 2,048 ELF strings precede the Dart Isolate snapshot).
+fn scan_dart_package_uris_and_channels_in_bytes(
+    bytes: &[u8],
+) -> (Vec<String>, Vec<FlutterChannelRecord>) {
+    let mut uris = BTreeSet::new();
+    let mut channels = Vec::new();
+    let mut seen_ch = BTreeSet::new();
+    let cap = bytes.len().min(128 * 1024 * 1024);
+    let data = &bytes[..cap];
+
+    // 1. Scan for `package:` URIs ending in `.dart`
+    let mut pos = 0usize;
+    while pos + 13 < data.len() && uris.len() < 8192 {
+        let Some(rel) = data[pos..].windows(8).position(|w| w == b"package:") else {
+            break;
+        };
+        let start = pos + rel;
+        let max_end = (start + 192).min(data.len());
+        let slice = &data[start..max_end];
+        if let Some(dart_rel) = slice.windows(5).position(|w| w == b".dart") {
+            let cand = &slice[..dart_rel + 5];
+            if cand
+                .iter()
+                .all(|&b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'/' | b'_' | b'-' | b'.'))
+                && let Ok(s) = std::str::from_utf8(cand)
+            {
+                uris.insert(s.to_owned());
+            }
+            pos = start + dart_rel + 5;
+        } else {
+            pos = start + 8;
+        }
+    }
+
+    // 2. Scan for `flutter/` and `plugins.flutter.io/` MethodChannel / EventChannel names
+    for prefix in [b"flutter/".as_slice(), b"plugins.flutter.io/".as_slice()] {
+        let mut p = 0usize;
+        while p + prefix.len() < data.len() && channels.len() < 256 {
+            let Some(rel) = data[p..].windows(prefix.len()).position(|w| w == prefix) else {
+                break;
+            };
+            let start = p + rel;
+            let mut end = start + prefix.len();
+            while end < data.len()
+                && end - start < 96
+                && (data[end].is_ascii_alphanumeric()
+                    || matches!(data[end], b'/' | b'.' | b'_' | b'-'))
+            {
+                end += 1;
+            }
+            if end > start + prefix.len()
+                && let Ok(ch) = std::str::from_utf8(&data[start..end])
+                && !ch.ends_with(".dart")
+                && !ch.ends_with(".so")
+                && !ch.contains("//")
+                && seen_ch.insert(ch.to_owned())
+            {
+                channels.push(FlutterChannelRecord {
+                    channel: ch.to_owned(),
+                    kind: "MethodChannel".into(),
+                    evidence: "dart_snapshot_full_scan".into(),
+                });
+            }
+            p = end.max(start + prefix.len());
+        }
+    }
+
+    (uris.into_iter().collect(), channels)
+}
+
 fn c_line_to_dart_stmt(line: &str) -> String {
     let t = line.trim();
-    if t.is_empty() || t == "}" {
+    if t.is_empty()
+        || t == "}"
+        || t == "{"
+        || t.starts_with("extern ")
+        || t.starts_with("#include")
+        || t.starts_with("uint64_t sub_")
+        || t.starts_with("uint32_t sub_")
+        || t.starts_with("int64_t sub_")
+        || t.starts_with("int32_t sub_")
+        || t.starts_with("void sub_")
+        || t.starts_with("/* ")
+    {
         return String::new();
     }
     let mut out = t.to_owned();
-    for pat in ["uint64_t ", "int64_t ", "uint32_t ", "int32_t ", "void* "] {
+    for pat in [
+        "uint64_t ",
+        "int64_t ",
+        "uint32_t ",
+        "int32_t ",
+        "uint16_t ",
+        "int16_t ",
+        "uint8_t ",
+        "int8_t ",
+        "uintptr_t ",
+        "size_t ",
+        "void* ",
+        "void *",
+    ] {
         out = out.replace(pat, "var ");
+    }
+    // Strip C pointer casts and dereference syntax so emitted Dart stays clean & readable.
+    for cast in [
+        "*(uint64_t *)",
+        "*(uint64_t*)",
+        "*(int64_t *)",
+        "*(int64_t*)",
+        "*(uint32_t *)",
+        "*(uint32_t*)",
+        "*(int32_t *)",
+        "*(int32_t*)",
+        "*(uint16_t *)",
+        "*(uint8_t *)",
+        "(uint64_t *)",
+        "(uint64_t*)",
+        "(uint32_t *)",
+        "(uint32_t*)",
+        "(int64_t)",
+        "(uint64_t)",
+        "(int32_t)",
+        "(uint32_t)",
+        "(int16_t)",
+        "(uint16_t)",
+        "(int8_t)",
+        "(uint8_t)",
+        "(uintptr_t)",
+        "(void *)",
+        "(void*)",
+    ] {
+        if out.contains(cast) {
+            out = out.replace(cast, "");
+        }
+    }
+    out = out.replace("->", ".").replace("NULL", "null");
+    // Collapse double `var var ` after cast stripping.
+    while out.contains("var var ") {
+        out = out.replace("var var ", "var ");
     }
     out
 }
@@ -241,7 +374,26 @@ pub fn decompile_dart_bytes_or_path(
         }
     }
 
-    let (uris, method_channels) = extract_dart_uris_and_channels(&all_strings);
+    let (mut uris, mut method_channels) = extract_dart_uris_and_channels(&all_strings);
+    // Full-binary targeted `package:...dart` and `flutter/` channel scan so 24+ MB `libapp.so`
+    // binaries recover all packages even when isolate strings sit past the first 2,048 ELF strings.
+    let (full_uris, full_channels) = scan_dart_package_uris_and_channels_in_bytes(&bytes);
+    if !full_uris.is_empty() {
+        let mut merged_u: BTreeSet<String> = uris.into_iter().collect();
+        merged_u.extend(full_uris);
+        uris = merged_u.into_iter().collect();
+    }
+    if !full_channels.is_empty() {
+        let mut seen_ch: BTreeSet<String> = method_channels
+            .iter()
+            .map(|c| c.channel.clone())
+            .collect();
+        for ch in full_channels {
+            if seen_ch.insert(ch.channel.clone()) {
+                method_channels.push(ch);
+            }
+        }
+    }
     let oss_report =
         oss_resolver::detect_dart_oss(&uris, opts.oss_policy, opts.oss_cache.as_deref());
 

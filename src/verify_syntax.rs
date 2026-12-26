@@ -834,6 +834,7 @@ pub fn verify_cpp17_project(
             cmd.arg("-Wl,--allow-shlib-undefined");
         } else if cfg!(windows) {
             cmd.arg("-Wl,--export-all-symbols");
+            cmd.arg("-Wl,--allow-multiple-definition");
         } else {
             cmd.arg("-Wl,--unresolved-symbols=ignore-all");
         }

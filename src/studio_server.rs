@@ -895,6 +895,227 @@ async fn archives_handler(State(state): State<Arc<StudioState>>) -> Json<Value> 
     Json(build_archives_value(&state.workspace_dir))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CfgNode {
+    pub id: String,
+    pub label: String,
+    pub line: usize,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CfgEdge {
+    pub from: String,
+    pub to: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudioCfgResponse {
+    pub status: String,
+    pub path: String,
+    pub nodes: Vec<CfgNode>,
+    pub edges: Vec<CfgEdge>,
+    pub mermaid: String,
+}
+
+fn extract_source_cfg(rel_path: &str, content: &str) -> StudioCfgResponse {
+    let mut nodes = Vec::new();
+    let mut edges = Vec::new();
+    let mut last_id: Option<String> = None;
+    let mut seq = 0usize;
+
+    for (idx, raw) in content.lines().enumerate() {
+        if nodes.len() >= 120 {
+            break;
+        }
+        let t = raw.trim();
+        let kind = if (t.ends_with('{') || t.ends_with(") {"))
+            && t.contains('(')
+            && !t.starts_with("if")
+            && !t.starts_with("for")
+            && !t.starts_with("while")
+            && !t.starts_with("switch")
+        {
+            Some("entry")
+        } else if t.starts_with("if ") || t.starts_with("if(") || t.starts_with("else if") {
+            Some("branch")
+        } else if t.starts_with("for ")
+            || t.starts_with("for(")
+            || t.starts_with("while ")
+            || t.starts_with("while(")
+        {
+            Some("loop")
+        } else if t.starts_with("return") {
+            Some("return")
+        } else {
+            None
+        };
+        if let Some(k) = kind {
+            seq += 1;
+            let id = format!("B{seq}");
+            let label: String = t.chars().take(64).collect();
+            nodes.push(CfgNode {
+                id: id.clone(),
+                label,
+                line: idx + 1,
+                kind: k.to_owned(),
+            });
+            if let Some(prev) = &last_id {
+                let edge_lbl = if k == "loop" { "loop" } else if k == "branch" { "cond" } else { "next" };
+                edges.push(CfgEdge {
+                    from: prev.clone(),
+                    to: id.clone(),
+                    label: edge_lbl.to_owned(),
+                });
+            }
+            if k == "loop" {
+                edges.push(CfgEdge {
+                    from: id.clone(),
+                    to: id.clone(),
+                    label: "back-edge".to_owned(),
+                });
+            }
+            last_id = if k == "return" { None } else { Some(id) };
+        }
+    }
+
+    let mut mermaid = String::from("flowchart TD\n");
+    for n in &nodes {
+        let safe = n.label.replace('"', "'").replace('\n', " ");
+        mermaid.push_str(&format!("  {}[\"L{}: {}\"]\n", n.id, n.line, safe));
+    }
+    for e in &edges {
+        mermaid.push_str(&format!("  {} -->|{}| {}\n", e.from, e.label, e.to));
+    }
+
+    StudioCfgResponse {
+        status: "ok".to_owned(),
+        path: rel_path.to_owned(),
+        nodes,
+        edges,
+        mermaid,
+    }
+}
+
+async fn cfg_handler(
+    State(state): State<Arc<StudioState>>,
+    Query(q): Query<SourceQuery>,
+) -> impl IntoResponse {
+    match resolve_safe_workspace_path(&state.workspace_dir, &state.canonical_root, &q.path) {
+        Ok(canon) => match fs::read_to_string(&canon) {
+            Ok(content) => (
+                StatusCode::OK,
+                Json(
+                    serde_json::to_value(extract_source_cfg(&q.path, &content))
+                        .unwrap_or_else(|_| json!({ "status": "error" })),
+                ),
+            ),
+            Err(_) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "failed reading workspace source for CFG" })),
+            ),
+        },
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))),
+    }
+}
+
+/// Export a workspace (annotations, diagnostics, diagrams, reconstructed code) into a single `.cutsproj` archive (Wave W12).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CutsProjReport {
+    pub status: String,
+    pub archive_path: String,
+    pub files_count: usize,
+    pub total_bytes: u64,
+}
+
+pub fn export_cutsproj(workspace_dir: &Path, output_file: &Path) -> Result<CutsProjReport> {
+    use std::io::Write as _;
+    let files = collect_workspace_files(workspace_dir);
+    if let Some(parent) = output_file.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let out = fs::File::create(output_file)
+        .with_context(|| format!("creating {}", output_file.display()))?;
+    let mut zw = zip::ZipWriter::new(out);
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    let manifest = json!({
+        "format": "cutsproj-v1",
+        "version": env!("CARGO_PKG_VERSION"),
+        "file_count": files.len(),
+    });
+    zw.start_file("cutsproj.manifest.json", opts)?;
+    zw.write_all(serde_json::to_string_pretty(&manifest)?.as_bytes())?;
+
+    let mut files_count = 1usize;
+    let mut total_bytes = 0u64;
+    for entry in files.iter().take(MAX_LISTED_FILES) {
+        if entry.size > 16 * 1024 * 1024 {
+            continue;
+        }
+        let full = workspace_dir.join(&entry.path);
+        let Ok(bytes) = fs::read(&full) else {
+            continue;
+        };
+        zw.start_file(&entry.path, opts)?;
+        zw.write_all(&bytes)?;
+        files_count += 1;
+        total_bytes += bytes.len() as u64;
+    }
+    zw.finish()?;
+    Ok(CutsProjReport {
+        status: "ok".to_owned(),
+        archive_path: output_file.display().to_string(),
+        files_count,
+        total_bytes,
+    })
+}
+
+/// Safely unpack a `.cutsproj` single-file project bundle into `output_dir` with zip-slip protection.
+pub fn import_cutsproj(archive_path: &Path, output_dir: &Path) -> Result<CutsProjReport> {
+    use std::io::Read as _;
+    let f = fs::File::open(archive_path)
+        .with_context(|| format!("opening {}", archive_path.display()))?;
+    let mut zip = zip::ZipArchive::new(f)?;
+    fs::create_dir_all(output_dir)?;
+    let mut files_count = 0usize;
+    let mut total_bytes = 0u64;
+    let max_entries = zip.len().min(MAX_LISTED_FILES);
+    for i in 0..max_entries {
+        let ent = zip.by_index(i)?;
+        if ent.is_dir() {
+            continue;
+        }
+        let rel = ent.name()?.replace('\\', "/");
+        if rel.is_empty()
+            || rel.starts_with('/')
+            || rel.contains("..")
+            || rel.contains(':')
+            || rel.contains('\0')
+        {
+            continue;
+        }
+        let dest = output_dir.join(&rel);
+        if let Some(p) = dest.parent() {
+            fs::create_dir_all(p)?;
+        }
+        let mut buf = Vec::new();
+        ent.take(32 * 1024 * 1024).read_to_end(&mut buf)?;
+        fs::write(&dest, &buf)?;
+        files_count += 1;
+        total_bytes += buf.len() as u64;
+    }
+    Ok(CutsProjReport {
+        status: "ok".to_owned(),
+        archive_path: archive_path.display().to_string(),
+        files_count,
+        total_bytes,
+    })
+}
+
 async fn post_retype_handler(
     State(state): State<Arc<StudioState>>,
     Json(payload): Json<StudioRetypePayload>,
@@ -1003,6 +1224,7 @@ pub fn build_studio_router(workspace_dir: &Path) -> Result<Router> {
         .route("/api/wave7_8", get(wave7_8_handler))
         .route("/api/swift", get(swift_handler))
         .route("/api/archives", get(archives_handler))
+        .route("/api/cfg", get(cfg_handler))
         .route("/api/retype", post(post_retype_handler))
         .route(
             "/api/annotations",

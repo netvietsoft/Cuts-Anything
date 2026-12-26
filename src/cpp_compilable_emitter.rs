@@ -1074,8 +1074,10 @@ fn harden_body_for_cpp17(
             line = harden_scalar_indirections(&line, &var_types);
         }
 
-        // Simplify compiler-inverted boolean ternaries & redundant boolean returns (P5).
+        // Simplify compiler-inverted boolean ternaries, dewolf compiler idioms (magic-div/abs/De Morgan),
+        // and redundant boolean returns (P5 / W1).
         line = jni_vtable::simplify_decompiled_exprs(&line);
+        line = crate::decompile::clean_code::fold_dewolf_idioms(&line);
 
         // Fix assigning/returning void GLES calls (`v1 = glDeleteProgram(v1);` / `return glUseProgram(*arg0);`).
         if line.contains(" = gl") || line.contains("return gl") {
@@ -3892,6 +3894,12 @@ fn polymorphic_libc_target(name: &str) -> Option<&'static str> {
         "fprintf" => Some("cuts::c_fprintf"),
         "sprintf" => Some("cuts::c_sprintf"),
         "snprintf" => Some("cuts::c_snprintf"),
+        "_snwprintf" => Some("cuts::c__snwprintf"),
+        "_vsnprintf" => Some("cuts::c__vsnprintf"),
+        "_snprintf" => Some("cuts::c__snprintf"),
+        "_vsnwprintf" => Some("cuts::c__vsnwprintf"),
+        "wsprintfW" => Some("cuts::c_wsprintfW"),
+        "wsprintfA" => Some("cuts::c_wsprintfA"),
         "vprintf" => Some("cuts::c_vprintf"),
         "vfprintf" => Some("cuts::c_vfprintf"),
         "vsprintf" => Some("cuts::c_vsprintf"),

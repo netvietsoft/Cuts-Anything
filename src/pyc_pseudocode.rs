@@ -245,6 +245,8 @@ pub(crate) fn render(
 
     let mut stack: Vec<PyExpr> = Vec::new();
     let mut saved_stacks: BTreeMap<usize, Vec<PyExpr>> = BTreeMap::new();
+    let mut short_circuit_joins: BTreeMap<usize, (&'static str, PyExpr)> = BTreeMap::new();
+    let mut ternary_joins: BTreeMap<usize, (String, PyExpr)> = BTreeMap::new();
     let mut indent: usize = if co.name == "<module>" { 0 } else { 1 };
     let base_indent = indent;
     let mut block_stack: Vec<BlockFrame> = Vec::new();
@@ -267,7 +269,7 @@ pub(crate) fn render(
         let off = ins.offset;
 
         // Close any structured `if`/`else`/`for`/`try`/`with` blocks ending at this offset.
-        while let Some(top) = block_stack.last().copied() {
+        while let Some(top) = block_stack.last() {
             if off >= top.end_offset {
                 block_stack.pop();
                 indent = indent.saturating_sub(1).max(base_indent);
@@ -296,6 +298,35 @@ pub(crate) fn render(
         if let Some(skip) = except_var_cleanup_len(insns, idx, co) {
             idx += skip;
             continue;
+        }
+
+        if let Some((sc_op, sc_lhs)) = short_circuit_joins.remove(&off) {
+            if let Some(sc_rhs) = stack.pop() {
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Binary {
+                        op: sc_op,
+                        lhs: Box::new(sc_lhs),
+                        rhs: Box::new(sc_rhs),
+                    },
+                );
+            } else {
+                push_bounded(&mut stack, sc_lhs);
+            }
+        }
+        if let Some((tern_cond, tern_then)) = ternary_joins.remove(&off) {
+            if let Some(tern_else) = stack.pop() {
+                push_bounded(
+                    &mut stack,
+                    PyExpr::Raw(format!(
+                        "({} if {tern_cond} else {})",
+                        tern_then.render(),
+                        tern_else.render()
+                    )),
+                );
+            } else {
+                push_bounded(&mut stack, tern_then);
+            }
         }
 
         if let Some(saved) = saved_stacks.remove(&off) {
@@ -989,8 +1020,16 @@ pub(crate) fn render(
             OpKind::ListExtend(_) => {
                 let seq = pop_expr(&mut stack, &mut partial_ops, "LIST_EXTEND");
                 if let Some(last) = stack.pop() {
-                    let s = format!("{} + list({})", last.render(), seq.render());
-                    push_bounded(&mut stack, PyExpr::Raw(s));
+                    let lr = last.render();
+                    let sr = seq.render();
+                    if lr == "[]" && sr.starts_with('(') && sr.ends_with(')') {
+                        let inner = sr[1..sr.len() - 1].trim_end_matches(',');
+                        push_bounded(&mut stack, PyExpr::Raw(format!("[{inner}]")));
+                    } else if lr == "[]" {
+                        push_bounded(&mut stack, PyExpr::Raw(format!("list({sr})")));
+                    } else {
+                        push_bounded(&mut stack, PyExpr::Raw(format!("{lr} + list({sr})")));
+                    }
                 }
             }
             OpKind::SetAdd(_) => {
@@ -1303,6 +1342,7 @@ pub(crate) fn render(
                         &format!("if {cond_str}: continue  # back to 0x{target:04x}"),
                     );
                 } else {
+                    let line_idx = lines.len();
                     emit_line(
                         &mut lines,
                         indent,
@@ -1313,32 +1353,27 @@ pub(crate) fn render(
                     saved_stacks.entry(target).or_insert_with(|| stack.clone());
                     indent += 1;
                     block_stack.push(BlockFrame {
-                        kind: BlockKind::If,
+                        kind: BlockKind::If {
+                            cond: cond_str,
+                            header_line_idx: line_idx,
+                            entry_stack_len: stack.len(),
+                        },
                         end_offset: target,
                     });
                 }
             }
             OpKind::JumpIfFalseOrPop(target) | OpKind::JumpIfTrueOrPop(target) => {
-                let cond = stack
-                    .last()
-                    .cloned()
-                    .unwrap_or_else(|| PyExpr::Raw("_".to_owned()));
+                let lhs = pop_expr(&mut stack, &mut partial_ops, ins.opname);
                 let op = if matches!(ins.kind, OpKind::JumpIfFalseOrPop(_)) {
                     "and"
                 } else {
                     "or"
                 };
-                emit_line(
-                    &mut lines,
-                    indent,
-                    off,
-                    &ins.bytes,
-                    &format!(
-                        "# short-circuit ({op}): if cond(0x{target:04x}) -> {}",
-                        cond.render()
-                    ),
-                );
-                saved_stacks.entry(target).or_insert_with(|| stack.clone());
+                if target > off {
+                    short_circuit_joins.insert(target, (op, lhs));
+                } else {
+                    push_bounded(&mut stack, lhs);
+                }
             }
             OpKind::JumpIfNotExcMatch(target) => {
                 let exc_type = pop_expr(&mut stack, &mut partial_ops, "JUMP_IF_NOT_EXC_MATCH");
@@ -1372,7 +1407,7 @@ pub(crate) fn render(
                     if let Some(exit_off) = for_exit {
                         let in_branch = block_stack
                             .iter()
-                            .any(|b| matches!(b.kind, BlockKind::If | BlockKind::Else));
+                            .any(|b| matches!(b.kind, BlockKind::If { .. } | BlockKind::Else));
                         if in_branch && ins.end_offset < exit_off {
                             emit_line(&mut lines, indent, off, &ins.bytes, "continue");
                         }
@@ -1387,20 +1422,35 @@ pub(crate) fn render(
                     }
                 } else if target > off {
                     // Check if closing an `if` right into an `else:` at the next instruction!
-                    if let Some(top) = block_stack.last().copied()
-                        && top.kind == BlockKind::If
+                    if let Some(top) = block_stack.last().cloned()
+                        && let BlockKind::If {
+                            ref cond,
+                            header_line_idx,
+                            entry_stack_len,
+                        } = top.kind
                         && ins.end_offset == top.end_offset
                         && target > ins.end_offset
                     {
                         block_stack.pop();
                         indent = indent.saturating_sub(1).max(base_indent);
-                        emit_line(&mut lines, indent, off, &ins.bytes, "else:");
-                        indent += 1;
-                        block_stack.push(BlockFrame {
-                            kind: BlockKind::Else,
-                            end_offset: target,
-                        });
-                        saved_stacks.entry(target).or_insert_with(|| stack.clone());
+                        // Detect pure ternary expression `(then_val if cond else else_val)`:
+                        // nothing emitted inside `if` and exactly 1 value pushed onto stack!
+                        if lines.len() == header_line_idx + 1
+                            && stack.len() == entry_stack_len + 1
+                            && let Some(then_val) = stack.pop()
+                        {
+                            lines.pop();
+                            ternary_joins.insert(target, (cond.clone(), then_val));
+                            saved_stacks.remove(&top.end_offset);
+                        } else {
+                            emit_line(&mut lines, indent, off, &ins.bytes, "else:");
+                            indent += 1;
+                            block_stack.push(BlockFrame {
+                                kind: BlockKind::Else,
+                                end_offset: target,
+                            });
+                            saved_stacks.entry(target).or_insert_with(|| stack.clone());
+                        }
                     } else if active_exc_target.is_some()
                         && off + 4 < target
                         && matches!(insns.get(idx + 1).map(|n| n.kind), Some(OpKind::Nop))
@@ -1570,9 +1620,13 @@ pub(crate) fn render(
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum BlockKind {
-    If,
+    If {
+        cond: String,
+        header_line_idx: usize,
+        entry_stack_len: usize,
+    },
     Else,
     For { header: usize },
     Try,
@@ -1580,7 +1634,7 @@ enum BlockKind {
     With,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct BlockFrame {
     kind: BlockKind,
     end_offset: usize,
@@ -1595,7 +1649,7 @@ fn in_for_setup(frames: &[BlockFrame]) -> bool {
 fn suppress_label(frames: &[BlockFrame], off: usize) -> bool {
     frames
         .iter()
-        .any(|f| f.end_offset == off && matches!(f.kind, BlockKind::If | BlockKind::Else))
+        .any(|f| f.end_offset == off && matches!(f.kind, BlockKind::If { .. } | BlockKind::Else))
 }
 
 fn emit_line(
@@ -2013,4 +2067,110 @@ fn is_internal_reraise_trampoline(
     ) && insns
         .get(idx..idx + 3)
         .is_some_and(|w| w.iter().any(|i| matches!(i.kind, OpKind::Reraise(_))))
+}
+
+/// Reconstruct a standalone, human-readable `.py` source file from a `.pyc` code-object list
+/// by recursively embedding child `def`/`class` bodies directly at their `# -> code_index N`
+/// / `# body -> code_index N` definition sites and stripping unreferenced `# loc_0x...:` labels.
+pub fn render_standalone_python_file(codes: &[(usize, Vec<PycPseudocodeLine>)]) -> String {
+    let by_idx: BTreeMap<usize, &[PycPseudocodeLine]> =
+        codes.iter().map(|(i, ls)| (*i, ls.as_slice())).collect();
+    let mut visited = BTreeSet::new();
+    let mut out = Vec::new();
+    if let Some(root) = by_idx.get(&0) {
+        visited.insert(0);
+        inline_code_object(root, 0, &by_idx, &mut visited, &mut out);
+    }
+    // Append any unreferenced nested code objects at the end so zero functions are lost.
+    for (ci, lines) in codes {
+        if visited.insert(*ci) {
+            out.push(String::new());
+            inline_code_object(lines, 0, &by_idx, &mut visited, &mut out);
+        }
+    }
+    // Strip unreferenced `# loc_0xXXXX:` comments so output reads like hand-written Python.
+    let joined_all = out.join("\n");
+    let cleaned: Vec<String> = out
+        .into_iter()
+        .filter(|line| {
+            let t = line.trim();
+            if let Some(rest) = t.strip_prefix("# loc_0x")
+                && let Some(hex_tag) = rest.strip_suffix(':')
+            {
+                let target_needle = format!("0x{hex_tag}");
+                // Keep label only if referenced by a `# goto` / `# loop` / `back to` elsewhere.
+                let refs = joined_all.matches(&target_needle).count();
+                return refs > 1;
+            }
+            true
+        })
+        .collect();
+    let mut res = cleaned.join("\n");
+    if !res.ends_with('\n') {
+        res.push('\n');
+    }
+    res
+}
+
+fn inline_code_object(
+    lines: &[PycPseudocodeLine],
+    extra_indent: usize,
+    by_idx: &BTreeMap<usize, &[PycPseudocodeLine]>,
+    visited: &mut BTreeSet<usize>,
+    out: &mut Vec<String>,
+) {
+    if extra_indent > 16 {
+        return;
+    }
+    let pad = "    ".repeat(extra_indent);
+    for line in lines {
+        let text = &line.text;
+        let trimmed = text.trim();
+        let line_indent = text.len() - text.trim_start().len();
+        let sub_pad = " ".repeat(line_indent);
+
+        if let Some(pos) = trimmed.find("# -> code_index ") {
+            let idx_str = trimmed[pos + "# -> code_index ".len()..].trim();
+            if let Ok(ci) = idx_str.parse::<usize>()
+                && let Some(child_lines) = by_idx.get(&ci)
+                && visited.insert(ci)
+            {
+                out.push(String::new());
+                for (li, cl) in child_lines.iter().enumerate() {
+                    if li == 0 {
+                        out.push(format!("{pad}{sub_pad}{}", cl.text.trim_start()));
+                    } else {
+                        inline_code_object(
+                            std::slice::from_ref(cl),
+                            extra_indent + line_indent / 4,
+                            by_idx,
+                            visited,
+                            out,
+                        );
+                    }
+                }
+                continue;
+            }
+        }
+        if let Some(pos) = trimmed.find("# body -> code_index ") {
+            let idx_str = trimmed[pos + "# body -> code_index ".len()..].trim();
+            if let Ok(ci) = idx_str.parse::<usize>()
+                && let Some(child_lines) = by_idx.get(&ci)
+                && visited.insert(ci)
+            {
+                let class_hdr = trimmed[..pos].trim_end().trim_end_matches("...").trim_end();
+                out.push(String::new());
+                out.push(format!("{pad}{sub_pad}{class_hdr}"));
+                inline_code_object(
+                    &child_lines[1.min(child_lines.len())..],
+                    extra_indent + line_indent / 4 + 1,
+                    by_idx,
+                    visited,
+                    out,
+                );
+                continue;
+            }
+        }
+        out.push(format!("{pad}{text}"));
+    }
 }

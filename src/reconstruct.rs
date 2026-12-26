@@ -2287,7 +2287,7 @@ fn one_line(text: &str) -> String {
 
 /// [`decompile_in_session`] in a session of its own, from `va` as a
 /// function start and without the class facts.
-pub(crate) fn decompile_one_to_clean_c(
+pub fn decompile_one_to_clean_c(
     store_root: &Path,
     binary_id: &str,
     img: &Image,

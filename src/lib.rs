@@ -167,6 +167,7 @@ pub mod isolation;
 pub mod jump_table;
 pub mod jvm;
 mod jvm_archive;
+pub mod jvm_dex_deobf;
 mod jvm_dynamic;
 pub mod jvm_java_ast;
 mod jvm_ops;
@@ -203,7 +204,7 @@ pub mod ps_vag;
 mod psx;
 pub mod pyc;
 mod pyc_ops;
-mod pyc_pseudocode;
+pub mod pyc_pseudocode;
 pub mod pyc_store;
 pub mod pyc_sweep;
 pub mod pyinstaller;
@@ -423,3 +424,11 @@ pub mod fmod_unpack;
 pub mod mobile_game_kit;
 // Wave 15 (Clean-room Spine 2D binary .skel v3.7/3.8 & v4.0-4.2 -> JSON decoder).
 pub mod spine_skel;
+// Cuts v2.0 Big Update (Wave W4, W7, W10 & W11): Chromium .pak, JS deobf, SWF AS3, SymExec, HexPat, HookGen, BinSync.
+pub mod binsync;
+pub mod chromium_pak;
+pub mod hexpat;
+pub mod hook_gen;
+pub mod js_deobf;
+pub mod swf_as3;
+pub mod symexec;

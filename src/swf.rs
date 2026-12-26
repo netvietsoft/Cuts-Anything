@@ -177,7 +177,19 @@ fn parse_swf_bytes(raw: &[u8]) -> Result<ParsedSwf> {
             );
             out
         }
-        "ZWS" => bail!("ZWS (LZMA-compressed) SWF decompression is not enabled"),
+        "ZWS" => {
+            // SWF 13+ LZMA-compressed format: [8..12] compressed_len, [12..17] 5-byte LZMA1 props, [17..] raw LZMA1.
+            ensure!(raw.len() >= 18, "truncated ZWS LZMA SWF header");
+            let uncomp_len = u32::from_le_bytes(raw[4..8].try_into().unwrap()) as usize;
+            let want = uncomp_len.saturating_sub(8).min(MAX_SWF_DECOMPRESSED_BYTES);
+            let p0 = raw[12];
+            ensure!(p0 < 225, "invalid ZWS LZMA properties byte {p0}");
+            let lc = u32::from(p0 % 9);
+            let lp = u32::from((p0 / 9) % 5);
+            let pb = u32::from(p0 / 45);
+            crate::pbzx_xz::decode_raw_lzma_stream(lc, lp, pb, &raw[17..], want.max(1024))
+                .map_err(|e| anyhow::anyhow!("decompressing ZWS LZMA SWF stream: {e}"))?
+        }
         _ => bail!("unsupported SWF signature '{sig}'"),
     };
     let decompressed_size = body.len() + 8;
@@ -703,16 +715,37 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
     let as2_dir = script_dir.join("as2");
     let mut as2_idx = 0usize;
     for (tt, payload) in &parsed.tags {
-        if (*tt == 72 || *tt == 82)
-            && let Ok(classes) = crate::game_formats::decompile_avm2_abc(payload, *tt == 82)
-        {
-            for cls in classes {
-                let dest = as3_dir.join(&cls.relative_path);
-                if let Some(parent) = dest.parent() {
-                    fs::create_dir_all(parent)?;
+        if *tt == 72 || *tt == 82 {
+            // Try primary AVM2 decompiler, then fall back to rich `swf_as3::decompile_abc_bytes`.
+            let mut emitted_here = 0usize;
+            if let Ok(classes) = crate::game_formats::decompile_avm2_abc(payload, *tt == 82) {
+                for cls in classes {
+                    let dest = as3_dir.join(&cls.relative_path);
+                    if let Some(parent) = dest.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    fs::write(&dest, cls.source.as_bytes())?;
+                    as3_classes_decompiled += 1;
+                    emitted_here += 1;
                 }
-                fs::write(&dest, cls.source.as_bytes())?;
-                as3_classes_decompiled += 1;
+            }
+            if emitted_here == 0 {
+                let abc_slice = if *tt == 82 && payload.len() > 5 {
+                    let rel = payload[4..].iter().position(|&b| b == 0).unwrap_or(0);
+                    &payload[(5 + rel).min(payload.len())..]
+                } else {
+                    payload.as_slice()
+                };
+                if let Some(abc_rep) = crate::swf_as3::decompile_abc_bytes(abc_slice) {
+                    for cls in abc_rep.classes {
+                        let dest = output_dir.join(&cls.relative_path);
+                        if let Some(parent) = dest.parent() {
+                            fs::create_dir_all(parent)?;
+                        }
+                        fs::write(&dest, cls.source.as_bytes())?;
+                        as3_classes_decompiled += 1;
+                    }
+                }
             }
         } else if (*tt == 12 || *tt == 59)
             && let Ok(as2_src) = crate::game_vm_extra::decompile_swf_avm1_actions(
@@ -736,6 +769,49 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
             fs::write(&dest, as2_src.as_bytes())?;
             as2_idx += 1;
             as3_classes_decompiled += 1;
+        } else if *tt == 39 && payload.len() >= 6 {
+            // `DefineSprite` (tag 39): [sprite_id:u16, frame_count:u16, nested_tags...]
+            // Most AVM1 Flash games store their core logic inside DefineSprite nested DoAction tags!
+            let sprite_id = u16::from_le_bytes([payload[0], payload[1]]);
+            let mut sp = 4usize;
+            let mut sub_frame = 0usize;
+            while sp + 2 <= payload.len() && sub_frame < 256 {
+                let cl = u16::from_le_bytes([payload[sp], payload[sp + 1]]);
+                sp += 2;
+                let sub_tt = cl >> 6;
+                let mut sub_len = usize::from(cl & 0x3f);
+                if sub_len == 0x3f {
+                    if sp + 4 > payload.len() {
+                        break;
+                    }
+                    sub_len = u32::from_le_bytes(payload[sp..sp + 4].try_into().unwrap()) as usize;
+                    sp += 4;
+                }
+                if sub_tt == 0 {
+                    break;
+                }
+                let sub_end = sp.saturating_add(sub_len).min(payload.len());
+                if sub_tt == 12
+                    && let Ok(as2_src) = crate::game_vm_extra::decompile_swf_avm1_actions(
+                        &payload[sp..sub_end],
+                        Some(&format!("sprite_{sprite_id}_frame_{sub_frame}")),
+                    )
+                {
+                    let sym_prefix = symbol_map
+                        .get(&sprite_id)
+                        .map(|s| sanitize_name(s, &format!("sprite_{sprite_id}")))
+                        .unwrap_or_else(|| format!("sprite_{sprite_id}"));
+                    let dest = as2_dir.join(format!("{sym_prefix}_f{sub_frame}.as"));
+                    if let Some(parent) = dest.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    fs::write(&dest, as2_src.as_bytes())?;
+                    as2_idx += 1;
+                    as3_classes_decompiled += 1;
+                    sub_frame += 1;
+                }
+                sp = sub_end;
+            }
         }
     }
 

@@ -4269,6 +4269,88 @@ struct VerifyCpp17EquivalenceRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct DeobfuscateJsRequest {
+    /// SHA-256 of the imported JavaScript file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackChromiumPakRequest {
+    /// SHA-256 of the imported Chromium DataPack `.pak` v4/v5 file.
+    binary_id: String,
+    /// Maximum resource entries to summarize (default 128, max 2048).
+    max_entries: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileWasmAstRequest {
+    /// SHA-256 of the imported `.wasm` or compressed WASM `.bin` file.
+    binary_id: String,
+    /// Maximum functions to decompile into C-like AST (default 32, max 256).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RunSymexecRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Optional function virtual address in hex (defaults to binary entry point).
+    address: Option<String>,
+    /// Optional target branch virtual address in hex.
+    target: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct EvalHexpatRequest {
+    /// SHA-256 of the imported binary file.
+    binary_id: String,
+    /// Inline ImHex-style `.hexpat` struct template (e.g., `struct Header { u32 magic; } @ 0x0;`).
+    pattern: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct GenerateHooksRequest {
+    /// SHA-256 of the imported native binary or Android DEX/APK.
+    binary_id: String,
+    /// Hook script backend: `frida` (default), `gdb`, or `x64dbg`.
+    target: Option<String>,
+    /// Optional case-insensitive symbol substring filter.
+    filter: Option<String>,
+    /// Maximum hook targets to emit (default 32, max 128).
+    max_hooks: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DumpUnrealSdkRequest {
+    /// SHA-256 of the imported Unreal Engine 4/5 binary.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct GenerateReaDossierRequest {
+    /// SHA-256 of any imported binary, mobile APK/XAPK/AAB, SWF, WASM, or `.pak` archive.
+    binary_id: String,
+    /// Emit `GAME.md` game architecture notes in addition to `RE_DOSSIER.md` (default false).
+    game: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuditAndroidTaintRequest {
+    /// SHA-256 of an imported Android `.apk`, `.xapk`, `.aab`, or `.dex` artifact.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct BatchDecompileFunctionsRequest {
+    /// SHA-256 of an imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// List of function virtual addresses in hex (e.g., `["0x1000", "0x1080"]`, max 16).
+    addresses: Vec<String>,
+    /// Maximum pseudocode lines returned per function (default 80, max 256).
+    max_lines_per_function: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RenderCsharpAstRequest {
     /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
     binary_id: String,
@@ -17658,6 +17740,297 @@ impl Cuts {
         })
         .await
     }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Deobfuscate obfuscated JavaScript (string arrays, hex/unicode escapes, constant folding, property normalization, and Webpack bundle module inventory)."
+    )]
+    async fn deobfuscate_js(
+        &self,
+        Parameters(request): Parameters<DeobfuscateJsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let raw = fs::read_to_string(&path).context("reading JS snapshot as UTF-8")?;
+            let (cleaned, report) = cuts::js_deobf::deobfuscate_js_source(&raw);
+            let preview: String = cleaned.chars().take(16_384).collect();
+            Ok(json!({
+                "report": report,
+                "deobfuscated_preview": preview,
+                "truncated": cleaned.len() > preview.len(),
+            }))
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect and list resources inside a Chromium/Electron DataPack `.pak` v4/v5 archive with MIME sniffing."
+    )]
+    async fn unpack_chromium_pak(
+        &self,
+        Parameters(request): Parameters<UnpackChromiumPakRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let max_entries = request.max_entries.unwrap_or(128).clamp(1, 2048);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::chromium_pak::unpack_chromium_pak_path(&path, None, max_entries)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile a WebAssembly `.wasm` or compressed `.bin` module into structured C-like AST functions."
+    )]
+    async fn decompile_wasm_ast(
+        &self,
+        Parameters(request): Parameters<DecompileWasmAstRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let max_functions = request.max_functions.unwrap_or(32).clamp(1, 256);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::wasm::decompile_wasm_file_to_ast(&path, None, max_functions)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run bounded symbolic execution and opaque-predicate / branch-constraint solving over a native function."
+    )]
+    async fn run_symexec(
+        &self,
+        Parameters(request): Parameters<RunSymexecRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let addr_opt = match request.address.as_deref() {
+            Some(s) => match u64::from_str_radix(s.trim().trim_start_matches("0x").trim_start_matches("0X"), 16) {
+                Ok(v) => Some(v),
+                Err(e) => return failure(anyhow::anyhow!("invalid hex address '{s}': {e}")),
+            },
+            None => None,
+        };
+        let target_opt = match request.target.as_deref() {
+            Some(s) => match u64::from_str_radix(s.trim().trim_start_matches("0x").trim_start_matches("0X"), 16) {
+                Ok(v) => Some(v),
+                Err(e) => return failure(anyhow::anyhow!("invalid hex target '{s}': {e}")),
+            },
+            None => None,
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let va = match addr_opt {
+                Some(v) => v,
+                None => artifact::inspect_page(&path, 0, 1)
+                    .ok()
+                    .and_then(|p| p.image.and_then(|i| i.entry))
+                    .context("no address given and binary has no entry point")?,
+            };
+            let rep = cuts::symexec::run_symexec_on_binary(&path, va, target_opt)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Evaluate an ImHex-style `.hexpat` declarative binary struct template against an imported binary."
+    )]
+    async fn eval_hexpat(
+        &self,
+        Parameters(request): Parameters<EvalHexpatRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let pattern = request.pattern;
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::hexpat::evaluate_hexpat_bytes(&bytes, &pattern)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Generate benign Frida JS, GDB, or x64dbg function-tracing scripts from native exports or Android DEX classes."
+    )]
+    async fn generate_hooks(
+        &self,
+        Parameters(request): Parameters<GenerateHooksRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let backend = match cuts::hook_gen::HookBackend::parse(
+            request.target.as_deref().unwrap_or("frida"),
+        ) {
+            Ok(b) => b,
+            Err(e) => return failure(e),
+        };
+        let filter = request.filter;
+        let max_hooks = request.max_hooks.unwrap_or(32).clamp(1, 128);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::hook_gen::generate_hooks_for_path(
+                &path,
+                backend,
+                filter.as_deref(),
+                max_hooks,
+                None,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Recover static Unreal Engine 4/5 C++ struct/class header layouts (`SDK_Structs.hpp`) from a game binary."
+    )]
+    async fn dump_unreal_sdk(
+        &self,
+        Parameters(request): Parameters<DumpUnrealSdkRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::unreal::dump_unreal_cpp_sdk(&bytes);
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Generate a universal Reverse-Engineering Assistant dossier (`RE_DOSSIER.md`, optional `GAME.md`, and compact AI context pack) for any imported artifact."
+    )]
+    async fn generate_rea_dossier(
+        &self,
+        Parameters(request): Parameters<GenerateReaDossierRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let game_mode = request.game.unwrap_or(false);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::app_dossier::generate_rea_dossier(
+                &path,
+                &cuts::app_dossier::ReaDossierOptions {
+                    output_dir: None,
+                    game_mode,
+                    max_items: 64,
+                },
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run a static Android DEX/APK source-to-sink security taint and permission-to-API mapping audit with defensive remediation guidance."
+    )]
+    async fn audit_android_taint(
+        &self,
+        Parameters(request): Parameters<AuditAndroidTaintRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::taint_audit::audit_android_dex_taint(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile up to 16 native functions by virtual address in a single MCP round-trip to minimize AI agent latency."
+    )]
+    async fn batch_decompile_functions(
+        &self,
+        Parameters(request): Parameters<BatchDecompileFunctionsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        if request.addresses.is_empty() || request.addresses.len() > 16 {
+            return failure(anyhow::anyhow!(
+                "addresses must contain between 1 and 16 hex virtual addresses"
+            ));
+        }
+        let mut parsed_vas = Vec::with_capacity(request.addresses.len());
+        for raw in &request.addresses {
+            let trimmed = raw.trim().trim_start_matches("0x").trim_start_matches("0X");
+            match u64::from_str_radix(trimmed, 16) {
+                Ok(v) => parsed_vas.push(v),
+                Err(e) => return failure(anyhow::anyhow!("invalid hex address '{raw}': {e}")),
+            }
+        }
+        let max_lines = request.max_lines_per_function.unwrap_or(80).clamp(8, 256);
+        let id_clone = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let img = image::Image::open(&path)?;
+            let mut results = Vec::with_capacity(parsed_vas.len());
+            for va in parsed_vas {
+                let (code, status) = cuts::reconstruct::decompile_one_to_clean_c(
+                    &state.store,
+                    &id_clone,
+                    &img,
+                    va,
+                    &format!("sub_{va:x}"),
+                );
+                let lines: Vec<&str> = code.lines().take(max_lines).collect();
+                results.push(json!({
+                    "address": format!("0x{va:x}"),
+                    "status": status,
+                    "truncated": code.lines().count() > max_lines,
+                    "pseudocode": lines.join("\n"),
+                }));
+            }
+            Ok(json!({
+                "status": "complete",
+                "binary_id": id_clone,
+                "count": results.len(),
+                "functions": results,
+            }))
+        })
+        .await
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -25580,6 +25953,7 @@ mod tests {
             [
                 "analyze_vm_dispatcher",
                 "audit_adversarial_parity",
+                "audit_android_taint",
                 "audit_mobile_protectors",
                 "audit_partial_decompilation",
                 "audit_patch_diff",
@@ -25588,6 +25962,7 @@ mod tests {
                 "audit_win_driver",
                 "authenticode_inspect",
                 "authenticode_verify",
+                "batch_decompile_functions",
                 "cil_sweep_progress",
                 "compute_hashes",
                 "convert_spine_skel",
@@ -25605,16 +25980,22 @@ mod tests {
                 "decompile_squirrel_cnut",
                 "decompile_starknet_cairo",
                 "decompile_vb6_binary",
+                "decompile_wasm_ast",
                 "decompile_windows_script",
                 "decrypt_dalvik_strings",
+                "deobfuscate_js",
                 "devirtualize_vm_function",
                 "dex_sweep_progress",
                 "diagnose_reconstruction",
                 "discover_tools",
                 "dump_android_axml",
+                "dump_unreal_sdk",
+                "eval_hexpat",
                 "extract_config",
                 "extract_iot_fs",
                 "extract_protocol_schemas",
+                "generate_hooks",
+                "generate_rea_dossier",
                 "inspect_aab_bundle",
                 "inspect_app_dossier",
                 "inspect_ccz_asset",
@@ -25712,6 +26093,7 @@ mod tests {
                 "render_rust_ast",
                 "render_swift_ast",
                 "resolve_api_hashes",
+                "run_symexec",
                 "scan_crypto_signatures",
                 "scan_ps_tim",
                 "scan_ps_vag",
@@ -25725,6 +26107,7 @@ mod tests {
                 "triage_malware",
                 "triage_memory_dump",
                 "triage_uefi",
+                "unpack_chromium_pak",
                 "unpack_sample",
                 "verify_cpp17_equivalence",
                 "verify_emitted_syntax",

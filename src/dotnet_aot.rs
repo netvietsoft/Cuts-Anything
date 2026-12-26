@@ -49,6 +49,156 @@ pub const SEC_STACK_TRACE_RVA_MAP: u32 = 306;
 pub const SEC_DEHYDRATED_DATA: u32 = 309;
 pub const SEC_NATIVE_FORMAT_METADATA: u32 = 325;
 
+/// Official .NET 5–9 SingleFile AppHost `BundleHeader` signature (32 bytes, AsmResolver spec).
+pub const DOTNET_SINGLEFILE_BUNDLE_SIG: [u8; 32] = [
+    0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38, 0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32,
+    0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18, 0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae,
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DotNetBundleEntry {
+    pub relative_path: String,
+    pub offset: u64,
+    pub size: u64,
+    pub compressed_size: u64,
+    pub file_type: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DotNetBundleReport {
+    pub status: &'static str,
+    pub major_version: u32,
+    pub minor_version: u32,
+    pub bundle_id: String,
+    pub file_count: usize,
+    pub extracted_count: usize,
+    pub entries: Vec<DotNetBundleEntry>,
+}
+
+fn read_dotnet_7bit_len(bytes: &[u8], pos: &mut usize) -> Option<usize> {
+    let mut val = 0usize;
+    let mut shift = 0u32;
+    for _ in 0..5 {
+        let b = *bytes.get(*pos)?;
+        *pos += 1;
+        val |= usize::from(b & 0x7F).checked_shl(shift)?;
+        if (b & 0x80) == 0 {
+            return Some(val);
+        }
+        shift += 7;
+    }
+    None
+}
+
+/// Detect & unpack a `.NET 5–9` SingleFile AppHost bundle (`<PublishSingleFile>true</PublishSingleFile>`),
+/// transparently decompressing gzip-compressed assemblies (v6+) when `output_dir` is provided.
+pub fn unpack_dotnet_singlefile_bundle(
+    bytes: &[u8],
+    output_dir: Option<&Path>,
+) -> Result<DotNetBundleReport> {
+    let sig_pos = bytes
+        .windows(DOTNET_SINGLEFILE_BUNDLE_SIG.len())
+        .position(|w| w == DOTNET_SINGLEFILE_BUNDLE_SIG)
+        .ok_or_else(|| anyhow::anyhow!("no .NET SingleFile bundle signature found"))?;
+    ensure!(sig_pos >= 8, "truncated .NET SingleFile bundle locator");
+    let header_off = r64(bytes, sig_pos - 8).unwrap_or(0) as usize;
+    ensure!(
+        header_off > 0 && header_off + 12 <= bytes.len(),
+        "invalid .NET SingleFile bundle header offset 0x{header_off:x}"
+    );
+    let major_version = r32(bytes, header_off).unwrap_or(0);
+    let minor_version = r32(bytes, header_off + 4).unwrap_or(0);
+    let file_count = r32(bytes, header_off + 8).unwrap_or(0) as usize;
+    ensure!(
+        (1..=16_384).contains(&file_count),
+        "implausible .NET SingleFile entry count {file_count}"
+    );
+
+    let mut pos = header_off + 12;
+    let id_len = read_dotnet_7bit_len(bytes, &mut pos)
+        .ok_or_else(|| anyhow::anyhow!("truncated .NET bundle ID"))?;
+    let id_bytes = bytes
+        .get(pos..pos.saturating_add(id_len))
+        .ok_or_else(|| anyhow::anyhow!("OOB .NET bundle ID"))?;
+    let bundle_id = String::from_utf8_lossy(id_bytes).into_owned();
+    pos += id_len;
+
+    // Bundle v2+ stores 40 bytes of extra metadata (depsJson + runtimeConfig locations + flags).
+    if major_version >= 2 {
+        pos = pos.saturating_add(40);
+    }
+
+    let mut entries = Vec::with_capacity(file_count.min(4096));
+    let mut extracted_count = 0usize;
+    if let Some(dir) = output_dir {
+        fs::create_dir_all(dir)?;
+    }
+
+    for _ in 0..file_count {
+        let Some(offset) = r64(bytes, pos) else { break };
+        pos += 8;
+        let Some(size) = r64(bytes, pos) else { break };
+        pos += 8;
+        let compressed_size = if major_version >= 6 {
+            let Some(cs) = r64(bytes, pos) else { break };
+            pos += 8;
+            cs
+        } else {
+            0
+        };
+        let Some(&file_type) = bytes.get(pos) else { break };
+        pos += 1;
+        let Some(path_len) = read_dotnet_7bit_len(bytes, &mut pos) else { break };
+        let Some(path_bytes) = bytes.get(pos..pos.saturating_add(path_len)) else { break };
+        pos += path_len;
+        let relative_path = String::from_utf8_lossy(path_bytes).into_owned();
+
+        if let Some(dir) = output_dir {
+            let raw_len = if compressed_size > 0 { compressed_size } else { size } as usize;
+            let off_u = offset as usize;
+            if let Some(slice) = bytes.get(off_u..off_u.saturating_add(raw_len)) {
+                let mut payload = slice.to_vec();
+                if compressed_size > 0 {
+                    use std::io::Read as _;
+                    let mut dec = Vec::with_capacity(size.min(64 * 1024 * 1024) as usize);
+                    let mut gz = flate2::read::GzDecoder::new(slice);
+                    if gz.read_to_end(&mut dec).is_ok() && !dec.is_empty() {
+                        payload = dec;
+                    }
+                }
+                let safe_rel = relative_path
+                    .replace('\\', "/")
+                    .trim_start_matches('/')
+                    .replace("..", "_");
+                let dest = dir.join(safe_rel);
+                if let Some(p) = dest.parent() {
+                    let _ = fs::create_dir_all(p);
+                }
+                if fs::write(&dest, payload).is_ok() {
+                    extracted_count += 1;
+                }
+            }
+        }
+        entries.push(DotNetBundleEntry {
+            relative_path,
+            offset,
+            size,
+            compressed_size,
+            file_type,
+        });
+    }
+
+    Ok(DotNetBundleReport {
+        status: "ok",
+        major_version,
+        minor_version,
+        bundle_id,
+        file_count: entries.len(),
+        extracted_count,
+        entries,
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RtrSectionRow {
     pub section_id: u32,

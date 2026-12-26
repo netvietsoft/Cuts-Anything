@@ -2938,6 +2938,9 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::MoveBytecode => {
             "this is Move VM bytecode (.mv): use CLI move-dump (MCP decompile_move_module)"
         }
+        ArtifactKind::ChromiumPak => {
+            "this is a Chromium/Electron DataPack (.pak): use CLI pak-unpack (MCP unpack_chromium_pak)"
+        }
         ArtifactKind::Unknown => {
             "unrecognized input format: it has no ELF, PE, Mach-O, COFF, WebAssembly, JVM, DEX \
              or container header cuts reads, so there is no code layout to sweep. If it is raw \

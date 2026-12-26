@@ -139,6 +139,79 @@ impl DalvikSandboxVm {
                 let ch = s.encode_utf16().nth(idx as usize).ok_or("charAt OOB")?;
                 Ok(SandboxVal::Int(i32::from(ch)))
             }
+            "java/lang/String->getBytes()[B"
+            | "java/lang/String->getBytes(Ljava/lang/String;)[B"
+            | "java/lang/String->getBytes(Ljava/nio/charset/Charset;)[B" => {
+                let s = args.first().and_then(SandboxVal::as_str).ok_or("bad arg")?;
+                let bytes = s.as_bytes().to_vec();
+                self.charge_heap(bytes.len())?;
+                Ok(SandboxVal::ByteArr(bytes))
+            }
+            "java/lang/String->toCharArray()[C" => {
+                let s = args.first().and_then(SandboxVal::as_str).ok_or("bad arg")?;
+                let chars: Vec<u16> = s.encode_utf16().collect();
+                self.charge_heap(chars.len() * 2)?;
+                Ok(SandboxVal::CharArr(chars))
+            }
+            "java/lang/StringBuilder->append(Ljava/lang/String;)Ljava/lang/StringBuilder;" => {
+                let a = args.first().and_then(SandboxVal::as_str).unwrap_or("");
+                let b = args.get(1).and_then(SandboxVal::as_str).unwrap_or("");
+                let mut combined = String::with_capacity(a.len() + b.len());
+                combined.push_str(a);
+                combined.push_str(b);
+                self.charge_heap(combined.len())?;
+                Ok(SandboxVal::Str(combined))
+            }
+            "java/lang/StringBuilder->append(C)Ljava/lang/StringBuilder;" => {
+                let a = args.first().and_then(SandboxVal::as_str).unwrap_or("");
+                let ch_i = args.get(1).and_then(SandboxVal::as_i32).ok_or("bad char")?;
+                let ch = char::from_u32(ch_i as u32).unwrap_or('\u{FFFD}');
+                let mut combined = String::with_capacity(a.len() + 4);
+                combined.push_str(a);
+                combined.push(ch);
+                self.charge_heap(combined.len())?;
+                Ok(SandboxVal::Str(combined))
+            }
+            "java/lang/StringBuilder->toString()Ljava/lang/String;" => {
+                let a = args.first().and_then(SandboxVal::as_str).unwrap_or("");
+                Ok(SandboxVal::Str(a.to_owned()))
+            }
+            "javax/crypto/Cipher->doFinal_AES_ECB([B[B)[B" => {
+                // Pure-Rust AES-128/256-ECB PKCS5/PKCS7 decryptor for sandboxed StringFog AES stubs.
+                let Some(SandboxVal::ByteArr(ct)) = args.first() else {
+                    return Err("bad ciphertext");
+                };
+                let Some(SandboxVal::ByteArr(key)) = args.get(1) else {
+                    return Err("bad key");
+                };
+                if ct.is_empty() || ct.len() % 16 != 0 {
+                    return Err("invalid AES block length");
+                }
+                self.charge_heap(ct.len())?;
+                use aes::cipher::{BlockDecrypt, KeyInit, generic_array::GenericArray};
+                let mut pt = ct.clone();
+                if key.len() == 16 {
+                    let cipher = aes::Aes128::new(GenericArray::from_slice(key));
+                    for blk in pt.chunks_exact_mut(16) {
+                        cipher.decrypt_block(GenericArray::from_mut_slice(blk));
+                    }
+                } else if key.len() == 32 {
+                    let cipher = aes::Aes256::new(GenericArray::from_slice(key));
+                    for blk in pt.chunks_exact_mut(16) {
+                        cipher.decrypt_block(GenericArray::from_mut_slice(blk));
+                    }
+                } else {
+                    return Err("unsupported AES key length");
+                }
+                if let Some(&pad) = pt.last()
+                    && (1..=16).contains(&pad)
+                    && pt.len() >= usize::from(pad)
+                    && pt[pt.len() - usize::from(pad)..].iter().all(|&b| b == pad)
+                {
+                    pt.truncate(pt.len() - usize::from(pad));
+                }
+                Ok(SandboxVal::ByteArr(pt))
+            }
             _ => Err("method blocked by Dalvik sandbox whitelist"),
         }
     }

@@ -146,6 +146,8 @@ pub enum ArtifactKind {
     PerlBytecode,
     #[serde(rename = "move_bytecode")]
     MoveBytecode,
+    #[serde(rename = "chromium_pak")]
+    ChromiumPak,
     Unknown,
 }
 
@@ -926,6 +928,8 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::MoveBytecode
     } else if crate::js_vm::has_v8_jsc_magic(bytes) {
         ArtifactKind::V8Bytecode
+    } else if crate::chromium_pak::has_chromium_pak_header(bytes, length) {
+        ArtifactKind::ChromiumPak
     } else if crate::android_axml::has_magic(bytes) {
         ArtifactKind::AndroidAxml
     } else if has_arsc_magic(bytes) {

@@ -1082,6 +1082,8 @@ CUTS_POLY_LIBC(getenv) CUTS_POLY_LIBC(setenv) CUTS_POLY_LIBC(unsetenv) CUTS_POLY
 CUTS_POLY_LIBC(system) CUTS_POLY_LIBC(exit) CUTS_POLY_LIBC(abort) CUTS_POLY_LIBC(atexit)
 CUTS_POLY_LIBC(posix_memalign) CUTS_POLY_LIBC(aligned_alloc) CUTS_POLY_LIBC(memalign) CUTS_POLY_LIBC(malloc_usable_size)
 CUTS_POLY_LIBC(printf) CUTS_POLY_LIBC(fprintf) CUTS_POLY_LIBC(sprintf) CUTS_POLY_LIBC(snprintf)
+CUTS_POLY_LIBC(_snwprintf) CUTS_POLY_LIBC(_vsnprintf) CUTS_POLY_LIBC(_snprintf) CUTS_POLY_LIBC(_vsnwprintf)
+CUTS_POLY_LIBC(wsprintfW) CUTS_POLY_LIBC(wsprintfA)
 CUTS_POLY_LIBC(vprintf) CUTS_POLY_LIBC(vfprintf) CUTS_POLY_LIBC(vsprintf) CUTS_POLY_LIBC(vsnprintf)
 CUTS_POLY_LIBC(asprintf) CUTS_POLY_LIBC(vasprintf) CUTS_POLY_LIBC(dprintf)
 CUTS_POLY_LIBC(scanf) CUTS_POLY_LIBC(fscanf) CUTS_POLY_LIBC(sscanf) CUTS_POLY_LIBC(vsscanf)
@@ -1710,244 +1712,244 @@ struct JNINativeInterface {
 };
 
 struct JavaVM {
-    jint DestroyJavaVM();
-    jint AttachCurrentThread(JNIEnv** penv, void* args);
-    jint DetachCurrentThread();
-    jint GetEnv(void** penv, jint version);
-    jint AttachCurrentThreadAsDaemon(JNIEnv** penv, void* args);
+    jint DestroyJavaVM() { return 0; }
+    jint AttachCurrentThread(JNIEnv** penv, void* args) { (void)penv; (void)args; return 0; }
+    jint DetachCurrentThread() { return 0; }
+    jint GetEnv(void** penv, jint version) { (void)penv; (void)version; return 0; }
+    jint AttachCurrentThreadAsDaemon(JNIEnv** penv, void* args) { (void)penv; (void)args; return 0; }
 };
 
 struct _JNIEnv {
     const JNINativeInterface* functions;
-    jint GetVersion();
-    jclass DefineClass(const char* name, jobject loader, const jbyte* buf, jsize bufLen);
-    jclass FindClass(const char* name);
-    jmethodID FromReflectedMethod(jobject method);
-    jfieldID FromReflectedField(jobject field);
-    jobject ToReflectedMethod(jclass cls, jmethodID methodID, jboolean isStatic);
-    jclass GetSuperclass(jclass clazz);
-    jboolean IsAssignableFrom(jclass clazz1, jclass clazz2);
-    jobject ToReflectedField(jclass cls, jfieldID fieldID, jboolean isStatic);
-    jint Throw(jthrowable obj);
-    jint ThrowNew(jclass clazz, const char* msg);
-    jthrowable ExceptionOccurred();
-    void ExceptionDescribe();
-    void ExceptionClear();
-    void FatalError(const char* msg);
-    jint PushLocalFrame(jint capacity);
-    jobject PopLocalFrame(jobject result);
-    jobject NewGlobalRef(jobject obj);
-    void DeleteGlobalRef(jobject globalRef);
-    void DeleteLocalRef(jobject localRef);
-    jboolean IsSameObject(jobject ref1, jobject ref2);
-    jobject NewLocalRef(jobject ref);
-    jint EnsureLocalCapacity(jint capacity);
-    jobject AllocObject(jclass clazz);
-    jobject NewObject(jclass clazz, jmethodID methodID, ...);
-    jobject NewObjectV(jclass clazz, jmethodID methodID, va_list args);
-    jobject NewObjectA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jclass GetObjectClass(jobject obj);
-    jboolean IsInstanceOf(jobject obj, jclass clazz);
-    jmethodID GetMethodID(jclass clazz, const char* name, const char* sig);
-    jobject CallObjectMethod(jobject obj, jmethodID methodID, ...);
-    jobject CallObjectMethodV(jobject obj, jmethodID methodID, va_list args);
-    jobject CallObjectMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jboolean CallBooleanMethod(jobject obj, jmethodID methodID, ...);
-    jboolean CallBooleanMethodV(jobject obj, jmethodID methodID, va_list args);
-    jboolean CallBooleanMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jbyte CallByteMethod(jobject obj, jmethodID methodID, ...);
-    jbyte CallByteMethodV(jobject obj, jmethodID methodID, va_list args);
-    jbyte CallByteMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jchar CallCharMethod(jobject obj, jmethodID methodID, ...);
-    jchar CallCharMethodV(jobject obj, jmethodID methodID, va_list args);
-    jchar CallCharMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jshort CallShortMethod(jobject obj, jmethodID methodID, ...);
-    jshort CallShortMethodV(jobject obj, jmethodID methodID, va_list args);
-    jshort CallShortMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jint CallIntMethod(jobject obj, jmethodID methodID, ...);
-    jint CallIntMethodV(jobject obj, jmethodID methodID, va_list args);
-    jint CallIntMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jlong CallLongMethod(jobject obj, jmethodID methodID, ...);
-    jlong CallLongMethodV(jobject obj, jmethodID methodID, va_list args);
-    jlong CallLongMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jfloat CallFloatMethod(jobject obj, jmethodID methodID, ...);
-    jfloat CallFloatMethodV(jobject obj, jmethodID methodID, va_list args);
-    jfloat CallFloatMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jdouble CallDoubleMethod(jobject obj, jmethodID methodID, ...);
-    jdouble CallDoubleMethodV(jobject obj, jmethodID methodID, va_list args);
-    jdouble CallDoubleMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    void CallVoidMethod(jobject obj, jmethodID methodID, ...);
-    void CallVoidMethodV(jobject obj, jmethodID methodID, va_list args);
-    void CallVoidMethodA(jobject obj, jmethodID methodID, const jvalue* args);
-    jobject CallNonvirtualObjectMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jobject CallNonvirtualObjectMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jobject CallNonvirtualObjectMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jboolean CallNonvirtualBooleanMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jboolean CallNonvirtualBooleanMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jboolean CallNonvirtualBooleanMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jbyte CallNonvirtualByteMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jbyte CallNonvirtualByteMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jbyte CallNonvirtualByteMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jchar CallNonvirtualCharMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jchar CallNonvirtualCharMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jchar CallNonvirtualCharMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jshort CallNonvirtualShortMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jshort CallNonvirtualShortMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jshort CallNonvirtualShortMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jint CallNonvirtualIntMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jint CallNonvirtualIntMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jint CallNonvirtualIntMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jlong CallNonvirtualLongMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jlong CallNonvirtualLongMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jlong CallNonvirtualLongMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jfloat CallNonvirtualFloatMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jfloat CallNonvirtualFloatMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jfloat CallNonvirtualFloatMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jdouble CallNonvirtualDoubleMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    jdouble CallNonvirtualDoubleMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    jdouble CallNonvirtualDoubleMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    void CallNonvirtualVoidMethod(jobject obj, jclass clazz, jmethodID methodID, ...);
-    void CallNonvirtualVoidMethodV(jobject obj, jclass clazz, jmethodID methodID, va_list args);
-    void CallNonvirtualVoidMethodA(jobject obj, jclass clazz, jmethodID methodID, const jvalue* args);
-    jfieldID GetFieldID(jclass clazz, const char* name, const char* sig);
-    jobject GetObjectField(jobject obj, jfieldID fieldID);
-    jboolean GetBooleanField(jobject obj, jfieldID fieldID);
-    jbyte GetByteField(jobject obj, jfieldID fieldID);
-    jchar GetCharField(jobject obj, jfieldID fieldID);
-    jshort GetShortField(jobject obj, jfieldID fieldID);
-    jint GetIntField(jobject obj, jfieldID fieldID);
-    jlong GetLongField(jobject obj, jfieldID fieldID);
-    jfloat GetFloatField(jobject obj, jfieldID fieldID);
-    jdouble GetDoubleField(jobject obj, jfieldID fieldID);
-    void SetObjectField(jobject obj, jfieldID fieldID, jobject value);
-    void SetBooleanField(jobject obj, jfieldID fieldID, jboolean value);
-    void SetByteField(jobject obj, jfieldID fieldID, jbyte value);
-    void SetCharField(jobject obj, jfieldID fieldID, jchar value);
-    void SetShortField(jobject obj, jfieldID fieldID, jshort value);
-    void SetIntField(jobject obj, jfieldID fieldID, jint value);
-    void SetLongField(jobject obj, jfieldID fieldID, jlong value);
-    void SetFloatField(jobject obj, jfieldID fieldID, jfloat value);
-    void SetDoubleField(jobject obj, jfieldID fieldID, jdouble value);
-    jmethodID GetStaticMethodID(jclass clazz, const char* name, const char* sig);
-    jobject CallStaticObjectMethod(jclass clazz, jmethodID methodID, ...);
-    jobject CallStaticObjectMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jobject CallStaticObjectMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jboolean CallStaticBooleanMethod(jclass clazz, jmethodID methodID, ...);
-    jboolean CallStaticBooleanMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jboolean CallStaticBooleanMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jbyte CallStaticByteMethod(jclass clazz, jmethodID methodID, ...);
-    jbyte CallStaticByteMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jbyte CallStaticByteMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jchar CallStaticCharMethod(jclass clazz, jmethodID methodID, ...);
-    jchar CallStaticCharMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jchar CallStaticCharMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jshort CallStaticShortMethod(jclass clazz, jmethodID methodID, ...);
-    jshort CallStaticShortMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jshort CallStaticShortMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jint CallStaticIntMethod(jclass clazz, jmethodID methodID, ...);
-    jint CallStaticIntMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jint CallStaticIntMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jlong CallStaticLongMethod(jclass clazz, jmethodID methodID, ...);
-    jlong CallStaticLongMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jlong CallStaticLongMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jfloat CallStaticFloatMethod(jclass clazz, jmethodID methodID, ...);
-    jfloat CallStaticFloatMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jfloat CallStaticFloatMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jdouble CallStaticDoubleMethod(jclass clazz, jmethodID methodID, ...);
-    jdouble CallStaticDoubleMethodV(jclass clazz, jmethodID methodID, va_list args);
-    jdouble CallStaticDoubleMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    void CallStaticVoidMethod(jclass clazz, jmethodID methodID, ...);
-    void CallStaticVoidMethodV(jclass clazz, jmethodID methodID, va_list args);
-    void CallStaticVoidMethodA(jclass clazz, jmethodID methodID, const jvalue* args);
-    jfieldID GetStaticFieldID(jclass clazz, const char* name, const char* sig);
-    jobject GetStaticObjectField(jclass clazz, jfieldID fieldID);
-    jboolean GetStaticBooleanField(jclass clazz, jfieldID fieldID);
-    jbyte GetStaticByteField(jclass clazz, jfieldID fieldID);
-    jchar GetStaticCharField(jclass clazz, jfieldID fieldID);
-    jshort GetStaticShortField(jclass clazz, jfieldID fieldID);
-    jint GetStaticIntField(jclass clazz, jfieldID fieldID);
-    jlong GetStaticLongField(jclass clazz, jfieldID fieldID);
-    jfloat GetStaticFloatField(jclass clazz, jfieldID fieldID);
-    jdouble GetStaticDoubleField(jclass clazz, jfieldID fieldID);
-    void SetStaticObjectField(jclass clazz, jfieldID fieldID, jobject value);
-    void SetStaticBooleanField(jclass clazz, jfieldID fieldID, jboolean value);
-    void SetStaticByteField(jclass clazz, jfieldID fieldID, jbyte value);
-    void SetStaticCharField(jclass clazz, jfieldID fieldID, jchar value);
-    void SetStaticShortField(jclass clazz, jfieldID fieldID, jshort value);
-    void SetStaticIntField(jclass clazz, jfieldID fieldID, jint value);
-    void SetStaticLongField(jclass clazz, jfieldID fieldID, jlong value);
-    void SetStaticFloatField(jclass clazz, jfieldID fieldID, jfloat value);
-    void SetStaticDoubleField(jclass clazz, jfieldID fieldID, jdouble value);
-    jstring NewString(const jchar* unicodeChars, jsize len);
-    jsize GetStringLength(jstring str);
-    const jchar* GetStringChars(jstring str, jboolean* isCopy);
-    void ReleaseStringChars(jstring str, const jchar* chars);
-    jstring NewStringUTF(const char* bytes);
-    jsize GetStringUTFLength(jstring str);
-    const char* GetStringUTFChars(jstring str, jboolean* isCopy);
-    void ReleaseStringUTFChars(jstring str, const char* utf);
-    jsize GetArrayLength(jarray array);
-    jobjectArray NewObjectArray(jsize length, jclass elementClass, jobject initialElement);
-    jobject GetObjectArrayElement(jobjectArray array, jsize index);
-    void SetObjectArrayElement(jobjectArray array, jsize index, jobject value);
-    jbooleanArray NewBooleanArray(jsize length);
-    jbyteArray NewByteArray(jsize length);
-    jcharArray NewCharArray(jsize length);
-    jshortArray NewShortArray(jsize length);
-    jintArray NewIntArray(jsize length);
-    jlongArray NewLongArray(jsize length);
-    jfloatArray NewFloatArray(jsize length);
-    jdoubleArray NewDoubleArray(jsize length);
-    jboolean* GetBooleanArrayElements(jbooleanArray array, jboolean* isCopy);
-    jbyte* GetByteArrayElements(jbyteArray array, jboolean* isCopy);
-    jchar* GetCharArrayElements(jcharArray array, jboolean* isCopy);
-    jshort* GetShortArrayElements(jshortArray array, jboolean* isCopy);
-    jint* GetIntArrayElements(jintArray array, jboolean* isCopy);
-    jlong* GetLongArrayElements(jlongArray array, jboolean* isCopy);
-    jfloat* GetFloatArrayElements(jfloatArray array, jboolean* isCopy);
-    jdouble* GetDoubleArrayElements(jdoubleArray array, jboolean* isCopy);
-    void ReleaseBooleanArrayElements(jbooleanArray array, jboolean* elems, jint mode);
-    void ReleaseByteArrayElements(jbyteArray array, jbyte* elems, jint mode);
-    void ReleaseCharArrayElements(jcharArray array, jchar* elems, jint mode);
-    void ReleaseShortArrayElements(jshortArray array, jshort* elems, jint mode);
-    void ReleaseIntArrayElements(jintArray array, jint* elems, jint mode);
-    void ReleaseLongArrayElements(jlongArray array, jlong* elems, jint mode);
-    void ReleaseFloatArrayElements(jfloatArray array, jfloat* elems, jint mode);
-    void ReleaseDoubleArrayElements(jdoubleArray array, jdouble* elems, jint mode);
-    void GetBooleanArrayRegion(jbooleanArray array, jsize start, jsize len, jboolean* buf);
-    void GetByteArrayRegion(jbyteArray array, jsize start, jsize len, jbyte* buf);
-    void GetCharArrayRegion(jcharArray array, jsize start, jsize len, jchar* buf);
-    void GetShortArrayRegion(jshortArray array, jsize start, jsize len, jshort* buf);
-    void GetIntArrayRegion(jintArray array, jsize start, jsize len, jint* buf);
-    void GetLongArrayRegion(jlongArray array, jsize start, jsize len, jlong* buf);
-    void GetFloatArrayRegion(jfloatArray array, jsize start, jsize len, jfloat* buf);
-    void GetDoubleArrayRegion(jdoubleArray array, jsize start, jsize len, jdouble* buf);
-    void SetBooleanArrayRegion(jbooleanArray array, jsize start, jsize len, const jboolean* buf);
-    void SetByteArrayRegion(jbyteArray array, jsize start, jsize len, const jbyte* buf);
-    void SetCharArrayRegion(jcharArray array, jsize start, jsize len, const jchar* buf);
-    void SetShortArrayRegion(jshortArray array, jsize start, jsize len, const jshort* buf);
-    void SetIntArrayRegion(jintArray array, jsize start, jsize len, const jint* buf);
-    void SetLongArrayRegion(jlongArray array, jsize start, jsize len, const jlong* buf);
-    void SetFloatArrayRegion(jfloatArray array, jsize start, jsize len, const jfloat* buf);
-    void SetDoubleArrayRegion(jdoubleArray array, jsize start, jsize len, const jdouble* buf);
-    jint RegisterNatives(jclass clazz, const JNINativeMethod* methods, jint nMethods);
-    jint UnregisterNatives(jclass clazz);
-    jint MonitorEnter(jobject obj);
-    jint MonitorExit(jobject obj);
-    jint GetJavaVM(JavaVM** vm);
-    void GetStringRegion(jstring str, jsize start, jsize len, jchar* buf);
-    void GetStringUTFRegion(jstring str, jsize start, jsize len, char* buf);
-    void* GetPrimitiveArrayCritical(jarray array, jboolean* isCopy);
-    void ReleasePrimitiveArrayCritical(jarray array, void* carray, jint mode);
-    const jchar* GetStringCritical(jstring str, jboolean* isCopy);
-    void ReleaseStringCritical(jstring str, const jchar* carray);
-    jweak NewWeakGlobalRef(jobject obj);
-    void DeleteWeakGlobalRef(jweak obj);
-    jboolean ExceptionCheck();
-    jobject NewDirectByteBuffer(void* address, jlong capacity);
-    void* GetDirectBufferAddress(jobject buf);
-    jlong GetDirectBufferCapacity(jobject buf);
-    jobjectRefType GetObjectRefType(jobject obj);
+    jint GetVersion() { return 0x00010006; }
+    jclass DefineClass(const char*, jobject, const jbyte*, jsize) { return nullptr; }
+    jclass FindClass(const char*) { return nullptr; }
+    jmethodID FromReflectedMethod(jobject) { return nullptr; }
+    jfieldID FromReflectedField(jobject) { return nullptr; }
+    jobject ToReflectedMethod(jclass, jmethodID, jboolean) { return nullptr; }
+    jclass GetSuperclass(jclass) { return nullptr; }
+    jboolean IsAssignableFrom(jclass, jclass) { return 0; }
+    jobject ToReflectedField(jclass, jfieldID, jboolean) { return nullptr; }
+    jint Throw(jthrowable) { return 0; }
+    jint ThrowNew(jclass, const char*) { return 0; }
+    jthrowable ExceptionOccurred() { return nullptr; }
+    void ExceptionDescribe() {}
+    void ExceptionClear() {}
+    void FatalError(const char*) {}
+    jint PushLocalFrame(jint) { return 0; }
+    jobject PopLocalFrame(jobject) { return nullptr; }
+    jobject NewGlobalRef(jobject) { return nullptr; }
+    void DeleteGlobalRef(jobject) {}
+    void DeleteLocalRef(jobject) {}
+    jboolean IsSameObject(jobject, jobject) { return 0; }
+    jobject NewLocalRef(jobject) { return nullptr; }
+    jint EnsureLocalCapacity(jint) { return 0; }
+    jobject AllocObject(jclass) { return nullptr; }
+    jobject NewObject(jclass, jmethodID, ...) { return nullptr; }
+    jobject NewObjectV(jclass, jmethodID, va_list) { return nullptr; }
+    jobject NewObjectA(jclass, jmethodID, const jvalue*) { return nullptr; }
+    jclass GetObjectClass(jobject) { return nullptr; }
+    jboolean IsInstanceOf(jobject, jclass) { return 0; }
+    jmethodID GetMethodID(jclass, const char*, const char*) { return nullptr; }
+    jobject CallObjectMethod(jobject, jmethodID, ...) { return nullptr; }
+    jobject CallObjectMethodV(jobject, jmethodID, va_list) { return nullptr; }
+    jobject CallObjectMethodA(jobject, jmethodID, const jvalue*) { return nullptr; }
+    jboolean CallBooleanMethod(jobject, jmethodID, ...) { return 0; }
+    jboolean CallBooleanMethodV(jobject, jmethodID, va_list) { return 0; }
+    jboolean CallBooleanMethodA(jobject, jmethodID, const jvalue*) { return 0; }
+    jbyte CallByteMethod(jobject, jmethodID, ...) { return 0; }
+    jbyte CallByteMethodV(jobject, jmethodID, va_list) { return 0; }
+    jbyte CallByteMethodA(jobject, jmethodID, const jvalue*) { return 0; }
+    jchar CallCharMethod(jobject, jmethodID, ...) { return 0; }
+    jchar CallCharMethodV(jobject, jmethodID, va_list) { return 0; }
+    jchar CallCharMethodA(jobject, jmethodID, const jvalue*) { return 0; }
+    jshort CallShortMethod(jobject, jmethodID, ...) { return 0; }
+    jshort CallShortMethodV(jobject, jmethodID, va_list) { return 0; }
+    jshort CallShortMethodA(jobject, jmethodID, const jvalue*) { return 0; }
+    jint CallIntMethod(jobject, jmethodID, ...) { return 0; }
+    jint CallIntMethodV(jobject, jmethodID, va_list) { return 0; }
+    jint CallIntMethodA(jobject, jmethodID, const jvalue*) { return 0; }
+    jlong CallLongMethod(jobject, jmethodID, ...) { return 0; }
+    jlong CallLongMethodV(jobject, jmethodID, va_list) { return 0; }
+    jlong CallLongMethodA(jobject, jmethodID, const jvalue*) { return 0; }
+    jfloat CallFloatMethod(jobject, jmethodID, ...) { return 0.0f; }
+    jfloat CallFloatMethodV(jobject, jmethodID, va_list) { return 0.0f; }
+    jfloat CallFloatMethodA(jobject, jmethodID, const jvalue*) { return 0.0f; }
+    jdouble CallDoubleMethod(jobject, jmethodID, ...) { return 0.0; }
+    jdouble CallDoubleMethodV(jobject, jmethodID, va_list) { return 0.0; }
+    jdouble CallDoubleMethodA(jobject, jmethodID, const jvalue*) { return 0.0; }
+    void CallVoidMethod(jobject, jmethodID, ...) {}
+    void CallVoidMethodV(jobject, jmethodID, va_list) {}
+    void CallVoidMethodA(jobject, jmethodID, const jvalue*) {}
+    jobject CallNonvirtualObjectMethod(jobject, jclass, jmethodID, ...) { return nullptr; }
+    jobject CallNonvirtualObjectMethodV(jobject, jclass, jmethodID, va_list) { return nullptr; }
+    jobject CallNonvirtualObjectMethodA(jobject, jclass, jmethodID, const jvalue*) { return nullptr; }
+    jboolean CallNonvirtualBooleanMethod(jobject, jclass, jmethodID, ...) { return 0; }
+    jboolean CallNonvirtualBooleanMethodV(jobject, jclass, jmethodID, va_list) { return 0; }
+    jboolean CallNonvirtualBooleanMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0; }
+    jbyte CallNonvirtualByteMethod(jobject, jclass, jmethodID, ...) { return 0; }
+    jbyte CallNonvirtualByteMethodV(jobject, jclass, jmethodID, va_list) { return 0; }
+    jbyte CallNonvirtualByteMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0; }
+    jchar CallNonvirtualCharMethod(jobject, jclass, jmethodID, ...) { return 0; }
+    jchar CallNonvirtualCharMethodV(jobject, jclass, jmethodID, va_list) { return 0; }
+    jchar CallNonvirtualCharMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0; }
+    jshort CallNonvirtualShortMethod(jobject, jclass, jmethodID, ...) { return 0; }
+    jshort CallNonvirtualShortMethodV(jobject, jclass, jmethodID, va_list) { return 0; }
+    jshort CallNonvirtualShortMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0; }
+    jint CallNonvirtualIntMethod(jobject, jclass, jmethodID, ...) { return 0; }
+    jint CallNonvirtualIntMethodV(jobject, jclass, jmethodID, va_list) { return 0; }
+    jint CallNonvirtualIntMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0; }
+    jlong CallNonvirtualLongMethod(jobject, jclass, jmethodID, ...) { return 0; }
+    jlong CallNonvirtualLongMethodV(jobject, jclass, jmethodID, va_list) { return 0; }
+    jlong CallNonvirtualLongMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0; }
+    jfloat CallNonvirtualFloatMethod(jobject, jclass, jmethodID, ...) { return 0.0f; }
+    jfloat CallNonvirtualFloatMethodV(jobject, jclass, jmethodID, va_list) { return 0.0f; }
+    jfloat CallNonvirtualFloatMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0.0f; }
+    jdouble CallNonvirtualDoubleMethod(jobject, jclass, jmethodID, ...) { return 0.0; }
+    jdouble CallNonvirtualDoubleMethodV(jobject, jclass, jmethodID, va_list) { return 0.0; }
+    jdouble CallNonvirtualDoubleMethodA(jobject, jclass, jmethodID, const jvalue*) { return 0.0; }
+    void CallNonvirtualVoidMethod(jobject, jclass, jmethodID, ...) {}
+    void CallNonvirtualVoidMethodV(jobject, jclass, jmethodID, va_list) {}
+    void CallNonvirtualVoidMethodA(jobject, jclass, jmethodID, const jvalue*) {}
+    jfieldID GetFieldID(jclass, const char*, const char*) { return nullptr; }
+    jobject GetObjectField(jobject, jfieldID) { return nullptr; }
+    jboolean GetBooleanField(jobject, jfieldID) { return 0; }
+    jbyte GetByteField(jobject, jfieldID) { return 0; }
+    jchar GetCharField(jobject, jfieldID) { return 0; }
+    jshort GetShortField(jobject, jfieldID) { return 0; }
+    jint GetIntField(jobject, jfieldID) { return 0; }
+    jlong GetLongField(jobject, jfieldID) { return 0; }
+    jfloat GetFloatField(jobject, jfieldID) { return 0.0f; }
+    jdouble GetDoubleField(jobject, jfieldID) { return 0.0; }
+    void SetObjectField(jobject, jfieldID, jobject) {}
+    void SetBooleanField(jobject, jfieldID, jboolean) {}
+    void SetByteField(jobject, jfieldID, jbyte) {}
+    void SetCharField(jobject, jfieldID, jchar) {}
+    void SetShortField(jobject, jfieldID, jshort) {}
+    void SetIntField(jobject, jfieldID, jint) {}
+    void SetLongField(jobject, jfieldID, jlong) {}
+    void SetFloatField(jobject, jfieldID, jfloat) {}
+    void SetDoubleField(jobject, jfieldID, jdouble) {}
+    jmethodID GetStaticMethodID(jclass, const char*, const char*) { return nullptr; }
+    jobject CallStaticObjectMethod(jclass, jmethodID, ...) { return nullptr; }
+    jobject CallStaticObjectMethodV(jclass, jmethodID, va_list) { return nullptr; }
+    jobject CallStaticObjectMethodA(jclass, jmethodID, const jvalue*) { return nullptr; }
+    jboolean CallStaticBooleanMethod(jclass, jmethodID, ...) { return 0; }
+    jboolean CallStaticBooleanMethodV(jclass, jmethodID, va_list) { return 0; }
+    jboolean CallStaticBooleanMethodA(jclass, jmethodID, const jvalue*) { return 0; }
+    jbyte CallStaticByteMethod(jclass, jmethodID, ...) { return 0; }
+    jbyte CallStaticByteMethodV(jclass, jmethodID, va_list) { return 0; }
+    jbyte CallStaticByteMethodA(jclass, jmethodID, const jvalue*) { return 0; }
+    jchar CallStaticCharMethod(jclass, jmethodID, ...) { return 0; }
+    jchar CallStaticCharMethodV(jclass, jmethodID, va_list) { return 0; }
+    jchar CallStaticCharMethodA(jclass, jmethodID, const jvalue*) { return 0; }
+    jshort CallStaticShortMethod(jclass, jmethodID, ...) { return 0; }
+    jshort CallStaticShortMethodV(jclass, jmethodID, va_list) { return 0; }
+    jshort CallStaticShortMethodA(jclass, jmethodID, const jvalue*) { return 0; }
+    jint CallStaticIntMethod(jclass, jmethodID, ...) { return 0; }
+    jint CallStaticIntMethodV(jclass, jmethodID, va_list) { return 0; }
+    jint CallStaticIntMethodA(jclass, jmethodID, const jvalue*) { return 0; }
+    jlong CallStaticLongMethod(jclass, jmethodID, ...) { return 0; }
+    jlong CallStaticLongMethodV(jclass, jmethodID, va_list) { return 0; }
+    jlong CallStaticLongMethodA(jclass, jmethodID, const jvalue*) { return 0; }
+    jfloat CallStaticFloatMethod(jclass, jmethodID, ...) { return 0.0f; }
+    jfloat CallStaticFloatMethodV(jclass, jmethodID, va_list) { return 0.0f; }
+    jfloat CallStaticFloatMethodA(jclass, jmethodID, const jvalue*) { return 0.0f; }
+    jdouble CallStaticDoubleMethod(jclass, jmethodID, ...) { return 0.0; }
+    jdouble CallStaticDoubleMethodV(jclass, jmethodID, va_list) { return 0.0; }
+    jdouble CallStaticDoubleMethodA(jclass, jmethodID, const jvalue*) { return 0.0; }
+    void CallStaticVoidMethod(jclass, jmethodID, ...) {}
+    void CallStaticVoidMethodV(jclass, jmethodID, va_list) {}
+    void CallStaticVoidMethodA(jclass, jmethodID, const jvalue*) {}
+    jfieldID GetStaticFieldID(jclass, const char*, const char*) { return nullptr; }
+    jobject GetStaticObjectField(jclass, jfieldID) { return nullptr; }
+    jboolean GetStaticBooleanField(jclass, jfieldID) { return 0; }
+    jbyte GetStaticByteField(jclass, jfieldID) { return 0; }
+    jchar GetStaticCharField(jclass, jfieldID) { return 0; }
+    jshort GetStaticShortField(jclass, jfieldID) { return 0; }
+    jint GetStaticIntField(jclass, jfieldID) { return 0; }
+    jlong GetStaticLongField(jclass, jfieldID) { return 0; }
+    jfloat GetStaticFloatField(jclass, jfieldID) { return 0.0f; }
+    jdouble GetStaticDoubleField(jclass, jfieldID) { return 0.0; }
+    void SetStaticObjectField(jclass, jfieldID, jobject) {}
+    void SetStaticBooleanField(jclass, jfieldID, jboolean) {}
+    void SetStaticByteField(jclass, jfieldID, jbyte) {}
+    void SetStaticCharField(jclass, jfieldID, jchar) {}
+    void SetStaticShortField(jclass, jfieldID, jshort) {}
+    void SetStaticIntField(jclass, jfieldID, jint) {}
+    void SetStaticLongField(jclass, jfieldID, jlong) {}
+    void SetStaticFloatField(jclass, jfieldID, jfloat) {}
+    void SetStaticDoubleField(jclass, jfieldID, jdouble) {}
+    jstring NewString(const jchar*, jsize) { return nullptr; }
+    jsize GetStringLength(jstring) { return 0; }
+    const jchar* GetStringChars(jstring, jboolean*) { return nullptr; }
+    void ReleaseStringChars(jstring, const jchar*) {}
+    jstring NewStringUTF(const char*) { return nullptr; }
+    jsize GetStringUTFLength(jstring) { return 0; }
+    const char* GetStringUTFChars(jstring, jboolean*) { return nullptr; }
+    void ReleaseStringUTFChars(jstring, const char*) {}
+    jsize GetArrayLength(jarray) { return 0; }
+    jobjectArray NewObjectArray(jsize, jclass, jobject) { return nullptr; }
+    jobject GetObjectArrayElement(jobjectArray, jsize) { return nullptr; }
+    void SetObjectArrayElement(jobjectArray, jsize, jobject) {}
+    jbooleanArray NewBooleanArray(jsize) { return nullptr; }
+    jbyteArray NewByteArray(jsize) { return nullptr; }
+    jcharArray NewCharArray(jsize) { return nullptr; }
+    jshortArray NewShortArray(jsize) { return nullptr; }
+    jintArray NewIntArray(jsize) { return nullptr; }
+    jlongArray NewLongArray(jsize) { return nullptr; }
+    jfloatArray NewFloatArray(jsize) { return nullptr; }
+    jdoubleArray NewDoubleArray(jsize) { return nullptr; }
+    jboolean* GetBooleanArrayElements(jbooleanArray, jboolean*) { return nullptr; }
+    jbyte* GetByteArrayElements(jbyteArray, jboolean*) { return nullptr; }
+    jchar* GetCharArrayElements(jcharArray, jboolean*) { return nullptr; }
+    jshort* GetShortArrayElements(jshortArray, jboolean*) { return nullptr; }
+    jint* GetIntArrayElements(jintArray, jboolean*) { return nullptr; }
+    jlong* GetLongArrayElements(jlongArray, jboolean*) { return nullptr; }
+    jfloat* GetFloatArrayElements(jfloatArray, jboolean*) { return nullptr; }
+    jdouble* GetDoubleArrayElements(jdoubleArray, jboolean*) { return nullptr; }
+    void ReleaseBooleanArrayElements(jbooleanArray, jboolean*, jint) {}
+    void ReleaseByteArrayElements(jbyteArray, jbyte*, jint) {}
+    void ReleaseCharArrayElements(jcharArray, jchar*, jint) {}
+    void ReleaseShortArrayElements(jshortArray, jshort*, jint) {}
+    void ReleaseIntArrayElements(jintArray, jint*, jint) {}
+    void ReleaseLongArrayElements(jlongArray, jlong*, jint) {}
+    void ReleaseFloatArrayElements(jfloatArray, jfloat*, jint) {}
+    void ReleaseDoubleArrayElements(jdoubleArray, jdouble*, jint) {}
+    void GetBooleanArrayRegion(jbooleanArray, jsize, jsize, jboolean*) {}
+    void GetByteArrayRegion(jbyteArray, jsize, jsize, jbyte*) {}
+    void GetCharArrayRegion(jcharArray, jsize, jsize, jchar*) {}
+    void GetShortArrayRegion(jshortArray, jsize, jsize, jshort*) {}
+    void GetIntArrayRegion(jintArray, jsize, jsize, jint*) {}
+    void GetLongArrayRegion(jlongArray, jsize, jsize, jlong*) {}
+    void GetFloatArrayRegion(jfloatArray, jsize, jsize, jfloat*) {}
+    void GetDoubleArrayRegion(jdoubleArray, jsize, jsize, jdouble*) {}
+    void SetBooleanArrayRegion(jbooleanArray, jsize, jsize, const jboolean*) {}
+    void SetByteArrayRegion(jbyteArray, jsize, jsize, const jbyte*) {}
+    void SetCharArrayRegion(jcharArray, jsize, jsize, const jchar*) {}
+    void SetShortArrayRegion(jshortArray, jsize, jsize, const jshort*) {}
+    void SetIntArrayRegion(jintArray, jsize, jsize, const jint*) {}
+    void SetLongArrayRegion(jlongArray, jsize, jsize, const jlong*) {}
+    void SetFloatArrayRegion(jfloatArray, jsize, jsize, const jfloat*) {}
+    void SetDoubleArrayRegion(jdoubleArray, jsize, jsize, const jdouble*) {}
+    jint RegisterNatives(jclass, const JNINativeMethod*, jint) { return 0; }
+    jint UnregisterNatives(jclass) { return 0; }
+    jint MonitorEnter(jobject) { return 0; }
+    jint MonitorExit(jobject) { return 0; }
+    jint GetJavaVM(JavaVM**) { return 0; }
+    void GetStringRegion(jstring, jsize, jsize, jchar*) {}
+    void GetStringUTFRegion(jstring, jsize, jsize, char*) {}
+    void* GetPrimitiveArrayCritical(jarray, jboolean*) { return nullptr; }
+    void ReleasePrimitiveArrayCritical(jarray, void*, jint) {}
+    const jchar* GetStringCritical(jstring, jboolean*) { return nullptr; }
+    void ReleaseStringCritical(jstring, const jchar*) {}
+    jweak NewWeakGlobalRef(jobject) { return nullptr; }
+    void DeleteWeakGlobalRef(jweak) {}
+    jboolean ExceptionCheck() { return 0; }
+    jobject NewDirectByteBuffer(void*, jlong) { return nullptr; }
+    void* GetDirectBufferAddress(jobject) { return nullptr; }
+    jlong GetDirectBufferCapacity(jobject) { return 0; }
+    jobjectRefType GetObjectRefType(jobject) { return JNIInvalidRefType; }
 };
 
 #define JNIEXPORT
