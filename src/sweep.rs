@@ -1268,7 +1268,7 @@ fn use_types_newest_key(key: ProfileKey) -> ProfileKey {
 /// the use-types key, or an earlier one, keep it and their bytes. The
 /// callee sources keep the return-types digest: the layer asks the callee
 /// source nothing.
-fn latest_semantic_key(key: ProfileKey) -> ProfileKey {
+fn mba_add_semantic_key(key: ProfileKey) -> ProfileKey {
     let mut key = use_types_semantic_key(key);
     let semantic = semantic_profile_of(Some(&key));
     let semantic = semantic_profiles::with_mba_add(semantic);
@@ -1278,13 +1278,35 @@ fn latest_semantic_key(key: ProfileKey) -> ProfileKey {
     key
 }
 
+/// The key of a v125 plan made before the Wave 9 native layer.
+fn mba_add_newest_key(key: ProfileKey) -> ProfileKey {
+    with_stub_padding_discovery(mba_add_semantic_key(key))
+}
+
+/// New plans print the Wave 9 native layer (`PassSet::WAVE9_NATIVE`) over
+/// MBA-add: closes AAPCS64 float ABI placement/excusal gaps, indirect virtual
+/// tail calls, and Android AArch64 `tpidr_el0` stack canary boilerplate.
+fn latest_semantic_key(key: ProfileKey) -> ProfileKey {
+    let mut key = mba_add_semantic_key(key);
+    let semantic = semantic_profile_of(Some(&key));
+    let semantic = semantic_profiles::with_wave9_native(semantic);
+    key.semantic_profile = semantic.id;
+    key.callee_sources =
+        Some(crate::decompile::callees::source_digest_for_profile(semantic.id).to_owned());
+    key
+}
+
 fn detached_semantic_keys(key: ProfileKey) -> impl Iterator<Item = ProfileKey> {
     let newest = newest_key(key.clone());
     let latest = latest_semantic_key(key.clone());
+    let mba_newest = mba_add_newest_key(key.clone());
+    let mba = mba_add_semantic_key(key.clone());
     let use_types = use_types_semantic_key(key.clone());
     [
         (newest != latest).then_some(newest),
-        (latest != use_types).then_some(latest),
+        (latest != mba).then_some(latest),
+        (mba_newest != mba).then_some(mba_newest),
+        (mba != use_types).then_some(mba),
     ]
     .into_iter()
     .flatten()
@@ -6226,8 +6248,9 @@ mod tests {
         } else {
             "*S-1-1-0:(M)"
         };
+        let verbatim = fs::canonicalize(path)?;
         let output = std::process::Command::new("icacls")
-            .arg(path)
+            .arg(&verbatim)
             .arg("/grant")
             .arg(rights)
             .output()?;
@@ -6241,8 +6264,9 @@ mod tests {
 
     #[cfg(windows)]
     fn grant_world_read_directory(path: &Path) -> Result<()> {
+        let verbatim = fs::canonicalize(path)?;
         let output = std::process::Command::new("icacls")
-            .arg(path)
+            .arg(&verbatim)
             .arg("/grant")
             .arg("*S-1-1-0:(OI)(CI)(R)")
             .output()?;

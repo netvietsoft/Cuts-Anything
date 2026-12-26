@@ -199,6 +199,11 @@ impl PassSet {
     /// at the addition's width. Archived profiles keep their old text.
     /// Applied last, over `USE_TYPES` (profile bit 38).
     pub const MBA_ADD: Self = Self(1 << 31);
+    /// Wave 9 native layer: full AAPCS64/SysV floating-point call argument
+    /// placement, canonical mixed-bank parameter ordering, dead FP scratch
+    /// return pruning, constant-choice vtable tail calls, and Android
+    /// `tpidr_el0` stack canary folding. Applied last, over `MBA_ADD` (profile bit 39).
+    pub const WAVE9_NATIVE: Self = Self(1 << 32);
 
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
@@ -497,6 +502,10 @@ impl SemanticProfile {
     pub(crate) const fn has_mba_add(&self) -> bool {
         self.passes.contains(PassSet::MBA_ADD)
     }
+
+    pub(crate) const fn has_wave9_native(&self) -> bool {
+        self.passes.contains(PassSet::WAVE9_NATIVE)
+    }
 }
 
 /// Pruned SSA document schema stored in the manifest's `ssa` slot.
@@ -709,15 +718,18 @@ const USE_TYPES_PROFILE_OFFSET: ProfileId = 1 << 37;
 /// semantic key after the use-types key: a twin of every row, for every
 /// format, applied last, over the use-types layer (bit 38).
 const MBA_ADD_PROFILE_OFFSET: ProfileId = 1 << 38;
+/// The Wave 9 native layer (`PassSet::WAVE9_NATIVE`), applied last over `MBA_ADD` (bit 39).
+const WAVE9_NATIVE_PROFILE_OFFSET: ProfileId = 1 << 39;
 /// The lazy offsets above the former `u32` id. A new layer adds its bit
-/// (`1 << 39`, then `1 << 40`, ...) here and its pass in `lazy_twin`.
+/// (`1 << 40`, then `1 << 41`, ...) here and its pass in `lazy_twin`.
 const NEXT_LAYER_OFFSETS: ProfileId = CALLEE_TYPES_PROFILE_OFFSET
     | ARRAY_TYPES_PROFILE_OFFSET
     | CAST_TYPES_PROFILE_OFFSET
     | NAMES_PROFILE_OFFSET
     | RETURN_TYPES_PROFILE_OFFSET
     | USE_TYPES_PROFILE_OFFSET
-    | MBA_ADD_PROFILE_OFFSET;
+    | MBA_ADD_PROFILE_OFFSET
+    | WAVE9_NATIVE_PROFILE_OFFSET;
 /// The twin offsets whose rows are made on first use (`lazy_twin`) rather
 /// than stored in `TWINS`, which each of them would double. Each applies to
 /// every row of the table, in any combination, and its bit is the id's own:
@@ -1149,6 +1161,9 @@ fn lazy_twin_shared(
         if lazy & MBA_ADD_PROFILE_OFFSET != 0 {
             twin.passes = twin.passes.union(PassSet::MBA_ADD);
         }
+        if lazy & WAVE9_NATIVE_PROFILE_OFFSET != 0 {
+            twin.passes = twin.passes.union(PassSet::WAVE9_NATIVE);
+        }
         Box::leak(Box::new(twin))
     })
 }
@@ -1432,6 +1447,15 @@ pub(crate) fn with_mba_add(base: &'static SemanticProfile) -> &'static SemanticP
 
 pub(crate) fn without_mba_add(base: &'static SemanticProfile) -> &'static SemanticProfile {
     with_offsets(base, 0, MBA_ADD_PROFILE_OFFSET)
+}
+
+/// The Wave 9 native twin of a native profile; any other profile as it is.
+pub(crate) fn with_wave9_native(base: &'static SemanticProfile) -> &'static SemanticProfile {
+    with_offsets(base, WAVE9_NATIVE_PROFILE_OFFSET, 0)
+}
+
+pub(crate) fn without_wave9_native(base: &'static SemanticProfile) -> &'static SemanticProfile {
+    with_offsets(base, 0, WAVE9_NATIVE_PROFILE_OFFSET)
 }
 
 /// The Objective-C message twin of a selection for a Mach-O graph, the
@@ -1863,6 +1887,12 @@ pub fn legacy_for_ir(ir_schema: u32) -> &'static SemanticProfile {
 /// explicit call argument uncertainty, signed AArch64 addition conditions,
 /// and synthetic no-fallthrough labels.
 pub fn current() -> &'static SemanticProfile {
+    with_wave9_native(before_wave9_native())
+}
+
+/// The dispatcher of `current()` before the Wave 9 native layer: the mixed
+/// Boolean-arithmetic twin of the one before.
+pub(crate) fn before_wave9_native() -> &'static SemanticProfile {
     with_mba_add(before_mba_add())
 }
 
@@ -2258,6 +2288,13 @@ pub(crate) fn for_graph_with_callees(
     graph: &crate::analysis::FunctionGraph,
     callees: &dyn super::calls::CalleeSource,
 ) -> &'static SemanticProfile {
+    if requested.has_wave9_native() {
+        return with_wave9_native(for_graph_with_callees(
+            without_wave9_native(requested),
+            graph,
+            callees,
+        ));
+    }
     if requested.has_mba_add() {
         return with_mba_add(for_graph_with_callees(
             without_mba_add(requested),
@@ -2651,6 +2688,9 @@ pub(crate) fn for_graph(
     requested: &'static SemanticProfile,
     graph: &crate::analysis::FunctionGraph,
 ) -> &'static SemanticProfile {
+    if requested.has_wave9_native() {
+        return with_wave9_native(for_graph(without_wave9_native(requested), graph));
+    }
     if requested.has_mba_add() {
         return with_mba_add(for_graph(without_mba_add(requested), graph));
     }
@@ -2957,9 +2997,9 @@ mod tests {
         assert_eq!(probe, before_array_types());
         assert_eq!(
             super::current(),
-            with_mba_add(with_use_types(with_return_types(with_names(
+            with_wave9_native(with_mba_add(with_use_types(with_return_types(with_names(
                 with_cast_types(with_array_types(probe))
-            ))))
+            )))))
         );
         assert_eq!(probe.id, current.id | CALLEE_TYPES_PROFILE_OFFSET);
         assert!(probe.id > ProfileId::from(u32::MAX));
@@ -2995,7 +3035,7 @@ mod tests {
         assert_eq!(text, (current.id + (1 << 32)).to_string());
         assert_eq!(profile(serde_json::from_str(&text).unwrap()), Some(probe));
         // Bits above the layers that exist are not a profile.
-        assert_eq!(profile(current.id | (1 << 39)), None);
+        assert_eq!(profile(current.id | (1 << 40)), None);
         assert_eq!(profile(1 << 32), None);
         assert_eq!(profile(1 << 33), None);
         assert_eq!(profile(1 << 34), None);
@@ -3003,6 +3043,7 @@ mod tests {
         assert_eq!(profile(1 << 36), None);
         assert_eq!(profile(1 << 37), None);
         assert_eq!(profile(1 << 38), None);
+        assert_eq!(profile(1 << 39), None);
     }
 
     #[test]
@@ -3012,7 +3053,7 @@ mod tests {
         assert_eq!(now, before_return_types());
         assert_eq!(
             current(),
-            with_mba_add(with_use_types(with_return_types(now)))
+            with_wave9_native(with_mba_add(with_use_types(with_return_types(now))))
         );
         assert_eq!(now.id, before.id | NAMES_PROFILE_OFFSET);
         assert_eq!(before.id, 0x7_ffff_b054);
@@ -3052,7 +3093,11 @@ mod tests {
         let now = with_return_types(before);
         assert_eq!(now, before_use_types());
         assert_eq!(before_mba_add(), with_use_types(now));
-        assert_eq!(current(), with_mba_add(with_use_types(now)));
+        assert_eq!(before_wave9_native(), with_mba_add(with_use_types(now)));
+        assert_eq!(
+            current(),
+            with_wave9_native(with_mba_add(with_use_types(now)))
+        );
         assert_eq!(now.id, before.id | RETURN_TYPES_PROFILE_OFFSET);
         assert_eq!(before.id, 0xf_ffff_b054);
         assert_eq!(now.id, 0x1f_ffff_b054);
@@ -3108,7 +3153,7 @@ mod tests {
         assert_eq!(now, before_names());
         assert_eq!(
             current(),
-            with_mba_add(with_use_types(with_return_types(with_names(now))))
+            with_wave9_native(with_mba_add(with_use_types(with_return_types(with_names(now)))))
         );
         assert_eq!(now.id, before.id | CAST_TYPES_PROFILE_OFFSET);
         assert_eq!(now.id, 0x7_ffff_b054);
@@ -3309,7 +3354,8 @@ mod tests {
         assert_eq!(before_objc_messages().id, 0x1f_b054);
         assert_eq!(
             current().id,
-            MBA_ADD_PROFILE_OFFSET
+            WAVE9_NATIVE_PROFILE_OFFSET
+                + MBA_ADD_PROFILE_OFFSET
                 + USE_TYPES_PROFILE_OFFSET
                 + RETURN_TYPES_PROFILE_OFFSET
                 + NAMES_PROFILE_OFFSET
@@ -3748,10 +3794,15 @@ mod tests {
             assert_eq!(uses, with_use_types(returns));
             assert!(uses.has_use_types() && !returns.has_use_types());
             assert_eq!(profile(uses.id), Some(uses));
-            // And today's: the mixed Boolean-arithmetic twin of that.
+            // The mixed Boolean-arithmetic twin of that.
+            let mba = for_graph(before_wave9_native(), &graph);
+            assert_eq!(mba, with_mba_add(uses));
+            assert!(mba.has_mba_add() && !uses.has_mba_add());
+            assert_eq!(profile(mba.id), Some(mba));
+            // And today's: the Wave 9 native twin of that.
             let now = for_graph(current(), &graph);
-            assert_eq!(now, with_mba_add(uses));
-            assert!(now.has_mba_add() && !uses.has_mba_add());
+            assert_eq!(now, with_wave9_native(mba));
+            assert!(now.has_wave9_native() && !mba.has_wave9_native());
             assert_eq!(profile(now.id), Some(now));
         }
         // Legacy rows have no twin; an unknown id stays unknown.
@@ -3784,6 +3835,7 @@ mod tests {
             RETURN_TYPES_PROFILE_OFFSET,
             USE_TYPES_PROFILE_OFFSET,
             MBA_ADD_PROFILE_OFFSET,
+            WAVE9_NATIVE_PROFILE_OFFSET,
         ];
         let mut seen = 0;
         for offset in offsets {
@@ -3797,10 +3849,11 @@ mod tests {
             if twin_slot(row.id) != Some(row) {
                 continue;
             }
-            for lazy in 1..=(LAZY_OFFSETS >> 21) {
+            let legacy_lazy = LAZY_OFFSETS & !WAVE9_NATIVE_PROFILE_OFFSET;
+            for lazy in 1..=(legacy_lazy >> 21) {
                 let lazy = lazy << 21;
                 // Only combinations of assigned offsets.
-                if lazy & !LAZY_OFFSETS != 0 {
+                if lazy & !legacy_lazy != 0 {
                     continue;
                 }
                 let twin = profile(row.id | lazy).expect("lazy twin");
@@ -3877,8 +3930,21 @@ mod tests {
                 assert_eq!(with_offsets(twin, 0, lazy), row);
                 assert_eq!(with_offsets(row, lazy, 0), twin);
             }
+            for &extra in &[
+                WAVE9_NATIVE_PROFILE_OFFSET,
+                WAVE9_NATIVE_PROFILE_OFFSET | MBA_ADD_PROFILE_OFFSET,
+                LAZY_OFFSETS,
+            ] {
+                let twin = profile(row.id | extra).expect("wave9 lazy twin");
+                assert_eq!(twin.id, row.id | extra);
+                assert!(twin.has_wave9_native());
+                assert!(twin.passes.contains(PassSet::WAVE9_NATIVE));
+                assert_eq!(with_offsets(twin, 0, extra), row);
+                assert_eq!(with_offsets(row, extra, 0), twin);
+            }
         }
-        // Fixed order in current(): mixed Boolean-arithmetic over use types
+        // Fixed order in current(): Wave 9 native over mixed Boolean-arithmetic
+        // over use types
         // over return types over names over cast types
         // over array types over callee types over
         // propagated types over struct types over
@@ -3888,7 +3954,7 @@ mod tests {
         // not depend on the order.
         assert_eq!(
             current(),
-            with_mba_add(with_use_types(with_return_types(with_names(
+            with_wave9_native(with_mba_add(with_use_types(with_return_types(with_names(
                 with_cast_types(with_array_types(with_callee_types(with_propagated_types(
                     with_struct_types(with_exact_casts(with_named_types(
                         with_readable_declarations(with_readable_structure(with_inferred_types(
@@ -3898,7 +3964,7 @@ mod tests {
                         )))
                     )))
                 ))))
-            ))))
+            )))))
         );
         assert_eq!(
             with_objc_messages(with_constant_literals(with_library_types(
@@ -3906,7 +3972,9 @@ mod tests {
                     with_readable_declarations(with_named_types(with_exact_casts(
                         with_struct_types(with_propagated_types(with_callee_types(
                             with_array_types(with_cast_types(with_names(with_return_types(
-                                with_use_types(with_mba_add(before_objc_messages()))
+                                with_use_types(with_mba_add(with_wave9_native(
+                                    before_objc_messages()
+                                )))
                             ))))
                         )))
                     )))
@@ -3941,14 +4009,29 @@ mod tests {
         assert_eq!(before_use_types().id, 0x1f_ffff_b054);
         assert_eq!(before_mba_add().id, 0x3f_ffff_b054);
         // The mixed Boolean-arithmetic layer (bit 38) over use types.
-        assert_eq!(current().id, before_mba_add().id | MBA_ADD_PROFILE_OFFSET);
-        assert_eq!(current().id, 0x7f_ffff_b054);
+        assert_eq!(
+            before_wave9_native().id,
+            before_mba_add().id | MBA_ADD_PROFILE_OFFSET
+        );
+        assert_eq!(before_wave9_native().id, 0x7f_ffff_b054);
+        assert_eq!(profile(before_wave9_native().id), Some(before_wave9_native()));
+        assert_eq!(
+            before_wave9_native().passes,
+            before_mba_add().passes.union(PassSet::MBA_ADD)
+        );
+        assert!(before_wave9_native().has_mba_add() && !before_mba_add().has_mba_add());
+        // The Wave 9 native layer (bit 39) over mixed Boolean-arithmetic.
+        assert_eq!(
+            current().id,
+            before_wave9_native().id | WAVE9_NATIVE_PROFILE_OFFSET
+        );
+        assert_eq!(current().id, 0xff_ffff_b054);
         assert_eq!(profile(current().id), Some(current()));
         assert_eq!(
             current().passes,
-            before_mba_add().passes.union(PassSet::MBA_ADD)
+            before_wave9_native().passes.union(PassSet::WAVE9_NATIVE)
         );
-        assert!(current().has_mba_add() && !before_mba_add().has_mba_add());
+        assert!(current().has_wave9_native() && !before_wave9_native().has_wave9_native());
         assert_eq!(
             without_readable_text(before_inferred_types()),
             before_readable_text()
@@ -3996,7 +4079,8 @@ mod tests {
             before_return_types()
         );
         assert_eq!(without_use_types(before_mba_add()), before_use_types());
-        assert_eq!(without_mba_add(current()), before_mba_add());
+        assert_eq!(without_mba_add(before_wave9_native()), before_mba_add());
+        assert_eq!(without_wave9_native(current()), before_wave9_native());
     }
 
     #[test]

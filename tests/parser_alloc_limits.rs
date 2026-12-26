@@ -25,8 +25,12 @@ struct Counting;
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
 
+// SAFETY: `Counting` delegates every allocation, deallocation, and reallocation
+// directly to `std::alloc::System` with the exact `Layout` and pointer handed in
+// by the allocator machinery, only updating relaxed atomic byte counters.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: Forwards the caller's valid `Layout` directly to `System::alloc`.
         let pointer = unsafe { System.alloc(layout) };
         if !pointer.is_null() {
             let live = LIVE.fetch_add(layout.size(), Ordering::Relaxed) + layout.size();
@@ -36,9 +40,11 @@ unsafe impl GlobalAlloc for Counting {
     }
     unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
         LIVE.fetch_sub(layout.size(), Ordering::Relaxed);
+        // SAFETY: `pointer` and `layout` match a live allocation produced by `Counting::alloc`/`realloc`.
         unsafe { System.dealloc(pointer, layout) }
     }
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: Forwards the caller's live `pointer`, matching `layout`, and valid `new_size` to `System::realloc`.
         let new = unsafe { System.realloc(pointer, layout, new_size) };
         if !new.is_null() {
             if new_size >= layout.size() {

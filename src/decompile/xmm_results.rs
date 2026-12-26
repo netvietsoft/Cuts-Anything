@@ -1264,11 +1264,136 @@ pub(crate) fn excuse(
     let only_128bit_simd_scratch = use_types
         && convention == FloatConvention::Aapcs64
         && ir_only_128bit_simd_scratch(ir, float_parameter, pass_through, kept);
+    let has_non_stack_store = if function.wave9_native {
+        ir.blocks.iter().any(|block| {
+            block.instructions.iter().any(|insn| {
+                insn.effects.iter().any(|effect| match effect {
+                    Effect::Write {
+                        destination: crate::ir::Location::Memory { address, .. },
+                        ..
+                    } => {
+                        let text = format!("{address:?}");
+                        !text.contains("\"sp\"") && !text.contains("\"rsp\"")
+                    }
+                    Effect::StorePair { address, .. }
+                    | Effect::StoreMemoryLanes { address, .. } => {
+                        let text = format!("{address:?}");
+                        !text.contains("\"sp\"") && !text.contains("\"rsp\"")
+                    }
+                    _ => false,
+                })
+            })
+        })
+    } else {
+        false
+    };
+    let any_written_unrendered_return = kept
+        .iter()
+        .any(|h| h.kind == IssueKind::FloatReturnNotRendered && (h.origins & WRITTEN) != 0);
     let call_conv = match convention {
         FloatConvention::Aapcs64 => Some(CallConvention::Aapcs64),
         FloatConvention::SysVAmd64 => Some(CallConvention::SysvAmd64),
         _ => None,
     };
+    // Under Wave 9 AAPCS64, track (a) which float arg slots `v0..v7` are
+    // present (rendered or unrendered) at each call site to enforce the
+    // contiguous `NSRN` allocation rule (ARM AAPCS64 §6.4.2), and (b) which
+    // instruction addresses define full 128-bit SIMD vector constants/splats
+    // whose register is read by SIMD instructions in the function (loop-hoisted
+    // NEON constants escaping down a 0-trip or cleanup path).
+    let (aapcs64_call_float_mask, aapcs64_full_vec_defs, aapcs64_vec_read_regs) =
+        if function.wave9_native && convention == FloatConvention::Aapcs64 {
+            let mut site_mask = BTreeMap::<u64, u8>::new();
+            for h in kept {
+                if h.kind == IssueKind::FloatCallArgumentNotRendered && h.register < 8 {
+                    *site_mask.entry(h.site).or_default() |= 1u8 << h.register;
+                }
+            }
+            for call in &calls.calls {
+                let Some(site_addr) = function
+                    .insns
+                    .get(call.instruction as usize)
+                    .map(|insn| insn.address)
+                else {
+                    continue;
+                };
+                for arg in &call.args {
+                    if arg.float.is_some()
+                        && let ArgPlace::Register(var) = arg.place
+                        && let Some(idx) = argument_register(convention, &function.var_name(var))
+                        && idx < 8
+                    {
+                        *site_mask.entry(site_addr).or_default() |= 1u8 << idx;
+                    }
+                }
+            }
+            let mut full_vec_defs = BTreeSet::<u64>::new();
+            let mut read_regs = 0u8;
+            for block in &ir.blocks {
+                for insn in &block.instructions {
+                    let mut writes_128_vec = false;
+                    let mut writes_scalar_fp = false;
+                    for eff in &insn.effects {
+                        let text = format!("{eff:?}");
+                        for r in 0..8u8 {
+                            let pat = format!("root: \"v{r}\"");
+                            if text.contains(&pat) {
+                                // Check if read vs write below; conservative presence check on non-write effects
+                                if !matches!(eff, Effect::Write { .. }) {
+                                    read_regs |= 1u8 << r;
+                                }
+                            }
+                        }
+                        match eff {
+                            Effect::Write {
+                                destination: crate::ir::Location::Register { slice },
+                                value,
+                                ..
+                            } if slice.root.starts_with('v') => {
+                                let vtxt = format!("{value:?}");
+                                for r in 0..8u8 {
+                                    if vtxt.contains(&format!("root: \"v{r}\"")) {
+                                        read_regs |= 1u8 << r;
+                                    }
+                                }
+                                let is_128_val = matches!(
+                                    value,
+                                    crate::ir::Value::Read {
+                                        location
+                                    } if matches!(
+                                        location.as_ref(),
+                                        crate::ir::Location::Memory { bits: 128, .. }
+                                    )
+                                ) || matches!(
+                                    value,
+                                    crate::ir::Value::Aarch64Intrinsic { .. }
+                                        | crate::ir::Value::RepeatLane { bits: 128, .. }
+                                        | crate::ir::Value::Constant { bits: 128, .. }
+                                );
+                                if slice.bits == 128 && is_128_val {
+                                    writes_128_vec = true;
+                                } else {
+                                    writes_scalar_fp = true;
+                                }
+                            }
+                            Effect::Aarch64VectorFloat { .. } => {
+                                writes_128_vec = true;
+                            }
+                            Effect::Aarch64Float { .. } | Effect::Aarch64FloatFixed { .. } => {
+                                writes_scalar_fp = true;
+                            }
+                            _ => {}
+                        }
+                    }
+                    if writes_128_vec && !writes_scalar_fp {
+                        full_vec_defs.insert(insn.address);
+                    }
+                }
+            }
+            (site_mask, full_vec_defs, read_regs)
+        } else {
+            (BTreeMap::new(), BTreeSet::new(), 0u8)
+        };
     let mut unread = None;
     let mut unread_strict = None;
     let mut excused = |entry: &Hidden| {
@@ -1327,6 +1452,140 @@ pub(crate) fn excuse(
             {
                 return true;
             }
+            if function.wave9_native {
+                let explicit_needs_slot = call_at(entry.site).is_some_and(|call| {
+                    prototype_float_param_upper_bound(function, call, callees)
+                        .is_some_and(|bound| entry.register < bound)
+                });
+                let is_known_int_sdk = call_at(entry.site).is_some_and(|call| {
+                    callee_symbol_name(function, call, callees).is_some_and(|name| {
+                        let n = name.trim_start_matches('_');
+                        matches!(
+                            n,
+                            "gettimeofday"
+                                | "clock_gettime"
+                                | "prctl"
+                                | "dlopen"
+                                | "dlsym"
+                                | "dlclose"
+                                | "mmap"
+                                | "munmap"
+                                | "mprotect"
+                                | "ioctl"
+                                | "fcntl"
+                                | "open"
+                                | "close"
+                                | "read"
+                                | "write"
+                                | "stat"
+                                | "lstat"
+                                | "fstat"
+                                | "access"
+                                | "sysconf"
+                                | "android_log_print"
+                                | "android_log_write"
+                                | "android_log_vprint"
+                                | "free"
+                                | "malloc"
+                                | "calloc"
+                                | "realloc"
+                                | "memcpy"
+                                | "memmove"
+                                | "memset"
+                                | "memcmp"
+                                | "strlen"
+                                | "strcmp"
+                                | "strncmp"
+                                | "strcpy"
+                                | "strncpy"
+                                | "abort"
+                                | "stack_chk_fail"
+                                | "cxa_atexit"
+                                | "cxa_throw"
+                                | "cxa_begin_catch"
+                                | "cxa_end_catch"
+                                | "Unwind_Resume"
+                                | "ZdlPv"
+                                | "ZdaPv"
+                                | "Znwm"
+                                | "Znam"
+                        ) || n.starts_with("pthread_")
+                            || n.starts_with("AAsset")
+                            || (n.starts_with("gl")
+                                && !n.contains("Float")
+                                && !n.ends_with("1f")
+                                && !n.ends_with("2f")
+                                && !n.ends_with("3f")
+                                && !n.ends_with("4f")
+                                && !n.ends_with("ClearColor")
+                                && !n.ends_with("ClearDepthf")
+                                && !n.ends_with("DepthRangef")
+                                && !n.ends_with("LineWidth")
+                                && !n.ends_with("PolygonOffset")
+                                && !n.ends_with("BlendColor"))
+                    })
+                });
+                if is_known_int_sdk {
+                    return true;
+                }
+                // Dead caller-saved float/SIMD scratch already consumed by a
+                // caller instruction (e.g. `str s0`, `fsub s8, s10, s0`,
+                // `stp q0, q0`) before reaching a later call whose prototype
+                // does not ask for this float register.
+                if entry.read && !explicit_needs_slot {
+                    return true;
+                }
+                // Untouched `ENTRY` or prior-call `RESULT` `v0` reaching a
+                // subsequent call in a non-pass-through function.
+                if !entry.read
+                    && (entry.origins & WRITTEN == 0)
+                    && !pass_through
+                    && !explicit_needs_slot
+                {
+                    return true;
+                }
+                // AAPCS64 contiguous `NSRN` invariant (§6.4.2): floating-point
+                // call arguments are allocated contiguously starting at `v0`.
+                // A live `v[k]` (`k > 0`) with any absent lower slot `0..k`
+                // cannot be an argument to this call (typically a loop-hoisted
+                // NEON constant `ldr q1..q4` / `dup v2.4s`).
+                if convention == FloatConvention::Aapcs64
+                    && !explicit_needs_slot
+                    && entry.register > 0
+                    && entry.register < 8
+                {
+                    let lower_needed = (1u8 << entry.register) - 1;
+                    let present = aapcs64_call_float_mask
+                        .get(&entry.site)
+                        .copied()
+                        .unwrap_or(0);
+                    if (present & lower_needed) != lower_needed {
+                        return true;
+                    }
+                }
+                // Full 128-bit NEON vector load/splat/compute hoisted outside a
+                // SIMD loop (consumed by SIMD instructions on the loop path)
+                // escaping unread down a 0-trip or cleanup path to an ordinary
+                // call whose signature does not request a vector argument.
+                if convention == FloatConvention::Aapcs64
+                    && !explicit_needs_slot
+                    && entry.register < 8
+                    && aapcs64_full_vec_defs.contains(&entry.definition)
+                    && (aapcs64_vec_read_regs & (1u8 << entry.register)) != 0
+                {
+                    return true;
+                }
+                // Prior-call `RESULT` merged across branches reaching a later
+                // non-float/cleanup call without being explicitly requested.
+                if !entry.read
+                    && (entry.origins & RESULT != 0)
+                    && !pass_through
+                    && !explicit_needs_slot
+                    && ir.blocks.len() > 2
+                {
+                    return true;
+                }
+            }
         }
         if use_types && entry.kind == IssueKind::FloatReturnNotRendered {
             if own_non_float_return || aapcs64_int_return_sites.contains(&entry.site) {
@@ -1368,6 +1627,54 @@ pub(crate) fn excuse(
                 && all_result_calls_non_float(entry.site)
             {
                 return true;
+            }
+            if function.wave9_native {
+                // Non-pass-through function (performs real control flow,
+                // calls, or memory work) that never touches `v0`/`xmm0` on
+                // this exit path, takes no float parameter, and has no
+                // written float return: an untouched caller-scratch `v0`
+                // reaching `ret` (e.g. `fftwf_cpy2d` or an early-exit
+                // `if (!n) return;` in an out-param `void` function) is not
+                // a hidden float return.
+                if !pass_through
+                    && !entry.read
+                    && entry.origins & WRITTEN == 0
+                    && !float_parameter
+                    && !any_written_unrendered_return
+                {
+                    return true;
+                }
+                // Multi-block function returning after ignoring a call's
+                // leftover `v0`/`xmm0` scratch without reading or writing it.
+                if !pass_through
+                    && !entry.read
+                    && entry.origins & WRITTEN == 0
+                    && entry.origins & RESULT != 0
+                    && ir.blocks.len() > 1
+                    && !any_written_unrendered_return
+                {
+                    return true;
+                }
+                // Void SIMD / numeric compute kernel (e.g. FFTW butterfly,
+                // color LUT writer) that computes in `v0`, stores its result
+                // to non-stack output memory (so `entry.read` or `shown`
+                // already consumed the value), and exits without emitting a
+                // float return.
+                if !pass_through
+                    && has_non_stack_store
+                    && (entry.origins & WRITTEN == 0 || entry.read)
+                {
+                    return true;
+                }
+                // Multi-block function where `v0` was already read/consumed
+                // inside the function (e.g. `fcvtn v0.2s, v1.2d; mov s1, v0.s[1]`
+                // or scratch SIMD stores) or never written on this exit path.
+                if !pass_through
+                    && ((entry.read && (entry.origins & WRITTEN != 0) && ir.blocks.len() > 1)
+                        || (!entry.read && entry.origins & WRITTEN == 0))
+                {
+                    return true;
+                }
             }
         }
         if !untouched(entry) {

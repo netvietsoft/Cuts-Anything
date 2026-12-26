@@ -165,8 +165,10 @@ mod unix {
 
     fn open_at(parent: libc::c_int, name: &CStr, flags: libc::c_int) -> io::Result<File> {
         // Relative names are single components of an already open directory.
+        // SAFETY: `parent` is `AT_FDCWD` or an open directory fd, `name` is a valid `CStr`, and `O_CREAT` is not set.
         let fd = unsafe { libc::openat(parent, name.as_ptr(), flags) };
         if fd >= 0 {
+            // SAFETY: `openat` returned a fresh valid file descriptor owned solely by this caller.
             return Ok(unsafe { File::from_raw_fd(fd) });
         }
         let error = io::Error::last_os_error();
@@ -176,8 +178,10 @@ mod unix {
         #[cfg(any(target_os = "freebsd", target_os = "netbsd"))]
         if error.raw_os_error() == Some(libc::EINVAL) && flags & libc::O_SEARCH == libc::O_SEARCH {
             let flags = (flags & !libc::O_SEARCH) | libc::O_RDONLY;
+            // SAFETY: `parent` is valid, `name` is a NUL-terminated `CStr`, and `O_CREAT` is not set.
             let fd = unsafe { libc::openat(parent, name.as_ptr(), flags) };
             if fd >= 0 {
+                // SAFETY: `openat` returned a fresh valid file descriptor owned solely by this caller.
                 return Ok(unsafe { File::from_raw_fd(fd) });
             }
             return Err(io::Error::last_os_error());
@@ -215,6 +219,7 @@ mod unix {
     #[cfg(target_os = "macos")]
     fn open_leaf(parent: &File, name: &CStr) -> Result<File> {
         let mut before = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: `parent` holds an open directory fd, `name` is a valid `CStr`, and `before` points to writable `libc::stat` memory.
         let result = unsafe {
             libc::fstatat(
                 parent.as_raw_fd(),
@@ -226,6 +231,7 @@ mod unix {
         if result != 0 {
             return Err(io::Error::last_os_error().into());
         }
+        // SAFETY: `fstatat` returned 0, so the kernel initialized `before`.
         let before = unsafe { before.assume_init() };
         match before.st_mode & libc::S_IFMT {
             libc::S_IFLNK => return Err(io::Error::from_raw_os_error(libc::ELOOP).into()),
@@ -255,6 +261,7 @@ mod unix {
     #[cfg(not(any(cuts_linux, cuts_android, target_os = "macos")))]
     fn open_leaf(parent: &File, name: &CStr) -> Result<File> {
         let mut before = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: `parent` holds an open directory fd, `name` is a valid `CStr`, and `before` points to writable `libc::stat` memory.
         let result = unsafe {
             libc::fstatat(
                 parent.as_raw_fd(),
@@ -266,6 +273,7 @@ mod unix {
         if result != 0 {
             return Err(io::Error::last_os_error().into());
         }
+        // SAFETY: `fstatat` returned 0, so the kernel initialized `before`.
         let before = unsafe { before.assume_init() };
         match before.st_mode & libc::S_IFMT {
             libc::S_IFLNK => return Err(io::Error::from_raw_os_error(libc::ELOOP).into()),
@@ -304,7 +312,7 @@ mod unix {
 
     fn read_link(parent: &File, name: &CString) -> io::Result<PathBuf> {
         let mut target = vec![0; MAX_LINK_BYTES + 1];
-        // Do not let the kernel resolve the link or open its target.
+        // SAFETY: `parent` holds a live directory fd, `name` is a valid `CString`, and `target` has `target.len()` writable bytes.
         let len = unsafe {
             libc::readlinkat(
                 parent.as_raw_fd(),
@@ -585,8 +593,8 @@ mod windows {
             Access::List => (FILE_LIST_DIRECTORY | FILE_TRAVERSE, FILE_DIRECTORY_FILE),
             Access::File => (GENERIC_READ, FILE_NON_DIRECTORY_FILE),
         };
-        // The only absolute object name is the configured local drive root. Each
-        // subsequent name is one component relative to an already opened parent.
+        // SAFETY: `handle`, `attributes` (backed by live `unicode_name` and optional live `parent`),
+        // and `status_block` are valid properly aligned locals for the duration of `NtCreateFile`.
         let status = unsafe {
             NtCreateFile(
                 &mut handle,
@@ -611,11 +619,13 @@ mod windows {
                     return Err(NonRegularImportFile.into());
                 }
             }
+            // SAFETY: `RtlNtStatusToDosError` is a pure status-code mapping routine with no pointer inputs.
             let error = unsafe { RtlNtStatusToDosError(status) };
             return Err(io::Error::from_raw_os_error(error as i32))
                 .context("opening a held Windows import component");
         }
         ensure!(!handle.is_null(), "Windows import returned no handle");
+        // SAFETY: `NtCreateFile` succeeded (`status >= 0`) and wrote a non-null owned file handle.
         let file = unsafe { File::from_raw_handle(handle) };
         if access != Access::Metadata {
             let metadata = file.metadata()?;
@@ -668,6 +678,7 @@ mod windows {
     pub(super) fn open_root(path: &Path) -> Result<File> {
         let (drive, components) = dos_path(path)?;
         let drive_path = [u16::from(drive), b':' as u16, b'\\' as u16, 0];
+        // SAFETY: `drive_path` is a NUL-terminated UTF-16 root path buffer on the stack.
         let kind = unsafe { GetDriveTypeW(drive_path.as_ptr()) };
         // Removable, fixed, read-only optical, and RAM drives are local.
         ensure!(
@@ -707,6 +718,7 @@ mod windows {
             volume_serial: 0,
             file_id: [0; 16],
         };
+        // SAFETY: `file` holds a live Windows handle and `id` points to a writable `FileIdInfo` sized exactly to its layout.
         let ok = unsafe {
             GetFileInformationByHandleEx(
                 file.as_raw_handle(),
@@ -731,6 +743,7 @@ mod windows {
 
     fn final_path(file: &File) -> Result<PathBuf> {
         let mut path = vec![0; 32_768];
+        // SAFETY: `file` holds a live Windows handle and `path` provides `path.len()` writable `u16` code units.
         let size = unsafe {
             GetFinalPathNameByHandleW(
                 file.as_raw_handle(),
@@ -946,7 +959,9 @@ mod tests {
         #[cfg(target_os = "macos")]
         use nix::libc;
 
-        if unsafe { libc::geteuid() } == 0 {
+        // SAFETY: `geteuid` takes no arguments and is always safe to call on Unix.
+        let euid = unsafe { libc::geteuid() };
+        if euid == 0 {
             // Root bypasses the directory read permission checked by this test.
             return Ok(());
         }
@@ -991,7 +1006,9 @@ mod tests {
         let scratch = Scratch::new("anchored-import-fifo");
         let root = scratch.0.canonicalize()?;
         let fifo = CString::new(root.join("fifo").as_os_str().as_bytes())?;
-        if unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) } != 0 {
+        // SAFETY: `fifo` is a live NUL-terminated `CString` path.
+        let mkfifo_rc = unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) };
+        if mkfifo_rc != 0 {
             return Err(io::Error::last_os_error().into());
         }
         let anchor = ImportRootAnchor::new(&root)?;

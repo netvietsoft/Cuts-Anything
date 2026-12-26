@@ -44,11 +44,11 @@
 //! assumption. Earlier profiles keep the check in the text.
 
 use super::calls::{Frame, entry_stack_offset};
-use super::hir::{Function, Op, Pred, Terminator, ValueId, VarId};
+use super::hir::{Function, IntrinsicDef, Op, Pred, Terminator, ValueId, VarId};
 use super::literals::LiteralSource;
 use super::origin::Basis;
 use super::simplify;
-use crate::ir::BinaryOp;
+use crate::ir::{Aarch64SystemOp, BinaryOp, Effect};
 use crate::ssa::Variable;
 
 /// The ABI's offset of the stack guard in the thread control block.
@@ -92,11 +92,138 @@ pub fn darwin_stack_pointer(function: &Function) -> Option<VarId> {
     })
 }
 
+/// The AArch64 stack pointer `sp`, when the function names it.
+pub fn aarch64_stack_pointer(function: &Function) -> Option<VarId> {
+    var_of(
+        function,
+        |variable| matches!(variable, Variable::Register { root } if root == "sp"),
+    )
+}
+
+/// Whether `id` is the result of `mrs xN, tpidr_el0` (`Aarch64SystemOp::ReadRegister`).
+pub fn tpidr_el0_intrinsic(function: &Function, id: ValueId) -> Option<ValueId> {
+    let value = function.values.get(id as usize)?;
+    let Op::Result { of, index: 0 } = value.op else {
+        return None;
+    };
+    let Op::Intrinsic { name, .. } = function.values.get(of as usize)?.op else {
+        return None;
+    };
+    let IntrinsicDef::Effect { effect, .. } = function.intrinsics.get(name as usize)? else {
+        return None;
+    };
+    matches!(
+        effect.as_ref(),
+        Effect::Aarch64System {
+            op: Aarch64SystemOp::ReadRegister,
+            name,
+            ..
+        } if name == "tpidr_el0"
+    )
+    .then_some(of)
+}
+
+/// Whether the function reads `tpidr_el0` anywhere (Android/Linux AArch64 TLS guard).
+fn has_tpidr_el0(function: &Function) -> bool {
+    function.intrinsics.iter().any(|def| {
+        matches!(
+            def,
+            IntrinsicDef::Effect { effect, .. }
+                if matches!(
+                    effect.as_ref(),
+                    Effect::Aarch64System {
+                        op: Aarch64SystemOp::ReadRegister,
+                        name,
+                        ..
+                    } if name == "tpidr_el0"
+                )
+        )
+    })
+}
+
+/// Whether `id` is the 64-bit load of the Android/Linux AArch64 stack guard
+/// at `*(uint64_t*)(tpidr_el0 + 0x28)`.
+pub fn is_tpidr_el0_guard_load(function: &Function, id: ValueId) -> bool {
+    tpidr_el0_guard_intrinsic(function, id).is_some()
+}
+
+/// If `id` is `*(uint64_t*)(__mrs_tpidr_el0() + 0x28)` (including when the
+/// `tpidr_el0` base was spilled to a frame slot and reloaded, as Clang does in
+/// larger functions), return the `Op::Intrinsic` value id of `mrs tpidr_el0`.
+pub fn tpidr_el0_guard_intrinsic(function: &Function, id: ValueId) -> Option<ValueId> {
+    let value = function.values.get(id as usize)?;
+    let Op::Load { addr, .. } = value.op else {
+        return None;
+    };
+    if value.bits != 64 {
+        return None;
+    }
+    let Op::Bin(BinaryOp::Add, a, b) = function.value(addr).op else {
+        return None;
+    };
+    let is_offset =
+        |vid: ValueId| matches!(function.value(vid).op, Op::Const(c) if c == GUARD_OFFSET);
+    if is_offset(b) {
+        tpidr_el0_base(function, a, 0)
+    } else if is_offset(a) {
+        tpidr_el0_base(function, b, 0)
+    } else {
+        None
+    }
+}
+
+/// Resolve a value that holds `tpidr_el0` directly or through a phi / spill slot.
+fn tpidr_el0_base(function: &Function, id: ValueId, depth: u8) -> Option<ValueId> {
+    if depth > 4 {
+        return None;
+    }
+    if let Some(intr) = tpidr_el0_intrinsic(function, id) {
+        return Some(intr);
+    }
+    match &function.values.get(id as usize)?.op {
+        Op::Phi { inputs, .. } if !inputs.is_empty() && inputs.len() <= 8 => {
+            let mut found = None;
+            for &(_, input) in inputs.iter() {
+                if input == id {
+                    continue;
+                }
+                let intr = tpidr_el0_base(function, input, depth + 1)?;
+                found = Some(intr);
+            }
+            found
+        }
+        Op::Load { addr, .. } => {
+            // Clang sometimes spills `tpidr_el0` to a frame slot (`local_88 = v1`)
+            // and reloads it before checking `*(local_88 + 0x28)`.
+            let sp = aarch64_stack_pointer(function)?;
+            let off = entry_stack_offset(function, *addr, sp)?;
+            let mut store_intr = None;
+            let mut count = 0usize;
+            for v in &function.values {
+                if let Op::Store {
+                    addr: s_addr,
+                    v: s_val,
+                    ..
+                } = v.op
+                    && entry_stack_offset(function, s_addr, sp) == Some(off)
+                {
+                    count += 1;
+                    store_intr = tpidr_el0_base(function, s_val, depth + 1);
+                }
+            }
+            (count == 1).then_some(store_intr).flatten()
+        }
+        _ => None,
+    }
+}
+
 /// Where a function finds the stack guard.
 #[derive(Clone, Copy)]
 enum Guard<'a> {
     /// At `fs_base + 0x28` (x86-64 System V).
     Fs(VarId),
+    /// At `tpidr_el0 + 0x28` (Android Bionic / Linux glibc AArch64, Wave 9).
+    TpidrEl0,
     /// At the address a `__got` entry bound to `___stack_chk_guard` holds
     /// (Darwin, the use-types layer).
     Darwin(&'a dyn LiteralSource),
@@ -107,19 +234,27 @@ impl Guard<'_> {
     fn loads(self, function: &Function, id: ValueId) -> bool {
         match self {
             Guard::Fs(fs) => guard_load(function, fs, id),
+            Guard::TpidrEl0 => is_tpidr_el0_guard_load(function, id),
             Guard::Darwin(source) => darwin_guard_load(function, source, id),
         }
     }
 }
 
 /// The guard source of `function` and its stack pointer: the `fs` form
-/// when the function reads `fs`, else Darwin's when `source` is given.
+/// when the function reads `fs`, else Android/Linux AArch64 `tpidr_el0`
+/// under Wave 9, else Darwin's when `source` is given.
 fn guard_of<'a>(
     function: &Function,
     source: Option<&'a dyn LiteralSource>,
 ) -> Option<(Guard<'a>, VarId)> {
     if let (Some(fs), Some(sp)) = (fs_base(function), rsp(function)) {
         return Some((Guard::Fs(fs), sp));
+    }
+    if function.wave9_native
+        && has_tpidr_el0(function)
+        && let Some(sp) = aarch64_stack_pointer(function)
+    {
+        return Some((Guard::TpidrEl0, sp));
     }
     Some((Guard::Darwin(source?), darwin_stack_pointer(function)?))
 }
@@ -237,8 +372,39 @@ pub fn run(function: &mut Function) -> bool {
     run_from(function, None)
 }
 
-/// The use-types layer: fold the checks of Darwin's canary only, where the
-/// function's guard is not the one at `fs:0x28` (see `run_from`).
+/// The Wave 9 layer: fold Android/Linux AArch64 `tpidr_el0 + 0x28` stack
+/// canary checks and allow dead `mrs tpidr_el0` intrinsics whose only uses
+/// were canary loads to be eliminated by DCE/condense.
+pub fn run_tpidr_el0(function: &mut Function) -> bool {
+    if !function.wave9_native || !has_tpidr_el0(function) {
+        return false;
+    }
+    let changed = run_from(function, None);
+    if changed {
+        // Clear `side_effect` on `tpidr_el0` system reads so once the folded
+        // checks and quiet prologue store no longer use them, DCE drops the
+        // `__mrs_tpidr_el0()` call cleanly.
+        for def in &mut function.intrinsics {
+            if let IntrinsicDef::Effect {
+                effect,
+                side_effect,
+                ..
+            } = def
+                && matches!(
+                    effect.as_ref(),
+                    Effect::Aarch64System {
+                        op: Aarch64SystemOp::ReadRegister,
+                        name,
+                        ..
+                    } if name == "tpidr_el0"
+                )
+            {
+                *side_effect = false;
+            }
+        }
+    }
+    changed
+}
 pub fn run_darwin(function: &mut Function, source: &dyn LiteralSource) -> bool {
     // A function that reads `fs` on x86-64 has the other guard, which
     // `run` folds where it always has.
@@ -334,13 +500,14 @@ pub fn run_from(function: &mut Function, source: Option<&dyn LiteralSource>) -> 
         is_folded_value[id as usize] = true;
     }
     let is_folded = |id: ValueId| is_folded_value[id as usize];
-    // Darwin's form: a reader in a block that only the failing arm of a
-    // folded check reaches is no reader, since the block does not run
-    // under the assumption (AArch64 keeps the reload in a register up to
-    // the call of `__stack_chk_fail`, whose candidate arguments read it).
+    // Darwin & Android AArch64 forms: a reader in a block that only the
+    // failing arm of a folded check reaches is no reader, since the block
+    // does not run under the assumption (AArch64 keeps the reload in a
+    // register up to the call of `__stack_chk_fail`, whose candidate
+    // arguments read it).
     let runs = match guard {
         Guard::Fs(_) => vec![true; function.blocks.len()],
-        Guard::Darwin(_) => blocks_that_run(function, &folded),
+        Guard::Darwin(_) | Guard::TpidrEl0 => blocks_that_run(function, &folded),
     };
     for (index, block) in function.blocks.iter().enumerate() {
         if !runs[index] {

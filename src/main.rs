@@ -1827,6 +1827,12 @@ enum Command {
         /// Print only the pseudocode text instead of the JSON result.
         #[arg(long)]
         text: bool,
+        /// Rendering style: `forensic` (default, keeps inline provenance) or `handwritten` (Wave 9 clean C++17).
+        #[arg(long, default_value = "forensic")]
+        style: String,
+        /// NEON vector rendering style for `--style handwritten`: `vector-ops` (default) or `intrinsics`.
+        #[arg(long, default_value = "vector-ops")]
+        neon_style: String,
     },
     /// List references to a function, import, or address. One call from a path.
     Xrefs {
@@ -2913,6 +2919,34 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Differential equivalence verification: compile reconstructed C++17 functions and compare outputs against `cuts emulate`.
+    VerifyEquivalence {
+        /// Path to the original native binary (`.so`, `.exe`, `.dll`, `.dylib`).
+        binary: PathBuf,
+        /// Path to the reconstructed `--compilable` C++17 project directory.
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long, default_value_t = 24)]
+        max_functions: usize,
+        #[arg(long, default_value_t = 16)]
+        vectors: usize,
+        #[arg(long)]
+        store: Option<PathBuf>,
+    },
+    /// Audit one native binary or a directory of binaries for `partial` rates, diagnostic reasons, and top unmodeled AArch64 opcodes.
+    PartialAudit {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        max_functions: usize,
+        #[arg(long, default_value_t = 50)]
+        top_opcodes: usize,
+        #[arg(long)]
+        store: Option<PathBuf>,
+        #[arg(long)]
+        healthy_only: bool,
+    },
     /// Emit a clean multi-file C99 project + `readability_report.json` via the 7-pass pipeline.
     CleanEmit {
         path: PathBuf,
@@ -3373,6 +3407,30 @@ enum Command {
         oss_cache: Option<PathBuf>,
         #[arg(long)]
         output_dir: Option<PathBuf>,
+        /// Optional persistent store directory for `--compilable` (defaults to `<output_dir>/.cuts_cpp17_store`).
+        #[arg(long)]
+        store: Option<PathBuf>,
+        /// Emit a directly compilable hand-written-style CMake C++17 project (`cuts_runtime.hpp` + `sdk_stubs/` + clang++ gate).
+        #[arg(long)]
+        compilable: bool,
+        /// Style for `--compilable`: `handwritten` (default) or `forensic`.
+        #[arg(long, default_value = "handwritten")]
+        style: String,
+        /// NEON vector style for `--compilable`: `vector-ops` (default) or `intrinsics`.
+        #[arg(long, default_value = "vector-ops")]
+        neon_style: String,
+        /// Maximum `.rodata` string / GLSL shader length recovered in full (bytes).
+        #[arg(long, default_value_t = 65536)]
+        max_string_len: usize,
+        /// Run real `clang++ -std=c++17 -c` compilation verification on the emitted project.
+        #[arg(long)]
+        verify_compile: bool,
+        /// Also link all compiled `.o` translation units into a shared library (`-shared`).
+        #[arg(long)]
+        verify_link: bool,
+        /// Also cross-compile with Android NDK `aarch64-linux-android*-clang++` if installed.
+        #[arg(long)]
+        verify_ndk: bool,
         #[arg(long)]
         json: bool,
     },
@@ -5722,6 +5780,8 @@ fn run(command: Command) -> Result<()> {
             entry,
             export,
             text,
+            style,
+            neon_style,
         } => {
             let special = entry || export.is_some();
             anyhow::ensure!(
@@ -5744,17 +5804,33 @@ fn run(command: Command) -> Result<()> {
             };
             target.annotated_bytes = Some(max_bytes);
             let annotated = !target.no_annotations;
+            let handwritten = style.eq_ignore_ascii_case("handwritten")
+                || style.eq_ignore_ascii_case("hand-written");
+            let neon = cuts::decompile::float_expr::NeonStyle::parse(&neon_style);
             let task = |session: &onecall::Session<'_>| {
-                if entry {
-                    return onecall::decompile_image_entry(session, options);
+                let mut res = if entry {
+                    onecall::decompile_image_entry(session, options)?
+                } else if let Some(export) = export.as_deref() {
+                    onecall::decompile_pe_export(session, export, options)?
+                } else {
+                    let subject = subject.as_ref().expect("a function argument");
+                    cuts::annotations::present::by_name(session, subject, annotated, |subject| {
+                        onecall::decompile(session, subject, options)
+                    })?
+                };
+                if handwritten
+                    && let Some(raw_c) = res
+                        .get("pseudocode")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned)
+                {
+                    let (clean, _, _, _) =
+                        cuts::cpp_compilable_emitter::transform_function_handwritten(
+                            &raw_c, neon, true, None, None,
+                        );
+                    res["pseudocode"] = serde_json::Value::String(clean);
                 }
-                if let Some(export) = export.as_deref() {
-                    return onecall::decompile_pe_export(session, export, options);
-                }
-                let subject = subject.as_ref().expect("a function argument");
-                cuts::annotations::present::by_name(session, subject, annotated, |subject| {
-                    onecall::decompile(session, subject, options)
-                })
+                Ok(res)
             };
             if text {
                 anyhow::ensure!(!evidence, "--text and --evidence cannot be combined");
@@ -6935,6 +7011,52 @@ fn run(command: Command) -> Result<()> {
             )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
+        Command::VerifyEquivalence {
+            binary,
+            project,
+            max_functions,
+            vectors,
+            store,
+        } => {
+            let rep = cuts::verify_equivalence::verify_project_equivalence(
+                &binary,
+                &project,
+                &cuts::verify_equivalence::EquivalenceOptions {
+                    max_functions,
+                    vectors_per_function: vectors,
+                    store_dir: store,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PartialAudit {
+            path,
+            out,
+            max_functions,
+            top_opcodes,
+            store,
+            healthy_only,
+        } => {
+            let rep = cuts::partial_audit::audit_path(
+                &path,
+                &cuts::partial_audit::PartialAuditOptions {
+                    max_functions,
+                    top_opcodes,
+                    store_dir: store,
+                    healthy_only,
+                },
+            )?;
+            let json_text = serde_json::to_string_pretty(&rep)?;
+            if let Some(out_path) = out {
+                if let Some(parent) = out_path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out_path, &json_text)?;
+            }
+            println!("{json_text}");
+        }
         Command::CleanEmit {
             path,
             out,
@@ -7683,16 +7805,51 @@ fn run(command: Command) -> Result<()> {
             oss_policy,
             oss_cache,
             output_dir,
+            store,
+            compilable,
+            style,
+            neon_style,
+            max_string_len,
+            verify_compile,
+            verify_link,
+            verify_ndk,
             json,
-        } => run_cpp_ast_cli(
-            &path,
-            class_filter,
-            max_functions,
-            &oss_policy,
-            oss_cache,
-            output_dir.as_deref(),
-            json,
-        )?,
+        } => {
+            if compilable {
+                let out_dir = output_dir.unwrap_or_else(|| PathBuf::from("cuts_cpp17_out"));
+                let level = if verify_link {
+                    cuts::verify_syntax::CppVerifyLevel::SharedLink
+                } else {
+                    cuts::verify_syntax::CppVerifyLevel::ObjectCompile
+                };
+                let rep = cuts::cpp_compilable_emitter::emit_compilable_cpp17_project(
+                    &path,
+                    &out_dir,
+                    &cuts::cpp_compilable_emitter::CompilableCppOptions {
+                        max_functions,
+                        class_filter,
+                        handwritten_style: !style.eq_ignore_ascii_case("forensic"),
+                        neon_style: cuts::decompile::float_expr::NeonStyle::parse(&neon_style),
+                        max_string_len,
+                        verify_compile: verify_compile || verify_link || verify_ndk,
+                        verify_level: level,
+                        verify_ndk,
+                        store_dir: store,
+                    },
+                )?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                run_cpp_ast_cli(
+                    &path,
+                    class_filter,
+                    max_functions,
+                    &oss_policy,
+                    oss_cache,
+                    output_dir.as_deref(),
+                    json,
+                )?;
+            }
+        }
         Command::CsharpAst {
             path,
             metadata,

@@ -736,7 +736,9 @@ fn admit_capsule_directory(file: &File) -> io::Result<()> {
         crate::macos_path_trust::ObjectKind::ContainerForConfidentialFile,
     )?;
     let metadata = file.metadata()?;
-    if (metadata.uid() != unsafe { libc::geteuid() } && metadata.uid() != 0)
+    // SAFETY: `geteuid` takes no arguments, touches no pointers, and is always safe to call on POSIX.
+    let euid = unsafe { libc::geteuid() };
+    if (metadata.uid() != euid && metadata.uid() != 0)
         || (metadata.mode() & 0o022 != 0 && metadata.mode() & 0o1000 == 0)
     {
         return Err(io::Error::new(
@@ -755,8 +757,10 @@ fn admit_capsule_file(file: &File) -> Result<()> {
     )
     .context("capsule file failed the macOS path trust check")?;
     let metadata = file.metadata()?;
+    // SAFETY: `geteuid` takes no arguments, touches no pointers, and is always safe to call on POSIX.
+    let euid = unsafe { libc::geteuid() };
     ensure!(
-        metadata.uid() == unsafe { libc::geteuid() } && metadata.mode() & 0o077 == 0,
+        metadata.uid() == euid && metadata.mode() & 0o077 == 0,
         "capsule file is not owner-only"
     );
     Ok(())
@@ -2866,8 +2870,8 @@ fn rename_native_tree_as(staged: &Path, target: &Destination, bootstrap_mode: bo
     let old = basename(staged)?;
     let new = basename(&target.path)?;
     let parent = target.directory.as_raw_fd();
-    // Both buffers are live C strings. The pinned directory descriptor
-    // supplies both relative names, and the kernel rejects any incumbent.
+    // SAFETY: `old` and `new` are live NUL-terminated `CString` buffers, `parent` is a live
+    // directory fd owned by `target.directory`, and `RENAME_NOREPLACE` rejects any incumbent.
     let result = unsafe { renameat2(parent, old.as_ptr(), parent, new.as_ptr(), RENAME_NOREPLACE) };
     if result != 0 {
         let error = io::Error::last_os_error();

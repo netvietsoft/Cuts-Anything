@@ -124,6 +124,7 @@ struct Acl(*mut c_void);
 
 impl Drop for Acl {
     fn drop(&mut self) {
+        // SAFETY: `self.0` is a non-null ACL pointer returned by `acl_get_fd_np` and owned exclusively by `Self`.
         unsafe { acl_free(self.0) };
     }
 }
@@ -160,7 +161,8 @@ fn extended_security_present(fd: RawFd) -> io::Result<bool> {
         },
         payload: [0; 8192],
     };
-    if unsafe {
+    // SAFETY: `attrs` and `response` are live stack structs matching Darwin's `fgetattrlist` layout and size.
+    let rc = unsafe {
         fgetattrlist(
             fd,
             &attrs,
@@ -168,8 +170,8 @@ fn extended_security_present(fd: RawFd) -> io::Result<bool> {
             size_of::<AttrResponse>(),
             FSOPT_REPORT_FULLSIZE,
         )
-    } != 0
-    {
+    };
+    if rc != 0 {
         return Err(last_error("fgetattrlist"));
     }
     if (response.length as usize) < size_of::<u32>() + size_of::<AttributeSet>()
@@ -183,9 +185,12 @@ fn extended_security_present(fd: RawFd) -> io::Result<bool> {
 
 fn checked_mount(fd: RawFd) -> io::Result<()> {
     let mut fs = MaybeUninit::<libc::statfs>::zeroed();
-    if unsafe { libc::fstatfs(fd, fs.as_mut_ptr()) } != 0 {
+    // SAFETY: `fs` points to writable `libc::statfs` storage for `fstatfs`.
+    let rc = unsafe { libc::fstatfs(fd, fs.as_mut_ptr()) };
+    if rc != 0 {
         return Err(last_error("fstatfs"));
     }
+    // SAFETY: `fstatfs` returned 0 (and `fs` was zero-initialized).
     let fs = unsafe { fs.assume_init() };
     let flags = fs.f_flags as u64;
     if flags & MNT_LOCAL == 0 || flags & MNT_IGNORE_OWNERSHIP != 0 {
@@ -205,6 +210,7 @@ fn checked_mount(fd: RawFd) -> io::Result<()> {
 }
 
 fn flag(flags: *mut c_void, bit: libc::c_int) -> io::Result<bool> {
+    // SAFETY: `flags` is a non-null `acl_flagset_t` obtained from `acl_get_flagset_np` on a live `Acl`.
     let value = unsafe { acl_get_flag_np(flags, bit) };
     if value < 0 {
         return Err(last_error("acl_get_flag_np"));
@@ -213,11 +219,14 @@ fn flag(flags: *mut c_void, bit: libc::c_int) -> io::Result<bool> {
 }
 
 fn check_acl(acl: &Acl, kind: ObjectKind) -> io::Result<()> {
-    if unsafe { acl_valid(acl.0) } != 0 {
+    // SAFETY: `acl.0` is a live non-null `acl_t` handle owned by `acl`.
+    let valid_rc = unsafe { acl_valid(acl.0) };
+    if valid_rc != 0 {
         return Err(last_error("acl_valid"));
     }
     for index in 0..ACL_MAX_ENTRIES {
         let mut entry = std::ptr::null_mut();
+        // SAFETY: `acl.0` is a validated live `acl_t` and `entry` is a writable output pointer.
         let result = unsafe {
             acl_get_entry(
                 acl.0,
@@ -241,10 +250,13 @@ fn check_acl(acl: &Acl, kind: ObjectKind) -> io::Result<()> {
         let mut tag = 0;
         let mut permissions = 0u64;
         let mut flags = std::ptr::null_mut();
-        if unsafe { acl_get_tag_type(entry, &mut tag) } != 0
-            || unsafe { acl_get_permset_mask_np(entry, &mut permissions) } != 0
-            || unsafe { acl_get_flagset_np(entry, &mut flags) } != 0
-        {
+        // SAFETY: `entry` is a non-null `acl_entry_t` belonging to live `acl.0`; outputs are valid locals.
+        let tag_rc = unsafe { acl_get_tag_type(entry, &mut tag) };
+        // SAFETY: `entry` is a non-null `acl_entry_t` and `permissions` is a writable `u64`.
+        let perm_rc = unsafe { acl_get_permset_mask_np(entry, &mut permissions) };
+        // SAFETY: `entry` is a non-null `acl_entry_t` and `flags` is a writable pointer slot.
+        let flag_rc = unsafe { acl_get_flagset_np(entry, &mut flags) };
+        if tag_rc != 0 || perm_rc != 0 || flag_rc != 0 {
             return Err(last_error("ACL entry parser"));
         }
         if flags.is_null() || permissions & !KNOWN_PERMISSIONS != 0 {
@@ -277,6 +289,7 @@ fn check_acl(acl: &Acl, kind: ObjectKind) -> io::Result<()> {
         }
     }
     let mut extra = std::ptr::null_mut();
+    // SAFETY: `acl.0` is a live `acl_t` and `extra` is a writable output pointer.
     let result = unsafe { acl_get_entry(acl.0, ACL_NEXT_ENTRY, &mut extra) };
     if result == -1 && Error::last_os_error().raw_os_error() == Some(libc::EINVAL) {
         return Ok(());
@@ -305,9 +318,12 @@ pub fn named(error: Error, role: &str, path: &Path) -> Error {
 
 pub fn admit_fd(fd: RawFd, kind: ObjectKind) -> io::Result<()> {
     let mut stat = MaybeUninit::<libc::stat>::zeroed();
-    if unsafe { libc::fstat(fd, stat.as_mut_ptr()) } != 0 {
+    // SAFETY: `stat` points to writable `libc::stat` storage for `fstat`.
+    let stat_rc = unsafe { libc::fstat(fd, stat.as_mut_ptr()) };
+    if stat_rc != 0 {
         return Err(last_error("fstat"));
     }
+    // SAFETY: `fstat` returned 0 (and `stat` was zero-initialized).
     let stat = unsafe { stat.assume_init() };
     let is_directory = (stat.st_mode & libc::S_IFMT) == libc::S_IFDIR;
     let is_regular = (stat.st_mode & libc::S_IFMT) == libc::S_IFREG;
@@ -322,6 +338,7 @@ pub fn admit_fd(fd: RawFd, kind: ObjectKind) -> io::Result<()> {
     }
     checked_mount(fd)?;
     let attributes_say_acl = extended_security_present(fd)?;
+    // SAFETY: `acl_get_fd_np` queries extended ACL state on `fd` and returns either null or a heap `acl_t`.
     let raw_acl = unsafe { acl_get_fd_np(fd, ACL_TYPE_EXTENDED) };
     if raw_acl.is_null() {
         let errno = Error::last_os_error().raw_os_error();
@@ -377,6 +394,7 @@ pub fn admit_original_path(
     } else {
         std::env::current_dir()?.join(path)
     };
+    // SAFETY: `geteuid` takes no arguments and is always safe on POSIX.
     let uid = unsafe { libc::geteuid() };
     let components = absolute.components().collect::<Vec<_>>();
     if components
@@ -458,6 +476,7 @@ pub fn admit_output_parent(file: &Path, role: &str) -> io::Result<File> {
         admit_original_path(&canonical, kind, false)?;
         let held = admit_open_path(&canonical, kind)?;
         let metadata = held.metadata()?;
+        // SAFETY: `geteuid` takes no arguments and is always safe on POSIX.
         let uid = unsafe { libc::geteuid() };
         if metadata.uid() != uid && metadata.uid() != 0 {
             return Err(rejected("output directory has an untrusted owner"));
@@ -565,6 +584,7 @@ mod tests {
         ] {
             let opened = open(&path);
             assert!(!extended_security_present(opened.as_raw_fd()).unwrap());
+            // SAFETY: `opened` holds a live file descriptor for the duration of `acl_get_fd_np`.
             let raw = unsafe { acl_get_fd_np(opened.as_raw_fd(), ACL_TYPE_EXTENDED) };
             assert!(raw.is_null());
             assert_eq!(Error::last_os_error().raw_os_error(), Some(libc::ENOENT));
@@ -702,12 +722,14 @@ mod tests {
             }
         }
         let opened = open(&directory);
+        // SAFETY: `opened` holds a live directory descriptor; non-null result is wrapped in `Acl` for `acl_free`.
         let raw = unsafe { acl_get_fd_np(opened.as_raw_fd(), ACL_TYPE_EXTENDED) };
         assert!(!raw.is_null());
         let acl = Acl(raw);
         let mut count = 0;
         loop {
             let mut entry = std::ptr::null_mut();
+            // SAFETY: `acl.0` is a live non-null `acl_t` and `entry` is a writable output pointer.
             let result = unsafe {
                 acl_get_entry(
                     acl.0,

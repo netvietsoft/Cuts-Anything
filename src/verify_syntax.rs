@@ -439,6 +439,413 @@ fn collect_files_by_ext(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result
     Ok(())
 }
 
+/// Depth of real C++17 compiler verification (Wave 9.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CppVerifyLevel {
+    /// `clang++ -std=c++17 -fsyntax-only`
+    SyntaxOnly,
+    /// `clang++ -std=c++17 -c -O0 -o <tu>.o` (real object-file compilation)
+    ObjectCompile,
+    /// Compile all `.o` and link into a shared library (`-shared -Wl,--allow-shlib-undefined`)
+    SharedLink,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CppVerifyReport {
+    pub status: &'static str,
+    pub language: &'static str,
+    pub level: CppVerifyLevel,
+    pub tool: String,
+    pub valid: bool,
+    pub files_checked: usize,
+    pub files_passed: usize,
+    pub files_failed: usize,
+    pub pass_rate_pct: f64,
+    pub error_count: usize,
+    pub error_taxonomy: std::collections::BTreeMap<String, usize>,
+    pub errors: Vec<String>,
+}
+
+/// Locate either Host C++17 compiler (`clang++` / `llvm-mingw` / `g++`) or
+/// Android NDK AArch64 cross-compiler (`aarch64-linux-android*-clang++`).
+pub fn find_cpp_compiler(android_ndk: bool) -> Option<(String, PathBuf)> {
+    if android_ndk {
+        let mut roots: Vec<PathBuf> = Vec::new();
+        if let Ok(ndk_home) = std::env::var("ANDROID_NDK_HOME") {
+            roots.push(PathBuf::from(ndk_home));
+        }
+        if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
+            let ndk_base = PathBuf::from(local_app).join("Android").join("Sdk").join("ndk");
+            if let Ok(rd) = fs::read_dir(&ndk_base) {
+                let mut versions: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+                versions.sort();
+                versions.reverse();
+                roots.extend(versions);
+            }
+        }
+        for root in roots {
+            let prebuilt = root.join("toolchains").join("llvm").join("prebuilt");
+            let Ok(rd) = fs::read_dir(&prebuilt) else {
+                continue;
+            };
+            for plat in rd.flatten() {
+                let bin_dir = plat.path().join("bin");
+                for api in [29, 28, 26, 24, 23, 21] {
+                    #[cfg(windows)]
+                    let cand = bin_dir.join(format!("aarch64-linux-android{api}-clang++.cmd"));
+                    #[cfg(not(windows))]
+                    let cand = bin_dir.join(format!("aarch64-linux-android{api}-clang++"));
+                    if cand.is_file() {
+                        return Some((
+                            format!("ndk-aarch64-api{api}-clang++"),
+                            cand,
+                        ));
+                    }
+                }
+            }
+        }
+        return None;
+    }
+
+    // Host clang++ (PATH first, then portable llvm-mingw on Windows, then g++).
+    for bin in ["clang++", "g++"] {
+        if Command::new(bin)
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            return Some((bin.to_owned(), PathBuf::from(bin)));
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
+            let mingw_base = PathBuf::from(local_app).join("Programs").join("llvm-mingw");
+            if let Ok(rd) = fs::read_dir(&mingw_base) {
+                let mut dirs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+                dirs.sort();
+                dirs.reverse();
+                for d in dirs {
+                    let cand = d.join("bin").join("clang++.exe");
+                    if cand.is_file() {
+                        return Some(("llvm-mingw-clang++".to_owned(), cand));
+                    }
+                }
+            }
+        }
+        let w64 = PathBuf::from(r"E:\Tools\w64devkit\bin\g++.exe");
+        if w64.is_file() {
+            return Some(("w64devkit-g++".to_owned(), w64));
+        }
+    }
+    None
+}
+
+fn classify_cpp_error(line: &str) -> &'static str {
+    let low = line.to_ascii_lowercase();
+    if low.contains("use of undeclared identifier") || low.contains("was not declared in this scope")
+    {
+        "undeclared_identifier"
+    } else if low.contains("redefinition of") || low.contains("multiple definition") {
+        "redefinition_odr"
+    } else if low.contains("no matching function") || low.contains("conflicting declaration") {
+        "signature_mismatch"
+    } else if low.contains("invalid conversion")
+        || low.contains("cannot convert")
+        || low.contains("cannot initialize")
+        || low.contains("incompatible")
+    {
+        "type_mismatch"
+    } else if low.contains("cast from") || low.contains("reinterpret_cast") {
+        "invalid_cast"
+    } else if low.contains("incomplete type") {
+        "incomplete_type"
+    } else {
+        "syntax_error"
+    }
+}
+
+/// Verify every `.cpp` translation unit in a reconstructed C++17 project using
+/// real `clang++ -std=c++17` (either Host or Android NDK AArch64 cross-compiler).
+pub fn verify_cpp17_project(
+    project_dir: &Path,
+    level: CppVerifyLevel,
+    android_ndk: bool,
+) -> Result<CppVerifyReport> {
+    let inc_dir = strip_verbatim_prefix(&project_dir.join("include"));
+    let stubs_dir = strip_verbatim_prefix(&inc_dir.join("sdk_stubs"));
+    let src_dir = project_dir.join("src");
+    let mut cpp_files = Vec::new();
+    collect_files_by_ext(&src_dir, "cpp", &mut cpp_files)?;
+    if cpp_files.is_empty() {
+        return Ok(CppVerifyReport {
+            status: "pass",
+            language: "cpp17",
+            level,
+            tool: "none".to_owned(),
+            valid: true,
+            files_checked: 0,
+            files_passed: 0,
+            files_failed: 0,
+            pass_rate_pct: 100.0,
+            error_count: 0,
+            error_taxonomy: Default::default(),
+            errors: Vec::new(),
+        });
+    }
+
+    let Some((label, compiler_path)) = find_cpp_compiler(android_ndk) else {
+        return Ok(CppVerifyReport {
+            status: "skipped",
+            language: "cpp17",
+            level,
+            tool: "none".to_owned(),
+            valid: true,
+            files_checked: cpp_files.len(),
+            files_passed: 0,
+            files_failed: 0,
+            pass_rate_pct: 0.0,
+            error_count: 0,
+            error_taxonomy: Default::default(),
+            errors: Vec::new(),
+        });
+    };
+
+    let obj_dir = strip_verbatim_prefix(&project_dir.join("verification").join(if android_ndk {
+        "obj_ndk"
+    } else {
+        "obj_host"
+    }));
+    if level != CppVerifyLevel::SyntaxOnly {
+        fs::create_dir_all(&obj_dir)?;
+    }
+
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .min(cpp_files.len().max(1));
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let results_mu = std::sync::Mutex::new(Vec::<(
+        usize,
+        bool,
+        usize,
+        std::collections::BTreeMap<String, usize>,
+        Vec<String>,
+        Option<PathBuf>,
+    )>::with_capacity(cpp_files.len()));
+
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                loop {
+                    let idx = next_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if idx >= cpp_files.len() {
+                        break;
+                    }
+                    let cf = &cpp_files[idx];
+                    let cf_clean = strip_verbatim_prefix(cf);
+                    let mut cmd = if compiler_path.extension().is_some_and(|e| {
+                        e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat")
+                    }) {
+                        let mut c = Command::new("cmd");
+                        c.arg("/C").arg(&compiler_path);
+                        c
+                    } else {
+                        Command::new(&compiler_path)
+                    };
+                    cmd.args([
+                        "-std=c++17",
+                        "-Wno-unused",
+                        "-Wno-unused-value",
+                        "-Wno-parentheses",
+                        "-Wno-shift-count-overflow",
+                        "-Wno-sign-compare",
+                        "-Wno-tautological-compare",
+                        "-Wno-pointer-bool-conversion",
+                        "-Wno-return-type",
+                    ]);
+                    cmd.arg("-I").arg(&inc_dir);
+                    if !android_ndk && stubs_dir.is_dir() {
+                        cmd.arg("-I").arg(&stubs_dir);
+                    }
+                    let obj_out = match level {
+                        CppVerifyLevel::SyntaxOnly => {
+                            cmd.arg("-fsyntax-only").arg(&cf_clean);
+                            None
+                        }
+                        CppVerifyLevel::ObjectCompile | CppVerifyLevel::SharedLink => {
+                            let o = obj_dir.join(format!("tu_{idx:04}.o"));
+                            cmd.args(["-c", "-O0"]).arg(&cf_clean).arg("-o").arg(&o);
+                            Some(o)
+                        }
+                    };
+
+                    let mut local_passed = false;
+                    let mut local_errs = 0usize;
+                    let mut local_tax: std::collections::BTreeMap<String, usize> =
+                        Default::default();
+                    let mut local_msgs = Vec::new();
+
+                    match cmd.output() {
+                        Ok(out) if out.status.success() => {
+                            local_passed = true;
+                        }
+                        Ok(out) => {
+                            let stderr = String::from_utf8_lossy(&out.stderr);
+                            let mut saw_err = false;
+                            for line in stderr.lines() {
+                                if line.contains(": error:") || line.contains(": fatal error:") {
+                                    saw_err = true;
+                                    local_errs += 1;
+                                    *local_tax
+                                        .entry(classify_cpp_error(line).to_owned())
+                                        .or_default() += 1;
+                                    if local_msgs.len() < MAX_REPORTED_ERRORS {
+                                        local_msgs.push(line.trim().to_owned());
+                                    }
+                                }
+                            }
+                            if !saw_err {
+                                local_errs += 1;
+                                *local_tax
+                                    .entry("compiler_exit_nonzero".to_owned())
+                                    .or_default() += 1;
+                                local_msgs.push(format!(
+                                    "{}: compiler exited with {}",
+                                    cf.file_name().unwrap_or_default().to_string_lossy(),
+                                    out.status
+                                ));
+                            }
+                        }
+                        Err(e) => {
+                            local_errs += 1;
+                            *local_tax.entry("compiler_spawn_error".to_owned()).or_default() += 1;
+                            local_msgs.push(format!("spawn {}: {e}", compiler_path.display()));
+                        }
+                    }
+
+                    // Keep disk clean: delete `.o` right away unless SharedLink needs it.
+                    let kept_obj = if level == CppVerifyLevel::ObjectCompile {
+                        if let Some(ref o) = obj_out {
+                            let _ = fs::remove_file(o);
+                        }
+                        None
+                    } else {
+                        obj_out
+                    };
+
+                    if let Ok(mut guard) = results_mu.lock() {
+                        guard.push((
+                            idx,
+                            local_passed,
+                            local_errs,
+                            local_tax,
+                            local_msgs,
+                            kept_obj,
+                        ));
+                    }
+                }
+            });
+        }
+    });
+
+    let mut per_tu = results_mu.into_inner().unwrap_or_default();
+    per_tu.sort_by_key(|r| r.0);
+
+    let mut files_passed = 0usize;
+    let mut files_failed = 0usize;
+    let mut error_count = 0usize;
+    let mut taxonomy: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut errors = Vec::new();
+    let mut obj_files: Vec<PathBuf> = Vec::new();
+
+    for (_, passed, errs, tax, msgs, kept_obj) in per_tu {
+        if passed {
+            files_passed += 1;
+        } else {
+            files_failed += 1;
+        }
+        error_count += errs;
+        for (k, v) in tax {
+            *taxonomy.entry(k).or_default() += v;
+        }
+        for m in msgs {
+            if errors.len() < MAX_REPORTED_ERRORS {
+                errors.push(m);
+            }
+        }
+        if let Some(o) = kept_obj {
+            obj_files.push(o);
+        }
+    }
+
+    if level == CppVerifyLevel::ObjectCompile {
+        let _ = fs::remove_dir_all(&obj_dir);
+    }
+
+    // Optional SharedLink check across all compiled `.o` files.
+    if level == CppVerifyLevel::SharedLink && files_failed == 0 && !obj_files.is_empty() {
+        let so_out = obj_dir.join(if android_ndk {
+            "libreconstructed.so"
+        } else {
+            "reconstructed.dll"
+        });
+        let mut cmd = if compiler_path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"))
+        {
+            let mut c = Command::new("cmd");
+            c.arg("/C").arg(&compiler_path);
+            c
+        } else {
+            Command::new(&compiler_path)
+        };
+        cmd.arg("-shared");
+        if android_ndk {
+            cmd.arg("-Wl,--allow-shlib-undefined");
+        } else {
+            cmd.arg("-Wl,--unresolved-symbols=ignore-all");
+        }
+        for o in &obj_files {
+            cmd.arg(o);
+        }
+        cmd.arg("-o").arg(&so_out);
+        if let Ok(out) = cmd.output()
+            && !out.status.success()
+        {
+            error_count += 1;
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            for line in stderr.lines().take(5) {
+                if errors.len() < MAX_REPORTED_ERRORS {
+                    errors.push(format!("link: {}", line.trim()));
+                }
+            }
+        }
+    }
+
+    let pass_rate_pct = if cpp_files.is_empty() {
+        100.0
+    } else {
+        ((10000.0 * (files_passed as f64) / (cpp_files.len() as f64)).round()) / 100.0
+    };
+    let valid = files_failed == 0 && error_count == 0;
+    Ok(CppVerifyReport {
+        status: if valid { "pass" } else { "fail" },
+        language: "cpp17",
+        level,
+        tool: format!("{label} -std=c++17"),
+        valid,
+        files_checked: cpp_files.len(),
+        files_passed,
+        files_failed,
+        pass_rate_pct,
+        error_count,
+        error_taxonomy: taxonomy,
+        errors,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

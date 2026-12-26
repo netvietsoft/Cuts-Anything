@@ -5500,7 +5500,7 @@ mod tests {
         let (ir, ssa, result) = semantic_fixture();
         let saved = save_decompilation(&root.0, BINARY_ID, GRAPH_ID, &ir, &ssa, &result)?;
         let directory = function_dir(&root.0, BINARY_ID, ENTRY)?;
-        let pack = pack_path(&directory, &saved.artifact_id);
+        let pack = fs::canonicalize(pack_path(&directory, &saved.artifact_id))?;
         let grant = std::process::Command::new("icacls")
             .arg(&pack)
             .arg("/grant")

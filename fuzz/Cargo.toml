@@ -518,3 +518,17 @@ path = "fuzz_targets/fuzz_flatbuffers_recover.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fuzz_desktop_installer"
+path = "fuzz_targets/fuzz_desktop_installer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_aab_and_xamarin_blob"
+path = "fuzz_targets/fuzz_aab_and_xamarin_blob.rs"
+test = false
+doc = false
+bench = false

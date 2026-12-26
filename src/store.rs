@@ -6621,6 +6621,7 @@ mod tests {
             let scratch = trust::tests::scratch(&format!("graph-link-{planted}"));
             let (root, outside) = (scratch.join("store"), scratch.join("outside"));
             fs::create_dir_all(&outside)?;
+            create_private_directory_all(&root)?;
             let dir = function_dir(&root, &binary_id, 0x1000)?;
             let link = match planted {
                 "functions" => dir.parent().context("function directory")?.to_owned(),
@@ -6713,8 +6714,9 @@ mod tests {
 
     #[cfg(windows)]
     fn grant_world_read_to_directory(path: &Path) -> Result<()> {
+        let verbatim = fs::canonicalize(path)?;
         let output = std::process::Command::new("icacls")
-            .arg(path)
+            .arg(&verbatim)
             .arg("/grant")
             .arg("*S-1-1-0:(OI)(CI)(R)")
             .output()?;
@@ -6728,8 +6730,9 @@ mod tests {
 
     #[cfg(windows)]
     fn grant_world_read_to_file(path: &Path) -> Result<()> {
+        let verbatim = fs::canonicalize(path)?;
         let output = std::process::Command::new("icacls")
-            .arg(path)
+            .arg(&verbatim)
             .arg("/grant")
             .arg("*S-1-1-0:(R)")
             .output()?;
@@ -7281,6 +7284,7 @@ mod tests {
         let binary_id = "c".repeat(64);
         // The store as it arrives: already filled when first opened here.
         let received = scratch.join("received");
+        create_private_directory_all(&received)?;
         private_directory_builder(true).create(received.join("objects"))?;
         let planted = save_function(&received, &binary_id, &small_graph(0x1000, 0xbad))?;
         // A store this installation creates, written before the policy is

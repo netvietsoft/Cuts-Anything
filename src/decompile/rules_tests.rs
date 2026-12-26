@@ -54,6 +54,7 @@ impl Sketch {
                 omitted_issues: 0,
                 fragment_exits: Vec::new(),
                 vector_float_returns: false,
+                wave9_native: false,
             },
             block: 0,
             current: 0,

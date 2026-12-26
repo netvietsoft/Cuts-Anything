@@ -95,18 +95,146 @@ fn gaps_scalar(word: u32) -> Option<Lifted> {
             vec![read_v((word >> 5) & 31, 128)],
         ));
     }
+    // AdvSIMD scalar 64-bit three-same integer compares (`cmeq/cmge/cmgt/cmhs/cmhi/cmtst Dd, Dn, Dm`,
+    // e.g. `cmhi d2, d2, d3` = `0x7ee3_3442`).
+    if word & 0xdfe0_0400 == 0x5ee0_0400 {
+        let unsigned = word & (1 << 29) != 0;
+        let opcode = (word >> 11) & 31;
+        let condition = match (unsigned, opcode) {
+            (false, 0b00110) => Some(Aarch64VectorCompare::SignedGreater),
+            (false, 0b00111) => Some(Aarch64VectorCompare::SignedGreaterOrEqual),
+            (false, 0b10001) => Some(Aarch64VectorCompare::Test),
+            (true, 0b00110) => Some(Aarch64VectorCompare::UnsignedHigher),
+            (true, 0b00111) => Some(Aarch64VectorCompare::UnsignedHigherOrSame),
+            (true, 0b10001) => Some(Aarch64VectorCompare::Equal),
+            _ => None,
+        };
+        if let Some(condition) = condition {
+            let rn = (word >> 5) & 31;
+            let rm = (word >> 16) & 31;
+            return Some((
+                Aarch64IntrinsicOp::VectorCompare {
+                    condition,
+                    bits: 64,
+                    lane: 64,
+                },
+                vec![read_v(rn, 64), read_v(rm, 64)],
+            ));
+        }
+    }
+    // AdvSIMD scalar 64-bit compare against zero (`cmeq/cmge/cmgt/cmle/cmlt Dd, Dn, #0`).
+    if word & 0xdfbf_0c00 == 0x5ee0_0800 {
+        let unsigned = word & (1 << 29) != 0;
+        let opcode = (word >> 12) & 31;
+        let condition = match (unsigned, opcode) {
+            (false, 0b01000) => Some(Aarch64VectorCompare::SignedGreater),
+            (false, 0b01001) => Some(Aarch64VectorCompare::Equal),
+            (false, 0b01010) => Some(Aarch64VectorCompare::SignedLess),
+            (true, 0b01000) => Some(Aarch64VectorCompare::SignedGreaterOrEqual),
+            (true, 0b01001) => Some(Aarch64VectorCompare::SignedLessOrEqual),
+            _ => None,
+        };
+        if let Some(condition) = condition {
+            let rn = (word >> 5) & 31;
+            return Some((
+                Aarch64IntrinsicOp::VectorCompare {
+                    condition,
+                    bits: 64,
+                    lane: 64,
+                },
+                vec![read_v(rn, 64), Value::Constant { value: 0, bits: 64 }],
+            ));
+        }
+    }
+    // AdvSIMD scalar 64-bit shift-right immediate (`sshr/ushr/ssra/usra/srshr/urshr Dd, Dn, #shift`,
+    // e.g. `ushr d1, d0, #0x10` = `0x7f70_0401`). `immh = 1xxx` (`bit 22 = 1`), `shift = 128 - imm`.
+    if word & 0xdf40_0c00 == 0x5f40_0400 {
+        let unsigned = word & (1 << 29) != 0;
+        let opcode = (word >> 11) & 31;
+        let imm = (word >> 16) & 0x7f;
+        let shift = (128u32.saturating_sub(imm)) as u8;
+        let rn = (word >> 5) & 31;
+        let rd = word & 31;
+        if (1..=64).contains(&shift) {
+            match opcode {
+                0b00000 => {
+                    return Some((
+                        Aarch64IntrinsicOp::ShiftRight {
+                            signed: !unsigned,
+                            accumulate: false,
+                            insert: false,
+                            bits: 64,
+                            lane: 64,
+                            amount: shift,
+                        },
+                        vec![read_v(rn, 64)],
+                    ));
+                }
+                0b00010 => {
+                    return Some((
+                        Aarch64IntrinsicOp::ShiftRight {
+                            signed: !unsigned,
+                            accumulate: true,
+                            insert: false,
+                            bits: 64,
+                            lane: 64,
+                            amount: shift,
+                        },
+                        vec![read_v(rd, 64), read_v(rn, 64)],
+                    ));
+                }
+                0b00100 => {
+                    return Some((
+                        Aarch64IntrinsicOp::RoundingShiftRight {
+                            signed: !unsigned,
+                            accumulate: false,
+                            bits: 64,
+                            lane: 64,
+                            amount: shift,
+                        },
+                        vec![read_v(rn, 64)],
+                    ));
+                }
+                0b00110 => {
+                    return Some((
+                        Aarch64IntrinsicOp::RoundingShiftRight {
+                            signed: !unsigned,
+                            accumulate: true,
+                            bits: 64,
+                            lane: 64,
+                            amount: shift,
+                        },
+                        vec![read_v(rd, 64), read_v(rn, 64)],
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
     None
 }
 
 fn gaps_two_register(word: u32) -> Option<Lifted> {
+    let (unsigned, size, _, rn, rd) = fields(word);
+    let bits = width(word);
+    // SQABS / SQNEG (vector): `0 Q U 01110 size 10000 00111 10 Rn Rd`, e.g. `sqabs v3.16b, v3.16b` (`0x4e20_7863`).
+    if word & 0x9f3f_fc00 == 0x0e20_7800 {
+        let lane = 8u8 << size;
+        if lane < bits {
+            let op = if unsigned {
+                Aarch64IntrinsicOp::Negate { bits, lane }
+            } else {
+                Aarch64IntrinsicOp::LaneAbsolute { bits, lane }
+            };
+            return Some((op, vec![read_v(rn, bits)]));
+        }
+    }
     if word & 0x9f3e_0c00 != 0x0e20_0800 {
         return None;
     }
-    let (unsigned, size, _, rn, rd) = fields(word);
     if size >= 3 {
         return None;
     }
-    let bits = width(word);
     let upper = bits == 128;
     let lane = 8u8 << size;
     let narrow_sat = |signed_in, signed_out| {
@@ -142,6 +270,16 @@ fn gaps_two_register(word: u32) -> Option<Lifted> {
 fn gaps_three_same(word: u32) -> Option<Lifted> {
     let (unsigned, size, rm, rn, rd) = fields(word);
     let bits = width(word);
+    // FEAT_DotProd `SDOT` / `UDOT` (vector: `0x0e80_9400`, by-element: `0x0f80_e000`,
+    // e.g. `udot v16.4s, v8.16b, v0.4b[0]` = `0x6f80_e110`).
+    if word & 0x9fe0_fc00 == 0x0e80_9400 || word & 0x9fc0_f400 == 0x0f80_e000 {
+        let op = Aarch64IntrinsicOp::MultiplyAccumulateLanes {
+            subtract: false,
+            bits,
+            lane: 32,
+        };
+        return Some((op, vec![read_v(rd, bits), read_v(rn, bits), read_v(rm, bits)]));
+    }
     let signed = !unsigned;
     let pair = || vec![read_v(rn, bits), read_v(rm, bits)];
     let with_old = || vec![read_v(rd, bits), read_v(rn, bits), read_v(rm, bits)];

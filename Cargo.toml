@@ -42,15 +42,14 @@ z3-solver = []
 # The clippy lints below are ones the whole tree (all targets) already
 # satisfies, checked on Windows and Linux; CI runs clippy on Windows, Linux
 # and macOS and fails on them. Other clippy findings stay warnings (see the
-# clippy job in .github/workflows/ci.yml). Not denied yet because the tree is
-# not clean: clippy::undocumented_unsafe_blocks (the FFI modules' SAFETY
-# comments are missing).
+# clippy job in .github/workflows/ci.yml).
 [lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 non_ascii_idents = "deny"
 
 [lints.clippy]
+undocumented_unsafe_blocks = "deny"
 multiple_unsafe_ops_per_block = "deny"
 transmute_undefined_repr = "deny"
 cast_ptr_alignment = "deny"

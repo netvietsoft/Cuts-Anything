@@ -180,6 +180,7 @@ pub mod windows_profile {
 
     impl Drop for Token {
         fn drop(&mut self) {
+            // SAFETY: `self.0` is a live process token handle acquired from `OpenProcessToken` and owned solely by `Self`.
             unsafe { CloseHandle(self.0) };
         }
     }
@@ -189,33 +190,36 @@ pub mod windows_profile {
     impl Drop for Descriptor {
         fn drop(&mut self) {
             if !self.0.is_null() {
+                // SAFETY: `self.0` is a non-null heap buffer allocated by `GetSecurityInfo`, which Win32 documents must be freed with `LocalFree`.
                 unsafe { LocalFree(self.0) };
             }
         }
     }
 
     fn copy_sid(sid: PSID) -> Result<Vec<u8>> {
-        ensure!(
-            !sid.is_null() && unsafe { IsValidSid(sid) } != 0,
-            "invalid security identifier"
-        );
+        // SAFETY: Checked non-null before passing `sid` to `IsValidSid`.
+        let is_valid = !sid.is_null() && unsafe { IsValidSid(sid) } != 0;
+        ensure!(is_valid, "invalid security identifier");
+        // SAFETY: `IsValidSid` just confirmed `sid` points to a structurally valid SID header.
         let len = unsafe { GetLengthSid(sid) } as usize;
         ensure!(
             (8..=68).contains(&len),
             "invalid security identifier length"
         );
+        // SAFETY: `sid` is valid for `len` initialized bytes as verified by `IsValidSid` and `GetLengthSid`.
         Ok(unsafe { std::slice::from_raw_parts(sid.cast::<u8>(), len) }.to_vec())
     }
 
     fn current_user_sid() -> Result<Vec<u8>> {
         let mut handle = std::ptr::null_mut();
+        // SAFETY: `GetCurrentProcess` returns a constant pseudo-handle with no preconditions.
         let process = unsafe { GetCurrentProcess() };
-        ensure!(
-            unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut handle) } != 0,
-            "cannot open current process token"
-        );
+        // SAFETY: `process` is the current-process pseudo-handle and `handle` is a writable `HANDLE` local.
+        let opened = unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut handle) };
+        ensure!(opened != 0, "cannot open current process token");
         let token = Token(handle);
         let mut len = 0_u32;
+        // SAFETY: Null buffer with length 0 queries the required `TokenUser` byte count into `len`.
         unsafe { GetTokenInformation(token.0, TokenUser, std::ptr::null_mut(), 0, &mut len) };
         ensure!(
             (std::mem::size_of::<TOKEN_USER>()..=4096).contains(&(len as usize)),
@@ -223,16 +227,16 @@ pub mod windows_profile {
         );
         let capacity = len;
         let mut data = vec![0_usize; (len as usize).div_ceil(std::mem::size_of::<usize>())];
-        ensure!(
-            unsafe {
-                GetTokenInformation(token.0, TokenUser, data.as_mut_ptr().cast(), len, &mut len)
-            } != 0,
-            "cannot read current process user token"
-        );
+        // SAFETY: `data` is pointer-aligned and holds at least `len` writable bytes for `TokenUser`.
+        let filled = unsafe {
+            GetTokenInformation(token.0, TokenUser, data.as_mut_ptr().cast(), len, &mut len)
+        };
+        ensure!(filled != 0, "cannot read current process user token");
         ensure!(
             len <= capacity,
             "current process user token grew unexpectedly"
         );
+        // SAFETY: `GetTokenInformation` succeeded and `data` is `usize`-aligned with size >= `size_of::<TOKEN_USER>()`.
         let user = unsafe { std::ptr::read(data.as_ptr().cast::<TOKEN_USER>()) };
         copy_sid(user.User.Sid)
     }
@@ -240,18 +244,21 @@ pub mod windows_profile {
     fn well_known_sid(kind: i32) -> Result<Vec<u8>> {
         let mut sid = vec![0_usize; 68_usize.div_ceil(std::mem::size_of::<usize>())];
         let mut len = 68_u32;
+        // SAFETY: `sid` is aligned and provides 68 writable bytes (`SECURITY_MAX_SID_SIZE`) tracked by `len`.
+        let created = unsafe {
+            CreateWellKnownSid(
+                kind,
+                std::ptr::null_mut(),
+                sid.as_mut_ptr().cast(),
+                &mut len,
+            )
+        };
         ensure!(
-            unsafe {
-                CreateWellKnownSid(
-                    kind,
-                    std::ptr::null_mut(),
-                    sid.as_mut_ptr().cast(),
-                    &mut len,
-                )
-            } != 0,
+            created != 0,
             "cannot construct a trusted Windows security identifier"
         );
         ensure!(len <= 68, "trusted security identifier grew unexpectedly");
+        // SAFETY: `CreateWellKnownSid` succeeded and wrote `len <= 68` bytes into `sid`.
         Ok(unsafe { std::slice::from_raw_parts(sid.as_ptr().cast::<u8>(), len as usize) }.to_vec())
     }
 
@@ -263,6 +270,7 @@ pub mod windows_profile {
         let mut sid_len = 0_u32;
         let mut domain_len = 0_u32;
         let mut use_kind = 0_i32;
+        // SAFETY: `name` is NUL-terminated UTF-16; null output buffers with zero lengths query required sizes.
         unsafe {
             LookupAccountNameW(
                 std::ptr::null(),
@@ -280,7 +288,8 @@ pub mod windows_profile {
         let sid_capacity = sid_len;
         let mut sid = vec![0_usize; (sid_len as usize).div_ceil(std::mem::size_of::<usize>())];
         let mut domain = vec![0_u16; domain_len.max(1) as usize];
-        if unsafe {
+        // SAFETY: `sid` and `domain` are allocated to at least `sid_len` bytes and `domain_len` UTF-16 units.
+        let ok = unsafe {
             LookupAccountNameW(
                 std::ptr::null(),
                 name.as_ptr(),
@@ -290,14 +299,15 @@ pub mod windows_profile {
                 &mut domain_len,
                 &mut use_kind,
             )
-        } == 0
-        {
+        };
+        if ok == 0 {
             return None;
         }
         if sid_len > sid_capacity {
             return None;
         }
         Some(
+            // SAFETY: `LookupAccountNameW` succeeded and wrote `sid_len <= sid_capacity` bytes into `sid`.
             unsafe { std::slice::from_raw_parts(sid.as_ptr().cast::<u8>(), sid_len as usize) }
                 .to_vec(),
         )
@@ -339,6 +349,7 @@ pub mod windows_profile {
 
     fn aligned_sid(sid: &[u8]) -> Vec<usize> {
         let mut aligned = vec![0_usize; sid.len().div_ceil(std::mem::size_of::<usize>()).max(1)];
+        // SAFETY: `aligned` is freshly allocated with at least `sid.len()` bytes and does not overlap `sid`.
         unsafe {
             std::ptr::copy_nonoverlapping(
                 sid.as_ptr(),
@@ -361,6 +372,7 @@ pub mod windows_profile {
         let mut name_len = name.len() as u32;
         let mut domain_len = domain.len() as u32;
         let mut use_kind = 0_i32;
+        // SAFETY: `aligned` holds a copy of `sid`, and `name` / `domain` match `name_len` / `domain_len` capacities.
         let found = unsafe {
             LookupAccountSidW(
                 std::ptr::null(),
@@ -373,7 +385,9 @@ pub mod windows_profile {
             )
         };
         if found == 0 {
-            return match unsafe { GetLastError() } {
+            // SAFETY: `GetLastError` reads the calling thread's Win32 error slot with no preconditions.
+            let err_code = unsafe { GetLastError() };
+            return match err_code {
                 ERROR_NONE_MAPPED => Account::NoneMapped,
                 code => Account::LookupFailed(code),
             };
@@ -392,8 +406,10 @@ pub mod windows_profile {
     fn join_state() -> Join {
         let mut name: *mut u16 = std::ptr::null_mut();
         let mut status = 0_i32;
+        // SAFETY: `name` and `status` are valid output pointers for local machine `NetGetJoinInformation`.
         let code = unsafe { NetGetJoinInformation(std::ptr::null(), &mut name, &mut status) };
         if !name.is_null() {
+            // SAFETY: `name` was allocated by `NetGetJoinInformation` and must be freed via `NetApiBufferFree`.
             unsafe { NetApiBufferFree(name.cast()) };
         }
         if code != 0 {
@@ -409,8 +425,10 @@ pub mod windows_profile {
         // device is counted too, to stay on the safe side. A device in
         // neither state gets success and no information.
         let mut info: *mut DSREG_JOIN_INFO = std::ptr::null_mut();
+        // SAFETY: `info` is a valid output pointer for `NetGetAadJoinInformation`.
         let result = unsafe { NetGetAadJoinInformation(std::ptr::null(), &mut info) };
         if !info.is_null() {
+            // SAFETY: `info` is non-null and was allocated by `NetGetAadJoinInformation`.
             unsafe { NetFreeAadJoinInformation(info) };
             return Join::Entra;
         }
@@ -425,7 +443,9 @@ pub mod windows_profile {
     fn machine_domain() -> Option<[u32; 3]> {
         let mut name = [0_u16; 64];
         let mut name_len = name.len() as u32 - 1;
-        if unsafe { GetComputerNameW(name.as_mut_ptr(), &mut name_len) } == 0 {
+        // SAFETY: `name` holds 64 writable `u16` elements (`name_len + 1` including NUL).
+        let got_name = unsafe { GetComputerNameW(name.as_mut_ptr(), &mut name_len) };
+        if got_name == 0 {
             return None;
         }
         let mut sid = vec![0_usize; 68_usize.div_ceil(std::mem::size_of::<usize>())];
@@ -433,7 +453,8 @@ pub mod windows_profile {
         let mut domain = [0_u16; 512];
         let mut domain_len = domain.len() as u32;
         let mut use_kind = 0_i32;
-        if unsafe {
+        // SAFETY: `name` is NUL-terminated UTF-16 from `GetComputerNameW`; `sid` (68 B) and `domain` (512 u16s) match their capacities.
+        let looked_up = unsafe {
             LookupAccountNameW(
                 std::ptr::null(),
                 name.as_ptr(),
@@ -443,9 +464,8 @@ pub mod windows_profile {
                 &mut domain_len,
                 &mut use_kind,
             )
-        } == 0
-            || use_kind != SidTypeDomain
-        {
+        };
+        if looked_up == 0 || use_kind != SidTypeDomain {
             return None;
         }
         principal::domain_sid(&copy_sid(sid.as_mut_ptr().cast()).ok()?)
@@ -504,11 +524,13 @@ pub mod windows_profile {
     /// The path of an open file or folder, as the user would type it.
     fn handle_path(file: &File) -> String {
         let mut buffer = vec![0_u16; 1024];
+        // SAFETY: `file` holds a live Windows handle and `buffer` has 1024 writable `u16` elements.
         let mut len = unsafe {
             GetFinalPathNameByHandleW(file.as_raw_handle().cast(), buffer.as_mut_ptr(), 1024, 0)
         };
         if len as usize > buffer.len() && len < 40_000 {
             buffer = vec![0_u16; len as usize + 1];
+            // SAFETY: `file` holds a live Windows handle and resized `buffer` has `buffer.len()` writable `u16` elements.
             len = unsafe {
                 GetFinalPathNameByHandleW(
                     file.as_raw_handle().cast(),
@@ -634,6 +656,7 @@ pub mod windows_profile {
         let mut owner: PSID = std::ptr::null_mut();
         let mut acl: *mut ACL = std::ptr::null_mut();
         let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+        // SAFETY: `file` holds a live Windows handle; `owner`, `acl`, and `descriptor` are valid output pointer locals.
         let status = unsafe {
             GetSecurityInfo(
                 file.as_raw_handle().cast(),
@@ -671,10 +694,10 @@ pub mod windows_profile {
             !acl.is_null(),
             "Windows path has an unprotected access list"
         );
-        ensure!(
-            unsafe { IsValidAcl(acl) } != 0,
-            "path has an invalid access list"
-        );
+        // SAFETY: `acl` was checked non-null and points into live `_descriptor` allocated by `GetSecurityInfo`.
+        let valid_acl = unsafe { IsValidAcl(acl) };
+        ensure!(valid_acl != 0, "path has an invalid access list");
+        // SAFETY: `IsValidAcl` confirmed `acl` points to an initialized `ACL` header within `_descriptor`.
         let acl_header = unsafe { std::ptr::read_unaligned(acl) };
         let acl_size = acl_header.AclSize as usize;
         ensure!(
@@ -728,10 +751,9 @@ pub mod windows_profile {
             .context("invalid access list size")?;
         for index in 0..acl_header.AceCount as u32 {
             let mut raw: *mut c_void = std::ptr::null_mut();
-            ensure!(
-                unsafe { GetAce(acl, index, &mut raw) } != 0,
-                "cannot inspect Windows path access rule"
-            );
+            // SAFETY: `acl` is a validated live `ACL`, `index < AceCount`, and `raw` is a writable output pointer.
+            let got_ace = unsafe { GetAce(acl, index, &mut raw) };
+            ensure!(got_ace != 0, "cannot inspect Windows path access rule");
             let address = raw as usize;
             ensure!(
                 address >= base
@@ -740,6 +762,7 @@ pub mod windows_profile {
                         .is_some_and(|v| v <= end),
                 "Windows path has an invalid access rule"
             );
+            // SAFETY: Bounds check above proves `[address, address + size_of::<ACE_HEADER>())` lies within live `acl`.
             let header = unsafe { std::ptr::read_unaligned(raw.cast::<ACE_HEADER>()) };
             let size = header.AceSize as usize;
             ensure!(
@@ -758,12 +781,16 @@ pub mod windows_profile {
             match header.AceType {
                 0 => {
                     ensure!(size >= 16, "Windows path has a truncated access rule");
+                    // SAFETY: `size >= 16 >= size_of::<ACCESS_ALLOWED_ACE>()` within validated `acl` bounds.
                     let ace = unsafe { std::ptr::read_unaligned(raw.cast::<ACCESS_ALLOWED_ACE>()) };
                     if ace.Mask & dangerous == 0 {
                         continue;
                     }
+                    // SAFETY: `size >= 16` guarantees offsets `+8` and `+9` (`SubAuthorityCount`) lie within this ACE in `acl`.
                     let sid_bytes = unsafe { raw.cast::<u8>().add(8) };
+                    // SAFETY: `sid_bytes + 1` is offset 9 of an ACE verified to have `size >= 16`.
                     let count_byte = unsafe { sid_bytes.add(1) };
+                    // SAFETY: `count_byte` points to an initialized byte inside the validated ACE buffer.
                     let count = unsafe { *count_byte } as usize;
                     ensure!(
                         count <= 15 && 8 + 4 * count <= size - 8,
@@ -806,17 +833,16 @@ pub mod windows_profile {
 
     fn identity(file: &File) -> Result<Identity> {
         let mut info = FILE_ID_INFO::default();
-        ensure!(
-            unsafe {
-                GetFileInformationByHandleEx(
-                    file.as_raw_handle().cast(),
-                    FileIdInfo,
-                    (&mut info as *mut FILE_ID_INFO).cast(),
-                    std::mem::size_of::<FILE_ID_INFO>() as u32,
-                )
-            } != 0,
-            "cannot bind Windows path file identity"
-        );
+        // SAFETY: `file` holds a live Windows handle and `info` is a writable `FILE_ID_INFO` matching its exact byte size.
+        let ok = unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle().cast(),
+                FileIdInfo,
+                (&mut info as *mut FILE_ID_INFO).cast(),
+                std::mem::size_of::<FILE_ID_INFO>() as u32,
+            )
+        };
+        ensure!(ok != 0, "cannot bind Windows path file identity");
         Ok(Identity(info.VolumeSerialNumber, info.FileId.Identifier))
     }
 
@@ -894,8 +920,10 @@ pub mod windows_profile {
             _ => bail!("path must be on a fixed local Windows drive"),
         };
         let root = [u16::from(drive), u16::from(b':'), u16::from(b'\\'), 0];
+        // SAFETY: `root` is a NUL-terminated UTF-16 drive root path on the stack.
+        let drive_type = unsafe { GetDriveTypeW(root.as_ptr()) };
         ensure!(
-            accepts_drive_type(unsafe { GetDriveTypeW(root.as_ptr()) }),
+            accepts_drive_type(drive_type),
             "path must be on a fixed local Windows drive"
         );
         Ok(())
@@ -903,20 +931,21 @@ pub mod windows_profile {
 
     fn ensure_acl_volume(file: &File) -> Result<()> {
         let mut flags = 0_u32;
+        // SAFETY: `file` holds a live Windows handle and `flags` is a writable `u32` output slot.
+        let ok = unsafe {
+            GetVolumeInformationByHandleW(
+                file.as_raw_handle().cast(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut flags,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
         ensure!(
-            unsafe {
-                GetVolumeInformationByHandleW(
-                    file.as_raw_handle().cast(),
-                    std::ptr::null_mut(),
-                    0,
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    &mut flags,
-                    std::ptr::null_mut(),
-                    0,
-                )
-            } != 0
-                && accepts_volume_flags(flags),
+            ok != 0 && accepts_volume_flags(flags),
             "path must be on a Windows volume with persistent ACLs"
         );
         Ok(())
@@ -1145,6 +1174,7 @@ pub mod windows_profile {
         let mut names = Vec::new();
         let mut class = FileIdBothDirectoryRestartInfo;
         loop {
+            // SAFETY: `directory` holds a live directory handle and `buffer` has `bytes` writable, 8-byte-aligned bytes.
             let filled = unsafe {
                 GetFileInformationByHandleEx(
                     directory.as_raw_handle().cast(),
@@ -1168,7 +1198,9 @@ pub mod windows_profile {
                     offset % 8 == 0 && offset.checked_add(header).is_some_and(|end| end <= bytes),
                     "Windows directory listing has an invalid entry"
                 );
+                // SAFETY: `offset + header <= bytes`, so `base.add(offset)` is in bounds of `buffer`.
                 let at = unsafe { base.add(offset) };
+                // SAFETY: `[offset, offset + header)` lies inside `buffer`, which was initialized/zeroed and filled by `GetFileInformationByHandleEx`.
                 let entry = unsafe { std::ptr::read_unaligned(at.cast::<FILE_ID_BOTH_DIR_INFO>()) };
                 let name_bytes = entry.FileNameLength as usize;
                 // The name is UTF-16 at an even offset of a buffer that is
@@ -1182,7 +1214,9 @@ pub mod windows_profile {
                             .is_some_and(|end| end <= bytes),
                     "Windows directory listing has an invalid name"
                 );
+                // SAFETY: `(offset + header)` is even and `(offset + header + name_bytes) <= bytes`, all within 8-byte-aligned `buffer`.
                 let first = unsafe { buffer.as_ptr().cast::<u16>().add((offset + header) / 2) };
+                // SAFETY: `first` is `u16`-aligned and `(name_bytes / 2)` `u16` elements lie within initialized `buffer`.
                 let name = unsafe { std::slice::from_raw_parts(first, name_bytes / 2) };
                 if name != [u16::from(b'.')] && name != [u16::from(b'.'); 2] {
                     names.push(ListedName {
@@ -1213,10 +1247,9 @@ pub mod windows_profile {
         let mut storage = vec![0_usize; 128];
         let acl = storage.as_mut_ptr().cast::<ACL>();
         let bytes = (storage.len() * std::mem::size_of::<usize>()) as u32;
-        ensure!(
-            unsafe { InitializeAcl(acl, bytes, ACL_REVISION) } != 0,
-            "cannot initialize a private access list"
-        );
+        // SAFETY: `storage` is pointer-aligned and holds `bytes` writable bytes for `InitializeAcl`.
+        let init_ok = unsafe { InitializeAcl(acl, bytes, ACL_REVISION) };
+        ensure!(init_ok != 0, "cannot initialize a private access list");
         let flags = if inherit {
             OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
         } else {
@@ -1224,16 +1257,18 @@ pub mod windows_profile {
         };
         for sid in trusted.iter().take(3) {
             let mut aligned = aligned_sid(sid);
+            // SAFETY: `acl` was initialized in `storage` and `aligned` holds a valid SID buffer.
+            let added = unsafe {
+                AddAccessAllowedAceEx(
+                    acl,
+                    ACL_REVISION,
+                    flags,
+                    FILE_ALL_ACCESS,
+                    aligned.as_mut_ptr().cast(),
+                )
+            };
             ensure!(
-                unsafe {
-                    AddAccessAllowedAceEx(
-                        acl,
-                        ACL_REVISION,
-                        flags,
-                        FILE_ALL_ACCESS,
-                        aligned.as_mut_ptr().cast(),
-                    )
-                } != 0,
+                added != 0,
                 "cannot add a trusted principal to a private access list"
             );
         }
@@ -1273,22 +1308,29 @@ pub mod windows_profile {
         const SECURITY_DESCRIPTOR_REVISION: u32 = 1;
         let trusted = trusted_sids().map_err(std::io::Error::other)?;
         let mut acl = private_acl(&trusted, true).map_err(std::io::Error::other)?;
+        // SAFETY: `SECURITY_DESCRIPTOR` is a plain C struct for which all-zeroes is valid prior to `InitializeSecurityDescriptor`.
         let mut descriptor: SECURITY_DESCRIPTOR = unsafe { std::mem::zeroed() };
         let descriptor_pointer: PSECURITY_DESCRIPTOR = (&raw mut descriptor).cast();
+        // SAFETY: `descriptor_pointer` points to writable `SECURITY_DESCRIPTOR` stack storage.
         let initialized = unsafe {
             InitializeSecurityDescriptor(descriptor_pointer, SECURITY_DESCRIPTOR_REVISION)
         } != 0;
-        let built = initialized
-            && unsafe {
+        let dacl_set = initialized && {
+            // SAFETY: `descriptor_pointer` was initialized above and `acl` remains live across `CreateDirectoryW`.
+            (unsafe {
                 SetSecurityDescriptorDacl(descriptor_pointer, 1, acl.as_mut_ptr().cast(), 0)
-            } != 0
-            && unsafe {
+            }) != 0
+        };
+        let built = dacl_set && {
+            // SAFETY: `descriptor_pointer` points to an initialized security descriptor.
+            (unsafe {
                 SetSecurityDescriptorControl(
                     descriptor_pointer,
                     SE_DACL_PROTECTED,
                     SE_DACL_PROTECTED,
                 )
-            } != 0;
+            }) != 0
+        };
         if !built {
             return Err(std::io::Error::other(
                 "cannot build a private security descriptor",
@@ -1300,7 +1342,9 @@ pub mod windows_profile {
             bInheritHandle: 0,
         };
         let wide = verbatim_wide(path)?;
-        if unsafe { CreateDirectoryW(wide.as_ptr(), &attributes) } == 0 {
+        // SAFETY: `wide` is NUL-terminated UTF-16 and `attributes` references live `descriptor` and `acl`.
+        let created_ok = unsafe { CreateDirectoryW(wide.as_ptr(), &attributes) };
+        if created_ok == 0 {
             return Err(std::io::Error::last_os_error());
         }
         Ok(())
@@ -1397,6 +1441,7 @@ pub mod windows_profile {
         pub fn owner(&self) -> Result<String> {
             let mut owner: PSID = std::ptr::null_mut();
             let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+            // SAFETY: `self.file` holds a live Windows handle; `owner` and `descriptor` are valid output pointers.
             let status = unsafe {
                 GetSecurityInfo(
                     self.file.as_raw_handle().cast(),
@@ -1490,12 +1535,15 @@ pub mod windows_profile {
         let mut storage = vec![0_usize; 128];
         let acl = storage.as_mut_ptr().cast::<ACL>();
         let bytes = (storage.len() * std::mem::size_of::<usize>()) as u32;
+        // SAFETY: `storage` is pointer-aligned and holds `bytes` writable bytes for `InitializeAcl`.
+        let init_dir_acl = unsafe { InitializeAcl(acl, bytes, ACL_REVISION) };
         ensure!(
-            unsafe { InitializeAcl(acl, bytes, ACL_REVISION) } != 0,
+            init_dir_acl != 0,
             "cannot initialize private directory access list"
         );
         for sid in trusted.iter().take(3) {
             let mut aligned = vec![0_usize; sid.len().div_ceil(std::mem::size_of::<usize>())];
+            // SAFETY: `aligned` has at least `sid.len()` writable bytes and does not overlap `sid`.
             unsafe {
                 std::ptr::copy_nonoverlapping(
                     sid.as_ptr(),
@@ -1503,19 +1551,19 @@ pub mod windows_profile {
                     sid.len(),
                 )
             };
-            ensure!(
-                unsafe {
-                    AddAccessAllowedAceEx(
-                        acl,
-                        ACL_REVISION,
-                        OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE,
-                        FILE_ALL_ACCESS,
-                        aligned.as_mut_ptr().cast(),
-                    )
-                } != 0,
-                "cannot add trusted directory principal"
-            );
+            // SAFETY: `acl` is initialized in `storage` and `aligned` holds a valid SID copy.
+            let added_dir_ace = unsafe {
+                AddAccessAllowedAceEx(
+                    acl,
+                    ACL_REVISION,
+                    OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE,
+                    FILE_ALL_ACCESS,
+                    aligned.as_mut_ptr().cast(),
+                )
+            };
+            ensure!(added_dir_ace != 0, "cannot add trusted directory principal");
         }
+        // SAFETY: `mutator` holds a live handle with `WRITE_DAC`, and `acl` points to the initialized DACL in `storage`.
         let status = unsafe {
             SetSecurityInfo(
                 mutator.as_raw_handle().cast(),
@@ -1548,12 +1596,15 @@ pub mod windows_profile {
         let mut storage = vec![0_usize; 128];
         let acl = storage.as_mut_ptr().cast::<ACL>();
         let bytes = (storage.len() * std::mem::size_of::<usize>()) as u32;
+        // SAFETY: `storage` is pointer-aligned and holds `bytes` writable bytes for `InitializeAcl`.
+        let init_file_acl = unsafe { InitializeAcl(acl, bytes, ACL_REVISION) };
         ensure!(
-            unsafe { InitializeAcl(acl, bytes, ACL_REVISION) } != 0,
+            init_file_acl != 0,
             "cannot initialize private generated-file access list"
         );
         for sid in trusted.iter().take(3) {
             let mut aligned = vec![0_usize; sid.len().div_ceil(std::mem::size_of::<usize>())];
+            // SAFETY: `aligned` has at least `sid.len()` writable bytes and does not overlap `sid`.
             unsafe {
                 std::ptr::copy_nonoverlapping(
                     sid.as_ptr(),
@@ -1561,18 +1612,21 @@ pub mod windows_profile {
                     sid.len(),
                 )
             };
+            // SAFETY: `acl` is initialized in `storage` and `aligned` holds a valid SID copy.
+            let added_file_ace = unsafe {
+                AddAccessAllowedAce(
+                    acl,
+                    ACL_REVISION,
+                    FILE_ALL_ACCESS,
+                    aligned.as_mut_ptr().cast(),
+                )
+            };
             ensure!(
-                unsafe {
-                    AddAccessAllowedAce(
-                        acl,
-                        ACL_REVISION,
-                        FILE_ALL_ACCESS,
-                        aligned.as_mut_ptr().cast(),
-                    )
-                } != 0,
+                added_file_ace != 0,
                 "cannot add trusted generated-file principal"
             );
         }
+        // SAFETY: `file` holds a live handle with `WRITE_DAC`, and `acl` points to the initialized DACL in `storage`.
         let status = unsafe {
             SetSecurityInfo(
                 file.as_raw_handle().cast(),
@@ -2276,13 +2330,14 @@ pub mod windows_profile {
         fn default_owner_sid() -> Result<Vec<u8>> {
             use windows_sys::Win32::Security::{TOKEN_OWNER, TokenOwner};
             let mut handle = std::ptr::null_mut();
+            // SAFETY: `GetCurrentProcess` returns a constant pseudo-handle with no preconditions.
             let process = unsafe { GetCurrentProcess() };
-            ensure!(
-                unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut handle) } != 0,
-                "cannot open current process token"
-            );
+            // SAFETY: `process` is the current-process pseudo-handle and `handle` is a writable `HANDLE` local.
+            let opened = unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut handle) };
+            ensure!(opened != 0, "cannot open current process token");
             let token = Token(handle);
             let mut len = 0_u32;
+            // SAFETY: Null buffer with length 0 queries the required `TokenOwner` byte count into `len`.
             unsafe { GetTokenInformation(token.0, TokenOwner, std::ptr::null_mut(), 0, &mut len) };
             ensure!(
                 (std::mem::size_of::<TOKEN_OWNER>()..=4096).contains(&(len as usize)),
@@ -2290,22 +2345,22 @@ pub mod windows_profile {
             );
             let capacity = len;
             let mut data = vec![0_usize; (len as usize).div_ceil(std::mem::size_of::<usize>())];
-            ensure!(
-                unsafe {
-                    GetTokenInformation(
-                        token.0,
-                        TokenOwner,
-                        data.as_mut_ptr().cast(),
-                        len,
-                        &mut len,
-                    )
-                } != 0,
-                "cannot read current process owner token"
-            );
+            // SAFETY: `data` is pointer-aligned and holds at least `len` writable bytes for `TokenOwner`.
+            let filled = unsafe {
+                GetTokenInformation(
+                    token.0,
+                    TokenOwner,
+                    data.as_mut_ptr().cast(),
+                    len,
+                    &mut len,
+                )
+            };
+            ensure!(filled != 0, "cannot read current process owner token");
             ensure!(
                 len <= capacity,
                 "current process owner token grew unexpectedly"
             );
+            // SAFETY: `GetTokenInformation` succeeded and `data` is `usize`-aligned with size >= `size_of::<TOKEN_OWNER>()`.
             let owner = unsafe { std::ptr::read(data.as_ptr().cast::<TOKEN_OWNER>()) };
             copy_sid(owner.Owner)
         }

@@ -6,25 +6,25 @@
 
 use serde::{Deserialize, Serialize};
 
-pub const MAX_BLOCKS: usize = 4_096;
-pub const MAX_INSTRUCTIONS: usize = 65_536;
-pub const MAX_EFFECTS: usize = 131_072;
-pub const MAX_VALUES: usize = 1_000_000;
-pub const MAX_VARIABLES: usize = 4_096;
-pub const MAX_PROMOTED_SLOTS: usize = 2_048;
+pub const MAX_BLOCKS: usize = 16_384;
+pub const MAX_INSTRUCTIONS: usize = 131_072;
+pub const MAX_EFFECTS: usize = 262_144;
+pub const MAX_VALUES: usize = 2_000_000;
+pub const MAX_VARIABLES: usize = 8_192;
+pub const MAX_PROMOTED_SLOTS: usize = 4_096;
 pub const MAX_FIXPOINT_ROUNDS: usize = 8;
 /// Times simplification may rewrite one value.
 pub const MAX_REWRITES_PER_VALUE: u8 = 8;
 /// Nodes of one IR value tree, as in the legacy SSA builder.
-pub const MAX_EXPRESSION_NODES: usize = 256;
+pub const MAX_EXPRESSION_NODES: usize = 512;
 /// Nesting depth of one IR value tree.
 pub const MAX_EXPRESSION_DEPTH: usize = 64;
 /// Passes of the iterative dominator computation.
 pub const MAX_DOMINATOR_PASSES: usize = 64;
 /// Total entries of all dominance frontiers.
-pub const MAX_FRONTIER_ENTRIES: usize = 4_000_000;
+pub const MAX_FRONTIER_ENTRIES: usize = 8_000_000;
 /// Steps one function may spend across all stages.
-pub const WORK_BUDGET: u64 = 50_000_000;
+pub const WORK_BUDGET: u64 = 150_000_000;
 
 /// The stage that ran out of a resource.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

@@ -209,6 +209,18 @@ pub fn families() -> Vec<Family> {
             check_fuzz_flatbuffers_recover,
             2_000,
         ),
+        family(
+            "fuzz_desktop_installer",
+            fuzz_desktop_installer_seeds,
+            check_fuzz_desktop_installer,
+            1_500,
+        ),
+        family(
+            "fuzz_aab_and_xamarin_blob",
+            fuzz_aab_and_xamarin_blob_seeds,
+            check_fuzz_aab_and_xamarin_blob,
+            2_000,
+        ),
         Family {
             // The magic strings of the two derived descriptor kinds are not
             // part of the public interface, so only the dyld descriptor is
@@ -1412,4 +1424,155 @@ fn check_fuzz_flatbuffers_recover(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
     by_status(
         &cuts::flatbuffers_recover::decode_flatbuffer_bytes("fuzz.bytes", bytes).map(|(_, v, _)| v),
     )
+}
+
+fn fuzz_desktop_installer_seeds() -> Vec<Seed> {
+    let mut crc = flate2::Crc::new();
+    // 1. Minimal valid 7z BCJ2 archive seed
+    let packed_data: [u8; 12] = [
+        0x90, 0xE8, 0xC3, // main
+        0x00, 0x00, 0x04, 0x06, // call BE
+        0x00, 0xFF, 0xFF, 0xFF, 0xFF, // rc
+    ];
+    let mut name_body = vec![0u8];
+    for ch in "seed.exe".encode_utf16() {
+        name_body.extend_from_slice(&ch.to_le_bytes());
+    }
+    name_body.extend_from_slice(&[0, 0]);
+    let mut hdr = vec![
+        0x01, 0x04, 0x06, 0x00, 0x04, 0x09, 3, 4, 0, 5, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x01, 0x14,
+        0x03, 0x03, 0x01, 0x1b, 0x04, 0x01, 0x00, 0x01, 0x02, 0x03, 0x0c, 0x07, 0x00, 0x00, 0x05,
+        0x01, 0x11, name_body.len() as u8,
+    ];
+    hdr.extend_from_slice(&name_body);
+    hdr.extend_from_slice(&[0x00, 0x00]);
+    crc.update(&hdr);
+    let next_hdr_crc = crc.sum();
+    let mut start_tail = [0u8; 20];
+    start_tail[0..8].copy_from_slice(&(packed_data.len() as u64).to_le_bytes());
+    start_tail[8..16].copy_from_slice(&(hdr.len() as u64).to_le_bytes());
+    start_tail[16..20].copy_from_slice(&next_hdr_crc.to_le_bytes());
+    let mut scrc = flate2::Crc::new();
+    scrc.update(&start_tail);
+    let mut sz = Vec::new();
+    sz.extend_from_slice(b"7z\xbc\xaf\x27\x1c\x00\x04");
+    sz.extend_from_slice(&scrc.sum().to_le_bytes());
+    sz.extend_from_slice(&start_tail);
+    sz.extend_from_slice(&packed_data);
+    sz.extend_from_slice(&hdr);
+
+    // 2. Inno Setup unencrypted stream seed
+    let mut inno = vec![0u8; 64];
+    inno[..29].copy_from_slice(b"Inno Setup Setup Data (6.2.2)");
+    inno.extend_from_slice(b"{app}\\app.js\0raw\x1a");
+    inno.extend_from_slice(&4u32.to_le_bytes());
+    inno.extend_from_slice(&4u32.to_le_bytes());
+    inno.extend_from_slice(b"test");
+
+    // 3. Bun single-exe trailer seed
+    let mut bun = minimal_fuzz_pe64();
+    bun.extend_from_slice(b"console.log(1);\n---- Bun! ----\n");
+
+    vec![
+        Seed::new("seven_z_bcj2_seed", sz),
+        Seed::new("inno_stream_seed", inno),
+        Seed::new("bun_single_exe_seed", bun),
+    ]
+}
+
+fn check_fuzz_desktop_installer(scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    cuts::desktop_installer::fuzz_probe_installer_bytes(bytes);
+    cuts::node_sea_pkg::fuzz_probe_node_bytes(bytes);
+    if bytes.len() > 2 * 1024 * 1024 {
+        return Ok(Outcome::Rejected);
+    }
+    let path = scratch.path().join("cuts_fuzz_installer.bin");
+    if std::fs::write(&path, bytes).is_err() {
+        return Ok(Outcome::Rejected);
+    }
+    let mut accepted = false;
+    if let Ok(rep) = cuts::desktop_installer::inspect_or_unpack_installer(&path, None, true) {
+        bounded(&rep)?;
+        accepted = true;
+    }
+    if let Ok(nrep) = cuts::node_sea_pkg::inspect_or_unpack_node_exe(&path, None, true) {
+        bounded(&nrep)?;
+        accepted = true;
+    }
+    let _ = std::fs::remove_file(&path);
+    if accepted {
+        Ok(Outcome::Accepted)
+    } else {
+        Ok(Outcome::Rejected)
+    }
+}
+
+fn fuzz_aab_and_xamarin_blob_seeds() -> Vec<Seed> {
+    // 1. `.aab` XmlNode protobuf manifest seed (`element = 1 { name = 3: "manifest" }`)
+    let pb_xml = vec![
+        0x0a, 0x0a, // field 1 (element), len 10
+        0x1a, 0x08, b'm', b'a', b'n', b'i', b'f', b'e', b's', b't',
+    ];
+
+    // 2. Xamarin `XABA` + `XALZ` LZ4 seed
+    let dll = b"MZ\x90\x00SEED";
+    let mut xalz = Vec::new();
+    xalz.extend_from_slice(cuts::xamarin_blob::XALZ_MAGIC);
+    xalz.extend_from_slice(&0u32.to_le_bytes());
+    xalz.extend_from_slice(&(dll.len() as u32).to_le_bytes());
+    xalz.push((dll.len() as u8) << 4);
+    xalz.extend_from_slice(dll);
+    let name = b"Seed.dll\0";
+    let data_off = (20 + 24 + name.len()) as u32;
+    let mut xaba = Vec::new();
+    xaba.extend_from_slice(cuts::xamarin_blob::XABA_MAGIC);
+    xaba.extend_from_slice(&1u32.to_le_bytes());
+    xaba.extend_from_slice(&1u32.to_le_bytes());
+    xaba.extend_from_slice(&1u32.to_le_bytes());
+    xaba.extend_from_slice(&0u32.to_le_bytes());
+    xaba.extend_from_slice(&data_off.to_le_bytes());
+    xaba.extend_from_slice(&(xalz.len() as u32).to_le_bytes());
+    xaba.extend_from_slice(&[0u8; 16]);
+    xaba.extend_from_slice(name);
+    xaba.extend_from_slice(&xalz);
+
+    // 3. Dart 3.x FullAOT Clustered Snapshot seed
+    let mut dart = Vec::new();
+    dart.extend_from_slice(&cuts::dart_aot::DART_SNAPSHOT_MAGIC);
+    dart.extend_from_slice(&256u64.to_le_bytes());
+    dart.extend_from_slice(&3u64.to_le_bytes());
+    dart.extend_from_slice(b"0123456789abcdef0123456789abcdef");
+    dart.extend_from_slice(b"product arm64-sysv null-safety compressed-pointers\0");
+    // num_base=0 (128), num_objects=1 (129), num_clusters=1 (129), insn_table=0 (128), OneByteString (184->56,129), count=1 (129), len=4 (132), "main"
+    dart.extend_from_slice(&[128, 129, 129, 128, 56, 129, 129, 132, b'm', b'a', b'i', b'n']);
+
+    vec![
+        Seed::new("aab_pb_xml_seed", pb_xml),
+        Seed::new("xamarin_xaba_xalz_seed", xaba),
+        Seed::new("dart_clustered_aot_seed", dart),
+    ]
+}
+
+fn check_fuzz_aab_and_xamarin_blob(_scratch: &Scratch, bytes: &[u8]) -> Verdict {
+    cuts::aab_proto::fuzz_probe_aab_bytes(bytes);
+    cuts::xamarin_blob::fuzz_probe_xamarin_bytes(bytes);
+    if cuts::dart_aot::has_snapshot_magic(bytes) {
+        let rep = cuts::dart_aot::inspect_standalone_snapshot(bytes);
+        bounded(&rep)?;
+        if rep.status == "complete" {
+            return Ok(Outcome::Accepted);
+        }
+    }
+    if let Ok(dlls) = cuts::xamarin_blob::unpack_xaba_bytes(bytes)
+        && !dlls.is_empty()
+    {
+        return Ok(Outcome::Accepted);
+    }
+    if cuts::aab_proto::looks_like_pb_xml(bytes)
+        && let Ok(xml) = cuts::aab_proto::decode_pb_xml_to_text(bytes)
+        && !xml.is_empty()
+    {
+        return Ok(Outcome::Accepted);
+    }
+    Ok(Outcome::Rejected)
 }

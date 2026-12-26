@@ -61,8 +61,10 @@ impl MacExportParent {
         )
         .with_context(|| crate::macos_path_trust::refusal("sweep export directory", &path))?;
         let metadata = directory.metadata()?;
+        // SAFETY: `geteuid` takes no arguments and is always safe to call on Unix.
+        let euid = unsafe { libc::geteuid() };
         ensure!(
-            metadata.uid() == unsafe { libc::geteuid() }
+            metadata.uid() == euid
                 && metadata.permissions().mode() & 0o022 == 0,
             "export parent directory is not owner-controlled"
         );
@@ -105,12 +107,14 @@ impl MacExportParent {
         .with_context(|| crate::macos_path_trust::refusal("sweep export directory", &self.path))?;
         let held = self.directory.metadata()?;
         let named = fs::symlink_metadata(&self.path)?;
+        // SAFETY: `geteuid` takes no arguments and is always safe to call on Unix.
+        let euid = unsafe { libc::geteuid() };
         ensure!(
             held.is_dir()
                 && named.is_dir()
                 && !named.file_type().is_symlink()
                 && (held.dev(), held.ino()) == (named.dev(), named.ino())
-                && held.uid() == unsafe { libc::geteuid() }
+                && held.uid() == euid
                 && held.permissions().mode() & 0o022 == 0,
             "export parent directory changed or is not owner-controlled"
         );
@@ -132,21 +136,24 @@ impl MacExportParent {
 
         let name = std::ffi::CString::new(self.name(path)?.as_bytes())?;
         let mut metadata = std::mem::MaybeUninit::<libc::stat>::zeroed();
-        if unsafe {
+        // SAFETY: `self.directory` holds an open directory fd, `name` is a valid NUL-terminated
+        // `CString`, and `metadata` points to writable `libc::stat` storage.
+        let rc = unsafe {
             libc::fstatat(
                 self.directory.as_raw_fd(),
                 name.as_ptr(),
                 metadata.as_mut_ptr(),
                 libc::AT_SYMLINK_NOFOLLOW,
             )
-        } != 0
-        {
+        };
+        if rc != 0 {
             let error = std::io::Error::last_os_error();
             if error.kind() == std::io::ErrorKind::NotFound {
                 return Ok(None);
             }
             return Err(error.into());
         }
+        // SAFETY: `fstatat` returned 0, so `metadata` was initialized by the kernel (and was zeroed up front).
         let metadata = unsafe { metadata.assume_init() };
         ensure!(
             metadata.st_mode & libc::S_IFMT == libc::S_IFREG,
@@ -163,6 +170,8 @@ impl MacExportParent {
 
         self.verify()?;
         let name = std::ffi::CString::new(self.name(path)?.as_bytes())?;
+        // SAFETY: `self.directory` is a valid open directory fd, `name` is a NUL-terminated
+        // `CString`, and `O_CREAT` is paired with the `0o600` mode argument.
         let fd = unsafe {
             libc::openat(
                 self.directory.as_raw_fd(),
@@ -174,6 +183,7 @@ impl MacExportParent {
         if fd < 0 {
             return Err(std::io::Error::last_os_error()).context("creating private export file");
         }
+        // SAFETY: `openat` succeeded (`fd >= 0`) and transferred ownership of a fresh descriptor.
         let file = unsafe { fs::File::from_raw_fd(fd) };
         let admitted = (|| -> Result<()> {
             crate::macos_path_trust::admit_fd(
@@ -182,8 +192,10 @@ impl MacExportParent {
             )
             .with_context(|| crate::macos_path_trust::refusal("sweep export staging file", path))?;
             let metadata = file.metadata()?;
+            // SAFETY: `geteuid` takes no arguments and is always safe to call on Unix.
+            let euid = unsafe { libc::geteuid() };
             ensure!(
-                metadata.uid() == unsafe { libc::geteuid() }
+                metadata.uid() == euid
                     && metadata.permissions().mode() & 0o077 == 0
                     && metadata.nlink() == 1,
                 "private export file is not owner-only"
@@ -214,7 +226,9 @@ impl MacExportParent {
             return Ok(());
         }
         let name = std::ffi::CString::new(self.name(path)?.as_bytes())?;
-        if unsafe { libc::unlinkat(self.directory.as_raw_fd(), name.as_ptr(), 0) } != 0 {
+        // SAFETY: `self.directory` is a live open directory fd and `name` is a NUL-terminated `CString`.
+        let unlinked = unsafe { libc::unlinkat(self.directory.as_raw_fd(), name.as_ptr(), 0) };
+        if unlinked != 0 {
             let error = std::io::Error::last_os_error();
             if error.kind() != std::io::ErrorKind::NotFound {
                 return Err(error.into());
@@ -243,7 +257,8 @@ impl MacExportParent {
         );
         let temporary_name = std::ffi::CString::new(self.name(temporary)?.as_bytes())?;
         let output_name = std::ffi::CString::new(self.name(output)?.as_bytes())?;
-        if unsafe {
+        // SAFETY: `self.directory` is a live open directory fd and both relative names are valid `CString`s.
+        let linked = unsafe {
             libc::linkat(
                 self.directory.as_raw_fd(),
                 temporary_name.as_ptr(),
@@ -251,8 +266,8 @@ impl MacExportParent {
                 output_name.as_ptr(),
                 0,
             )
-        } != 0
-        {
+        };
+        if linked != 0 {
             return Err(std::io::Error::last_os_error()).context("publishing private export");
         }
         ensure!(

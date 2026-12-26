@@ -1273,11 +1273,18 @@ impl Planner<'_> {
             .position(|var| matches!(&var.variable, Variable::Register { root } if root == "rsp"))
             .map(|sp| sp as VarId)
             .or_else(|| {
+                function
+                    .wave9_native
+                    .then(|| super::condense_canary::aarch64_stack_pointer(function))
+                    .flatten()
+            })
+            .or_else(|| {
                 darwin.and_then(|_| super::condense_canary::darwin_stack_pointer(function))
             })
         else {
             return;
         };
+        let mut quiet_tpidr_intrinsics: Vec<ValueId> = Vec::new();
         for (store, offset) in slots {
             if self.tree.kind.get(store as usize) != Some(&Kind::Effect) {
                 continue;
@@ -1299,8 +1306,97 @@ impl Planner<'_> {
                 self.plan.quiet[store as usize] = true;
                 self.plan.quiet_canary_stores += 1;
                 if let Op::Store { v, .. } = function.value(store).op {
-                    self.plan.quiet_darwin_canary |=
-                        !super::condense_canary::is_guard_load(function, v);
+                    if let Some(intr) = super::condense_canary::tpidr_el0_guard_intrinsic(function, v) {
+                        quiet_tpidr_intrinsics.push(intr);
+                    } else {
+                        self.plan.quiet_darwin_canary |=
+                            !super::condense_canary::is_guard_load(function, v);
+                    }
+                }
+            }
+        }
+        // Under Wave 9, if we quieted an Android `tpidr_el0` canary prologue
+        // store (and any spill of `tpidr_el0` into a local slot), also quiet
+        // the `tpidr_el0` spill store & `__mrs_tpidr_el0()` intrinsic whenever
+        // no remaining non-quiet value reads them.
+        if !quiet_tpidr_intrinsics.is_empty() {
+            for &intr in &quiet_tpidr_intrinsics {
+                // Collect `Op::Result { of: intr, .. }` value ids.
+                let res_ids: Vec<ValueId> = function
+                    .values
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, val)| {
+                        matches!(val.op, Op::Result { of, .. } if of == intr)
+                            .then_some(i as ValueId)
+                    })
+                    .collect();
+                // Quiet any stack spill of `tpidr_el0` whose slot is unread.
+                for (sid, sval) in function.values.iter().enumerate() {
+                    if self.plan.quiet[sid] {
+                        continue;
+                    }
+                    if let Op::Store { addr, v, .. } = sval.op
+                        && res_ids.contains(&v)
+                        && let Some(spill_off) = entry_stack_offset(function, addr, sp)
+                    {
+                        let spill_read = function.values.iter().enumerate().any(|(lid, lval)| {
+                            !self.plan.quiet[lid]
+                                && matches!(lval.op, Op::Load { .. })
+                                && self
+                                    .tree
+                                    .kind
+                                    .get(lid)
+                                    .is_some_and(|k| *k != Kind::Skip)
+                                && matches!(lval.op, Op::Load { addr: la, .. }
+                                    if entry_stack_offset(function, la, sp) == Some(spill_off))
+                        });
+                        if !spill_read {
+                            self.plan.quiet[sid] = true;
+                        }
+                    }
+                }
+                // If no remaining non-quiet value uses `res_ids` outside
+                // quieted canary loads, quiet `intr` and its result too.
+                let used_elsewhere = function.values.iter().enumerate().any(|(uid, uval)| {
+                    if self.plan.quiet[uid]
+                        || uid as ValueId == intr
+                        || res_ids.contains(&(uid as ValueId))
+                        || self
+                            .tree
+                            .kind
+                            .get(uid)
+                            .is_some_and(|k| *k == Kind::Skip)
+                    {
+                        return false;
+                    }
+                    // Address computation `tpidr + 0x28` used solely by a quieted store's load is dead.
+                    if matches!(uval.op, Op::Bin(BinaryOp::Add, a, b)
+                        if (res_ids.contains(&a) || res_ids.contains(&b)))
+                    {
+                        let addr_id = uid as ValueId;
+                        return function.values.iter().enumerate().any(|(lid, lval)| {
+                            !self.plan.quiet[lid]
+                                && matches!(lval.op, Op::Load { addr, .. } if addr == addr_id)
+                                && function.values.iter().enumerate().any(|(pid, pval)| {
+                                    !self.plan.quiet[pid] && {
+                                        let mut r = false;
+                                        pval.op.for_each_operand(|op| r |= op == lid as ValueId);
+                                        r
+                                    }
+                                })
+                        });
+                    }
+                    let mut reads_res = false;
+                    uval.op
+                        .for_each_operand(|op| reads_res |= res_ids.contains(&op));
+                    reads_res
+                });
+                if !used_elsewhere {
+                    self.plan.quiet[intr as usize] = true;
+                    for rid in res_ids {
+                        self.plan.quiet[rid as usize] = true;
+                    }
                 }
             }
         }

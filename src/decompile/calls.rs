@@ -1446,7 +1446,9 @@ fn float_held(function: &Function, arg: &Arg) -> Held {
                     result = Held::Set;
                 }
             }
-            Op::Phi { inputs, .. } if depth < 6 && seen.len() < 64 => {
+            Op::Phi { inputs, .. }
+                if (depth < 6 || (function.wave9_native && depth < 16)) && seen.len() < 128 =>
+            {
                 work.extend(inputs.iter().map(|&(_, input)| (input, depth + 1)));
             }
             // A join too deep to follow is not known to be set.
@@ -1495,7 +1497,9 @@ fn ordered_float_held(function: &Function, arg: &Arg, callees: &dyn CalleeSource
                     saw_entry = true;
                 }
             }
-            Op::Phi { inputs, .. } if depth < 6 && seen.len() < 64 => {
+            Op::Phi { inputs, .. }
+                if (depth < 6 || (function.wave9_native && depth < 16)) && seen.len() < 128 =>
+            {
                 work.extend(inputs.iter().map(|&(_, input)| (input, depth + 1)));
             }
             // A join too deep to follow is not known to be set.
@@ -1625,7 +1629,9 @@ pub(super) fn leftover(function: &Function, value: ValueId, at_return: bool) -> 
         }
         seen.push(id);
         match &function.value(id).op {
-            Op::Phi { inputs, .. } if depth < 6 && seen.len() < 64 => {
+            Op::Phi { inputs, .. }
+                if (depth < 6 || (function.wave9_native && depth < 16)) && seen.len() < 128 =>
+            {
                 work.extend(inputs.iter().map(|&(_, input)| (input, depth + 1)));
             }
             Op::Phi { .. } => return false,
@@ -2155,18 +2161,20 @@ pub fn prepare(function: &mut Function, side: Option<&GraphSideInfo>) -> u32 {
         {
             inputs.push(var);
         }
-        // The XMM registers that reach the jump with a floating-point
-        // value nothing else shows (semantic row 74, `xmm_results`).
+        // The floating-point argument registers that reach the jump with a
+        // value nothing else shows (`xmm_results`): Microsoft x64 since row 74,
+        // and AAPCS64 / System V AMD64 under the Wave 9 native layer.
         let mut spare: Vec<VarId> = Vec::new();
-        if convention == CallConvention::MicrosoftX64
+        let tail_float_roots = super::ssa_build::float_argument_roots(
+            convention,
+            function.wave9_native,
+        );
+        if !tail_float_roots.is_empty()
             && let Some(sites) = side.map(|side| &side.float_sites)
         {
             let mask = sites.shown(address);
             let read = sites.spare.get(&address).copied().unwrap_or(0);
-            for (position, root) in super::ssa_build::MICROSOFT_X64_FLOAT_ARGUMENTS
-                .iter()
-                .enumerate()
-            {
+            for (position, root) in tail_float_roots.iter().enumerate() {
                 if mask & (1 << position) != 0
                     && let Some(var) = register(function, root)
                     && !inputs.contains(&var)
@@ -2911,7 +2919,9 @@ fn held(function: &Function, arg: &Arg) -> Held {
                     result = Held::Set;
                 }
             }
-            Op::Phi { inputs, .. } if depth < 6 && seen.len() < 64 => {
+            Op::Phi { inputs, .. }
+                if (depth < 6 || (function.wave9_native && depth < 16)) && seen.len() < 128 =>
+            {
                 work.extend(inputs.iter().map(|&(_, input)| (input, depth + 1)));
             }
             // What an earlier Go call left in a further result register is
@@ -3287,7 +3297,21 @@ fn arguments_with_format(
         if held == Held::Unknown {
             return None;
         }
-        let (value, lane) = float_lane(function, arg.value)?;
+        let (value, lane) = float_lane(function, arg.value).or_else(|| {
+            if function.wave9_native
+                && function.value(arg.value).class == Class::Int
+                && matches!(function.value(arg.value).bits, 16 | 32 | 64 | 128)
+            {
+                let fallback = match function.value(arg.value).bits {
+                    16 | 32 => FloatLane::Float,
+                    64 => FloatLane::Double,
+                    _ => FloatLane::Register,
+                };
+                Some((arg.value, fallback))
+            } else {
+                None
+            }
+        })?;
         Some((var, arg, held, value, lane))
     };
     let no_gpr = use_ordered_floats
@@ -3587,18 +3611,45 @@ fn arguments_with_format(
             if max_floats.is_some_and(|bound| nsrn >= usize::from(bound)) {
                 break;
             }
-            let Some((var, arg, _, value, lane)) = float_slot(nsrn) else {
+            let Some((var, arg, held, value, lane)) = float_slot(nsrn) else {
+                if function.wave9_native {
+                    continue;
+                }
                 break;
             };
-            if ordered_float_held(function, arg, callees) != Held::Set || arg.spare {
-                break;
+            let is_set = ordered_float_held(function, arg, callees) == Held::Set;
+            if function.wave9_native {
+                // Under Wave 9, `ssa_build` only lists an AAPCS64/SysV float
+                // register in `site.args` when `xmm_results::sites` proved a
+                // live floating-point value reaches this call site (either set
+                // locally, read-and-forwarded via `arg.spare`, or forwarded
+                // from entry/call-result). Place it explicitly so the call
+                // text shows every live float argument instead of leaving
+                // `FloatCallArgumentNotRendered`.
+                if !is_set && held == Held::Unknown {
+                    continue;
+                }
+                out.push(RecoveredArg {
+                    place: ArgPlace::Register(var),
+                    float: Some(lane),
+                    value,
+                    confidence: if is_set && !arg.spare {
+                        Confidence::Medium
+                    } else {
+                        Confidence::Low
+                    },
+                });
+            } else {
+                if !is_set || arg.spare {
+                    break;
+                }
+                out.push(RecoveredArg {
+                    place: ArgPlace::Register(var),
+                    float: Some(lane),
+                    value,
+                    confidence: Confidence::Medium,
+                });
             }
-            out.push(RecoveredArg {
-                place: ArgPlace::Register(var),
-                float: Some(lane),
-                value,
-                confidence: Confidence::Medium,
-            });
         }
         out
     };

@@ -48,6 +48,9 @@ pub(super) fn lift(word: u32, format: &str) -> Option<(LiftStatus, Vec<Effect>)>
     if let Some(effect) = exception_call(word, format) {
         return Some((LiftStatus::Exact, vec![effect]));
     }
+    if let Some(effect) = mte_tag_op(word) {
+        return Some((LiftStatus::Exact, vec![effect]));
+    }
     let fields = SystemWord::decode(word)?;
     let effect = match fields.op0 {
         2 | 3 => register_access(fields)?,
@@ -94,6 +97,74 @@ fn effect(
         source,
         destination,
     }
+}
+
+/// ARMv8.5-A Memory Tagging Extension (MTE) instructions (`STG`, `STZG`,
+/// `ST2G`, `STZ2G`, `LDG`, `IRG`, `GMI`, `ADDG`, `SUBG`).
+fn mte_tag_op(word: u32) -> Option<Effect> {
+    // STG / STZG / ST2G / STZ2G (`1101 1001 001 ...`, e.g. `stg x8, [x8]` = `0xd920_0908`).
+    if word & 0xff20_0000 == 0xd920_0000 {
+        let op2 = (word >> 10) & 3;
+        if op2 == 0 {
+            return None;
+        }
+        let opc = (word >> 22) & 3;
+        let name = match opc {
+            0 => "stg",
+            1 => "stzg",
+            2 => "st2g",
+            _ => "stz2g",
+        };
+        let rt = word & 31;
+        let rn = (word >> 5) & 31;
+        let src = (rt != 31).then(|| x_value(rt)).or_else(|| (rn != 31).then(|| x_value(rn)));
+        return Some(effect(
+            Aarch64SystemOp::Instruction,
+            name.to_owned(),
+            None,
+            src,
+            None,
+        ));
+    }
+    // LDG (`1101 1001 0110 0000 ...`).
+    if word & 0xffe0_0c00 == 0xd960_0000 {
+        let rt = word & 31;
+        let rn = (word >> 5) & 31;
+        return Some(effect(
+            Aarch64SystemOp::InstructionResult,
+            "ldg".to_owned(),
+            None,
+            (rn != 31).then(|| x_value(rn)),
+            x_slice(rt),
+        ));
+    }
+    // IRG / GMI (`1001 1010 110 Rm 0001 0x Rn Rd`).
+    if word & 0xffe0_f800 == 0x9ac0_1000 {
+        let name = if word & (1 << 10) != 0 { "gmi" } else { "irg" };
+        let rd = word & 31;
+        let rn = (word >> 5) & 31;
+        return Some(effect(
+            Aarch64SystemOp::InstructionResult,
+            name.to_owned(),
+            None,
+            (rn != 31).then(|| x_value(rn)),
+            x_slice(rd),
+        ));
+    }
+    // ADDG / SUBG (`1x01 0001 10 uimm6 00 uimm4 Rn Rd`).
+    if word & 0xffc0_c000 == 0x9180_0000 || word & 0xffc0_c000 == 0xd180_0000 {
+        let name = if word & (1 << 30) != 0 { "subg" } else { "addg" };
+        let rd = word & 31;
+        let rn = (word >> 5) & 31;
+        return Some(effect(
+            Aarch64SystemOp::InstructionResult,
+            name.to_owned(),
+            None,
+            (rn != 31).then(|| x_value(rn)),
+            x_slice(rd),
+        ));
+    }
+    None
 }
 
 /// SVC, HVC and SMC (`1101 0100 000 imm16 000 LL`, LL = 1, 2, 3).

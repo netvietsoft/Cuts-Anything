@@ -370,6 +370,7 @@ fn trusted_debug_path(path: &Path, directory: bool) -> Result<()> {
     use std::os::unix::fs::MetadataExt;
     use std::path::Component;
 
+    // SAFETY: `geteuid` takes no arguments, dereferences no pointers, and is always safe on Unix.
     let uid = unsafe { libc::geteuid() };
     let mut current = PathBuf::new();
     let mut parent: Option<std::fs::Metadata> = None;

@@ -66,6 +66,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn annotation_euid() -> u32 {
+    // SAFETY: `geteuid` has no preconditions or pointer arguments and always succeeds on POSIX.
     unsafe { libc::geteuid() }
 }
 

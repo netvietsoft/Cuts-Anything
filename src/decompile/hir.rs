@@ -1012,6 +1012,11 @@ pub struct Function {
     /// allows genuine computed 128-bit SIMD vector returns in `v0`/`xmm0`.
     #[serde(skip, default)]
     pub vector_float_returns: bool,
+    /// Pipeline-scoped opt-in (`PassSet::WAVE9_NATIVE`): full AAPCS64/SysV
+    /// floating-point ABI placement, canonical mixed-bank ordering, constant-phi
+    /// vtable tail calls, and Android `tpidr_el0` stack canary folding.
+    #[serde(skip, default)]
+    pub wave9_native: bool,
 }
 
 fn is_zero(value: &usize) -> bool {

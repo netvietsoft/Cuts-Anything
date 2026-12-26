@@ -114,6 +114,32 @@ pub(super) fn lift_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
             rd,
         ));
     }
+    // AdvSIMD vector fixed-point shift conversions (`SCVTF`, `UCVTF`, `FCVTZS`, `FCVTZU`
+    // with `#fbits`, e.g. `fcvtzs v0.4s, v0.4s, #0xe` = `0x4f32fc00`,
+    // `fcvtzs v0.2s, v0.2s, #0xe` = `0x0f32fc00`).
+    let fixed_kind = word & 0x9f80_fc00;
+    if matches!(fixed_kind, 0x0f00_e400 | 0x0f00_fc00) {
+        let immh = (word >> 19) & 15;
+        let lane_bits = if immh & 0b1100 == 0b0100 {
+            32_u8
+        } else if immh & 0b1000 != 0 {
+            64_u8
+        } else {
+            return None;
+        };
+        if lane_bits == bits {
+            return None;
+        }
+        let unsigned = word & (1 << 29) != 0;
+        let to_int = fixed_kind == 0x0f00_fc00;
+        let op = match (to_int, unsigned) {
+            (false, false) => ConvertFromSigned,
+            (false, true) => ConvertFromUnsigned,
+            (true, false) => ConvertToSignedTowardZero,
+            (true, true) => ConvertToUnsignedTowardZero,
+        };
+        return Some(vector_float(op, bits, lane_bits, vec![vector(rn, bits)], rd));
+    }
     // Across-lanes FP extrema (`FMAXNMV`, `FMINNMV`, `FMAXV`, `FMINV`): `.4S` and `.4H`/`.8H`.
     if let Some(op) = match word & 0xffff_fc00 {
         0x6e30_c800 => Some(MaxNumberAcross),
@@ -190,15 +216,15 @@ pub(super) fn lift_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
         0x2e20_d400 => PairwiseAdd,
         0x2e20_fc00 => Divide,
         0x0ea0_cc00 => FusedMultiplySubtract,
-        0x0e20_f400 => Maximum,
-        0x0ea0_f400 => Minimum,
+        0x0e20_f400 | 0x2e20_f400 => Maximum,
+        0x0ea0_f400 | 0x2ea0_f400 => Minimum,
         0x0e20_e400 => Equal,
         0x2ea0_e400 => GreaterThan,
         0x2e20_e400 => GreaterEqual,
         0x2e20_ec00 => AbsoluteGreaterEqual,
         0x2ea0_ec00 => AbsoluteGreaterThan,
-        0x0e20_c400 => MaximumNumber,
-        0x0ea0_c400 => MinimumNumber,
+        0x0e20_c400 | 0x2e20_c400 => MaximumNumber,
+        0x0ea0_c400 | 0x2ea0_c400 => MinimumNumber,
         0x2ea0_d400 => AbsoluteDifference,
         0x0e20_fc00 => ReciprocalStep,
         0x0ea0_fc00 => ReciprocalSqrtStep,

@@ -562,8 +562,10 @@ impl Aarch64IntrinsicOp {
             | Self::Absolute { bits }
             | Self::CountOnes { bits }
             | Self::CountTrailingZeros { bits } => scalar(bits),
-            Self::VectorCompare { bits, lane, .. }
-            | Self::Permute { bits, lane, .. }
+            Self::VectorCompare { bits, lane, .. } => {
+                vector_shape(bits, lane) && (lane < bits || (bits == 64 && lane == 64))
+            }
+            Self::Permute { bits, lane, .. }
             | Self::ShiftByRegister { bits, lane, .. }
             | Self::Negate { bits, lane }
             | Self::LaneAbsolute { bits, lane } => vector_shape(bits, lane) && lane < bits,

@@ -331,41 +331,134 @@ pub fn decompile_dart_bytes_or_path(
 
     let ch_labels: Vec<String> = method_channels.iter().map(|c| c.channel.clone()).collect();
     let mut lineage = LineageGraph::new();
-    let uri_keys: Vec<String> = grouped_uris.keys().cloned().collect();
-    let total_fns_cap = opts.max_functions.min(report.functions.len());
-    let mut fn_idx = 0usize;
+    let mut uri_keys: Vec<String> = grouped_uris.keys().cloned().collect();
+
+    // Filter functions when `--app-only` or `package_filter` is set and function carries library_uri.
+    let eligible_fns: Vec<&dart_aot::DartFunctionHint> = report
+        .functions
+        .iter()
+        .filter(|fh| {
+            if let Some(ref luri) = fh.library_uri {
+                if opts.app_only
+                    && (luri.starts_with("dart:")
+                        || luri.starts_with("package:flutter/")
+                        || luri.starts_with("package:flutter_"))
+                {
+                    return false;
+                }
+                if let Some(ref flt) = opts.package_filter
+                    && !luri.contains(flt.as_str())
+                {
+                    return false;
+                }
+                if let Some((_, disp)) = grouped_uris.get(luri)
+                    && matches!(disp, ItemDisposition::SkipUnmodifiedOss(_))
+                {
+                    return false;
+                }
+                // Ensure library_uri recovered from Clustered Snapshot has an entry in grouped_uris.
+                if !grouped_uris.contains_key(luri)
+                    && luri.starts_with("package:")
+                    && !(opts.app_only
+                        && (luri.starts_with("package:flutter/")
+                            || luri.starts_with("package:flutter_")))
+                {
+                    return true;
+                }
+            }
+            true
+        })
+        .take(opts.max_functions)
+        .collect();
+
+    for fh in &eligible_fns {
+        if let Some(ref luri) = fh.library_uri
+            && luri.starts_with("package:")
+            && !grouped_uris.contains_key(luri)
+        {
+            let pkg = luri
+                .strip_prefix("package:")
+                .and_then(|r| r.split('/').next())
+                .unwrap_or("app")
+                .to_owned();
+            let disp = oss_resolver::classify_symbol_or_class(
+                luri,
+                &oss_report,
+                opts.oss_policy,
+                true,
+                opts.package_filter.is_some(),
+            );
+            if !matches!(disp, ItemDisposition::SkipUnmodifiedOss(_)) {
+                grouped_uris.insert(luri.clone(), (pkg, disp));
+                uri_keys.push(luri.clone());
+            }
+        }
+    }
+    uri_keys.sort();
+    uri_keys.dedup();
+
+    // Bucket functions by exact Clustered Snapshot `library_uri` first, distributing remaining
+    // unassigned prologue-scanned functions across active modules.
+    let mut fns_by_uri: BTreeMap<String, Vec<&dart_aot::DartFunctionHint>> = BTreeMap::new();
+    let mut unassigned_fns: Vec<&dart_aot::DartFunctionHint> = Vec::new();
+    for &fh in &eligible_fns {
+        if let Some(ref luri) = fh.library_uri
+            && grouped_uris.contains_key(luri)
+        {
+            fns_by_uri.entry(luri.clone()).or_default().push(fh);
+        } else {
+            unassigned_fns.push(fh);
+        }
+    }
+    let num_files = uri_keys.len().max(1);
+    let fns_per_file = (unassigned_fns.len() + num_files - 1) / num_files.max(1);
+    let mut un_idx = 0usize;
+    for uri in &uri_keys {
+        let end = (un_idx + fns_per_file).min(unassigned_fns.len());
+        if un_idx < end {
+            fns_by_uri
+                .entry(uri.clone())
+                .or_default()
+                .extend_from_slice(&unassigned_fns[un_idx..end]);
+            un_idx = end;
+        }
+    }
+
     let mut functions_lifted = 0usize;
     let mut pp_loads_annotated = 0usize;
     let mut files = Vec::new();
-
-    // Distribute discovered Dart AOT functions across recovered Dart library URIs
-    let num_files = uri_keys.len().max(1);
-    let fns_per_file = (total_fns_cap + num_files - 1) / num_files;
 
     for uri in &uri_keys {
         let (pkg, disp) = grouped_uris[uri].clone();
         let sub_path = uri
             .strip_prefix(&format!("package:{pkg}/"))
             .unwrap_or("main.dart");
-        let cls_name = sanitize_dart_ident(
+        let assigned_fns = fns_by_uri.get(uri).cloned().unwrap_or_default();
+        let default_cls_name = sanitize_dart_ident(
             sub_path
                 .trim_end_matches(".dart")
                 .rsplit('/')
                 .next()
                 .unwrap_or("AppModule"),
         );
+        let cls_name = assigned_fns
+            .iter()
+            .find_map(|fh| fh.owner_class.as_deref())
+            .filter(|c| !c.is_empty() && *c != "::")
+            .map(sanitize_dart_ident)
+            .unwrap_or(default_cls_name);
         let fqn = format!("{pkg}.{cls_name}");
         let rel_path = format!("flutter/lib/{sub_path}");
 
-        let start = fn_idx;
-        let end = (start + fns_per_file).min(total_fns_cap);
-        fn_idx = end;
-        let assigned_fns = &report.functions[start..end];
-
         let mut msigs = Vec::new();
-        for fh in assigned_fns {
+        for fh in &assigned_fns {
+            let short_fn = fh
+                .name
+                .rsplit('.')
+                .next()
+                .unwrap_or(&fh.name);
             msigs.push(MethodSigNode {
-                name: sanitize_dart_ident(&fh.name),
+                name: sanitize_dart_ident(short_fn),
                 arity: 2,
                 vtable_slot: None,
                 is_abstract: false,
@@ -405,10 +498,26 @@ pub fn decompile_dart_bytes_or_path(
         let _ = writeln!(src, "class {cls_name} {{");
 
         let mut file_pp_cnt = 0usize;
-        for fh in assigned_fns {
-            let fn_name = sanitize_dart_ident(&fh.name);
+        for fh in &assigned_fns {
+            let short_raw = fh.name.rsplit('.').next().unwrap_or(&fh.name);
+            let fn_name = sanitize_dart_ident(short_raw);
             let va_parsed = u64::from_str_radix(fh.address.trim_start_matches("0x"), 16).ok();
-            let pp_summary = if fh.pool_offsets.is_empty() {
+            let pp_summary = if !fh.resolved_pool_refs.is_empty() {
+                let refs: Vec<String> = fh
+                    .resolved_pool_refs
+                    .iter()
+                    .take(8)
+                    .map(|r| format!("[PP+0x{:x}] {}={}", r.pool_offset, r.kind, r.value))
+                    .collect();
+                let cnt = fh.resolved_pool_refs.len().max(fh.pool_offsets.len());
+                file_pp_cnt += cnt;
+                pp_loads_annotated += cnt;
+                format!(
+                    "Dart AOT routine @ {}; ObjectPool: {}",
+                    fh.address,
+                    refs.join(", ")
+                )
+            } else if fh.pool_offsets.is_empty() {
                 format!("Dart AOT routine @ {}", fh.address)
             } else {
                 let offs: Vec<String> = fh
@@ -444,6 +553,13 @@ pub fn decompile_dart_bytes_or_path(
                 },
             ));
             let _ = writeln!(src, "    dynamic {fn_name}(dynamic arg0, dynamic arg1) {{");
+            for r in fh.resolved_pool_refs.iter().take(12) {
+                let _ = writeln!(
+                    src,
+                    "        // [PP+0x{:x} slot#{}] {}: {}",
+                    r.pool_offset, r.pool_index, r.kind, r.value
+                );
+            }
             if let (Some(va), Some((img, snap))) = (va_parsed, &native_ctx) {
                 let (c_body, _) = reconstruct::decompile_one_to_clean_c(
                     &active_store,
@@ -645,5 +761,96 @@ mod tests {
                 .iter()
                 .any(|df| df.package_name == "my_game" && df.dart_source.contains("/// "))
         );
+    }
+
+    #[test]
+    fn clustered_snapshot_emits_real_class_and_method_names_with_app_only_filter() {
+        fn push_u(out: &mut Vec<u8>, mut v: u64) {
+            while v >= 128 {
+                out.push((v & 0x7f) as u8);
+                v >>= 7;
+            }
+            out.push((v as u8) + 128);
+        }
+        fn push_r(out: &mut Vec<u8>, v: u32) {
+            out.push((v as u8) + 128);
+        }
+
+        let mut snap = Vec::new();
+        snap.extend_from_slice(&dart_aot::DART_SNAPSHOT_MAGIC);
+        snap.extend_from_slice(&2048u64.to_le_bytes());
+        snap.extend_from_slice(&3u64.to_le_bytes());
+        snap.extend_from_slice(b"0123456789abcdef0123456789abcdef");
+        snap.extend_from_slice(b"product arm64-sysv null-safety compressed-pointers\0");
+
+        push_u(&mut snap, 0);
+        push_u(&mut snap, 11);
+        push_u(&mut snap, 5);
+        push_u(&mut snap, 2);
+
+        // OneByteString (6), Library (2), Class (1), Function (2), Code (0)
+        push_u(&mut snap, 92 << 1);
+        push_u(&mut snap, 6);
+        push_u(&mut snap, 13 << 1);
+        push_u(&mut snap, 2);
+        push_u(&mut snap, 5 << 1);
+        push_u(&mut snap, 1);
+        push_u(&mut snap, 7 << 1);
+        push_u(&mut snap, 2);
+        push_u(&mut snap, 17 << 1);
+        push_u(&mut snap, 0);
+
+        for s in [
+            "package:wallet_app/pay/checkout_bloc.dart",
+            "package:flutter/widgets.dart",
+            "CheckoutBloc",
+            "submitOrder",
+            "buildFrameworkWidget",
+            "flutter/platform",
+        ] {
+            push_u(&mut snap, s.len() as u64);
+            snap.extend_from_slice(s.as_bytes());
+        }
+        // Library #7: wallet_app
+        push_r(&mut snap, 1);
+        push_r(&mut snap, 1);
+        push_u(&mut snap, 0);
+        // Library #8: flutter
+        push_r(&mut snap, 2);
+        push_r(&mut snap, 2);
+        push_u(&mut snap, 0);
+        // Class #9: CheckoutBloc in Library #7
+        push_r(&mut snap, 3);
+        push_r(&mut snap, 7);
+        push_r(&mut snap, 0);
+        push_r(&mut snap, 0);
+        // Function #10: CheckoutBloc.submitOrder
+        push_r(&mut snap, 4);
+        push_r(&mut snap, 9);
+        push_r(&mut snap, 0);
+        push_u(&mut snap, 2);
+        // Function #11: flutter buildFrameworkWidget in Library #8
+        push_r(&mut snap, 5);
+        push_r(&mut snap, 8);
+        push_r(&mut snap, 0);
+        push_u(&mut snap, 1);
+
+        let dir = oss_resolver::create_scoped_temp_dir("dart_clustered_ast").unwrap();
+        let p = dir.path().join("app_isolate.snapshot");
+        fs::write(&p, &snap).unwrap();
+
+        let opts = DartDecompileOptions {
+            app_only: true,
+            ..Default::default()
+        };
+        let rep = decompile_dart_bytes_or_path(&p, None, &opts).expect("decompile clustered dart");
+        assert!(rep.files.iter().all(|f| f.package_name == "wallet_app"));
+        let wallet_src = &rep.files[0].dart_source;
+        assert!(wallet_src.contains("class CheckoutBloc {"), "{wallet_src}");
+        assert!(
+            wallet_src.contains("dynamic submitOrder("),
+            "{wallet_src}"
+        );
+        assert!(!wallet_src.contains("buildFrameworkWidget"));
     }
 }

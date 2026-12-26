@@ -103,6 +103,7 @@ fn windows_patch_file_id(file: &std::fs::File) -> Result<(u64, [u8; 16])> {
     };
 
     let mut info = FILE_ID_INFO::default();
+    // SAFETY: `file` holds a live Windows file handle and `info` is a writable `FILE_ID_INFO` struct sized by `size_of::<FILE_ID_INFO>()`.
     let success = unsafe {
         GetFileInformationByHandleEx(
             file.as_raw_handle(),
@@ -310,6 +311,7 @@ impl PathnameOutputDirectory {
         )
         .with_context(|| patch_directory_refusal(&self.path))?;
         let opened = self.held.metadata()?;
+        // SAFETY: `geteuid` takes no arguments and is always safe on POSIX.
         let uid = unsafe { libc::geteuid() };
         ensure!(
             opened.is_dir()
@@ -430,6 +432,7 @@ impl ConfinedOutput {
         #[cfg(target_os = "macos")]
         let trusted_parent = |directory: &File| -> Result<()> {
             let metadata = directory.metadata()?;
+            // SAFETY: `geteuid` takes no arguments and is always safe on POSIX.
             let uid = unsafe { libc::geteuid() };
             ensure!(
                 metadata.is_dir()
@@ -483,6 +486,7 @@ impl ConfinedOutput {
                 bail!("patch output contains a noncanonical directory component");
             };
             let part = CString::new(part.as_bytes())?;
+            // SAFETY: `parent` holds an open directory fd, `part` is a valid `CString`, and `O_CREAT` is not set.
             let fd = unsafe {
                 libc::openat(
                     parent.as_raw_fd(),
@@ -495,6 +499,7 @@ impl ConfinedOutput {
                     format!("opening patch output directory {}", parent_path.display())
                 });
             }
+            // SAFETY: `openat` returned a fresh valid fd owned solely by this caller.
             parent = unsafe { File::from_raw_fd(fd) };
             outside_store(&parent)?;
             #[cfg(target_os = "macos")]
@@ -512,6 +517,7 @@ impl ConfinedOutput {
     }
 
     fn existing(&self) -> Result<Option<File>> {
+        // SAFETY: `self.parent` holds an open directory fd, `self.name` is a valid `CString`, and `O_CREAT` is not set.
         let fd = unsafe {
             libc::openat(
                 self.parent.as_raw_fd(),
@@ -520,6 +526,7 @@ impl ConfinedOutput {
             )
         };
         if fd >= 0 {
+            // SAFETY: `openat` returned a fresh valid fd owned solely by this caller.
             return Ok(Some(unsafe { File::from_raw_fd(fd) }));
         }
         let error = std::io::Error::last_os_error();
@@ -533,6 +540,7 @@ impl ConfinedOutput {
     fn name_matches_file(&self, name: &CString, held: &File) -> Result<bool> {
         use std::os::unix::fs::MetadataExt;
 
+        // SAFETY: `self.parent` holds an open directory fd, `name` is a valid `CString`, and `O_CREAT` is not set.
         let fd = unsafe {
             libc::openat(
                 self.parent.as_raw_fd(),
@@ -543,6 +551,7 @@ impl ConfinedOutput {
         if fd < 0 {
             return Ok(false);
         }
+        // SAFETY: `openat` returned a fresh valid fd owned solely by this caller.
         let opened = unsafe { File::from_raw_fd(fd) };
         let first = held.metadata()?;
         let second = opened.metadata()?;
@@ -581,6 +590,7 @@ impl ConfinedOutput {
         ))?;
         let mut staged_file = None;
         let result = (|| -> Result<Option<String>> {
+            // SAFETY: `self.parent` holds an open directory fd, `staged` is a valid `CString`, and `O_CREAT` passes mode `0o600`.
             let fd = unsafe {
                 libc::openat(
                     self.parent.as_raw_fd(),
@@ -598,6 +608,7 @@ impl ConfinedOutput {
                     format!("creating staged patch beside {}", self.path.display())
                 });
             }
+            // SAFETY: `openat` returned a fresh valid fd owned solely by this caller.
             staged_file = Some(unsafe { File::from_raw_fd(fd) });
             let file = staged_file.as_mut().expect("staged file was just created");
             let permissions = output_permissions(mode);
@@ -605,7 +616,9 @@ impl ConfinedOutput {
             let initial_permissions = 0o600;
             #[cfg(not(target_os = "macos"))]
             let initial_permissions = permissions;
-            if unsafe { libc::fchmod(file.as_raw_fd(), initial_permissions as libc::mode_t) } != 0 {
+            // SAFETY: `file` holds a live descriptor and `fchmod` touches no pointers.
+            let chmod_rc = unsafe { libc::fchmod(file.as_raw_fd(), initial_permissions as libc::mode_t) };
+            if chmod_rc != 0 {
                 return Err(std::io::Error::last_os_error())
                     .context("setting staged patch permissions");
             }
@@ -633,6 +646,7 @@ impl ConfinedOutput {
             #[cfg(any(cuts_linux, cuts_android))]
             let linked = {
                 let empty = CString::new("")?;
+                // SAFETY: `file` and `self.parent` hold open fds, and `empty` / `self.name` are valid `CString`s.
                 let mut result = unsafe {
                     libc::linkat(
                         file.as_raw_fd(),
@@ -648,6 +662,7 @@ impl ConfinedOutput {
                     // Unprivileged Linux callers can link through procfs's
                     // descriptor symlink when AT_EMPTY_PATH needs a capability.
                     let fd_path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+                    // SAFETY: `self.parent` holds an open directory fd, and `fd_path` / `self.name` are valid `CString`s.
                     result = unsafe {
                         libc::linkat(
                             libc::AT_FDCWD,
@@ -665,6 +680,7 @@ impl ConfinedOutput {
             // this call is reported as a failure by the identity check
             // below, never as the verified bytes.
             #[cfg(not(any(cuts_linux, cuts_android)))]
+            // SAFETY: `self.parent` holds an open directory fd, and `staged` / `self.name` are valid `CString`s.
             let linked = unsafe {
                 libc::linkat(
                     self.parent.as_raw_fd(),
@@ -689,9 +705,12 @@ impl ConfinedOutput {
             );
             #[cfg(target_os = "macos")]
             {
-                if unsafe { libc::fchmod(file.as_raw_fd(), permissions as libc::mode_t) } != 0 {
+                // SAFETY: `file` holds a live descriptor and `fchmod` touches no pointers.
+                let pub_chmod = unsafe { libc::fchmod(file.as_raw_fd(), permissions as libc::mode_t) };
+                if pub_chmod != 0 {
                     let error = std::io::Error::last_os_error();
                     if self.name_matches_file(&self.name, &file).unwrap_or(false) {
+                        // SAFETY: `self.parent` holds an open directory fd and `self.name` is a valid `CString`.
                         unsafe { libc::unlinkat(self.parent.as_raw_fd(), self.name.as_ptr(), 0) };
                     }
                     return Err(error).context("setting published patch permissions");
@@ -723,6 +742,7 @@ impl ConfinedOutput {
         if let Some(file) = &staged_file
             && self.name_matches_file(&staged, file).unwrap_or(false)
         {
+            // SAFETY: `self.parent` holds an open directory fd and `staged` is a valid `CString`.
             unsafe { libc::unlinkat(self.parent.as_raw_fd(), staged.as_ptr(), 0) };
         }
         result
@@ -955,8 +975,10 @@ mod windows_confined {
             "Windows MCP patch output requires a local drive-letter import root"
         );
         let drive = [wide[at], b':' as u16, b'\\' as u16, 0];
+        // SAFETY: `drive` is a NUL-terminated UTF-16 root path buffer on the stack.
+        let drive_type = unsafe { GetDriveTypeW(drive.as_ptr()) };
         ensure!(
-            unsafe { GetDriveTypeW(drive.as_ptr()) } == DRIVE_FIXED,
+            drive_type == DRIVE_FIXED,
             "Windows MCP patch output requires a fixed local drive"
         );
         Ok(())
@@ -977,6 +999,7 @@ mod windows_confined {
 
     fn local_ntfs_handle(file: &File) -> Result<()> {
         let mut filesystem = [0_u16; 32];
+        // SAFETY: `file` holds a live Windows handle and `filesystem` provides 32 writable `u16` elements.
         let ok = unsafe {
             GetVolumeInformationByHandleW(
                 file.as_raw_handle().cast(),
@@ -1004,6 +1027,7 @@ mod windows_confined {
             attributes: 0,
             reparse_tag: 0,
         };
+        // SAFETY: `file` holds a live Windows handle and `info` is a writable `AttributeTagInfo` matching its exact byte size.
         let ok = unsafe {
             GetFileInformationByHandleEx(
                 file.as_raw_handle().cast(),
@@ -1032,6 +1056,7 @@ mod windows_confined {
             volume_serial: 0,
             file_id: [0; 16],
         };
+        // SAFETY: `file` holds a live Windows handle and `info` is a writable `FileIdInfo` matching its exact byte size.
         let ok = unsafe {
             GetFileInformationByHandleEx(
                 file.as_raw_handle().cast(),
@@ -1048,6 +1073,7 @@ mod windows_confined {
 
     fn final_path(file: &File) -> Result<Vec<u16>> {
         let mut path = vec![0_u16; 32768];
+        // SAFETY: `file` holds a live Windows handle and `path` has `path.len()` writable `u16` elements.
         let size = unsafe {
             GetFinalPathNameByHandleW(
                 file.as_raw_handle().cast(),
@@ -1071,6 +1097,7 @@ mod windows_confined {
         if child.len() < parent.len() {
             return Ok(false);
         }
+        // SAFETY: Both `parent` and `child` have at least `parent.len()` valid `u16` code units.
         let comparison = unsafe {
             CompareStringOrdinal(
                 parent.as_ptr(),
@@ -1139,6 +1166,8 @@ mod windows_confined {
             } else {
                 FILE_NON_DIRECTORY_FILE
             };
+        // SAFETY: `handle`, `object` (pointing to live `unicode` and optional live `parent`),
+        // and `iosb` are properly aligned live locals for the duration of `NtCreateFile`.
         let status = unsafe {
             NtCreateFile(
                 &mut handle,
@@ -1161,11 +1190,13 @@ mod windows_confined {
             {
                 return Ok(None);
             }
+            // SAFETY: `RtlNtStatusToDosError` converts an NTSTATUS integer without dereferencing pointers.
             let code = unsafe { RtlNtStatusToDosError(status) };
             return Err(Error::from_raw_os_error(code as i32))
                 .context("opening Windows output component relative to held directory");
         }
         ensure!(!handle.is_null(), "NtCreateFile returned a null handle");
+        // SAFETY: `NtCreateFile` succeeded (`status >= 0`) and wrote a non-null owned file handle.
         let file = unsafe { File::from_raw_handle(handle.cast()) };
         no_reparse(&file, directory)?;
         Ok(Some(file))
@@ -1287,6 +1318,7 @@ mod windows_confined {
                     status_or_pointer: 0,
                     information: 0,
                 };
+                // SAFETY: `file` holds a live Windows file handle, `iosb` is writable, and `rename` is a valid `FileRenameInformation` buffer sized by `size_of_val(&rename)`.
                 let status = unsafe {
                     NtSetInformationFile(
                         file.as_raw_handle().cast(),
@@ -1297,6 +1329,7 @@ mod windows_confined {
                     )
                 };
                 if status < 0 {
+                    // SAFETY: `RtlNtStatusToDosError` converts an NTSTATUS integer without dereferencing pointers.
                     let code = unsafe { RtlNtStatusToDosError(status) };
                     let error = Error::from_raw_os_error(code as i32);
                     if error.kind() == ErrorKind::AlreadyExists
@@ -1329,6 +1362,7 @@ mod windows_confined {
             })();
             if !matches!(&result, Ok(Some(_))) {
                 let delete: u32 = 1;
+                // SAFETY: `file` holds a live Windows handle and `delete` is a 4-byte `FILE_DISPOSITION_INFO` flag on the stack.
                 let cleaned = unsafe {
                     SetFileInformationByHandle(
                         file.as_raw_handle().cast(),
@@ -2531,9 +2565,11 @@ mod permission_tests {
             .arg("patch::write::permission_tests::pathname_staging_is_private_under_umask_022")
             .env("CUTS_PATCH_MODE_TEST_DIR", &directory);
         let set_umask = || {
+            // SAFETY: `umask` is async-signal-safe under POSIX and takes only a mode mask.
             unsafe { libc::umask(0o022) };
             Ok(())
         };
+        // SAFETY: `set_umask` only invokes async-signal-safe `libc::umask` without allocating or locking.
         unsafe { child.pre_exec(set_umask) };
         let output = child.output()?;
         assert!(

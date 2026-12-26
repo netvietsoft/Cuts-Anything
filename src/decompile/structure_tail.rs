@@ -252,6 +252,31 @@ fn scales_an_index(function: &Function, id: ValueId, _budget: &mut u32) -> bool 
     expr_scales_index(function, id, false)
 }
 
+/// Whether `id` is a constant or a finite choice (`Phi`/`Select`) whose every
+/// branch is a constant (e.g. `libc++` `std::function::~function` selecting
+/// vtable slot 4 vs 5 via `*(vtable + phi(4, 5) * 8)`).
+fn const_or_small_const_choice(function: &Function, id: ValueId) -> bool {
+    if constant(function, id, 0).is_some() {
+        return true;
+    }
+    if !function.wave9_native {
+        return false;
+    }
+    match function.values.get(id as usize).map(|v| &v.op) {
+        Some(Op::Phi { inputs, .. }) => {
+            !inputs.is_empty()
+                && inputs.len() <= 8
+                && inputs
+                    .iter()
+                    .all(|&(_, input)| input == id || constant(function, input, 0).is_some())
+        }
+        Some(Op::Select { t, f, .. }) => {
+            constant(function, *t, 0).is_some() && constant(function, *f, 0).is_some()
+        }
+        _ => false,
+    }
+}
+
 fn expr_scales_index(function: &Function, root: ValueId, stop_at_load: bool) -> bool {
     let mut work = vec![root];
     let mut seen: Vec<ValueId> = Vec::new();
@@ -275,15 +300,15 @@ fn expr_scales_index(function: &Function, root: ValueId, stop_at_load: bool) -> 
         match &value.op {
             Op::Bin(BinaryOp::ShiftLeft, idx, amount)
                 if matches!(constant(function, *amount, 0), Some(1..=3))
-                    && constant(function, *idx, 0).is_none() =>
+                    && !const_or_small_const_choice(function, *idx) =>
             {
                 return true;
             }
             Op::Bin(BinaryOp::Multiply, a, b)
                 if (matches!(constant(function, *a, 0), Some(2 | 4 | 8))
-                    && constant(function, *b, 0).is_none())
+                    && !const_or_small_const_choice(function, *b))
                     || (matches!(constant(function, *b, 0), Some(2 | 4 | 8))
-                        && constant(function, *a, 0).is_none()) =>
+                        && !const_or_small_const_choice(function, *a)) =>
             {
                 return true;
             }

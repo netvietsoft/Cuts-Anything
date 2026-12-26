@@ -1548,12 +1548,16 @@ pub fn inspect_page(path: &Path, offset: usize, limit: usize) -> Result<Artifact
                     crate::dart_aot::DartAotReport {
                         status: "unsupported",
                         architecture: String::new(),
+                        compressed_pointers: false,
                         vm_snapshot: None,
                         isolate_snapshot: None,
                         instructions_start: None,
                         instructions_size: 0,
                         discovered_functions: 0,
                         functions: Vec::new(),
+                        libraries: Vec::new(),
+                        classes: Vec::new(),
+                        object_pool: Vec::new(),
                         strings: Vec::new(),
                         message: Some(error.to_string()),
                     }
@@ -3901,6 +3905,7 @@ fn cleanup_abandoned_generated(directory: &Path) -> Result<()> {
 #[cfg(unix)]
 #[allow(unsafe_code)]
 fn generated_euid() -> u32 {
+    // SAFETY: `geteuid` takes no arguments, touches no pointers, and is always safe on Unix.
     unsafe { libc::geteuid() }
 }
 
@@ -4012,6 +4017,8 @@ fn windows_file_id(file: &File) -> Result<(u64, [u8; 16])> {
     };
 
     let mut info = FILE_ID_INFO::default();
+    // SAFETY: `file` holds a live Windows file handle and `info` points to a writable
+    // `FILE_ID_INFO` struct sized by `size_of::<FILE_ID_INFO>()`.
     let success = unsafe {
         GetFileInformationByHandleEx(
             file.as_raw_handle(),
@@ -4207,9 +4214,11 @@ mod tests {
             .arg("artifact::tests::generated_files_are_private_under_umask_022")
             .env("CUTS_ARTIFACT_MODE_TEST_DIR", &directory);
         let set_umask = || {
+            // SAFETY: `umask` is async-signal-safe under POSIX and takes only a mode mask.
             unsafe { libc::umask(0o022) };
             Ok(())
         };
+        // SAFETY: `set_umask` only invokes async-signal-safe `libc::umask` without allocating or locking.
         unsafe { child.pre_exec(set_umask) };
         let output = child.output()?;
         assert!(

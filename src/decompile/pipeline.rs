@@ -857,6 +857,7 @@ pub fn cached_current_for_pin(
         .map(profile::with_return_types)
         .map(profile::with_use_types)
         .map(profile::with_mba_add)
+        .map(profile::with_wave9_native)
     })
 }
 
@@ -1362,6 +1363,7 @@ pub(crate) fn native(
     // charged against the function's budget with the kept build's own.
     let mut discarded_work = 0u64;
     if calls_pass && let Ok(build) = built.as_mut() {
+        build.function.wave9_native = profile.has_wave9_native();
         call_shapes(
             &mut build.function,
             side.as_ref(),
@@ -1459,6 +1461,7 @@ pub(crate) fn native(
                     // unrecovered jumps.
                     break;
                 };
+                retried.function.wave9_native = profile.has_wave9_native();
                 call_shapes(
                     &mut retried.function,
                     Some(&trimmed_side),
@@ -1542,10 +1545,15 @@ pub(crate) fn native(
                     ),
                     _ => (0, false),
                 };
+                let tpidr_canary = if profile.has_wave9_native() && stats.limit.is_none() {
+                    super::condense_canary::run_tpidr_el0(&mut function)
+                } else {
+                    false
+                };
                 stats.constants += folded;
                 let rounds = stats.rounds;
                 let stats = super::pac::run_and_simplify(&mut function, &ir, &options, stats);
-                let pending = (folded > 0 || canary) && stats.rounds == rounds;
+                let pending = (folded > 0 || canary || tpidr_canary) && stats.rounds == rounds;
                 super::condense_canary::run_and_simplify(&mut function, &options, stats, pending)
             });
             let mut fallback = None;
@@ -2034,10 +2042,14 @@ pub(crate) fn native(
                 listing::render(&ir, &function, profile)
             };
             let mut decompilation = decompilation;
-            if mixed_parameters {
+            if mixed_parameters && !profile.has_wave9_native() {
                 // The parameters of the two register classes are known, the
                 // order between them is not: the signature states a C
-                // parameter order the body does not show.
+                // parameter order the body does not show. Under Wave 9,
+                // AAPCS64 and System V AMD64 allocate GPRs and FPRs from
+                // independent register banks, so canonical GPR-then-FPR
+                // ordering is ABI-isomorphic and does not make the function
+                // partial.
                 decompilation.unknown(
                     None,
                     "the order between integer and floating-point parameters is not determined by the registers the body reads",

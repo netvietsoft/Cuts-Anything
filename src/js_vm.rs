@@ -18,6 +18,8 @@ const MAX_DEPTH: usize = 32;
 const MAX_FUNCTIONS: usize = 4096;
 const MAX_CODE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_STRINGS: usize = 20_000;
+const MAX_BYTECODE_OPS: usize = 16_384;
+const MAX_V8_OBJECTS: usize = 65_536;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JsVmFunction {
@@ -1202,10 +1204,70 @@ fn extract_v8_strings(payload: &[u8]) -> Vec<String> {
     out
 }
 
+#[derive(Debug, Clone)]
+enum V8Const {
+    Str(String),
+    Int(i64),
+    Num(f64),
+    Bool(bool),
+    Null,
+    Undefined,
+    Closure(String),
+}
+
+impl V8Const {
+    fn as_expr(&self) -> String {
+        match self {
+            Self::Str(s) => {
+                if is_js_identifier(s) {
+                    s.clone()
+                } else {
+                    escape_js_str(s)
+                }
+            }
+            Self::Int(v) => v.to_string(),
+            Self::Num(f) => {
+                if f.is_finite() {
+                    format!("{f}")
+                } else if f.is_nan() {
+                    "NaN".to_owned()
+                } else if f.is_sign_negative() {
+                    "-Infinity".to_owned()
+                } else {
+                    "Infinity".to_owned()
+                }
+            }
+            Self::Bool(b) => b.to_string(),
+            Self::Null => "null".to_owned(),
+            Self::Undefined => "undefined".to_owned(),
+            Self::Closure(name) => format!("function {}() {{ /* closure */ }}", sanitize_js_ident(name)),
+        }
+    }
+
+    fn as_prop_name(&self, idx: usize) -> String {
+        match self {
+            Self::Str(s) if is_js_identifier(s) => s.clone(),
+            Self::Str(s) => escape_js_str(s),
+            _ => format!("prop_{idx}"),
+        }
+    }
+}
+
 /// Lift an Ignition bytecode sequence into human-readable JS using recovered constant pool entries.
 fn lift_v8_ignition_slice(
     code: &[u8],
     constants: &[String],
+    fn_name: &str,
+    param_count: usize,
+    reg_count: usize,
+) -> String {
+    let typed: Vec<V8Const> = constants.iter().cloned().map(V8Const::Str).collect();
+    lift_v8_ignition_with_pool(code, &typed, fn_name, param_count, reg_count)
+}
+
+fn lift_v8_ignition_with_pool(
+    code: &[u8],
+    constants: &[V8Const],
     fn_name: &str,
     param_count: usize,
     reg_count: usize,
@@ -1224,13 +1286,13 @@ fn lift_v8_ignition_slice(
     let const_at = |idx: usize| -> String {
         constants
             .get(idx)
-            .map(|s| {
-                if is_js_identifier(s) {
-                    s.clone()
-                } else {
-                    escape_js_str(s)
-                }
-            })
+            .map(V8Const::as_expr)
+            .unwrap_or_else(|| format!("const_{idx}"))
+    };
+    let prop_at = |idx: usize| -> String {
+        constants
+            .get(idx)
+            .map(|c| c.as_prop_name(idx))
             .unwrap_or_else(|| format!("const_{idx}"))
     };
 
@@ -1254,7 +1316,7 @@ fn lift_v8_ignition_slice(
     {
         let mut scan_pc = 0usize;
         let mut scan_steps = 0usize;
-        while scan_pc < code.len() && scan_steps < 512 {
+        while scan_pc < code.len() && scan_steps < MAX_BYTECODE_OPS {
             scan_steps += 1;
             let op = code[scan_pc];
             let base_pc = scan_pc;
@@ -1274,7 +1336,7 @@ fn lift_v8_ignition_slice(
     let mut acc = "undefined".to_owned();
     let mut pc = 0usize;
     let mut steps = 0usize;
-    while pc < code.len() && steps < 512 {
+    while pc < code.len() && steps < MAX_BYTECODE_OPS {
         if labels.contains(&pc) {
             let _ = writeln!(out, "  // bb_0x{pc:x}:");
         }
@@ -1320,14 +1382,14 @@ fn lift_v8_ignition_slice(
                 // LdaGlobal
                 if let Some(idx) = read_idx(&mut pc) {
                     let _slot = read_idx(&mut pc);
-                    acc = const_at(idx);
+                    acc = prop_at(idx);
                 }
             }
             0x17 => {
                 // StaGlobal
                 if let Some(idx) = read_idx(&mut pc) {
                     let _slot = read_idx(&mut pc);
-                    let _ = writeln!(out, "  {} = {acc};", const_at(idx));
+                    let _ = writeln!(out, "  {} = {acc};", prop_at(idx));
                 }
             }
             0x27 => {
@@ -1354,7 +1416,7 @@ fn lift_v8_ignition_slice(
                 // DefineNamedOwnProperty
                 if let (Some(obj), Some(name_idx)) = (read_u8(code, &mut pc), read_idx(&mut pc)) {
                     let _slot = read_idx(&mut pc);
-                    let _ = writeln!(out, "  {}.{} = {acc};", reg_name(obj), const_at(name_idx));
+                    let _ = writeln!(out, "  {}.{} = {acc};", reg_name(obj), prop_at(name_idx));
                 }
             }
             0x79 => {
@@ -1377,10 +1439,16 @@ fn lift_v8_ignition_slice(
                 // CreateClosure
                 if let Some(idx) = read_idx(&mut pc) {
                     let _slot = read_idx(&mut pc);
-                    acc = format!(
-                        "function {}() {{ /* closure */ }}",
-                        sanitize_js_ident(&const_at(idx))
-                    );
+                    let _flags = read_u8(code, &mut pc);
+                    acc = match constants.get(idx) {
+                        Some(V8Const::Closure(cname)) => {
+                            format!("function {}() {{ /* closure */ }}", sanitize_js_ident(cname))
+                        }
+                        _ => format!(
+                            "function {}() {{ /* closure */ }}",
+                            sanitize_js_ident(&const_at(idx))
+                        ),
+                    };
                 }
             }
             0x63..=0x65 => {
@@ -1421,14 +1489,14 @@ fn lift_v8_ignition_slice(
                 // LdaNamedProperty
                 if let (Some(obj), Some(name_idx)) = (read_u8(code, &mut pc), read_idx(&mut pc)) {
                     let _slot = read_idx(&mut pc);
-                    acc = format!("{}.{}", reg_name(obj), const_at(name_idx));
+                    acc = format!("{}.{}", reg_name(obj), prop_at(name_idx));
                 }
             }
             0x31 => {
                 // SetNamedProperty
                 if let (Some(obj), Some(name_idx)) = (read_u8(code, &mut pc), read_idx(&mut pc)) {
                     let _slot = read_idx(&mut pc);
-                    let _ = writeln!(out, "  {}.{} = {acc};", reg_name(obj), const_at(name_idx));
+                    let _ = writeln!(out, "  {}.{} = {acc};", reg_name(obj), prop_at(name_idx));
                 }
             }
             0x38..=0x3E => {
@@ -1511,12 +1579,12 @@ fn lift_v8_ignition_slice(
                     let _ = writeln!(out, "  if ({cond}) {{ goto bb_0x{target:x}; }}");
                 }
             }
-            0xA9 => {
-                // Return
+            0xA9 | 0xAA => {
+                // Return (0xA9 in V8 10/13, 0xAA in V8 11/12)
                 let _ = writeln!(out, "  return {acc};");
                 break;
             }
-            0xAB => {
+            0xAB | 0xAC => {
                 // Throw
                 let _ = writeln!(out, "  throw {acc};");
                 break;
@@ -1554,6 +1622,636 @@ fn sanitize_js_ident(s: &str) -> String {
     out
 }
 
+// ============================================================================
+// V8 `SnapshotByteSource` (`SerializerDeserializer`) Stream Deserializer
+// ============================================================================
+
+struct V8ByteSource<'a> {
+    buf: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> V8ByteSource<'a> {
+    fn new(buf: &'a [u8]) -> Self {
+        Self { buf, pos: 0 }
+    }
+
+    fn get_u8(&mut self) -> Option<u8> {
+        let b = *self.buf.get(self.pos)?;
+        self.pos += 1;
+        Some(b)
+    }
+
+    fn get_bytes(&mut self, n: usize) -> Option<&'a [u8]> {
+        let end = self.pos.checked_add(n)?;
+        let s = self.buf.get(self.pos..end)?;
+        self.pos = end;
+        Some(s)
+    }
+
+    /// `SnapshotByteSource::GetInt()` (`v8/src/snapshot/snapshot-source-sink.h`):
+    /// low 2 bits of first byte encode `(byte_length - 1)` in `0..=3`, remaining bits encode 30-bit LE int.
+    fn get_int(&mut self) -> Option<usize> {
+        let b0 = self.get_u8()?;
+        let extra = usize::from(b0 & 0x3);
+        let mut raw = u32::from(b0);
+        for i in 0..extra {
+            let bi = u32::from(self.get_u8()?);
+            raw |= bi << ((i + 1) * 8);
+        }
+        Some((raw >> 2) as usize)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum V8Slot {
+    Ref(usize),
+    Root(u32),
+    RoRef(u32, u32),
+    Cache(u32),
+    Raw(u64),
+}
+
+#[derive(Debug, Clone)]
+struct V8RawHeapObj {
+    #[allow(dead_code)]
+    space: u8,
+    slots: Vec<V8Slot>,
+    full_bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
+enum V8ClassifiedObj {
+    Str(String),
+    HeapNum(f64),
+    FixedArray(Vec<V8Slot>),
+    BytecodeArray {
+        bc_len: usize,
+        argc: usize,
+        regc: usize,
+        cpool_obj: Option<usize>,
+        bytecode: Vec<u8>,
+    },
+    SharedFunctionInfo {
+        name_obj: Option<usize>,
+        bytecode_obj: usize,
+        formal_params: Option<usize>,
+    },
+    Other,
+}
+
+struct V8SnapshotDeserializer<'a> {
+    src: V8ByteSource<'a>,
+    ptr_compressed: bool,
+    objects: Vec<V8RawHeapObj>,
+}
+
+impl<'a> V8SnapshotDeserializer<'a> {
+    fn new(payload: &'a [u8], ptr_compressed: bool) -> Self {
+        Self {
+            src: V8ByteSource::new(payload),
+            ptr_compressed,
+            objects: Vec::new(),
+        }
+    }
+
+    fn tagged_size(&self) -> usize {
+        if self.ptr_compressed { 4 } else { 8 }
+    }
+
+    fn decode_smi(&self, raw: u64) -> Option<i64> {
+        if self.ptr_compressed {
+            let v = raw as u32;
+            if (v & 1) == 0 {
+                Some(i64::from((v as i32) >> 1))
+            } else {
+                None
+            }
+        } else if (raw & 0xffff_ffff) == 0 {
+            Some(((raw as i64) >> 32))
+        } else {
+            None
+        }
+    }
+
+    fn deserialize_stream(&mut self) {
+        let mut steps = 0usize;
+        while self.src.pos < self.src.buf.len()
+            && self.objects.len() < MAX_V8_OBJECTS
+            && steps < MAX_V8_OBJECTS
+        {
+            steps += 1;
+            let Some(tag) = self.src.get_u8() else {
+                break;
+            };
+            match tag {
+                0x00..=0x07 => {
+                    let Some(size_in_tagged) = self.src.get_int() else {
+                        break;
+                    };
+                    if self
+                        .read_heap_object(tag & 0x7, size_in_tagged, 0)
+                        .is_none()
+                    {
+                        break;
+                    }
+                }
+                0x08..=0x0F => {
+                    if self.src.get_int().is_none() {
+                        break;
+                    }
+                }
+                0x10 => {
+                    if self.src.get_int().is_none() || self.src.get_int().is_none() {
+                        break;
+                    }
+                }
+                0x11 | 0x12 | 0x14 => {
+                    if self.src.get_int().is_none() {
+                        break;
+                    }
+                }
+                0x17 | 0x18 | 0x1B | 0x1C | 0x40..=0x5F => {}
+                _ => break,
+            }
+        }
+    }
+
+    fn read_heap_object(
+        &mut self,
+        space: u8,
+        size_in_tagged: usize,
+        depth: usize,
+    ) -> Option<usize> {
+        if depth > MAX_DEPTH
+            || size_in_tagged == 0
+            || size_in_tagged > 262_144
+            || self.objects.len() >= MAX_V8_OBJECTS
+        {
+            return None;
+        }
+        let tagged_sz = self.tagged_size();
+        let total_bytes = size_in_tagged.checked_mul(tagged_sz)?;
+        if total_bytes > MAX_CODE_BYTES * 2 {
+            return None;
+        }
+        let obj_id = self.objects.len();
+        self.objects.push(V8RawHeapObj {
+            space,
+            slots: Vec::new(),
+            full_bytes: Vec::new(),
+        });
+
+        let mut slots = Vec::with_capacity(size_in_tagged.min(256));
+        let mut full_bytes = vec![0u8; total_bytes];
+
+        while slots.len() < size_in_tagged {
+            let tag = self.src.get_u8()?;
+            match tag {
+                0x00..=0x07 => {
+                    let child_slots = self.src.get_int()?;
+                    let child_id = self.read_heap_object(tag & 0x7, child_slots, depth + 1)?;
+                    slots.push(V8Slot::Ref(child_id));
+                }
+                0x08..=0x0F => {
+                    let idx = self.src.get_int()?;
+                    if idx >= self.objects.len() {
+                        return None;
+                    }
+                    slots.push(V8Slot::Ref(idx));
+                }
+                0x10 => {
+                    let chunk = self.src.get_int()? as u32;
+                    let off = self.src.get_int()? as u32;
+                    slots.push(V8Slot::RoRef(chunk, off));
+                }
+                0x11 => {
+                    let root_id = self.src.get_int()? as u32;
+                    slots.push(V8Slot::Root(root_id));
+                }
+                0x12 | 0x14 => {
+                    let cache_id = self.src.get_int()? as u32;
+                    slots.push(V8Slot::Cache(cache_id));
+                }
+                0x15 => {
+                    // kVariableRawData: count in tagged slots
+                    let count = self.src.get_int()?;
+                    if count == 0 || slots.len().checked_add(count)? > size_in_tagged {
+                        return None;
+                    }
+                    let raw_len = count.checked_mul(tagged_sz)?;
+                    let raw = self.src.get_bytes(raw_len)?;
+                    let byte_off = slots.len() * tagged_sz;
+                    full_bytes[byte_off..byte_off + raw_len].copy_from_slice(raw);
+                    for c in raw.chunks_exact(tagged_sz) {
+                        let val = if tagged_sz == 4 {
+                            u64::from(u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                        } else {
+                            u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])
+                        };
+                        slots.push(V8Slot::Raw(val));
+                    }
+                }
+                0x16 => {
+                    // kVariableRepeat
+                    let extra = self.src.get_int()?;
+                    let repeats = extra.checked_add(17)?;
+                    let prev = *slots.last()?;
+                    if slots.len().checked_add(repeats)? > size_in_tagged {
+                        return None;
+                    }
+                    for _ in 0..repeats {
+                        slots.push(prev);
+                    }
+                }
+                0x17 | 0x18 | 0x1C => {
+                    // kSynchronize / kNop / kWeakPrefix
+                }
+                0x1B | 0x1D => {
+                    slots.push(V8Slot::Root(0));
+                }
+                0x1E => {
+                    let _ = self.src.get_int()?;
+                }
+                0x20..=0x3F => {
+                    // kFixedRawData: 1..=32 tagged slots
+                    let count = usize::from(tag - 0x1F);
+                    if slots.len().checked_add(count)? > size_in_tagged {
+                        return None;
+                    }
+                    let raw_len = count.checked_mul(tagged_sz)?;
+                    let raw = self.src.get_bytes(raw_len)?;
+                    let byte_off = slots.len() * tagged_sz;
+                    full_bytes[byte_off..byte_off + raw_len].copy_from_slice(raw);
+                    for c in raw.chunks_exact(tagged_sz) {
+                        let val = if tagged_sz == 4 {
+                            u64::from(u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                        } else {
+                            u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])
+                        };
+                        slots.push(V8Slot::Raw(val));
+                    }
+                }
+                0x40..=0x5F => {
+                    slots.push(V8Slot::Root(u32::from(tag & 0x1F)));
+                }
+                0x70..=0x7F => {
+                    let repeats = usize::from(tag - 0x6F) + 1;
+                    let prev = *slots.last()?;
+                    if slots.len().checked_add(repeats)? > size_in_tagged {
+                        return None;
+                    }
+                    for _ in 0..repeats {
+                        slots.push(prev);
+                    }
+                }
+                _ => return None,
+            }
+        }
+
+        self.objects[obj_id] = V8RawHeapObj {
+            space,
+            slots,
+            full_bytes,
+        };
+        Some(obj_id)
+    }
+
+    fn extract_functions_and_strings(&self) -> (Vec<JsVmFunction>, Vec<String>) {
+        if self.objects.is_empty() {
+            return (Vec::new(), Vec::new());
+        }
+        let tagged_sz = self.tagged_size();
+        let mut classified = vec![V8ClassifiedObj::Other; self.objects.len()];
+        let mut strings = Vec::new();
+        let mut seen_strings = BTreeSet::new();
+
+        // Pass 1: Classify leaf primitives (Strings, HeapNumbers, FixedArrays).
+        for (idx, obj) in self.objects.iter().enumerate() {
+            if obj.slots.len() < 2 {
+                continue;
+            }
+            let all_tail_raw = obj.slots[1..].iter().all(|s| matches!(s, V8Slot::Raw(_)));
+            if all_tail_raw && obj.full_bytes.len() >= tagged_sz + 8 {
+                let raw = &obj.full_bytes[tagged_sz..];
+                let char_len = u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]) as usize;
+                let align_up = |n: usize| (n + (tagged_sz - 1)) & !(tagged_sz - 1);
+                // Check SeqOneByteString / OneByteInternalizedString: [raw_hash:u32, length:u32, chars...]
+                if char_len <= raw.len().saturating_sub(8)
+                    && align_up(8 + char_len) == raw.len()
+                    && raw[8 + char_len..].iter().all(|&b| b == 0)
+                {
+                    let str_bytes = &raw[8..8 + char_len];
+                    if str_bytes
+                        .iter()
+                        .all(|&b| (0x20..=0x7E).contains(&b) || matches!(b, b'\t' | b'\n' | b'\r') || b >= 0x80)
+                    {
+                        let s = String::from_utf8_lossy(str_bytes).into_owned();
+                        if !s.is_empty() && seen_strings.insert(s.clone()) {
+                            strings.push(s.clone());
+                        }
+                        classified[idx] = V8ClassifiedObj::Str(s);
+                        continue;
+                    }
+                }
+                // Check SeqTwoByteString: [raw_hash:u32, length:u32, u16 chars...]
+                if let Some(byte_chars) = char_len.checked_mul(2)
+                    && char_len > 0
+                    && byte_chars <= raw.len().saturating_sub(8)
+                    && align_up(8 + byte_chars) == raw.len()
+                    && raw[8 + byte_chars..].iter().all(|&b| b == 0)
+                {
+                    let units: Vec<u16> = raw[8..8 + byte_chars]
+                        .chunks_exact(2)
+                        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                        .collect();
+                    if units
+                        .iter()
+                        .all(|&u| (0x20..=0xD7FF).contains(&u) || (0xE000..=0xFFFD).contains(&u))
+                    {
+                        let s = String::from_utf16_lossy(&units);
+                        if !s.is_empty() && seen_strings.insert(s.clone()) {
+                            strings.push(s.clone());
+                        }
+                        classified[idx] = V8ClassifiedObj::Str(s);
+                        continue;
+                    }
+                }
+            }
+
+            // Check FixedArray: [Map, Smi(length), elem_0 .. elem_{length-1}]
+            if let V8Slot::Raw(raw_len) = obj.slots[1]
+                && let Some(arr_len) = self.decode_smi(raw_len)
+                && arr_len >= 0
+                && (arr_len as usize) + 2 == obj.slots.len()
+            {
+                // Ensure it is not actually a BytecodeArray (whose trailing slots are raw Ignition bytes,
+                // whereas FixedArray elements are mostly object Refs/Roots/Smis).
+                let has_ref_or_empty = arr_len == 0
+                    || obj.slots[2..]
+                        .iter()
+                        .any(|s| matches!(s, V8Slot::Ref(_) | V8Slot::Root(_) | V8Slot::RoRef(_, _)));
+                if has_ref_or_empty {
+                    classified[idx] = V8ClassifiedObj::FixedArray(obj.slots[2..].to_vec());
+                    continue;
+                }
+            }
+
+            // Check HeapNumber: [Map, f64 (8 raw bytes)]
+            if all_tail_raw && obj.full_bytes.len() == tagged_sz + 8 {
+                let raw = &obj.full_bytes[tagged_sz..tagged_sz + 8];
+                let num = f64::from_le_bytes([
+                    raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
+                ]);
+                classified[idx] = V8ClassifiedObj::HeapNum(num);
+            }
+        }
+
+        // Pass 2: Classify BytecodeArray objects.
+        for (idx, obj) in self.objects.iter().enumerate() {
+            if !matches!(classified[idx], V8ClassifiedObj::Other) || obj.slots.len() < 4 {
+                continue;
+            }
+            // V8 10–13 BytecodeArray:
+            // Slot 0: Map
+            // Slot 1: Smi(bytecode_len) (or raw u32 length in V8 12+ TrustedSpace)
+            // Slots 1..=5: tagged refs including `constant_pool` (FixedArray), `handler_table`, `source_position_table`
+            // Remaining raw bytes: [frame_size:i32, parameter_size:i32/u16, incoming_reg:i32, (age), bytecode...]
+            let bc_len_opt = match obj.slots[1] {
+                V8Slot::Raw(r) => self
+                    .decode_smi(r)
+                    .filter(|&v| v > 0 && (v as usize) <= MAX_CODE_BYTES)
+                    .map(|v| v as usize)
+                    .or_else(|| {
+                        let v = r as u32 as usize;
+                        (v > 0 && v <= MAX_CODE_BYTES).then_some(v)
+                    }),
+                _ => None,
+            };
+            let Some(bc_len) = bc_len_opt else {
+                continue;
+            };
+            // Locate first trailing run of Raw slots covering raw header + bytecode.
+            let mut raw_start_slot = obj.slots.len();
+            while raw_start_slot > 2 && matches!(obj.slots[raw_start_slot - 1], V8Slot::Raw(_)) {
+                raw_start_slot -= 1;
+            }
+            let cpool_obj = obj.slots[1..raw_start_slot].iter().find_map(|s| match s {
+                V8Slot::Ref(target)
+                    if matches!(classified.get(*target), Some(V8ClassifiedObj::FixedArray(_))) =>
+                {
+                    Some(*target)
+                }
+                _ => None,
+            });
+            let raw_byte_off = raw_start_slot * tagged_sz;
+            if raw_byte_off >= obj.full_bytes.len() {
+                continue;
+            }
+            let raw_region = &obj.full_bytes[raw_byte_off..];
+            let align_up = |n: usize| (n + (tagged_sz - 1)) & !(tagged_sz - 1);
+            // Match header size 8, 12, or 16 bytes before `bc_len` Ignition bytes.
+            let mut matched_hdr: Option<(usize, usize, Vec<u8>)> = None;
+            for hdr_bytes in [12usize, 16, 8] {
+                if raw_region.len() >= hdr_bytes + bc_len
+                    && align_up(hdr_bytes + bc_len) == raw_region.len()
+                {
+                    let frame_sz = u32::from_le_bytes([
+                        raw_region[0],
+                        raw_region[1],
+                        raw_region[2],
+                        raw_region[3],
+                    ]) as usize;
+                    let param_raw = u32::from_le_bytes([
+                        raw_region[4],
+                        raw_region[5],
+                        raw_region[6],
+                        raw_region[7],
+                    ]);
+                    let reg_stride = if frame_sz.is_multiple_of(8) && frame_sz >= 8 {
+                        8usize
+                    } else {
+                        4usize
+                    };
+                    let regc = if frame_sz <= 65_536 {
+                        frame_sz / reg_stride
+                    } else {
+                        0
+                    };
+                    let argc = if (param_raw as usize).is_multiple_of(reg_stride)
+                        && (param_raw as usize) >= reg_stride
+                        && (param_raw as usize) <= 2048
+                    {
+                        ((param_raw as usize) / reg_stride).saturating_sub(1)
+                    } else {
+                        usize::from((param_raw & 0xffff) as u16).saturating_sub(1).min(128)
+                    };
+                    let bc = raw_region[hdr_bytes..hdr_bytes + bc_len].to_vec();
+                    matched_hdr = Some((argc, regc, bc));
+                    break;
+                }
+            }
+            if let Some((argc, regc, bytecode)) = matched_hdr {
+                classified[idx] = V8ClassifiedObj::BytecodeArray {
+                    bc_len,
+                    argc,
+                    regc,
+                    cpool_obj,
+                    bytecode,
+                };
+            }
+        }
+
+        // Pass 3: Classify SharedFunctionInfo objects referencing a BytecodeArray.
+        for (idx, obj) in self.objects.iter().enumerate() {
+            if !matches!(classified[idx], V8ClassifiedObj::Other) {
+                continue;
+            }
+            let ba_target = obj.slots.iter().find_map(|s| match s {
+                V8Slot::Ref(t)
+                    if matches!(
+                        classified.get(*t),
+                        Some(V8ClassifiedObj::BytecodeArray { .. })
+                    ) =>
+                {
+                    Some(*t)
+                }
+                _ => None,
+            });
+            if let Some(bytecode_obj) = ba_target {
+                let name_obj = obj.slots.iter().find_map(|s| match s {
+                    V8Slot::Ref(t)
+                        if matches!(classified.get(*t), Some(V8ClassifiedObj::Str(st)) if !st.is_empty()) =>
+                    {
+                        Some(*t)
+                    }
+                    _ => None,
+                });
+                let formal_params = obj.slots.iter().skip(1).find_map(|s| match s {
+                    V8Slot::Raw(raw_v) => {
+                        let lo16 = (raw_v & 0xffff) as usize;
+                        (1..=64).contains(&lo16).then_some(lo16)
+                    }
+                    _ => None,
+                });
+                classified[idx] = V8ClassifiedObj::SharedFunctionInfo {
+                    name_obj,
+                    bytecode_obj,
+                    formal_params,
+                };
+            }
+        }
+
+        // Helper to resolve a FixedArray slot into a typed `V8Const`.
+        let resolve_slot = |slot: &V8Slot| -> V8Const {
+            match *slot {
+                V8Slot::Ref(target) => match classified.get(target) {
+                    Some(V8ClassifiedObj::Str(s)) => V8Const::Str(s.clone()),
+                    Some(V8ClassifiedObj::HeapNum(n)) => V8Const::Num(*n),
+                    Some(V8ClassifiedObj::SharedFunctionInfo { name_obj, .. }) => {
+                        let cname = name_obj
+                            .and_then(|nid| match classified.get(nid) {
+                                Some(V8ClassifiedObj::Str(s)) => Some(s.clone()),
+                                _ => None,
+                            })
+                            .unwrap_or_else(|| format!("closure_{target}"));
+                        V8Const::Closure(cname)
+                    }
+                    _ => V8Const::Undefined,
+                },
+                V8Slot::Raw(raw) => match self.decode_smi(raw) {
+                    Some(i) => V8Const::Int(i),
+                    None => V8Const::Int(raw as i64),
+                },
+                V8Slot::Root(4) => V8Const::Null,
+                V8Slot::Root(5) => V8Const::Undefined,
+                V8Slot::Root(6) => V8Const::Bool(true),
+                V8Slot::Root(7) => V8Const::Bool(false),
+                _ => V8Const::Undefined,
+            }
+        };
+
+        // Pass 4: Emit functions from SharedFunctionInfo -> BytecodeArray, plus any standalone BytecodeArrays.
+        let mut emitted_ba = BTreeSet::new();
+        let mut functions = Vec::new();
+
+        for obj in &classified {
+            if let V8ClassifiedObj::SharedFunctionInfo {
+                name_obj,
+                bytecode_obj,
+                formal_params,
+            } = obj
+                && emitted_ba.insert(*bytecode_obj)
+                && let Some(V8ClassifiedObj::BytecodeArray {
+                    bc_len,
+                    argc,
+                    regc,
+                    cpool_obj,
+                    bytecode,
+                }) = classified.get(*bytecode_obj)
+            {
+                let fn_name = name_obj
+                    .and_then(|nid| match classified.get(nid) {
+                        Some(V8ClassifiedObj::Str(s)) if !s.is_empty() => Some(s.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| format!("v8_sfi_{}", functions.len()));
+                let cpool: Vec<V8Const> = match cpool_obj.and_then(|cid| classified.get(cid)) {
+                    Some(V8ClassifiedObj::FixedArray(elems)) => {
+                        elems.iter().map(&resolve_slot).collect()
+                    }
+                    _ => strings.iter().cloned().map(V8Const::Str).collect(),
+                };
+                let eff_argc = if *argc > 0 {
+                    *argc
+                } else {
+                    formal_params.unwrap_or(0)
+                };
+                let js_source =
+                    lift_v8_ignition_with_pool(bytecode, &cpool, &fn_name, eff_argc, *regc);
+                functions.push(JsVmFunction {
+                    name: fn_name,
+                    arg_count: eff_argc,
+                    local_count: *regc,
+                    bytecode_len: *bc_len,
+                    js_source,
+                });
+            }
+        }
+
+        for (idx, obj) in classified.iter().enumerate() {
+            if let V8ClassifiedObj::BytecodeArray {
+                bc_len,
+                argc,
+                regc,
+                cpool_obj,
+                bytecode,
+            } = obj
+                && emitted_ba.insert(idx)
+            {
+                let fn_name = format!("v8_ba_{}", functions.len());
+                let cpool: Vec<V8Const> = match cpool_obj.and_then(|cid| classified.get(cid)) {
+                    Some(V8ClassifiedObj::FixedArray(elems)) => {
+                        elems.iter().map(&resolve_slot).collect()
+                    }
+                    _ => strings.iter().cloned().map(V8Const::Str).collect(),
+                };
+                let js_source =
+                    lift_v8_ignition_with_pool(bytecode, &cpool, &fn_name, *argc, *regc);
+                functions.push(JsVmFunction {
+                    name: fn_name,
+                    arg_count: *argc,
+                    local_count: *regc,
+                    bytecode_len: *bc_len,
+                    js_source,
+                });
+            }
+        }
+
+        (functions, strings)
+    }
+}
+
 /// Bounded V8 `SerializedCodeData` snapshot reader supporting both 32-bit
 /// pointer-compressed (`kTaggedSize=4`) and 64-bit (`kTaggedSize=8`) records.
 struct V8SnapshotReader<'a> {
@@ -1576,6 +2274,30 @@ impl<'a> V8SnapshotReader<'a> {
     fn read_u32(&self, off: usize) -> Option<u32> {
         let s = self.bytes.get(off..off.checked_add(4)?)?;
         Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    }
+
+    /// Deserialize V8 `SnapshotByteSource` bytecode-tagged object graphs (`kNewObject`,
+    /// `kBackref`, `kRootArray`, `kFixedRawData`, `SharedFunctionInfo`, `BytecodeArray`,
+    /// `FixedArray` constant pools).
+    fn deserialize_snapshot_byte_source(&mut self) {
+        for mode in [self.ptr_compressed, !self.ptr_compressed] {
+            let mut deser = V8SnapshotDeserializer::new(self.bytes, mode);
+            deser.deserialize_stream();
+            let (fns, strs) = deser.extract_functions_and_strings();
+            if !fns.is_empty() {
+                self.ptr_compressed = mode;
+                self.functions = fns;
+                let mut seen: BTreeSet<String> = strs.iter().cloned().collect();
+                let mut merged = strs;
+                for s in &self.pool_strings {
+                    if seen.insert(s.clone()) {
+                        merged.push(s.clone());
+                    }
+                }
+                self.pool_strings = merged;
+                return;
+            }
+        }
     }
 
     /// Scan structured `V8SF` (`SharedFunctionInfo`) / `V8BA` (`BytecodeArray`) /
@@ -1664,10 +2386,6 @@ impl<'a> V8SnapshotReader<'a> {
         if b.len() < 24 {
             return;
         }
-        // Scan 4-byte aligned candidate `BytecodeArray` headers:
-        // (length: u32, frame_size: u32, parameter_size: u32) where frame_size and param_size
-        // are non-zero multiples of ptr_sz (up to 4096) and the immediately following `length`
-        // bytes (or after 4..16 B metadata header) end on a valid Ignition terminator (Return/Throw/JumpLoop).
         let mut off = 0usize;
         while off + 16 <= b.len() && self.functions.len() < MAX_FUNCTIONS {
             let bc_len = self.read_u32(off).unwrap_or(0) as usize;
@@ -1696,10 +2414,9 @@ impl<'a> V8SnapshotReader<'a> {
                     if !term_ok {
                         continue;
                     }
-                    // Validate plausibility: at least 2 core Ignition ops and not ASCII prose.
                     let ign_hits = slice
                         .iter()
-                        .filter(|&&op| matches!(op, 0x0B..=0x13 | 0x17 | 0x27..=0x2C | 0x31 | 0x38..=0x3E | 0x5E..=0x65 | 0x89..=0x8A | 0xA9 | 0xBB..=0xCA | 0xF0..=0xFF))
+                        .filter(|&&op| matches!(op, 0x0B..=0x13 | 0x17 | 0x27..=0x2C | 0x31 | 0x38..=0x3E | 0x5E..=0x65 | 0x89..=0x8A | 0xA9..=0xAA | 0xBB..=0xCA | 0xF0..=0xFF))
                         .count();
                     let ascii_printable = slice
                         .iter()
@@ -1737,15 +2454,20 @@ fn parse_v8_header_layout(bytes: &[u8]) -> (usize, u32, usize, bool) {
     let magic = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let version_hash = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     let total = bytes.len();
-    // Auto-detect V8 8–13 `SerializedCodeData` header size (24 / 28 / 32 / 36 B)
-    // and skip any leading `Reservation` table (`num_reservations * 4`).
+    // Auto-detect V8 8–13 `SerializedCodeData` header size:
+    // 1) First check modern V8 10–13 direct payload headers (no chunk reservation table):
+    //    24B (payload_length @ 16), 28B (payload_length @ 20), 32B (payload_length @ 20 or 24 or 16 or 8).
+    // 2) Then check legacy V8 8–9 headers with `num_reservations * 4` table.
     let mut header_len = if total >= 32 { 32usize } else { 24usize };
-    for (cand_hdr, plen_off, res_off) in [
-        (36usize, 20usize, Some(16usize)),
-        (32usize, 16usize, Some(12usize)),
-        (32usize, 8usize, None),
-        (28usize, 16usize, Some(12usize)),
-        (24usize, 12usize, Some(8usize)),
+    let mut matched = false;
+    for (cand_hdr, plen_off) in [
+        (24usize, 16usize),
+        (28usize, 20usize),
+        (32usize, 20usize),
+        (32usize, 24usize),
+        (32usize, 16usize),
+        (32usize, 8usize),
+        (24usize, 12usize),
     ] {
         if total < cand_hdr {
             continue;
@@ -1756,20 +2478,43 @@ fn parse_v8_header_layout(bytes: &[u8]) -> (usize, u32, usize, bool) {
             bytes[plen_off + 2],
             bytes[plen_off + 3],
         ]) as usize;
-        let res_bytes = res_off
-            .map(|ro| {
-                u32::from_le_bytes([bytes[ro], bytes[ro + 1], bytes[ro + 2], bytes[ro + 3]])
-                    as usize
-                    * 4
-            })
-            .unwrap_or(0);
-        if plen > 0
-            && res_bytes <= total
-            && cand_hdr + res_bytes + plen <= total
-            && cand_hdr + res_bytes + plen + 16 >= total
-        {
-            header_len = cand_hdr + res_bytes;
+        if plen > 0 && cand_hdr + plen <= total && cand_hdr + plen + 8 >= total {
+            header_len = cand_hdr;
+            matched = true;
             break;
+        }
+    }
+    if !matched {
+        for (cand_hdr, plen_off, res_off) in [
+            (36usize, 20usize, Some(16usize)),
+            (32usize, 16usize, Some(12usize)),
+            (28usize, 16usize, Some(12usize)),
+            (24usize, 12usize, Some(8usize)),
+        ] {
+            if total < cand_hdr {
+                continue;
+            }
+            let plen = u32::from_le_bytes([
+                bytes[plen_off],
+                bytes[plen_off + 1],
+                bytes[plen_off + 2],
+                bytes[plen_off + 3],
+            ]) as usize;
+            let res_bytes = res_off
+                .map(|ro| {
+                    (u32::from_le_bytes([bytes[ro], bytes[ro + 1], bytes[ro + 2], bytes[ro + 3]])
+                        as usize)
+                        .saturating_mul(4)
+                })
+                .unwrap_or(0);
+            if plen > 0
+                && res_bytes <= total
+                && cand_hdr + res_bytes + plen <= total
+                && cand_hdr + res_bytes + plen + 16 >= total
+            {
+                header_len = cand_hdr + res_bytes;
+                break;
+            }
         }
     }
     let ptr_compressed = (magic & 0x0001) == 0 || (0xC0DE_0500..=0xC0DE_0FFF).contains(&magic);
@@ -1783,11 +2528,15 @@ fn parse_v8_header_layout(bytes: &[u8]) -> (usize, u32, usize, bool) {
 
 fn decompile_v8_jsc(bytes: &[u8]) -> Result<JsVmDecompileReport> {
     let magic = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-    let (header_len, version_hash, _, ptr_compressed) = parse_v8_header_layout(bytes);
+    let (header_len, version_hash, _, mut ptr_compressed) = parse_v8_header_layout(bytes);
     let payload = &bytes[header_len.min(bytes.len())..];
 
     let mut reader = V8SnapshotReader::new(payload, ptr_compressed);
     reader.scan_records();
+    if reader.functions.is_empty() {
+        reader.deserialize_snapshot_byte_source();
+        ptr_compressed = reader.ptr_compressed;
+    }
     if reader.functions.is_empty() {
         reader.scan_serialized_bytecode_arrays();
     }
@@ -1834,13 +2583,16 @@ fn decompile_v8_jsc(bytes: &[u8]) -> Result<JsVmDecompileReport> {
         used_heuristic = true;
         // Fallback: identify return-terminated bytecode runs inside serialized payload.
         while scan < payload.len() && functions.len() < 32 {
-            if let Some(rel_end) = payload[scan..].iter().position(|&b| b == 0xA9) {
+            if let Some(rel_end) = payload[scan..]
+                .iter()
+                .position(|&b| matches!(b, 0xA9 | 0xAA))
+            {
                 let end = scan + rel_end + 1;
                 if end - scan >= 4 && end - scan <= 512 {
                     let slice = &payload[scan..end];
                     let has_ignition = slice
                         .iter()
-                        .any(|&b| matches!(b, 0x0B..=0x13 | 0x27 | 0x28 | 0x2C | 0x38..=0x3E | 0x5E | 0x5F));
+                        .any(|&b| matches!(b, 0x0B..=0x13 | 0x27 | 0x28 | 0x2C | 0x38..=0x3E | 0x5E | 0x5F | 0xBB..=0xCA | 0xF0..=0xFF));
                     if has_ignition {
                         let fn_name = strings
                             .get(functions.len())
@@ -1923,16 +2675,46 @@ fn decompile_v8_jsc(bytes: &[u8]) -> Result<JsVmDecompileReport> {
 mod tests {
     use super::*;
 
+    fn put_v8_int(out: &mut Vec<u8>, v: usize) {
+        let shifted = (v as u32) << 2;
+        if v < 64 {
+            out.push(shifted as u8);
+        } else if v < 16_384 {
+            let w = (shifted | 1) as u16;
+            out.extend_from_slice(&w.to_le_bytes());
+        } else if v < 4_194_304 {
+            let w = shifted | 2;
+            out.push((w & 0xff) as u8);
+            out.push(((w >> 8) & 0xff) as u8);
+            out.push(((w >> 16) & 0xff) as u8);
+        } else {
+            let w = shifted | 3;
+            out.extend_from_slice(&w.to_le_bytes());
+        }
+    }
+
+    fn emit_v8_one_byte_string(out: &mut Vec<u8>, s: &str, tagged_sz: usize) {
+        let raw_len = (8 + s.len() + (tagged_sz - 1)) & !(tagged_sz - 1);
+        let raw_slots = raw_len / tagged_sz;
+        let total_slots = 1 + raw_slots;
+        out.push(0x01); // kNewObject | kOldSpace
+        put_v8_int(out, total_slots);
+        out.push(0x41); // kRootArrayConstants(1) -> OneByteInternalizedStringMap
+        out.push(0x1F + raw_slots as u8); // kFixedRawData(raw_slots)
+        let mut raw = vec![0u8; raw_len];
+        raw[0..4].copy_from_slice(&0x1122_3344u32.to_le_bytes()); // raw_hash_field
+        raw[4..8].copy_from_slice(&(s.len() as u32).to_le_bytes()); // length
+        raw[8..8 + s.len()].copy_from_slice(s.as_bytes());
+        out.extend_from_slice(&raw);
+    }
+
     #[test]
     fn quickjs_decompiler_lifts_function_bytecode() {
-        // BC_VERSION=2, 3 atoms: "greet", "console", "log"
-        let mut buf = vec![2u8, 6u8]; // version 2, 3 atoms -> wait: atom_count=3 (LEB128 = 3)
-        buf[1] = 3;
+        let mut buf = vec![2u8, 3u8];
         for a in ["greet", "console", "log"] {
             buf.push(((a.len() as u8) << 1) | 0);
             buf.extend_from_slice(a.as_bytes());
         }
-        // BC_TAG_FUNCTION_BYTECODE (12)
         buf.push(12);
         buf.extend_from_slice(&0u16.to_le_bytes()); // flags
         buf.push(0); // js_mode
@@ -1943,14 +2725,11 @@ mod tests {
         buf.push(4); // stack_size = 4
         buf.push(0); // closure_var_count = 0
         buf.push(1); // cpool_count = 1
-        // bytecode: get_arg0 (0x18), push_const8 0 (0x03, 0x00), add (0x50), put_loc0 (0x26),
-        //           get_loc0 (0x21), return (0x40)
         let code = [0x18u8, 0x03, 0x00, 0x50, 0x26, 0x21, 0x40];
         buf.push(code.len() as u8);
-        buf.push(0 << 1); // arg_name 0
-        buf.push(0 << 1); // var_name 0
+        buf.push(0 << 1);
+        buf.push(0 << 1);
         buf.extend_from_slice(&code);
-        // cpool[0] = BC_TAG_STRING "!"
         buf.push(7);
         buf.push((1u8 << 1) | 0);
         buf.push(b'!');
@@ -1995,6 +2774,109 @@ mod tests {
         assert!(rep.javascript.contains("r0 = 42;"), "{}", rep.javascript);
         assert!(
             rep.javascript.contains("return verifyLicense;"),
+            "{}",
+            rep.javascript
+        );
+    }
+
+    #[test]
+    fn v8_snapshot_byte_source_deserializes_sfi_bytecode_and_scoped_constant_pool_without_markers() {
+        // Build a real V8 11/12 32-bit pointer-compressed (`kTaggedSize = 4`) SnapshotByteSource stream
+        // with NO synthetic `V8SF`/`V8BC` markers:
+        // Root SharedFunctionInfo (#0):
+        //   slot 0: Map (Root 2)
+        //   slot 1: function_data -> BytecodeArray (#1)
+        //     slot 0: Map (Root 3)
+        //     slot 1: Smi(bc_len = 8) => (8 << 1) = 16
+        //     slot 2: constant_pool -> FixedArray (#2)
+        //       slot 0: Map (Root 1)
+        //       slot 1: Smi(2) => 4
+        //       slot 2: String (#3) "https://api.studio.example/v1/key"
+        //       slot 3: Smi(777) => (777 << 1) = 1554
+        //     slot 3: handler_table (Root 0)
+        //     slot 4: source_position_table (Root 0)
+        //     slots 5..10 (5 raw slots = 20B = 12B hdr + 8B Ignition bytecode):
+        //       frame_size = 8 (2 regs * 4B), parameter_size = 12 ((2 args + receiver) * 4B), incoming = 0
+        //       bytecode (8B): LdaConstant [0] (0x12, 0x00), Star0 (0xCA), LdaConstant [1] (0x12, 0x01),
+        //                      Add r0 [slot 0] (0x38, 0x00, 0x00), Return (0xA9) -> wait: 9B padded to 12B!
+        let bc: [u8; 9] = [0x12, 0x00, 0xCA, 0x12, 0x01, 0x38, 0x00, 0x00, 0xA9];
+        let mut payload = Vec::new();
+
+        // Object #0: SharedFunctionInfo (4 slots)
+        payload.push(0x01); // kNewObject | kOldSpace
+        put_v8_int(&mut payload, 4);
+        payload.push(0x42); // slot 0: Map
+
+        // Slot 1 of SFI: Object #1 BytecodeArray (5 header slots + 6 raw slots = 11 slots)
+        payload.push(0x01);
+        put_v8_int(&mut payload, 11);
+        payload.push(0x43); // BA slot 0: Map
+        payload.push(0x20); // BA slot 1: kFixedRawData(1) -> Smi(bc.len() = 9)
+        payload.extend_from_slice(&((bc.len() as u32) << 1).to_le_bytes());
+
+        // BA slot 2: Object #2 FixedArray (2 header + 2 elements = 4 slots)
+        payload.push(0x01);
+        put_v8_int(&mut payload, 4);
+        payload.push(0x41); // FA slot 0: Map
+        payload.push(0x20); // FA slot 1: Smi(2)
+        payload.extend_from_slice(&(2u32 << 1).to_le_bytes());
+        // FA slot 2: Object #3 OneByteString
+        emit_v8_one_byte_string(&mut payload, "https://api.studio.example/v1/key", 4);
+        // FA slot 3: inline Smi(777)
+        payload.push(0x20);
+        payload.extend_from_slice(&(777u32 << 1).to_le_bytes());
+
+        // BA slot 3 & 4: handler_table & source_position_table
+        payload.push(0x40);
+        payload.push(0x40);
+        // BA slots 5..11: 6 raw slots = 24B (12B frame header + 9B bytecode + 3B pad)
+        payload.push(0x1F + 6);
+        let mut ba_raw = vec![0u8; 24];
+        ba_raw[0..4].copy_from_slice(&8u32.to_le_bytes()); // frame_size = 8 (2 regs)
+        ba_raw[4..8].copy_from_slice(&12u32.to_le_bytes()); // parameter_size = 12 (2 params + receiver)
+        ba_raw[8..12].copy_from_slice(&0u32.to_le_bytes());
+        ba_raw[12..12 + bc.len()].copy_from_slice(&bc);
+        payload.extend_from_slice(&ba_raw);
+
+        // Slot 2 of SFI: function name Object #4 OneByteString "checkStudioKey"
+        emit_v8_one_byte_string(&mut payload, "checkStudioKey", 4);
+        // Slot 3 of SFI: formal_parameter_count raw word
+        payload.push(0x20);
+        payload.extend_from_slice(&2u32.to_le_bytes());
+
+        // Wrap in a real 24-byte V8 11 SerializedCodeData header (payload_length at offset 16).
+        let mut jsc = Vec::new();
+        jsc.extend_from_slice(&0xC0DE_05A9u32.to_le_bytes()); // magic
+        jsc.extend_from_slice(&0x9988_7766u32.to_le_bytes()); // version_hash
+        jsc.extend_from_slice(&0x0000_0123u32.to_le_bytes()); // source_hash
+        jsc.extend_from_slice(&0x0045_0011u32.to_le_bytes()); // flag_hash
+        jsc.extend_from_slice(&(payload.len() as u32).to_le_bytes()); // payload_length @ 16
+        jsc.extend_from_slice(&0xDEAD_C0DEu32.to_le_bytes()); // checksum @ 20
+        jsc.extend_from_slice(&payload);
+
+        let rep = decompile_js_vm_bytes(&jsc).expect("decompile V8 SnapshotByteSource .jsc");
+        assert_eq!(
+            rep.status, "complete",
+            "must not hit heuristic_fallback: {:?}",
+            rep.message
+        );
+        assert!(rep.message.is_none());
+        assert_eq!(rep.functions.len(), 1);
+        assert_eq!(rep.functions[0].name, "checkStudioKey");
+        assert_eq!(rep.functions[0].arg_count, 2);
+        assert!(
+            rep.javascript.contains("function checkStudioKey(a0, a1)"),
+            "{}",
+            rep.javascript
+        );
+        assert!(
+            rep.javascript
+                .contains("r0 = \"https://api.studio.example/v1/key\";"),
+            "{}",
+            rep.javascript
+        );
+        assert!(
+            rep.javascript.contains("return (r0 + 777);"),
             "{}",
             rep.javascript
         );

@@ -479,8 +479,12 @@ fn the_return_types_layer_is_bit_36_over_array_types() {
     assert_eq!(now, profile::with_return_types(before));
     assert_eq!(profile::before_mba_add(), profile::with_use_types(now));
     assert_eq!(
-        profile::current(),
+        profile::before_wave9_native(),
         profile::with_mba_add(profile::with_use_types(now))
+    );
+    assert_eq!(
+        profile::current(),
+        profile::with_wave9_native(profile::with_mba_add(profile::with_use_types(now)))
     );
     assert_eq!(now.id, before.id | (1 << 36));
     assert!(now.has_return_types() && !before.has_return_types());

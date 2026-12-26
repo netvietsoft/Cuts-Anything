@@ -182,14 +182,47 @@ pub(super) fn lift_scalar_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
         ));
     }
 
-    // AdvSIMD scalar pairwise FADDP Sd, Vn.2S / FADDP Dd, Vn.2D.
-    if word & 0xffbf_fc00 == 0x7e30_d800 {
+    // AdvSIMD scalar pairwise FADDP / FMAXP / FMINP / FMAXNMP / FMINNMP (2S / 2D).
+    if let Some(op) = match word & 0xffbf_fc00 {
+        0x7e30_d800 => Some(Add),
+        0x7e30_f800 => Some(Maximum),
+        0x7eb0_f800 => Some(Minimum),
+        0x7e30_c800 => Some(MaximumNumber),
+        0x7eb0_c800 => Some(MinimumNumber),
+        _ => None,
+    } {
         let bits = 32 << ((word >> 22) & 1);
         return Some(fp(
-            Add,
+            op,
             bits,
             vec![read_vector_lane(rn, 0, bits), read_vector_lane(rn, 1, bits)],
             Some((rd, rd)),
+        ));
+    }
+
+    // FMOV Xd, Vn.d[1] (top 64-bit lane to GPR, e.g. `0x9eae_0017`) and FMOV Vd.d[1], Xn (`0x9eaf_0000`).
+    if word & 0xffff_fc00 == 0x9eae_0000 {
+        return Some(super::exact_write(
+            rd,
+            64,
+            false,
+            read_vector_lane(rn, 1, 64),
+        ));
+    }
+    if word & 0xffff_fc00 == 0x9eaf_0000 {
+        return Some((
+            LiftStatus::Exact,
+            vec![Effect::Write {
+                destination: Location::Register {
+                    slice: RegisterSlice {
+                        root: format!("v{rd}").into(),
+                        low_bit: 64,
+                        bits: 64,
+                    },
+                },
+                value: super::read(rn, 64, false),
+                zero_extend_upper: false,
+            }],
         ));
     }
 

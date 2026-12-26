@@ -16,7 +16,7 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
-use flate2::read::DeflateDecoder;
+use flate2::read::{DeflateDecoder, ZlibDecoder};
 use serde::{Deserialize, Serialize};
 use zip::ZipArchive;
 
@@ -28,6 +28,10 @@ pub const MAX_CONTAINER_ENTRIES: usize = 65_536;
 pub const MAX_ZIP_RATIO: u64 = 100;
 const SEVEN_Z_MAGIC: &[u8; 6] = b"7z\xbc\xaf\x27\x1c";
 const NSIS_MAGIC: &[u8; 16] = b"\xef\xbe\xad\xdeNullsoftInst";
+const INNO_BANNER_PREFIX: &[u8] = b"Inno Setup Setup Data (";
+const INNO_STREAM_ZLIB_MAGIC: &[u8; 4] = b"zlb\x1a";
+const INNO_STREAM_LZMA_MAGIC: &[u8; 4] = b"lzm\x1a";
+const INNO_STREAM_RAW_MAGIC: &[u8; 4] = b"raw\x1a";
 const MAX_SCAN_WINDOW: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,11 +88,26 @@ pub struct DesktopInstallerReport {
 }
 
 #[derive(Debug, Clone)]
+pub struct SevenZCoder {
+    pub codec_id: Vec<u8>,
+    pub properties: Vec<u8>,
+    pub num_in: usize,
+    pub num_out: usize,
+    pub first_in: usize,
+    pub first_out: usize,
+}
+
+#[derive(Debug, Clone)]
 pub struct SevenZFolder {
     pub pack_offset: u64,
     pub pack_size: u64,
     pub unpack_size: u64,
     pub coders: Vec<(Vec<u8>, Vec<u8>)>, // (codec_id, properties)
+    pub coder_nodes: Vec<SevenZCoder>,
+    pub bind_pairs: Vec<(usize, usize)>, // (in_port, out_port)
+    pub packed_in_ports: Vec<usize>,
+    pub coder_unpack_sizes: Vec<u64>,
+    pub pack_slices: Vec<(u64, u64)>, // (abs_offset, size) per packed stream
 }
 
 #[derive(Debug, Clone)]
@@ -96,6 +115,30 @@ pub struct SevenZArchive {
     pub archive_base_offset: u64,
     pub folders: Vec<SevenZFolder>,
     pub files: Vec<(String, u64, Option<usize>)>, // (name, size, folder_idx)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InnoChunkCodec {
+    Stored,
+    Zlib,
+    Deflate,
+    Lzma1,
+}
+
+#[derive(Debug, Clone)]
+struct InnoFileEntry {
+    virtual_path: String,
+    data_offset: u64,
+    packed_size: u64,
+    unpacked_size: u64,
+    codec: InnoChunkCodec,
+}
+
+#[derive(Debug, Clone)]
+struct InnoSetupArchive {
+    version: String,
+    encrypted: bool,
+    files: Vec<InnoFileEntry>,
 }
 
 #[derive(Debug, Clone)]
@@ -108,6 +151,7 @@ pub struct VirtualDesktopContainer {
     pub embedded_archive_kind: Option<String>,
     pub entries: Vec<InstallerEntry>,
     seven_z: Option<SevenZArchive>,
+    inno: Option<InnoSetupArchive>,
     inner_zip_member: Option<String>,
 }
 
@@ -190,56 +234,309 @@ pub fn decode_bcj_x86(data: &mut [u8]) {
     }
 }
 
+/// Pure-Rust 7-Zip 4-stream `BCJ2` x86 jump filter decoder (`codec_id = [0x03, 0x03, 0x01, 0x1b]`).
+/// Reconstructs `unpack_size` bytes from `(main, call, jump, rc)` streams using 258 adaptive
+/// 11-bit range-coder probability contexts (`256` for `E8`, `1` for `E9`, `1` for `0F 80..8F`).
+pub fn decode_bcj2(
+    main: &[u8],
+    call: &[u8],
+    jump: &[u8],
+    rc: &[u8],
+    unpack_size: usize,
+) -> Result<Vec<u8>> {
+    ensure!(
+        unpack_size <= MAX_7Z_UNPACK_BYTES,
+        "7z BCJ2 unpack size ({unpack_size} B) exceeds limit"
+    );
+    if unpack_size == 0 {
+        return Ok(Vec::new());
+    }
+    ensure!(
+        rc.len() >= 5,
+        "7z BCJ2 range-coder stream truncated (< 5 bytes)"
+    );
+    let mut range = 0xFFFF_FFFFu32;
+    let mut code = 0u32;
+    let mut rc_pos = 0usize;
+    for _ in 0..5 {
+        code = (code << 8) | u32::from(rc[rc_pos]);
+        rc_pos += 1;
+    }
+
+    let mut probs = [1024u16; 258];
+    let mut main_pos = 0usize;
+    let mut call_pos = 0usize;
+    let mut jump_pos = 0usize;
+    let mut prev_byte = 0u8;
+    let mut out = Vec::with_capacity(unpack_size.min(16 * 1024 * 1024));
+
+    while main_pos < main.len() && out.len() < unpack_size {
+        let b = main[main_pos];
+        main_pos += 1;
+        out.push(b);
+        if out.len() == unpack_size {
+            break;
+        }
+
+        let prob_idx = if b == 0xE8 {
+            Some(usize::from(prev_byte))
+        } else if b == 0xE9 {
+            Some(256usize)
+        } else if prev_byte == 0x0F && (b & 0xF0) == 0x80 {
+            Some(257usize)
+        } else {
+            None
+        };
+
+        let Some(pidx) = prob_idx else {
+            prev_byte = b;
+            continue;
+        };
+
+        if range < 0x0100_0000 {
+            let next_rc = *rc
+                .get(rc_pos)
+                .context("7z BCJ2 range-coder stream truncated during normalization")?;
+            rc_pos += 1;
+            range <<= 8;
+            code = (code << 8) | u32::from(next_rc);
+        }
+
+        let ttt = u32::from(probs[pidx]);
+        let bound = (range >> 11) * ttt;
+        if code < bound {
+            range = bound;
+            probs[pidx] = (ttt + ((2048 - ttt) >> 5)) as u16;
+            prev_byte = b;
+        } else {
+            range -= bound;
+            code -= bound;
+            probs[pidx] = (ttt - (ttt >> 5)) as u16;
+
+            let abs_target = if b == 0xE8 {
+                let end = call_pos
+                    .checked_add(4)
+                    .context("7z BCJ2 call offset overflow")?;
+                let s = call
+                    .get(call_pos..end)
+                    .context("7z BCJ2 call stream truncated")?;
+                call_pos = end;
+                u32::from_be_bytes([s[0], s[1], s[2], s[3]])
+            } else {
+                let end = jump_pos
+                    .checked_add(4)
+                    .context("7z BCJ2 jump offset overflow")?;
+                let s = jump
+                    .get(jump_pos..end)
+                    .context("7z BCJ2 jump stream truncated")?;
+                jump_pos = end;
+                u32::from_be_bytes([s[0], s[1], s[2], s[3]])
+            };
+
+            let rel = abs_target.wrapping_sub((out.len() + 4) as u32);
+            let rel_bytes = rel.to_le_bytes();
+            let take_n = (unpack_size - out.len()).min(4);
+            out.extend_from_slice(&rel_bytes[..take_n]);
+            prev_byte = rel_bytes[3];
+        }
+    }
+
+    Ok(out)
+}
+
+fn eval_single_7z_coder(
+    codec_id: &[u8],
+    props: &[u8],
+    inputs: &[Vec<u8>],
+    unpack_len: usize,
+) -> Result<Vec<u8>> {
+    ensure!(
+        unpack_len <= MAX_7Z_UNPACK_BYTES,
+        "7z coder unpack size ({unpack_len} B) exceeds limit"
+    );
+    match codec_id {
+        [0x00] => {
+            let mut out = inputs.first().cloned().unwrap_or_default();
+            if unpack_len > 0 && out.len() > unpack_len {
+                out.truncate(unpack_len);
+            }
+            Ok(out)
+        }
+        [0x21] => {
+            let src = inputs.first().context("7z LZMA2 missing input stream")?;
+            let mut out = pbzx_xz::decode_lzma2_raw(src, MAX_7Z_UNPACK_BYTES)
+                .map_err(|e| anyhow::anyhow!("7z LZMA2 decode failed: {e}"))?;
+            if unpack_len > 0 && out.len() > unpack_len {
+                out.truncate(unpack_len);
+            }
+            Ok(out)
+        }
+        [0x03, 0x01, 0x01] => {
+            let src = inputs.first().context("7z LZMA1 missing input stream")?;
+            ensure!(props.len() >= 5, "7z LZMA1 missing 5-byte properties");
+            let p0 = props[0];
+            ensure!(p0 < 9 * 5 * 5, "7z LZMA1 invalid properties byte");
+            let lc = u32::from(p0 % 9);
+            let lp = u32::from((p0 / 9) % 5);
+            let pb = u32::from(p0 / 45);
+            let mut out = pbzx_xz::decode_raw_lzma(lc, lp, pb, src, unpack_len)
+                .map_err(|e| anyhow::anyhow!("7z LZMA1 decode failed: {e}"))?;
+            if unpack_len > 0 && out.len() > unpack_len {
+                out.truncate(unpack_len);
+            }
+            Ok(out)
+        }
+        [0x03, 0x03, 0x01, 0x03] => {
+            let mut cur = inputs.first().cloned().unwrap_or_default();
+            decode_bcj_x86(&mut cur);
+            if unpack_len > 0 && cur.len() > unpack_len {
+                cur.truncate(unpack_len);
+            }
+            Ok(cur)
+        }
+        [0x03, 0x03, 0x01, 0x1b] => {
+            ensure!(
+                inputs.len() >= 4,
+                "7z BCJ2 coder requires 4 input streams, got {}",
+                inputs.len()
+            );
+            decode_bcj2(&inputs[0], &inputs[1], &inputs[2], &inputs[3], unpack_len)
+        }
+        [0x04, 0x01, 0x08] => {
+            let src = inputs.first().context("7z Deflate missing input stream")?;
+            let mut dec = DeflateDecoder::new(src.as_slice());
+            let mut out = Vec::new();
+            dec.by_ref()
+                .take(MAX_7Z_UNPACK_BYTES as u64)
+                .read_to_end(&mut out)?;
+            if unpack_len > 0 && out.len() > unpack_len {
+                out.truncate(unpack_len);
+            }
+            Ok(out)
+        }
+        other => bail!("unsupported 7z coder id {other:02x?}"),
+    }
+}
+
+fn eval_7z_folder_out_port(
+    folder: &SevenZFolder,
+    packed_streams: &[Vec<u8>],
+    out_port: usize,
+    depth: usize,
+) -> Result<Vec<u8>> {
+    ensure!(depth <= 16, "7z folder bind-pair graph exceeds depth limit");
+    let coder = folder
+        .coder_nodes
+        .iter()
+        .find(|c| out_port >= c.first_out && out_port < c.first_out + c.num_out)
+        .context("7z folder output port not mapped to coder")?;
+    let mut inputs = Vec::with_capacity(coder.num_in);
+    for k in 0..coder.num_in {
+        let in_port = coder.first_in + k;
+        if let Some(&(_, upstream_out)) = folder.bind_pairs.iter().find(|&&(ip, _)| ip == in_port) {
+            inputs.push(eval_7z_folder_out_port(
+                folder,
+                packed_streams,
+                upstream_out,
+                depth + 1,
+            )?);
+        } else if let Some(ps_idx) = folder
+            .packed_in_ports
+            .iter()
+            .position(|&ip| ip == in_port)
+        {
+            let buf = packed_streams
+                .get(ps_idx)
+                .context("7z packed stream index out of range")?
+                .clone();
+            inputs.push(buf);
+        } else {
+            bail!("7z folder input port {in_port} unbound");
+        }
+    }
+    let target_unpack = folder
+        .coder_unpack_sizes
+        .get(out_port)
+        .copied()
+        .unwrap_or(folder.unpack_size);
+    ensure!(
+        target_unpack <= MAX_7Z_UNPACK_BYTES as u64,
+        "7z stream unpack size ({target_unpack} B) exceeds limit"
+    );
+    eval_single_7z_coder(
+        &coder.codec_id,
+        &coder.properties,
+        &inputs,
+        usize::try_from(target_unpack)?,
+    )
+}
+
+fn read_and_decompress_7z_folder(file: &mut File, folder: &SevenZFolder) -> Result<Vec<u8>> {
+    ensure!(
+        folder.unpack_size <= MAX_7Z_UNPACK_BYTES as u64,
+        "7z unpacked folder ({} B) exceeds limit",
+        folder.unpack_size
+    );
+    if folder.pack_slices.len() > 1 || folder.coder_nodes.iter().any(|c| c.num_in > 1) {
+        let mut packed_streams = Vec::with_capacity(folder.pack_slices.len());
+        let mut total_packed = 0u64;
+        for &(off, sz) in &folder.pack_slices {
+            total_packed = total_packed.saturating_add(sz);
+            ensure!(
+                total_packed <= MAX_7Z_UNPACK_BYTES as u64,
+                "7z multi-stream packed folder exceeds limit"
+            );
+            file.seek(SeekFrom::Start(off))?;
+            let mut buf = vec![0u8; usize::try_from(sz)?];
+            file.read_exact(&mut buf)?;
+            packed_streams.push(buf);
+        }
+        let total_out: usize = folder.coder_nodes.iter().map(|c| c.num_out).sum();
+        let final_out = (0..total_out)
+            .find(|op| !folder.bind_pairs.iter().any(|&(_, bop)| bop == *op))
+            .unwrap_or(0);
+        return eval_7z_folder_out_port(folder, &packed_streams, final_out, 0);
+    }
+    ensure!(
+        folder.pack_size <= MAX_7Z_UNPACK_BYTES as u64,
+        "7z packed folder exceeds limit"
+    );
+    file.seek(SeekFrom::Start(folder.pack_offset))?;
+    let mut packed = vec![0u8; usize::try_from(folder.pack_size)?];
+    file.read_exact(&mut packed)?;
+    decompress_7z_folder_stream(folder, &packed)
+}
+
 fn decompress_7z_folder_stream(folder: &SevenZFolder, packed: &[u8]) -> Result<Vec<u8>> {
     ensure!(
         folder.unpack_size <= MAX_7Z_UNPACK_BYTES as u64,
         "7z unpacked folder ({} B) exceeds limit",
         folder.unpack_size
     );
-    let unpack_len = usize::try_from(folder.unpack_size)?;
-    let mut cur = packed.to_vec();
-    // Apply coders in reverse order (last coder wraps the packed stream).
-    for (codec_id, props) in folder.coders.iter().rev() {
-        match codec_id.as_slice() {
-            [0x00] => {
-                // Copy
-            }
-            [0x21] => {
-                // LZMA2
-                cur = pbzx_xz::decode_lzma2_raw(&cur, MAX_7Z_UNPACK_BYTES)
-                    .map_err(|e| anyhow::anyhow!("7z LZMA2 decode failed: {e}"))?;
-            }
-            [0x03, 0x01, 0x01] => {
-                // LZMA1 (5-byte properties: lclppb + 4-byte dict_size)
-                ensure!(props.len() >= 5, "7z LZMA1 missing 5-byte properties");
-                let p0 = props[0];
-                ensure!(p0 < 9 * 5 * 5, "7z LZMA1 invalid properties byte");
-                let lc = u32::from(p0 % 9);
-                let lp = u32::from((p0 / 9) % 5);
-                let pb = u32::from(p0 / 45);
-                cur = pbzx_xz::decode_raw_lzma(lc, lp, pb, &cur, unpack_len)
-                    .map_err(|e| anyhow::anyhow!("7z LZMA1 decode failed: {e}"))?;
-            }
-            [0x03, 0x03, 0x01, 0x03] => {
-                // BCJ x86
-                decode_bcj_x86(&mut cur);
-            }
-            [0x04, 0x01, 0x08] => {
-                // Deflate
-                let mut dec = DeflateDecoder::new(cur.as_slice());
-                let mut out = Vec::new();
-                dec.by_ref()
-                    .take(MAX_7Z_UNPACK_BYTES as u64)
-                    .read_to_end(&mut out)?;
-                cur = out;
-            }
-            other => bail!("unsupported 7z coder id {other:02x?}"),
+    if !folder.coder_nodes.is_empty() && folder.pack_slices.len() <= 1 {
+        let total_out: usize = folder.coder_nodes.iter().map(|c| c.num_out).sum();
+        if total_out > 0 && folder.packed_in_ports.len() == 1 {
+            let final_out = (0..total_out)
+                .find(|op| !folder.bind_pairs.iter().any(|&(_, bop)| bop == *op))
+                .unwrap_or(0);
+            return eval_7z_folder_out_port(folder, &[packed.to_vec()], final_out, 0);
         }
     }
-    if cur.len() > unpack_len && unpack_len > 0 {
-        cur.truncate(unpack_len);
+    let unpack_len = usize::try_from(folder.unpack_size)?;
+    let mut cur = packed.to_vec();
+    for (codec_id, props) in folder.coders.iter().rev() {
+        cur = eval_single_7z_coder(codec_id, props, &[cur], unpack_len)?;
     }
     Ok(cur)
+}
+
+#[derive(Debug, Clone)]
+struct RawFolderDef {
+    coders: Vec<(Vec<u8>, Vec<u8>)>,
+    coder_nodes: Vec<SevenZCoder>,
+    bind_pairs: Vec<(usize, usize)>,
+    packed_in_ports: Vec<usize>,
+    total_out: usize,
 }
 
 fn parse_7z_streams_info(
@@ -250,8 +547,8 @@ fn parse_7z_streams_info(
 ) -> Option<Vec<SevenZFolder>> {
     let mut pack_pos = 0u64;
     let mut pack_sizes = Vec::<u64>::new();
-    let mut folders_raw = Vec::<Vec<(Vec<u8>, Vec<u8>)>>::new();
-    let mut unpack_sizes = Vec::<u64>::new();
+    let mut folders_raw = Vec::<RawFolderDef>::new();
+    let mut all_unpack_sizes = Vec::<u64>::new();
 
     while *pos < hdr.len() {
         let id = hdr[*pos];
@@ -318,6 +615,7 @@ fn parse_7z_streams_info(
                                     return None;
                                 }
                                 let mut coders = Vec::with_capacity(num_coders);
+                                let mut coder_nodes = Vec::with_capacity(num_coders);
                                 let mut total_in = 0usize;
                                 let mut total_out = 0usize;
                                 for _ in 0..num_coders {
@@ -328,13 +626,16 @@ fn parse_7z_streams_info(
                                     let has_attrs = (flags & 0x20) != 0;
                                     let codec_id = hdr.get(*pos..*pos + id_size)?.to_vec();
                                     *pos += id_size;
-                                    if is_complex {
-                                        total_in += read_7z_varu64(hdr, pos)? as usize;
-                                        total_out += read_7z_varu64(hdr, pos)? as usize;
+                                    let (num_in, num_out) = if is_complex {
+                                        let nin = read_7z_varu64(hdr, pos)? as usize;
+                                        let nout = read_7z_varu64(hdr, pos)? as usize;
+                                        if nin == 0 || nin > 16 || nout == 0 || nout > 16 {
+                                            return None;
+                                        }
+                                        (nin, nout)
                                     } else {
-                                        total_in += 1;
-                                        total_out += 1;
-                                    }
+                                        (1, 1)
+                                    };
                                     let props = if has_attrs {
                                         let p_len = read_7z_varu64(hdr, pos)? as usize;
                                         if p_len > 256 {
@@ -346,26 +647,51 @@ fn parse_7z_streams_info(
                                     } else {
                                         Vec::new()
                                     };
+                                    coder_nodes.push(SevenZCoder {
+                                        codec_id: codec_id.clone(),
+                                        properties: props.clone(),
+                                        num_in,
+                                        num_out,
+                                        first_in: total_in,
+                                        first_out: total_out,
+                                    });
+                                    total_in = total_in.checked_add(num_in)?;
+                                    total_out = total_out.checked_add(num_out)?;
                                     coders.push((codec_id, props));
                                 }
                                 let num_bind_pairs = total_out.saturating_sub(1);
+                                let mut bind_pairs = Vec::with_capacity(num_bind_pairs);
                                 for _ in 0..num_bind_pairs {
-                                    let _ = read_7z_varu64(hdr, pos)?;
-                                    let _ = read_7z_varu64(hdr, pos)?;
+                                    let in_idx = read_7z_varu64(hdr, pos)? as usize;
+                                    let out_idx = read_7z_varu64(hdr, pos)? as usize;
+                                    bind_pairs.push((in_idx, out_idx));
                                 }
-                                let num_packed_streams = total_in.saturating_sub(num_bind_pairs);
+                                let num_packed_streams = total_in.checked_sub(num_bind_pairs)?;
+                                let mut packed_in_ports = Vec::with_capacity(num_packed_streams);
                                 if num_packed_streams > 1 {
                                     for _ in 0..num_packed_streams {
-                                        let _ = read_7z_varu64(hdr, pos)?;
+                                        packed_in_ports.push(read_7z_varu64(hdr, pos)? as usize);
                                     }
+                                } else if num_packed_streams == 1 {
+                                    let unbound = (0..total_in)
+                                        .find(|ip| !bind_pairs.iter().any(|&(bip, _)| bip == *ip))
+                                        .unwrap_or(0);
+                                    packed_in_ports.push(unbound);
                                 }
-                                folders_raw.push(coders);
+                                folders_raw.push(RawFolderDef {
+                                    coders,
+                                    coder_nodes,
+                                    bind_pairs,
+                                    packed_in_ports,
+                                    total_out,
+                                });
                             }
                         }
                         0x0c => {
-                            // kCodersUnPackSize
-                            for _ in 0..folders_raw.len() {
-                                unpack_sizes.push(read_7z_varu64(hdr, pos)?);
+                            // kCodersUnPackSize: `total_out` sizes per folder.
+                            let expected: usize = folders_raw.iter().map(|f| f.total_out).sum();
+                            for _ in 0..expected {
+                                all_unpack_sizes.push(read_7z_varu64(hdr, pos)?);
                             }
                         }
                         0x0a => {
@@ -398,7 +724,6 @@ fn parse_7z_streams_info(
                             }
                         }
                         0x09 => {
-                            // skip sizes conservatively
                             break;
                         }
                         _ => break,
@@ -412,17 +737,46 @@ fn parse_7z_streams_info(
     let mut cur_off = archive_base
         .checked_add(after_start_hdr)?
         .checked_add(pack_pos)?;
+    let mut pack_idx = 0usize;
+    let mut unpack_cursor = 0usize;
     let mut out = Vec::with_capacity(folders_raw.len());
-    for (i, coders) in folders_raw.into_iter().enumerate() {
-        let p_sz = pack_sizes.get(i).copied().unwrap_or(0);
-        let u_sz = unpack_sizes.get(i).copied().unwrap_or(p_sz);
+    for raw in folders_raw {
+        let num_ps = raw.packed_in_ports.len().max(1);
+        let mut pack_slices = Vec::with_capacity(num_ps);
+        let first_off = cur_off;
+        let mut total_p_sz = 0u64;
+        for _ in 0..num_ps {
+            let p_sz = pack_sizes.get(pack_idx).copied().unwrap_or(0);
+            pack_idx += 1;
+            pack_slices.push((cur_off, p_sz));
+            cur_off = cur_off.saturating_add(p_sz);
+            total_p_sz = total_p_sz.saturating_add(p_sz);
+        }
+        let end_u = (unpack_cursor + raw.total_out).min(all_unpack_sizes.len());
+        let coder_unpack_sizes = if unpack_cursor < end_u {
+            all_unpack_sizes[unpack_cursor..end_u].to_vec()
+        } else {
+            vec![total_p_sz; raw.total_out]
+        };
+        unpack_cursor += raw.total_out;
+        let final_out = (0..raw.total_out)
+            .find(|op| !raw.bind_pairs.iter().any(|&(_, bop)| bop == *op))
+            .unwrap_or(0);
+        let u_sz = coder_unpack_sizes
+            .get(final_out)
+            .copied()
+            .unwrap_or(total_p_sz);
         out.push(SevenZFolder {
-            pack_offset: cur_off,
-            pack_size: p_sz,
+            pack_offset: first_off,
+            pack_size: total_p_sz,
             unpack_size: u_sz,
-            coders,
+            coders: raw.coders,
+            coder_nodes: raw.coder_nodes,
+            bind_pairs: raw.bind_pairs,
+            packed_in_ports: raw.packed_in_ports,
+            coder_unpack_sizes,
+            pack_slices,
         });
-        cur_off = cur_off.saturating_add(p_sz);
     }
     Some(out)
 }
@@ -547,10 +901,7 @@ fn parse_7z_at(file: &mut File, file_len: u64, base_off: u64) -> Result<SevenZAr
                 .is_some_and(|e| e <= file_len)
             && f0.pack_size <= 64 * 1024 * 1024
         {
-            file.seek(SeekFrom::Start(f0.pack_offset))?;
-            let mut packed = vec![0u8; usize::try_from(f0.pack_size)?];
-            file.read_exact(&mut packed)?;
-            decoded_hdr = decompress_7z_folder_stream(f0, &packed)?;
+            decoded_hdr = read_and_decompress_7z_folder(file, f0)?;
         }
     }
 
@@ -597,13 +948,305 @@ fn parse_7z_at(file: &mut File, file_len: u64, base_off: u64) -> Result<SevenZAr
     })
 }
 
+// ============================================================================
+// Inno Setup 5.x / 6.x Unencrypted Stream & Header Parser
+// ============================================================================
+
+fn extract_inno_dest_paths(header_bytes: &[u8]) -> Vec<String> {
+    let mut paths = Vec::new();
+    for prefix in [
+        b"{app}\\".as_slice(),
+        b"{tmp}\\".as_slice(),
+        b"{sys}\\".as_slice(),
+        b"{pf}\\".as_slice(),
+        b"{commonappdata}\\".as_slice(),
+    ] {
+        let mut pos = 0usize;
+        while let Some(rel) = find_bytes(&header_bytes[pos..], prefix) {
+            let start = pos + rel + prefix.len();
+            let end_rel = header_bytes[start..]
+                .iter()
+                .take(240)
+                .position(|&b| b == 0 || b < 0x20 || matches!(b, b'"' | b'*' | b'?' | b'<' | b'>' | b'|'))
+                .unwrap_or(header_bytes[start..].len().min(240));
+            if end_rel > 0
+                && let Ok(s) = std::str::from_utf8(&header_bytes[start..start + end_rel])
+            {
+                let norm = s.trim().replace('\\', "/");
+                if !norm.is_empty() && !paths.contains(&norm) {
+                    paths.push(norm);
+                }
+            }
+            pos = start + end_rel.max(1);
+            if paths.len() >= MAX_CONTAINER_ENTRIES {
+                break;
+            }
+        }
+    }
+    paths
+}
+
+fn decode_inno_crc_chunked_block(raw: &[u8]) -> Option<(bool, Vec<u8>, usize)> {
+    // Standard Inno Setup 5.x/6.x block stream right after 64-byte version banner:
+    // [hdr_crc32: u32][compressed_flag: u8][4096-byte CRC-prefixed chunks...]
+    if raw.len() < 9 {
+        return None;
+    }
+    let comp_flag = raw[4];
+    if (comp_flag & 0x82) != 0 {
+        return Some((true, Vec::new(), 5));
+    }
+    let first_chunk_crc = u32::from_le_bytes([raw[5], raw[6], raw[7], raw[8]]);
+    let max_first = (raw.len() - 9).min(4096);
+    if max_first == 0 || crc32(&raw[9..9 + max_first]) != first_chunk_crc {
+        return None;
+    }
+    let mut stream = Vec::new();
+    stream.extend_from_slice(&raw[9..9 + max_first]);
+    let mut cursor = 9 + max_first;
+    while max_first == 4096 && cursor + 4 < raw.len() && stream.len() < 4 * 1024 * 1024 {
+        let ccrc = u32::from_le_bytes([
+            raw[cursor],
+            raw[cursor + 1],
+            raw[cursor + 2],
+            raw[cursor + 3],
+        ]);
+        let avail = (raw.len() - (cursor + 4)).min(4096);
+        if avail > 0 && crc32(&raw[cursor + 4..cursor + 4 + avail]) == ccrc {
+            stream.extend_from_slice(&raw[cursor + 4..cursor + 4 + avail]);
+            cursor += 4 + avail;
+            if avail < 4096 {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    let decoded = if comp_flag == 0 {
+        stream
+    } else if comp_flag == 1 {
+        if stream.starts_with(&[0x78]) {
+            let mut z = ZlibDecoder::new(stream.as_slice());
+            let mut out = Vec::new();
+            let _ = z.by_ref().take(8 * 1024 * 1024).read_to_end(&mut out);
+            if out.is_empty() { stream } else { out }
+        } else if stream.len() > 5 && stream[0] < 9 * 5 * 5 {
+            let p0 = stream[0];
+            let lc = u32::from(p0 % 9);
+            let lp = u32::from((p0 / 9) % 5);
+            let pb = u32::from(p0 / 45);
+            pbzx_xz::decode_raw_lzma(lc, lp, pb, &stream[5..], 2 * 1024 * 1024).unwrap_or(stream)
+        } else {
+            let mut d = DeflateDecoder::new(stream.as_slice());
+            let mut out = Vec::new();
+            let _ = d.by_ref().take(8 * 1024 * 1024).read_to_end(&mut out);
+            if out.is_empty() { stream } else { out }
+        }
+    } else {
+        return None;
+    };
+    Some((false, decoded, cursor))
+}
+
+fn parse_inno_setup_bytes(buf: &[u8], base_abs_off: u64) -> InnoSetupArchive {
+    let banner_end = buf[..buf.len().min(64)]
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(buf.len().min(64));
+    let version = String::from_utf8_lossy(&buf[..banner_end]).trim().to_owned();
+    let after_banner = &buf[buf.len().min(64)..];
+
+    if find_bytes(&after_banner[..after_banner.len().min(256)], b"ENCRYPTED").is_some()
+        || find_bytes(&after_banner[..after_banner.len().min(256)], b"InnoCrypt").is_some()
+    {
+        return InnoSetupArchive {
+            version,
+            encrypted: true,
+            files: Vec::new(),
+        };
+    }
+
+    let mut candidate_names = Vec::new();
+    let mut scan_from = 0usize;
+    if let Some((enc, hdr_decoded, consumed)) = decode_inno_crc_chunked_block(after_banner) {
+        if enc || find_bytes(&hdr_decoded, b"ENCRYPTED").is_some() {
+            return InnoSetupArchive {
+                version,
+                encrypted: true,
+                files: Vec::new(),
+            };
+        }
+        candidate_names = extract_inno_dest_paths(&hdr_decoded);
+        scan_from = consumed;
+    }
+    if candidate_names.is_empty() {
+        candidate_names = extract_inno_dest_paths(&after_banner[..after_banner.len().min(262_144)]);
+    }
+
+    let mut files = Vec::new();
+    let mut p = scan_from;
+    while p + 6 <= after_banner.len() && files.len() < MAX_CONTAINER_ENTRIES {
+        let tag = &after_banner[p..p + 4];
+        let codec_opt = if tag == INNO_STREAM_ZLIB_MAGIC {
+            Some(InnoChunkCodec::Zlib)
+        } else if tag == INNO_STREAM_LZMA_MAGIC {
+            Some(InnoChunkCodec::Lzma1)
+        } else if tag == INNO_STREAM_RAW_MAGIC {
+            Some(InnoChunkCodec::Stored)
+        } else {
+            None
+        };
+        let Some(codec) = codec_opt else {
+            p += 1;
+            continue;
+        };
+
+        let mut matched_chunk = false;
+        if p + 12 <= after_banner.len() {
+            let packed_sz = u32::from_le_bytes([
+                after_banner[p + 4],
+                after_banner[p + 5],
+                after_banner[p + 6],
+                after_banner[p + 7],
+            ]) as usize;
+            let unpacked_sz = u32::from_le_bytes([
+                after_banner[p + 8],
+                after_banner[p + 9],
+                after_banner[p + 10],
+                after_banner[p + 11],
+            ]) as usize;
+            let looks_raw_zlib = codec == InnoChunkCodec::Zlib
+                && after_banner[p + 4] == 0x78
+                && matches!(after_banner[p + 5], 0x01 | 0x5E | 0x9C | 0xDA)
+                && p + 12 + packed_sz > after_banner.len();
+            if !looks_raw_zlib
+                && packed_sz > 0
+                && packed_sz <= MAX_7Z_UNPACK_BYTES
+                && unpacked_sz <= MAX_7Z_UNPACK_BYTES
+                && p + 12 + packed_sz <= after_banner.len()
+            {
+                let vpath = candidate_names
+                    .get(files.len())
+                    .cloned()
+                    .unwrap_or_else(|| format!("inno_payload_{}.bin", files.len()));
+                let abs_data_off = base_abs_off + 64 + (p + 12) as u64;
+                files.push(InnoFileEntry {
+                    virtual_path: vpath,
+                    data_offset: abs_data_off,
+                    packed_size: packed_sz as u64,
+                    unpacked_size: unpacked_sz as u64,
+                    codec,
+                });
+                p += 12 + packed_sz;
+                matched_chunk = true;
+            }
+        }
+
+        if !matched_chunk
+            && codec == InnoChunkCodec::Zlib
+            && p + 6 <= after_banner.len()
+            && after_banner[p + 4] == 0x78
+            && matches!(after_banner[p + 5], 0x01 | 0x5E | 0x9C | 0xDA)
+        {
+            let z_start = p + 4;
+            let next_tag = find_bytes(&after_banner[z_start + 2..], INNO_STREAM_ZLIB_MAGIC)
+                .map(|r| z_start + 2 + r)
+                .unwrap_or(after_banner.len());
+            let z_slice = &after_banner[z_start..next_tag];
+            let mut z = ZlibDecoder::new(z_slice);
+            let mut probe_out = Vec::new();
+            if z.by_ref()
+                .take((MAX_7Z_UNPACK_BYTES as u64).min(32 * 1024 * 1024))
+                .read_to_end(&mut probe_out)
+                .is_ok()
+                && !probe_out.is_empty()
+            {
+                let vpath = candidate_names
+                    .get(files.len())
+                    .cloned()
+                    .unwrap_or_else(|| format!("inno_payload_{}.bin", files.len()));
+                let abs_data_off = base_abs_off + 64 + z_start as u64;
+                files.push(InnoFileEntry {
+                    virtual_path: vpath,
+                    data_offset: abs_data_off,
+                    packed_size: z_slice.len() as u64,
+                    unpacked_size: probe_out.len() as u64,
+                    codec: InnoChunkCodec::Zlib,
+                });
+                p = next_tag;
+                continue;
+            }
+        }
+        if !matched_chunk {
+            p += 4;
+        }
+    }
+
+    InnoSetupArchive {
+        version,
+        encrypted: false,
+        files,
+    }
+}
+
+fn parse_inno_setup_at(file: &mut File, file_len: u64, banner_off: u64) -> Result<InnoSetupArchive> {
+    ensure!(banner_off < file_len, "Inno Setup offset out of bounds");
+    let read_cap = (file_len - banner_off).min(32 * 1024 * 1024) as usize;
+    file.seek(SeekFrom::Start(banner_off))?;
+    let mut buf = vec![0u8; read_cap];
+    file.read_exact(&mut buf)?;
+    Ok(parse_inno_setup_bytes(&buf, banner_off))
+}
+
+fn decompress_inno_entry(file: &mut File, entry: &InnoFileEntry) -> Result<Vec<u8>> {
+    ensure!(
+        entry.packed_size <= MAX_7Z_UNPACK_BYTES as u64
+            && entry.unpacked_size <= MAX_7Z_UNPACK_BYTES as u64,
+        "Inno Setup stream exceeds unpack limit"
+    );
+    file.seek(SeekFrom::Start(entry.data_offset))?;
+    let mut raw = vec![0u8; usize::try_from(entry.packed_size)?];
+    file.read_exact(&mut raw)?;
+    match entry.codec {
+        InnoChunkCodec::Stored => Ok(raw),
+        InnoChunkCodec::Zlib => {
+            let mut z = ZlibDecoder::new(raw.as_slice());
+            let mut out = Vec::new();
+            z.by_ref()
+                .take(MAX_7Z_UNPACK_BYTES as u64)
+                .read_to_end(&mut out)?;
+            Ok(out)
+        }
+        InnoChunkCodec::Deflate => {
+            let mut d = DeflateDecoder::new(raw.as_slice());
+            let mut out = Vec::new();
+            d.by_ref()
+                .take(MAX_7Z_UNPACK_BYTES as u64)
+                .read_to_end(&mut out)?;
+            Ok(out)
+        }
+        InnoChunkCodec::Lzma1 => {
+            ensure!(raw.len() >= 5, "Inno LZMA1 stream truncated (< 5 bytes)");
+            let p0 = raw[0];
+            ensure!(p0 < 9 * 5 * 5, "Inno LZMA1 invalid properties byte");
+            let lc = u32::from(p0 % 9);
+            let lp = u32::from((p0 / 9) % 5);
+            let pb = u32::from(p0 / 45);
+            let unpack_len = usize::try_from(entry.unpacked_size)?;
+            pbzx_xz::decode_raw_lzma(lc, lp, pb, &raw[5..], unpack_len)
+                .map_err(|e| anyhow::anyhow!("Inno LZMA1 decode failed: {e}"))
+        }
+    }
+}
+
 fn scan_file_for_markers(
     file: &mut File,
     file_len: u64,
     start_off: u64,
-) -> (Option<u64>, Option<u64>, Option<&'static str>) {
+) -> (Option<u64>, Option<u64>, Option<u64>, Option<&'static str>) {
     let mut nsis_off = None;
     let mut embedded_7z = None;
+    let mut inno_off = None;
     let mut embedded_kind = None;
     let mut pos = start_off.min(file_len);
     let max_pos = start_off.saturating_add(128 * 1024 * 1024).min(file_len);
@@ -633,8 +1276,14 @@ fn scan_file_for_markers(
             embedded_7z = Some(pos + rel as u64);
             embedded_kind = Some("7z");
         }
-        if embedded_7z.is_none() && find_bytes(chunk, b"Inno Setup Setup Data").is_some() {
-            embedded_kind = Some("inno_setup");
+        if inno_off.is_none()
+            && let Some(rel) = find_bytes(chunk, INNO_BANNER_PREFIX)
+                .or_else(|| find_bytes(chunk, b"Inno Setup Setup Data"))
+        {
+            inno_off = Some(pos + rel as u64);
+            if embedded_7z.is_none() {
+                embedded_kind = Some("inno_setup");
+            }
         }
         if nsis_off.is_some() && embedded_7z.is_some() {
             break;
@@ -644,7 +1293,7 @@ fn scan_file_for_markers(
         }
         pos += (to_read - 32) as u64;
     }
-    (nsis_off, embedded_7z, embedded_kind)
+    (nsis_off, embedded_7z, inno_off, embedded_kind)
 }
 
 impl VirtualDesktopContainer {
@@ -684,6 +1333,39 @@ impl VirtualDesktopContainer {
                 embedded_archive_kind: Some("7z".to_owned()),
                 entries,
                 seven_z: Some(sz),
+                inno: None,
+                inner_zip_member: None,
+            });
+        }
+
+        // Direct Inno Setup `Setup.0` / `.bin` slice starting with `Inno Setup Setup Data`
+        if head.starts_with(INNO_BANNER_PREFIX) || head.starts_with(b"Inno Setup Setup Data") {
+            let inno_arch = parse_inno_setup_at(&mut file, file_size, 0)?;
+            let entries = inno_arch
+                .files
+                .iter()
+                .map(|f| InstallerEntry {
+                    virtual_path: f.virtual_path.clone(),
+                    size: f.unpacked_size,
+                    offset: f.data_offset,
+                    method: match f.codec {
+                        InnoChunkCodec::Stored => "inno_stored".to_owned(),
+                        InnoChunkCodec::Zlib => "inno_zlib".to_owned(),
+                        InnoChunkCodec::Deflate => "inno_deflate".to_owned(),
+                        InnoChunkCodec::Lzma1 => "inno_lzma1".to_owned(),
+                    },
+                })
+                .collect();
+            return Ok(Self {
+                path: path.to_path_buf(),
+                kind: InstallerKind::InnoSetup,
+                file_size,
+                overlay_offset: Some(0),
+                embedded_archive_offset: Some(0),
+                embedded_archive_kind: Some(inno_arch.version.clone()),
+                entries,
+                seven_z: None,
+                inno: Some(inno_arch),
                 inner_zip_member: None,
             });
         }
@@ -723,6 +1405,7 @@ impl VirtualDesktopContainer {
                     embedded_archive_kind: Some("nupkg".to_owned()),
                     entries,
                     seven_z: None,
+                    inno: None,
                     inner_zip_member: None,
                 });
             }
@@ -750,6 +1433,7 @@ impl VirtualDesktopContainer {
                     embedded_archive_kind: Some(exe_name.clone()),
                     entries,
                     seven_z: None,
+                    inno: None,
                     inner_zip_member: Some(exe_name),
                 });
             }
@@ -759,7 +1443,7 @@ impl VirtualDesktopContainer {
         // PE installer (.exe)
         let ov_off = read_pe_overlay_offset(&head);
         let scan_start = ov_off.unwrap_or(0);
-        let (nsis_off, embedded_7z, embedded_kind) =
+        let (nsis_off, embedded_7z, inno_off, embedded_kind) =
             scan_file_for_markers(&mut file, file_size, scan_start);
 
         if let Some(sz_off) = embedded_7z {
@@ -792,6 +1476,7 @@ impl VirtualDesktopContainer {
                 embedded_archive_kind: Some("7z".to_owned()),
                 entries,
                 seven_z: sz_opt,
+                inno: None,
                 inner_zip_member: None,
             });
         }
@@ -822,20 +1507,46 @@ impl VirtualDesktopContainer {
                 embedded_archive_kind: asar_hit.map(|_| "asar".to_owned()),
                 entries,
                 seven_z: None,
+                inno: None,
                 inner_zip_member: None,
             });
         }
 
         if embedded_kind == Some("inno_setup") {
+            let banner_off = inno_off.or(ov_off).unwrap_or(0);
+            let inno_opt = parse_inno_setup_at(&mut file, file_size, banner_off).ok();
+            let entries = inno_opt
+                .as_ref()
+                .map(|ia| {
+                    ia.files
+                        .iter()
+                        .map(|f| InstallerEntry {
+                            virtual_path: f.virtual_path.clone(),
+                            size: f.unpacked_size,
+                            offset: f.data_offset,
+                            method: match f.codec {
+                                InnoChunkCodec::Stored => "inno_stored".to_owned(),
+                                InnoChunkCodec::Zlib => "inno_zlib".to_owned(),
+                                InnoChunkCodec::Deflate => "inno_deflate".to_owned(),
+                                InnoChunkCodec::Lzma1 => "inno_lzma1".to_owned(),
+                            },
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
             return Ok(Self {
                 path: path.to_path_buf(),
                 kind: InstallerKind::InnoSetup,
                 file_size,
                 overlay_offset: ov_off,
-                embedded_archive_offset: ov_off,
-                embedded_archive_kind: Some("inno_setup".to_owned()),
-                entries: Vec::new(),
+                embedded_archive_offset: Some(banner_off),
+                embedded_archive_kind: inno_opt
+                    .as_ref()
+                    .map(|ia| ia.version.clone())
+                    .or_else(|| Some("inno_setup".to_owned())),
+                entries,
                 seven_z: None,
+                inno: inno_opt,
                 inner_zip_member: None,
             });
         }
@@ -856,6 +1567,7 @@ impl VirtualDesktopContainer {
                     embedded_archive_kind: Some("zip_overlay".to_owned()),
                     entries: Vec::new(),
                     seven_z: None,
+                    inno: None,
                     inner_zip_member: None,
                 });
             }
@@ -868,7 +1580,7 @@ impl VirtualDesktopContainer {
         Self::open(path).ok().map(|c| c.kind)
     }
 
-    /// Read a specific virtual member inside a 7z/ZIP installer container into RAM.
+    /// Read a specific virtual member inside a 7z/Inno/ZIP installer container into RAM.
     pub fn read_entry(&self, virtual_path: &str) -> Result<Vec<u8>> {
         if let Some(ref sz) = self.seven_z {
             let (idx, (nm, _, fidx_opt)) = sz
@@ -882,15 +1594,24 @@ impl VirtualDesktopContainer {
             let _ = (idx, nm);
             let fidx = fidx_opt.context("7z entry is empty/directory")?;
             let folder = sz.folders.get(fidx).context("7z folder missing")?;
-            ensure!(
-                folder.pack_size <= MAX_7Z_UNPACK_BYTES as u64,
-                "7z packed folder exceeds limit"
-            );
             let mut file = File::open(&self.path)?;
-            file.seek(SeekFrom::Start(folder.pack_offset))?;
-            let mut packed = vec![0u8; usize::try_from(folder.pack_size)?];
-            file.read_exact(&mut packed)?;
-            return decompress_7z_folder_stream(folder, &packed);
+            return read_and_decompress_7z_folder(&mut file, folder);
+        }
+        if let Some(ref inno) = self.inno {
+            ensure!(
+                !inno.encrypted,
+                "Inno Setup archive is encrypted/password-protected"
+            );
+            let hit = inno
+                .files
+                .iter()
+                .find(|e| {
+                    e.virtual_path.eq_ignore_ascii_case(virtual_path)
+                        || e.virtual_path.ends_with(virtual_path)
+                })
+                .with_context(|| format!("Inno Setup entry '{virtual_path}' not found"))?;
+            let mut file = File::open(&self.path)?;
+            return decompress_inno_entry(&mut file, hit);
         }
         if matches!(
             self.kind,
@@ -935,11 +1656,28 @@ impl VirtualDesktopContainer {
                 if folder.pack_size > MAX_7Z_UNPACK_BYTES as u64 {
                     continue;
                 }
-                file.seek(SeekFrom::Start(folder.pack_offset))?;
-                let mut packed = vec![0u8; usize::try_from(folder.pack_size)?];
-                file.read_exact(&mut packed)?;
-                let decoded = decompress_7z_folder_stream(folder, &packed)?;
+                let decoded = read_and_decompress_7z_folder(&mut file, folder)?;
                 let rel = sanitize_rel_path(nm);
+                let dst = out_dir.join(&rel);
+                if let Some(p) = dst.parent() {
+                    fs::create_dir_all(p)?;
+                }
+                fs::write(&dst, decoded)?;
+                written.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        } else if let Some(ref inno) = self.inno
+            && !inno.encrypted
+            && !inno.files.is_empty()
+        {
+            let mut file = File::open(&self.path)?;
+            let mut total = 0usize;
+            for entry in &inno.files {
+                let decoded = decompress_inno_entry(&mut file, entry)?;
+                if total.saturating_add(decoded.len()) > MAX_7Z_UNPACK_BYTES {
+                    break;
+                }
+                total += decoded.len();
+                let rel = sanitize_rel_path(&entry.virtual_path);
                 let dst = out_dir.join(&rel);
                 if let Some(p) = dst.parent() {
                     fs::create_dir_all(p)?;
@@ -987,15 +1725,21 @@ impl VirtualDesktopContainer {
         extracted_count: usize,
         written_files: Vec<String>,
     ) -> DesktopInstallerReport {
+        let inno_encrypted = self.inno.as_ref().is_some_and(|ia| ia.encrypted);
         let status = match self.kind {
-            InstallerKind::InnoSetup => "partial",
+            InstallerKind::InnoSetup if inno_encrypted || self.entries.is_empty() => "partial",
             _ if self.entries.is_empty() => "partial",
             _ => "complete",
         };
         let message = match self.kind {
-            InstallerKind::InnoSetup => {
-                Some("Inno Setup banner detected; proprietary/encrypted Inno chunks are reported as partial".to_owned())
-            }
+            InstallerKind::InnoSetup if inno_encrypted => Some(
+                "Inno Setup archive is password-protected/encrypted; reported as partial"
+                    .to_owned(),
+            ),
+            InstallerKind::InnoSetup if self.entries.is_empty() => Some(
+                "Inno Setup banner detected; proprietary/encrypted Inno chunks are reported as partial"
+                    .to_owned(),
+            ),
             _ => None,
         };
         DesktopInstallerReport {
@@ -1096,5 +1840,148 @@ pub fn fuzz_probe_installer_bytes(bytes: &[u8]) {
         let mut copy = bytes.to_vec();
         decode_bcj_x86(&mut copy);
     }
+    if bytes.len() >= 16 {
+        let q = bytes.len() / 4;
+        let _ = decode_bcj2(
+            &bytes[..q],
+            &bytes[q..2 * q],
+            &bytes[2 * q..3 * q],
+            &bytes[3 * q..],
+            (q * 2).min(4096),
+        );
+    }
+    if find_bytes(&bytes[..bytes.len().min(512)], b"Inno Setup Setup Data").is_some() {
+        let _ = parse_inno_setup_bytes(bytes, 0);
+    }
     let _ = Cursor::new(bytes);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write as _;
+
+    #[test]
+    fn bcj2_four_stream_decoder_reconstructs_x86_call_and_jump_targets() {
+        let main = [0x55u8, 0xE8, 0xE9, 0xC3];
+        let call = 0x0000_1006u32.to_be_bytes();
+        let jump = 0x0000_200Bu32.to_be_bytes();
+        let rc = [0x00u8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
+        let out = decode_bcj2(&main, &call, &jump, &rc, 12).expect("decode bcj2");
+        assert_eq!(
+            out,
+            vec![
+                0x55,
+                0xE8, 0x00, 0x10, 0x00, 0x00,
+                0xE9, 0x00, 0x20, 0x00, 0x00,
+                0xC3,
+            ]
+        );
+    }
+
+    #[test]
+    fn seven_z_bcj2_multi_stream_archive_unpacks_in_ram() {
+        let main = [0x90u8, 0xE8, 0xC3];
+        let call = 0x0000_0406u32.to_be_bytes();
+        let jump: [u8; 0] = [];
+        let rc = [0x00u8, 0xFF, 0xFF, 0xFF, 0xFF];
+        let mut packed_data = Vec::new();
+        packed_data.extend_from_slice(&main);
+        packed_data.extend_from_slice(&call);
+        packed_data.extend_from_slice(&jump);
+        packed_data.extend_from_slice(&rc);
+
+        let mut name_body = vec![0u8];
+        for ch in "app.exe".encode_utf16() {
+            name_body.extend_from_slice(&ch.to_le_bytes());
+        }
+        name_body.extend_from_slice(&[0, 0]);
+
+        let mut hdr = vec![
+            0x01, 0x04, 0x06, 0x00, 0x04, 0x09, 3, 4, 0, 5, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x01,
+            0x14, 0x03, 0x03, 0x01, 0x1b, 0x04, 0x01, 0x00, 0x01, 0x02, 0x03, 0x0c, 0x07, 0x00,
+            0x00, 0x05, 0x01, 0x11, name_body.len() as u8,
+        ];
+        hdr.extend_from_slice(&name_body);
+        hdr.extend_from_slice(&[0x00, 0x00]);
+
+        let next_hdr_off = packed_data.len() as u64;
+        let next_hdr_sz = hdr.len() as u64;
+        let next_hdr_crc = crc32(&hdr);
+        let mut start_tail = [0u8; 20];
+        start_tail[0..8].copy_from_slice(&next_hdr_off.to_le_bytes());
+        start_tail[8..16].copy_from_slice(&next_hdr_sz.to_le_bytes());
+        start_tail[16..20].copy_from_slice(&next_hdr_crc.to_le_bytes());
+        let start_crc = crc32(&start_tail);
+
+        let mut archive = Vec::new();
+        archive.extend_from_slice(SEVEN_Z_MAGIC);
+        archive.extend_from_slice(&[0x00, 0x04]);
+        archive.extend_from_slice(&start_crc.to_le_bytes());
+        archive.extend_from_slice(&start_tail);
+        archive.extend_from_slice(&packed_data);
+        archive.extend_from_slice(&hdr);
+
+        let td = crate::oss_resolver::create_scoped_temp_dir("bcj2_7z_test").unwrap();
+        let p = td.path().join("setup.7z");
+        fs::write(&p, &archive).unwrap();
+
+        let vc = VirtualDesktopContainer::open(&p).expect("open 7z bcj2");
+        assert_eq!(vc.entries.len(), 1);
+        assert_eq!(vc.entries[0].virtual_path, "app.exe");
+        let unpacked = vc.read_entry("app.exe").expect("unpack bcj2 entry");
+        assert_eq!(unpacked, vec![0x90, 0xE8, 0x00, 0x04, 0x00, 0x00, 0xC3]);
+    }
+
+    #[test]
+    fn inno_setup_unencrypted_zlib_extracts_complete_and_encrypted_stays_partial() {
+        let mut banner = [0u8; 64];
+        let b_str = b"Inno Setup Setup Data (6.2.2)";
+        banner[..b_str.len()].copy_from_slice(b_str);
+
+        let hdr_plain = b"AppName=SyntheticDesktop\0{app}\\resources\\main.js\0";
+        let mut z_hdr_enc = ZlibEncoder::new(Vec::new(), Compression::default());
+        z_hdr_enc.write_all(hdr_plain).unwrap();
+        let z_hdr = z_hdr_enc.finish().unwrap();
+
+        let mut ov = Vec::new();
+        ov.extend_from_slice(&banner);
+        ov.extend_from_slice(&0u32.to_le_bytes());
+        ov.push(1);
+        ov.extend_from_slice(&crc32(&z_hdr).to_le_bytes());
+        ov.extend_from_slice(&z_hdr);
+
+        let file_body = b"export const BOOT = 'inno_unpacked_ok';\n";
+        let mut z_file_enc = ZlibEncoder::new(Vec::new(), Compression::default());
+        z_file_enc.write_all(file_body).unwrap();
+        let z_file = z_file_enc.finish().unwrap();
+        ov.extend_from_slice(INNO_STREAM_ZLIB_MAGIC);
+        ov.extend_from_slice(&(z_file.len() as u32).to_le_bytes());
+        ov.extend_from_slice(&(file_body.len() as u32).to_le_bytes());
+        ov.extend_from_slice(&z_file);
+
+        let td = crate::oss_resolver::create_scoped_temp_dir("inno_test").unwrap();
+        let p = td.path().join("inno_unencrypted.bin");
+        fs::write(&p, &ov).unwrap();
+
+        let out_dir = td.path().join("unpacked");
+        let rep = inspect_or_unpack_installer(&p, Some(&out_dir), false).expect("unpack inno");
+        assert_eq!(rep.status, "complete");
+        assert_eq!(rep.extracted_count, 1);
+        assert_eq!(rep.entries[0].virtual_path, "resources/main.js");
+        let disk_bytes = fs::read(out_dir.join("resources/main.js")).unwrap();
+        assert_eq!(disk_bytes, file_body);
+
+        let mut enc_ov = Vec::new();
+        enc_ov.extend_from_slice(&banner);
+        enc_ov.extend_from_slice(&0u32.to_le_bytes());
+        enc_ov.push(0x81);
+        enc_ov.extend_from_slice(b"ENCRYPTED_PAYLOAD");
+        let p_enc = td.path().join("inno_encrypted.bin");
+        fs::write(&p_enc, &enc_ov).unwrap();
+        let rep_enc = inspect_or_unpack_installer(&p_enc, None, true).expect("inspect enc inno");
+        assert_eq!(rep_enc.status, "partial");
+        assert!(rep_enc.message.as_deref().unwrap_or("").contains("partial"));
+    }
 }

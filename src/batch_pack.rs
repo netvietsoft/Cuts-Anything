@@ -4319,8 +4319,9 @@ mod tests {
         let packs = directory(&root, BINARY)?;
         let id = sha256_hex(manifest);
         assert_eq!(find(&packs, 0x1000, Kind::Graph, Some(&id))?.len(), 1);
+        let published_verbatim = fs::canonicalize(&published)?;
         let grant = std::process::Command::new("icacls")
-            .arg(&published)
+            .arg(&published_verbatim)
             .arg("/grant")
             .arg("*S-1-1-0:(R)")
             .output()?;
