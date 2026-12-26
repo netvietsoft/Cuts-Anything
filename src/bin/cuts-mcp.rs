@@ -4227,6 +4227,48 @@ struct RenderCppAstRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct EmitCompilableCpp17Request {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Optional substring filter matching class or function names.
+    class_filter: Option<String>,
+    /// Maximum functions to emit (default 64, max 4096; 0 = all).
+    max_functions: Option<usize>,
+    /// Output style: `handwritten` (default) or `forensic`.
+    style: Option<String>,
+    /// NEON/SIMD rendering style: `vector-ops` (default) or `intrinsics`.
+    neon_style: Option<String>,
+    /// Verify object compilation with Host `clang++ -std=c++17` (default true).
+    verify_compile: Option<bool>,
+    /// Also verify `-shared` library linking across compiled object files (default false).
+    verify_link: Option<bool>,
+    /// Also verify cross-compilation with Android NDK clang++ if installed (default false).
+    verify_ndk: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuditPartialDecompilationRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Maximum functions to audit (default 256; 0 = all).
+    max_functions: Option<usize>,
+    /// Number of top unmodeled mnemonics to report (default 30, max 100).
+    top_opcodes: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VerifyCpp17EquivalenceRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Maximum scalar + memory functions to test (default 24, max 128).
+    max_functions: Option<usize>,
+    /// Deterministic test vectors per function (default 16, max 64).
+    vectors: Option<usize>,
+    /// Also verify pointer/buffer functions via post-call output memory hashes (default true).
+    include_memory_functions: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RenderCsharpAstRequest {
     /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
     binary_id: String,
@@ -17486,6 +17528,136 @@ impl Cuts {
         })
         .await
     }
+
+    #[tool(
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Emit a directly compilable hand-written-style CMake C++17 project (with recovered OOP structs, RTTI inheritance, .rodata global initializers, JNI/vtable decoding, and optional clang++/NDK/shared-link verification) into a store-confined directory."
+    )]
+    async fn emit_compilable_cpp17(
+        &self,
+        Parameters(request): Parameters<EmitCompilableCpp17Request>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let id_out = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let out_dir = state.store.join("cpp17_projects").join(&id_out);
+            let verify_link = request.verify_link.unwrap_or(false);
+            let opts = cuts::cpp_compilable_emitter::CompilableCppOptions {
+                max_functions: request.max_functions.unwrap_or(64).min(4096),
+                class_filter: request.class_filter.clone(),
+                handwritten_style: !request
+                    .style
+                    .as_deref()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("forensic")),
+                neon_style: cuts::decompile::float_expr::NeonStyle::parse(
+                    request.neon_style.as_deref().unwrap_or("vector-ops"),
+                ),
+                max_string_len: 65_536,
+                verify_compile: request.verify_compile.unwrap_or(true) || verify_link,
+                verify_level: if verify_link {
+                    cuts::verify_syntax::CppVerifyLevel::SharedLink
+                } else {
+                    cuts::verify_syntax::CppVerifyLevel::ObjectCompile
+                },
+                verify_ndk: request.verify_ndk.unwrap_or(false),
+                store_dir: Some(state.store.clone()),
+            };
+            let rep = cuts::cpp_compilable_emitter::emit_compilable_cpp17_project(
+                &path, &out_dir, &opts,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Audit a native binary for decompilation partial rates, binary health classification (healthy, truncated_elf, vm_obfuscated), diagnostic reasons, and top unmodeled opcodes."
+    )]
+    async fn audit_partial_decompilation(
+        &self,
+        Parameters(request): Parameters<AuditPartialDecompilationRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let opts = cuts::partial_audit::PartialAuditOptions {
+                max_functions: request.max_functions.unwrap_or(256).min(100_000),
+                top_opcodes: request.top_opcodes.unwrap_or(30).clamp(1, 100),
+                store_dir: Some(state.store.clone()),
+                healthy_only: false,
+            };
+            let rep = cuts::partial_audit::audit_path(&path, &opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run differential semantic equivalence verification comparing compiled reconstructed C++17 functions (both pure scalar and memory/pointer-buffer routines) bit-for-bit against cuts::emulate on the original native binary."
+    )]
+    async fn verify_cpp17_equivalence(
+        &self,
+        Parameters(request): Parameters<VerifyCpp17EquivalenceRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let id_out = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let existing_proj = state.store.join("cpp17_projects").join(&id_out);
+            let _temp_ws;
+            let proj_dir = if existing_proj.join("src").is_dir() {
+                existing_proj
+            } else {
+                let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_cpp17_equiv")?;
+                let emit_opts = cuts::cpp_compilable_emitter::CompilableCppOptions {
+                    max_functions: 128,
+                    class_filter: None,
+                    handwritten_style: true,
+                    neon_style: cuts::decompile::float_expr::NeonStyle::VectorOps,
+                    max_string_len: 65_536,
+                    verify_compile: false,
+                    verify_level: cuts::verify_syntax::CppVerifyLevel::ObjectCompile,
+                    verify_ndk: false,
+                    store_dir: Some(state.store.clone()),
+                };
+                let _ = cuts::cpp_compilable_emitter::emit_compilable_cpp17_project(
+                    &path,
+                    ws.path(),
+                    &emit_opts,
+                )?;
+                let p = ws.path().to_path_buf();
+                _temp_ws = ws;
+                p
+            };
+            let opts = cuts::verify_equivalence::EquivalenceOptions {
+                max_functions: request.max_functions.unwrap_or(24).clamp(1, 128),
+                vectors_per_function: request.vectors.unwrap_or(16).clamp(1, 64),
+                store_dir: Some(state.store.clone()),
+                include_memory_functions: request.include_memory_functions.unwrap_or(true),
+            };
+            let rep =
+                cuts::verify_equivalence::verify_project_equivalence(&path, &proj_dir, &opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -25409,6 +25581,7 @@ mod tests {
                 "analyze_vm_dispatcher",
                 "audit_adversarial_parity",
                 "audit_mobile_protectors",
+                "audit_partial_decompilation",
                 "audit_patch_diff",
                 "audit_post_quantum_crypto",
                 "audit_taint",
@@ -25553,6 +25726,7 @@ mod tests {
                 "triage_memory_dump",
                 "triage_uefi",
                 "unpack_sample",
+                "verify_cpp17_equivalence",
                 "verify_emitted_syntax",
                 "verify_reconstructed_build",
                 "verify_secp256k1",

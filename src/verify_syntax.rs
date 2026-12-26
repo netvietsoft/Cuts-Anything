@@ -676,6 +676,10 @@ pub fn verify_cpp17_project(
                         }
                         CppVerifyLevel::ObjectCompile | CppVerifyLevel::SharedLink => {
                             let o = obj_dir.join(format!("tu_{idx:04}.o"));
+                            if android_ndk || (!cfg!(windows) && level == CppVerifyLevel::SharedLink)
+                            {
+                                cmd.arg("-fPIC");
+                            }
                             cmd.args(["-c", "-O0"]).arg(&cf_clean).arg("-o").arg(&o);
                             Some(o)
                         }
@@ -786,10 +790,34 @@ pub fn verify_cpp17_project(
 
     // Optional SharedLink check across all compiled `.o` files.
     if level == CppVerifyLevel::SharedLink && files_failed == 0 && !obj_files.is_empty() {
+        // On non-Android hosts, compile `sdk_stubs_impl.cpp` (if not already present) so
+        // `extern "C"` JNI/Android/GLES/EGL symbols resolve cleanly under COFF/PE & ELF linkers.
+        let mut link_objs = obj_files.clone();
+        if !android_ndk {
+            let stub_cpp = obj_dir.join("_cuts_sdk_stubs_impl.cpp");
+            let stub_obj = obj_dir.join("_cuts_sdk_stubs_impl.o");
+            if fs::write(&stub_cpp, crate::cpp_runtime_assets::SDK_STUBS_IMPL_CPP).is_ok() {
+                let mut sc = Command::new(&compiler_path);
+                sc.args(["-std=c++17", "-O0", "-Wno-unused", "-c"]);
+                sc.arg("-I").arg(&inc_dir);
+                if stubs_dir.is_dir() {
+                    sc.arg("-I").arg(&stubs_dir);
+                }
+                sc.arg(&stub_cpp).arg("-o").arg(&stub_obj);
+                if let Ok(sout) = sc.output()
+                    && sout.status.success()
+                {
+                    link_objs.push(stub_obj);
+                }
+            }
+        }
+
         let so_out = obj_dir.join(if android_ndk {
             "libreconstructed.so"
-        } else {
+        } else if cfg!(windows) {
             "reconstructed.dll"
+        } else {
+            "libreconstructed.so"
         });
         let mut cmd = if compiler_path
             .extension()
@@ -804,10 +832,12 @@ pub fn verify_cpp17_project(
         cmd.arg("-shared");
         if android_ndk {
             cmd.arg("-Wl,--allow-shlib-undefined");
+        } else if cfg!(windows) {
+            cmd.arg("-Wl,--export-all-symbols");
         } else {
             cmd.arg("-Wl,--unresolved-symbols=ignore-all");
         }
-        for o in &obj_files {
+        for o in &link_objs {
             cmd.arg(o);
         }
         cmd.arg("-o").arg(&so_out);
@@ -816,12 +846,13 @@ pub fn verify_cpp17_project(
         {
             error_count += 1;
             let stderr = String::from_utf8_lossy(&out.stderr);
-            for line in stderr.lines().take(5) {
+            for line in stderr.lines().take(8) {
                 if errors.len() < MAX_REPORTED_ERRORS {
                     errors.push(format!("link: {}", line.trim()));
                 }
             }
         }
+        let _ = fs::remove_dir_all(&obj_dir);
     }
 
     let pass_rate_pct = if cpp_files.is_empty() {

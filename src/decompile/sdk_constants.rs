@@ -289,12 +289,78 @@ fn android_log_prio(val: u64) -> Option<&'static str> {
     }
 }
 
+/// Win32 / Direct3D9 magic constant decoders (for PE x86/x86_64 reconstructed C++17).
+fn win32_access_mask(val: u64) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut rem = val;
+    for (bit, name) in [
+        (0x8000_0000u64, "cuts_win32::kGenericRead"),
+        (0x4000_0000u64, "cuts_win32::kGenericWrite"),
+    ] {
+        if (rem & bit) == bit {
+            parts.push(name);
+            rem &= !bit;
+        }
+    }
+    if !parts.is_empty() && rem == 0 {
+        Some(parts.join(" | "))
+    } else {
+        None
+    }
+}
+
+fn win32_creation_disposition(val: u64) -> Option<&'static str> {
+    match val {
+        2 => Some("cuts_win32::kCreateAlways"),
+        3 => Some("cuts_win32::kOpenExisting"),
+        _ => None,
+    }
+}
+
+fn win32_mem_alloc_type(val: u64) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut rem = val;
+    for (bit, name) in [
+        (0x1000u64, "cuts_win32::kMemCommit"),
+        (0x2000u64, "cuts_win32::kMemReserve"),
+        (0x8000u64, "cuts_win32::kMemRelease"),
+    ] {
+        if (rem & bit) == bit {
+            parts.push(name);
+            rem &= !bit;
+        }
+    }
+    if !parts.is_empty() && rem == 0 {
+        Some(parts.join(" | "))
+    } else {
+        None
+    }
+}
+
+fn win32_page_protect(val: u64) -> Option<&'static str> {
+    match val {
+        0x04 => Some("cuts_win32::kPageReadWrite"),
+        0x40 => Some("cuts_win32::kPageExecuteReadWrite"),
+        _ => None,
+    }
+}
+
 /// Apply context-scoped constant symbolization for `(callee, arg_index, arg_value)`.
 fn symbolize_call_arg(callee: &str, arg_idx: usize, raw_arg: &str) -> Option<String> {
     let val = parse_u64_literal(raw_arg)?;
     match callee {
         "__android_log_print" | "__android_log_write" if arg_idx == 0 => {
             android_log_prio(val).map(str::to_owned)
+        }
+        "CreateFileA" | "CreateFileW" if arg_idx == 1 => win32_access_mask(val),
+        "CreateFileA" | "CreateFileW" if arg_idx == 4 => {
+            win32_creation_disposition(val).map(str::to_owned)
+        }
+        "VirtualAlloc" if arg_idx == 2 => win32_mem_alloc_type(val),
+        "VirtualAlloc" if arg_idx == 3 => win32_page_protect(val).map(str::to_owned),
+        "VirtualProtect" if arg_idx == 2 => win32_page_protect(val).map(str::to_owned),
+        "WaitForSingleObject" if arg_idx == 1 && val == 0xffff_ffff => {
+            Some("cuts_win32::kInfinite".to_owned())
         }
         "glClear" if arg_idx == 0 => gl_clear_mask(val),
         "glActiveTexture" if arg_idx == 0 => gl_constant_name(val),
@@ -377,6 +443,11 @@ pub fn symbolize_sdk_and_fix_jni(
         let known_callees = [
             "__android_log_print",
             "__android_log_write",
+            "CreateFileA",
+            "CreateFileW",
+            "VirtualAlloc",
+            "VirtualProtect",
+            "WaitForSingleObject",
             "glClear",
             "glActiveTexture",
             "glBindTexture",

@@ -1667,7 +1667,9 @@ impl<'a> V8ByteSource<'a> {
 enum V8Slot {
     Ref(usize),
     Root(u32),
+    #[allow(dead_code)]
     RoRef(u32, u32),
+    #[allow(dead_code)]
     Cache(u32),
     Raw(u64),
 }
@@ -1728,7 +1730,7 @@ impl<'a> V8SnapshotDeserializer<'a> {
                 None
             }
         } else if (raw & 0xffff_ffff) == 0 {
-            Some(((raw as i64) >> 32))
+            Some((raw as i64) >> 32)
         } else {
             None
         }

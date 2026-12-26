@@ -330,6 +330,7 @@ enum DartHeapObj {
 #[derive(Debug, Default, Clone)]
 struct ClusteredDecodeResult {
     objects: BTreeMap<u32, DartHeapObj>,
+    #[allow(dead_code)]
     max_ref: u32,
     strings: Vec<String>,
     libraries: Vec<String>,

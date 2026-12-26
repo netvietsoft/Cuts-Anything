@@ -213,11 +213,11 @@ fn extract_value_operands(args_str: &str) -> Vec<String> {
     for raw in split_top_level_args(args_str) {
         if let Some((k, v)) = raw.split_once('=') {
             let key = k.trim();
-            if matches!(key, "fpcr" | "fpsr" | "mxcsr" | "nzcv" | "flags") {
+            if matches!(key, "fpcr" | "fpsr" | "fpscr" | "mxcsr" | "nzcv" | "flags") {
                 continue;
             }
             out.push(v.trim().to_owned());
-        } else if !matches!(raw.as_str(), "fpcr" | "mxcsr" | "nzcv") {
+        } else if !matches!(raw.as_str(), "fpcr" | "fpscr" | "mxcsr" | "nzcv") {
             out.push(raw);
         }
     }
@@ -310,10 +310,71 @@ fn lower_single_intrinsic(
         }
     }
 
-    // 2. AArch64 scalar float ops: `__aarch64_float_bits{16,32,64}_{op}`
+    // 2. AArch64, x86/x86_64 SSE/AVX, & ARM32 VFP scalar float ops
+    if let Some(sse_op) = name
+        .strip_prefix("__x86_sse_")
+        .or_else(|| name.strip_prefix("__x86_avx_"))
+        .or_else(|| name.strip_prefix("__x86_"))
+    {
+        let mapped = match sse_op {
+            "addss" => Some((32u16, "add")),
+            "subss" => Some((32, "sub")),
+            "mulss" => Some((32, "mul")),
+            "divss" => Some((32, "div")),
+            "sqrtss" => Some((32, "sqrt")),
+            "minss" => Some((32, "min")),
+            "maxss" => Some((32, "max")),
+            "addsd" => Some((64, "add")),
+            "subsd" => Some((64, "sub")),
+            "mulsd" => Some((64, "mul")),
+            "divsd" => Some((64, "div")),
+            "sqrtsd" => Some((64, "sqrt")),
+            "minsd" => Some((64, "min")),
+            "maxsd" => Some((64, "max")),
+            "cvtsi2ss" | "cvtsd2ss" => Some((32, "convert")),
+            "cvtsi2sd" | "cvtss2sd" => Some((64, "convert")),
+            _ => None,
+        };
+        if let Some((bits, op_kind)) = mapped {
+            let suffix = if bits == 64 { "" } else { "f" };
+            let dst_ty = if bits == 64 { "double" } else { "float" };
+            let f = |idx: usize, st: &mut FloatLowerStats| -> Option<String> {
+                ops.get(idx).map(|e| format_float_operand(e, bits, st))
+            };
+            match op_kind {
+                "add" => return Some(format!("({} + {})", f(0, stats)?, f(1, stats)?)),
+                "sub" => return Some(format!("({} - {})", f(0, stats)?, f(1, stats)?)),
+                "mul" => return Some(format!("({} * {})", f(0, stats)?, f(1, stats)?)),
+                "div" => return Some(format!("({} / {})", f(0, stats)?, f(1, stats)?)),
+                "sqrt" => return Some(format!("std::sqrt{suffix}({})", f(0, stats)?)),
+                "min" => return Some(format!("std::fmin{suffix}({}, {})", f(0, stats)?, f(1, stats)?)),
+                "max" => return Some(format!("std::fmax{suffix}({}, {})", f(0, stats)?, f(1, stats)?)),
+                "convert" => return Some(format!("static_cast<{dst_ty}>({})", f(0, stats)?)),
+                _ => {}
+            }
+        }
+        if matches!(sse_op, "addps" | "subps" | "mulps" | "divps")
+            && ops.len() >= 2
+        {
+            stats.neon_ops_lowered += 1;
+            let op_sym = match sse_op {
+                "addps" => "+",
+                "subps" => "-",
+                "mulps" => "*",
+                _ => "/",
+            };
+            return Some(format!(
+                "(cuts::f32x4::from_raw({}) {op_sym} cuts::f32x4::from_raw({}))",
+                ops[0], ops[1]
+            ));
+        }
+    }
+
     if let Some(rest) = name
         .strip_prefix("__aarch64_float_bits")
         .or_else(|| name.strip_prefix("__x86_float_bits"))
+        .or_else(|| name.strip_prefix("__arm_float_bits"))
+        .or_else(|| name.strip_prefix("__arm_vfp_bits"))
     {
         let (bits, op_name) = if let Some(r) = rest.strip_prefix("32_") {
             (32u16, r)
@@ -535,6 +596,26 @@ fn rewrite_intrinsics_in_line(line: &str, neon: NeonStyle, stats: &mut FloatLowe
             "__aarch64_float_",
             "__aarch64_vector_float_",
             "__x86_float_bits",
+            "__x86_sse_",
+            "__x86_avx_",
+            "__x86_addss",
+            "__x86_subss",
+            "__x86_mulss",
+            "__x86_divss",
+            "__x86_sqrtss",
+            "__x86_minss",
+            "__x86_maxss",
+            "__x86_addsd",
+            "__x86_subsd",
+            "__x86_mulsd",
+            "__x86_divsd",
+            "__x86_sqrtsd",
+            "__x86_addps",
+            "__x86_subps",
+            "__x86_mulps",
+            "__x86_divps",
+            "__arm_float_bits",
+            "__arm_vfp_bits",
         ];
         // Pick the right-most (innermost) intrinsic first so nested calls fold bottom-up.
         let mut best: Option<usize> = None;

@@ -40,12 +40,56 @@ pub struct RecoveredField {
     pub offset: u64,
     pub name: String,
     pub cpp_type: Option<String>, // None => cuts::FieldRef
+    pub is_direct_member: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ClassHierarchyInfo {
+    /// Direct base class names recovered from Itanium or MSVC RTTI.
+    pub base_classes: Vec<String>,
+    /// Virtual method VA -> vtable slot index recovered from `ClassModel`.
+    pub virtual_slots: BTreeMap<u64, usize>,
+}
+
+/// Extract per-class RTTI base hierarchy and vtable slot metadata from `ClassModel`
+/// (works uniformly across ELF/Mach-O Itanium ABI and Windows PE MSVC RTTI).
+pub fn build_hierarchy_map(model: &crate::classes::ClassModel) -> BTreeMap<String, ClassHierarchyInfo> {
+    let mut out: BTreeMap<String, ClassHierarchyInfo> = BTreeMap::new();
+    for cls in &model.classes {
+        let short = cls.name.rsplit("::").next().unwrap_or(&cls.name).trim();
+        let key = sanitize_cpp_ident(short);
+        if key.is_empty() {
+            continue;
+        }
+        let entry = out.entry(key).or_default();
+        for base in &cls.bases {
+            if base.direct && !base.virtual_base {
+                let bshort = base.name.rsplit("::").next().unwrap_or(&base.name).trim();
+                let bkey = sanitize_cpp_ident(bshort);
+                if !bkey.is_empty() && !entry.base_classes.contains(&bkey) {
+                    entry.base_classes.push(bkey);
+                }
+            }
+        }
+        for &vt_idx in &cls.vtables {
+            if let Some(vt) = model.vtables.get(vt_idx) {
+                for (slot_idx, target) in vt.slots.iter().enumerate() {
+                    if let crate::classes::SlotTarget::Code(va) = target {
+                        entry.virtual_slots.entry(*va).or_insert(slot_idx);
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 #[derive(Debug, Clone)]
 pub struct MethodBinding {
     pub member_name: String,
     pub is_instance: bool,
+    pub is_virtual: bool,
+    pub vtable_slot: Option<usize>,
     pub this_param_name: String,
     pub this_param_type: String,
 }
@@ -53,7 +97,10 @@ pub struct MethodBinding {
 #[derive(Debug, Clone)]
 pub struct RecoveredClassSpec {
     pub class_name: String,
+    pub base_class: Option<String>,
+    pub external_bases: Vec<String>,
     pub storage_bytes: u64,
+    pub all_direct_fields: bool,
     pub fields: Vec<RecoveredField>,
     pub field_by_offset: BTreeMap<u64, RecoveredField>,
     pub methods: Vec<MethodBinding>,
@@ -107,7 +154,42 @@ fn is_valid_class_ident(name: &str) -> bool {
 }
 
 fn is_this_compatible_type(ty: &str) -> bool {
-    ty.ends_with('*') || matches!(ty, "uint64_t" | "uintptr_t" | "int64_t" | "jobject")
+    ty.ends_with('*')
+        || matches!(
+            ty,
+            "uint64_t" | "uintptr_t" | "int64_t" | "uint32_t" | "jobject" | "HANDLE" | "LPVOID"
+        )
+}
+
+fn field_size_align(ty: &str) -> Option<(u64, u64)> {
+    match ty {
+        "uint8_t" | "int8_t" | "bool" | "char" => Some((1, 1)),
+        "uint16_t" | "int16_t" => Some((2, 2)),
+        "uint32_t" | "int32_t" | "float" => Some((4, 4)),
+        "uint64_t" | "int64_t" | "double" => Some((8, 8)),
+        "uint128_t" | "int128_t" => Some((16, 16)),
+        _ => None,
+    }
+}
+
+/// Partition typed fields into non-overlapping naturally aligned offsets eligible for
+/// real C++17 data-member layout (`struct` fields + `static_assert(offsetof(...))`).
+fn compute_non_overlapping_typed_offsets(fields: &[RecoveredField]) -> BTreeSet<u64> {
+    let mut selected = BTreeSet::new();
+    let mut cursor = 0u64;
+    for f in fields {
+        let Some(ref ty) = f.cpp_type else {
+            continue;
+        };
+        let Some((sz, align)) = field_size_align(ty) else {
+            continue;
+        };
+        if f.offset >= cursor && (f.offset % align == 0) {
+            selected.insert(f.offset);
+            cursor = f.offset + sz;
+        }
+    }
+    selected
 }
 
 fn param_is_reassigned_or_addr_taken(param: &str, body: &[String]) -> bool {
@@ -284,6 +366,19 @@ pub fn recover_class_spec(
     items: &[ClassMethodInput<'_>],
     forbidden_names: &BTreeSet<String>,
 ) -> Option<RecoveredClassSpec> {
+    recover_class_spec_with_hierarchy(scope, items, forbidden_names, None, &BTreeSet::new())
+}
+
+/// Analyze a scope's functions with optional RTTI/vtable hierarchy metadata to synthesize
+/// a real C++17 `struct` with direct ABI-checked fields, inheritance (`Derived : public Base`),
+/// and `virtual` method annotations.
+pub fn recover_class_spec_with_hierarchy(
+    scope: &str,
+    items: &[ClassMethodInput<'_>],
+    forbidden_names: &BTreeSet<String>,
+    hierarchy: Option<&ClassHierarchyInfo>,
+    known_recovered_bases: &BTreeSet<String>,
+) -> Option<RecoveredClassSpec> {
     if items.is_empty() || !is_valid_class_ident(scope) {
         return None;
     }
@@ -324,27 +419,65 @@ pub fn recover_class_spec(
 
     let mut max_off = 0u64;
     let mut fields = Vec::with_capacity(raw_fields.len());
-    let mut field_by_offset = BTreeMap::new();
     let mut used_member_names = BTreeSet::new();
     used_member_names.insert("_raw".to_owned());
+    used_member_names.insert("_ext_raw".to_owned());
+    used_member_names.insert("AbiLayout".to_owned());
     used_member_names.insert(scope.to_owned());
 
+    let mut has_poly = false;
     for (off, kind) in raw_fields {
         max_off = max_off.max(off);
         let (name, cpp_type) = match kind {
             FieldAccessKind::Typed(ty) => (format!("m_{}_{off:x}", short_type_tag(&ty)), Some(ty)),
-            FieldAccessKind::Poly => (format!("m_field_{off:x}"), None),
+            FieldAccessKind::Poly => {
+                has_poly = true;
+                (format!("m_field_{off:x}"), None)
+            }
         };
         used_member_names.insert(name.clone());
-        let rf = RecoveredField {
+        fields.push(RecoveredField {
             offset: off,
             name,
             cpp_type,
-        };
-        field_by_offset.insert(off, rf.clone());
-        fields.push(rf);
+            is_direct_member: false,
+        });
     }
+
     let storage_bytes = ((max_off + 32).clamp(64, 65536) + 15) & !15;
+
+    // Resolve RTTI base class (inherit directly when the base is a known recovered class in this project).
+    let mut base_class = None;
+    let mut external_bases = Vec::new();
+    if let Some(h) = hierarchy {
+        for b in &h.base_classes {
+            if b == scope {
+                continue;
+            }
+            if base_class.is_none()
+                && known_recovered_bases.contains(b)
+                && !forbidden_names.contains(b)
+            {
+                base_class = Some(b.clone());
+            } else if !external_bases.contains(b) {
+                external_bases.push(b.clone());
+            }
+        }
+    }
+
+    let aligned_typed = compute_non_overlapping_typed_offsets(&fields);
+    // Direct C++17 data members are emitted when ALL recovered fields are non-overlapping
+    // naturally-aligned typed fields and there is no inherited base storage conflict.
+    let all_direct_fields = !has_poly
+        && base_class.is_none()
+        && !fields.is_empty()
+        && fields.iter().all(|f| aligned_typed.contains(&f.offset));
+
+    let mut field_by_offset = BTreeMap::new();
+    for f in &mut fields {
+        f.is_direct_member = all_direct_fields;
+        field_by_offset.insert(f.offset, f.clone());
+    }
 
     // Count short method name occurrences to give unique methods clean hand-written names (`Reset`, `Transform`).
     let mut short_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -365,6 +498,10 @@ pub fn recover_class_spec(
             used_member_names.insert(member_name.clone());
         }
         let is_instance = instance_flags[idx];
+        let vtable_slot = hierarchy.and_then(|h| h.virtual_slots.get(&m.va).copied());
+        // Only mark `virtual` when we aren't emitting standard-layout direct fields with `offsetof`
+        // (adding a vptr would shift field offsets by 8 bytes!) AND when it's an instance method.
+        let is_virtual = is_instance && !all_direct_fields && vtable_slot.is_some();
         let (this_param_type, this_param_name) = if is_instance {
             (m.params[0].0.clone(), m.params[0].1.clone())
         } else {
@@ -373,6 +510,8 @@ pub fn recover_class_spec(
         methods.push(MethodBinding {
             member_name,
             is_instance,
+            is_virtual,
+            vtable_slot,
             this_param_name,
             this_param_type,
         });
@@ -380,48 +519,120 @@ pub fn recover_class_spec(
 
     Some(RecoveredClassSpec {
         class_name: scope.to_owned(),
+        base_class,
+        external_bases,
         storage_bytes,
+        all_direct_fields,
         fields,
         field_by_offset,
         methods,
     })
 }
 
+fn emit_padded_field_members(out: &mut String, fields: &[RecoveredField], aligned_set: &BTreeSet<u64>, total_bytes: u64, indent: &str) {
+    let mut cursor = 0u64;
+    for f in fields {
+        if !aligned_set.contains(&f.offset) {
+            continue;
+        }
+        let Some(ref ty) = f.cpp_type else { continue; };
+        let Some((sz, _)) = field_size_align(ty) else { continue; };
+        if f.offset > cursor {
+            let pad = f.offset - cursor;
+            let _ = writeln!(out, "{indent}uint8_t _pad_{cursor:x}[0x{pad:x}]{{}};");
+        }
+        let _ = writeln!(out, "{indent}{ty} {}{{}}; // +0x{:x}", f.name, f.offset);
+        cursor = f.offset + sz;
+    }
+    if total_bytes > cursor {
+        let tail = total_bytes - cursor;
+        let _ = writeln!(out, "{indent}uint8_t _pad_tail[0x{tail:x}]{{}};");
+    }
+}
+
 /// Render the `struct <Class>` header declarations into `include/<Scope>.hpp`.
 pub fn emit_class_hpp(spec: &RecoveredClassSpec, items: &[ClassMethodInput<'_>]) -> String {
-    let mut hpp = format!(
-        "#pragma once\n#include \"forward_decls.hpp\"\n\n\
-         // Reconstructed C++17 class layout: {}\n\
-         struct {} {{\n    uint8_t _raw[0x{:x}]{{}};\n\n",
-        spec.class_name, spec.class_name, spec.storage_bytes
-    );
-
-    for f in &spec.fields {
-        if let Some(ref ty) = f.cpp_type {
-            let _ = writeln!(
-                hpp,
-                "    {ty}& {}() noexcept {{ return cuts::mem<{ty}>(_raw + 0x{:x}); }}",
-                f.name, f.offset
-            );
-        } else {
-            let _ = writeln!(
-                hpp,
-                "    cuts::FieldRef {}() noexcept {{ return cuts::field_at(_raw, 0x{:x}); }}",
-                f.name, f.offset
-            );
-        }
+    let mut hpp = String::from("#pragma once\n#include \"forward_decls.hpp\"\n");
+    if let Some(ref base) = spec.base_class {
+        let _ = writeln!(hpp, "#include \"{base}.hpp\"");
     }
     hpp.push('\n');
+    let _ = writeln!(hpp, "// Reconstructed C++17 class layout: {}", spec.class_name);
+    for ext in &spec.external_bases {
+        let _ = writeln!(hpp, "// RTTI direct base (external): {ext}");
+    }
+
+    let inherit = match &spec.base_class {
+        Some(base) => format!(" : public {base}"),
+        None => String::new(),
+    };
+    let _ = writeln!(hpp, "struct {}{} {{", spec.class_name, inherit);
+
+    let aligned_set = compute_non_overlapping_typed_offsets(&spec.fields);
+    if spec.all_direct_fields {
+        // Real ABI-verified C++17 data members (no `_raw[]` wrapper needed!)
+        emit_padded_field_members(&mut hpp, &spec.fields, &aligned_set, spec.storage_bytes, "    ");
+        hpp.push('\n');
+    } else {
+        if spec.base_class.is_none() {
+            let _ = writeln!(hpp, "    uint8_t _raw[0x{:x}]{{}};", spec.storage_bytes);
+        } else {
+            let _ = writeln!(hpp, "    uint8_t _ext_raw[0x{:x}]{{}};", spec.storage_bytes);
+        }
+        // Emit nested ABI-verified `struct AbiLayout` documenting exact typed field offsets.
+        if !aligned_set.is_empty() {
+            hpp.push_str("\n    struct AbiLayout {\n");
+            emit_padded_field_members(&mut hpp, &spec.fields, &aligned_set, spec.storage_bytes, "        ");
+            hpp.push_str("    };\n");
+            for f in &spec.fields {
+                if aligned_set.contains(&f.offset) {
+                    let _ = writeln!(
+                        hpp,
+                        "    static_assert(offsetof(AbiLayout, {}) == 0x{:x}, \"ABI offset mismatch\");",
+                        f.name, f.offset
+                    );
+                }
+            }
+        }
+        hpp.push('\n');
+
+        let base_ptr = if spec.base_class.is_some() {
+            "reinterpret_cast<uint8_t*>(this)"
+        } else {
+            "_raw"
+        };
+        for f in &spec.fields {
+            if let Some(ref ty) = f.cpp_type {
+                let _ = writeln!(
+                    hpp,
+                    "    {ty}& {}() noexcept {{ return cuts::mem<{ty}>({base_ptr} + 0x{:x}); }}",
+                    f.name, f.offset
+                );
+            } else {
+                let _ = writeln!(
+                    hpp,
+                    "    cuts::FieldRef {}() noexcept {{ return cuts::field_at({base_ptr}, 0x{:x}); }}",
+                    f.name, f.offset
+                );
+            }
+        }
+        hpp.push('\n');
+    }
 
     for (m, b) in items.iter().zip(spec.methods.iter()) {
+        let vslot_note = b
+            .vtable_slot
+            .map(|s| format!(" [vtable slot #{s}]"))
+            .unwrap_or_default();
         if b.is_instance {
             let rest: Vec<String> = m.params[1..]
                 .iter()
                 .map(|(ty, n)| format!("{ty} {n}"))
                 .collect();
+            let vkw = if b.is_virtual { "virtual " } else { "" };
             let _ = writeln!(
                 hpp,
-                "    {} {}({}); // 0x{:x} ({})",
+                "    {vkw}{} {}({}); // 0x{:x} ({}){vslot_note}",
                 m.return_type,
                 b.member_name,
                 rest.join(", "),
@@ -436,7 +647,7 @@ pub fn emit_class_hpp(spec: &RecoveredClassSpec, items: &[ClassMethodInput<'_>])
                 .collect();
             let _ = writeln!(
                 hpp,
-                "    static {} {}({}); // 0x{:x} ({})",
+                "    static {} {}({}); // 0x{:x} ({}){vslot_note}",
                 m.return_type,
                 b.member_name,
                 plist.join(", "),
@@ -446,10 +657,21 @@ pub fn emit_class_hpp(spec: &RecoveredClassSpec, items: &[ClassMethodInput<'_>])
         }
     }
     hpp.push_str("};\n");
+
+    if spec.all_direct_fields {
+        for f in &spec.fields {
+            let _ = writeln!(
+                hpp,
+                "static_assert(offsetof({}, {}) == 0x{:x}, \"ABI offset mismatch\");",
+                spec.class_name, f.name, f.offset
+            );
+        }
+    }
     hpp
 }
 
-/// Rewrite an instance method body to use `this->m_*()` and `this` instead of raw `arg0`.
+/// Rewrite an instance method body to use `this->m_*` (direct field) or `this->m_*()` (accessor)
+/// and `this` instead of raw `arg0`.
 fn rewrite_instance_body(
     spec: &RecoveredClassSpec,
     binding: &MethodBinding,
@@ -461,22 +683,27 @@ fn rewrite_instance_body(
 
     for line in body {
         let mut cur = line.clone();
-        // 1. Replace `cuts::field_at(p0, 0xHEX)` -> `this->m_field_HEX()`
+        // 1. Replace `cuts::field_at(p0, 0xHEX)` and `cuts::mem<T>(p0 + 0xHEX)`
         for f in &spec.fields {
+            let access = if f.is_direct_member {
+                format!("this->{}", f.name)
+            } else {
+                format!("this->{}()", f.name)
+            };
             if f.cpp_type.is_none() {
                 let pat = format!("cuts::field_at({p0}, 0x{:x})", f.offset);
                 if cur.contains(&pat) {
-                    cur = cur.replace(&pat, &format!("this->{}()", f.name));
+                    cur = cur.replace(&pat, &access);
                 }
             } else if let Some(ref ty) = f.cpp_type {
                 let pat_off = format!("cuts::mem<{ty}>({p0} + 0x{:x})", f.offset);
                 if cur.contains(&pat_off) {
-                    cur = cur.replace(&pat_off, &format!("this->{}()", f.name));
+                    cur = cur.replace(&pat_off, &access);
                 }
                 if f.offset == 0 {
                     let pat_zero = format!("cuts::mem<{ty}>({p0})");
                     if cur.contains(&pat_zero) {
-                        cur = cur.replace(&pat_zero, &format!("this->{}()", f.name));
+                        cur = cur.replace(&pat_zero, &access);
                     }
                 }
             }

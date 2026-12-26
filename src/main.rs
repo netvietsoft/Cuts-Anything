@@ -7409,6 +7409,7 @@ fn run(command: Command) -> Result<()> {
                     max_functions,
                     vectors_per_function: vectors,
                     store_dir: store,
+                    include_memory_functions: true,
                 },
             )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);

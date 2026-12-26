@@ -35,6 +35,7 @@ pub const CUTS_RUNTIME_HPP: &str = r#"#pragma once
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <initializer_list>
 #include <new>
 #include <type_traits>
 
@@ -134,8 +135,12 @@ inline int32_t to_i32(From v) noexcept {
 }
 
 template <class From>
-inline uint64_t to_u64(From v) noexcept {
-    return ptr_cast<uint64_t>(v);
+inline uint64_t to_u64(const From& v) noexcept {
+    if constexpr (std::is_array_v<std::remove_reference_t<From>>) {
+        return reinterpret_cast<uintptr_t>(v);
+    } else {
+        return ptr_cast<uint64_t>(v);
+    }
 }
 
 template <class From>
@@ -245,6 +250,9 @@ struct AnyVal {
     bool operator>(const AnyVal& rhs) const noexcept { return static_cast<int64_t>(lo) > static_cast<int64_t>(rhs.lo); }
     bool operator>=(const AnyVal& rhs) const noexcept { return static_cast<int64_t>(lo) >= static_cast<int64_t>(rhs.lo); }
     bool operator!() const noexcept { return (lo | hi) == 0; }
+    int64_t operator-() const noexcept { return -static_cast<int64_t>(lo); }
+    uint64_t operator+() const noexcept { return lo; }
+    uint64_t operator~() const noexcept { return ~lo; }
 };
 
 template <class L, class = std::enable_if_t<std::is_integral_v<L>>>
@@ -338,21 +346,35 @@ struct FieldRef {
     }
 
     template <class T>
-    FieldRef& operator=(const T& val) noexcept {
-        uint64_t v = 0;
-        if constexpr (std::is_same_v<std::decay_t<T>, FieldRef>) {
-            v = val.raw_load();
-        } else if constexpr (std::is_same_v<std::decay_t<T>, AnyVal>) {
-            v = val.lo;
-        } else if constexpr (std::is_same_v<std::decay_t<T>, double>) {
-            v = bit_cast<uint64_t>(val);
-        } else if constexpr (std::is_same_v<std::decay_t<T>, float>) {
-            v = bit_cast<uint32_t>(val);
-        } else if constexpr (std::is_pointer_v<std::decay_t<T>>) {
-            v = reinterpret_cast<uintptr_t>(val);
+    const FieldRef& operator=(const T& val) const noexcept {
+        if constexpr (std::is_array_v<std::remove_reference_t<T>>) {
+            constexpr size_t n = sizeof(T) <= 16 ? sizeof(T) : 16;
+            std::memcpy(reinterpret_cast<void*>(addr), val, n);
+            return *this;
+        } else if constexpr (std::is_same_v<std::decay_t<T>, uint128_t>) {
+            std::memcpy(reinterpret_cast<void*>(addr), &val, sizeof(val));
+            return *this;
         } else {
-            v = static_cast<uint64_t>(val);
+            uint64_t v = 0;
+            if constexpr (std::is_same_v<std::decay_t<T>, FieldRef>) {
+                v = val.raw_load();
+            } else if constexpr (std::is_same_v<std::decay_t<T>, AnyVal>) {
+                v = val.lo;
+            } else if constexpr (std::is_same_v<std::decay_t<T>, double>) {
+                v = bit_cast<uint64_t>(val);
+            } else if constexpr (std::is_same_v<std::decay_t<T>, float>) {
+                v = bit_cast<uint32_t>(val);
+            } else if constexpr (std::is_pointer_v<std::decay_t<T>>) {
+                v = reinterpret_cast<uintptr_t>(val);
+            } else {
+                v = static_cast<uint64_t>(val);
+            }
+            std::memcpy(reinterpret_cast<void*>(addr), &v, sizeof(v));
+            return *this;
         }
+    }
+    const FieldRef& operator=(const FieldRef& val) const noexcept {
+        uint64_t v = val.raw_load();
         std::memcpy(reinterpret_cast<void*>(addr), &v, sizeof(v));
         return *this;
     }
@@ -439,7 +461,38 @@ struct FieldRef {
     bool operator>(double rhs) const noexcept { return static_cast<double>(*this) > rhs; }
     bool operator>=(double rhs) const noexcept { return static_cast<double>(*this) >= rhs; }
     bool operator!() const noexcept { return raw_load() == 0; }
+    int64_t operator-() const noexcept { return -static_cast<int64_t>(raw_load()); }
+    uint64_t operator+() const noexcept { return raw_load(); }
+    uint64_t operator~() const noexcept { return ~raw_load(); }
 };
+
+// Cross-type AnyVal <-> FieldRef operators (eliminates overload ambiguity in mixed expressions)
+inline uint64_t operator+(const AnyVal& a, const FieldRef& b) noexcept { return a.lo + b.raw_load(); }
+inline uint64_t operator-(const AnyVal& a, const FieldRef& b) noexcept { return a.lo - b.raw_load(); }
+inline uint64_t operator*(const AnyVal& a, const FieldRef& b) noexcept { return a.lo * b.raw_load(); }
+inline uint64_t operator/(const AnyVal& a, const FieldRef& b) noexcept { return b.raw_load() ? a.lo / b.raw_load() : 0; }
+inline uint64_t operator&(const AnyVal& a, const FieldRef& b) noexcept { return a.lo & b.raw_load(); }
+inline uint64_t operator|(const AnyVal& a, const FieldRef& b) noexcept { return a.lo | b.raw_load(); }
+inline uint64_t operator^(const AnyVal& a, const FieldRef& b) noexcept { return a.lo ^ b.raw_load(); }
+inline bool operator==(const AnyVal& a, const FieldRef& b) noexcept { return a.lo == b.raw_load(); }
+inline bool operator!=(const AnyVal& a, const FieldRef& b) noexcept { return a.lo != b.raw_load(); }
+inline bool operator<(const AnyVal& a, const FieldRef& b) noexcept { return static_cast<int64_t>(a.lo) < static_cast<int64_t>(b.raw_load()); }
+inline bool operator<=(const AnyVal& a, const FieldRef& b) noexcept { return static_cast<int64_t>(a.lo) <= static_cast<int64_t>(b.raw_load()); }
+inline bool operator>(const AnyVal& a, const FieldRef& b) noexcept { return static_cast<int64_t>(a.lo) > static_cast<int64_t>(b.raw_load()); }
+inline bool operator>=(const AnyVal& a, const FieldRef& b) noexcept { return static_cast<int64_t>(a.lo) >= static_cast<int64_t>(b.raw_load()); }
+inline uint64_t operator+(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() + b.lo; }
+inline uint64_t operator-(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() - b.lo; }
+inline uint64_t operator*(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() * b.lo; }
+inline uint64_t operator/(const FieldRef& a, const AnyVal& b) noexcept { return b.lo ? a.raw_load() / b.lo : 0; }
+inline uint64_t operator&(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() & b.lo; }
+inline uint64_t operator|(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() | b.lo; }
+inline uint64_t operator^(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() ^ b.lo; }
+inline bool operator==(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() == b.lo; }
+inline bool operator!=(const FieldRef& a, const AnyVal& b) noexcept { return a.raw_load() != b.lo; }
+inline bool operator<(const FieldRef& a, const AnyVal& b) noexcept { return static_cast<int64_t>(a.raw_load()) < static_cast<int64_t>(b.lo); }
+inline bool operator<=(const FieldRef& a, const AnyVal& b) noexcept { return static_cast<int64_t>(a.raw_load()) <= static_cast<int64_t>(b.lo); }
+inline bool operator>(const FieldRef& a, const AnyVal& b) noexcept { return static_cast<int64_t>(a.raw_load()) > static_cast<int64_t>(b.lo); }
+inline bool operator>=(const FieldRef& a, const AnyVal& b) noexcept { return static_cast<int64_t>(a.raw_load()) >= static_cast<int64_t>(b.lo); }
 
 inline float operator*(float lhs, const FieldRef& rhs) noexcept { return lhs * static_cast<float>(rhs); }
 inline float operator+(float lhs, const FieldRef& rhs) noexcept { return lhs + static_cast<float>(rhs); }
@@ -516,6 +569,16 @@ struct alignas(16) GlobalSlot {
     using DtorFn = void (*)(void*);
     uint64_t data[32] = {};
 
+    static GlobalSlot from_words(std::initializer_list<uint64_t> words) noexcept {
+        GlobalSlot s{};
+        size_t i = 0;
+        for (uint64_t w : words) {
+            if (i >= 32) break;
+            s.data[i++] = w;
+        }
+        return s;
+    }
+
     uint64_t& operator[](size_t i) noexcept { return data[i & 31]; }
     const uint64_t& operator[](size_t i) const noexcept { return data[i & 31]; }
     uint64_t& operator*() noexcept { return data[0]; }
@@ -523,7 +586,16 @@ struct alignas(16) GlobalSlot {
 
     template <class T>
     GlobalSlot& operator=(const T& v) noexcept {
-        if constexpr (std::is_same_v<std::decay_t<T>, double>) {
+        if constexpr (std::is_array_v<std::remove_reference_t<T>>) {
+            constexpr size_t n = sizeof(T) <= sizeof(data) ? sizeof(T) : sizeof(data);
+            std::memcpy(data, v, n);
+        } else if constexpr (std::is_same_v<std::decay_t<T>, uint128_t>) {
+            std::memcpy(data, &v, sizeof(v));
+        } else if constexpr (std::is_same_v<std::decay_t<T>, FieldRef>) {
+            data[0] = v.raw_load();
+        } else if constexpr (std::is_same_v<std::decay_t<T>, AnyVal>) {
+            data[0] = v.lo;
+        } else if constexpr (std::is_same_v<std::decay_t<T>, double>) {
             data[0] = bit_cast<uint64_t>(v);
         } else if constexpr (std::is_same_v<std::decay_t<T>, float>) {
             data[0] = bit_cast<uint32_t>(v);
@@ -600,7 +672,49 @@ struct alignas(16) GlobalSlot {
     bool operator<=(const GlobalSlot& rhs) const noexcept { return static_cast<int64_t>(data[0]) <= static_cast<int64_t>(rhs.data[0]); }
     bool operator>(const GlobalSlot& rhs) const noexcept { return static_cast<int64_t>(data[0]) > static_cast<int64_t>(rhs.data[0]); }
     bool operator>=(const GlobalSlot& rhs) const noexcept { return static_cast<int64_t>(data[0]) >= static_cast<int64_t>(rhs.data[0]); }
+    bool operator!() const noexcept { return data[0] == 0; }
+    int64_t operator-() const noexcept { return -static_cast<int64_t>(data[0]); }
+    uint64_t operator+() const noexcept { return data[0]; }
+    uint64_t operator~() const noexcept { return ~data[0]; }
 };
+
+// Cross-type AnyVal/FieldRef <-> GlobalSlot operators
+inline uint64_t operator+(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo + b.data[0]; }
+inline uint64_t operator-(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo - b.data[0]; }
+inline uint64_t operator*(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo * b.data[0]; }
+inline uint64_t operator/(const AnyVal& a, const GlobalSlot& b) noexcept { return b.data[0] ? a.lo / b.data[0] : 0; }
+inline uint64_t operator&(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo & b.data[0]; }
+inline uint64_t operator|(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo | b.data[0]; }
+inline uint64_t operator^(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo ^ b.data[0]; }
+inline bool operator==(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo == b.data[0]; }
+inline bool operator!=(const AnyVal& a, const GlobalSlot& b) noexcept { return a.lo != b.data[0]; }
+inline uint64_t operator+(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] + b.lo; }
+inline uint64_t operator-(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] - b.lo; }
+inline uint64_t operator*(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] * b.lo; }
+inline uint64_t operator/(const GlobalSlot& a, const AnyVal& b) noexcept { return b.lo ? a.data[0] / b.lo : 0; }
+inline uint64_t operator&(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] & b.lo; }
+inline uint64_t operator|(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] | b.lo; }
+inline uint64_t operator^(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] ^ b.lo; }
+inline bool operator==(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] == b.lo; }
+inline bool operator!=(const GlobalSlot& a, const AnyVal& b) noexcept { return a.data[0] != b.lo; }
+inline uint64_t operator+(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() + b.data[0]; }
+inline uint64_t operator-(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() - b.data[0]; }
+inline uint64_t operator*(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() * b.data[0]; }
+inline uint64_t operator/(const FieldRef& a, const GlobalSlot& b) noexcept { return b.data[0] ? a.raw_load() / b.data[0] : 0; }
+inline uint64_t operator&(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() & b.data[0]; }
+inline uint64_t operator|(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() | b.data[0]; }
+inline uint64_t operator^(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() ^ b.data[0]; }
+inline bool operator==(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() == b.data[0]; }
+inline bool operator!=(const FieldRef& a, const GlobalSlot& b) noexcept { return a.raw_load() != b.data[0]; }
+inline uint64_t operator+(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] + b.raw_load(); }
+inline uint64_t operator-(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] - b.raw_load(); }
+inline uint64_t operator*(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] * b.raw_load(); }
+inline uint64_t operator/(const GlobalSlot& a, const FieldRef& b) noexcept { return b.raw_load() ? a.data[0] / b.raw_load() : 0; }
+inline uint64_t operator&(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] & b.raw_load(); }
+inline uint64_t operator|(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] | b.raw_load(); }
+inline uint64_t operator^(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] ^ b.raw_load(); }
+inline bool operator==(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] == b.raw_load(); }
+inline bool operator!=(const GlobalSlot& a, const FieldRef& b) noexcept { return a.data[0] != b.raw_load(); }
 
 template <class L, class = std::enable_if_t<std::is_integral_v<L>>>
 inline uint64_t operator+(L lhs, const GlobalSlot& rhs) noexcept { return static_cast<uint64_t>(lhs) + rhs.data[0]; }
@@ -1051,14 +1165,60 @@ CUTS_POLY_LIBC(execvp) CUTS_POLY_LIBC(ftruncate64) CUTS_POLY_LIBC(pread64) CUTS_
 CUTS_POLY_LIBC(setgid) CUTS_POLY_LIBC(setgroups) CUTS_POLY_LIBC(setpgid) CUTS_POLY_LIBC(setuid)
 CUTS_POLY_LIBC(unlinkat) CUTS_POLY_LIBC(sched_cpucount) CUTS_POLY_LIBC(ctype_get_mb_cur_max)
 CUTS_POLY_LIBC(android_log_print) CUTS_POLY_LIBC(android_log_write) CUTS_POLY_LIBC(android_log_vprint)
-CUTS_POLY_LIBC(glGetProgramiv) CUTS_POLY_LIBC(glGetProgramInfoLog)
-CUTS_POLY_LIBC(glGetShaderiv) CUTS_POLY_LIBC(glGetShaderInfoLog)
-CUTS_POLY_LIBC(glShaderSource) CUTS_POLY_LIBC(glUniformMatrix4fv) CUTS_POLY_LIBC(glVertexAttribPointer)
-CUTS_POLY_LIBC(glTexImage2D) CUTS_POLY_LIBC(glReadPixels) CUTS_POLY_LIBC(glBufferData) CUTS_POLY_LIBC(glBufferSubData)
-CUTS_POLY_LIBC(glGenTextures) CUTS_POLY_LIBC(glDeleteTextures)
-CUTS_POLY_LIBC(glGenFramebuffers) CUTS_POLY_LIBC(glDeleteFramebuffers)
-CUTS_POLY_LIBC(glGenBuffers) CUTS_POLY_LIBC(glDeleteBuffers)
-CUTS_POLY_LIBC(glGetUniformLocation) CUTS_POLY_LIBC(glGetAttribLocation)
+CUTS_POLY_LIBC(glActiveTexture) CUTS_POLY_LIBC(glAttachShader) CUTS_POLY_LIBC(glBindAttribLocation)
+CUTS_POLY_LIBC(glBindBuffer) CUTS_POLY_LIBC(glBindBufferBase) CUTS_POLY_LIBC(glBindBufferRange)
+CUTS_POLY_LIBC(glBindFramebuffer) CUTS_POLY_LIBC(glBindImageTexture) CUTS_POLY_LIBC(glBindRenderbuffer)
+CUTS_POLY_LIBC(glBindTexture) CUTS_POLY_LIBC(glBindVertexArray) CUTS_POLY_LIBC(glBlendColor)
+CUTS_POLY_LIBC(glBlendEquation) CUTS_POLY_LIBC(glBlendEquationSeparate) CUTS_POLY_LIBC(glBlendFunc)
+CUTS_POLY_LIBC(glBlendFuncSeparate) CUTS_POLY_LIBC(glBlitFramebuffer) CUTS_POLY_LIBC(glBufferData)
+CUTS_POLY_LIBC(glBufferSubData) CUTS_POLY_LIBC(glCheckFramebufferStatus) CUTS_POLY_LIBC(glClear)
+CUTS_POLY_LIBC(glClearColor) CUTS_POLY_LIBC(glClearDepthf) CUTS_POLY_LIBC(glClearStencil)
+CUTS_POLY_LIBC(glClientWaitSync) CUTS_POLY_LIBC(glColorMask) CUTS_POLY_LIBC(glCompileShader)
+CUTS_POLY_LIBC(glCompressedTexImage2D) CUTS_POLY_LIBC(glCompressedTexSubImage2D)
+CUTS_POLY_LIBC(glCopyTexImage2D) CUTS_POLY_LIBC(glCopyTexSubImage2D) CUTS_POLY_LIBC(glCreateProgram)
+CUTS_POLY_LIBC(glCreateShader) CUTS_POLY_LIBC(glCullFace) CUTS_POLY_LIBC(glDeleteBuffers)
+CUTS_POLY_LIBC(glDeleteFramebuffers) CUTS_POLY_LIBC(glDeleteProgram) CUTS_POLY_LIBC(glDeleteRenderbuffers)
+CUTS_POLY_LIBC(glDeleteShader) CUTS_POLY_LIBC(glDeleteSync) CUTS_POLY_LIBC(glDeleteTextures)
+CUTS_POLY_LIBC(glDeleteVertexArrays) CUTS_POLY_LIBC(glDepthFunc) CUTS_POLY_LIBC(glDepthMask)
+CUTS_POLY_LIBC(glDepthRangef) CUTS_POLY_LIBC(glDetachShader) CUTS_POLY_LIBC(glDisable)
+CUTS_POLY_LIBC(glDisableVertexAttribArray) CUTS_POLY_LIBC(glDispatchCompute) CUTS_POLY_LIBC(glDrawArrays)
+CUTS_POLY_LIBC(glDrawArraysInstanced) CUTS_POLY_LIBC(glDrawBuffers) CUTS_POLY_LIBC(glDrawElements)
+CUTS_POLY_LIBC(glDrawElementsInstanced) CUTS_POLY_LIBC(glEnable) CUTS_POLY_LIBC(glEnableVertexAttribArray)
+CUTS_POLY_LIBC(glFenceSync) CUTS_POLY_LIBC(glFinish) CUTS_POLY_LIBC(glFlush)
+CUTS_POLY_LIBC(glFramebufferRenderbuffer) CUTS_POLY_LIBC(glFramebufferTexture2D) CUTS_POLY_LIBC(glFrontFace)
+CUTS_POLY_LIBC(glGenBuffers) CUTS_POLY_LIBC(glGenFramebuffers) CUTS_POLY_LIBC(glGenRenderbuffers)
+CUTS_POLY_LIBC(glGenTextures) CUTS_POLY_LIBC(glGenVertexArrays) CUTS_POLY_LIBC(glGenerateMipmap)
+CUTS_POLY_LIBC(glGetActiveAttrib) CUTS_POLY_LIBC(glGetActiveUniform) CUTS_POLY_LIBC(glGetAttribLocation)
+CUTS_POLY_LIBC(glGetBooleanv) CUTS_POLY_LIBC(glGetError) CUTS_POLY_LIBC(glGetFloatv)
+CUTS_POLY_LIBC(glGetIntegerv) CUTS_POLY_LIBC(glGetProgramInfoLog) CUTS_POLY_LIBC(glGetProgramiv)
+CUTS_POLY_LIBC(glGetShaderInfoLog) CUTS_POLY_LIBC(glGetShaderiv) CUTS_POLY_LIBC(glGetString)
+CUTS_POLY_LIBC(glGetStringi) CUTS_POLY_LIBC(glGetUniformBlockIndex) CUTS_POLY_LIBC(glGetUniformLocation)
+CUTS_POLY_LIBC(glHint) CUTS_POLY_LIBC(glInvalidateFramebuffer) CUTS_POLY_LIBC(glIsBuffer)
+CUTS_POLY_LIBC(glIsEnabled) CUTS_POLY_LIBC(glIsFramebuffer) CUTS_POLY_LIBC(glIsProgram)
+CUTS_POLY_LIBC(glIsRenderbuffer) CUTS_POLY_LIBC(glIsShader) CUTS_POLY_LIBC(glIsTexture)
+CUTS_POLY_LIBC(glLineWidth) CUTS_POLY_LIBC(glLinkProgram) CUTS_POLY_LIBC(glMapBufferRange)
+CUTS_POLY_LIBC(glMemoryBarrier) CUTS_POLY_LIBC(glPixelStorei) CUTS_POLY_LIBC(glPolygonOffset)
+CUTS_POLY_LIBC(glReadBuffer) CUTS_POLY_LIBC(glReadPixels) CUTS_POLY_LIBC(glRenderbufferStorage)
+CUTS_POLY_LIBC(glRenderbufferStorageMultisample) CUTS_POLY_LIBC(glScissor) CUTS_POLY_LIBC(glShaderSource)
+CUTS_POLY_LIBC(glStencilFunc) CUTS_POLY_LIBC(glStencilFuncSeparate) CUTS_POLY_LIBC(glStencilMask)
+CUTS_POLY_LIBC(glStencilMaskSeparate) CUTS_POLY_LIBC(glStencilOp) CUTS_POLY_LIBC(glStencilOpSeparate)
+CUTS_POLY_LIBC(glTexImage2D) CUTS_POLY_LIBC(glTexImage3D) CUTS_POLY_LIBC(glTexParameterf)
+CUTS_POLY_LIBC(glTexParameteri) CUTS_POLY_LIBC(glTexStorage2D) CUTS_POLY_LIBC(glTexStorage3D)
+CUTS_POLY_LIBC(glTexSubImage2D) CUTS_POLY_LIBC(glTexSubImage3D)
+CUTS_POLY_LIBC(glUniform1f) CUTS_POLY_LIBC(glUniform1fv) CUTS_POLY_LIBC(glUniform1i) CUTS_POLY_LIBC(glUniform1iv)
+CUTS_POLY_LIBC(glUniform2f) CUTS_POLY_LIBC(glUniform2fv) CUTS_POLY_LIBC(glUniform2i) CUTS_POLY_LIBC(glUniform2iv)
+CUTS_POLY_LIBC(glUniform3f) CUTS_POLY_LIBC(glUniform3fv) CUTS_POLY_LIBC(glUniform3i) CUTS_POLY_LIBC(glUniform3iv)
+CUTS_POLY_LIBC(glUniform4f) CUTS_POLY_LIBC(glUniform4fv) CUTS_POLY_LIBC(glUniform4i) CUTS_POLY_LIBC(glUniform4iv)
+CUTS_POLY_LIBC(glUniformBlockBinding) CUTS_POLY_LIBC(glUniformMatrix2fv)
+CUTS_POLY_LIBC(glUniformMatrix3fv) CUTS_POLY_LIBC(glUniformMatrix4fv) CUTS_POLY_LIBC(glUnmapBuffer)
+CUTS_POLY_LIBC(glUseProgram) CUTS_POLY_LIBC(glVertexAttribDivisor) CUTS_POLY_LIBC(glVertexAttribPointer)
+CUTS_POLY_LIBC(glViewport) CUTS_POLY_LIBC(glWaitSync)
+CUTS_POLY_LIBC(eglGetError) CUTS_POLY_LIBC(eglGetDisplay) CUTS_POLY_LIBC(eglGetCurrentDisplay)
+CUTS_POLY_LIBC(eglGetCurrentContext) CUTS_POLY_LIBC(eglGetCurrentSurface) CUTS_POLY_LIBC(eglInitialize)
+CUTS_POLY_LIBC(eglTerminate) CUTS_POLY_LIBC(eglQueryString) CUTS_POLY_LIBC(eglChooseConfig)
+CUTS_POLY_LIBC(eglCreateContext) CUTS_POLY_LIBC(eglDestroyContext) CUTS_POLY_LIBC(eglCreateWindowSurface)
+CUTS_POLY_LIBC(eglCreatePbufferSurface) CUTS_POLY_LIBC(eglDestroySurface) CUTS_POLY_LIBC(eglMakeCurrent)
+CUTS_POLY_LIBC(eglSwapBuffers) CUTS_POLY_LIBC(eglQuerySurface) CUTS_POLY_LIBC(eglGetProcAddress)
 template <class... Args> inline AnyVal poly_call(Args&&...) noexcept { return {}; }
 template <class... Args> inline AnyVal chk_strchr(Args&&...) noexcept { return {}; }
 
@@ -1124,8 +1284,8 @@ struct JavaVmAdapter {
     template <class... Args> AnyVal DestroyJavaVM(Args&&...) const noexcept { return {}; }
 };
 
-template <class VmPtr>
-inline JavaVmAdapter java_vm(VmPtr vm) noexcept {
+template <class VmPtr, class... Ignored>
+inline JavaVmAdapter java_vm(VmPtr vm, Ignored&&...) noexcept {
     return JavaVmAdapter{ptr_cast<uintptr_t>(vm)};
 }
 
@@ -1205,10 +1365,14 @@ struct JniAdapter {
 #undef CUTS_JNI_M
 };
 
-template <class EnvPtr>
-inline JniAdapter jni_env(EnvPtr env) noexcept {
+template <class EnvPtr, class... Ignored>
+inline JniAdapter jni_env(EnvPtr env, Ignored&&...) noexcept {
     return JniAdapter{ptr_cast<uintptr_t>(env)};
 }
+
+// Segment-base placeholders for reconstructed x86_64/x86 Windows TEB (`gs_base`) & TIB (`fs_base`) accesses.
+inline thread_local uint64_t gs_base = 0;
+inline thread_local uint64_t fs_base = 0;
 
 template <class T>
 inline void release_shared(T) noexcept {}
@@ -1227,6 +1391,9 @@ inline AnyVal unmodeled_op(const char*, Args&&...) noexcept {
 [[noreturn]] inline void unreachable() noexcept { std::abort(); }
 
 } // namespace cuts
+
+using cuts::gs_base;
+using cuts::fs_base;
 
 // C++17 integer-address overloads for standard libc memory/string/stdio helpers.
 inline void free(uint64_t p) noexcept { std::free(cuts::ptr_cast<void*>(p)); }
@@ -2001,6 +2168,51 @@ void glUniformMatrix4fv(GLint location, GLsizei count, GLboolean transpose, cons
 void glUseProgram(GLuint program);
 void glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void* pointer);
 void glViewport(GLint x, GLint y, GLsizei width, GLsizei height);
+GLboolean glIsTexture(GLuint texture);
+GLboolean glIsBuffer(GLuint buffer);
+GLboolean glIsFramebuffer(GLuint framebuffer);
+GLboolean glIsRenderbuffer(GLuint renderbuffer);
+GLboolean glIsProgram(GLuint program);
+GLboolean glIsShader(GLuint shader);
+const GLubyte* glGetString(GLenum name);
+const GLubyte* glGetStringi(GLenum name, GLuint index);
+void glBindVertexArray(GLuint array);
+void glGenVertexArrays(GLsizei n, GLuint* arrays);
+void glDeleteVertexArrays(GLsizei n, const GLuint* arrays);
+void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer);
+void glRenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height);
+void glCopyTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width, GLsizei height);
+void glCompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLint border, GLsizei imageSize, const void* data);
+void glUniformMatrix2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat* value);
+void glUniform1iv(GLint location, GLsizei count, const GLint* value);
+void glUniform2iv(GLint location, GLsizei count, const GLint* value);
+void glUniform3iv(GLint location, GLsizei count, const GLint* value);
+void glUniform4iv(GLint location, GLsizei count, const GLint* value);
+using GLsync = struct __GLsync*;
+using GLuint64 = uint64_t;
+using GLint64 = int64_t;
+GLsync glFenceSync(GLenum condition, GLbitfield flags);
+void glDeleteSync(GLsync sync);
+GLenum glClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout);
+void glWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout);
+void glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter);
+void glRenderbufferStorageMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height);
+void glGetBooleanv(GLenum pname, GLboolean* data);
+void glGetFloatv(GLenum pname, GLfloat* data);
+void glClearDepthf(GLfloat d);
+void glDepthMask(GLboolean flag);
+void glClearStencil(GLint s);
+void glFrontFace(GLenum mode);
+void glCullFace(GLenum mode);
+void glColorMask(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha);
+void glStencilFunc(GLenum func, GLint ref, GLuint mask);
+void glStencilFuncSeparate(GLenum face, GLenum func, GLint ref, GLuint mask);
+void glStencilOp(GLenum fail, GLenum zfail, GLenum zpass);
+void glStencilOpSeparate(GLenum face, GLenum sfail, GLenum dpfail, GLenum dppass);
+void glStencilMask(GLuint mask);
+void glStencilMaskSeparate(GLenum face, GLuint mask);
+void glBlendEquationSeparate(GLenum modeRGB, GLenum modeAlpha);
+void glDrawBuffers(GLsizei n, const GLenum* bufs);
 }
 "#;
 
@@ -2010,15 +2222,308 @@ using EGLDisplay = void*;
 using EGLContext = void*;
 using EGLSurface = void*;
 using EGLConfig = void*;
+using EGLClientBuffer = void*;
+using EGLImageKHR = void*;
+using EGLNativeWindowType = void*;
+using EGLNativeDisplayType = void*;
 using EGLBoolean = uint32_t;
 using EGLint = int32_t;
+using EGLenum = uint32_t;
+using __eglMustCastToProperFunctionPointerType = void (*)();
+#define EGL_FALSE 0
+#define EGL_TRUE 1
+#define EGL_SUCCESS 0x3000
 #define EGL_NO_DISPLAY ((EGLDisplay)0)
 #define EGL_NO_CONTEXT ((EGLContext)0)
 #define EGL_NO_SURFACE ((EGLSurface)0)
+#define EGL_NO_IMAGE_KHR ((EGLImageKHR)0)
+#define EGL_DEFAULT_DISPLAY ((EGLNativeDisplayType)0)
 extern "C" {
+EGLint eglGetError();
+EGLDisplay eglGetDisplay(EGLNativeDisplayType display_id);
 EGLDisplay eglGetCurrentDisplay();
 EGLContext eglGetCurrentContext();
+EGLSurface eglGetCurrentSurface(EGLint readdraw);
+EGLBoolean eglInitialize(EGLDisplay dpy, EGLint* major, EGLint* minor);
+EGLBoolean eglTerminate(EGLDisplay dpy);
+const char* eglQueryString(EGLDisplay dpy, EGLint name);
+EGLBoolean eglChooseConfig(EGLDisplay dpy, const EGLint* attrib_list, EGLConfig* configs, EGLint config_size, EGLint* num_config);
+EGLContext eglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext share_context, const EGLint* attrib_list);
+EGLBoolean eglDestroyContext(EGLDisplay dpy, EGLContext ctx);
+EGLSurface eglCreateWindowSurface(EGLDisplay dpy, EGLConfig config, EGLNativeWindowType win, const EGLint* attrib_list);
+EGLSurface eglCreatePbufferSurface(EGLDisplay dpy, EGLConfig config, const EGLint* attrib_list);
+EGLBoolean eglDestroySurface(EGLDisplay dpy, EGLSurface surface);
+EGLBoolean eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean eglSwapBuffers(EGLDisplay dpy, EGLSurface surface);
+EGLBoolean eglQuerySurface(EGLDisplay dpy, EGLSurface surface, EGLint attribute, EGLint* value);
+__eglMustCastToProperFunctionPointerType eglGetProcAddress(const char* procname);
+}
+"#;
+
+/// Portable Win32 / DirectX / COM SDK stub header for reconstructed Windows PE (`x86`/`x86_64`) projects.
+/// Guarded so it never conflicts when compiling against real `<windows.h>`.
+pub const STUB_WINDOWS_CUTS_H: &str = r#"#pragma once
+#include <cstddef>
+#include <cstdint>
+#if !defined(_WINDOWS_) && !defined(_WINDEF_) && !defined(_INC_WINDOWS)
+using HANDLE = void*;
+using HWND = void*;
+using HMODULE = void*;
+using HINSTANCE = void*;
+using HKEY = void*;
+using HDC = void*;
+using HGLRC = void*;
+using DWORD = uint32_t;
+using WORD = uint16_t;
+using BYTE = uint8_t;
+using BOOL = int32_t;
+using LONG = int32_t;
+using ULONG = uint32_t;
+using UINT = uint32_t;
+using HRESULT = int32_t;
+using LRESULT = intptr_t;
+using WPARAM = uintptr_t;
+using LPARAM = intptr_t;
+using LPCSTR = const char*;
+using LPSTR = char*;
+using LPCWSTR = const wchar_t*;
+using LPWSTR = wchar_t*;
+using LPVOID = void*;
+using LPCVOID = const void*;
+using PVOID = void*;
+using PCVOID = const void*;
+using PCSZ = char*;
+using PCSTR = const char*;
+using PCWSTR = const wchar_t*;
+using PSTR = char*;
+using PWSTR = wchar_t*;
+using NTSTATUS = int32_t;
+using LCID = uint32_t;
+using LANGID = uint16_t;
+using ATOM = uint16_t;
+using COLORREF = uint32_t;
+using SIZE_T = size_t;
+using PSIZE_T = size_t*;
+using ULONG_PTR = uintptr_t;
+using LONG_PTR = intptr_t;
+using UINT_PTR = uintptr_t;
+using INT_PTR = intptr_t;
+using DWORD_PTR = uintptr_t;
+using ULONGLONG = uint64_t;
+using LONGLONG = int64_t;
+using PDWORD = uint32_t*;
+using LPDWORD = uint32_t*;
+using PULONG = uint32_t*;
+using PBOOL = int32_t*;
+using LPBOOL = int32_t*;
+using PLONG = int32_t*;
+using PBYTE = uint8_t*;
+using LPBYTE = uint8_t*;
+using PWORD = uint16_t*;
+using LPWORD = uint16_t*;
+using PUINT = uint32_t*;
+using PHKEY = HKEY*;
+using HICON = void*;
+using HBRUSH = void*;
+using HFONT = void*;
+using HBITMAP = void*;
+using HGLOBAL = void*;
+using HLOCAL = void*;
+using HRSRC = void*;
+using HMENU = void*;
+using HCURSOR = void*;
+using FARPROC = intptr_t (*)();
+using PROC = intptr_t (*)();
+using _PVFV = void (*)();
+using _PIFV = int (*)();
+using PRUNTIME_FUNCTION = void*;
+using RUNTIME_FUNCTION = struct { uint32_t BeginAddress; uint32_t EndAddress; uint32_t UnwindData; };
+using UNICODE_STRING = struct { uint16_t Length; uint16_t MaximumLength; wchar_t* Buffer; };
+using PUNICODE_STRING = UNICODE_STRING*;
+using ANSI_STRING = struct { uint16_t Length; uint16_t MaximumLength; char* Buffer; };
+using PANSI_STRING = ANSI_STRING*;
+using LIST_ENTRY = struct _LIST_ENTRY { struct _LIST_ENTRY* Flink; struct _LIST_ENTRY* Blink; };
+using PLIST_ENTRY = LIST_ENTRY*;
+using CRITICAL_SECTION = struct { uint64_t _opaque[5]; };
+using LPCRITICAL_SECTION = CRITICAL_SECTION*;
+using SECURITY_ATTRIBUTES = struct { uint32_t nLength; void* lpSecurityDescriptor; int32_t bInheritHandle; };
+using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES*;
+using OVERLAPPED = struct { uintptr_t Internal; uintptr_t InternalHigh; uint64_t Offset; void* hEvent; };
+using LPOVERLAPPED = OVERLAPPED*;
+using FILETIME = struct { uint32_t dwLowDateTime; uint32_t dwHighDateTime; };
+using SYSTEMTIME = struct { uint16_t wYear; uint16_t wMonth; uint16_t wDayOfWeek; uint16_t wDay; uint16_t wHour; uint16_t wMinute; uint16_t wSecond; uint16_t wMilliseconds; };
+using LARGE_INTEGER = union { int64_t QuadPart; struct { uint32_t LowPart; int32_t HighPart; }; };
+using ULARGE_INTEGER = union { uint64_t QuadPart; struct { uint32_t LowPart; uint32_t HighPart; }; };
+using PEXCEPTION_RECORD = void*;
+using PCONTEXT = void*;
+using PDISPATCHER_CONTEXT = void*;
+using PUNWIND_HISTORY_TABLE = void*;
+struct GUID { uint32_t Data1; uint16_t Data2; uint16_t Data3; uint8_t Data4[8]; };
+using REFIID = const GUID&;
+using REFCLSID = const GUID&;
+#endif
+
+// Common Win32 / Direct3D9 / COM symbolic constants (safe inline constexpr)
+namespace cuts_win32 {
+inline constexpr uint32_t kGenericRead = 0x80000000u;
+inline constexpr uint32_t kGenericWrite = 0x40000000u;
+inline constexpr uint32_t kFileShareRead = 0x00000001u;
+inline constexpr uint32_t kOpenExisting = 3u;
+inline constexpr uint32_t kCreateAlways = 2u;
+inline constexpr uint32_t kPageReadWrite = 0x04u;
+inline constexpr uint32_t kPageExecuteReadWrite = 0x40u;
+inline constexpr uint32_t kMemCommit = 0x1000u;
+inline constexpr uint32_t kMemReserve = 0x2000u;
+inline constexpr uint32_t kMemRelease = 0x8000u;
+inline constexpr uint32_t kInfinite = 0xFFFFFFFFu;
+inline constexpr int32_t kSOk = 0;
+inline constexpr int32_t kEFail = static_cast<int32_t>(0x80004005u);
+}
+"#;
+
+/// Host-side no-op stub implementations for `extern "C"` SDK functions used only when
+/// linking a reconstructed project into a standalone host shared library (`--verify-link`).
+pub const SDK_STUBS_IMPL_CPP: &str = r#"// Auto-generated host link stubs for SDK extern "C" symbols (excluded on Android).
+#include <cstdint>
+#include <jni.h>
+#include <android/log.h>
+#include <GLES3/gl3.h>
+#include <EGL/egl.h>
+
+extern "C" {
+int __android_log_write(int, const char*, const char*) { return 0; }
+int __android_log_print(int, const char*, const char*, ...) { return 0; }
+int __android_log_vprint(int, const char*, const char*, va_list) { return 0; }
+void glActiveTexture(GLenum) {}
+void glAttachShader(GLuint, GLuint) {}
+void glBindAttribLocation(GLuint, GLuint, const GLchar*) {}
+void glBindBuffer(GLenum, GLuint) {}
+void glBindFramebuffer(GLenum, GLuint) {}
+void glBindRenderbuffer(GLenum, GLuint) {}
+void glBindTexture(GLenum, GLuint) {}
+void glBlendColor(GLfloat, GLfloat, GLfloat, GLfloat) {}
+void glBlendEquation(GLenum) {}
+void glBlendFunc(GLenum, GLenum) {}
+void glBlendFuncSeparate(GLenum, GLenum, GLenum, GLenum) {}
+void glBufferData(GLenum, GLsizeiptr, const void*, GLenum) {}
+GLenum glCheckFramebufferStatus(GLenum) { return GL_FRAMEBUFFER_COMPLETE; }
+void glClear(GLbitfield) {}
+void glClearColor(GLfloat, GLfloat, GLfloat, GLfloat) {}
+void glCompileShader(GLuint) {}
+GLuint glCreateProgram() { return 0; }
+GLuint glCreateShader(GLenum) { return 0; }
+void glDeleteBuffers(GLsizei, const GLuint*) {}
+void glDeleteFramebuffers(GLsizei, const GLuint*) {}
+void glDeleteProgram(GLuint) {}
+void glDeleteRenderbuffers(GLsizei, const GLuint*) {}
+void glDeleteShader(GLuint) {}
+void glDeleteTextures(GLsizei, const GLuint*) {}
+void glDepthFunc(GLenum) {}
+void glDisable(GLenum) {}
+void glDisableVertexAttribArray(GLuint) {}
+void glDrawArrays(GLenum, GLint, GLsizei) {}
+void glDrawElements(GLenum, GLsizei, GLenum, const void*) {}
+void glEnable(GLenum) {}
+void glEnableVertexAttribArray(GLuint) {}
+void glFinish() {}
+void glFlush() {}
+void glFramebufferTexture2D(GLenum, GLenum, GLenum, GLuint, GLint) {}
+void glGenBuffers(GLsizei, GLuint*) {}
+void glGenFramebuffers(GLsizei, GLuint*) {}
+void glGenRenderbuffers(GLsizei, GLuint*) {}
+void glGenTextures(GLsizei, GLuint*) {}
+void glGenerateMipmap(GLenum) {}
+GLint glGetAttribLocation(GLuint, const GLchar*) { return -1; }
+GLenum glGetError() { return 0; }
+void glGetIntegerv(GLenum, GLint*) {}
+void glGetProgramInfoLog(GLuint, GLsizei, GLsizei*, GLchar*) {}
+void glGetProgramiv(GLuint, GLenum, GLint*) {}
+void glGetShaderInfoLog(GLuint, GLsizei, GLsizei*, GLchar*) {}
+void glGetShaderiv(GLuint, GLenum, GLint*) {}
+GLint glGetUniformLocation(GLuint, const GLchar*) { return -1; }
+void glLinkProgram(GLuint) {}
+void glPixelStorei(GLenum, GLint) {}
+void glReadPixels(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*) {}
+void glScissor(GLint, GLint, GLsizei, GLsizei) {}
+void glShaderSource(GLuint, GLsizei, const GLchar* const*, const GLint*) {}
+void glTexImage2D(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) {}
+void glTexParameterf(GLenum, GLenum, GLfloat) {}
+void glTexParameteri(GLenum, GLenum, GLint) {}
+void glTexSubImage2D(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void*) {}
+void glUniform1f(GLint, GLfloat) {}
+void glUniform1fv(GLint, GLsizei, const GLfloat*) {}
+void glUniform1i(GLint, GLint) {}
+void glUniform2f(GLint, GLfloat, GLfloat) {}
+void glUniform2fv(GLint, GLsizei, const GLfloat*) {}
+void glUniform3f(GLint, GLfloat, GLfloat, GLfloat) {}
+void glUniform3fv(GLint, GLsizei, const GLfloat*) {}
+void glUniform4f(GLint, GLfloat, GLfloat, GLfloat, GLfloat) {}
+void glUniform4fv(GLint, GLsizei, const GLfloat*) {}
+void glUniformMatrix2fv(GLint, GLsizei, GLboolean, const GLfloat*) {}
+void glUniformMatrix3fv(GLint, GLsizei, GLboolean, const GLfloat*) {}
+void glUniformMatrix4fv(GLint, GLsizei, GLboolean, const GLfloat*) {}
+void glUniform1iv(GLint, GLsizei, const GLint*) {}
+void glUniform2iv(GLint, GLsizei, const GLint*) {}
+void glUniform3iv(GLint, GLsizei, const GLint*) {}
+void glUniform4iv(GLint, GLsizei, const GLint*) {}
+void glUseProgram(GLuint) {}
+void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) {}
+void glViewport(GLint, GLint, GLsizei, GLsizei) {}
+GLboolean glIsTexture(GLuint) { return 0; }
+GLboolean glIsBuffer(GLuint) { return 0; }
+GLboolean glIsFramebuffer(GLuint) { return 0; }
+GLboolean glIsRenderbuffer(GLuint) { return 0; }
+GLboolean glIsProgram(GLuint) { return 0; }
+GLboolean glIsShader(GLuint) { return 0; }
+const GLubyte* glGetString(GLenum) { return nullptr; }
+const GLubyte* glGetStringi(GLenum, GLuint) { return nullptr; }
+void glBindVertexArray(GLuint) {}
+void glGenVertexArrays(GLsizei, GLuint*) {}
+void glDeleteVertexArrays(GLsizei, const GLuint*) {}
+void glFramebufferRenderbuffer(GLenum, GLenum, GLenum, GLuint) {}
+void glRenderbufferStorage(GLenum, GLenum, GLsizei, GLsizei) {}
+void glCopyTexSubImage2D(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) {}
+void glCompressedTexImage2D(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void*) {}
+GLsync glFenceSync(GLenum, GLbitfield) { return nullptr; }
+void glDeleteSync(GLsync) {}
+GLenum glClientWaitSync(GLsync, GLbitfield, GLuint64) { return 0; }
+void glWaitSync(GLsync, GLbitfield, GLuint64) {}
+void glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) {}
+void glRenderbufferStorageMultisample(GLenum, GLsizei, GLenum, GLsizei, GLsizei) {}
+void glGetBooleanv(GLenum, GLboolean*) {}
+void glGetFloatv(GLenum, GLfloat*) {}
+void glClearDepthf(GLfloat) {}
+void glDepthMask(GLboolean) {}
+void glClearStencil(GLint) {}
+void glFrontFace(GLenum) {}
+void glCullFace(GLenum) {}
+void glColorMask(GLboolean, GLboolean, GLboolean, GLboolean) {}
+void glStencilFunc(GLenum, GLint, GLuint) {}
+void glStencilFuncSeparate(GLenum, GLenum, GLint, GLuint) {}
+void glStencilOp(GLenum, GLenum, GLenum) {}
+void glStencilOpSeparate(GLenum, GLenum, GLenum, GLenum) {}
+void glStencilMask(GLuint) {}
+void glStencilMaskSeparate(GLenum, GLuint) {}
+void glBlendEquationSeparate(GLenum, GLenum) {}
+void glDrawBuffers(GLsizei, const GLenum*) {}
+EGLint eglGetError() { return EGL_SUCCESS; }
+EGLDisplay eglGetDisplay(EGLNativeDisplayType) { return EGL_NO_DISPLAY; }
+EGLDisplay eglGetCurrentDisplay() { return EGL_NO_DISPLAY; }
+EGLContext eglGetCurrentContext() { return EGL_NO_CONTEXT; }
+EGLSurface eglGetCurrentSurface(EGLint) { return EGL_NO_SURFACE; }
+EGLBoolean eglInitialize(EGLDisplay, EGLint*, EGLint*) { return EGL_FALSE; }
+EGLBoolean eglTerminate(EGLDisplay) { return EGL_FALSE; }
+const char* eglQueryString(EGLDisplay, EGLint) { return ""; }
+EGLBoolean eglChooseConfig(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*) { return EGL_FALSE; }
+EGLContext eglCreateContext(EGLDisplay, EGLConfig, EGLContext, const EGLint*) { return EGL_NO_CONTEXT; }
+EGLBoolean eglDestroyContext(EGLDisplay, EGLContext) { return EGL_FALSE; }
+EGLSurface eglCreateWindowSurface(EGLDisplay, EGLConfig, EGLNativeWindowType, const EGLint*) { return EGL_NO_SURFACE; }
+EGLSurface eglCreatePbufferSurface(EGLDisplay, EGLConfig, const EGLint*) { return EGL_NO_SURFACE; }
+EGLBoolean eglDestroySurface(EGLDisplay, EGLSurface) { return EGL_FALSE; }
+EGLBoolean eglMakeCurrent(EGLDisplay, EGLSurface, EGLSurface, EGLContext) { return EGL_FALSE; }
+EGLBoolean eglSwapBuffers(EGLDisplay, EGLSurface) { return EGL_FALSE; }
+EGLBoolean eglQuerySurface(EGLDisplay, EGLSurface, EGLint, EGLint*) { return EGL_FALSE; }
+__eglMustCastToProperFunctionPointerType eglGetProcAddress(const char*) { return nullptr; }
 }
 "#;
 
@@ -2033,6 +2538,7 @@ pub fn write_runtime_and_sdk_stubs(include_dir: &Path) -> Result<Vec<String>> {
         ("sdk_stubs/GLES3/gl3.h", STUB_GLES3_H),
         ("sdk_stubs/GLES2/gl2.h", STUB_GLES3_H),
         ("sdk_stubs/EGL/egl.h", STUB_EGL_H),
+        ("windows_cuts.h", STUB_WINDOWS_CUTS_H),
     ];
     for &(rel, content) in files {
         let dest = include_dir.join(rel);

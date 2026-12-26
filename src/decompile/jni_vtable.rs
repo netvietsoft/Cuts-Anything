@@ -266,7 +266,23 @@ pub fn java_vm_slot_name(byte_offset: u64) -> Option<&'static str> {
     }
 }
 
-/// Recovered C++ ELF vtable slot names keyed by class name (`Class -> [slot0, slot1, ...]`).
+/// ARM32 (ILP32, `sizeof(void*) == 4`) `JNINativeInterface` byte-offset table (`0x10..=0x3a0`).
+pub fn jni_native_slot_name_arm32(byte_offset: u64) -> Option<&'static str> {
+    if !byte_offset.is_multiple_of(4) {
+        return None;
+    }
+    jni_native_slot_name(byte_offset.saturating_mul(2))
+}
+
+/// ARM32 (ILP32, `sizeof(void*) == 4`) `JNIInvokeInterface` (`JavaVM`) byte-offset table (`0xc..=0x1c`).
+pub fn jni_invoke_slot_name_arm32(byte_offset: u64) -> Option<&'static str> {
+    if !byte_offset.is_multiple_of(4) {
+        return None;
+    }
+    java_vm_slot_name(byte_offset.saturating_mul(2))
+}
+
+/// Recovered C++ ELF/PE vtable slot names keyed by class name (`Class -> [slot0, slot1, ...]`).
 #[derive(Debug, Clone, Default)]
 pub struct VtableLookup {
     /// `class_name -> slot_index -> demangled method display`
@@ -276,12 +292,16 @@ pub struct VtableLookup {
 impl VtableLookup {
     pub fn build(image: &Image, index: &FunctionIndex) -> Self {
         let model = classes::build(image, index, None);
+        Self::from_model(&model, index)
+    }
+
+    pub fn from_model(model: &classes::ClassModel, index: &FunctionIndex) -> Self {
         let mut by_class = BTreeMap::new();
         for vt in &model.vtables {
             if vt.offset != 0 {
                 continue;
             }
-            let cls_name = vt.class_name(&model).into_owned();
+            let cls_name = vt.class_name(model).into_owned();
             if cls_name.starts_with("vtable_") {
                 continue;
             }
