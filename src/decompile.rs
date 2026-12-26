@@ -123,6 +123,8 @@ pub mod switch;
 #[cfg(test)]
 mod system_float_values_tests;
 pub mod tailcall;
+#[cfg(test)]
+mod tls_canary_tests;
 pub mod tokens;
 #[cfg(test)]
 mod use_types_tests;

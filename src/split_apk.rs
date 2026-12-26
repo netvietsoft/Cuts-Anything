@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use zip::ZipArchive;
 
 pub const MAX_OUTER_SPLIT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-pub const MAX_INNER_APK_BYTES: usize = 512 * 1024 * 1024;
+pub const MAX_INNER_APK_BYTES: usize = 1024 * 1024 * 1024;
 pub const MAX_MEMBER_BYTES: usize = 256 * 1024 * 1024;
 pub const MAX_ZIP_RATIO: u64 = 100;
 const MAX_INDEXED_ENTRIES: usize = 65_536;
@@ -35,6 +35,14 @@ pub struct MobileProtectionAudit {
     #[serde(default)]
     pub on_device_ai_models: Vec<String>,
     pub komprese_so_count: usize,
+    #[serde(default)]
+    pub native_hooks: Vec<String>,
+    #[serde(default)]
+    pub suspicious_mod_libs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_hint: Option<String>,
+    #[serde(default)]
+    pub is_split_base_missing_abi: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,6 +68,8 @@ pub struct SplitApkReport {
     pub unity_bundles: Vec<String>,
     pub addressables_catalog: Option<String>,
     pub metadata_candidates: Vec<String>,
+    #[serde(default)]
+    pub is_split_base_missing_abi: bool,
     #[serde(default)]
     pub protection_audit: MobileProtectionAudit,
 }
@@ -233,6 +243,60 @@ impl VirtualSplitContainer {
                     size,
                 });
             }
+        }
+
+        // Wave 9.2: Unify single `.apk` directly into VirtualSplitContainer (`container_kind = "apk"`).
+        if inner_apk_indices.is_empty() && ext != "aab" {
+            let mut has_android_root = false;
+            for i in 0..outer.len().min(262_144) {
+                let Ok(e) = outer.by_index_raw(i) else {
+                    continue;
+                };
+                if e.is_dir() {
+                    continue;
+                }
+                let Ok(nm) = e.name().map(|c| c.into_owned()) else {
+                    continue;
+                };
+                let low = nm.to_ascii_lowercase();
+                if low == "androidmanifest.xml"
+                    || (low.starts_with("classes") && low.ends_with(".dex") && !low.contains('/'))
+                    || low.starts_with("lib/")
+                {
+                    has_android_root = true;
+                }
+                if entries.len() < MAX_INDEXED_ENTRIES {
+                    entries.push(SplitEntry {
+                        inner_apk: "<apk>".to_owned(),
+                        virtual_path: nm,
+                        compressed_size: e.compressed_size(),
+                        size: e.size(),
+                    });
+                }
+            }
+            if has_android_root || ext == "apk" {
+                let mut this = Self {
+                    outer_path: path.to_path_buf(),
+                    container_kind: "apk".to_owned(),
+                    package_name,
+                    version_name,
+                    inner_apks: vec!["<apk>".to_owned()],
+                    obb_files,
+                    entries,
+                };
+                if this.package_name.is_none()
+                    && let Ok(mbytes) = this.read_specific("<apk>", "AndroidManifest.xml")
+                    && let Ok(rep) = crate::android_axml::decode(&mbytes, false)
+                    && let Some(m) = rep.manifest
+                {
+                    this.package_name = m.package;
+                    if this.version_name.is_none() {
+                        this.version_name = m.version_name;
+                    }
+                }
+                return Ok(this);
+            }
+            entries.clear();
         }
 
         // Sort so base APK (not starting with `config.`) is indexed first.
@@ -409,7 +473,9 @@ impl VirtualSplitContainer {
     pub fn read_specific(&self, inner_apk: &str, virtual_path: &str) -> Result<Vec<u8>> {
         let file = File::open(&self.outer_path)?;
         let mut outer = ZipArchive::new(file)?;
-        let raw = if inner_apk == "<aab>" {
+        let raw = if inner_apk == "<apk>" {
+            read_zip_member_by_name_bounded(&mut outer, virtual_path, MAX_MEMBER_BYTES)?
+        } else if inner_apk == "<aab>" {
             let candidates = [
                 virtual_path.to_owned(),
                 format!("base/{virtual_path}"),
@@ -477,7 +543,7 @@ impl VirtualSplitContainer {
         let mut outer = ZipArchive::new(file)?;
         let mut out = Vec::new();
         for (apk_name, vpaths) in wanted_by_apk {
-            if apk_name == "<aab>" || apk_name.contains('!') {
+            if apk_name == "<aab>" || apk_name == "<apk>" || apk_name.contains('!') {
                 for vp in vpaths {
                     if let Ok(bytes) = self.read_specific(&apk_name, &vp) {
                         out.push((apk_name.clone(), vp, bytes));
@@ -528,7 +594,9 @@ impl VirtualSplitContainer {
                 }
             } else if low.ends_with(".bundle") || low.ends_with("data.unity3d") {
                 unity_bundles.push(vp.clone());
-            } else if low.ends_with("aa/catalog.json") && addressables_catalog.is_none() {
+            } else if (low.ends_with("aa/catalog.json") || low.ends_with("aa/catalog.bin"))
+                && addressables_catalog.is_none()
+            {
                 addressables_catalog = Some(vp.clone());
             }
             if low.starts_with("assets/bin/data/managed/")
@@ -542,7 +610,7 @@ impl VirtualSplitContainer {
         unity_bundles.sort();
         metadata_candidates.sort();
 
-        let protection_audit = build_entry_protection_audit(
+        let mut protection_audit = build_entry_protection_audit(
             &self.entries,
             self.outer_path
                 .metadata()
@@ -550,6 +618,12 @@ impl VirtualSplitContainer {
                 .map(|m| m.len())
                 .unwrap_or(0),
         );
+        let requires_abi_split = self
+            .read_entry("AndroidManifest.xml")
+            .or_else(|_| self.read_specific("<aab>", "base/manifest/AndroidManifest.xml"))
+            .is_ok_and(|b| manifest_bytes_require_abi_split(&b));
+        let is_split_base_missing_abi = requires_abi_split && native_libs.is_empty();
+        protection_audit.is_split_base_missing_abi = is_split_base_missing_abi;
 
         SplitApkReport {
             status: "complete",
@@ -565,6 +639,7 @@ impl VirtualSplitContainer {
             unity_bundles,
             addressables_catalog,
             metadata_candidates,
+            is_split_base_missing_abi,
             protection_audit,
         }
     }
@@ -575,18 +650,74 @@ fn build_entry_protection_audit(entries: &[SplitEntry], outer_size: u64) -> Mobi
     let mut protectors = BTreeSet::new();
     let mut storage = BTreeSet::new();
     let mut ai_models = Vec::new();
+    let mut native_hooks = BTreeSet::new();
+    let mut suspicious_mod_libs = BTreeSet::new();
     let mut has_pairip_marker = false;
     let mut dex_count = 0usize;
     let mut native_count = 0usize;
     let mut has_stub_hint = false;
+    let mut has_il2cpp = false;
+    let mut has_ccz = false;
+    let mut has_flutter = false;
+    let mut has_hermes = false;
+    let mut has_xamarin = false;
+    let mut has_godot = false;
+    let mut has_unreal = false;
 
     for e in entries {
         let low = e.virtual_path.to_ascii_lowercase();
         if low.ends_with(".dex") {
             dex_count += 1;
         }
+        if low.ends_with("libil2cpp.so") || low.ends_with("global-metadata.dat") {
+            has_il2cpp = true;
+        }
+        if low.ends_with(".ccz")
+            || low.ends_with("libcocos2djs.so")
+            || low.ends_with("libcocos2dlua.so")
+            || low.ends_with("libcocos2dcpp.so")
+        {
+            has_ccz = true;
+        }
+        if low.ends_with("libapp.so") || low.ends_with("libflutter.so") {
+            has_flutter = true;
+        }
+        if low.ends_with("index.android.bundle") || low.ends_with("libhermes.so") {
+            has_hermes = true;
+        }
+        if low.ends_with("assemblies.blob") || low.ends_with("libmonodroid.so") {
+            has_xamarin = true;
+        }
+        if low.ends_with(".pck") || low.ends_with("libgodot_android.so") {
+            has_godot = true;
+        }
+        if low.ends_with("libue4.so") || low.ends_with("libunreal.so") || low.ends_with(".utoc") {
+            has_unreal = true;
+        }
         if low.ends_with(".so") {
             native_count += 1;
+            let base = low.rsplit('/').next().unwrap_or(&low);
+            for (needle, label) in [
+                ("dobby", "Dobby"),
+                ("shadowhook", "ShadowHook"),
+                ("bytehook", "ByteHook"),
+                ("substrate", "Substrate"),
+                ("frida", "Frida"),
+                ("modmenu", "ModMenu"),
+            ] {
+                if base.contains(needle) {
+                    native_hooks.insert(label.to_owned());
+                }
+            }
+            if base == "libmenu.so"
+                || base == "libhook_impl.so"
+                || base == "libmain_hook.so"
+                || base == "libfile_redirect_hook.so"
+                || base.contains("modmenu")
+                || base.contains("_hook")
+            {
+                suspicious_mod_libs.insert(e.virtual_path.clone());
+            }
         }
         if low.contains("pairip") || low.ends_with("libpairipcore.so") {
             has_pairip_marker = true;
@@ -609,6 +740,24 @@ fn build_entry_protection_audit(entries: &[SplitEntry], outer_size: u64) -> Mobi
         }
         if low.contains("libjiagu") {
             protectors.insert("Qihoo Jiagu".to_owned());
+        }
+        if low.ends_with("libnesec.so") || low.contains("com/netease/nis/") {
+            protectors.insert("NetEase YiDun".to_owned());
+        }
+        if low.contains("com/github/javiersantos/piracychecker") {
+            protectors.insert("PiracyChecker".to_owned());
+        }
+        if low.contains("libshella") || low.ends_with("libtup.so") || low.ends_with("mix.dex") {
+            protectors.insert("Tencent Legu".to_owned());
+        }
+        if low.ends_with("libbaiduprotect.so") {
+            protectors.insert("Baidu Protect".to_owned());
+        }
+        if low.ends_with("libexec.so") || low.ends_with("libexecmain.so") {
+            protectors.insert("Ijiami".to_owned());
+        }
+        if low.contains("uniffi") {
+            protectors.insert("Mozilla UniFFI Rust Bindings".to_owned());
         }
         if low.contains("libsqlcipher") || low.contains("sqlcipher") {
             storage.insert("SQLCipher".to_owned());
@@ -640,6 +789,27 @@ fn build_entry_protection_audit(entries: &[SplitEntry], outer_size: u64) -> Mobi
     audit.encrypted_storage = storage.into_iter().collect();
     ai_models.sort();
     audit.on_device_ai_models = ai_models;
+    audit.native_hooks = native_hooks.into_iter().collect();
+    audit.suspicious_mod_libs = suspicious_mod_libs.into_iter().collect();
+    audit.engine_hint = if has_il2cpp {
+        Some("unity_il2cpp".to_owned())
+    } else if has_flutter {
+        Some("flutter_dart".to_owned())
+    } else if has_ccz {
+        Some("cocos2d_ccz".to_owned())
+    } else if has_hermes {
+        Some("rn_hermes".to_owned())
+    } else if has_xamarin {
+        Some("xamarin_maui".to_owned())
+    } else if has_unreal {
+        Some("unreal".to_owned())
+    } else if has_godot {
+        Some("godot".to_owned())
+    } else if dex_count > 0 {
+        Some("native_java".to_owned())
+    } else {
+        None
+    };
     audit.is_store_installer_stub = outer_size > 0
         && outer_size <= 25 * 1024 * 1024
         && dex_count <= 2
@@ -650,6 +820,70 @@ fn build_entry_protection_audit(entries: &[SplitEntry], outer_size: u64) -> Mobi
 
 fn scan_bytes_contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
+}
+
+fn manifest_xml_requires_abi_split(xml: &str) -> bool {
+    let low = xml.to_ascii_lowercase();
+    for needle in ["requiredsplittypes=\"", "requiredsplittypes='"] {
+        if let Some(pos) = low.find(needle) {
+            let after = &low[pos + needle.len()..];
+            let q = if needle.ends_with('"') { '"' } else { '\'' };
+            if let Some(end) = after.find(q)
+                && after[..end].contains("abi")
+            {
+                return true;
+            }
+        }
+    }
+    low.contains("issplitrequired=\"true\"")
+        || low.contains("issplitrequired='true'")
+        || (low.contains("com.android.vending.splits.required")
+            && (low.contains("value=\"true\"") || low.contains("value='true'")))
+}
+
+fn manifest_bytes_require_abi_split(bytes: &[u8]) -> bool {
+    if crate::android_axml::has_magic(bytes) {
+        if let Ok(rep) = crate::android_axml::decode(bytes, true)
+            && let Some(xml) = rep.xml
+        {
+            return manifest_xml_requires_abi_split(&xml);
+        }
+        return false;
+    }
+    if crate::aab_proto::looks_like_pb_xml(bytes) {
+        if let Ok(pb) = crate::aab_proto::decode_pb_xml(bytes) {
+            return manifest_xml_requires_abi_split(&pb.xml_text);
+        }
+        return false;
+    }
+    if let Ok(xml) = std::str::from_utf8(bytes) {
+        return manifest_xml_requires_abi_split(xml);
+    }
+    false
+}
+
+fn scan_extended_protector_bytes(buf: &[u8], protectors: &mut BTreeSet<String>) {
+    if scan_bytes_contains(buf, b"com/netease/nis/") || scan_bytes_contains(buf, b"libnesec.so") {
+        protectors.insert("NetEase YiDun".to_owned());
+    }
+    if scan_bytes_contains(buf, b"com/github/javiersantos/piracychecker") {
+        protectors.insert("PiracyChecker".to_owned());
+    }
+    if scan_bytes_contains(buf, b"libshella")
+        || scan_bytes_contains(buf, b"libtup.so")
+        || scan_bytes_contains(buf, b"mix.dex")
+    {
+        protectors.insert("Tencent Legu".to_owned());
+    }
+    if scan_bytes_contains(buf, b"libbaiduprotect.so") {
+        protectors.insert("Baidu Protect".to_owned());
+    }
+    if scan_bytes_contains(buf, b"libexec.so") || scan_bytes_contains(buf, b"libexecmain.so") {
+        protectors.insert("Ijiami".to_owned());
+    }
+    if scan_bytes_contains(buf, b"uniffi_") || scan_bytes_contains(buf, b"uniffi/") {
+        protectors.insert("Mozilla UniFFI Rust Bindings".to_owned());
+    }
 }
 
 /// Deep mobile protection audit across `.apk`, `.xapk`, `.apks`, `.aab`, or `.zip` packages.
@@ -705,6 +939,7 @@ pub fn audit_mobile_package(path: &Path) -> Result<MobileProtectionAudit> {
                     if scan_bytes_contains(&buf, b"MMKV") {
                         storage.insert("MMKV".to_owned());
                     }
+                    scan_extended_protector_bytes(&buf, &mut protectors);
                 }
             } else if low.ends_with(".so") && e.inner_apk == "<aab>" {
                 let cands = [e.virtual_path.clone(), format!("base/{}", e.virtual_path)];
@@ -717,8 +952,22 @@ pub fn audit_mobile_package(path: &Path) -> Result<MobileProtectionAudit> {
                         break;
                     }
                 }
+            } else if low.ends_with(".so")
+                && e.size <= 32 * 1024 * 1024
+                && let Ok(sb) = vc.read_specific(&e.inner_apk, &e.virtual_path)
+            {
+                scan_extended_protector_bytes(&sb, &mut protectors);
             }
         }
+        let has_so = vc
+            .entries
+            .iter()
+            .any(|e| e.virtual_path.to_ascii_lowercase().ends_with(".so"));
+        let req_abi = vc
+            .read_entry("AndroidManifest.xml")
+            .or_else(|_| vc.read_specific("<aab>", "base/manifest/AndroidManifest.xml"))
+            .is_ok_and(|b| manifest_bytes_require_abi_split(&b));
+        a.is_split_base_missing_abi = req_abi && !has_so;
         a.protectors = protectors.into_iter().collect();
         a.encrypted_storage = storage.into_iter().collect();
         a.vm_runner_callers = callers.into_iter().take(64).collect();
@@ -728,6 +977,9 @@ pub fn audit_mobile_package(path: &Path) -> Result<MobileProtectionAudit> {
         let mut zip = ZipArchive::new(File::open(path)?)?;
         let mut entries = Vec::new();
         let mut dex_blobs = Vec::new();
+        let mut manifest_bytes = None;
+        let mut so_uniffi_hit = false;
+        let mut has_so = false;
         let mut kom_count = 0usize;
         for i in 0..zip.len().min(MAX_INDEXED_ENTRIES) {
             let Ok(mut e) = zip.by_index(i) else { continue };
@@ -741,9 +993,48 @@ pub fn audit_mobile_package(path: &Path) -> Result<MobileProtectionAudit> {
             let csz = e.compressed_size();
             let low = nm.to_ascii_lowercase();
             if low.ends_with(".so") {
-                let mut h = [0u8; 16];
-                if e.read(&mut h).unwrap_or(0) >= 13 && crate::komprese::has_magic(&h) {
+                has_so = true;
+                let mut h = [0u8; 4096];
+                let got = e.read(&mut h).unwrap_or(0);
+                if got >= 13 && crate::komprese::has_magic(&h[..got]) {
                     kom_count += 1;
+                }
+                let head_slice = &h[..got];
+                for (sig, label) in [
+                    (&b"DobbyHook"[..], "Dobby"),
+                    (&b"shadowhook_hook"[..], "ShadowHook"),
+                    (&b"bytehook_hook"[..], "ByteHook"),
+                    (&b"MSHookFunction"[..], "Substrate"),
+                    (&b"frida-agent"[..], "Frida"),
+                ] {
+                    if scan_bytes_contains(head_slice, sig) {
+                        entries.push(SplitEntry {
+                            inner_apk: "<hook_sig>".to_owned(),
+                            virtual_path: format!(
+                                "lib/arm64-v8a/lib{}.so",
+                                label.to_ascii_lowercase()
+                            ),
+                            compressed_size: 0,
+                            size: 0,
+                        });
+                    }
+                }
+                if !so_uniffi_hit && sz <= 32 * 1024 * 1024 {
+                    if scan_bytes_contains(head_slice, b"uniffi_") {
+                        so_uniffi_hit = true;
+                    } else {
+                        let mut rest = Vec::new();
+                        if e.take(32 * 1024 * 1024).read_to_end(&mut rest).is_ok()
+                            && scan_bytes_contains(&rest, b"uniffi_")
+                        {
+                            so_uniffi_hit = true;
+                        }
+                    }
+                }
+            } else if nm == "AndroidManifest.xml" && sz <= 16 * 1024 * 1024 {
+                let mut buf = Vec::new();
+                if e.read_to_end(&mut buf).is_ok() {
+                    manifest_bytes = Some(buf);
                 }
             } else if low.ends_with(".dex") && dex_blobs.len() < 8 && sz <= 32 * 1024 * 1024 {
                 let mut buf = Vec::new();
@@ -760,7 +1051,12 @@ pub fn audit_mobile_package(path: &Path) -> Result<MobileProtectionAudit> {
         }
         let mut a = build_entry_protection_audit(&entries, outer_sz);
         a.komprese_so_count = kom_count;
+        a.is_split_base_missing_abi =
+            !has_so && manifest_bytes.is_some_and(|b| manifest_bytes_require_abi_split(&b));
         let mut protectors: BTreeSet<String> = a.protectors.iter().cloned().collect();
+        if so_uniffi_hit {
+            protectors.insert("Mozilla UniFFI Rust Bindings".to_owned());
+        }
         let mut storage: BTreeSet<String> = a.encrypted_storage.iter().cloned().collect();
         let mut callers = BTreeSet::new();
         for buf in &dex_blobs {
@@ -793,6 +1089,7 @@ pub fn audit_mobile_package(path: &Path) -> Result<MobileProtectionAudit> {
             if scan_bytes_contains(buf, b"MMKV") {
                 storage.insert("MMKV".to_owned());
             }
+            scan_extended_protector_bytes(buf, &mut protectors);
         }
         a.protectors = protectors.into_iter().collect();
         a.encrypted_storage = storage.into_iter().collect();
@@ -877,5 +1174,69 @@ mod tests {
             b"\x7fELF"
         );
         let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn wave9_2_single_apk_unification_and_hook_audit() {
+        let single_apk = make_zip(&[
+            ("AndroidManifest.xml", b"MANIFEST"),
+            ("classes.dex", b"dex\n035\0"),
+            ("assets/ui.pvr.ccz", b"CCZ!"),
+            ("lib/arm64-v8a/libdobby.so", b"\x7fELF"),
+            ("lib/arm64-v8a/libmenu.so", b"\x7fELF"),
+        ]);
+        let tmp =
+            std::env::temp_dir().join(format!("cuts_single_apk_w92_{}.apk", std::process::id()));
+        fs::write(&tmp, &single_apk).unwrap();
+
+        let rep = inspect_split_apk(&tmp).unwrap();
+        assert_eq!(rep.container_kind, "apk");
+        assert_eq!(rep.dex_files.len(), 1);
+        assert_eq!(rep.native_libs.len(), 2);
+        assert_eq!(
+            rep.protection_audit.engine_hint.as_deref(),
+            Some("cocos2d_ccz")
+        );
+        assert!(
+            rep.protection_audit
+                .native_hooks
+                .iter()
+                .any(|h| h == "Dobby")
+        );
+        assert!(
+            rep.protection_audit
+                .suspicious_mod_libs
+                .iter()
+                .any(|l| l.contains("libmenu.so"))
+        );
+        let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn detects_split_base_missing_abi_and_extended_protectors() {
+        let apk = make_zip(&[
+            (
+                "AndroidManifest.xml",
+                br#"<?xml version="1.0"?><manifest package="com.demo.split" android:requiredSplitTypes="base__abi"/>"#,
+            ),
+            (
+                "classes.dex",
+                b"dex\n035\0 com/netease/nis/ com/github/javiersantos/piracychecker uniffi_demo",
+            ),
+        ]);
+        let tmp =
+            std::env::temp_dir().join(format!("cuts_split_base_test_{}.apk", std::process::id()));
+        fs::write(&tmp, &apk).unwrap();
+        let aud = audit_mobile_package(&tmp).unwrap();
+        let _ = fs::remove_file(&tmp);
+
+        assert!(aud.is_split_base_missing_abi);
+        assert!(aud.protectors.iter().any(|p| p == "NetEase YiDun"));
+        assert!(aud.protectors.iter().any(|p| p == "PiracyChecker"));
+        assert!(
+            aud.protectors
+                .iter()
+                .any(|p| p == "Mozilla UniFFI Rust Bindings")
+        );
     }
 }

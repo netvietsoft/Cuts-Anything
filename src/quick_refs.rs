@@ -75,7 +75,7 @@ const ANCHORED_HEADER_BYTES: usize = 11;
 const MAX_INDEX_BYTES: u64 = 1024 * 1024 * 1024;
 const ROW_BYTES: usize = 24;
 /// Rows kept in all. Later functions are not indexed once this is reached.
-const MAX_ROWS: usize = 4 * 1024 * 1024;
+const MAX_ROWS: usize = 24 * 1024 * 1024;
 /// Bytes decoded for one function. A longer extent is decoded up to here.
 const MAX_FUNCTION_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_DATA_SCAN_BYTES: u64 = 256 * 1024 * 1024;
@@ -2220,7 +2220,16 @@ fn scan_mips(
     true
 }
 
-fn scan_arm32(scan: &mut Scan<'_>, window: &mut CodeWindow<'_>, mode: ArmMode) -> bool {
+fn scan_arm32(
+    scan: &mut Scan<'_>,
+    window: &mut CodeWindow<'_>,
+    lit_window: &mut CodeWindow<'_>,
+    arm_view: &crate::arm32_data_references::ArmImageView,
+    mode: ArmMode,
+) -> bool {
+    use crate::arm32_data_references::{ArmDataKind, ArmRegTracker};
+
+    let mut tracker = ArmRegTracker::new();
     let mut cursor = scan.start;
     while cursor < scan.end {
         let want = (scan.end - cursor).min(CodeWindow::BYTES as u64) as usize;
@@ -2246,8 +2255,24 @@ fn scan_arm32(scan: &mut Scan<'_>, window: &mut CodeWindow<'_>, mode: ArmMode) -
                 return true;
             }
             scan.coverage.instructions_decoded += 1;
+            let mut insn_bytes = [0u8; 4];
+            let copy_len = size.min(4).min(chunk.len().saturating_sub(at));
+            insn_bytes[..copy_len].copy_from_slice(&chunk[at..at + copy_len]);
             at += size;
             cursor += size as u64;
+            let hits = tracker.step(mode, pc, &insn_bytes[..copy_len], arm_view, &mut |va| {
+                <[u8; 4]>::try_from(lit_window.get(va, 4))
+                    .ok()
+                    .map(u32::from_le_bytes)
+            });
+            for hit in hits.iter() {
+                let kind = match hit.kind {
+                    ArmDataKind::Address => RefKind::DataAddress,
+                    ArmDataKind::Read => RefKind::DataRead,
+                    ArmDataKind::Write => RefKind::DataWrite,
+                };
+                scan.data(kind, pc, hit.target, size);
+            }
             let Some(target) = decoded.direct_target(pc) else {
                 if decoded.flow().is_none() {
                     scan.coverage.invalid_instructions += 1;
@@ -2516,6 +2541,9 @@ pub fn build(
         };
     let layout = Layout::new(image);
     let mut window = CodeWindow::new(image);
+    let mut lit_window = CodeWindow::new(image);
+    let arm_view = matches!(isa, Some(InstructionSet::Arm32(_)))
+        .then(|| crate::arm32_data_references::ArmImageView::from_image(image, Some(snapshot)));
     let mut info = InstructionInfoFactory::new();
     let fraction = |next: usize| {
         if function_count == 0 {
@@ -2592,6 +2620,8 @@ pub fn build(
                 Some(InstructionSet::Arm32(default)) => scan_arm32(
                     &mut scan,
                     &mut window,
+                    &mut lit_window,
+                    arm_view.as_ref().expect("arm_view initialized for Arm32"),
                     function.arm_mode().unwrap_or(default),
                 ),
                 Some(InstructionSet::Riscv(xlen)) => scan_riscv(&mut scan, &mut window, xlen),
@@ -2703,7 +2733,8 @@ pub fn build(
                  16 instructions"
             }
             Some(InstructionSet::Arm32(_)) => {
-                "ARM32: none. Only direct branches and data pointers are indexed"
+                "ARM32/Thumb-2: literal-pool loads, adr/adr.w, movw+movt, PIC PC-relative \
+                 add/ldr pairs, and GOT slot dereferences"
             }
             Some(InstructionSet::MipsI) => "MIPS-I: no quick scan. Use saved graph references",
             Some(InstructionSet::Mips(_)) => {

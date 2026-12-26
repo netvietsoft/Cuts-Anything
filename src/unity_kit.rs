@@ -33,6 +33,8 @@ pub struct UnityHtml5KitOptions {
     pub raw_fallback: bool,
     pub decompile_user_limit: usize,
     pub store_root: Option<PathBuf>,
+    pub bake_spine: bool,
+    pub html_preview: bool,
 }
 
 impl Default for UnityHtml5KitOptions {
@@ -44,6 +46,8 @@ impl Default for UnityHtml5KitOptions {
             raw_fallback: false,
             decompile_user_limit: 0,
             store_root: None,
+            bake_spine: false,
+            html_preview: false,
         }
     }
 }
@@ -64,6 +68,8 @@ pub struct UnityHtml5KitSummary {
     pub data_input: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wasm_input: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_binary_input: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_dir: Option<String>,
     pub textures_found: usize,
@@ -79,6 +85,8 @@ pub struct UnityHtml5KitSummary {
     pub fmod_audio_exported: usize,
     #[serde(default)]
     pub addressable_bundles_scanned: usize,
+    #[serde(default)]
+    pub addressables_entries_count: usize,
     pub text_assets_found: usize,
     pub text_assets_exported: usize,
     #[serde(default)]
@@ -91,6 +99,10 @@ pub struct UnityHtml5KitSummary {
     pub prefabs_emitted: usize,
     pub game_objects_recovered: usize,
     pub il2cpp_metadata_version: u32,
+    #[serde(default)]
+    pub il2cpp_resolved_types: usize,
+    #[serde(default)]
+    pub il2cpp_resolved_field_offsets: usize,
     pub assembly_filter: String,
     pub user_assemblies: Vec<String>,
     pub user_types: usize,
@@ -103,8 +115,24 @@ pub struct UnityHtml5KitSummary {
     pub spritesheet_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_assemblies_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_layouts_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub addressables_catalog_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene_hierarchy_path: Option<String>,
+    #[serde(default)]
+    pub wwise_audio_found: usize,
+    #[serde(default)]
+    pub wwise_audio_exported: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wwise_manifest_path: Option<String>,
+    #[serde(default)]
+    pub spine_baked_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spine_manifest_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html_preview_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kit_manifest_path: Option<String>,
 }
@@ -430,9 +458,24 @@ pub fn build_unity_html5_kit(
         fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
     }
 
+    let is_split_container = crate::split_apk::is_split_container_path(&discovered.data_path);
+    let is_android_container = is_split_container
+        || discovered
+            .data_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("apk"));
+
     // 1. Media assets (Texture2D PNG, Sprite + SpriteAtlas slices, AudioClip, TextAsset,
     //    ScriptableObject JSON, Font, Mesh OBJ+textured GLB) + sibling Addressables `.bundle`s
-    let addressable_bundles_scanned = discovered.addressable_bundles.len();
+    let embedded_bundles = if is_split_container {
+        crate::split_apk::VirtualSplitContainer::open(&discovered.data_path)
+            .map(|vc| vc.report().unity_bundles.len())
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let addressable_bundles_scanned = discovered.addressable_bundles.len() + embedded_bundles;
     let media_report = unity_media::extract_unity_media_with_extras(
         &discovered.data_path,
         &discovered.addressable_bundles,
@@ -456,17 +499,31 @@ pub fn build_unity_html5_kit(
         }
     }
 
+    // 1c. Addressables catalog (`catalog.json` or binary Unity 6 `catalog.bin`)
+    let addressables_report =
+        crate::unity_addressables::inspect_addressables_path(&discovered.data_path, 2000).ok();
+    let addressables_entries_count = addressables_report
+        .as_ref()
+        .map_or(0, |r| r.entries_decoded);
+    let mut addressables_catalog_path = None;
+    if let (Some(out), Some(cat)) = (output_dir, &addressables_report) {
+        let cat_path = out.join("addressables-catalog.json");
+        fs::write(&cat_path, serde_json::to_string_pretty(cat)?)?;
+        addressables_catalog_path = Some(cat_path.display().to_string());
+    }
+
     // 2. Scene hierarchy & GameObjects / MonoBehaviours
     let scene_out = output_dir.map(|d| d.join("scenes"));
     let scene_meta = discovered
         .metadata_path
         .as_deref()
         .or(Some(discovered.data_path.as_path()));
+    let max_scene_assets = if is_android_container { 1024 } else { 128 };
     let scene_report = unity_scene::reconstruct_unity_project(
         &discovered.data_path,
         scene_meta,
         scene_out.as_deref(),
-        32,
+        max_scene_assets,
     )
     .ok();
 
@@ -475,30 +532,42 @@ pub fn build_unity_html5_kit(
         p.exists().then(|| p.display().to_string())
     });
 
-    // 3. IL2CPP Metadata + WebGL WASM method mapping + filtered user-assemblies index
-    let meta_source = discovered
-        .metadata_path
-        .as_deref()
-        .unwrap_or(&discovered.data_path);
-    let raw_meta_opt = unity_webgl::load_il2cpp_metadata_from_path(meta_source).ok();
-
+    // 3. IL2CPP Metadata + native ARM/ELF or WebGL WASM method mapping + filtered user-assemblies index
     let mut parsed_meta_opt = None;
     let mut loaded_wasm_opt: Option<(Vec<u8>, Option<&'static str>)> = None;
+    let mut native_binary_input: Option<String> = None;
 
-    if let Some(ref raw_meta) = raw_meta_opt {
-        if let Some(ref wasm_p) = discovered.wasm_path {
-            if let Ok((wasm_bytes, comp)) = unity_webgl::load_wasm_file_capped(
-                wasm_p,
-                (crate::wasm::MAX_MODULE_BYTES as usize) + 1,
-            ) {
-                if let Ok(recovered) = il2cpp::recover_wasm_method_indices(&wasm_bytes, raw_meta) {
-                    parsed_meta_opt = Some(recovered);
-                    loaded_wasm_opt = Some((wasm_bytes, comp));
+    if is_android_container
+        && let Ok((recovered, native_member)) =
+            il2cpp::recover_parsed_metadata_from_container(&discovered.data_path, None)
+    {
+        parsed_meta_opt = Some(recovered);
+        native_binary_input = native_member;
+    }
+
+    if parsed_meta_opt.is_none() {
+        let meta_source = discovered
+            .metadata_path
+            .as_deref()
+            .unwrap_or(&discovered.data_path);
+        let raw_meta_opt = unity_webgl::load_il2cpp_metadata_from_path(meta_source).ok();
+        if let Some(ref raw_meta) = raw_meta_opt {
+            if let Some(ref wasm_p) = discovered.wasm_path {
+                if let Ok((wasm_bytes, comp)) = unity_webgl::load_wasm_file_capped(
+                    wasm_p,
+                    (crate::wasm::MAX_MODULE_BYTES as usize) + 1,
+                ) {
+                    if let Ok(recovered) =
+                        il2cpp::recover_wasm_method_indices(&wasm_bytes, raw_meta)
+                    {
+                        parsed_meta_opt = Some(recovered);
+                        loaded_wasm_opt = Some((wasm_bytes, comp));
+                    }
                 }
             }
-        }
-        if parsed_meta_opt.is_none() {
-            parsed_meta_opt = il2cpp::parse_metadata(raw_meta).ok();
+            if parsed_meta_opt.is_none() {
+                parsed_meta_opt = il2cpp::parse_metadata(raw_meta).ok();
+            }
         }
     }
 
@@ -507,12 +576,92 @@ pub fn build_unity_html5_kit(
         .map(|m| il2cpp::build_assembly_script_index(m, Some(&options.assembly_filter)));
 
     let mut user_assemblies_path = None;
+    let mut type_layouts_path = None;
     if let (Some(out), Some(idx)) = (output_dir, &script_index) {
         let scripts_dir = out.join("scripts");
         fs::create_dir_all(&scripts_dir)?;
         let idx_path = scripts_dir.join("user-assemblies.json");
         fs::write(&idx_path, serde_json::to_string_pretty(idx)?)?;
         user_assemblies_path = Some(idx_path.display().to_string());
+
+        if let Some(meta) = &parsed_meta_opt
+            && meta.resolved_field_offset_count > 0
+        {
+            let layouts: Vec<serde_json::Value> = meta
+                .types
+                .iter()
+                .filter(|ty| {
+                    il2cpp::matches_assembly_filter(&ty.image_name, &options.assembly_filter)
+                        && ty.name != "<Module>"
+                        && !ty.name.starts_with('<')
+                })
+                .map(|ty| {
+                    let full_name = if ty.namespace.is_empty() {
+                        ty.name.clone()
+                    } else {
+                        format!("{}.{}", ty.namespace, ty.name)
+                    };
+                    let fields: Vec<serde_json::Value> = ty
+                        .fields
+                        .iter()
+                        .map(|f| {
+                            serde_json::json!({
+                                "name": f.name,
+                                "token": f.token,
+                                "type": f.resolved_type,
+                                "byte_offset": f.byte_offset,
+                                "const_value": f.const_value,
+                            })
+                        })
+                        .collect();
+                    let m_start = ty.method_start as usize;
+                    let m_end = m_start
+                        .saturating_add(usize::from(ty.method_count))
+                        .min(meta.methods.len());
+                    let methods: Vec<serde_json::Value> = if m_start < m_end {
+                        meta.methods[m_start..m_end]
+                            .iter()
+                            .map(|m| {
+                                serde_json::json!({
+                                    "name": m.name,
+                                    "va": m.va.map(|v| format!("0x{v:x}")),
+                                    "return_type": m.return_type,
+                                    "param_names": m.param_names,
+                                    "param_types": m.param_types,
+                                })
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    serde_json::json!({
+                        "image": ty.image_name,
+                        "namespace": ty.namespace,
+                        "name": ty.name,
+                        "full_name": full_name,
+                        "is_valuetype": ty.is_valuetype,
+                        "is_enum": ty.is_enum,
+                        "interfaces": ty.interfaces,
+                        "fields": fields,
+                        "properties": ty.properties,
+                        "methods": methods,
+                    })
+                })
+                .collect();
+            let layouts_doc = serde_json::json!({
+                "metadata_version": meta.version,
+                "assembly_filter": options.assembly_filter,
+                "native_binary": native_binary_input,
+                "metadata_registration_va": meta.metadata_registration_va.map(|v| format!("0x{v:x}")),
+                "resolved_types": meta.resolved_type_count,
+                "resolved_field_offsets": meta.resolved_field_offset_count,
+                "type_count": layouts.len(),
+                "types": layouts,
+            });
+            let lp = scripts_dir.join("type-layouts.json");
+            fs::write(&lp, serde_json::to_string_pretty(&layouts_doc)?)?;
+            type_layouts_path = Some(lp.display().to_string());
+        }
     }
 
     // 4. Optional batch decompilation of user gameplay methods to symbolized C-like pseudocode
@@ -605,6 +754,7 @@ pub fn build_unity_html5_kit(
         unity_version,
         data_input: discovered.data_path.display().to_string(),
         wasm_input: discovered.wasm_path.map(|p| p.display().to_string()),
+        native_binary_input,
         output_dir: output_dir.map(|p| p.display().to_string()),
         textures_found: media_report.textures_found,
         textures_exported: media_report.textures_exported,
@@ -616,6 +766,7 @@ pub fn build_unity_html5_kit(
         fmod_audio_found,
         fmod_audio_exported,
         addressable_bundles_scanned,
+        addressables_entries_count,
         text_assets_found: media_report.text_assets_found,
         text_assets_exported: media_report.text_assets_exported,
         scriptable_objects_exported: media_report.scriptable_objects_exported,
@@ -629,6 +780,12 @@ pub fn build_unity_html5_kit(
             .as_ref()
             .map_or(0, |s| s.game_objects_recovered),
         il2cpp_metadata_version: parsed_meta_opt.as_ref().map_or(0, |m| m.version),
+        il2cpp_resolved_types: parsed_meta_opt
+            .as_ref()
+            .map_or(0, |m| m.resolved_type_count),
+        il2cpp_resolved_field_offsets: parsed_meta_opt
+            .as_ref()
+            .map_or(0, |m| m.resolved_field_offset_count),
         assembly_filter: options.assembly_filter.clone(),
         user_assemblies: script_index
             .as_ref()
@@ -641,9 +798,44 @@ pub fn build_unity_html5_kit(
         decompiled_methods,
         spritesheet_path: media_report.spritesheet_path,
         user_assemblies_path,
+        type_layouts_path,
+        addressables_catalog_path,
         scene_hierarchy_path,
+        wwise_audio_found: 0,
+        wwise_audio_exported: 0,
+        wwise_manifest_path: None,
+        spine_baked_count: 0,
+        spine_manifest_path: None,
+        html_preview_path: None,
         kit_manifest_path: None,
     };
+
+    // 5. Wwise SoundBank (.bnk/.pck) auto-scan
+    if let Ok(wrep) =
+        crate::wwise::unpack_wwise_path(&discovered.data_path, output_dir, options.asset_limit)
+        && !wrep.entries.is_empty()
+    {
+        summary.wwise_audio_found = wrep.entries.len();
+        summary.wwise_audio_exported = wrep.exported_count;
+        summary.wwise_manifest_path = wrep.manifest_path;
+    }
+
+    // 6. Optional Spine atlas + rig baker (`--bake-spine`)
+    if options.bake_spine
+        && let Some(out) = output_dir
+    {
+        let (baked, sp_manifest) = bake_spine_rigs_in_kit(out);
+        summary.spine_baked_count = baked;
+        summary.spine_manifest_path = sp_manifest;
+    }
+
+    // 7. Optional zero-CDN HTML5 reference preview (`--html-preview`)
+    if options.html_preview
+        && let Some(out) = output_dir
+        && let Ok(hp) = write_zero_cdn_html_preview(out, &summary)
+    {
+        summary.html_preview_path = Some(hp);
+    }
 
     if let Some(out) = output_dir {
         let manifest_path = out.join("kit-manifest.json");
@@ -652,4 +844,484 @@ pub fn build_unity_html5_kit(
     }
 
     Ok(summary)
+}
+
+#[derive(Debug, Clone)]
+struct AtlasRegion {
+    page: String,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    orig_w: i32,
+    orig_h: i32,
+    off_x: i32,
+    off_y: i32,
+    rotated: bool,
+}
+
+fn parse_spine_atlas_text(text: &str) -> std::collections::HashMap<String, AtlasRegion> {
+    let mut map = std::collections::HashMap::new();
+    let mut cur_page = String::new();
+    let mut cur_name = String::new();
+    let mut cur = AtlasRegion {
+        page: String::new(),
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        orig_w: 0,
+        orig_h: 0,
+        off_x: 0,
+        off_y: 0,
+        rotated: false,
+    };
+    let flush = |m: &mut std::collections::HashMap<String, AtlasRegion>,
+                 name: &mut String,
+                 r: &mut AtlasRegion| {
+        if !name.is_empty() && r.w > 0 && r.h > 0 {
+            if r.orig_w == 0 {
+                r.orig_w = r.w;
+            }
+            if r.orig_h == 0 {
+                r.orig_h = r.h;
+            }
+            m.insert(name.clone(), r.clone());
+        }
+        name.clear();
+    };
+    for raw_line in text.lines() {
+        let line = raw_line.trim_end();
+        if line.is_empty() {
+            flush(&mut map, &mut cur_name, &mut cur);
+            cur_page.clear();
+            continue;
+        }
+        let t = line.trim();
+        if cur_page.is_empty() {
+            cur_page = t.to_owned();
+            continue;
+        }
+        if let Some((k, v)) = t.split_once(':') {
+            let k = k.trim().to_ascii_lowercase();
+            let v = v.trim();
+            if cur_name.is_empty() {
+                continue;
+            }
+            let nums = |s: &str| -> Vec<i32> {
+                s.split(',')
+                    .filter_map(|p| p.trim().parse::<i32>().ok())
+                    .collect()
+            };
+            match k.as_str() {
+                "xy" => {
+                    let n = nums(v);
+                    if n.len() >= 2 {
+                        cur.x = n[0];
+                        cur.y = n[1];
+                    }
+                }
+                "size" => {
+                    let n = nums(v);
+                    if n.len() >= 2 {
+                        cur.w = n[0];
+                        cur.h = n[1];
+                    }
+                }
+                "bounds" => {
+                    let n = nums(v);
+                    if n.len() >= 4 {
+                        cur.x = n[0];
+                        cur.y = n[1];
+                        cur.w = n[2];
+                        cur.h = n[3];
+                    }
+                }
+                "orig" => {
+                    let n = nums(v);
+                    if n.len() >= 2 {
+                        cur.orig_w = n[0];
+                        cur.orig_h = n[1];
+                    }
+                }
+                "offset" => {
+                    let n = nums(v);
+                    if n.len() >= 2 {
+                        cur.off_x = n[0];
+                        cur.off_y = n[1];
+                    }
+                }
+                "offsets" => {
+                    let n = nums(v);
+                    if n.len() >= 4 {
+                        cur.off_x = n[0];
+                        cur.off_y = n[1];
+                        cur.orig_w = n[2];
+                        cur.orig_h = n[3];
+                    }
+                }
+                "rotate" => {
+                    cur.rotated = v.eq_ignore_ascii_case("true") || v == "90" || v == "270";
+                }
+                _ => {}
+            }
+        } else {
+            flush(&mut map, &mut cur_name, &mut cur);
+            cur_name = t.to_owned();
+            cur = AtlasRegion {
+                page: cur_page.clone(),
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+                orig_w: 0,
+                orig_h: 0,
+                off_x: 0,
+                off_y: 0,
+                rotated: false,
+            };
+        }
+    }
+    flush(&mut map, &mut cur_name, &mut cur);
+    map
+}
+
+fn bake_single_spine_unit(
+    skel_json: &serde_json::Value,
+    atlas: &std::collections::HashMap<String, AtlasRegion>,
+    tex_dir: &Path,
+) -> Option<(u32, u32, Vec<u8>)> {
+    let bones_arr = skel_json.get("bones")?.as_array()?;
+    let slots_arr = skel_json.get("slots")?.as_array()?;
+    let default_skin = skel_json.get("skins").and_then(|s| {
+        s.get("default").or_else(|| {
+            s.as_array()
+                .and_then(|a| {
+                    a.iter()
+                        .find(|e| e.get("name").and_then(|n| n.as_str()) == Some("default"))
+                })
+                .and_then(|e| e.get("attachments"))
+        })
+    })?;
+
+    // Compute world 2D affine transforms: (a, b, c, d, wx, wy)
+    let mut world: std::collections::HashMap<String, [f32; 6]> = std::collections::HashMap::new();
+    for b in bones_arr {
+        let name = b.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let parent = b.get("parent").and_then(|v| v.as_str());
+        let bx = b.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+        let by = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+        let rot = (b.get("rotation").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32).to_radians();
+        let sx = b.get("scaleX").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
+        let sy = b.get("scaleY").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
+        let (sin_r, cos_r) = rot.sin_cos();
+        let la = cos_r * sx;
+        let lb = -sin_r * sy;
+        let lc = sin_r * sx;
+        let ld = cos_r * sy;
+        let m = if let Some(p) = parent.and_then(|pn| world.get(pn)) {
+            [
+                p[0] * la + p[1] * lc,
+                p[0] * lb + p[1] * ld,
+                p[2] * la + p[3] * lc,
+                p[2] * lb + p[3] * ld,
+                p[0] * bx + p[1] * by + p[4],
+                p[2] * bx + p[3] * by + p[5],
+            ]
+        } else {
+            [la, lb, lc, ld, bx, by]
+        };
+        world.insert(name.to_owned(), m);
+    }
+
+    let mut page_cache: std::collections::HashMap<String, (u32, u32, Vec<u8>)> =
+        std::collections::HashMap::new();
+    let canvas_w = 512u32;
+    let canvas_h = 512u32;
+    let mut canvas = vec![0u8; (canvas_w as usize) * (canvas_h as usize) * 4];
+    let mut drew_any = false;
+    let cx = canvas_w as f32 * 0.5;
+    let cy = canvas_h as f32 * 0.5;
+
+    for slot in slots_arr {
+        let Some(sname) = slot.get("name").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(bname) = slot.get("bone").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(aname) = slot.get("attachment").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(att) = default_skin.get(sname).and_then(|s| s.get(aname)) else {
+            continue;
+        };
+        let atype = att.get("type").and_then(|v| v.as_str()).unwrap_or("region");
+        if atype != "region" {
+            continue;
+        }
+        let rkey = att.get("path").and_then(|v| v.as_str()).unwrap_or(aname);
+        let Some(reg) = atlas.get(rkey).or_else(|| atlas.get(aname)) else {
+            continue;
+        };
+        if !page_cache.contains_key(&reg.page) {
+            let p_path = tex_dir.join(&reg.page);
+            let Ok(bytes) = fs::read(&p_path) else {
+                continue;
+            };
+            let Ok(decoded) = unity_media::decode_rgba8_png(&bytes) else {
+                continue;
+            };
+            page_cache.insert(reg.page.clone(), decoded);
+        }
+        let Some((tw, th, rgba)) = page_cache.get(&reg.page) else {
+            continue;
+        };
+        let Some(bm) = world.get(bname) else {
+            continue;
+        };
+        let ax = att.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+        let ay = att.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+        let wx = bm[0] * ax + bm[1] * ay + bm[4];
+        let wy = bm[2] * ax + bm[3] * ay + bm[5];
+        let dw = reg.w.max(1) as f32;
+        let dh = reg.h.max(1) as f32;
+        let dst_x0 = (cx + wx - dw * 0.5).round() as i32;
+        let dst_y0 = (cy - wy - dh * 0.5).round() as i32;
+        for py in 0..reg.h {
+            for px in 0..reg.w {
+                let (sx, sy) = if reg.rotated {
+                    (reg.x + py, reg.y + (reg.w - 1 - px))
+                } else {
+                    (reg.x + px, reg.y + py)
+                };
+                if sx < 0 || sy < 0 || sx >= *tw as i32 || sy >= *th as i32 {
+                    continue;
+                }
+                let dx = dst_x0 + px;
+                let dy = dst_y0 + py;
+                if dx < 0 || dy < 0 || dx >= canvas_w as i32 || dy >= canvas_h as i32 {
+                    continue;
+                }
+                let si = ((sy as usize) * (*tw as usize) + (sx as usize)) * 4;
+                let di = ((dy as usize) * (canvas_w as usize) + (dx as usize)) * 4;
+                let sa = f32::from(rgba[si + 3]) / 255.0;
+                if sa <= 0.0 {
+                    continue;
+                }
+                let inv = 1.0 - sa;
+                for c in 0..3 {
+                    canvas[di + c] = (f32::from(rgba[si + c]) * sa
+                        + f32::from(canvas[di + c]) * inv)
+                        .clamp(0.0, 255.0) as u8;
+                }
+                canvas[di + 3] = (f32::from(rgba[si + 3]) + f32::from(canvas[di + 3]) * inv)
+                    .clamp(0.0, 255.0) as u8;
+                drew_any = true;
+            }
+        }
+    }
+    drew_any.then_some((canvas_w, canvas_h, canvas))
+}
+
+fn bake_spine_rigs_in_kit(out: &Path) -> (usize, Option<String>) {
+    let data_dir = out.join("data");
+    let tex_dir = out.join("textures");
+    let baked_dir = out.join("spine_baked");
+    if !data_dir.is_dir() {
+        return (0, None);
+    }
+    let mut baked_items = Vec::new();
+    let Ok(rd) = fs::read_dir(&data_dir) else {
+        return (0, None);
+    };
+    let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    files.sort();
+    for p in &files {
+        let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+        let lower = name.to_ascii_lowercase();
+        if !(lower.ends_with(".atlas") || lower.ends_with(".atlas.txt")) {
+            continue;
+        }
+        let stem = name
+            .strip_suffix(".atlas.txt")
+            .or_else(|| name.strip_suffix(".atlas"))
+            .unwrap_or(name);
+        let Ok(atlas_txt) = fs::read_to_string(p) else {
+            continue;
+        };
+        let atlas = parse_spine_atlas_text(&atlas_txt);
+        if atlas.is_empty() {
+            continue;
+        }
+        let skel_json = [
+            data_dir.join(format!("{stem}.json")),
+            data_dir.join(format!("{stem}.skel.json")),
+        ]
+        .into_iter()
+        .find_map(|jp| {
+            fs::read_to_string(jp)
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+        })
+        .or_else(|| {
+            [
+                data_dir.join(format!("{stem}.skel")),
+                data_dir.join(format!("{stem}.skel.bytes")),
+            ]
+            .into_iter()
+            .find_map(|sp| {
+                fs::read(sp)
+                    .ok()
+                    .and_then(|b| crate::game_formats::convert_spine_skel_to_json(&b).ok())
+            })
+        });
+        let Some(sj) = skel_json else {
+            continue;
+        };
+        if let Some((w, h, rgba)) = bake_single_spine_unit(&sj, &atlas, &tex_dir)
+            && let Ok(png) = unity_media::encode_rgba8_png(w, h, &rgba)
+        {
+            let _ = fs::create_dir_all(&baked_dir);
+            let out_png = baked_dir.join(format!("{}.png", sanitize_script_filename(stem)));
+            if fs::write(&out_png, &png).is_ok() {
+                baked_items.push(serde_json::json!({
+                    "unit": stem,
+                    "png": out_png.file_name().and_then(|s| s.to_str()).unwrap_or(""),
+                    "width": w,
+                    "height": h,
+                }));
+            }
+        }
+    }
+    let manifest_path = out.join("spine-manifest.json");
+    let _ = fs::write(
+        &manifest_path,
+        serde_json::to_string_pretty(&serde_json::json!({
+            "baked_count": baked_items.len(),
+            "units": baked_items,
+        }))
+        .unwrap_or_default(),
+    );
+    (baked_items.len(), Some(manifest_path.display().to_string()))
+}
+
+fn list_rel_files(dir: &Path, exts: &[&str], cap: usize) -> Vec<String> {
+    let Ok(rd) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for ent in rd.flatten() {
+        let p = ent.path();
+        if p.is_file()
+            && let Some(ext) = p.extension().and_then(|e| e.to_str())
+            && exts.iter().any(|x| ext.eq_ignore_ascii_case(x))
+            && let Some(nm) = p.file_name().and_then(|s| s.to_str())
+        {
+            out.push(nm.to_owned());
+        }
+    }
+    out.sort();
+    out.truncate(cap);
+    out
+}
+
+fn write_zero_cdn_html_preview(out: &Path, summary: &UnityHtml5KitSummary) -> Result<String> {
+    let pdir = out.join("preview");
+    fs::create_dir_all(&pdir)?;
+    let texs = list_rel_files(&out.join("textures"), &["png"], 200);
+    let sprites = list_rel_files(&out.join("sprites"), &["png"], 200);
+    let baked = list_rel_files(&out.join("spine_baked"), &["png"], 200);
+    let audios = list_rel_files(&out.join("audio"), &["wav", "mp3", "ogg", "m4a"], 200);
+    let wwise = list_rel_files(&out.join("wwise"), &["wav"], 200);
+
+    let html = format!(
+        r#"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cuts Unity HTML5 Kit Preview</title>
+<style>
+  body {{ font-family: system-ui, sans-serif; margin: 20px; background: #0f172a; color: #e2e8f0; }}
+  .stats {{ display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }}
+  .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; }}
+  .tabs button {{ margin-right: 8px; padding: 6px 12px; background: #334155; color: #f8fafc; border: 0; border-radius: 6px; cursor: pointer; }}
+  .tabs button.active {{ background: #38bdf8; color: #0f172a; font-weight: 600; }}
+  .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }}
+  .tile {{ background: #1e293b; border-radius: 8px; padding: 8px; text-align: center; font-size: 11px; word-break: break-all; }}
+  .tile img {{ max-width: 100%; max-height: 110px; object-fit: contain; background: repeating-conic-gradient(#334155 0% 25%, #1e293b 0% 50%) 50% / 16px 16px; border-radius: 4px; }}
+  .hidden {{ display: none; }}
+</style>
+</head>
+<body>
+<h1>Unity HTML5 Reference Kit ({ver})</h1>
+<div class="stats">
+  <div class="card">Textures: <b>{te}/{tf}</b></div>
+  <div class="card">Sprites: <b>{se}/{sf}</b></div>
+  <div class="card">Audio: <b>{ae}/{af}</b></div>
+  <div class="card">Wwise: <b>{we}/{wf}</b></div>
+  <div class="card">Spine Baked: <b>{sb}</b></div>
+  <div class="card">Scenes: <b>{sc}</b></div>
+</div>
+<div class="tabs">
+  <button class="active" onclick="show('spine')">Spine Baked ({sb_len})</button>
+  <button onclick="show('sprites')">Sprites ({sp_len})</button>
+  <button onclick="show('textures')">Textures ({tx_len})</button>
+  <button onclick="show('audio')">Audio ({au_len})</button>
+</div>
+<div id="sec-spine" class="grid">{spine_html}</div>
+<div id="sec-sprites" class="grid hidden">{sprites_html}</div>
+<div id="sec-textures" class="grid hidden">{tex_html}</div>
+<div id="sec-audio" class="hidden">{audio_html}</div>
+<script>
+function show(name) {{
+  for (const id of ['spine','sprites','textures','audio']) {{
+    document.getElementById('sec-' + id).classList.toggle('hidden', id !== name);
+  }}
+  document.querySelectorAll('.tabs button').forEach((b, i) => {{
+    b.classList.toggle('active', ['spine','sprites','textures','audio'][i] === name);
+  }});
+}}
+</script>
+</body>
+</html>
+"#,
+        ver = summary.unity_version,
+        te = summary.textures_exported,
+        tf = summary.textures_found,
+        se = summary.sprites_exported,
+        sf = summary.sprites_found,
+        ae = summary.audio_exported,
+        af = summary.audio_found,
+        we = summary.wwise_audio_exported,
+        wf = summary.wwise_audio_found,
+        sb = summary.spine_baked_count,
+        sc = summary.scenes_emitted,
+        sb_len = baked.len(),
+        sp_len = sprites.len(),
+        tx_len = texs.len(),
+        au_len = audios.len() + wwise.len(),
+        spine_html = baked
+            .iter()
+            .map(|n| format!("<div class='tile'><img src='../spine_baked/{n}' loading='lazy'><div>{n}</div></div>"))
+            .collect::<String>(),
+        sprites_html = sprites
+            .iter()
+            .map(|n| format!("<div class='tile'><img src='../sprites/{n}' loading='lazy'><div>{n}</div></div>"))
+            .collect::<String>(),
+        tex_html = texs
+            .iter()
+            .map(|n| format!("<div class='tile'><img src='../textures/{n}' loading='lazy'><div>{n}</div></div>"))
+            .collect::<String>(),
+        audio_html = audios
+            .iter()
+            .map(|n| format!("<div class='card'>{n}<br><audio controls preload='none' src='../audio/{n}'></audio></div>"))
+            .chain(wwise.iter().map(|n| {
+                format!("<div class='card'>wwise/{n}<br><audio controls preload='none' src='../wwise/{n}'></audio></div>")
+            }))
+            .collect::<String>(),
+    );
+    let dest = pdir.join("index.html");
+    fs::write(&dest, html)?;
+    Ok(dest.display().to_string())
 }

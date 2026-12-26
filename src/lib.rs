@@ -69,6 +69,7 @@ pub mod apple_archive;
 pub mod apple_bundle;
 pub mod ar_archive;
 mod arm32;
+pub mod arm32_data_references;
 pub mod artifact;
 pub mod batch_pack;
 pub mod behavioral_twin;
@@ -219,6 +220,7 @@ pub mod emulate;
 pub mod macho_meta;
 pub mod macho_meta_query;
 pub mod macho_slice_view;
+pub mod native_fidelity;
 pub mod native_preview;
 pub mod native_view;
 mod nav_file;
@@ -394,12 +396,30 @@ pub mod verify_syntax;
 pub mod vm_devirt;
 pub mod win_driver_audit;
 // Wave 5 (Real-World Split-APK, FlatBuffers, Unity Addressables & Direct HIR-to-Rust).
+pub mod cocos_jsc;
 pub mod flatbuffers_recover;
 pub mod split_apk;
 pub mod unity_addressables;
+pub mod wwise;
 // Wave 7 (Desktop Setup Installers & Node Single-Exe Unpackers).
 pub mod desktop_installer;
 pub mod node_sea_pkg;
 // Wave 8 (AAB Protobuf XML/Resources & Xamarin/MAUI Assembly Store Unpacker).
 pub mod aab_proto;
 pub mod xamarin_blob;
+// Wave 9 (Streaming MSI/CAB/WiX Burn & RAR4/RAR5/SFX Inspectors).
+pub mod msi_cab;
+pub mod rar_inspect;
+// Wave 9 (App Dossier & Deterministic Adversarial Verification Ledger).
+pub mod adversarial_ledger;
+pub mod app_dossier;
+// Wave 10 (Hand-Written Swift AST & Sandboxed Dalvik Decryptor).
+pub mod dalvik_decrypt;
+pub mod swift_ast;
+// Wave 13 (Mobile/3D Game Container, Binary XML, UI Package, ASTC & Mesh Decoders).
+pub mod mobile_game_assets;
+// Wave 14 (Clean-room FMOD .bank/FSB5 Vorbis OGG unpacker & one-shot Mobile Game Kit).
+pub mod fmod_unpack;
+pub mod mobile_game_kit;
+// Wave 15 (Clean-room Spine 2D binary .skel v3.7/3.8 & v4.0-4.2 -> JSON decoder).
+pub mod spine_skel;

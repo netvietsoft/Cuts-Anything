@@ -906,6 +906,77 @@ pub fn triage_bytes(sample_name: &str, bytes: &[u8]) -> Result<DropperTriageRepo
 }
 
 pub fn triage_path(path: &Path, zip_password: Option<&str>) -> Result<DropperTriageReport> {
+    // Wave 9.3: Delegate `.msi` files directly to streaming `msi_cab` so >128 MiB MSIs never OOM.
+    let ext_low = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let file_len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if zip_password.is_none()
+        && (ext_low == "msi" || file_len > 32 * 1024 * 1024)
+        && let Ok(mut f) = std::fs::File::open(path)
+    {
+        use std::io::Read as _;
+        let mut mag = [0u8; 8];
+        if f.read_exact(&mut mag).is_ok()
+            && mag == CFBF_MAGIC
+            && let Ok(msi) = crate::msi_cab::inspect_msi_path(path, None)
+        {
+            let mut indicators = Vec::new();
+            let mut artifacts = Vec::new();
+            for ca in &msi.custom_actions {
+                if ca.suspicious {
+                    indicators.push(format!("msi_custom_action:{}", ca.action));
+                }
+                artifacts.push(DropperArtifact {
+                    kind: "msi_custom_action",
+                    name: ca.action.clone(),
+                    preview: format!(
+                        "type={} source={} target={}",
+                        ca.action_type, ca.source, ca.target
+                    ),
+                    suspicious: ca.suspicious,
+                    reason: ca
+                        .suspicious
+                        .then(|| "MSI CustomAction executes script, command, or DLL".to_owned()),
+                });
+            }
+            for cab in &msi.cab_streams {
+                artifacts.push(DropperArtifact {
+                    kind: "msi_cab_stream",
+                    name: cab.clone(),
+                    preview: "Embedded MSCF cabinet stream".to_owned(),
+                    suspicious: false,
+                    reason: None,
+                });
+            }
+            let risk_level = if indicators.len() >= 2 {
+                "high"
+            } else if !indicators.is_empty() {
+                "medium"
+            } else {
+                "low"
+            };
+            let sample_name = path
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "installer.msi".to_owned());
+            return Ok(DropperTriageReport {
+                status: "complete",
+                sample_name,
+                file_kind: "msi",
+                risk_level,
+                vba_stomping_suspected: false,
+                indicators,
+                uris: Vec::new(),
+                artifacts,
+                message: msi
+                    .product_name
+                    .map(|p| format!("ProductName: {p} ({} files)", msi.file_count)),
+            });
+        }
+    }
     let (name, bytes) = load_input_bytes_maybe_zip(path, zip_password, None)?;
     triage_bytes(&name, &bytes)
 }

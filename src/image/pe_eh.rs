@@ -32,13 +32,13 @@ mod sparse_tests;
 pub(crate) use fh3::Fh3Data;
 pub(crate) use kinds::{GsRoutine, KindIndex, OwnerEvidence};
 
-const MAX_RUNTIME_ROWS: usize = 64 * 1024;
+const MAX_RUNTIME_ROWS: usize = 512 * 1024;
 const MAX_SCOPE_ROWS: usize = 256;
 const MAX_OWNER_TARGETS: usize = 128;
-const MAX_IMAGE_TARGETS: usize = 8192;
-const MAX_IMAGE_SCOPE_ROWS: usize = 32 * 1024;
-const MAX_FH4_READ_BYTES: u64 = 16 * 1024 * 1024;
-const MAX_FH4_READS: u32 = 256 * 1024;
+const MAX_IMAGE_TARGETS: usize = 65_536;
+const MAX_IMAGE_SCOPE_ROWS: usize = 262_144;
+const MAX_FH4_READ_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_FH4_READS: u32 = 1_048_576;
 const EXCEPTION_HANDLER: u8 = 1;
 const UNWIND_HANDLER: u8 = 2;
 const CHAIN_INFO: u8 = 4;

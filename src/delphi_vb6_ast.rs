@@ -278,13 +278,45 @@ pub fn is_delphi_pe_bytes(bytes: &[u8]) -> bool {
         || bytes.windows(9).any(|w| w == b"PACKAGEIN")
 }
 
-/// Lift C-like pseudocode (Borland `register` ABI: EAX=Self, EDX=Sender) into Object Pascal.
+/// Lift C-like pseudocode (Borland `register` ABI: EAX/RCX=Self, EDX/RDX=Sender) into Object Pascal.
 pub fn lift_c_to_pascal_body(c_text: &str) -> String {
     let mut out = String::new();
+    let mut in_body = false;
+    let mut brace_depth = 0i32;
     for raw in c_text.lines() {
         let t = raw.trim();
-        if t.is_empty() {
+        if !in_body {
+            if t.ends_with('{')
+                && t.contains('(')
+                && !t.starts_with("struct ")
+                && !t.starts_with("union ")
+            {
+                in_body = true;
+                brace_depth = 1;
+            }
             continue;
+        }
+        if t.is_empty()
+            || t.starts_with("// assumes:")
+            || t.starts_with("extern ")
+            || ((t.starts_with("uint")
+                || t.starts_with("int")
+                || t.starts_with("struct ")
+                || t.starts_with("bool "))
+                && !t.contains('=')
+                && t.ends_with(';'))
+        {
+            continue;
+        }
+        for ch in t.chars() {
+            if ch == '{' {
+                brace_depth += 1;
+            } else if ch == '}' {
+                brace_depth -= 1;
+            }
+        }
+        if brace_depth <= 0 && t == "}" {
+            break;
         }
         let mut line = t
             .replace("@LStrAsg(", "AssignStr(")
@@ -294,6 +326,8 @@ pub fn lift_c_to_pascal_body(c_text: &str) -> String {
             .replace("@HandleFinally(", "try finally ")
             .replace("eax", "Self")
             .replace("edx", "Sender")
+            .replace("rcx", "Self")
+            .replace("rdx", "Sender")
             .replace("==", "=")
             .replace("!=", "<>")
             .replace(" = ", " := ")
@@ -342,14 +376,20 @@ pub fn scan_delphi_vmts(bytes: &[u8]) -> Vec<DelphiVmtClass> {
     let ptr_sz = if is_64 { 8usize } else { 4usize };
     let layouts: &[(usize, usize, usize, usize, usize, usize)] = if is_64 {
         // (self_ptr, field_tab, method_tab, dyn_tab, class_name, inst_size) negated offsets
+        // Includes Delphi XE3-12 Athens (`-0xC8` verified byte-level) & XE2 (`-0xB8`).
         &[
-            (0x98, 0x70, 0x68, 0x60, 0x58, 0x50),
+            (0xC8, 0xA0, 0x98, 0x90, 0x88, 0x80),
+            (0xB8, 0x90, 0x88, 0x80, 0x78, 0x70),
             (0xB0, 0x88, 0x80, 0x78, 0x70, 0x68),
+            (0x98, 0x70, 0x68, 0x60, 0x58, 0x50),
         ]
     } else {
+        // Delphi XE3-12 (`-0x64`), 2010-XE2 (`-0x5C`), 2009 (`-0x58`), Delphi 6-2007 (`-0x4C`).
         &[
-            (0x4C, 0x38, 0x34, 0x30, 0x2C, 0x28),
+            (0x64, 0x50, 0x4C, 0x48, 0x44, 0x40),
+            (0x5C, 0x48, 0x44, 0x40, 0x3C, 0x38),
             (0x58, 0x44, 0x40, 0x3C, 0x38, 0x34),
+            (0x4C, 0x38, 0x34, 0x30, 0x2C, 0x28),
         ]
     };
     let secs: Vec<(u64, &[u8])> = obj
@@ -407,7 +447,7 @@ pub fn scan_delphi_vmts(bytes: &[u8]) -> Vec<DelphiVmtClass> {
                         && let Some(cls_name) = read_va_shortstr(name_va)
                         && is_valid_delphi_ident(&cls_name)
                     {
-                        let parent_off = off_sz.saturating_sub(4);
+                        let parent_off = off_sz.saturating_sub(ptr_sz);
                         let parent_ptr_va = va_bytes(vmt_va - parent_off as u64, ptr_sz)
                             .and_then(|s| read_ptr_at(s, 0))
                             .unwrap_or(0);
@@ -582,7 +622,31 @@ pub fn reconstruct_delphi_pe(pe_path: &Path, store_root: Option<&Path>) -> Resul
         let mut session = Session::new(st_root, &binary_id, &open);
         session.cache = Some(&index_cache);
         session.budget = Budget::unbounded();
-        if let Ok(Ok(idx)) = session.functions(0, 1) {
+        // Wave 12.6: Lift VMT published method / DFM event handler VAs directly (`Subject::Address`).
+        for (h_name, &cva) in handler_vas.iter().take(128) {
+            if cva == 0 || method_bodies.contains_key(h_name) {
+                continue;
+            }
+            if let Ok(val) = onecall::decompile(
+                &session,
+                &Subject::Address(cva),
+                DecompileOptions {
+                    offset: 0,
+                    max_bytes: onecall::MAX_DECOMPILE_BYTES,
+                    with_evidence: false,
+                    compact_evidence: false,
+                    assume_entry: false,
+                    tables_first: false,
+                },
+            ) && let Some(text) = val["pseudocode"].as_str()
+            {
+                method_bodies.insert(h_name.clone(), lift_c_to_pascal_body(text));
+                methods_lifted += 1;
+            }
+        }
+        if methods_lifted == 0
+            && let Ok(Ok(idx)) = session.functions(0, 1)
+        {
             for ord in 0..idx.len().min(64) {
                 let f = idx.function(ord);
                 if let Some(name) = idx.function_name(&f).map(|n| n.name.to_owned())

@@ -6,7 +6,7 @@ The rules are documented in README.md; changing one changes every scorecard, so 
 """
 import re
 
-METRICS_VERSION = 4
+METRICS_VERSION = 5
 
 KEYWORDS = {"if", "else", "while", "for", "do", "switch", "case", "default", "return", "goto", "break",
             "continue", "sizeof", "struct", "union", "enum", "typedef", "const", "volatile", "unsigned", "signed"}
@@ -259,12 +259,13 @@ def measure(text, image=None, delta=0):
 
 
 # The composite: per metric, the tool with the smaller value wins it; lines need a 10% margin.
-COMPOSITE = ("lines", "gotos", "casts", "untyped", "raw_named_addresses", "unknowns")
+# anonymous_callees (version 5): a call shown as sub_<hex> or FUN_<hex> names nothing a reader knows.
+COMPOSITE = ("lines", "gotos", "casts", "untyped", "raw_named_addresses", "unknowns", "anonymous_callees")
 LINES_MARGIN = 0.10
 
 
 def compare(z, g):
-    """-> (score in -6..6, {metric: +1 Cuts Anything better / 0 / -1 Ghidra better}, deficit)."""
+    """-> (score in -7..7, {metric: +1 Cuts Anything better / 0 / -1 Ghidra better}, deficit)."""
     per = {}
     deficit = 0.0
     for k in COMPOSITE:

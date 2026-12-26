@@ -55,6 +55,7 @@ impl Sketch {
                 fragment_exits: Vec::new(),
                 vector_float_returns: false,
                 wave9_native: false,
+                tls_canary: false,
             },
             block: 0,
             current: 0,

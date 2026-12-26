@@ -43,9 +43,9 @@ pub const MAX_DATA_REFERENCE_BLOCKS: usize = 16;
 /// and 20,000 graphs, which the sweep of an 8 MiB executable exceeds: its
 /// index then ended in the middle of the address space. An index written
 /// under the earlier bounds is read as before.
-const MAX_INSTRUCTIONS: usize = 16_000_000;
-const MAX_REFERENCES: usize = 4_194_304;
-const MAX_GRAPHS: usize = 262_144;
+const MAX_INSTRUCTIONS: usize = 64_000_000;
+const MAX_REFERENCES: usize = 16_777_216;
+const MAX_GRAPHS: usize = 524_288;
 /// Rows sorted in memory at a time. A build with more rows writes each
 /// sorted run to its staging directory and merges the runs, so its memory
 /// does not grow with the index.
@@ -403,19 +403,127 @@ fn hex_bytes(bytes: &[u8]) -> String {
 #[derive(Default)]
 struct DataDetector {
     x86: x86_data::Detector,
+    root: Option<PathBuf>,
+    binary_id: Option<String>,
+    arm32_image: Option<
+        Option<(
+            crate::image::Image,
+            crate::arm32_data_references::ArmImageView,
+        )>,
+    >,
+    arm32_state: Option<(u64, usize, crate::arm32_data_references::ArmRegTracker)>,
 }
 
 impl DataDetector {
-    fn reference(
+    fn for_store(root: &Path, binary_id: &str) -> Self {
+        Self {
+            x86: x86_data::Detector::default(),
+            root: Some(root.to_path_buf()),
+            binary_id: Some(binary_id.to_owned()),
+            arm32_image: None,
+            arm32_state: None,
+        }
+    }
+
+    fn ensure_arm32_image(
+        &mut self,
+    ) -> Option<&(
+        crate::image::Image,
+        crate::arm32_data_references::ArmImageView,
+    )> {
+        if self.arm32_image.is_none() {
+            let loaded = (|| {
+                let root = self.root.as_deref()?;
+                let binary_id = self.binary_id.as_deref()?;
+                let snapshot = crate::store::open_snapshot(root, binary_id).ok()?;
+                let image = crate::image::Image::open(&snapshot).ok()?;
+                let view =
+                    crate::arm32_data_references::ArmImageView::from_image(&image, Some(&snapshot));
+                Some((image, view))
+            })();
+            self.arm32_image = Some(loaded);
+        }
+        self.arm32_image.as_ref()?.as_ref()
+    }
+
+    fn references(
         &mut self,
         block: &Block,
         index: usize,
         isa: InstructionSet,
         graph: u32,
-    ) -> Option<Row> {
-        let record = &block.instructions[index];
+    ) -> [Option<Row>; 2] {
+        let Some(record) = block.instructions.get(index) else {
+            return [None, None];
+        };
+        if let InstructionSet::Arm32(mode) = isa {
+            let mut raw = [0u8; 4];
+            let len = crate::ir::decode_hex_into(&record.bytes, &mut raw).unwrap_or(0);
+            if len == 0 || len > 4 {
+                return [None, None];
+            }
+            let mut tracker = match self.arm32_state.take() {
+                Some((bstart, expected, st)) if bstart == block.start && expected == index => st,
+                _ => {
+                    let mut st = crate::arm32_data_references::ArmRegTracker::new();
+                    if let Some((image, view)) = self.ensure_arm32_image() {
+                        for prev in &block.instructions[..index] {
+                            let mut pbuf = [0u8; 4];
+                            let plen =
+                                crate::ir::decode_hex_into(&prev.bytes, &mut pbuf).unwrap_or(0);
+                            if plen == 2 || plen == 4 {
+                                let _ =
+                                    st.step(mode, prev.address, &pbuf[..plen], view, &mut |va| {
+                                        let m = image.read_mapped_bytes(va, 4).ok()?;
+                                        <[u8; 4]>::try_from(m.bytes.as_slice())
+                                            .ok()
+                                            .map(u32::from_le_bytes)
+                                    });
+                            }
+                        }
+                    }
+                    st
+                }
+            };
+            let hits = if let Some((image, view)) = self.ensure_arm32_image() {
+                tracker.step(mode, record.address, &raw[..len], view, &mut |va| {
+                    let m = image.read_mapped_bytes(va, 4).ok()?;
+                    <[u8; 4]>::try_from(m.bytes.as_slice())
+                        .ok()
+                        .map(u32::from_le_bytes)
+                })
+            } else {
+                Default::default()
+            };
+            self.arm32_state = Some((block.start, index + 1, tracker));
+            if record.flow != "next" {
+                return [None, None];
+            }
+            let mut out = [None, None];
+            let mut bytes = [0u8; 15];
+            bytes[..len].copy_from_slice(&raw[..len]);
+            for (slot, hit) in out.iter_mut().zip(hits.iter()) {
+                let kind = match hit.kind {
+                    crate::arm32_data_references::ArmDataKind::Address => {
+                        ReferenceKind::DataAddress
+                    }
+                    crate::arm32_data_references::ArmDataKind::Read => ReferenceKind::DataRead,
+                    crate::arm32_data_references::ArmDataKind::Write => ReferenceKind::DataWrite,
+                };
+                *slot = Some(Row {
+                    target: hit.target,
+                    source: record.address,
+                    graph,
+                    kind,
+                    size: len as u8,
+                    bytes,
+                    has_setup: false,
+                });
+            }
+            return out;
+        }
         if record.flow != "next" {
-            return None;
+            return [None, None];
         }
         let found = match isa {
             InstructionSet::X86 => self.x86.find(record),
@@ -431,20 +539,26 @@ impl DataDetector {
             InstructionSet::Mips(_) => None,
             InstructionSet::Aarch64 => arm_data::find(block, index),
             InstructionSet::Riscv(xlen) => riscv_data::find(block, index, xlen),
-        }?;
+        };
+        let Some(found) = found else {
+            return [None, None];
+        };
         let mut bytes = found.bytes;
         if let Some(setup) = found.setup {
             bytes[4..8].copy_from_slice(&setup);
         }
-        Some(Row {
-            target: found.target,
-            source: record.address,
-            graph,
-            kind: found.kind,
-            size: record.size as u8,
-            bytes,
-            has_setup: found.setup.is_some(),
-        })
+        [
+            Some(Row {
+                target: found.target,
+                source: record.address,
+                graph,
+                kind: found.kind,
+                size: record.size as u8,
+                bytes,
+                has_setup: found.setup.is_some(),
+            }),
+            None,
+        ]
     }
 }
 
@@ -622,7 +736,7 @@ fn build_with_limits(
     };
     let mut rows = Vec::new();
     let mut graphs = Vec::new();
-    let mut data = include_data.then(DataDetector::default);
+    let mut data = include_data.then(|| DataDetector::for_store(root, binary_id));
     for pin in pins {
         if graphs.len() == limits.graphs {
             coverage.budget_limited = true;
@@ -753,15 +867,21 @@ fn build_with_limits(
                     continue;
                 }
                 _ => {
-                    if let Some(row) = data
-                        .as_mut()
-                        .and_then(|data| data.reference(block, index, isa, graph_index))
-                    {
-                        if runs.received + rows.len() == limits.references {
-                            coverage.budget_limited = true;
+                    if let Some(det) = data.as_mut() {
+                        for row in det
+                            .references(block, index, isa, graph_index)
+                            .into_iter()
+                            .flatten()
+                        {
+                            if runs.received + rows.len() == limits.references {
+                                coverage.budget_limited = true;
+                                break;
+                            }
+                            rows.push(row);
+                        }
+                        if coverage.budget_limited {
                             break;
                         }
-                        rows.push(row);
                     }
                     continue;
                 }
@@ -881,19 +1001,27 @@ pub fn page_from(
     );
     let isa = InstructionSet::for_format(&page.format, &page.architecture)
         .context("data reference architecture is unsupported")?;
+    let isa = match (isa, page.arm_mode) {
+        (InstructionSet::Arm32(_), Some(mode)) => InstructionSet::Arm32(mode),
+        (InstructionSet::Arm32(_), None) => {
+            anyhow::bail!("data references require an ARM execution mode")
+        }
+        _ => isa,
+    };
     ensure!(
-        !matches!(isa, InstructionSet::X86_32 | InstructionSet::Arm32(_)),
+        !matches!(isa, InstructionSet::X86_32),
         "static data references are unsupported for {}",
         page.architecture
     );
-    let mut detector = DataDetector::default();
+    let mut detector = DataDetector::for_store(root, binary_id);
     let blocks = page
         .blocks
         .iter()
         .map(|block| DataReferenceBlock {
             address: block.start,
             references: (0..block.instructions.len())
-                .filter_map(|index| detector.reference(block, index, isa, 0))
+                .flat_map(|index| detector.references(block, index, isa, 0))
+                .flatten()
                 .map(|row| FunctionDataReference {
                     target: row.target,
                     source: row.source,

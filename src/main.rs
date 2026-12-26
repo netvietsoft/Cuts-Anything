@@ -72,6 +72,9 @@ struct SweepExportArgs {
     /// Mark a candidate failed after this many milliseconds. Defaults to 120000.
     #[arg(long)]
     candidate_deadline_ms: Option<u64>,
+    /// Export formatting threads (0 = auto, up to 8). Output stays byte-for-byte deterministic.
+    #[arg(long, default_value_t = 0)]
+    export_threads: usize,
 }
 
 #[derive(Args)]
@@ -2505,7 +2508,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Export a complete Unity WebGL -> HTML5 port kit (textures, cropped sprites + spritesheet.json, audio, text assets, fonts, 3D meshes OBJ+GLB, scene hierarchy, and filtered Assembly-CSharp scripts/pseudocode).
+    /// Export a complete Unity WebGL or Android `.xapk`/`.apk` -> HTML5 port kit (textures, cropped sprites + spritesheet.json, audio, text assets, fonts, 3D meshes OBJ+GLB, Addressables catalog, scene hierarchy, and IL2CPP scripts/type-layouts).
     UnityHtml5Kit {
         path: PathBuf,
         #[arg(long)]
@@ -2520,8 +2523,38 @@ enum Command {
         decompile_user: usize,
         #[arg(long)]
         raw_fallback: bool,
+        /// Bake Spine 2D `.atlas`/`.json`/`.skel` rigs to PNG under `spine_baked/`.
+        #[arg(long)]
+        bake_spine: bool,
+        /// Emit a zero-CDN interactive `preview/index.html` asset viewer.
+        #[arg(long)]
+        html_preview: bool,
         #[arg(long, default_value = ".cuts")]
         store: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack Wwise SoundBank (`.bnk` / `BKHD`) or File Package (`.pck` / `AKPK`) `.wem` media entries (wrapping PCM directly to `.wav`).
+    WwiseUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unwrap Cocos Creator `.jsc` (raw/signed XXTEA -> gzip/zlib -> JS/V8/Lua) with strictly static ELF key discovery on `libcocos*.so`.
+    CocosJsc {
+        path: PathBuf,
+        #[arg(long)]
+        xxtea_key: Option<String>,
+        #[arg(long)]
+        xxtea_sign: Option<String>,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 512)]
+        limit: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2997,6 +3030,14 @@ enum Command {
         max_handlers: usize,
         #[arg(long)]
         out_c: Option<PathBuf>,
+        /// Run bounded concolic VM dispatcher trace lifting (`VIP`/`VSP` DSE).
+        #[arg(long)]
+        trace_concolic: bool,
+        /// Optionally query `integrations/triton-sidecar/` if present.
+        #[arg(long)]
+        use_triton: bool,
+        #[arg(long, default_value_t = 250_000)]
+        max_trace_insns: usize,
     },
     /// Slice backward from a faulting IP or Windows Minidump (`.dmp`) exception to unchecked inputs on Clean-C.
     CrashSlice {
@@ -3020,6 +3061,9 @@ enum Command {
         /// Include resolved MetadataRegistration type, property, and field-offset summaries in JSON output.
         #[arg(long)]
         with_types: bool,
+        /// Disable in-memory ELF `DT_RELA`/`DT_REL`/`DT_RELR`/`APS2` pointer relocation overlay.
+        #[arg(long)]
+        no_reloc_overlay: bool,
     },
     /// Recover schema-less Google FlatBuffers (`.fbs` + `.json`) from `.bytes`, directories, UnityFS `.bundle`, or `.xapk`.
     FlatbuffersRecover {
@@ -3029,7 +3073,7 @@ enum Command {
         #[arg(long, default_value_t = 32)]
         max_items: usize,
     },
-    /// Decode Unity Addressables `catalog.json` binary locator keys, buckets, and entries from `.json`, `.apk`, or `.xapk`.
+    /// Decode Unity Addressables `catalog.json` or binary `catalog.bin` locator keys, buckets, and entries from `.json`, `.bin`, `.apk`, or `.xapk`.
     UnityAddressables {
         path: PathBuf,
         #[arg(long, default_value_t = 128)]
@@ -3306,6 +3350,186 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Unified extractor for mobile/3D game formats (`BLK\x1a` Zstd+DDS/ASTC+Frames, `BIN1` XML, `FGUI`/raw `.astc`/`.csb`/`.blu`, and `YPM\x07` -> `.glb`).
+    MobileAssets {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack `BLK\x1a` v3 Zstd containers (DDS ASTC/BCn/ETC/DX10 -> PNG/WebP + `<Frames>` XML sprite slices) and report v4/`PLXE` entries.
+    BlkUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decode `BIN1` NUL-delimited binary XML files to UTF-8 XML, slice `<TextureAtlas>`, unrotate 90°, mirror ribbons & emit 9-slice CSS hints.
+    Bin1Decode {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack `FGUI` (`.fui`) UI packages, raw ARM `.astc` (`13 ab a1 5c`) atlases, `.csb` FlatBuffers UI, and `.blu` voxel blueprints.
+    FguiUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decode gzipped `YPM\x07` 11-stream compressed 3D models, pair sibling JSON metadata & strip dummy grey placeholder albedo maps.
+    YpmDecode {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack FMOD Studio `.bank` / standalone `FSB5` audio banks (reconstructing playable Ogg Vorbis `.ogg` for `mode == 15`).
+    FmodUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value = "native")]
+        audio_format: String,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack Cocos Creator 2.x/3.x bundles (`config*.json` UUID expansion, `cc.SpriteFrame` slicing) and `.pvr.ccz`/`.pvr`/`.pkm` textures.
+    CocosUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Slice LibGDX / Spine text `.atlas` sprite sheets into individual PNG/WebP sprites and 9-slice CSS hints.
+    GdxUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Convert Spine 2D binary `.skel` (v3.7/3.8 and v4.0-4.2) skeletons into canonical Spine `.skel.json`.
+    SpineDecode {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// One-shot mobile/hybrid game HTML5 asset kit extractor (`ui/`, `gameplay/`, `fx/`, `audio/`, `models/`, `levels/` + `kit-manifest.json`).
+    MobileGameKit {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 2000)]
+        limit: usize,
+        #[arg(long)]
+        trim_fill: Option<f32>,
+        #[arg(long)]
+        webp: bool,
+        #[arg(long, default_value_t = 90)]
+        webp_quality: u8,
+        #[arg(long)]
+        max_fx_dim: Option<u32>,
+        #[arg(long, default_value = "native")]
+        audio_format: String,
+        #[arg(long)]
+        mirror_half_ribbons: bool,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Reconstruct Android `res/layout/*.xml`, `res/values/*.xml`, View Containers & Dagger/Hilt DI graphs.
     AndroidRes {
         path: PathBuf,
@@ -3346,6 +3570,41 @@ enum Command {
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 64)]
         max_functions: usize,
+        #[arg(long)]
+        adversarial_ledger: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate a one-shot mobile app dossier (`dossier.json`, `APP_DOSSIER.md`) and optional offline `redesign/` token pack.
+    AppDossier {
+        path: PathBuf,
+        #[arg(long)]
+        export_redesign: Option<PathBuf>,
+        #[arg(long)]
+        show_secrets: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 64)]
+        max_kotlin_classes: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run 6-gate deterministic SHA-256 adversarial verification comparing original source vs rebuilt APK/workspace (`LEDGER_DOI_KHANG.json`).
+    AdversarialAudit {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        rebuilt: PathBuf,
+        #[arg(long)]
+        brand_tokens: Option<String>,
+        #[arg(long)]
+        runtime_log: Option<PathBuf>,
+        #[arg(long)]
+        require_release_signing: bool,
+        #[arg(long)]
+        strict: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -3388,6 +3647,12 @@ enum Command {
         app_only: bool,
         #[arg(long)]
         no_semantic_names: bool,
+        /// Disable parallel multi-DEX `class_def` ranking.
+        #[arg(long)]
+        no_parallel_dex: bool,
+        /// Keep raw Jetpack Compose `Composer`/`$changed`/`$default` boilerplate instead of cleaning it.
+        #[arg(long)]
+        raw_compose: bool,
         #[arg(long)]
         output_dir: Option<PathBuf>,
         #[arg(long)]
@@ -3502,15 +3767,75 @@ enum Command {
         action: PqcCryptoAction,
     },
     /// Synthesize missing SDK stubs (`third_party/sdk_stubs/`) and verify reconstructed code compiles (`verification/build-verification.json`).
-    VerifyBuild { workspace: PathBuf },
-    /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ, Squirrel `.nupkg`, Inno banner).
+    VerifyBuild {
+        workspace: PathBuf,
+        #[arg(long)]
+        adversarial_ledger: Option<PathBuf>,
+    },
+    /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ/BCJ2/BZip2, Squirrel `.nupkg`, Inno, WiX Burn, MSI, CAB, RAR SFX).
     InstallerUnpack {
         path: PathBuf,
         #[arg(long)]
         out: Option<PathBuf>,
         #[arg(long)]
         list_only: bool,
+        /// Optional password for encrypted Inno Setup headers (`shEncrypted`).
+        #[arg(long)]
+        inno_password: Option<String>,
     },
+    /// Inspect a Windows Installer (`.msi`) streaming from disk (`<= 2 GiB`) and optionally extract embedded `.cab` streams.
+    MsiInspect {
+        path: PathBuf,
+        #[arg(long)]
+        extract_cabs: Option<PathBuf>,
+    },
+    /// Inspect or unpack a Microsoft `MSCF` Cabinet (`.cab`: `NONE`, `MSZIP`, `LZX`).
+    CabUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
+    /// List directory entries of a `RAR4`, `RAR5`, or WinRAR PE SFX archive (no password cracking).
+    RarList { path: PathBuf },
+    /// Inspect or unpack a Cocos2d-x `CCZ!` / `CCZp` compressed texture container.
+    CczUnpack {
+        path: PathBuf,
+        /// Optional 32-hex-char (16-byte) XXTEA key for `CCZp`.
+        #[arg(long)]
+        ccz_key: Option<String>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Apply a live 2-way C struct/prototype retype atomically to `annotations/v1/` and print the 1-hop diff.
+    Retype {
+        target: String,
+        #[arg(long)]
+        decl: String,
+        #[arg(long)]
+        va: Option<String>,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        no_propagate: bool,
+    },
+    /// Lift Apple `.ipa` or Mach-O binaries into hand-written Swift source (ARC elision, async/await & throws folding).
+    SwiftAst {
+        path: PathBuf,
+        #[arg(long)]
+        module: Option<String>,
+        #[arg(long)]
+        no_hide_arc: bool,
+        #[arg(long)]
+        no_fold_async: bool,
+        #[arg(long)]
+        verify_syntax: bool,
+        #[arg(long)]
+        output_dir: Option<PathBuf>,
+    },
+    /// Detect and safely evaluate XOR/Base64 Dalvik string decryptors inside `.dex`, `.apk`, or lifted source.
+    DexDecryptStrings { path: PathBuf },
     /// Inspect or unpack Node.js single-executable binaries (`pkg`, Node 20+ SEA, Bun standalone, Deno compile).
     NodePkgUnpack {
         path: PathBuf,
@@ -5320,6 +5645,7 @@ fn run(command: Command) -> Result<()> {
             max_instructions,
             max_scan_bytes,
             candidate_deadline_ms,
+            export_threads,
         }) => {
             let started = std::time::Instant::now();
             validate_sweep_export_output(&output)?;
@@ -5391,7 +5717,18 @@ fn run(command: Command) -> Result<()> {
                 Some(match from_fresh {
                     Some(rows) => rows,
                     None => {
-                        sweep::export_pseudocode(&store, &binary_id, &prepared.sweep_id, &output)?
+                        let threads = if export_threads == 0 {
+                            std::thread::available_parallelism().map_or(4, |n| n.get().min(8))
+                        } else {
+                            export_threads.min(16)
+                        };
+                        sweep::export_pseudocode_with_threads(
+                            &store,
+                            &binary_id,
+                            &prepared.sweep_id,
+                            &output,
+                            threads,
+                        )?
                     }
                 })
             } else {
@@ -6349,6 +6686,8 @@ fn run(command: Command) -> Result<()> {
             limit,
             decompile_user,
             raw_fallback,
+            bake_spine,
+            html_preview,
             store,
             json,
         } => run_unity_html5_kit(
@@ -6359,9 +6698,54 @@ fn run(command: Command) -> Result<()> {
             limit,
             decompile_user,
             raw_fallback,
+            bake_spine,
+            html_preview,
             &store,
             json,
         )?,
+        Command::WwiseUnpack {
+            path,
+            output_dir,
+            limit,
+            json,
+        } => {
+            let rep = cuts::wwise::unpack_wwise_path(&path, output_dir.as_deref(), limit)?;
+            if json || output_dir.is_some() {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Wwise: banks={}, entries={}, wav={}, wem={}",
+                    rep.banks.len(),
+                    rep.entries.len(),
+                    rep.wav_wrapped_count,
+                    rep.wem_raw_count
+                );
+            }
+        }
+        Command::CocosJsc {
+            path,
+            xxtea_key,
+            xxtea_sign,
+            output_dir,
+            limit,
+            json,
+        } => {
+            let rep = cuts::cocos_jsc::unpack_cocos_jsc_path(
+                &path,
+                xxtea_key.as_deref().map(str::as_bytes),
+                xxtea_sign.as_deref().map(str::as_bytes),
+                output_dir.as_deref(),
+                limit,
+            )?;
+            if json || output_dir.is_some() {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Cocos .jsc: status={}, found={}, decrypted={}, split_so_missing={}",
+                    rep.status, rep.jsc_files_found, rep.decrypted_count, rep.split_so_missing
+                );
+            }
+        }
         Command::GodotUnpack {
             path,
             output,
@@ -7127,9 +7511,26 @@ fn run(command: Command) -> Result<()> {
             expr,
             max_handlers,
             out_c,
+            trace_concolic,
+            use_triton,
+            max_trace_insns,
         } => {
             if let Some(ex) = expr {
                 let rep = cuts::vm_devirt::simplify_mba_egraph(&ex);
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else if trace_concolic {
+                let target =
+                    path.ok_or_else(|| anyhow::anyhow!("supply <path> for --trace-concolic"))?;
+                let cfg = cuts::vm_devirt::VmTraceConfig {
+                    entry_va: entry.unwrap_or_else(|| "0x140000000".to_owned()),
+                    max_trace_insns,
+                    max_handlers,
+                    use_triton_sidecar: use_triton,
+                };
+                let rep = cuts::vm_devirt::lift_vm_dispatcher_concolic(&target, &cfg)?;
+                if let Some(dest) = out_c {
+                    std::fs::write(&dest, &rep.lifted_c)?;
+                }
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             } else {
                 let target =
@@ -7171,9 +7572,14 @@ fn run(command: Command) -> Result<()> {
             binary,
             out,
             with_types,
+            no_reloc_overlay,
         } => {
-            let rep =
-                cuts::il2cpp::recover_il2cpp_from_path(&path, binary.as_deref(), out.as_deref())?;
+            let rep = cuts::il2cpp::recover_il2cpp_from_path_with_opts(
+                &path,
+                binary.as_deref(),
+                out.as_deref(),
+                !no_reloc_overlay,
+            )?;
             if with_types {
                 let mut val = serde_json::to_value(&rep)?;
                 if let Ok((_, meta_bytes, mut parsed)) =
@@ -7685,6 +8091,222 @@ fn run(command: Command) -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             }
         }
+        Command::MobileAssets {
+            path,
+            output,
+            limit,
+            json: _,
+        } => {
+            let rep =
+                cuts::mobile_game_assets::extract_mobile_assets(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::BlkUnpack {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_blk_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Bin1Decode {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::decode_bin1_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FguiUnpack {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_fgui_suite_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::YpmDecode {
+            path,
+            output,
+            limit,
+            full,
+            json: _,
+        } => {
+            let rep = cuts::mobile_game_assets::decode_ypm_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                full,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FmodUnpack {
+            path,
+            output,
+            audio_format,
+            limit,
+            full,
+            json: _,
+        } => {
+            let afmt = cuts::fmod_unpack::AudioOutputFormat::parse(&audio_format)?;
+            let rep =
+                cuts::fmod_unpack::unpack_fmod_path(&path, output.as_deref(), afmt, limit, full)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CocosUnpack {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_cocos_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::GdxUnpack {
+            path,
+            output,
+            limit,
+            webp,
+            webp_quality,
+            trim_fill,
+            max_fx_dim,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let flags = cuts::mobile_game_assets::ImageExportFlags {
+                webp,
+                webp_quality,
+                trim_fill,
+                max_dim: max_fx_dim,
+                mirror_half_ribbons,
+                full_json: full,
+            };
+            let rep = cuts::mobile_game_assets::unpack_gdx_atlas_path_with_flags(
+                &path,
+                output.as_deref(),
+                limit,
+                &flags,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SpineDecode {
+            path,
+            output,
+            limit,
+            json: _,
+        } => {
+            let rep = cuts::spine_skel::decode_spine_skel_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MobileGameKit {
+            path,
+            output,
+            limit,
+            trim_fill,
+            webp,
+            webp_quality,
+            max_fx_dim,
+            audio_format,
+            mirror_half_ribbons,
+            full,
+            json: _,
+        } => {
+            let afmt = cuts::fmod_unpack::AudioOutputFormat::parse(&audio_format)?;
+            let opts = cuts::mobile_game_kit::MobileGameKitOptions {
+                limit,
+                image_flags: cuts::mobile_game_assets::ImageExportFlags {
+                    webp,
+                    webp_quality,
+                    trim_fill,
+                    max_dim: max_fx_dim,
+                    mirror_half_ribbons,
+                    full_json: full,
+                },
+                audio_format: afmt,
+            };
+            let rep = cuts::mobile_game_kit::build_mobile_game_kit(&path, &output, &opts)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
         Command::AndroidRes { path, output, json } => {
             let rep = cuts::android_components::reconstruct_android_components(
                 &path,
@@ -7733,6 +8355,7 @@ fn run(command: Command) -> Result<()> {
             path,
             output,
             max_functions,
+            adversarial_ledger,
             json,
         } => {
             let rep = cuts::sar_diagnostics::diagnose_path_or_workspace(
@@ -7740,16 +8363,88 @@ fn run(command: Command) -> Result<()> {
                 output.as_deref(),
                 max_functions,
             )?;
+            let ledger_val = adversarial_ledger
+                .as_deref()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
             if json {
-                println!("{}", serde_json::to_string_pretty(&rep)?);
+                if let Some(lv) = ledger_val {
+                    let mut v = serde_json::to_value(&rep)?;
+                    if let Some(obj) = v.as_object_mut() {
+                        obj.insert("adversarial_ledger".to_owned(), lv);
+                    }
+                    println!("{}", serde_json::to_string_pretty(&v)?);
+                } else {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                }
             } else {
                 println!(
                     "{}",
                     cuts::sar_diagnostics::format_cuts_notification_banner(&rep)
                 );
+                if let Some(lv) = ledger_val {
+                    let verdict = lv
+                        .get("overall_verdict")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("unknown");
+                    println!("Adversarial Ledger verdict: {verdict}");
+                }
                 if !rep.written_files.is_empty() {
                     println!("Written files:\n  {}", rep.written_files.join("\n  "));
                 }
+            }
+        }
+        Command::AppDossier {
+            path,
+            export_redesign,
+            show_secrets,
+            output,
+            max_kotlin_classes,
+            json: _,
+        } => {
+            let rep = cuts::app_dossier::build_app_dossier(
+                &path,
+                &cuts::app_dossier::AppDossierOptions {
+                    export_redesign,
+                    show_secrets,
+                    output_dir: output,
+                    max_kotlin_classes,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AdversarialAudit {
+            source,
+            rebuilt,
+            brand_tokens,
+            runtime_log,
+            require_release_signing,
+            strict,
+            output,
+            json: _,
+        } => {
+            let tokens: Vec<String> = brand_tokens
+                .map(|s| {
+                    s.split(',')
+                        .map(|t| t.trim().to_owned())
+                        .filter(|t| !t.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let rep = cuts::adversarial_ledger::run_adversarial_audit(
+                &source,
+                &rebuilt,
+                &cuts::adversarial_ledger::AdversarialAuditOptions {
+                    brand_tokens: tokens,
+                    runtime_log,
+                    output_dir: output,
+                    require_release_signing,
+                    strict,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+            if strict && cuts::adversarial_ledger::has_failed_gate(&rep) {
+                std::process::exit(2);
             }
         }
         Command::DexJava {
@@ -7785,6 +8480,8 @@ fn run(command: Command) -> Result<()> {
             all_classes,
             app_only,
             no_semantic_names,
+            no_parallel_dex,
+            raw_compose,
             output_dir,
             json,
         } => run_kotlin_ast_cli(
@@ -7795,6 +8492,8 @@ fn run(command: Command) -> Result<()> {
             !all_classes,
             app_only,
             !no_semantic_names,
+            !no_parallel_dex,
+            !raw_compose,
             output_dir.as_deref(),
             json,
         )?,
@@ -7937,20 +8636,134 @@ fn run(command: Command) -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::PqcCrypto { action } => run_pqc_crypto_cli(action)?,
-        Command::VerifyBuild { workspace } => {
+        Command::VerifyBuild {
+            workspace,
+            adversarial_ledger,
+        } => {
             let rep = cuts::verify_build::verify_workspace_build(&workspace)?;
-            println!("{}", serde_json::to_string_pretty(&rep)?);
+            if let Some(lp) = adversarial_ledger
+                && let Ok(txt) = std::fs::read_to_string(&lp)
+                && let Ok(lv) = serde_json::from_str::<serde_json::Value>(&txt)
+            {
+                let mut v = serde_json::to_value(&rep)?;
+                if let Some(obj) = v.as_object_mut() {
+                    obj.insert("adversarial_ledger".to_owned(), lv);
+                }
+                println!("{}", serde_json::to_string_pretty(&v)?);
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
         }
         Command::InstallerUnpack {
             path,
             out,
             list_only,
+            inno_password,
         } => {
-            let rep = cuts::desktop_installer::inspect_or_unpack_installer(
+            let rep = cuts::desktop_installer::inspect_or_unpack_installer_with_opts(
                 &path,
                 out.as_deref(),
-                list_only,
+                list_only || out.is_none(),
+                inno_password.as_deref(),
             )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MsiInspect { path, extract_cabs } => {
+            let rep = cuts::msi_cab::inspect_msi_path(&path, extract_cabs.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CabUnpack {
+            path,
+            out,
+            list_only,
+        } => {
+            let rep = cuts::msi_cab::inspect_or_unpack_cab_path(
+                &path,
+                out.as_deref(),
+                list_only || out.is_none(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::RarList { path } => {
+            let rep = cuts::rar_inspect::inspect_rar_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CczUnpack { path, ccz_key, out } => {
+            let raw = std::fs::read(&path)?;
+            let (rep, decoded) =
+                cuts::game_formats::inspect_or_unpack_ccz(&raw, ccz_key.as_deref())?;
+            if let (Some(dest), Some(bytes)) = (out.as_deref(), decoded.as_deref()) {
+                std::fs::write(dest, bytes)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Retype {
+            target,
+            decl,
+            va,
+            store,
+            no_propagate,
+        } => {
+            let tp = Path::new(&target);
+            let binary_id = if tp.exists() && tp.is_file() {
+                cuts::store::snapshot_input(tp, &store, cuts::store::default_max_input_bytes())?
+                    .binary_id
+            } else {
+                target
+            };
+            let req = cuts::types::live_retype::RetypeRequest {
+                binary_id,
+                c_declaration: decl,
+                target_va: va,
+                propagate_callers: !no_propagate,
+            };
+            let rep = cuts::types::live_retype::apply_live_retype(&store, &req)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SwiftAst {
+            path,
+            module,
+            no_hide_arc,
+            no_fold_async,
+            verify_syntax,
+            output_dir,
+        } => {
+            let opts = cuts::swift_ast::SwiftDecompileOptions {
+                module_filter: module,
+                hide_arc_runtime: !no_hide_arc,
+                fold_async_tasks: !no_fold_async,
+                verify_syntax,
+                ..cuts::swift_ast::SwiftDecompileOptions::default()
+            };
+            let rep = cuts::swift_ast::decompile_swift_path(&path, &opts)?;
+            if let Some(dir) = output_dir {
+                std::fs::create_dir_all(&dir)?;
+                for f in &rep.files {
+                    let dst = dir.join(&f.relative_path);
+                    if let Some(par) = dst.parent() {
+                        std::fs::create_dir_all(par)?;
+                    }
+                    std::fs::write(&dst, &f.source)?;
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DexDecryptStrings { path } => {
+            let raw = if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("apk") || e.eq_ignore_ascii_case("zip"))
+            {
+                let mut z = zip::ZipArchive::new(std::fs::File::open(&path)?)?;
+                let mut buf = Vec::new();
+                if let Ok(mut e) = z.by_name("classes.dex") {
+                    std::io::Read::read_to_end(&mut e, &mut buf)?;
+                }
+                buf
+            } else {
+                std::fs::read(&path)?
+            };
+            let rep = cuts::dalvik_decrypt::decrypt_strings_in_dex_or_source(&raw);
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::NodePkgUnpack {
@@ -9470,6 +10283,8 @@ fn run_unity_html5_kit(
     limit: usize,
     decompile_user: usize,
     raw_fallback: bool,
+    bake_spine: bool,
+    html_preview: bool,
     store: &Path,
     json: bool,
 ) -> Result<()> {
@@ -9480,6 +10295,8 @@ fn run_unity_html5_kit(
         raw_fallback,
         decompile_user_limit: decompile_user,
         store_root: Some(store.to_path_buf()),
+        bake_spine,
+        html_preview,
     };
     let summary = cuts::unity_kit::build_unity_html5_kit(path, output, &opts)?;
     if json || output.is_some() {
@@ -9955,11 +10772,13 @@ fn run_kotlin_ast_cli(
     only_kotlin: bool,
     app_only: bool,
     semantic_names: bool,
+    parallel_dex: bool,
+    compose_clean: bool,
     output_dir: Option<&Path>,
     json: bool,
 ) -> Result<()> {
     let policy = cuts::oss_resolver::OssPolicy::parse(oss_policy)?;
-    let rep = cuts::kotlin_ast::decompile_kotlin_path(
+    let rep = cuts::kotlin_ast::decompile_kotlin_path_with_parallel(
         path,
         &cuts::kotlin_ast::KotlinDecompileOptions {
             max_classes,
@@ -9968,7 +10787,9 @@ fn run_kotlin_ast_cli(
             only_kotlin,
             semantic_names,
             app_only,
+            compose_clean,
         },
+        parallel_dex,
     )
     .map_err(|e| anyhow::anyhow!(e))?;
     if let Some(dir) = output_dir {
@@ -9977,6 +10798,10 @@ fn run_kotlin_ast_cli(
         for f in &rep.files {
             write_rel_output(dir, &f.relative_path, &f.kotlin_source, &mut written)?;
         }
+        if !rep.compose_screens.is_empty() {
+            let ct = serde_json::to_string_pretty(&rep.compose_screens)?;
+            write_rel_output(dir, "compose-tree.json", &ct, &mut written)?;
+        }
         println!(
             "{}",
             serde_json::to_string_pretty(&serde_json::json!({
@@ -9984,6 +10809,7 @@ fn run_kotlin_ast_cli(
                 "metadata_classes_found": rep.metadata_classes_found,
                 "classes_emitted": rep.classes_emitted,
                 "functions_lifted": rep.functions_lifted,
+                "compose_screens_count": rep.compose_screens.len(),
                 "written_files": written,
             }))?
         );

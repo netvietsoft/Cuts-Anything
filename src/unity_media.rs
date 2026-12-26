@@ -9,7 +9,7 @@
 //!
 //! 100% safe Rust (`unsafe_code = "deny"`), zero external C libraries.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{Cursor, Read, Write};
@@ -119,6 +119,12 @@ pub struct ExtractedSprite {
     pub width: u32,
     pub height: u32,
     pub pivot: [f32; 2],
+    #[serde(default)]
+    pub border: [f32; 4],
+    #[serde(default)]
+    pub is_nine_slice: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border_image_css: Option<String>,
     pub pixels_per_unit: f32,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,6 +133,63 @@ pub struct ExtractedSprite {
     pub output_bytes: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExternalMeshLink {
+    pub prefab_bundle: String,
+    pub prefab_cab: String,
+    pub game_object: String,
+    pub mesh_cab: String,
+    pub mesh_bundle: String,
+    pub mesh_path_id: i64,
+    pub mesh_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glb_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExtractedUiRectNode {
+    pub source_bundle: String,
+    pub source_cab: String,
+    pub game_object: String,
+    pub path_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_go: Option<String>,
+    pub anchor_min: [f32; 2],
+    pub anchor_max: [f32; 2],
+    pub anchored_position: [f32; 2],
+    pub size_delta: [f32; 2],
+    pub pivot: [f32; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sprite_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nine_slice_border: Option<[f32; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border_image_css: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub button_sprites: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExtractedParticleSystem {
+    pub source_asset: String,
+    pub path_id: i64,
+    pub game_object_name: String,
+    pub length_in_sec: f32,
+    pub looping: bool,
+    pub prewarm: bool,
+    pub max_particles: i32,
+    pub start_lifetime: f32,
+    pub start_speed: f32,
+    pub start_size: f32,
+    pub start_color_rgba: [f32; 4],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub texture_sheet_tiles: Option<[i32; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub renderer_material: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub renderer_sprite: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -223,6 +286,12 @@ pub struct UnityMediaReport {
     pub meshes_exported: usize,
     #[serde(default)]
     pub scriptable_objects_exported: usize,
+    #[serde(default)]
+    pub external_mesh_links_resolved: usize,
+    #[serde(default)]
+    pub ui_rect_nodes_recovered: usize,
+    #[serde(default)]
+    pub particle_systems_found: usize,
     pub textures: Vec<ExtractedTexture>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sprites: Vec<ExtractedSprite>,
@@ -233,12 +302,26 @@ pub struct UnityMediaReport {
     pub fonts: Vec<ExtractedFont>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub meshes: Vec<ExtractedMesh>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub external_mesh_links: Vec<ExternalMeshLink>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ui_rect_nodes: Vec<ExtractedUiRectNode>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub particle_systems: Vec<ExtractedParticleSystem>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_dir: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spritesheet_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scriptable_objects_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub external_cab_links_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ui_layouts_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud_layouts_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub particles_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manifest_path: Option<String>,
 }
@@ -260,9 +343,15 @@ impl Default for ExtractMediaOptions {
     }
 }
 
+struct LoadedSerializedBlob {
+    cab_key: String,
+    bundle_source: String,
+    bytes: Vec<u8>,
+}
+
 struct LoadedUnityMedia {
     source_kind: String,
-    serialized_files: Vec<(String, Vec<u8>)>,
+    serialized_files: Vec<LoadedSerializedBlob>,
     streams: BTreeMap<String, Vec<u8>>,
 }
 
@@ -372,6 +461,44 @@ fn normalize_stream_key(name: &str) -> String {
 
 fn is_stream_resource_name(lower: &str) -> bool {
     lower.ends_with(".ress") || lower.ends_with(".resource")
+}
+
+fn is_unity_level_entry(lower: &str) -> bool {
+    let norm = lower.replace('\\', "/");
+    let base = norm.rsplit('/').next().unwrap_or(&norm);
+    let stem = match base.rsplit_once(".split") {
+        Some((prefix, idx_s)) if !idx_s.is_empty() && idx_s.bytes().all(|b| b.is_ascii_digit()) => {
+            prefix
+        }
+        _ => base,
+    };
+    stem.strip_prefix("level")
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn is_unity_data_hash_entry(lower: &str) -> bool {
+    let norm = lower.replace('\\', "/");
+    if !norm.contains("/bin/data/") {
+        return false;
+    }
+    let base = norm.rsplit('/').next().unwrap_or(&norm);
+    base.len() == 32 && base.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_unity_media_archive_entry(lower: &str) -> bool {
+    is_stream_resource_name(lower)
+        || lower.ends_with(".assets")
+        || lower.ends_with(".unity3d")
+        || lower.ends_with(".bundle")
+        || lower.ends_with(".data")
+        || lower.ends_with(".data.br")
+        || lower.ends_with(".data.gz")
+        || lower.ends_with(".data.unityweb")
+        || lower.contains(".split")
+        || lower.ends_with("/globalgamemanagers")
+        || lower.ends_with("/resources.assets")
+        || is_unity_level_entry(lower)
+        || is_unity_data_hash_entry(lower)
 }
 
 fn sanitize_filename(raw: &str, fallback: &str) -> String {
@@ -525,9 +652,11 @@ fn expected_mip0_bytes(width: u32, height: u32, fmt: i32) -> Option<usize> {
 }
 
 fn ingest_unityfs_bytes(
+    bundle_source: &str,
     bytes: &[u8],
-    serialized_files: &mut Vec<(String, Vec<u8>)>,
+    serialized_files: &mut Vec<LoadedSerializedBlob>,
     streams: &mut BTreeMap<String, Vec<u8>>,
+    seen_cabs: &mut HashSet<String>,
 ) {
     let len = bytes.len() as u64;
     let mut cur = Cursor::new(bytes);
@@ -535,8 +664,18 @@ fn ingest_unityfs_bytes(
     if rep.status != "complete" {
         return;
     }
+    let bundle_label = normalize_stream_key(bundle_source);
     for node in rep.nodes {
         let lower = node.path.to_ascii_lowercase();
+        let key = normalize_stream_key(&node.path);
+        if is_stream_resource_name(&lower) {
+            if streams.contains_key(&key) {
+                continue;
+            }
+        } else if !seen_cabs.insert(key.clone()) {
+            // Skip duplicate shared `CAB-*` nodes repeated across Addressables bundles.
+            continue;
+        }
         let mut extracted = Vec::new();
         let limit = if is_stream_resource_name(&lower) {
             MAX_MEDIA_STREAM_BYTES as u64
@@ -549,10 +688,13 @@ fn ingest_unityfs_bytes(
             continue;
         }
         if is_stream_resource_name(&lower) {
-            streams.insert(normalize_stream_key(&node.path), extracted);
+            streams.insert(key, extracted);
         } else if looks_like_serialized_file(&extracted) {
-            let name = normalize_stream_key(&node.path);
-            serialized_files.push((name, extracted));
+            serialized_files.push(LoadedSerializedBlob {
+                cab_key: key,
+                bundle_source: bundle_label.clone(),
+                bytes: extracted,
+            });
         }
     }
 }
@@ -560,12 +702,14 @@ fn ingest_unityfs_bytes(
 fn ingest_raw_blob(
     name: &str,
     bytes: Vec<u8>,
-    serialized_files: &mut Vec<(String, Vec<u8>)>,
+    serialized_files: &mut Vec<LoadedSerializedBlob>,
     streams: &mut BTreeMap<String, Vec<u8>>,
+    seen_cabs: &mut HashSet<String>,
 ) {
     let lower = name.to_ascii_lowercase();
+    let label = normalize_stream_key(name);
     if is_stream_resource_name(&lower) {
-        streams.insert(normalize_stream_key(name), bytes);
+        streams.insert(label, bytes);
         return;
     }
     if unity_webgl::has_unity_web_data_magic(&bytes)
@@ -578,23 +722,32 @@ fn ingest_raw_blob(
             for entry in &parsed.entries {
                 let slice = parsed.entry_bytes(entry);
                 let elower = entry.name.to_ascii_lowercase();
+                let ekey = normalize_stream_key(&entry.name);
                 if is_stream_resource_name(&elower) {
-                    streams.insert(normalize_stream_key(&entry.name), slice.to_vec());
+                    streams.insert(ekey, slice.to_vec());
                 } else if unity_fs::has_magic(slice) {
-                    ingest_unityfs_bytes(slice, serialized_files, streams);
-                } else if looks_like_serialized_file(slice) {
-                    serialized_files.push((normalize_stream_key(&entry.name), slice.to_vec()));
+                    ingest_unityfs_bytes(&entry.name, slice, serialized_files, streams, seen_cabs);
+                } else if looks_like_serialized_file(slice) && seen_cabs.insert(ekey.clone()) {
+                    serialized_files.push(LoadedSerializedBlob {
+                        cab_key: ekey,
+                        bundle_source: label.clone(),
+                        bytes: slice.to_vec(),
+                    });
                 }
             }
         }
         return;
     }
     if unity_fs::has_magic(&bytes) {
-        ingest_unityfs_bytes(&bytes, serialized_files, streams);
+        ingest_unityfs_bytes(name, &bytes, serialized_files, streams, seen_cabs);
         return;
     }
-    if looks_like_serialized_file(&bytes) {
-        serialized_files.push((normalize_stream_key(name), bytes));
+    if looks_like_serialized_file(&bytes) && seen_cabs.insert(label.clone()) {
+        serialized_files.push(LoadedSerializedBlob {
+            cab_key: label.clone(),
+            bundle_source: label,
+            bytes,
+        });
     }
 }
 
@@ -603,15 +756,19 @@ fn ingest_raw_blob(
 pub fn extract_unityfs_text_assets_bytes(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
     let mut serialized_files = Vec::new();
     let mut streams = BTreeMap::new();
+    let mut seen_cabs = HashSet::new();
     ingest_raw_blob(
         "bundle",
         bytes.to_vec(),
         &mut serialized_files,
         &mut streams,
+        &mut seen_cabs,
     );
     let mut out = Vec::new();
-    for (sf_name, sf_bytes) in &serialized_files {
-        let Ok(parsed) = parse_serialized_media_objects(sf_name, sf_bytes) else {
+    for blob in &serialized_files {
+        let Ok(parsed) =
+            parse_serialized_media_objects(&blob.cab_key, &blob.bundle_source, &blob.bytes)
+        else {
             continue;
         };
         for obj in &parsed.objects {
@@ -628,13 +785,15 @@ pub fn extract_unityfs_text_assets_bytes(bytes: &[u8]) -> Result<Vec<(String, Ve
 fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
     let mut serialized_files = Vec::new();
     let mut streams = BTreeMap::new();
+    let mut seen_cabs = HashSet::new();
 
     if input.is_file() {
         if crate::split_apk::is_split_container_path(input) {
             let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
-            let blobs = vc.read_entries_batch(|e| {
+            let mut blobs = vc.read_entries_batch(|e| {
                 let lower = e.virtual_path.to_ascii_lowercase();
-                is_stream_resource_name(&lower)
+                is_unity_media_archive_entry(&lower)
+                    || is_stream_resource_name(&lower)
                     || lower.ends_with(".assets")
                     || lower.ends_with(".unity3d")
                     || lower.ends_with(".bundle")
@@ -643,8 +802,73 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                     || lower.ends_with(".data.gz")
                     || lower.ends_with(".data.unityweb")
             })?;
+            let bundle_priority = |name: &str| -> u8 {
+                let low = name.to_ascii_lowercase();
+                if low.contains("globalgamemanagers") || low.contains("sharedassets") {
+                    0
+                } else if low.contains("scene_scenes_game")
+                    || low.contains("scene_scenes_main")
+                    || low.contains("labelasset_assets_fx")
+                    || low.contains("popupseparate_assets")
+                    || low.contains("audio")
+                    || low.contains("sound")
+                    || low.contains("sfx")
+                {
+                    1
+                } else if low.contains("fx")
+                    || low.contains("vfx")
+                    || low.contains("_ui")
+                    || low.contains("/ui")
+                    || low.contains("common")
+                    || low.contains("popup")
+                {
+                    2
+                } else if low.contains("levelmesh") || low.contains("level_") {
+                    4
+                } else {
+                    3
+                }
+            };
+            blobs.sort_by(|a, b| {
+                bundle_priority(&a.1)
+                    .cmp(&bundle_priority(&b.1))
+                    .then_with(|| a.1.cmp(&b.1))
+            });
+            let mut split_groups: BTreeMap<String, Vec<(usize, Vec<u8>)>> = BTreeMap::new();
             for (_, ename, buf) in blobs {
-                ingest_raw_blob(&ename, buf, &mut serialized_files, &mut streams);
+                let lower = ename.to_ascii_lowercase();
+                if let Some((prefix, idx_s)) = lower.rsplit_once(".split")
+                    && let Ok(num) = idx_s.parse::<usize>()
+                {
+                    split_groups
+                        .entry(prefix.to_owned())
+                        .or_default()
+                        .push((num, buf));
+                } else {
+                    ingest_raw_blob(
+                        &ename,
+                        buf,
+                        &mut serialized_files,
+                        &mut streams,
+                        &mut seen_cabs,
+                    );
+                }
+            }
+            for (prefix, mut parts) in split_groups {
+                parts.sort_by_key(|(n, _)| *n);
+                let mut combined = Vec::new();
+                for (_, part) in parts {
+                    if combined.len().saturating_add(part.len()) <= MAX_MEDIA_ASSET_BYTES {
+                        combined.extend_from_slice(&part);
+                    }
+                }
+                ingest_raw_blob(
+                    &prefix,
+                    combined,
+                    &mut serialized_files,
+                    &mut streams,
+                    &mut seen_cabs,
+                );
             }
             return Ok(LoadedUnityMedia {
                 source_kind: "split_apk_archive".to_owned(),
@@ -675,17 +899,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 };
                 let ename = ename_cow.into_owned();
                 let lower = ename.to_ascii_lowercase();
-                let is_candidate = is_stream_resource_name(&lower)
-                    || lower.ends_with(".assets")
-                    || lower.ends_with(".unity3d")
-                    || lower.ends_with(".bundle")
-                    || lower.ends_with(".data")
-                    || lower.ends_with(".data.br")
-                    || lower.ends_with(".data.gz")
-                    || lower.ends_with(".data.unityweb")
-                    || lower.contains(".split")
-                    || lower.ends_with("/resources.assets")
-                    || lower.contains("/level");
+                let is_candidate = is_unity_media_archive_entry(&lower);
                 if !is_candidate {
                     continue;
                 }
@@ -701,7 +915,13 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                         .or_default()
                         .push((num, buf));
                 } else {
-                    ingest_raw_blob(&ename, buf, &mut serialized_files, &mut streams);
+                    ingest_raw_blob(
+                        &ename,
+                        buf,
+                        &mut serialized_files,
+                        &mut streams,
+                        &mut seen_cabs,
+                    );
                 }
             }
             for (prefix, mut parts) in split_groups {
@@ -712,7 +932,13 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                         combined.extend_from_slice(&part);
                     }
                 }
-                ingest_raw_blob(&prefix, combined, &mut serialized_files, &mut streams);
+                ingest_raw_blob(
+                    &prefix,
+                    combined,
+                    &mut serialized_files,
+                    &mut streams,
+                    &mut seen_cabs,
+                );
             }
             return Ok(LoadedUnityMedia {
                 source_kind: "zip_archive".to_owned(),
@@ -741,6 +967,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
             bytes,
             &mut serialized_files,
             &mut streams,
+            &mut seen_cabs,
         );
 
         if let Some(parent) = input.parent()
@@ -819,6 +1046,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 || lower.starts_with("level")
                 || lower == "globalgamemanagers"
                 || lower == "globalgamemanagers.assets"
+                || is_unity_data_hash_entry(&p.to_string_lossy().to_ascii_lowercase())
             {
                 candidates.push(p);
             }
@@ -835,7 +1063,13 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 combined.extend_from_slice(&buf);
             }
         }
-        ingest_raw_blob(&prefix, combined, &mut serialized_files, &mut streams);
+        ingest_raw_blob(
+            &prefix,
+            combined,
+            &mut serialized_files,
+            &mut streams,
+            &mut seen_cabs,
+        );
     }
 
     candidates.sort();
@@ -849,6 +1083,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 bytes,
                 &mut serialized_files,
                 &mut streams,
+                &mut seen_cabs,
             );
         }
     }
@@ -863,15 +1098,18 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
 struct SerializedObjectSlice<'a> {
     path_id: i64,
     class_id: i32,
+    type_index: usize,
     payload: &'a [u8],
 }
 
 struct ParsedSerializedMediaFile<'a> {
     name: String,
+    bundle_source: String,
     version: u32,
     unity_version: String,
     big_endian: bool,
     externals: Vec<String>,
+    type_trees: Vec<Vec<crate::unity_scene::TypeTreeField>>,
     objects: Vec<SerializedObjectSlice<'a>>,
 }
 
@@ -906,6 +1144,7 @@ fn skip_typetree(bytes: &[u8], pos: &mut usize, version: u32, be: bool) -> Optio
 
 fn parse_serialized_media_objects<'a>(
     name: &str,
+    bundle_source: &str,
     bytes: &'a [u8],
 ) -> Result<ParsedSerializedMediaFile<'a>> {
     ensure!(bytes.len() >= 48, "SerializedFile {name} too small");
@@ -942,6 +1181,7 @@ fn parse_serialized_media_objects<'a>(
         "bad SerializedFile type count {type_count}"
     );
     let mut type_class_ids = Vec::with_capacity(type_count as usize);
+    let mut type_trees = Vec::with_capacity(type_count as usize);
     for _ in 0..type_count {
         let class_id = r_i32(bytes, &mut pos, be).context("type class_id")?;
         if version >= 16 {
@@ -960,10 +1200,25 @@ fn parse_serialized_media_objects<'a>(
         }
         ensure!(pos + 16 <= bytes.len(), "truncated old_type_hash");
         pos += 16;
-        if enable_type_tree {
-            skip_typetree(bytes, &mut pos, version, be).context("skipping typetree")?;
-        }
+        let tt = if enable_type_tree {
+            if matches!(class_id, 198 | 199) {
+                crate::unity_scene::parse_typetree_blob_full(
+                    bytes,
+                    &mut pos,
+                    version,
+                    be,
+                    MAX_TYPETREE_NODES,
+                )
+                .context("parsing particle typetree")?
+            } else {
+                skip_typetree(bytes, &mut pos, version, be).context("skipping typetree")?;
+                Vec::new()
+            }
+        } else {
+            Vec::new()
+        };
         type_class_ids.push(class_id);
+        type_trees.push(tt);
     }
 
     let obj_count = r_i32(bytes, &mut pos, be).context("obj_count")?;
@@ -1002,7 +1257,23 @@ fn parse_serialized_media_objects<'a>(
             && let Some(&class_id) = type_class_ids.get(type_idx_raw as usize)
             && matches!(
                 class_id,
-                21 | 23 | 28 | 33 | 43 | 49 | 83 | 114 | 128 | 213 | 687_078_895
+                1 | 4
+                    | 21
+                    | 23
+                    | 28
+                    | 33
+                    | 43
+                    | 49
+                    | 83
+                    | 114
+                    | 128
+                    | 198
+                    | 199
+                    | 212
+                    | 213
+                    | 223
+                    | 224
+                    | 687_078_895
             )
             && let Ok(rel) = usize::try_from(byte_start)
             && let Some(abs_start) = data_offset.checked_add(rel)
@@ -1012,6 +1283,7 @@ fn parse_serialized_media_objects<'a>(
             objects.push(SerializedObjectSlice {
                 path_id,
                 class_id,
+                type_index: type_idx_raw as usize,
                 payload: &bytes[abs_start..abs_end],
             });
         }
@@ -1061,10 +1333,12 @@ fn parse_serialized_media_objects<'a>(
 
     Ok(ParsedSerializedMediaFile {
         name: name.to_owned(),
+        bundle_source: bundle_source.to_owned(),
         version,
         unity_version,
         big_endian: be,
         externals,
+        type_trees,
         objects,
     })
 }
@@ -1320,10 +1594,10 @@ fn expand_565(c: u16) -> [u8; 3] {
     ]
 }
 
-fn bgra_u32_to_rgba8_top_down(img: &[u32], w: usize, h: usize) -> Vec<u8> {
+pub(crate) fn bgra_u32_to_rgba8(img: &[u32], w: usize, h: usize, flip_y: bool) -> Vec<u8> {
     let mut rgba = vec![0u8; w * h * 4];
     for y in 0..h {
-        let fy = h - 1 - y;
+        let fy = if flip_y { h - 1 - y } else { y };
         let dst_row = &mut rgba[fy * w * 4..(fy + 1) * w * 4];
         let src_row = &img[y * w..(y + 1) * w];
         for (x, &px) in src_row.iter().enumerate() {
@@ -1336,6 +1610,10 @@ fn bgra_u32_to_rgba8_top_down(img: &[u32], w: usize, h: usize) -> Vec<u8> {
         }
     }
     rgba
+}
+
+fn bgra_u32_to_rgba8_top_down(img: &[u32], w: usize, h: usize) -> Vec<u8> {
+    bgra_u32_to_rgba8(img, w, h, true)
 }
 
 fn decode_via_t2d<F>(w: usize, h: usize, decode_fn: F) -> Result<Vec<u8>>
@@ -1684,7 +1962,7 @@ fn decode_texture_to_rgba8_top_down(
     Ok(rgba)
 }
 
-fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
+pub fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
     let row_bytes = (width as usize)
         .checked_mul(4)
         .context("PNG row stride overflow")?;
@@ -1714,6 +1992,164 @@ fn encode_rgba8_png(width: u32, height: u32, rgba8: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+fn paeth_predictor(a: u8, b: u8, c: u8) -> u8 {
+    let a = i32::from(a);
+    let b = i32::from(b);
+    let c = i32::from(c);
+    let p = a + b - c;
+    let pa = (p - a).abs();
+    let pb = (p - b).abs();
+    let pc = (p - c).abs();
+    if pa <= pb && pa <= pc {
+        a as u8
+    } else if pb <= pc {
+        b as u8
+    } else {
+        c as u8
+    }
+}
+
+/// Pure-Rust bounded PNG decoder supporting 8-bit non-interlaced Gray/RGB/Indexed/GrayAlpha/RGBA.
+pub(crate) fn decode_rgba8_png(png: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
+    use flate2::read::ZlibDecoder;
+    use std::io::Read as _;
+
+    ensure!(
+        png.len() >= 33 && &png[..8] == b"\x89PNG\r\n\x1a\n",
+        "invalid PNG signature"
+    );
+    let mut pos = 8usize;
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut bit_depth = 0u8;
+    let mut color_type = 0u8;
+    let mut interlace = 0u8;
+    let mut plte: Vec<[u8; 3]> = Vec::new();
+    let mut trns: Vec<u8> = Vec::new();
+    let mut idat: Vec<u8> = Vec::new();
+    const MAX_IDAT_BYTES: usize = 64 * 1024 * 1024;
+
+    while pos.checked_add(12).is_some_and(|e| e <= png.len()) {
+        let len = u32::from_be_bytes(png[pos..pos + 4].try_into().unwrap()) as usize;
+        let kind = &png[pos + 4..pos + 8];
+        let data_start = pos + 8;
+        let data_end = data_start
+            .checked_add(len)
+            .filter(|&e| e + 4 <= png.len())
+            .context("truncated PNG chunk")?;
+        let data = &png[data_start..data_end];
+        match kind {
+            b"IHDR" => {
+                ensure!(data.len() == 13, "invalid PNG IHDR length");
+                width = u32::from_be_bytes(data[0..4].try_into().unwrap());
+                height = u32::from_be_bytes(data[4..8].try_into().unwrap());
+                bit_depth = data[8];
+                color_type = data[9];
+                interlace = data[12];
+            }
+            b"PLTE" => {
+                for rgb in data.chunks_exact(3).take(256) {
+                    plte.push([rgb[0], rgb[1], rgb[2]]);
+                }
+            }
+            b"tRNS" => {
+                trns = data.iter().take(256).copied().collect();
+            }
+            b"IDAT" => {
+                ensure!(
+                    idat.len().saturating_add(data.len()) <= MAX_IDAT_BYTES,
+                    "PNG IDAT exceeds 64 MiB limit"
+                );
+                idat.extend_from_slice(data);
+            }
+            b"IEND" => break,
+            _ => {}
+        }
+        pos = data_end + 4;
+    }
+
+    ensure!(
+        width > 0 && height > 0 && width <= 8192 && height <= 8192,
+        "PNG dimensions {width}x{height} out of bounds"
+    );
+    ensure!(bit_depth == 8, "unsupported PNG bit depth {bit_depth}");
+    ensure!(interlace == 0, "interlaced PNG is unsupported");
+    let bpp: usize = match color_type {
+        0 | 3 => 1,
+        2 => 3,
+        4 => 2,
+        6 => 4,
+        other => bail!("unsupported PNG color type {other}"),
+    };
+    let stride = (width as usize)
+        .checked_mul(bpp)
+        .context("PNG stride overflow")?;
+    let expected = (stride + 1)
+        .checked_mul(height as usize)
+        .context("PNG size overflow")?;
+    ensure!(
+        expected <= MAX_IDAT_BYTES,
+        "PNG decoded buffer exceeds limit"
+    );
+
+    let mut raw = Vec::new();
+    ZlibDecoder::new(idat.as_slice())
+        .take((expected + 1) as u64)
+        .read_to_end(&mut raw)
+        .context("inflating PNG IDAT")?;
+    ensure!(raw.len() == expected, "PNG scanline length mismatch");
+
+    let mut prev = vec![0u8; stride];
+    let mut cur = vec![0u8; stride];
+    let mut rgba = Vec::with_capacity((width as usize) * (height as usize) * 4);
+    for y in 0..height as usize {
+        let row_start = y * (stride + 1);
+        let filter = raw[row_start];
+        let src = &raw[row_start + 1..row_start + 1 + stride];
+        for i in 0..stride {
+            let a = if i >= bpp { cur[i - bpp] } else { 0 };
+            let b = prev[i];
+            let c = if i >= bpp { prev[i - bpp] } else { 0 };
+            cur[i] = match filter {
+                0 => src[i],
+                1 => src[i].wrapping_add(a),
+                2 => src[i].wrapping_add(b),
+                3 => src[i].wrapping_add(((u16::from(a) + u16::from(b)) / 2) as u8),
+                4 => src[i].wrapping_add(paeth_predictor(a, b, c)),
+                other => bail!("unknown PNG filter {other}"),
+            };
+        }
+        match color_type {
+            6 => rgba.extend_from_slice(&cur),
+            2 => {
+                for px in cur.chunks_exact(3) {
+                    rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+                }
+            }
+            4 => {
+                for px in cur.chunks_exact(2) {
+                    rgba.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
+                }
+            }
+            0 => {
+                for &g in &cur {
+                    rgba.extend_from_slice(&[g, g, g, 255]);
+                }
+            }
+            3 => {
+                for &idx in &cur {
+                    let rgb = plte.get(idx as usize).copied().unwrap_or([0, 0, 0]);
+                    let a = trns.get(idx as usize).copied().unwrap_or(255);
+                    rgba.extend_from_slice(&[rgb[0], rgb[1], rgb[2], a]);
+                }
+            }
+            _ => {}
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    Ok((width, height, rgba))
+}
+
 fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<()> {
     let len = u32::try_from(data.len()).context("PNG chunk too large")?;
     let mut crc = Crc::new();
@@ -1733,6 +2169,7 @@ fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<()>
 struct ParsedSprite {
     name: String,
     rect: [f32; 4],
+    border: [f32; 4],
     pixels_to_units: f32,
     pivot: [f32; 2],
     render_data_key: Option<([u8; 16], i64)>,
@@ -1976,7 +2413,7 @@ fn parse_sprite(
     }
     let _offset_x = r_f32(payload, &mut pos, be)?;
     let _offset_y = r_f32(payload, &mut pos, be)?;
-    let _border = [
+    let border = [
         r_f32(payload, &mut pos, be)?,
         r_f32(payload, &mut pos, be)?,
         r_f32(payload, &mut pos, be)?,
@@ -2014,6 +2451,7 @@ fn parse_sprite(
     Some(ParsedSprite {
         name,
         rect,
+        border,
         pixels_to_units,
         pivot,
         render_data_key,
@@ -2704,6 +3142,349 @@ fn parse_material(payload: &[u8], sf_version: u32, be: bool) -> Option<ParsedMat
     })
 }
 
+fn parse_game_object_name(payload: &[u8], sf_version: u32, be: bool) -> Option<String> {
+    let mut off = 0usize;
+    let count = r_i32(payload, &mut off, be)?;
+    if !(0..=1024).contains(&count) {
+        return None;
+    }
+    for _ in 0..count {
+        let _ = r_pptr(payload, &mut off, sf_version, be)?;
+    }
+    let _layer = r_u32(payload, &mut off, be)?;
+    r_aligned_str(payload, &mut off, be)
+}
+
+#[derive(Debug, Clone)]
+struct ParsedRectLayout {
+    game_object: (i32, i64),
+    father: (i32, i64),
+    anchor_min: [f32; 2],
+    anchor_max: [f32; 2],
+    anchored_position: [f32; 2],
+    size_delta: [f32; 2],
+    pivot: [f32; 2],
+}
+
+fn parse_rect_transform_layout(
+    payload: &[u8],
+    sf_version: u32,
+    unity_version: &str,
+    be: bool,
+) -> Option<ParsedRectLayout> {
+    let mut off = 0usize;
+    let game_object = r_pptr(payload, &mut off, sf_version, be)?;
+    // localRotation (16B) + localPosition (12B) + localScale (12B) = 40B
+    off = off.checked_add(40)?;
+    let mm = parse_unity_major_minor(unity_version);
+    if mm.0 > 0 && mm < (5, 0) {
+        off = off.checked_add(4)?;
+    }
+    let ccount = r_i32(payload, &mut off, be)?;
+    if !(0..=8192).contains(&ccount) {
+        return None;
+    }
+    for _ in 0..ccount {
+        let _ = r_pptr(payload, &mut off, sf_version, be)?;
+    }
+    let father = r_pptr(payload, &mut off, sf_version, be)?;
+    let anchor_min = [r_f32(payload, &mut off, be)?, r_f32(payload, &mut off, be)?];
+    let anchor_max = [r_f32(payload, &mut off, be)?, r_f32(payload, &mut off, be)?];
+    let anchored_position = [r_f32(payload, &mut off, be)?, r_f32(payload, &mut off, be)?];
+    let size_delta = [r_f32(payload, &mut off, be)?, r_f32(payload, &mut off, be)?];
+    let pivot = [r_f32(payload, &mut off, be)?, r_f32(payload, &mut off, be)?];
+    let all_finite = anchor_min
+        .into_iter()
+        .chain(anchor_max)
+        .chain(anchored_position)
+        .chain(size_delta)
+        .chain(pivot)
+        .all(f32::is_finite);
+    if !all_finite {
+        return None;
+    }
+    Some(ParsedRectLayout {
+        game_object,
+        father,
+        anchor_min,
+        anchor_max,
+        anchored_position,
+        size_delta,
+        pivot,
+    })
+}
+
+fn find_all_known_sprite_pptrs(
+    payload: &[u8],
+    start_off: usize,
+    parsed: &ParsedSerializedMediaFile<'_>,
+    sprite_meta: &HashMap<(String, i64), (String, [f32; 4])>,
+    max_hits: usize,
+) -> Vec<(String, [f32; 4])> {
+    let max_fid = parsed.externals.len() as i32;
+    let pptr_sz = if parsed.version >= 14 {
+        12usize
+    } else {
+        8usize
+    };
+    let mut hits = Vec::new();
+    let mut seen = HashSet::new();
+    let mut off = (start_off + 3) & !3;
+    while off + pptr_sz <= payload.len() && hits.len() < max_hits {
+        let mut p = off;
+        if let Some((fid, pid)) = r_pptr(payload, &mut p, parsed.version, parsed.big_endian)
+            && fid >= 0
+            && fid <= max_fid
+            && pid != 0
+        {
+            let key = (resolve_pptr_asset(parsed, fid), pid);
+            if let Some(hit) = sprite_meta.get(&key)
+                && seen.insert(hit.0.clone())
+            {
+                hits.push(hit.clone());
+            }
+        }
+        off += 4;
+    }
+    hits
+}
+
+fn tt_subtree_end(nodes: &[crate::unity_scene::TypeTreeField], idx: usize) -> usize {
+    let d = nodes[idx].depth;
+    let mut j = idx + 1;
+    while j < nodes.len() && nodes[j].depth > d {
+        j += 1;
+    }
+    j
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tt_walk_particle_node(
+    nodes: &[crate::unity_scene::TypeTreeField],
+    idx: usize,
+    payload: &[u8],
+    pos: &mut usize,
+    be: bool,
+    path: &str,
+    out: &mut ExtractedParticleSystem,
+) -> bool {
+    let node = &nodes[idx];
+    let end = tt_subtree_end(nodes, idx);
+    let align_after = (node.meta_flag & 0x4000) != 0;
+    let t = node.type_name.as_str();
+    let name = node.name.as_str();
+    let full_path = if path.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{path}.{name}")
+    };
+
+    let ok = if idx + 1 == end {
+        match t {
+            "bool" => {
+                let Some(&b) = payload.get(*pos) else {
+                    return false;
+                };
+                *pos += 1;
+                if full_path.ends_with(".looping") {
+                    out.looping = b != 0;
+                } else if full_path.ends_with(".prewarm") {
+                    out.prewarm = b != 0;
+                }
+                true
+            }
+            "SInt8" | "UInt8" | "char" => {
+                if *pos + 1 > payload.len() {
+                    return false;
+                }
+                *pos += 1;
+                true
+            }
+            "short" | "SInt16" | "UInt16" | "unsigned short" => {
+                if *pos + 2 > payload.len() {
+                    return false;
+                }
+                *pos += 2;
+                true
+            }
+            "int" | "SInt32" | "UInt32" | "unsigned int" => {
+                let Some(v) = r_i32(payload, pos, be) else {
+                    return false;
+                };
+                if full_path.ends_with("InitialModule.maxNumParticles") {
+                    out.max_particles = v;
+                } else if full_path.ends_with("UVModule.tilesX") {
+                    let cur = out.texture_sheet_tiles.unwrap_or([1, 1]);
+                    out.texture_sheet_tiles = Some([v, cur[1]]);
+                } else if full_path.ends_with("UVModule.tilesY") {
+                    let cur = out.texture_sheet_tiles.unwrap_or([1, 1]);
+                    out.texture_sheet_tiles = Some([cur[0], v]);
+                }
+                true
+            }
+            "float" => {
+                let Some(v) = r_f32(payload, pos, be) else {
+                    return false;
+                };
+                if full_path.ends_with(".lengthInSec") {
+                    out.length_in_sec = v;
+                } else if full_path.ends_with("InitialModule.startLifetime.scalar") {
+                    out.start_lifetime = v;
+                } else if full_path.ends_with("InitialModule.startSpeed.scalar") {
+                    out.start_speed = v;
+                } else if full_path.ends_with("InitialModule.startSize.scalar") {
+                    out.start_size = v;
+                } else if full_path.ends_with("InitialModule.startColor.maxColor.r") {
+                    out.start_color_rgba[0] = v;
+                } else if full_path.ends_with("InitialModule.startColor.maxColor.g") {
+                    out.start_color_rgba[1] = v;
+                } else if full_path.ends_with("InitialModule.startColor.maxColor.b") {
+                    out.start_color_rgba[2] = v;
+                } else if full_path.ends_with("InitialModule.startColor.maxColor.a") {
+                    out.start_color_rgba[3] = v;
+                }
+                true
+            }
+            "SInt64" | "UInt64" | "unsigned long long" | "double" => {
+                if *pos + 8 > payload.len() {
+                    return false;
+                }
+                *pos += 8;
+                true
+            }
+            _ => {
+                if node.byte_size > 0 {
+                    let need = node.byte_size as usize;
+                    if *pos + need > payload.len() {
+                        return false;
+                    }
+                    *pos += need;
+                    true
+                } else {
+                    true
+                }
+            }
+        }
+    } else if t == "Array" || t == "TypelessData" {
+        let mut child = idx + 1;
+        let size_end = tt_subtree_end(nodes, child);
+        let Some(cnt) = r_i32(payload, pos, be) else {
+            return false;
+        };
+        if !(0..=1_000_000).contains(&cnt) {
+            return false;
+        }
+        let cnt = cnt as usize;
+        child = size_end;
+        if child >= end {
+            return false;
+        }
+        let elem = &nodes[child];
+        if elem.byte_size > 0 && tt_subtree_end(nodes, child) == child + 1 {
+            let skip = match cnt.checked_mul(elem.byte_size as usize) {
+                Some(s) => s,
+                None => return false,
+            };
+            if *pos + skip > payload.len() {
+                return false;
+            }
+            *pos += skip;
+        } else {
+            for _ in 0..cnt {
+                if !tt_walk_particle_node(nodes, child, payload, pos, be, &full_path, out) {
+                    return false;
+                }
+            }
+        }
+        true
+    } else {
+        let mut child = idx + 1;
+        while child < end {
+            if !tt_walk_particle_node(nodes, child, payload, pos, be, &full_path, out) {
+                return false;
+            }
+            child = tt_subtree_end(nodes, child);
+        }
+        true
+    };
+    if align_after {
+        *pos = (*pos + 3) & !3;
+    }
+    ok
+}
+
+fn parse_particle_system_object(
+    source_asset: &str,
+    path_id: i64,
+    payload: &[u8],
+    tt: &[crate::unity_scene::TypeTreeField],
+    sf_version: u32,
+    be: bool,
+) -> Option<ExtractedParticleSystem> {
+    let mut out = ExtractedParticleSystem {
+        source_asset: source_asset.to_owned(),
+        path_id,
+        game_object_name: format!("ps_{path_id}"),
+        length_in_sec: 5.0,
+        looping: true,
+        prewarm: false,
+        max_particles: 1000,
+        start_lifetime: 5.0,
+        start_speed: 5.0,
+        start_size: 1.0,
+        start_color_rgba: [1.0, 1.0, 1.0, 1.0],
+        texture_sheet_tiles: None,
+        renderer_material: None,
+        renderer_sprite: None,
+    };
+    if !tt.is_empty() {
+        let mut pos = 0usize;
+        let _ = tt_walk_particle_node(tt, 0, payload, &mut pos, be, "", &mut out);
+        return Some(out);
+    }
+    // Binary fallback (stripped TypeTree): m_GameObject PPtr, lengthInSec (f32), simulationSpeed (f32), ...
+    let mut pos = 0usize;
+    let _go = r_pptr(payload, &mut pos, sf_version, be)?;
+    if let Some(len_s) = r_f32(payload, &mut pos, be)
+        && len_s.is_finite()
+        && (0.0..=3600.0).contains(&len_s)
+    {
+        out.length_in_sec = len_s;
+    }
+    Some(out)
+}
+
+fn find_known_sprite_pptr(
+    payload: &[u8],
+    start_off: usize,
+    parsed: &ParsedSerializedMediaFile<'_>,
+    sprite_meta: &HashMap<(String, i64), (String, [f32; 4])>,
+) -> Option<(String, [f32; 4])> {
+    let max_fid = parsed.externals.len() as i32;
+    let step = 4usize;
+    let pptr_sz = if parsed.version >= 14 {
+        12usize
+    } else {
+        8usize
+    };
+    let mut off = (start_off + 3) & !3;
+    while off + pptr_sz <= payload.len() {
+        let mut p = off;
+        if let Some((fid, pid)) = r_pptr(payload, &mut p, parsed.version, parsed.big_endian)
+            && fid >= 0
+            && fid <= max_fid
+            && pid != 0
+        {
+            let key = (resolve_pptr_asset(parsed, fid), pid);
+            if let Some(hit) = sprite_meta.get(&key) {
+                return Some(hit.clone());
+            }
+        }
+        off += step;
+    }
+    None
+}
+
 fn parse_mesh_filter(
     payload: &[u8],
     sf_version: u32,
@@ -3066,9 +3847,171 @@ fn parse_audioclip(payload: &[u8], be: bool) -> Option<ParsedAudioClip> {
     })
 }
 
+/// Pure-Rust FMOD FSB5 IMA-ADPCM (mode 7) 4-bit ADPCM decoder -> interleaved PCM16LE bytes.
+/// Each block is `36 * channels` bytes (4B predictor/index header per channel + 8 interleaved
+/// 4B nibble groups per channel), yielding `65` PCM16LE samples per channel per block.
+fn decode_fsb5_ima_adpcm_to_pcm16(src: &[u8], channels: usize) -> Option<Vec<u8>> {
+    const INDEX_TAB: [i32; 16] = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+    const STEP_TAB: [i32; 89] = [
+        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60,
+        66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371,
+        408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878,
+        2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845,
+        8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086,
+        29794, 32767,
+    ];
+    let ch = channels.clamp(1, 8);
+    let block_size = 36 * ch;
+    if src.len() < block_size {
+        return None;
+    }
+    let num_blocks = src.len() / block_size;
+    let mut pcm = Vec::with_capacity(num_blocks * 65 * ch * 2);
+    let step_nibble = |nib: u8, pred: &mut i32, idx: &mut i32| -> i16 {
+        let step = STEP_TAB[(*idx).clamp(0, 88) as usize];
+        let mut diff = step >> 3;
+        if (nib & 1) != 0 {
+            diff += step >> 2;
+        }
+        if (nib & 2) != 0 {
+            diff += step >> 1;
+        }
+        if (nib & 4) != 0 {
+            diff += step;
+        }
+        if (nib & 8) != 0 {
+            *pred -= diff;
+        } else {
+            *pred += diff;
+        }
+        *pred = (*pred).clamp(-32768, 32767);
+        *idx = (*idx + INDEX_TAB[(nib & 0xf) as usize]).clamp(0, 88);
+        *pred as i16
+    };
+
+    for b in 0..num_blocks {
+        let blk = b * block_size;
+        let mut pred = [0i32; 8];
+        let mut idx = [0i32; 8];
+        for c in 0..ch {
+            let h = blk + c * 4;
+            pred[c] = i32::from(i16::from_le_bytes([src[h], src[h + 1]]));
+            idx[c] = i32::from(src[h + 2]).clamp(0, 88);
+            pcm.extend_from_slice(&(pred[c] as i16).to_le_bytes());
+        }
+        let body = blk + ch * 4;
+        for group in 0..8usize {
+            let g_off = body + group * (ch * 4);
+            let mut group_buf = [[0i16; 8]; 8];
+            for c in 0..ch {
+                let c_off = g_off + c * 4;
+                for bi in 0..4usize {
+                    let byte = src[c_off + bi];
+                    group_buf[c][bi * 2] = step_nibble(byte & 0x0f, &mut pred[c], &mut idx[c]);
+                    group_buf[c][bi * 2 + 1] =
+                        step_nibble((byte >> 4) & 0x0f, &mut pred[c], &mut idx[c]);
+                }
+            }
+            for s in 0..8usize {
+                for ch_row in group_buf.iter().take(ch) {
+                    pcm.extend_from_slice(&ch_row[s].to_le_bytes());
+                }
+            }
+        }
+    }
+    Some(pcm)
+}
+
+fn ogg_crc32(data: &[u8]) -> u32 {
+    let mut crc = 0u32;
+    for &byte in data {
+        crc ^= u32::from(byte) << 24;
+        for _ in 0..8 {
+            if (crc & 0x8000_0000) != 0 {
+                crc = (crc << 1) ^ 0x04C1_1DB7;
+            } else {
+                crc <<= 1;
+            }
+        }
+    }
+    crc
+}
+
+/// Pure-Rust OggS page framer with standard CRC-32 (`0x04C11DB7`, MSB-first, no final XOR).
+pub(crate) fn build_ogg_page(
+    serial: u32,
+    seq: u32,
+    header_type: u8,
+    granule_pos: u64,
+    segments: &[&[u8]],
+) -> Vec<u8> {
+    let mut lacing = Vec::new();
+    let mut body_len = 0usize;
+    for seg in segments {
+        let mut rem = seg.len();
+        body_len = body_len.saturating_add(rem);
+        while rem >= 255 {
+            lacing.push(255u8);
+            rem -= 255;
+        }
+        lacing.push(rem as u8);
+    }
+    let mut page = Vec::with_capacity(27 + lacing.len() + body_len);
+    page.extend_from_slice(b"OggS");
+    page.push(0); // version
+    page.push(header_type);
+    page.extend_from_slice(&granule_pos.to_le_bytes());
+    page.extend_from_slice(&serial.to_le_bytes());
+    page.extend_from_slice(&seq.to_le_bytes());
+    page.extend_from_slice(&0u32.to_le_bytes()); // CRC placeholder
+    page.push(lacing.len().min(255) as u8);
+    page.extend_from_slice(&lacing[..lacing.len().min(255)]);
+    for seg in segments {
+        page.extend_from_slice(seg);
+    }
+    let crc = ogg_crc32(&page);
+    page[22..26].copy_from_slice(&crc.to_le_bytes());
+    page
+}
+
+fn extract_fsb5_vorbis_setup_crc32(fsb: &[u8]) -> Option<u32> {
+    if fsb.len() < 60 || &fsb[..4] != b"FSB5" {
+        return None;
+    }
+    let ver = u32::from_le_bytes(fsb[4..8].try_into().ok()?);
+    let num_samples = u32::from_le_bytes(fsb[8..12].try_into().ok()?);
+    let shdr_size = u32::from_le_bytes(fsb[12..16].try_into().ok()?) as usize;
+    let hdr_len = if ver == 0 { 64usize } else { 60usize };
+    let shdr_end = hdr_len.checked_add(shdr_size)?.min(fsb.len());
+    let mut p = hdr_len;
+    for _ in 0..num_samples.min(64) {
+        if p + 8 > shdr_end {
+            break;
+        }
+        let val = u64::from_le_bytes(fsb[p..p + 8].try_into().ok()?);
+        p += 8;
+        let mut has_meta = (val & 1) != 0;
+        while has_meta && p + 4 <= shdr_end {
+            let chdr = u32::from_le_bytes(fsb[p..p + 4].try_into().ok()?);
+            p += 4;
+            has_meta = (chdr & 1) != 0;
+            let csz = ((chdr >> 1) & 0x00ff_ffff) as usize;
+            let ctype = (chdr >> 25) & 0x7f;
+            if p.checked_add(csz).is_none_or(|e| e > shdr_end) {
+                break;
+            }
+            if ctype == 11 && csz >= 4 {
+                return Some(u32::from_le_bytes(fsb[p..p + 4].try_into().ok()?));
+            }
+            p += csz;
+        }
+    }
+    None
+}
+
 /// Pure-Rust FMOD FADPCM (mode 16 in FSB5) 4-bit ADPCM decoder -> interleaved PCM16LE bytes.
 /// Each 140-byte frame decodes 256 samples per channel (12-byte header + 128-byte nibbles).
-fn decode_fadpcm_to_pcm16(src: &[u8], channels: usize) -> Option<Vec<u8>> {
+pub(crate) fn decode_fadpcm_to_pcm16(src: &[u8], channels: usize) -> Option<Vec<u8>> {
     const COEF_TABLE: [[i32; 2]; 7] = [
         [0, 0],
         [60, 0],
@@ -3131,7 +4074,7 @@ fn decode_fadpcm_to_pcm16(src: &[u8], channels: usize) -> Option<Vec<u8>> {
     Some(pcm)
 }
 
-fn wrap_pcm_as_wav(
+pub(crate) fn wrap_pcm_as_wav(
     pcm: &[u8],
     channels: u16,
     sample_rate: u32,
@@ -3232,6 +4175,22 @@ fn prepare_audio_export(
                         wrap_pcm_as_wav(payload, ch, freq, 32, true),
                     );
                 }
+                7 => {
+                    if let Some(pcm16) = decode_fsb5_ima_adpcm_to_pcm16(payload, usize::from(ch)) {
+                        return (
+                            "wav",
+                            "fsb5_ima_adpcm_wav",
+                            "audio/wav",
+                            wrap_pcm_as_wav(&pcm16, ch, freq, 16, false),
+                        );
+                    }
+                    return (
+                        "fsb",
+                        "fsb5_ima_adpcm",
+                        "application/octet-stream",
+                        raw.to_vec(),
+                    );
+                }
                 11 => return ("mp3", "fsb5_mp3", "audio/mpeg", payload.to_vec()),
                 16 => {
                     if let Some(pcm16) = decode_fadpcm_to_pcm16(payload, usize::from(ch)) {
@@ -3250,6 +4209,42 @@ fn prepare_audio_export(
                     );
                 }
                 15 => {
+                    let shdr_start = hdr_len;
+                    let name_start = shdr_start.saturating_add(shdr_size);
+                    if shdr_start + 8 <= raw.len() && name_start <= raw.len() {
+                        let val =
+                            u64::from_le_bytes(raw[shdr_start..shdr_start + 8].try_into().unwrap());
+                        let mut has_meta = (val & 1) != 0;
+                        let sample_count = ((val >> 34) & 0x3fff_ffff) as u32;
+                        let mut p = shdr_start + 8;
+                        let mut vorbis_crc32 = None;
+                        while has_meta && p + 4 <= name_start {
+                            let chdr = u32::from_le_bytes(raw[p..p + 4].try_into().unwrap());
+                            p += 4;
+                            has_meta = (chdr & 1) != 0;
+                            let csz = ((chdr >> 1) & 0x00ff_ffff) as usize;
+                            let ctype = (chdr >> 25) & 0x7f;
+                            if p + csz > name_start {
+                                break;
+                            }
+                            if ctype == 11 && csz >= 4 {
+                                vorbis_crc32 =
+                                    Some(u32::from_le_bytes(raw[p..p + 4].try_into().unwrap()));
+                            }
+                            p += csz;
+                        }
+                        if let Some(crc) = vorbis_crc32
+                            && let Ok(ogg) = crate::fmod_unpack::rebuild_fsb5_vorbis_ogg(
+                                payload,
+                                ch.clamp(1, 8) as u8,
+                                freq,
+                                sample_count,
+                                crc,
+                            )
+                        {
+                            return ("ogg", "fsb5_vorbis_ogg", "audio/ogg", ogg);
+                        }
+                    }
                     return (
                         "fsb",
                         "fsb5_vorbis",
@@ -3357,10 +4352,12 @@ pub fn extract_fmod_bank_audio(
             name: String,
             channels: u16,
             freq: u32,
-            data_off: usize,
+            raw_off: usize,
             sample_count: u32,
+            vorbis_crc32: Option<u32>,
         }
         let mut samples = Vec::with_capacity(num_samples);
+        let mut max_raw_off = 0usize;
         let mut p = shdr_base;
         for s in 0..num_samples {
             if p + 8 > name_base || p + 8 > raw.len() {
@@ -3371,12 +4368,14 @@ pub fn extract_fmod_bank_audio(
             let mut has_meta = (val & 1) != 0;
             let freq_idx = ((val >> 1) & 0x0f) as usize;
             let mut ch = CH_MAP[((val >> 5) & 0x03) as usize];
-            let data_off = (((val >> 7) & 0x07ff_ffff) as usize).saturating_mul(16);
+            let raw_off = ((val >> 7) & 0x07ff_ffff) as usize;
+            max_raw_off = max_raw_off.max(raw_off);
             let sample_count = ((val >> 34) & 0x3fff_ffff) as u32;
             let mut freq = FREQ_TABLE.get(freq_idx).copied().unwrap_or(44_100);
             if freq == 0 {
                 freq = 44_100;
             }
+            let mut vorbis_crc32 = None;
 
             while has_meta && p + 4 <= name_base && p + 4 <= raw.len() {
                 let chdr = u32::from_le_bytes(raw[p..p + 4].try_into().unwrap());
@@ -3394,6 +4393,8 @@ pub fn extract_fmod_bank_audio(
                     if (4000..=192_000).contains(&f) {
                         freq = f;
                     }
+                } else if ctype == 11 && csz >= 4 {
+                    vorbis_crc32 = Some(u32::from_le_bytes(raw[p..p + 4].try_into().unwrap()));
                 }
                 p += csz;
             }
@@ -3418,19 +4419,25 @@ pub fn extract_fmod_bank_audio(
                 name: sname,
                 channels: ch,
                 freq,
-                data_off,
+                raw_off,
                 sample_count,
+                vorbis_crc32,
             });
         }
 
+        let off_unit = crate::fmod_unpack::fsb5_offset_unit(ver, max_raw_off, data_end - data_base);
         for (i, sample) in samples.iter().enumerate() {
             if out.len() >= cap {
                 break;
             }
-            let start = data_base.saturating_add(sample.data_off);
+            let start = data_base.saturating_add(sample.raw_off.saturating_mul(off_unit));
             let end = samples
                 .get(i + 1)
-                .map(|next| data_base.saturating_add(next.data_off).min(data_end))
+                .map(|next| {
+                    data_base
+                        .saturating_add(next.raw_off.saturating_mul(off_unit))
+                        .min(data_end)
+                })
                 .unwrap_or(data_end);
             if start >= end || end > raw.len() {
                 continue;
@@ -3467,7 +4474,46 @@ pub fn extract_fmod_bank_audio(
                     "audio/wav",
                     wrap_pcm_as_wav(payload, sample.channels, sample.freq, 32, true),
                 ),
+                7 => {
+                    if let Some(pcm16) =
+                        decode_fsb5_ima_adpcm_to_pcm16(payload, usize::from(sample.channels))
+                    {
+                        (
+                            "wav",
+                            "fmod_fsb5_ima_adpcm_wav",
+                            "audio/wav",
+                            wrap_pcm_as_wav(&pcm16, sample.channels, sample.freq, 16, false),
+                        )
+                    } else {
+                        (
+                            "fsb",
+                            "fmod_fsb5_ima_adpcm_raw",
+                            "application/octet-stream",
+                            payload.to_vec(),
+                        )
+                    }
+                }
                 11 => ("mp3", "fmod_fsb5_mp3", "audio/mpeg", payload.to_vec()),
+                15 => {
+                    if let Some(crc) = sample.vorbis_crc32
+                        && let Ok(ogg) = crate::fmod_unpack::rebuild_fsb5_vorbis_ogg(
+                            payload,
+                            sample.channels.clamp(1, 8) as u8,
+                            sample.freq,
+                            sample.sample_count,
+                            crc,
+                        )
+                    {
+                        ("ogg", "fmod_fsb5_vorbis_ogg", "audio/ogg", ogg)
+                    } else {
+                        (
+                            "fsb",
+                            "fmod_fsb5_vorbis_raw",
+                            "application/octet-stream",
+                            payload.to_vec(),
+                        )
+                    }
+                }
                 16 => {
                     if let Some(pcm16) =
                         decode_fadpcm_to_pcm16(payload, usize::from(sample.channels))
@@ -3529,7 +4575,17 @@ pub fn extract_fmod_bank_audio(
                 status,
                 output_path: out_path,
                 output_bytes: out_bytes,
-                note: None,
+                note: if mode == 15 {
+                    extract_fsb5_vorbis_setup_crc32(&raw[base..data_end.min(raw.len())]).map(
+                        |crc| {
+                            format!(
+                                "fsb5_vorbis_setup_crc32=0x{crc:08x}; unknown_vorbis_codebook_crc"
+                            )
+                        },
+                    )
+                } else {
+                    None
+                },
             });
         }
         search = data_end;
@@ -3610,6 +4666,11 @@ pub fn extract_unity_media_with_extras(
     options: &ExtractMediaOptions,
 ) -> Result<UnityMediaReport> {
     let mut loaded = load_unity_media_sources(input)?;
+    let mut extra_seen_cabs: HashSet<String> = loaded
+        .serialized_files
+        .iter()
+        .map(|b| b.cab_key.clone())
+        .collect();
     for extra in extra_inputs {
         if let Ok(meta) = fs::metadata(extra)
             && meta.is_file()
@@ -3621,6 +4682,7 @@ pub fn extract_unity_media_with_extras(
                 bytes,
                 &mut loaded.serialized_files,
                 &mut loaded.streams,
+                &mut extra_seen_cabs,
             );
         }
     }
@@ -3645,16 +4707,26 @@ pub fn extract_unity_media_with_extras(
             meshes_found: 0,
             meshes_exported: 0,
             scriptable_objects_exported: 0,
+            external_mesh_links_resolved: 0,
+            ui_rect_nodes_recovered: 0,
             textures: Vec::new(),
             sprites: Vec::new(),
             audio: Vec::new(),
             text_assets: Vec::new(),
             fonts: Vec::new(),
             meshes: Vec::new(),
+            external_mesh_links: Vec::new(),
+            ui_rect_nodes: Vec::new(),
+            particle_systems: Vec::new(),
             output_dir: output_dir.map(|p| p.display().to_string()),
             spritesheet_path: None,
             scriptable_objects_path: None,
+            external_cab_links_path: None,
+            ui_layouts_path: None,
+            hud_layouts_path: None,
+            particles_path: None,
             manifest_path: None,
+            particle_systems_found: 0,
         });
     }
 
@@ -3698,8 +4770,10 @@ pub fn extract_unity_media_with_extras(
 
     let mut parsed_files = Vec::new();
     let mut unity_version = String::new();
-    for (sf_name, sf_bytes) in &loaded.serialized_files {
-        if let Ok(parsed) = parse_serialized_media_objects(sf_name, sf_bytes) {
+    for blob in &loaded.serialized_files {
+        if let Ok(parsed) =
+            parse_serialized_media_objects(&blob.cab_key, &blob.bundle_source, &blob.bytes)
+        {
             if unity_version.is_empty() && !parsed.unity_version.is_empty() {
                 unity_version = parsed.unity_version.clone();
             }
@@ -3746,13 +4820,76 @@ pub fn extract_unity_media_with_extras(
         HashMap::new();
     let mut go_to_mesh: HashMap<(String, i64), (String, i64)> = HashMap::new();
     let mut go_to_mats: HashMap<(String, i64), Vec<(String, i64)>> = HashMap::new();
+    let mut go_names: HashMap<(String, i64), String> = HashMap::new();
+    let mut go_bundle: HashMap<(String, i64), String> = HashMap::new();
+    let mut mesh_meta: HashMap<(String, i64), (String, String)> = HashMap::new();
+    let mut sprite_meta: HashMap<(String, i64), (String, [f32; 4])> = HashMap::new();
+    let mut rect_to_go: HashMap<(String, i64), (String, i64)> = HashMap::new();
+    let mut rect_layouts: Vec<(usize, i64, ParsedRectLayout)> = Vec::new();
+    let mut ui_mb_payloads: Vec<(usize, (String, i64), usize)> = Vec::new();
+    let mut sr_payloads: Vec<(usize, (String, i64), usize)> = Vec::new();
+    let mut ps_payloads: Vec<(usize, usize)> = Vec::new();
+    let mut psr_payloads: Vec<(usize, usize)> = Vec::new();
     let mut scriptable_objects: Vec<serde_json::Value> = Vec::new();
     let cap = options.limit.max(1);
 
-    // Pass 1: Texture2D, SpriteAtlas, Material, MeshFilter, MeshRenderer, AudioClip, TextAsset, ScriptableObject, Font
-    for parsed in &parsed_files {
-        for obj in &parsed.objects {
+    // Pass 1: Texture2D, SpriteAtlas, Material, MeshFilter, MeshRenderer, GameObject,
+    // RectTransform, Sprite meta, Mesh names, AudioClip, TextAsset, ScriptableObject, Font
+    for (pf_idx, parsed) in parsed_files.iter().enumerate() {
+        let cab_low = parsed.name.to_ascii_lowercase();
+        for (oi, obj) in parsed.objects.iter().enumerate() {
             match obj.class_id {
+                1 => {
+                    if let Some(name) =
+                        parse_game_object_name(obj.payload, parsed.version, parsed.big_endian)
+                    {
+                        go_names.insert((cab_low.clone(), obj.path_id), name);
+                        go_bundle
+                            .insert((cab_low.clone(), obj.path_id), parsed.bundle_source.clone());
+                    }
+                }
+                224 => {
+                    if let Some(layout) = parse_rect_transform_layout(
+                        obj.payload,
+                        parsed.version,
+                        &parsed.unity_version,
+                        parsed.big_endian,
+                    ) {
+                        let go_key = (
+                            resolve_pptr_asset(parsed, layout.game_object.0),
+                            layout.game_object.1,
+                        );
+                        rect_to_go.insert((cab_low.clone(), obj.path_id), go_key);
+                        rect_layouts.push((pf_idx, obj.path_id, layout));
+                    }
+                }
+                213 => {
+                    if let Some(sp) = parse_sprite(
+                        obj.payload,
+                        parsed.version,
+                        &parsed.unity_version,
+                        parsed.big_endian,
+                    ) {
+                        sprite_meta.insert((cab_low.clone(), obj.path_id), (sp.name, sp.border));
+                    }
+                }
+                43 => {
+                    let mut p = 0usize;
+                    if let Some(mname) = r_aligned_str(obj.payload, &mut p, parsed.big_endian) {
+                        mesh_meta.insert(
+                            (cab_low.clone(), obj.path_id),
+                            (mname, parsed.bundle_source.clone()),
+                        );
+                    }
+                }
+                212 => {
+                    let mut p = 0usize;
+                    if let Some(go) = r_pptr(obj.payload, &mut p, parsed.version, parsed.big_endian)
+                        && go.1 != 0
+                    {
+                        sr_payloads.push((pf_idx, (resolve_pptr_asset(parsed, go.0), go.1), oi));
+                    }
+                }
                 687_078_895 if options.kind.want_sprites() => {
                     for (key, entry) in parse_sprite_atlas(
                         obj.payload,
@@ -3764,7 +4901,7 @@ pub fn extract_unity_media_with_extras(
                         sprite_atlas_map.entry(key).or_insert(entry);
                     }
                 }
-                21 if options.kind.want_meshes() => {
+                21 if options.kind.want_meshes() || options.kind.want_sprites() => {
                     if let Some(mat) =
                         parse_material(obj.payload, parsed.version, parsed.big_endian)
                     {
@@ -3778,7 +4915,13 @@ pub fn extract_unity_media_with_extras(
                         );
                     }
                 }
-                33 if options.kind.want_meshes() => {
+                198 => {
+                    ps_payloads.push((pf_idx, oi));
+                }
+                199 => {
+                    psr_payloads.push((pf_idx, oi));
+                }
+                33 => {
                     if let Some((go, mesh_pptr)) =
                         parse_mesh_filter(obj.payload, parsed.version, parsed.big_endian)
                     {
@@ -3799,14 +4942,23 @@ pub fn extract_unity_media_with_extras(
                         go_to_mats.insert(go_key, resolved);
                     }
                 }
-                114 if options.kind.want_text() && scriptable_objects.len() < cap => {
-                    if let Some(so) = parse_scriptable_object_summary(
-                        &parsed.name,
-                        obj.path_id,
-                        obj.payload,
-                        parsed.version,
-                        parsed.big_endian,
-                    ) {
+                114 => {
+                    let mut p = 0usize;
+                    if let Some(go) = r_pptr(obj.payload, &mut p, parsed.version, parsed.big_endian)
+                        && go.1 != 0
+                    {
+                        ui_mb_payloads.push((pf_idx, (resolve_pptr_asset(parsed, go.0), go.1), oi));
+                    }
+                    if options.kind.want_text()
+                        && scriptable_objects.len() < cap
+                        && let Some(so) = parse_scriptable_object_summary(
+                            &parsed.name,
+                            obj.path_id,
+                            obj.payload,
+                            parsed.version,
+                            parsed.big_endian,
+                        )
+                    {
                         scriptable_objects.push(so);
                     }
                 }
@@ -4138,6 +5290,7 @@ pub fn extract_unity_media_with_extras(
 
     // Pass 2: Mesh (ClassID 43) export with bound PBR Material colors & PNG textures in `.glb`
     let mut encoded_tex_png_cache: HashMap<(String, i64), Vec<u8>> = HashMap::new();
+    let mut glb_path_by_mesh_key: HashMap<(String, i64), String> = HashMap::new();
     if options.kind.want_meshes() {
         for parsed in &parsed_files {
             for obj in &parsed.objects {
@@ -4215,6 +5368,8 @@ pub fn extract_unity_media_with_extras(
                             fs::write(&glb_dest, &glb_bytes)
                                 .with_context(|| format!("writing {}", glb_dest.display()))?;
                             meshes_exported += 1;
+                            glb_path_by_mesh_key
+                                .insert(mesh_key.clone(), glb_dest.display().to_string());
                             (
                                 "exported".to_owned(),
                                 Some(obj_dest.display().to_string()),
@@ -4320,6 +5475,9 @@ pub fn extract_unity_media_with_extras(
                             width: sp.rect[2].max(0.0) as u32,
                             height: sp.rect[3].max(0.0) as u32,
                             pivot: sp.pivot,
+                            border: sp.border,
+                            is_nine_slice: sp.border.iter().any(|&v| v > 0.0),
+                            border_image_css: None,
                             pixels_per_unit: sp.pixels_to_units,
                             status: "texture_not_found".to_owned(),
                             output_path: None,
@@ -4346,50 +5504,95 @@ pub fn extract_unity_media_with_extras(
                             raw_cropped,
                             settings_raw,
                         );
-                        let (status, out_path, out_bytes, note) = if let Some(ref dir) = spr_dir {
-                            match encode_rgba8_png(cw, ch, &cropped) {
-                                Ok(png) => {
-                                    let stem = sanitize_filename(
-                                        &sp.name,
-                                        &format!("sprite_{}", obj.path_id),
-                                    );
-                                    let dest =
-                                        unique_output_file(dir, &stem, "png", &mut spr_names_used);
-                                    fs::write(&dest, &png)
-                                        .with_context(|| format!("writing {}", dest.display()))?;
-                                    sprites_exported += 1;
-                                    let file_key = dest
-                                        .file_name()
-                                        .map(|s| s.to_string_lossy().into_owned())
-                                        .unwrap_or_else(|| sp.name.clone());
-                                    spritesheet_frames.insert(
-                                        file_key,
-                                        json!({
+                        let is_nine = sp.border.iter().any(|&v| v > 0.0);
+                        let (status, out_path, out_bytes, border_image_css, note) =
+                            if let Some(ref dir) = spr_dir {
+                                match encode_rgba8_png(cw, ch, &cropped) {
+                                    Ok(png) => {
+                                        let stem = sanitize_filename(
+                                            &sp.name,
+                                            &format!("sprite_{}", obj.path_id),
+                                        );
+                                        let dest = unique_output_file(
+                                            dir,
+                                            &stem,
+                                            "png",
+                                            &mut spr_names_used,
+                                        );
+                                        fs::write(&dest, &png).with_context(|| {
+                                            format!("writing {}", dest.display())
+                                        })?;
+                                        sprites_exported += 1;
+                                        let file_key = dest
+                                            .file_name()
+                                            .map(|s| s.to_string_lossy().into_owned())
+                                            .unwrap_or_else(|| sp.name.clone());
+                                        let css_hint = is_nine.then(|| {
+                                            let [l, b, r, t] = sp.border;
+                                            crate::mobile_game_assets::build_css_border_image_hint(
+                                                "unity",
+                                                &file_key,
+                                                cw as i32,
+                                                ch as i32,
+                                                t.round().max(0.0) as i32,
+                                                r.round().max(0.0) as i32,
+                                                b.round().max(0.0) as i32,
+                                                l.round().max(0.0) as i32,
+                                            )
+                                            .border_image_css
+                                        });
+                                        let mut frame_obj = json!({
                                             "name": sp.name,
                                             "atlas": tex.name,
                                             "frame": { "x": cx, "y": cy, "w": cw, "h": ch },
                                             "sourceSize": { "w": cw, "h": ch },
                                             "pivot": { "x": sp.pivot[0], "y": sp.pivot[1] },
+                                            "border": {
+                                                "left": sp.border[0],
+                                                "bottom": sp.border[1],
+                                                "right": sp.border[2],
+                                                "top": sp.border[3]
+                                            },
+                                            "nineSlice": is_nine,
                                             "pixelsPerUnit": sp.pixels_to_units
-                                        }),
-                                    );
-                                    (
-                                        "exported".to_owned(),
-                                        Some(dest.display().to_string()),
-                                        Some(png.len()),
+                                        });
+                                        if let Some(ref css) = css_hint {
+                                            frame_obj["borderImageCss"] = json!(css);
+                                        }
+                                        spritesheet_frames.insert(file_key, frame_obj);
+                                        (
+                                            "exported".to_owned(),
+                                            Some(dest.display().to_string()),
+                                            Some(png.len()),
+                                            css_hint,
+                                            None,
+                                        )
+                                    }
+                                    Err(err) => (
+                                        "encode_failed".to_owned(),
                                         None,
-                                    )
+                                        None,
+                                        None,
+                                        Some(err.to_string()),
+                                    ),
                                 }
-                                Err(err) => (
-                                    "encode_failed".to_owned(),
-                                    None,
-                                    None,
-                                    Some(err.to_string()),
-                                ),
-                            }
-                        } else {
-                            ("available".to_owned(), None, None, None)
-                        };
+                            } else {
+                                let css_hint = is_nine.then(|| {
+                                    let [l, b, r, t] = sp.border;
+                                    crate::mobile_game_assets::build_css_border_image_hint(
+                                        "unity",
+                                        &sp.name,
+                                        cw as i32,
+                                        ch as i32,
+                                        t.round().max(0.0) as i32,
+                                        r.round().max(0.0) as i32,
+                                        b.round().max(0.0) as i32,
+                                        l.round().max(0.0) as i32,
+                                    )
+                                    .border_image_css
+                                });
+                                ("available".to_owned(), None, None, css_hint, None)
+                            };
                         sprites.push(ExtractedSprite {
                             source_asset: parsed.name.clone(),
                             path_id: obj.path_id,
@@ -4400,6 +5603,9 @@ pub fn extract_unity_media_with_extras(
                             width: cw,
                             height: ch,
                             pivot: sp.pivot,
+                            border: sp.border,
+                            is_nine_slice: is_nine,
+                            border_image_css,
                             pixels_per_unit: sp.pixels_to_units,
                             status,
                             output_path: out_path,
@@ -4440,6 +5646,267 @@ pub fn extract_unity_media_with_extras(
         scriptable_objects_path = Some(so_file.display().to_string());
     }
 
+    // Resolve cross-bundle external CAB MeshFilter links & RectTransform UI layout nodes.
+    let mut external_mesh_links = Vec::new();
+    for (go_key, mesh_key) in &go_to_mesh {
+        if go_key.0 != mesh_key.0
+            && let Some((mesh_name, mesh_bundle)) = mesh_meta.get(mesh_key)
+        {
+            external_mesh_links.push(ExternalMeshLink {
+                prefab_bundle: go_bundle.get(go_key).cloned().unwrap_or_default(),
+                prefab_cab: go_key.0.clone(),
+                game_object: go_names
+                    .get(go_key)
+                    .cloned()
+                    .unwrap_or_else(|| format!("go_{}", go_key.1)),
+                mesh_cab: mesh_key.0.clone(),
+                mesh_bundle: mesh_bundle.clone(),
+                mesh_path_id: mesh_key.1,
+                mesh_name: mesh_name.clone(),
+                glb_path: glb_path_by_mesh_key.get(mesh_key).cloned(),
+            });
+        }
+    }
+    external_mesh_links.sort_by(|a, b| {
+        a.prefab_bundle
+            .cmp(&b.prefab_bundle)
+            .then_with(|| a.game_object.cmp(&b.game_object))
+            .then_with(|| a.mesh_name.cmp(&b.mesh_name))
+    });
+    let external_mesh_links_resolved = external_mesh_links.len();
+    external_mesh_links.truncate(cap);
+
+    let mut go_to_ui_sprite: HashMap<(String, i64), (String, [f32; 4])> = HashMap::new();
+    let mut go_to_btn_sprites: HashMap<(String, i64), Vec<String>> = HashMap::new();
+    if !sprite_meta.is_empty() {
+        let rect_go_set: HashSet<(String, i64)> = rect_to_go.values().cloned().collect();
+        for (pf_idx, go_key, oi) in ui_mb_payloads {
+            if !rect_go_set.contains(&go_key) {
+                continue;
+            }
+            let parsed = &parsed_files[pf_idx];
+            let obj = &parsed.objects[oi];
+            let pptr_sz = if parsed.version >= 14 {
+                12usize
+            } else {
+                8usize
+            };
+            let mut off = pptr_sz + 4 + pptr_sz; // m_GameObject + m_Enabled + m_Script
+            if r_aligned_str(obj.payload, &mut off, parsed.big_endian).is_some() {
+                let hits = find_all_known_sprite_pptrs(obj.payload, off, parsed, &sprite_meta, 6);
+                if let Some(first) = hits.first() {
+                    go_to_ui_sprite
+                        .entry(go_key.clone())
+                        .or_insert_with(|| first.clone());
+                    if hits.len() > 1 {
+                        let entry = go_to_btn_sprites.entry(go_key).or_default();
+                        for (sname, _) in hits {
+                            if !entry.contains(&sname) {
+                                entry.push(sname);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (pf_idx, go_key, oi) in sr_payloads {
+            if go_to_ui_sprite.contains_key(&go_key) {
+                continue;
+            }
+            let parsed = &parsed_files[pf_idx];
+            let obj = &parsed.objects[oi];
+            let pptr_sz = if parsed.version >= 14 {
+                12usize
+            } else {
+                8usize
+            };
+            if let Some(hit) = find_known_sprite_pptr(obj.payload, pptr_sz, parsed, &sprite_meta) {
+                go_to_ui_sprite.insert(go_key, hit);
+            }
+        }
+    }
+
+    let mut ui_rect_nodes = Vec::new();
+    for (pf_idx, rt_pid, layout) in rect_layouts {
+        let parsed = &parsed_files[pf_idx];
+        let go_key = (
+            resolve_pptr_asset(parsed, layout.game_object.0),
+            layout.game_object.1,
+        );
+        let parent_go = if layout.father.1 != 0 {
+            let fkey = (resolve_pptr_asset(parsed, layout.father.0), layout.father.1);
+            rect_to_go
+                .get(&fkey)
+                .and_then(|pgo| go_names.get(pgo).cloned())
+        } else {
+            None
+        };
+        let (sprite_name, nine_slice_border, border_image_css) = match go_to_ui_sprite.get(&go_key)
+        {
+            Some((sn, bd)) => {
+                let css = bd.iter().any(|&v| v > 0.0).then(|| {
+                    crate::mobile_game_assets::build_css_border_image_hint(
+                        "unity_hud",
+                        sn,
+                        layout.size_delta[0].round() as i32,
+                        layout.size_delta[1].round() as i32,
+                        bd[3].round().max(0.0) as i32,
+                        bd[2].round().max(0.0) as i32,
+                        bd[1].round().max(0.0) as i32,
+                        bd[0].round().max(0.0) as i32,
+                    )
+                    .border_image_css
+                });
+                (Some(sn.clone()), Some(*bd), css)
+            }
+            None => (None, None, None),
+        };
+        let button_sprites = go_to_btn_sprites.remove(&go_key).unwrap_or_default();
+        ui_rect_nodes.push(ExtractedUiRectNode {
+            source_bundle: parsed.bundle_source.clone(),
+            source_cab: parsed.name.clone(),
+            game_object: go_names
+                .get(&go_key)
+                .cloned()
+                .unwrap_or_else(|| format!("go_{}", go_key.1)),
+            path_id: rt_pid,
+            parent_go,
+            anchor_min: layout.anchor_min,
+            anchor_max: layout.anchor_max,
+            anchored_position: layout.anchored_position,
+            size_delta: layout.size_delta,
+            pivot: layout.pivot,
+            sprite_name,
+            nine_slice_border,
+            border_image_css,
+            button_sprites,
+        });
+    }
+    let ui_rect_nodes_recovered = ui_rect_nodes.len();
+    ui_rect_nodes.truncate(cap);
+
+    // Parse ParticleSystemRenderer (199) materials/sprites & ParticleSystem (198) burst params.
+    let mut go_to_ps_mat: HashMap<(String, i64), (Option<String>, Option<String>)> = HashMap::new();
+    for (pf_idx, oi) in psr_payloads {
+        let parsed = &parsed_files[pf_idx];
+        let obj = &parsed.objects[oi];
+        let mut p = 0usize;
+        if let Some(go) = r_pptr(obj.payload, &mut p, parsed.version, parsed.big_endian)
+            && go.1 != 0
+        {
+            let go_key = (resolve_pptr_asset(parsed, go.0), go.1);
+            let mut mat_name = None;
+            let mut spr_name = None;
+            let max_fid = parsed.externals.len() as i32;
+            let mut cur = p;
+            while cur + 12 <= obj.payload.len() && mat_name.is_none() {
+                let mut q = cur;
+                if let Some((fid, pid)) =
+                    r_pptr(obj.payload, &mut q, parsed.version, parsed.big_endian)
+                    && fid >= 0
+                    && fid <= max_fid
+                    && pid != 0
+                {
+                    let key = (resolve_pptr_asset(parsed, fid), pid);
+                    if let Some((_, mat, mat_exts)) = parsed_materials.get(&key) {
+                        mat_name = Some(mat.name.clone());
+                        if let Some((tfid, tpid)) = mat.tex_pptr {
+                            let tasset = if tfid == 0 {
+                                key.0.clone()
+                            } else {
+                                mat_exts
+                                    .get((tfid as usize).saturating_sub(1))
+                                    .cloned()
+                                    .unwrap_or_default()
+                            };
+                            if let Some(tc) = tex_cache.get(&(tasset, tpid)) {
+                                spr_name = Some(tc.name.clone());
+                            }
+                        }
+                    } else if spr_name.is_none()
+                        && let Some((sn, _)) = sprite_meta.get(&key)
+                    {
+                        spr_name = Some(sn.clone());
+                    }
+                }
+                cur += 4;
+            }
+            if mat_name.is_some() || spr_name.is_some() {
+                go_to_ps_mat.insert(go_key, (mat_name, spr_name));
+            }
+        }
+    }
+
+    let mut particle_systems = Vec::new();
+    for (pf_idx, oi) in ps_payloads {
+        let parsed = &parsed_files[pf_idx];
+        let obj = &parsed.objects[oi];
+        let tt = parsed
+            .type_trees
+            .get(obj.type_index)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        if let Some(mut ps) = parse_particle_system_object(
+            &parsed.name,
+            obj.path_id,
+            obj.payload,
+            tt,
+            parsed.version,
+            parsed.big_endian,
+        ) {
+            let mut p = 0usize;
+            if let Some(go) = r_pptr(obj.payload, &mut p, parsed.version, parsed.big_endian) {
+                let go_key = (resolve_pptr_asset(parsed, go.0), go.1);
+                if let Some(gn) = go_names.get(&go_key) {
+                    ps.game_object_name = gn.clone();
+                }
+                if let Some((m, s)) = go_to_ps_mat.get(&go_key) {
+                    ps.renderer_material = m.clone();
+                    ps.renderer_sprite = s.clone();
+                }
+            }
+            particle_systems.push(ps);
+        }
+    }
+    let particle_systems_found = particle_systems.len();
+    particle_systems.truncate(cap);
+
+    let mut external_cab_links_path = None;
+    let mut ui_layouts_path = None;
+    let mut hud_layouts_path = None;
+    let mut particles_path = None;
+    if let Some(out) = output_dir {
+        let ddir = out.join("data");
+        if !external_mesh_links.is_empty() {
+            fs::create_dir_all(&ddir)?;
+            let f = ddir.join("external-cab-links.json");
+            fs::write(&f, serde_json::to_string_pretty(&external_mesh_links)?)?;
+            external_cab_links_path = Some(f.display().to_string());
+        }
+        if !ui_rect_nodes.is_empty() {
+            fs::create_dir_all(&ddir)?;
+            let f = ddir.join("ui-layouts.json");
+            fs::write(&f, serde_json::to_string_pretty(&ui_rect_nodes)?)?;
+            ui_layouts_path = Some(f.display().to_string());
+
+            let hf = out.join("hud-layout.json");
+            let hud_doc = json!({
+                "unity_version": unity_version,
+                "node_count": ui_rect_nodes.len(),
+                "nodes": ui_rect_nodes,
+            });
+            fs::write(&hf, serde_json::to_string_pretty(&hud_doc)?)?;
+            hud_layouts_path = Some(hf.display().to_string());
+        }
+        if !particle_systems.is_empty() {
+            let fxdir = out.join("fx");
+            fs::create_dir_all(&fxdir)?;
+            let pf = fxdir.join("particles.json");
+            fs::write(&pf, serde_json::to_string_pretty(&particle_systems)?)?;
+            particles_path = Some(pf.display().to_string());
+        }
+    }
+
     let mut report = UnityMediaReport {
         status: "complete".to_owned(),
         source_kind: loaded.source_kind,
@@ -4460,15 +5927,25 @@ pub fn extract_unity_media_with_extras(
         meshes_found,
         meshes_exported,
         scriptable_objects_exported,
+        external_mesh_links_resolved,
+        ui_rect_nodes_recovered,
+        particle_systems_found,
         textures,
         sprites,
         audio,
         text_assets,
         fonts,
         meshes,
+        external_mesh_links,
+        ui_rect_nodes,
+        particle_systems,
         output_dir: output_dir.map(|p| p.display().to_string()),
         spritesheet_path,
         scriptable_objects_path,
+        external_cab_links_path,
+        ui_layouts_path,
+        hud_layouts_path,
+        particles_path,
         manifest_path: None,
     };
 
@@ -4480,6 +5957,15 @@ pub fn extract_unity_media_with_extras(
     }
 
     Ok(report)
+}
+
+/// Fuzz entry point for FSB5 IMA ADPCM decoder and Ogg page framing helpers.
+pub fn fuzz_probe_fsb5_adpcm_vorbis(bytes: &[u8]) {
+    for ch in [1usize, 2, 6, 8] {
+        let _ = decode_fsb5_ima_adpcm_to_pcm16(bytes, ch);
+    }
+    let _ = extract_fsb5_vorbis_setup_crc32(bytes);
+    let _ = build_ogg_page(0, 0, 1, 0, &[bytes]);
 }
 
 #[cfg(test)]
@@ -4963,8 +6449,8 @@ mod tests {
             let mut s = Vec::new();
             // sample 0: freq_idx=6 (24000Hz), ch_code=1 (2ch), off=0, samples=256
             let v0: u64 = (6 << 1) | (1 << 5) | (256u64 << 34);
-            // sample 1: freq_idx=8 (44100Hz), ch_code=0 (1ch), off=288/16=18, samples=256
-            let v1: u64 = (8 << 1) | (18u64 << 7) | (256u64 << 34);
+            // sample 1: freq_idx=8 (44100Hz), ch_code=0 (1ch), off=288/32=9 (FSB5 v1 uses 32B units), samples=256
+            let v1: u64 = (8 << 1) | (9u64 << 7) | (256u64 << 34);
             s.extend_from_slice(&v0.to_le_bytes());
             s.extend_from_slice(&v1.to_le_bytes());
             s
@@ -4996,5 +6482,118 @@ mod tests {
         assert_eq!(clips[1].channels, 1);
         assert_eq!(clips[1].frequency, 44100);
         assert!(clips[1].output_path.as_ref().unwrap().ends_with("boom.wav"));
+    }
+
+    #[test]
+    fn reassembles_split_entries_and_detects_hash_data_in_xapk() {
+        assert!(is_unity_level_entry("assets/bin/data/level0"));
+        assert!(is_unity_level_entry("assets/bin/data/level12.split3"));
+        assert!(!is_unity_level_entry("assets/textures/level_bg.png"));
+        assert!(is_unity_data_hash_entry(
+            "assets/bin/data/00000000000000000000000000000000"
+        ));
+        assert!(!is_unity_data_hash_entry(
+            "assets/other/00000000000000000000000000000000"
+        ));
+
+        let dir = crate::oss_resolver::create_scoped_temp_dir("unity_media_xapk_split").unwrap();
+        let make_zip = |entries: &[(&str, &[u8])]| -> Vec<u8> {
+            let mut cur = Cursor::new(Vec::new());
+            {
+                let mut zw = zip::ZipWriter::new(&mut cur);
+                let opts = zip::write::SimpleFileOptions::default();
+                for (name, data) in entries {
+                    zw.start_file(*name, opts).unwrap();
+                    zw.write_all(data).unwrap();
+                }
+                zw.finish().unwrap();
+            }
+            cur.into_inner()
+        };
+
+        // Build a minimal valid v22 SerializedFile with 0 objects split into 2 halves.
+        let mut sf = vec![0u8; 64];
+        sf[8..12].copy_from_slice(&22u32.to_be_bytes()); // version = 22
+        sf[24..32].copy_from_slice(&64u64.to_be_bytes()); // fileSize = 64
+        sf[32..40].copy_from_slice(&64u64.to_be_bytes()); // dataOffset = 64
+        sf[48..59].copy_from_slice(b"6000.0.1f1\0");
+        let mid = sf.len() / 2;
+        let pack_apk = make_zip(&[
+            ("assets/bin/Data/sharedassets2.assets.split0", &sf[..mid]),
+            ("assets/bin/Data/sharedassets2.assets.split1", &sf[mid..]),
+            ("assets/bin/Data/00000000000000000000000000000000", &sf),
+        ]);
+        let xapk = make_zip(&[("UnityDataAssetPack.apk", &pack_apk)]);
+        let xapk_path = dir.path().join("split_test.xapk");
+        fs::write(&xapk_path, &xapk).unwrap();
+
+        let loaded = load_unity_media_sources(&xapk_path).unwrap();
+        assert_eq!(loaded.source_kind, "split_apk_archive");
+        let names: Vec<&str> = loaded
+            .serialized_files
+            .iter()
+            .map(|b| b.cab_key.as_str())
+            .collect();
+        assert!(names.contains(&"sharedassets2.assets"));
+        assert!(names.contains(&"00000000000000000000000000000000"));
+    }
+
+    #[test]
+    fn decodes_fsb5_ima_adpcm_png_roundtrip_and_ogg_page_crc() {
+        // 1. FSB5 mode 7 IMA-ADPCM mono & stereo blocks (36 * ch bytes -> 65 * ch * 2 PCM bytes)
+        for ch in [1usize, 2usize] {
+            let mut blk = vec![0u8; 36 * ch];
+            for c in 0..ch {
+                blk[c * 4..c * 4 + 2].copy_from_slice(&1000i16.to_le_bytes());
+                blk[c * 4 + 2] = 10;
+            }
+            let pcm = decode_fsb5_ima_adpcm_to_pcm16(&blk, ch).unwrap();
+            assert_eq!(pcm.len(), 65 * ch * 2);
+            let mut fsb = vec![0u8; 60 + blk.len()];
+            fsb[0..4].copy_from_slice(b"FSB5");
+            fsb[4..8].copy_from_slice(&1u32.to_le_bytes());
+            fsb[8..12].copy_from_slice(&1u32.to_le_bytes());
+            fsb[20..24].copy_from_slice(&(blk.len() as u32).to_le_bytes());
+            fsb[24..28].copy_from_slice(&7u32.to_le_bytes());
+            fsb[60..].copy_from_slice(&blk);
+            let clip = ParsedAudioClip {
+                name: "sfx".into(),
+                channels: ch as i32,
+                frequency: 44100,
+                bits_per_sample: 16,
+                length_seconds: 0.01,
+                resource_source: String::new(),
+                resource_offset: 0,
+                resource_size: 0,
+                compression_format: 1,
+                inline_bytes: Some(fsb.clone()),
+            };
+            let (ext, fmt, _, wav) = prepare_audio_export(&clip, &fsb);
+            assert_eq!(ext, "wav");
+            assert_eq!(fmt, "fsb5_ima_adpcm_wav");
+            assert_eq!(&wav[0..4], b"RIFF");
+            assert_eq!(&wav[8..12], b"WAVE");
+            assert_eq!(wav.len(), 44 + 65 * ch * 2);
+        }
+
+        // 2. PNG encode -> decode round-trip (4x4 RGBA)
+        let mut rgba = Vec::with_capacity(4 * 4 * 4);
+        for i in 0..16u8 {
+            rgba.extend_from_slice(&[i * 16, 255 - i * 16, i * 8, 200]);
+        }
+        let png = encode_rgba8_png(4, 4, &rgba).unwrap();
+        let (w, h, decoded) = decode_rgba8_png(&png).unwrap();
+        assert_eq!((w, h), (4, 4));
+        assert_eq!(decoded, rgba);
+
+        // 3. OggS page framing & CRC verification
+        let page = build_ogg_page(0x1122_3344, 0, 2, 0, &[b"\x01vorbis"]);
+        assert_eq!(&page[0..4], b"OggS");
+        assert_eq!(page[26], 1);
+        assert_eq!(page[27], 7);
+        let stored_crc = u32::from_le_bytes(page[22..26].try_into().unwrap());
+        let mut zeroed = page.clone();
+        zeroed[22..26].copy_from_slice(&[0; 4]);
+        assert_eq!(stored_crc, ogg_crc32(&zeroed));
     }
 }

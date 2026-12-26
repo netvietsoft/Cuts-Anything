@@ -870,6 +870,9 @@ fn ensure_unique_ident(
 }
 
 pub fn is_likely_obfuscated_fqn(fqn: &str) -> bool {
+    if fqn.starts_with("X.") || fqn.starts_with("X/") {
+        return true;
+    }
     let parts: Vec<&str> = fqn.split(['.', '/']).collect();
     let short_segs = parts.iter().filter(|s| s.len() <= 2).count();
     short_segs >= 2 || (parts.len() <= 2 && parts.last().is_some_and(|s| s.len() <= 2))

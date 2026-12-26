@@ -1376,6 +1376,7 @@ fn emit_dex_filtered_sources(
                 only_kotlin: true,
                 semantic_names: opts.semantic_names,
                 app_only: false,
+                compose_clean: true,
             },
             None,
         )
@@ -2311,6 +2312,49 @@ pub(crate) fn decompile_one_to_clean_c(
             keep_own_declaration: false,
         },
     )
+}
+
+/// Decompile multiple functions directly from `binary_path` without copying the binary
+/// into the content-addressed store (avoids multi-100 MB copy + SHA-256 on fast queries).
+pub(crate) fn decompile_many_direct_to_clean_c(
+    store_root: &Path,
+    binary_path: &Path,
+    img: &Image,
+    targets: &[(u64, String)],
+) -> std::collections::HashMap<u64, String> {
+    let mut out = std::collections::HashMap::with_capacity(targets.len());
+    if targets.is_empty() {
+        return out;
+    }
+    let dummy_id = "0000000000000000000000000000000000000000000000000000000000000000";
+    let open = || {
+        Ok((
+            binary_path.to_path_buf(),
+            crate::lookup::OpenedImage::Image(Box::new(Image::open(binary_path)?)),
+        ))
+    };
+    let index_cache = onecall::IndexCache::default();
+    let mut session = onecall::Session::new(store_root, dummy_id, &open);
+    session.cache = Some(&index_cache);
+    session.budget = onecall::Budget::unbounded();
+    for (va, name) in targets {
+        if out.contains_key(va) {
+            continue;
+        }
+        let (code, _) = decompile_in_session(
+            &session,
+            img,
+            *va,
+            name,
+            ProjectView {
+                assume_entry: true,
+                classes: false,
+                keep_own_declaration: false,
+            },
+        );
+        out.insert(*va, code);
+    }
+    out
 }
 
 fn stitch_native_c_project(
@@ -4807,6 +4851,7 @@ pub fn reconstruct_project(opts: &ReconstructOptions) -> Result<ReconstructRepor
                             only_kotlin: true,
                             semantic_names: opts.semantic_names,
                             app_only: false,
+                            compose_clean: true,
                         },
                     )
                 {

@@ -195,3 +195,97 @@ fn fuzz_aab_and_xamarin_blob() {
         cuts::xamarin_blob::fuzz_probe_xamarin_bytes(sample);
     }
 }
+
+#[test]
+fn fuzz_il2cpp_reloc_v39() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"GMEV\x01\x00\x00\x00\xff\xff",
+        &[0xaf, 0x1b, 0xb1, 0xfa, 39, 0, 0, 0, 0, 0, 0, 0],
+        &[0x55; 1024],
+    ];
+    for sample in inputs {
+        let _ = cuts::il2cpp::inspect_metadata_encryption(sample, None);
+        let _ = cuts::il2cpp::parse_metadata(sample);
+    }
+}
+
+#[test]
+fn fuzz_msi_cab_lzx() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"MSCF\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x00\x00\x00\x03\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x03\x0f",
+        &[0x00, 0x43, 0xf1, 0x00, 0x02, 0x00, 0x00, 0x00],
+        &[0xff; 512],
+    ];
+    for sample in inputs {
+        cuts::msi_cab::fuzz_probe_msi_cab_bytes(sample);
+    }
+}
+
+#[test]
+fn fuzz_inno_nsis_bcj2() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"zlb\x1a\x00\x00\x00\x00hello",
+        b"\xef\xbe\xad\xdeNullsoftInst\x00\x00\x00\x00\x00\x00\x00\x00",
+        b"BZh9\x17\x72\x45\x38\x50\x90\x00\x00\x00\x00",
+        &[0xe8; 128],
+    ];
+    for sample in inputs {
+        cuts::desktop_installer::fuzz_probe_installer_bytes(sample);
+        let _ = cuts::desktop_installer::strip_inno_crc_chunks(sample);
+        let _ = cuts::desktop_installer::decode_bcj2(sample, sample, sample, sample, 64);
+        let _ = cuts::game_formats::decode_bzip2(sample, 4096);
+    }
+}
+
+#[test]
+fn fuzz_rar_ccz_dart3() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"Rar!\x1a\x07\x00\x00\x00\x73\x00\x00\x0d\x00",
+        b"Rar!\x1a\x07\x01\x00\x00\x00\x00\x00\x02\x04\x00",
+        b"CCZ!\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x10badzlib",
+        b"CCZp\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x10encrypted",
+        &[
+            0xf5, 0xf5, 0xdc, 0xdc, 0x10, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0,
+        ],
+    ];
+    for sample in inputs {
+        cuts::rar_inspect::fuzz_probe_rar_bytes(sample);
+        let _ = cuts::game_formats::inspect_or_unpack_ccz(sample, None);
+        let _ = cuts::dart_aot::inspect_standalone_snapshot(sample);
+    }
+}
+
+#[test]
+fn fuzz_swift_dalvik_vm() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01",
+        &[
+            0x13, 0x00, 0x32, 0x00, 0x13, 0x01, 0x5a, 0x00, 0xb7, 0x10, 0x0f, 0x00,
+        ],
+        &[0xff; 256],
+    ];
+    for sample in inputs {
+        cuts::swift_ast::fuzz_probe_swift_bytes(sample);
+        cuts::dalvik_decrypt::fuzz_probe_dalvik_vm_bytes(sample);
+    }
+}
+
+#[test]
+fn fuzz_wave12_native_stripped() {
+    let inputs: &[&[u8]] = &[
+        &[],
+        b"MZ\x90\x00\x03\x00.vmp0",
+        b"digit = (ch ^ 128) + 0xffffff50; q = (x * 0x92492493) >> 34;",
+        b"if ((int8_t)ch <= 0x2f || (int8_t)ch > 0x39) return 0;",
+        b"RTR\x00\x09\x00\x01\x00\x00\x00\x00\x00\x01\x00\x18\x00",
+        &[0xff; 256],
+    ];
+    for sample in inputs {
+        cuts::native_fidelity::fuzz_probe_wave12_bytes(sample);
+    }
+}

@@ -1429,3 +1429,204 @@ pub fn cached_model(binary_id: &str, index_id: &str) -> Option<Arc<ClassModel>> 
         .find(|(known, _)| known.0 == binary_id && known.1 == index_id)
         .map(|(_, model)| model.clone())
 }
+
+// ============================================================================
+// Wave 10.3: Polymorphic `vtable` Devirtualization via RTTI ClassId Lattice
+// ============================================================================
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct VirtualCallResolution {
+    pub callsite_va: String,
+    pub receiver_class: String,
+    pub base_subobject_offset: i64,
+    pub vtable_slot: usize,
+    pub resolved_targets: Vec<String>,
+    pub confidence: String, // "exact_single" | "narrowed_hierarchy" | "ambiguous"
+}
+
+/// Narrow an indirect virtual call through `receiver_class_idx` (+ transitive `derived`
+/// subclasses across single, multiple, or virtual base subobjects) at `vtable_slot`.
+pub fn resolve_polymorphic_vcall(
+    model: &ClassModel,
+    callsite_va: u64,
+    receiver_class_idx: usize,
+    base_subobject_offset: i64,
+    vtable_slot: usize,
+) -> Option<VirtualCallResolution> {
+    let root_cls = model.classes.get(receiver_class_idx)?;
+    let mut visited = BTreeSet::new();
+    let mut stack = vec![receiver_class_idx];
+    let mut targets = BTreeSet::new();
+
+    while let Some(cidx) = stack.pop() {
+        if !visited.insert(cidx) || visited.len() > 4096 {
+            continue;
+        }
+        let Some(cls) = model.classes.get(cidx) else {
+            continue;
+        };
+        for &vidx in &cls.vtables {
+            if let Some(vt) = model.vtables.get(vidx)
+                && vt.offset == base_subobject_offset
+                && let Some(slot) = vt.slots.get(vtable_slot)
+            {
+                match slot {
+                    SlotTarget::Code(va) if *va != 0 => {
+                        targets.insert(format!("{}::slot_{vtable_slot}@0x{va:x}", cls.name));
+                    }
+                    SlotTarget::Import(sym) => {
+                        targets.insert(sym.clone());
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for &didx in &cls.derived {
+            stack.push(didx);
+        }
+    }
+
+    let resolved_targets: Vec<String> = targets.into_iter().take(16).collect();
+    let confidence = match resolved_targets.len() {
+        1 => "exact_single",
+        2..=4 => "narrowed_hierarchy",
+        _ => "ambiguous",
+    }
+    .to_owned();
+    Some(VirtualCallResolution {
+        callsite_va: format!("0x{callsite_va:x}"),
+        receiver_class: root_cls.name.clone(),
+        base_subobject_offset,
+        vtable_slot,
+        resolved_targets,
+        confidence,
+    })
+}
+
+/// Devirtualize indirect C++ vtable calls across every class hierarchy in `model`.
+pub fn collect_hierarchy_vcall_resolutions(
+    model: &ClassModel,
+    limit: usize,
+) -> Vec<VirtualCallResolution> {
+    let mut out = Vec::new();
+    for (ci, cls) in model.classes.iter().enumerate() {
+        if out.len() >= limit {
+            break;
+        }
+        for &vidx in &cls.vtables {
+            let Some(vt) = model.vtables.get(vidx) else {
+                continue;
+            };
+            for (slot_i, target) in vt.slots.iter().enumerate().take(16) {
+                if let SlotTarget::Code(va) = target
+                    && let Some(res) = resolve_polymorphic_vcall(model, *va, ci, vt.offset, slot_i)
+                    && res.confidence != "ambiguous"
+                {
+                    out.push(res);
+                    if out.len() >= limit {
+                        return out;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod vcall_devirt_tests {
+    use super::*;
+
+    #[test]
+    fn wave10_3_resolves_single_and_multiple_inheritance_vcalls() {
+        let mut model = ClassModel {
+            format: "elf".to_owned(),
+            architecture: "x86_64".to_owned(),
+            abi: Abi::Itanium,
+            classes: Vec::new(),
+            vtables: Vec::new(),
+            slot_functions: HashMap::new(),
+            by_address: BTreeMap::new(),
+            by_name: HashMap::new(),
+            partial_reasons: Vec::new(),
+            stores_read: true,
+            base_only: 0,
+            unsupported: None,
+        };
+        model.classes.push(Class {
+            name: "BaseEntity".to_owned(),
+            raw_name: None,
+            demangled: true,
+            source: Source::ItaniumRtti,
+            type_info: None,
+            kind: Some("class"),
+            hierarchy: None,
+            bases: Vec::new(),
+            bases_partial: false,
+            vtables: vec![0],
+            derived: vec![1],
+            constructors: Vec::new(),
+            destructors: Vec::new(),
+            methods: Vec::new(),
+        });
+        model.classes.push(Class {
+            name: "DerivedActor".to_owned(),
+            raw_name: None,
+            demangled: true,
+            source: Source::ItaniumRtti,
+            type_info: None,
+            kind: Some("si_class"),
+            hierarchy: None,
+            bases: Vec::new(),
+            bases_partial: false,
+            vtables: vec![1, 2],
+            derived: Vec::new(),
+            constructors: Vec::new(),
+            destructors: Vec::new(),
+            methods: Vec::new(),
+        });
+        model.vtables.push(Vtable {
+            address: 0x2000,
+            class: Some(0),
+            offset: 0,
+            header: None,
+            slots: vec![SlotTarget::Code(0x1000)],
+            end: "non_code_word",
+            source: Source::ItaniumRtti,
+            stores: Vec::new(),
+        });
+        model.vtables.push(Vtable {
+            address: 0x2100,
+            class: Some(1),
+            offset: 0,
+            header: None,
+            slots: vec![SlotTarget::Code(0x1200)],
+            end: "non_code_word",
+            source: Source::ItaniumRtti,
+            stores: Vec::new(),
+        });
+        // Secondary subobject vtable (+0x10) only implemented on DerivedActor
+        model.vtables.push(Vtable {
+            address: 0x2200,
+            class: Some(1),
+            offset: 0x10,
+            header: None,
+            slots: vec![SlotTarget::Code(0x1300)],
+            end: "non_code_word",
+            source: Source::ItaniumRtti,
+            stores: Vec::new(),
+        });
+
+        let exact = resolve_polymorphic_vcall(&model, 0x5000, 1, 0, 0).unwrap();
+        assert_eq!(exact.confidence, "exact_single");
+        assert_eq!(exact.resolved_targets, vec!["DerivedActor::slot_0@0x1200"]);
+
+        let sec = resolve_polymorphic_vcall(&model, 0x5010, 1, 0x10, 0).unwrap();
+        assert_eq!(sec.confidence, "exact_single");
+        assert_eq!(sec.resolved_targets, vec!["DerivedActor::slot_0@0x1300"]);
+
+        let narrowed = resolve_polymorphic_vcall(&model, 0x5020, 0, 0, 0).unwrap();
+        assert_eq!(narrowed.confidence, "narrowed_hierarchy");
+        assert_eq!(narrowed.resolved_targets.len(), 2);
+    }
+}

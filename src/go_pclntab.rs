@@ -113,6 +113,21 @@ fn release_number(value: &str) -> Option<u32> {
     value.parse().ok()
 }
 
+/// Public lightweight wrapper returning `(address, name)` pairs from a Go `pclntab`
+/// (including tables whose 4-byte magic was tampered while structural invariants hold).
+pub fn parse_entries_summary(
+    bytes: &[u8],
+    text: Range<u64>,
+    limit: usize,
+) -> Result<Vec<(u64, Option<String>)>> {
+    let table = parse(bytes, text, limit)?;
+    Ok(table
+        .entries
+        .into_iter()
+        .map(|entry| (entry.address, entry.name))
+        .collect())
+}
+
 /// Decode the table against one verified linear region of executable text.
 /// If the header does not record a base, the caller must establish that the
 /// range starts at `runtime.text`.
@@ -127,7 +142,17 @@ pub(crate) fn parse(bytes: &[u8], text: Range<u64>, limit: usize) -> Result<GoTa
     let layout = match u32_at(prefix, 0) {
         0xffff_fff0 => GoPclnLayout::Go118,
         0xffff_fff1 => GoPclnLayout::Go120,
-        _ => bail!("unsupported Go pclntab magic or byte order"),
+        _ => {
+            // Wave 12.5: tolerate tampered 4-byte pclntab magic when structural invariants hold.
+            if prefix[4..6] == [0, 0]
+                && matches!(prefix[6], 1 | 2 | 4)
+                && matches!(prefix[7], 4 | 8)
+            {
+                GoPclnLayout::Go120
+            } else {
+                bail!("unsupported Go pclntab magic or byte order");
+            }
+        }
     };
     let quantum = u32::from(prefix[6]);
     let pointer_size = usize::from(prefix[7]);

@@ -705,6 +705,18 @@ class DialectFairness(unittest.TestCase):
         with self.assertRaises(T.TranslationError):
             T.cuts_unit(lines, L.ABI_A64, lambda n: "unresolved:" + n, set())
 
+    def test_a_system_register_read_stops(self):
+        # `mrs x8, tpidr_el0` as cuts's use-types layer prints it: the value
+        # read, with no destination register after it.
+        lines = ["uint64_t sub_1000(uint64_t x0) {",
+                 "    uint64_t v1 = __mrs_tpidr_el0();",
+                 "    return *(uint64_t*)(v1 + 0x28);",
+                 "}"]
+        unit = T.cuts_unit(lines, L.ABI_A64, lambda n: "unresolved:" + n, set())
+        self.assertIn('#define __mrs_tpidr_el0(...) (zr_stop("intrinsic mrs_tpidr_el0"), (zw_u128)0)',
+                      unit.source)
+        self.assertNotIn("__mrs_tpidr_el0", unit.callees.values())
+
     def test_unrecorded_aarch64_state_is_an_unknown_input(self):
         # macho-arm64-gofmt 0x1000025f0 (internal/runtime/sys.DITEnabled): `mrs x0, DIT`.
         lines = ["uint64_t sub_1000025f0() {",

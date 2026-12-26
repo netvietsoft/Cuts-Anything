@@ -1017,6 +1017,12 @@ pub struct Function {
     /// vtable tail calls, and Android `tpidr_el0` stack canary folding.
     #[serde(skip, default)]
     pub wave9_native: bool,
+    /// Pipeline-scoped (the use-types layer): the checks of Android's
+    /// stack canary at `tpidr_el0 + 0x28` were folded
+    /// (`condense_canary::run_tls`), so a store of that guard to a frame
+    /// slot nothing printed reads is the canary's.
+    #[serde(skip, default)]
+    pub tls_canary: bool,
 }
 
 fn is_zero(value: &usize) -> bool {

@@ -860,4 +860,193 @@ mod tests {
         assert!(!bad.valid);
         assert!(bad.error_count > 0);
     }
+
+    #[test]
+    fn wave10_2_verifies_swift_source_clean_and_rejects_leaks() {
+        let good = "public final class SessionService {\n    public var token: String?\n    public func refresh() async throws {\n        let _ = await fetch()\n    }\n}\n";
+        let ok = verify_swift_source(good, true);
+        assert!(ok.valid, "{ok:?}");
+        assert_eq!(ok.error_count, 0);
+
+        let bad = "public func broken() {\n    swift_retain(x20);\n";
+        let rep = verify_swift_source(bad, true);
+        assert!(!rep.valid);
+        assert!(rep.error_count >= 3, "{rep:?}");
+    }
+}
+
+/// Wave 10.2: Verify emitted Swift source (balanced delimiters, no leaked `x20`/`x21`/`x22`
+/// `swiftcc` registers, and no residual `swift_retain`/`swift_release` when ARC elision is on).
+pub fn verify_swift_source(src: &str, arc_elided: bool) -> SyntaxCheckReport {
+    let mut errors = Vec::new();
+    let mut error_count = 0usize;
+    let mut push_err = |msg: String| {
+        error_count += 1;
+        if errors.len() < MAX_REPORTED_ERRORS {
+            errors.push(msg);
+        }
+    };
+    let mut braces = 0i32;
+    let mut parens = 0i32;
+    let mut brackets = 0i32;
+    let mut in_block_comment = false;
+
+    for (idx, line) in src.lines().enumerate() {
+        let bytes = line.as_bytes();
+        let mut i = 0usize;
+        let mut in_str = false;
+        while i < bytes.len() {
+            if in_block_comment {
+                if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
+                    in_block_comment = false;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
+            if !in_str && bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+                break;
+            }
+            if !in_str && bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+                in_block_comment = true;
+                i += 2;
+                continue;
+            }
+            if bytes[i] == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+                in_str = !in_str;
+                i += 1;
+                continue;
+            }
+            if !in_str {
+                match bytes[i] {
+                    b'{' => braces += 1,
+                    b'}' => braces -= 1,
+                    b'(' => parens += 1,
+                    b')' => parens -= 1,
+                    b'[' => brackets += 1,
+                    b']' => brackets -= 1,
+                    c if c.is_ascii_alphabetic() || c == b'_' => {
+                        let start = i;
+                        while i < bytes.len()
+                            && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_')
+                        {
+                            i += 1;
+                        }
+                        let tok = &line[start..i];
+                        if matches!(tok, "x20" | "x21" | "x22") {
+                            push_err(format!("line {}: leaked swiftcc register `{tok}`", idx + 1));
+                        } else if arc_elided
+                            && matches!(
+                                tok,
+                                "swift_retain"
+                                    | "swift_release"
+                                    | "swift_bridgeObjectRetain"
+                                    | "swift_bridgeObjectRelease"
+                            )
+                        {
+                            push_err(format!(
+                                "line {}: unelided ARC runtime call `{tok}`",
+                                idx + 1
+                            ));
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            i += 1;
+        }
+    }
+    if braces != 0 || parens != 0 || brackets != 0 {
+        push_err(format!(
+            "unbalanced delimiters (braces={braces}, parens={parens}, brackets={brackets})"
+        ));
+    }
+    SyntaxCheckReport {
+        status: if error_count == 0 { "pass" } else { "fail" },
+        language: "swift",
+        tool: "cuts-swift-structural".to_owned(),
+        valid: error_count == 0,
+        files_checked: 1,
+        error_count,
+        errors,
+    }
+}
+
+/// Wave 12.5: Verify emitted Go source (balanced delimiters, `package ` declaration,
+/// zero leaked C/Go-runtime artifacts such as `uint64_t`, `extern `, `xmm15`, `gcWriteBarrier`).
+pub fn verify_go_source(src: &str) -> SyntaxCheckReport {
+    let mut errors = Vec::new();
+    let mut error_count = 0usize;
+    let mut push_err = |msg: String| {
+        error_count += 1;
+        if errors.len() < MAX_REPORTED_ERRORS {
+            errors.push(msg);
+        }
+    };
+    if !src.lines().any(|l| l.trim_start().starts_with("package ")) {
+        push_err("missing `package` declaration".to_owned());
+    }
+    let mut braces = 0i32;
+    let mut parens = 0i32;
+    let mut brackets = 0i32;
+    for (idx, line) in src.lines().enumerate() {
+        let t = line.trim();
+        if t.starts_with("//") {
+            continue;
+        }
+        for leak in [
+            "uint64_t",
+            "int64_t",
+            "uint32_t",
+            "extern ",
+            "xmm15",
+            "gcWriteBarrier",
+            "runtime.morestack",
+            "r14 + 0x10",
+            "*(uint",
+            "->",
+        ] {
+            if t.contains(leak) {
+                push_err(format!("line {}: leaked artifact `{leak}`", idx + 1));
+            }
+        }
+        let mut in_str = false;
+        let bytes = line.as_bytes();
+        let mut i = 0usize;
+        while i < bytes.len() {
+            if !in_str && bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+                break;
+            }
+            if bytes[i] == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+                in_str = !in_str;
+            } else if !in_str {
+                match bytes[i] {
+                    b'{' => braces += 1,
+                    b'}' => braces -= 1,
+                    b'(' => parens += 1,
+                    b')' => parens -= 1,
+                    b'[' => brackets += 1,
+                    b']' => brackets -= 1,
+                    _ => {}
+                }
+            }
+            i += 1;
+        }
+    }
+    if braces != 0 || parens != 0 || brackets != 0 {
+        push_err(format!(
+            "unbalanced delimiters (braces={braces}, parens={parens}, brackets={brackets})"
+        ));
+    }
+    SyntaxCheckReport {
+        status: if error_count == 0 { "pass" } else { "fail" },
+        language: "go",
+        tool: "cuts-go-structural".to_owned(),
+        valid: error_count == 0,
+        files_checked: 1,
+        error_count,
+        errors,
+    }
 }

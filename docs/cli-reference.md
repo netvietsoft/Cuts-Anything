@@ -285,7 +285,7 @@ Each command prepares what it needs inside the call: a function index from disco
 `find-function` prints its rows in `matches`, which was called `functions` before. Each row has a `kind`, a `section` (or `null` when the header tables name none), and `decompilable`, plus `decompilable_reason` when that is false. `kind` is one of four values:
 
 - `function`: a function start in the function index.
-- `import_thunk`: a stub or PLT entry that jumps through an import slot.
+- `import_thunk`: a stub or PLT entry that jumps through an import slot. On x86-64, i386 and AArch64 ELF, the PLT entry of a symbol the image itself exports is one too, under the symbol's name: the loader binds its slot by name, to this definition or to one that interposes it (function index `function-index-v14-elf-plt-exports`; an index built earlier is rebuilt).
 - `import`: an import slot that the loader fills with the imported address. It is not code.
 - `data`: a symbol-table name for an address that no table or discovery marks as a function start, such as a variable, a constant or a pointer. It is not code.
 
@@ -500,3 +500,27 @@ Build a pinned reference index from the published graphs of any sweep. A target 
 - **ByteDance Komprese (`\x7fKOM`) containers**: Recognized by `cuts inspect`, extractable via `cuts materialize`, and recursively peeled during SAR reconstruction.
 - **ELF `DT_RELR` / `SHT_RELR` & static relocation C++ RTTI**: `cuts classes`, `cuts class`, and `cuts cpp-ast` decode `DT_RELR`/`SHT_RELR` relative relocations alongside `R_AARCH64_ABS64` and `R_X86_64_64` to recover Itanium ABI C++ class hierarchies, vtables, and constructor/destructor slots from stripped and JNI `.so` libraries without dynamic relocation expansion.
 - **Multi-language `verify-build` & type-safe SDK stubs**: `cuts verify-build <WORKSPACE>` generates FQN-scoped SDK stubs (`third_party/sdk_stubs/`), resolves generic/varargs constructor overloads and Kotlin `$default` super-call ordering, runs syntax/compiler verification across Java, Kotlin, C#, C++ (with standalone `-fsyntax-only` fallback), and Swift, and records status in `verification/build-verification.json`.
+
+## Wave 9–10 (`v1.0.0`): Archives, Live C Retype, Swift AST, Concolic VM & Dalvik String Sandbox
+
+- `cuts msi-inspect <PATH>`
+  Streams OLE2 CFB v3/v4 (`512 B` / `4096 B` sectors, `2 GiB` cap) `.msi` databases (`_StringPool`/`_StringData`, `Property`, `File`, `CustomAction`, embedded `MSCF` cabinets) and WiX Burn `.wixburn` (`0x00F14300`) bootstrappers without disk drops.
+- `cuts cab-unpack <PATH> [--output-dir DIR]`
+  Inspects or extracts pure-Rust Microsoft Cabinet (`MSCF`) archives supporting `NONE`, `MSZIP`, and `LZX` (`15..=21`-bit window + `E8` call translation).
+- `cuts rar-list <PATH>`
+  Lists entries of `RAR4`, `RAR5` (`vint` headers), and WinRAR PE SFX archives, identifies `InstallShield` / spreadsheet wrappers, and reports `encrypted` honestly without cracking passwords.
+- `cuts ccz-unpack <PATH> [--ccz-key KEY] [--output FILE]`
+  Decodes Cocos2d-x `CCZ!` (`zlib`, `bzip2`, `gzip`, `none`) and `CCZp` (with explicit XXTEA key; otherwise returns honest `encrypted` status).
+- `cuts retype <BINARY_ID> --c-decl <DECL> [--target-va HEX] [--no-propagate] [--store DIR]`
+  Atomically commits a C struct/enum/typedef/prototype declaration into `annotations/v1/` (`< 150 ms`), propagates `1-hop` caller/callee references, and prints the `Before <-> After` decompilation diff.
+- `cuts swift-ast <PATH> [--module FILTER] [--no-fold-async] [--no-hide-arc] [--no-verify-syntax] [--output-dir DIR]`
+  Runs the 5-pass Apple Swift AST lifter on thin/Fat Mach-O or `.ipa` inputs (`swiftcc` register mapping, ARC elision, `x21` `throws`, `async` task funclet folding, and `verify_swift_source`).
+- `cuts dex-decrypt-strings <PATH> [--inline-source]`
+  Detects and evaluates XOR/Base64 Dalvik string decryptors inside an isolated pure-Rust sandbox (`MAX_DALVIK_STEPS = 50_000`, `0` JNI/IO/network).
+- **New flags on existing commands:**
+  - `il2cpp-recover --no-reloc-overlay`: Disables `DT_RELA`/`DT_REL`/`DT_RELR`/`APS2` pointer patching during comparison runs.
+  - `kotlin-ast --no-parallel-dex`: Switches multi-DEX `class_def` ranking back to single-threaded mode.
+  - `installer-unpack --inno-password PASS`: Supplies an explicit caller password for encrypted Inno Setup payloads.
+  - `vm-devirt --trace-concolic --use-triton --max-trace-insns N`: Enables bounded trace-guided virtual-register (`VIP`/`VSP`) lifting.
+- **Wave 9–10 MCP tools (`216` total, `compact = 22`):** `inspect_msi_or_cab`, `list_rar_archive`, `inspect_ccz_asset`, `apply_live_retype` (`read_only_hint = false`, `destructive_hint = true`, `idempotent_hint = true`), `render_swift_ast`, and `decrypt_dalvik_strings`.
+- **Cuts Studio `v1.0` (`20` tabs):** Adds `Live C Retype` (`POST /api/retype` + Workbench `#modal-retype`), `Swift AST` (`GET /api/swift`), and `MSI / CAB / RAR & CCZ` (`GET /api/archives`).

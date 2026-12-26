@@ -523,7 +523,7 @@ fn bu_mod_pow(base: &[u8], exp_be: &[u8], modulus: &[u8]) -> Vec<u8> {
     result
 }
 
-fn verify_rsa_pkcs1_v15_sha256(n_be: &[u8], e_be: &[u8], sig: &[u8], msg: &[u8]) -> bool {
+fn verify_rsa_pkcs1_v15(n_be: &[u8], e_be: &[u8], sig: &[u8], msg: &[u8], use_sha1: bool) -> bool {
     let k = n_be.len();
     if k < 64 || k > 1024 || sig.len() != k || e_be.is_empty() {
         return false;
@@ -534,21 +534,28 @@ fn verify_rsa_pkcs1_v15_sha256(n_be: &[u8], e_be: &[u8], sig: &[u8], msg: &[u8])
         return false;
     }
     let em = bu_to_be(&bu_mod_pow(&s, e_be, &m), k);
-    // DigestInfo prefix for SHA-256 (PKCS#1 v1.5).
+    // DigestInfo prefix for SHA-256 or SHA-1 (PKCS#1 v1.5).
     const DIGEST_INFO_SHA256: &[u8] = &[
         0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
         0x05, 0x00, 0x04, 0x20,
     ];
-    let h = Sha256::digest(msg);
-    let t_len = DIGEST_INFO_SHA256.len() + h.len();
+    const DIGEST_INFO_SHA1: &[u8] = &[
+        0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A, 0x05, 0x00, 0x04, 0x14,
+    ];
+    let (prefix, h): (&[u8], Vec<u8>) = if use_sha1 {
+        (DIGEST_INFO_SHA1, sha1_digest(msg).to_vec())
+    } else {
+        (DIGEST_INFO_SHA256, Sha256::digest(msg).to_vec())
+    };
+    let t_len = prefix.len() + h.len();
     if k < t_len + 11 || em[0] != 0x00 || em[1] != 0x01 {
         return false;
     }
     let sep = k - t_len - 1;
     em[2..sep].iter().all(|&b| b == 0xFF)
         && em[sep] == 0x00
-        && &em[sep + 1..sep + 1 + DIGEST_INFO_SHA256.len()] == DIGEST_INFO_SHA256
-        && &em[sep + 1 + DIGEST_INFO_SHA256.len()..] == h.as_slice()
+        && &em[sep + 1..sep + 1 + prefix.len()] == prefix
+        && &em[sep + 1 + prefix.len()..] == h.as_slice()
 }
 
 // ============================================================================
@@ -741,6 +748,10 @@ fn parse_x509_summary(cert_der: &[u8]) -> Option<(X509CertSummary, DerNode<'_>)>
     ))
 }
 
+pub(crate) fn parse_x509_cert_summary(cert_der: &[u8]) -> Option<X509CertSummary> {
+    parse_x509_summary(cert_der).map(|(sum, _)| sum)
+}
+
 struct ParsedPkcs7<'a> {
     spc_algo: Option<&'static str>,
     spc_digest: Option<Vec<u8>>,
@@ -836,8 +847,9 @@ fn parse_pkcs7(cms: &[u8]) -> Option<ParsedPkcs7<'_>> {
                 }
             }
         }
-        if let Some(last_oct) = sk.last().filter(|n| n.tag == 0x04) {
-            signature = Some(last_oct.value);
+        // SignerInfo signature OCTET STRING precedes optional `[1] IMPLICIT unsignedAttrs` (tag 0xA1).
+        if let Some(sig_oct) = sk.iter().rfind(|n| n.tag == 0x04) {
+            signature = Some(sig_oct.value);
         }
     }
 
@@ -852,7 +864,7 @@ fn parse_pkcs7(cms: &[u8]) -> Option<ParsedPkcs7<'_>> {
     })
 }
 
-fn verify_signature_with_spki(spki: DerNode<'_>, msg: &[u8], sig: &[u8]) -> bool {
+fn verify_signature_with_spki(spki: DerNode<'_>, msg: &[u8], sig: &[u8], use_sha1: bool) -> bool {
     let kids = parse_der_children(spki.value);
     if kids.len() < 2 || kids[1].tag != 0x03 || kids[1].value.is_empty() {
         return false;
@@ -871,7 +883,7 @@ fn verify_signature_with_spki(spki: DerNode<'_>, msg: &[u8], sig: &[u8]) -> bool
         }
         let n = rk[0].value.strip_prefix(&[0]).unwrap_or(rk[0].value);
         let e = rk[1].value.strip_prefix(&[0]).unwrap_or(rk[1].value);
-        verify_rsa_pkcs1_v15_sha256(n, e, sig, msg)
+        verify_rsa_pkcs1_v15(n, e, sig, msg, use_sha1)
     } else {
         false
     }
@@ -1009,16 +1021,14 @@ pub fn authenticode_verify(
         valid_md_attr = parsed.message_digest_attr.as_deref() == Some(eci_hash.as_slice());
     }
 
-    if let (Some(attrs), Some(sig), Some(cert_raw)) = (
-        parsed.signed_attrs_raw,
-        parsed.signature,
-        parsed.certs_raw.first(),
-    ) && let Some((_, spki)) = parse_x509_summary(cert_raw)
-    {
+    if let (Some(attrs), Some(sig)) = (parsed.signed_attrs_raw, parsed.signature) {
         // RFC 5652 §5.4: re-tag IMPLICIT [0] (0xA0) as SET OF (0x31) before verifying.
         let mut retagged = attrs.to_vec();
         retagged[0] = 0x31;
-        valid_sig = verify_signature_with_spki(spki, &retagged, sig);
+        valid_sig = parsed.certs_raw.iter().any(|cert_raw| {
+            parse_x509_summary(cert_raw)
+                .is_some_and(|(_, spki)| verify_signature_with_spki(spki, &retagged, sig, use_sha1))
+        });
     }
 
     let trust_root = if let Some(tp) = trust_pem {

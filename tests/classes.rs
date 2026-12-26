@@ -311,11 +311,14 @@ fn declarations_take_parameter_types_from_the_own_symbol() {
             "void drop(Shape* x0) {",
         ),
         // NOINLINE int use_base(const Base *b): the result is a virtual
-        // call's, whose width the returns do not show.
+        // call's, whose width the returns do not show. The AArch64 body
+        // reads the object's first word as `*x0`, which C reads by the
+        // declared type: the declaration keeps `uint64_t *` and gives the
+        // symbol's type as a comment.
         (
             "_Z8use_basePK4Base",
             "uint64_t use_base(Base const* rdi) {",
-            "uint64_t use_base(Base const* x0) {",
+            "uint64_t use_base(uint64_t *x0 /* Base const* */) {",
         ),
         // virtual int Animal::describe(int k) const
         (
@@ -323,11 +326,12 @@ fn declarations_take_parameter_types_from_the_own_symbol() {
             "uint32_t Animal::describe(Animal const* rdi, int rsi) {",
             "uint32_t Animal::describe(Animal const* x0, int x1) {",
         ),
-        // void *operator new(zw_size n)
+        // void *operator new(zw_size n): an operator is named by the words
+        // of its token.
         (
             "_Znwm",
-            "uint64_t _Znwm(unsigned long rdi) {",
-            "uint64_t _Znwm(unsigned long x0) {",
+            "uint64_t operator_new(unsigned long rdi) {",
+            "uint64_t operator_new(unsigned long x0) {",
         ),
     ];
     for (fixture_name, column) in [("hier-gcc-O2", 0), ("hier-macho-O2.dylib", 1)] {
@@ -341,6 +345,18 @@ fn declarations_take_parameter_types_from_the_own_symbol() {
             };
             let (header, signature) = declaration(&store, path, &name);
             assert_eq!(header, [sysv, aarch64][column], "{fixture_name} {symbol}");
+            // A parameter the declaration keeps says so in its row.
+            let keeps = signature["parameters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|row| row["declaration_keeps"].as_str())
+                .collect::<Vec<_>>();
+            if header.contains("/* ") {
+                assert_eq!(keeps, ["uint64_t *"], "{signature}");
+            } else {
+                assert!(keeps.is_empty(), "{signature}");
+            }
             assert_eq!(signature["basis"], "mangled_symbol", "{signature}");
             assert_eq!(signature["inferred_placement"], true, "{signature}");
             let narrowed = header.starts_with("uint32_t ");

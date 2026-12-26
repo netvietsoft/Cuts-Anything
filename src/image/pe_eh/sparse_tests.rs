@@ -1203,3 +1203,89 @@ fn continuations_read_from_the_image_are_rendered_as_routines() {
     let plain = by_kind(image, BASE + 0x1f2000, LIMITS).unwrap();
     assert!(!profile::for_graph(current, &plain).renders_pe_catch_continuations());
 }
+
+fn synthetic_pdata_pe(declared_rows: u32, stored_rows: u32) -> Vec<u8> {
+    let text_vsize: u32 = declared_rows.max(stored_rows).saturating_mul(4).max(0x1000);
+    let text_raw: u32 = 0x200;
+    let pdata_raw: u32 = stored_rows * 12;
+    let pdata_dir_size: u32 = declared_rows * 12;
+    let pdata_vsize: u32 = pdata_dir_size.max(0x200);
+    let text_rva: u32 = 0x1000;
+    let pdata_rva: u32 = 0x1000 + ((text_vsize + 0xfff) & !0xfff);
+    let size_of_image: u32 = pdata_rva + ((pdata_vsize + 0xfff) & !0xfff);
+    let text_off: usize = 0x200;
+    let pdata_off: usize = text_off + text_raw as usize;
+
+    let mut pe = vec![0u8; pdata_off + pdata_raw as usize];
+    pe[0..2].copy_from_slice(b"MZ");
+    pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+    pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+    pe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+    pe[0x86..0x88].copy_from_slice(&2u16.to_le_bytes());
+    pe[0x94..0x96].copy_from_slice(&0xf0u16.to_le_bytes());
+    pe[0x96..0x98].copy_from_slice(&0x22u16.to_le_bytes());
+    let opt = 0x98usize;
+    pe[opt..opt + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+    pe[opt + 24..opt + 32].copy_from_slice(&BASE.to_le_bytes());
+    pe[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes());
+    pe[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes());
+    pe[opt + 56..opt + 60].copy_from_slice(&size_of_image.to_le_bytes());
+    pe[opt + 60..opt + 64].copy_from_slice(&0x200u32.to_le_bytes());
+    pe[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes());
+    // IMAGE_DIRECTORY_ENTRY_EXCEPTION = index 3 -> opt + 112 + 3 * 8
+    pe[opt + 112 + 24..opt + 112 + 28].copy_from_slice(&pdata_rva.to_le_bytes());
+    pe[opt + 112 + 28..opt + 112 + 32].copy_from_slice(&pdata_dir_size.to_le_bytes());
+
+    let s0 = opt + 0xf0;
+    pe[s0..s0 + 5].copy_from_slice(b".text");
+    pe[s0 + 8..s0 + 12].copy_from_slice(&text_vsize.to_le_bytes());
+    pe[s0 + 12..s0 + 16].copy_from_slice(&text_rva.to_le_bytes());
+    pe[s0 + 16..s0 + 20].copy_from_slice(&text_raw.to_le_bytes());
+    pe[s0 + 20..s0 + 24].copy_from_slice(&(text_off as u32).to_le_bytes());
+    pe[s0 + 36..s0 + 40].copy_from_slice(&0x6000_0020u32.to_le_bytes());
+
+    let s1 = s0 + 40;
+    pe[s1..s1 + 6].copy_from_slice(b".pdata");
+    pe[s1 + 8..s1 + 12].copy_from_slice(&pdata_vsize.to_le_bytes());
+    pe[s1 + 12..s1 + 16].copy_from_slice(&pdata_rva.to_le_bytes());
+    pe[s1 + 16..s1 + 20].copy_from_slice(&pdata_raw.to_le_bytes());
+    pe[s1 + 20..s1 + 24].copy_from_slice(&(pdata_off as u32).to_le_bytes());
+    pe[s1 + 36..s1 + 40].copy_from_slice(&0x4000_0040u32.to_le_bytes());
+
+    for i in 0..stored_rows {
+        let start = text_rva + i * 4;
+        let end = start + 4;
+        let at = pdata_off + (i as usize) * 12;
+        pe[at..at + 4].copy_from_slice(&start.to_le_bytes());
+        pe[at + 4..at + 8].copy_from_slice(&end.to_le_bytes());
+        // unwind == 0 -> valid leaf-like non-overlapping row
+    }
+    pe
+}
+
+#[test]
+fn large_pdata_over_64k_rows_indexes_and_over_cap_rejects_cleanly() {
+    assert!(super::MAX_RUNTIME_ROWS >= 220_000);
+    let large = synthetic_pdata_pe(70_000, 70_000);
+    let opened = open(&large, "pdata-70k");
+    let res = opened
+        .0
+        .pe_x64_exception_scopes_by_kind(BASE + 0x1000, false, false);
+    if let Err(msg) = &res {
+        assert!(
+            !msg.contains("invalid or oversized PE exception directory"),
+            "unexpected oversized refusal for 70k rows: {msg}"
+        );
+    }
+
+    let oversized = synthetic_pdata_pe(600_000, 0);
+    let opened_over = open(&oversized, "pdata-600k");
+    let err = opened_over
+        .0
+        .pe_x64_exception_scopes_by_kind(BASE + 0x1000, false, false)
+        .unwrap_err();
+    assert!(
+        err.contains("invalid or oversized PE exception directory"),
+        "expected oversized refusal for 600k rows, got: {err}"
+    );
+}

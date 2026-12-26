@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "cuts"
-version = "0.2.2"
+version = "1.2.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -522,6 +522,7 @@ dependencies = [
  "ra_ap_parser",
  "ra_ap_syntax",
  "rmcp",
+ "ruzstd",
  "serde",
  "serde_json",
  "sha2 0.10.9",

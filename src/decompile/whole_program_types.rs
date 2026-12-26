@@ -489,4 +489,108 @@ uint64_t sub_140001010(LPCWSTR rcx, uint32_t edx) {
             "sub_1400a0770();"
         );
     }
+
+    #[test]
+    fn wave10_1_unified_type_catalog_prioritizes_annotated_over_debug_and_inferred() {
+        let mut cat = UnifiedTypeCatalog::default();
+        cat.insert(
+            TypeOrigin::HirInferred,
+            "Packet",
+            "struct Packet { uint8_t b[8]; };",
+        );
+        cat.insert(
+            TypeOrigin::DebugInfo,
+            "Packet",
+            "struct Packet { uint32_t magic; uint32_t len; };",
+        );
+        assert!(cat.lookup("Packet").unwrap().contains("magic"));
+        cat.insert(
+            TypeOrigin::Annotated,
+            "Packet",
+            "struct Packet { uint32_t sig; uint32_t size; };",
+        );
+        assert!(cat.lookup("Packet").unwrap().contains("sig"));
+        assert_eq!(cat.emit_count_by_origin(), (1, 0, 0));
+    }
+}
+
+/// Wave 10.1: Provenance priority for the cross-emitter unified type catalog
+/// (`Annotated > DebugInfo (PDB/DWARF5) > HirInferred`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeOrigin {
+    HirInferred = 0,
+    DebugInfo = 1,
+    Annotated = 2,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CatalogEntry {
+    pub origin: TypeOrigin,
+    pub c_definition: String,
+}
+
+/// Unified cross-emitter type catalog shared by C99, C++, Rust, Go, C#, and Swift emitters.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct UnifiedTypeCatalog {
+    entries: BTreeMap<String, CatalogEntry>,
+}
+
+impl UnifiedTypeCatalog {
+    pub fn insert(
+        &mut self,
+        origin: TypeOrigin,
+        name: impl Into<String>,
+        c_definition: impl Into<String>,
+    ) {
+        let key = name.into();
+        let replace = match self.entries.get(&key) {
+            None => true,
+            Some(prev) => origin >= prev.origin,
+        };
+        if replace {
+            self.entries.insert(
+                key,
+                CatalogEntry {
+                    origin,
+                    c_definition: c_definition.into(),
+                },
+            );
+        }
+    }
+
+    pub fn lookup(&self, name: &str) -> Option<&str> {
+        self.entries.get(name).map(|e| e.c_definition.as_str())
+    }
+
+    pub fn entry_count(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn emit_count_by_origin(&self) -> (usize, usize, usize) {
+        let mut ann = 0usize;
+        let mut dbg = 0usize;
+        let mut inf = 0usize;
+        for e in self.entries.values() {
+            match e.origin {
+                TypeOrigin::Annotated => ann += 1,
+                TypeOrigin::DebugInfo => dbg += 1,
+                TypeOrigin::HirInferred => inf += 1,
+            }
+        }
+        (ann, dbg, inf)
+    }
+
+    /// Format a type declaration adapted for the target language emitter (`c`, `cpp`, `rust`, `go`, `csharp`, `swift`).
+    pub fn render_for_emitter(&self, name: &str, lang: &str) -> Option<String> {
+        let def = self.lookup(name)?;
+        Some(match lang {
+            "c" | "cpp" => def.to_owned(),
+            "rust" => format!("// from unified catalog\npub struct {name} {{ /* {def} */ }}"),
+            "go" => format!("// from unified catalog\ntype {name} struct {{ /* {def} */ }}"),
+            "csharp" => format!("// from unified catalog\npublic struct {name} {{ /* {def} */ }}"),
+            "swift" => format!("// from unified catalog\npublic struct {name} {{ /* {def} */ }}"),
+            _ => def.to_owned(),
+        })
+    }
 }

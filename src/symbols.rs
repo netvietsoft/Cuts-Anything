@@ -28,6 +28,19 @@ const MAX_TABLES_PER_KIND: usize = 4;
 /// Relocation sections searched for the import slots of one page.
 const MAX_RELOCATION_SECTIONS: usize = 16;
 
+/// The relocation type of a PLT slot (`JUMP_SLOT`) in an ELF image of this
+/// architecture. These are the psABI values for x86-64
+/// (`R_X86_64_JUMP_SLOT`), i386 (`R_386_JMP_SLOT`) and AArch64
+/// (`R_AARCH64_JUMP_SLOT`), the instruction sets whose PLT stubs the
+/// function index reads.
+fn elf_jump_slot_type(architecture: &str) -> Option<u32> {
+    match architecture {
+        "x86_64" | "i386" => Some(7),
+        "aarch64" => Some(1026),
+        _ => None,
+    }
+}
+
 const SHT_SYMTAB: u32 = 2;
 const SHT_RELA: u32 = 4;
 const SHT_REL: u32 = 9;
@@ -1072,15 +1085,27 @@ impl Reader<'_> {
         Ok(())
     }
 
-    /// Attach relocation slots to the dynamic import rows kept on this page.
+    /// Attach relocation slots to the dynamic rows kept on this page: every
+    /// relocation that names an import, and the PLT slot (`JUMP_SLOT`) of a
+    /// symbol this image defines and exports. The dynamic loader binds that
+    /// slot by name, as it binds an import's: to this definition or to an
+    /// earlier one that interposes it.
     fn elf_slots(&mut self, layout: &Layout, elf: &Elf, dynsym: usize, first_kept: usize) {
+        let jump_slot = elf_jump_slot_type(&layout.architecture);
         let mut wanted: HashMap<u32, usize> = HashMap::new();
+        let mut exported: HashMap<u32, usize> = HashMap::new();
         for (position, row) in self.rows.iter().enumerate().skip(first_kept) {
-            if row.role == SymbolRole::Import {
-                wanted.insert(row.index, position);
+            match row.role {
+                SymbolRole::Import => {
+                    wanted.insert(row.index, position);
+                }
+                SymbolRole::Export if jump_slot.is_some() => {
+                    exported.insert(row.index, position);
+                }
+                _ => {}
             }
         }
-        if wanted.is_empty() {
+        if wanted.is_empty() && exported.is_empty() {
             return;
         }
         let mut searched = 0;
@@ -1119,10 +1144,12 @@ impl Reader<'_> {
                     let info = e.u32(raw, 4);
                     (e.u32(raw, 0) as u64, info >> 8, info & 0xff)
                 };
-                let Some(position) = wanted.get(&symbol) else {
-                    continue;
+                let position = match (wanted.get(&symbol), exported.get(&symbol)) {
+                    (Some(&position), _) => position,
+                    (None, Some(&position)) if Some(kind) == jump_slot => position,
+                    _ => continue,
                 };
-                let row = &mut self.rows[*position];
+                let row = &mut self.rows[position];
                 if row.slots.len() == MAX_SLOTS_PER_SYMBOL {
                     row.slots_truncated = true;
                     continue;
@@ -2000,6 +2027,33 @@ mod tests {
 
         assert_eq!(rows(&scratch.0, &binary_id, "static").total, 3);
         assert_eq!(rows(&scratch.0, &binary_id, "dynamic").total, 3);
+    }
+
+    #[test]
+    fn an_exported_symbol_takes_only_its_plt_slot() {
+        // `fixtures::elf64` with its one relocation naming `exported_fn`
+        // (dynsym 2, defined) instead of `puts`. The loader binds a
+        // JUMP_SLOT by name, so the slot is attached; a GLOB_DAT
+        // (R_X86_64_GLOB_DAT, 6) of a defined symbol is not.
+        for (kind, attached) in [(7_u64, true), (6, false)] {
+            let scratch = fixtures::Scratch::new(&format!("symbols-plt-export-{kind}"));
+            let mut bytes = fixtures::elf64();
+            bytes[0x468..0x470].copy_from_slice(&((2_u64 << 32) | kind).to_le_bytes());
+            let binary_id = import_fixture(&scratch.0, &bytes);
+            let exports = rows(&scratch.0, &binary_id, "exports");
+            let exported = named(&exports, "dynsym", "exported_fn");
+            assert_eq!(exported.role, SymbolRole::Export);
+            if attached {
+                assert_eq!(exported.slots.len(), 1);
+                assert_eq!(exported.slots[0].address, 0x700290);
+                assert_eq!(exported.slots[0].relocation_type, 7);
+                assert_eq!(exported.slots[0].relocation_section, ".rela.plt");
+            } else {
+                assert!(exported.slots.is_empty());
+            }
+            let imports = rows(&scratch.0, &binary_id, "imports");
+            assert!(imports.symbols[0].slots.is_empty());
+        }
     }
 
     #[test]

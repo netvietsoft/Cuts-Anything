@@ -110,6 +110,52 @@ fn display_names_follow_the_format_conventions() {
 }
 
 #[test]
+fn itanium_names_the_name_only_demangler_skips_are_shown_qualified() {
+    // The standard library: libc++'s inline namespace folded, and the
+    // string typedef for its basic_string.
+    assert_eq!(
+        display_name(
+            "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6appendEPKc",
+            "elf"
+        ),
+        "std::string::append"
+    );
+    assert_eq!(
+        display_name(
+            "__ZNSt3__16vectorIiNS_9allocatorIiEEE9push_backEOi",
+            "macho"
+        ),
+        "std::vector_int_std_allocator_int_::push_back"
+    );
+    // Operators by the words of their tokens.
+    assert_eq!(display_name("_Znwm", "elf"), "operator_new");
+    assert_eq!(display_name("_ZdaPv", "elf"), "operator_delete_array");
+    assert_eq!(
+        display_name("_ZN3FooaSERKS_", "elf"),
+        "Foo::operator_assign"
+    );
+    assert_eq!(display_name("_ZNK3FooeqERKS_", "elf"), "Foo::operator_eq");
+    assert_eq!(
+        display_name(
+            "_ZNSt6__ndk113basic_ostreamIcNS_11char_traitsIcEEElsEi",
+            "elf"
+        ),
+        "std::basic_ostream_char_std_char_traits_char_::operator_shl"
+    );
+    // A special name keeps its symbol: a vtable is not its class, and a
+    // thunk adjusts `this` before it reaches the function it names.
+    assert_eq!(display_name("_ZTV6Animal", "elf"), "_ZTV6Animal");
+    assert_eq!(
+        display_name("_ZThn8_N6Animal5speakEv", "elf"),
+        "_ZThn8_N6Animal5speakEv"
+    );
+    assert_eq!(cxx_identifier("A::operator()"), "A::operator_call");
+    assert_eq!(cxx_identifier("A::operator bool"), "A::operator_bool");
+    assert_eq!(cxx_identifier("A::operatorX"), "A::operatorX");
+    assert_eq!(cxx_identifier("f<ns::T>::g"), "f_ns_T_::g");
+}
+
+#[test]
 fn x86_plt_entries_are_found_at_every_entry_point() {
     // endbr64; bnd jmp [rip+0x10] at 0x1000 (Intel SDM encodings): the
     // jump is at 0x1005 and ends at 0x100b, so the slot is 0x101b.

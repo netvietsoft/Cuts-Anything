@@ -600,6 +600,34 @@ fn inspect_file_bytes_health(display_path: &str, bytes: &[u8]) -> FileDiagnostic
     }
 
     let lower = display_path.to_ascii_lowercase();
+    let lower_slash = lower.replace('\\', "/");
+    let base_name = lower_slash.rsplit('/').next().unwrap_or(&lower_slash);
+    if matches!(base_name, "unity default resources" | "unity_builtin_extra") {
+        return make_file_record(
+            display_path.to_owned(),
+            "KnownEngineAsset",
+            len,
+            None,
+            FileIssueKind::Healthy,
+            100.0,
+            "Standard Unity built-in engine resource blob".into(),
+            String::new(),
+        );
+    }
+    if lower_slash.contains("assets/com/appsflyer/internal/")
+        || lower_slash.contains("assets/dexopt/")
+    {
+        return make_file_record(
+            display_path.to_owned(),
+            "ThirdPartyOpaqueBlob",
+            len,
+            None,
+            FileIssueKind::Healthy,
+            100.0,
+            "Known third-party SDK opaque telemetry or ART dexopt metadata blob".into(),
+            String::new(),
+        );
+    }
     let ext = Path::new(&lower)
         .extension()
         .and_then(|s| s.to_str())
@@ -1063,7 +1091,10 @@ fn manifest_requires_abi_split(xml: &str) -> bool {
             }
         }
     }
-    false
+    lower.contains("issplitrequired=\"true\"")
+        || lower.contains("issplitrequired='true'")
+        || (lower.contains("com.android.vending.splits.required")
+            && (lower.contains("value=\"true\"") || lower.contains("value='true'")))
 }
 
 fn scan_zip_archive_entries<R: Read + Seek>(
@@ -1365,15 +1396,16 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
     }
     let requires_abi_split = manifest_xmls.iter().any(|x| manifest_requires_abi_split(x));
     let has_any_so = observed_names_lower.iter().any(|p| p.ends_with(".so"));
-    if requires_abi_split && !has_any_so && input.binaries.is_empty() {
+    let is_split_base_missing_abi = requires_abi_split && !has_any_so && input.binaries.is_empty();
+    if is_split_base_missing_abi {
         records.push(make_file_record(
             "split_config.<abi>.apk".into(),
             "AndroidAbiSplit",
             0,
             None,
-            FileIssueKind::MissingDependency,
+            FileIssueKind::PartialDecode,
             0.0,
-            "[CUTS-SPLIT-MISSING-ABI] AndroidManifest declares requiredSplitTypes with ABI split, so native .so libraries are absent from this Base APK".into(),
+            "[CUTS-SPLIT-ABI-MISSING] AndroidManifest declares requiredSplitTypes/isSplitRequired with ABI split, so native .so libraries are absent from this Base APK".into(),
             "Supply split_config.<abi>.apk or the full .apks/.xapk bundle for native C++/JNI analysis.".into(),
         ));
     }
@@ -1428,14 +1460,29 @@ fn audit_files(input: &SarDiagnosticsInput<'_>) -> Vec<FileDiagnosticRecord> {
                             .iter()
                             .any(|b| b.source_path.to_ascii_lowercase().ends_with(&so_name));
                     if !found && missing_libs.insert(so_name.clone()) {
+                        let (cat, reason) = if is_split_base_missing_abi {
+                            (
+                                FileIssueKind::PartialDecode,
+                                format!(
+                                    "[CUTS-SPLIT-ABI-MISSING] `{owner}` calls `System.loadLibrary(\"{lib_name}\")`, deferred because ABI split is absent"
+                                ),
+                            )
+                        } else {
+                            (
+                                FileIssueKind::MissingDependency,
+                                format!(
+                                    "`{owner}` calls `System.loadLibrary(\"{lib_name}\")` but `{so_name}` is missing"
+                                ),
+                            )
+                        };
                         records.push(make_file_record(
                             so_name.clone(),
                             "NativeSharedLib",
                             0,
                             None,
-                            FileIssueKind::MissingDependency,
+                            cat,
                             0.0,
-                            format!("`{owner}` calls `System.loadLibrary(\"{lib_name}\")` but `{so_name}` is missing"),
+                            reason,
                             format!("Include `{so_name}` for this ABI inside `lib/<abi>/`."),
                         ));
                     }
@@ -2151,6 +2198,9 @@ fn run_process_connectivity_tests(
         .collect();
 
     // 1. Cross-Layer JNI Bridges
+    let split_abi_missing = files
+        .iter()
+        .any(|f| f.reason.contains("[CUTS-SPLIT-ABI-MISSING]"));
     for (idx, jb) in input.jni_bridges.iter().enumerate() {
         if tests.len() >= MAX_PROCESS_TESTS {
             break;
@@ -2210,10 +2260,13 @@ fn run_process_connectivity_tests(
 
         let mut broken_at = None;
         let hop2_ok = jb.native_va.is_some() && !native_file_bad && !fn_is_broken(target_cat);
-        if !hop2_ok {
+        let deferred_split = !hop2_ok && split_abi_missing && jb.native_va.is_none();
+        if !hop2_ok && !deferred_split {
             broken_at = Some(2);
         }
-        let status = if broken_at.is_some() {
+        let status = if deferred_split {
+            ProcessTestStatus::Degraded
+        } else if broken_at.is_some() {
             ProcessTestStatus::Failed
         } else if matches!(
             target_cat,
@@ -2225,20 +2278,27 @@ fn run_process_connectivity_tests(
         };
         let lib_disp = jb.native_library.as_deref().unwrap_or("<missing .so>");
         let va_disp = jb.native_va.as_deref().unwrap_or("<unresolved VA>");
-        let notif = match status {
-            ProcessTestStatus::Passed => format!(
-                "[CUTS-FLOW-PASS] JNI chain `{caller}` -> `{}` ({lib_disp}@{va_disp}) connected cleanly",
+        let notif = if deferred_split {
+            format!(
+                "[CUTS-SPLIT-ABI-MISSING] JNI chain `{caller}` -> `{}` deferred because ABI split is absent",
                 jb.jni_symbol
-            ),
-            ProcessTestStatus::Degraded => format!(
-                "[CUTS-FLOW-WARN] JNI chain `{caller}` -> `{}` reachable but native target is {}",
-                jb.jni_symbol,
-                target_cat.tag()
-            ),
-            ProcessTestStatus::Failed => format!(
-                "[CUTS-FLOW-BROKEN] JNI chain `{caller}` -> `{}` broken at Hop 2 ({lib_disp}@{va_disp})",
-                jb.jni_symbol
-            ),
+            )
+        } else {
+            match status {
+                ProcessTestStatus::Passed => format!(
+                    "[CUTS-FLOW-PASS] JNI chain `{caller}` -> `{}` ({lib_disp}@{va_disp}) connected cleanly",
+                    jb.jni_symbol
+                ),
+                ProcessTestStatus::Degraded => format!(
+                    "[CUTS-FLOW-WARN] JNI chain `{caller}` -> `{}` reachable but native target is {}",
+                    jb.jni_symbol,
+                    target_cat.tag()
+                ),
+                ProcessTestStatus::Failed => format!(
+                    "[CUTS-FLOW-BROKEN] JNI chain `{caller}` -> `{}` broken at Hop 2 ({lib_disp}@{va_disp})",
+                    jb.jni_symbol
+                ),
+            }
         };
         tests.push(ProcessConnectivityTest {
             process_id: format!("proc_jni_{idx}"),
@@ -3702,6 +3762,7 @@ pub fn diagnose_path_or_workspace(
                             signing_chains: chains,
                             openapi_yaml,
                             written_files: Vec::new(),
+                            warnings: Vec::new(),
                         })
                     }
                 });

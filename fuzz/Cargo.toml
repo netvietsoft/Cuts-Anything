@@ -532,3 +532,31 @@ path = "fuzz_targets/fuzz_aab_and_xamarin_blob.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fuzz_wwise_bank"
+path = "fuzz_targets/fuzz_wwise_bank.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_cocos_jsc"
+path = "fuzz_targets/fuzz_cocos_jsc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_spine_v37"
+path = "fuzz_targets/fuzz_spine_v37.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_fsb5_adpcm_vorbis"
+path = "fuzz_targets/fuzz_fsb5_adpcm_vorbis.rs"
+test = false
+doc = false
+bench = false

@@ -502,6 +502,7 @@ mod tests {
             signing_chains: Vec::new(),
             openapi_yaml: None,
             written_files: Vec::new(),
+            warnings: Vec::new(),
         };
 
         let dir = crate::oss_resolver::create_scoped_temp_dir("twin_test").unwrap();

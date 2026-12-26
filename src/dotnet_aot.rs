@@ -42,9 +42,12 @@ pub const SEC_RUNTIME_FUNCTIONS: u32 = 102;
 pub const SEC_METHOD_DEF_ENTRIES: u32 = 103;
 pub const SEC_EXCEPTION_INFO: u32 = 104;
 pub const SEC_FROZEN_OBJECTS: u32 = 204;
+pub const SEC_FROZEN_OBJECTS_V8: u32 = 206;
+pub const SEC_DEHYDRATED_DATA_V8: u32 = 207;
 pub const SEC_STACK_TRACE_METADATA: u32 = 305;
 pub const SEC_STACK_TRACE_RVA_MAP: u32 = 306;
 pub const SEC_DEHYDRATED_DATA: u32 = 309;
+pub const SEC_NATIVE_FORMAT_METADATA: u32 = 325;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RtrSectionRow {
@@ -164,7 +167,13 @@ pub fn parse_rtr_header(bytes: &[u8]) -> Option<RtrHeaderInfo> {
             let section_id = r32(bytes, ro)?;
             let r_flags = r32(bytes, ro + 4)?;
             let start = r64(bytes, ro + 8)?;
-            let end = r64(bytes, ro + 16)?;
+            let raw_end = r64(bytes, ro + 16)?;
+            // In .NET 8/9/10 RTR v9+, rows without `HasEndPointer` (`flags & 1 == 0`) store `end = 0`.
+            let end = if (r_flags & 1) == 0 && raw_end == 0 {
+                start
+            } else {
+                raw_end
+            };
             if end < start || section_id > 1024 {
                 valid = false;
                 break;
@@ -629,6 +638,162 @@ pub fn lift_nativeaot_c_to_csharp(
     out
 }
 
+/// Exact `.NET 8/9/10` `RehydrateData` interpreter (section `207`) verified against RTR v9.1.
+/// Command encoding: `cmd = b & 7`, `payload = b >> 3` (extra 1..=3 LE bytes when `payload > 0x1c`).
+pub fn hydrate_dehydrated_data_v9(bytes: &[u8], sec207: &RtrSectionRow) -> Option<(u64, Vec<u8>)> {
+    let stream = slice_by_offset_or_va(bytes, sec207.start, sec207.end)?;
+    if stream.len() < 4 {
+        return None;
+    }
+    let rel0 = i32::from_le_bytes(stream[0..4].try_into().ok()?);
+    let dest_base_va = (sec207.start as i64).checked_add(i64::from(rel0))? as u64;
+    let mut out = Vec::with_capacity(stream.len().saturating_mul(2).min(MAX_HYDRATED_BYTES));
+    let mut pos = 4usize;
+
+    while pos < stream.len() && out.len() <= MAX_HYDRATED_BYTES {
+        let tag = stream[pos];
+        pos += 1;
+        let cmd = tag & 7;
+        let mut pay = usize::from(tag >> 3);
+        if pay > 0x1c {
+            let extra = pay - 0x1c;
+            if extra > 4 || pos.checked_add(extra)? > stream.len() {
+                break;
+            }
+            let mut val = 0usize;
+            for ei in 0..extra {
+                val |= usize::from(stream[pos + ei]) << (ei * 8);
+            }
+            pos += extra;
+            pay = 0x1cusize.checked_add(val)?;
+        }
+        match cmd {
+            0 => {
+                let end = pos.checked_add(pay)?;
+                if end > stream.len() || out.len().saturating_add(pay) > MAX_HYDRATED_BYTES {
+                    break;
+                }
+                out.extend_from_slice(&stream[pos..end]);
+                pos = end;
+            }
+            1 => {
+                if out.len().saturating_add(pay) > MAX_HYDRATED_BYTES {
+                    break;
+                }
+                out.resize(out.len() + pay, 0u8);
+            }
+            2 | 3 => {
+                let fix_off = u64::try_from(pay).ok()?.checked_mul(4)?;
+                let fix_va = sec207.end.checked_add(fix_off)?;
+                let fix_sl = slice_by_offset_or_va(bytes, fix_va, fix_va.checked_add(4)?)?;
+                let rel = i32::from_le_bytes(fix_sl.try_into().ok()?);
+                let target_va = (fix_va as i64).wrapping_add(i64::from(rel)) as u64;
+                if cmd == 3 {
+                    out.extend_from_slice(&target_va.to_le_bytes());
+                } else {
+                    let cur_va = dest_base_va.wrapping_add(out.len() as u64);
+                    let delta = (target_va as i64).wrapping_sub(cur_va as i64) as i32;
+                    out.extend_from_slice(&delta.to_le_bytes());
+                }
+            }
+            4 | 5 => {
+                for _ in 0..pay {
+                    let end = pos.checked_add(4)?;
+                    if end > stream.len() || out.len().saturating_add(8) > MAX_HYDRATED_BYTES {
+                        return Some((dest_base_va, out));
+                    }
+                    let inline_va = sec207.start.wrapping_add(pos as u64);
+                    let rel = i32::from_le_bytes(stream[pos..end].try_into().ok()?);
+                    pos = end;
+                    let target_va = (inline_va as i64).wrapping_add(i64::from(rel)) as u64;
+                    if cmd == 5 {
+                        out.extend_from_slice(&target_va.to_le_bytes());
+                    } else {
+                        let cur_va = dest_base_va.wrapping_add(out.len() as u64);
+                        let delta = (target_va as i64).wrapping_sub(cur_va as i64) as i32;
+                        out.extend_from_slice(&delta.to_le_bytes());
+                    }
+                }
+            }
+            _ => break,
+        }
+    }
+    Some((dest_base_va, out))
+}
+
+fn extract_frozen_strings_and_mts_v9(
+    hyd: &[u8],
+    dest_base_va: u64,
+    f_start: u64,
+    f_end: u64,
+) -> (BTreeMap<u64, String>, Vec<NativeAotMethodTable>) {
+    let rel_s = f_start.saturating_sub(dest_base_va) as usize;
+    let rel_e = f_end.saturating_sub(dest_base_va) as usize;
+    if rel_s >= rel_e || rel_e > hyd.len() {
+        return (BTreeMap::new(), Vec::new());
+    }
+    let frozen = &hyd[rel_s..rel_e];
+    // Find the dominant valid UTF-16LE `System.String` MethodTable VA in `FrozenObjectRegion`.
+    let mut mt_counts: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut mt_seen: BTreeSet<u64> = BTreeSet::new();
+    let hyd_end = dest_base_va.saturating_add(hyd.len() as u64);
+    let mut pos = 0usize;
+    while pos + 16 <= frozen.len() {
+        let mt = r64(frozen, pos).unwrap_or(0);
+        if mt >= dest_base_va && mt + 16 <= hyd_end {
+            mt_seen.insert(mt);
+            let slen = r32(frozen, pos + 8).unwrap_or(0) as usize;
+            if (2..=512).contains(&slen)
+                && let Some(cend) = pos.checked_add(12 + slen * 2)
+                && cend <= frozen.len()
+            {
+                let u16s_ok = frozen[pos + 12..cend].chunks_exact(2).all(|c| {
+                    let u = u16::from_le_bytes([c[0], c[1]]);
+                    matches!(u, 9 | 10 | 13 | 0x20..=0x7e)
+                });
+                if u16s_ok {
+                    *mt_counts.entry(mt).or_insert(0) += 1;
+                }
+            }
+        }
+        pos += 8;
+    }
+    let string_mt = mt_counts
+        .into_iter()
+        .max_by_key(|&(_, cnt)| cnt)
+        .map(|(va, _)| va);
+    let strings = if let Some(smt) = string_mt {
+        extract_frozen_strings(frozen, f_start, Some(smt), 8)
+    } else {
+        BTreeMap::new()
+    };
+    let mut mts = Vec::new();
+    for mt_va in mt_seen.into_iter().take(MAX_METHOD_TABLES.min(512)) {
+        let mo = (mt_va - dest_base_va) as usize;
+        if mo + 24 <= hyd.len() {
+            let component_size = r16(hyd, mo).unwrap_or(0);
+            let base_size = r32(hyd, mo + 4).unwrap_or(0);
+            let parent_va =
+                r64(hyd, mo + 8).filter(|&p| p >= dest_base_va && p < hyd_end && p != mt_va);
+            if (8..=0x10_000).contains(&base_size) {
+                let gc_ref_offsets = decode_gcdesc_offsets(hyd, mo, base_size, 8);
+                mts.push(NativeAotMethodTable {
+                    va: mt_va,
+                    component_size,
+                    base_size,
+                    parent_va,
+                    vtable_slots: Vec::new(),
+                    interfaces: Vec::new(),
+                    gc_ref_offsets,
+                    is_string: Some(mt_va) == string_mt,
+                    resolved_fqn: None,
+                });
+            }
+        }
+    }
+    (strings, mts)
+}
+
 /// Decompile a `.NET NativeAOT` binary (bytes or file) into a structured C# report.
 pub fn decompile_nativeaot_bytes(
     bytes: &[u8],
@@ -643,19 +808,44 @@ pub fn decompile_nativeaot_bytes(
     let mut methods = Vec::new();
 
     if let Some(ref hdr) = rtr {
-        if let Some(sec) = hdr
+        // .NET 8/9/10 RTR v9+ path: Rehydrate section 207 -> decode frozen strings & MethodTables from section 206.
+        if let Some(sec207) = hdr
             .sections
             .iter()
-            .find(|s| s.section_id == SEC_DEHYDRATED_DATA)
+            .find(|s| s.section_id == SEC_DEHYDRATED_DATA_V8)
+            && let Some((dest_base_va, hyd)) = hydrate_dehydrated_data_v9(bytes, sec207)
+        {
+            dehydrated_bytes = hyd.len();
+            if let Some(sec206) = hdr
+                .sections
+                .iter()
+                .find(|s| s.section_id == SEC_FROZEN_OBJECTS_V8)
+            {
+                let (strs, mts) =
+                    extract_frozen_strings_and_mts_v9(&hyd, dest_base_va, sec206.start, sec206.end);
+                if !strs.is_empty() {
+                    frozen_strings = strs;
+                }
+                if !mts.is_empty() {
+                    method_tables = mts;
+                }
+            }
+        }
+        if dehydrated_bytes == 0
+            && let Some(sec) = hdr
+                .sections
+                .iter()
+                .find(|s| s.section_id == SEC_DEHYDRATED_DATA)
             && let Some(sl) = slice_by_offset_or_va(bytes, sec.start, sec.end)
             && let Ok(hyd) = hydrate_dehydrated_data(sl)
         {
             dehydrated_bytes = hyd.len();
         }
-        if let Some(sec) = hdr
-            .sections
-            .iter()
-            .find(|s| s.section_id == SEC_FROZEN_OBJECTS)
+        if frozen_strings.is_empty()
+            && let Some(sec) = hdr
+                .sections
+                .iter()
+                .find(|s| s.section_id == SEC_FROZEN_OBJECTS && s.end > s.start)
             && let Some(sl) = slice_by_offset_or_va(bytes, sec.start, sec.end)
         {
             frozen_strings = extract_frozen_strings(sl, sec.start, None, 8);

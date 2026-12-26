@@ -461,6 +461,14 @@ struct Printer<'a> {
     /// The use-types layer (`PassSet::USE_TYPES`): signed parameters, and
     /// the exact types of the casts the text prints.
     use_types: bool,
+    /// The use-types layer's plainer forms of what the text already says:
+    /// a call the header counts among the calls with inferred arguments
+    /// (`counted_in_header`) is not marked `/* arguments inferred */` as
+    /// well, its provenance keeping the arity; a system register read
+    /// (`__mrs_<register>()`) is not followed by the register it writes,
+    /// which the assignment names; and a bit field of a narrow value is
+    /// printed with C's shift and mask (`extract`).
+    plain_forms: bool,
 }
 
 /// What a value is given to, for the readable-text layer's implicit
@@ -2122,17 +2130,22 @@ impl Printer<'_> {
             Op::Extract { lo, v } => {
                 let from = self.bits(*v);
                 let source = is_standard(from) || from == 128;
+                // C promotes a source of 8 or 16 bits to `int`, which holds
+                // it whole: below the source's width its bits are the
+                // value's, signed or not, and a field lies there. The plain
+                // forms print those bits with C's operators too.
+                let shifted = from >= 32 || self.plain_forms;
                 if is_standard(bits) && source && *lo == 0 {
                     self.cast(line, id, &type_name(bits));
                     self.operand(line, *v, UNARY);
-                } else if is_standard(bits) && source && from >= 32 {
+                } else if is_standard(bits) && source && shifted {
                     self.cast(line, id, &type_name(bits));
                     line.text.push('(');
                     self.operand(line, *v, UNARY);
                     line.text.push(' ');
                     self.token(line, ">>", TokenKind::Operator, value.origin, value.basis);
                     let _ = write!(line.text, " {lo})");
-                } else if bits == 1 && source && from >= 32 {
+                } else if bits == 1 && source && shifted {
                     let parens = AND < min;
                     if parens {
                         line.text.push('(');
@@ -3035,7 +3048,11 @@ impl Printer<'_> {
             None,
             call.assumption,
         );
-        if self.explicit_call_arguments && call.arity == Source::Heuristic && !args.is_empty() {
+        if self.explicit_call_arguments
+            && call.arity == Source::Heuristic
+            && !args.is_empty()
+            && !(self.plain_forms && self.counted_in_header(call))
+        {
             line.text.push_str(" /* arguments inferred */");
         }
         // The routine the instruction calls when the name is the target it
@@ -3226,7 +3243,18 @@ impl Printer<'_> {
             line.text.push(')');
         } else {
             line.text.push(')');
-            if let Some(&(bind, _)) = results.first() {
+            // A system register read has one result, the register it
+            // writes, which the statement already names.
+            let system_read = matches!(
+                effect.as_ref(),
+                Effect::Aarch64System {
+                    op: crate::ir::Aarch64SystemOp::ReadRegister,
+                    ..
+                }
+            );
+            if let Some(&(bind, _)) = results.first()
+                && !(self.plain_forms && system_read)
+            {
                 let _ = write!(line.text, ".{}", written(bind));
             }
         }
@@ -5298,22 +5326,26 @@ impl Printer<'_> {
         }
     }
 
+    /// Whether the header counts `call` among the calls with inferred
+    /// arguments.
+    fn counted_in_header(&self, call: &RecoveredCall) -> bool {
+        // The stack probe is called under its own contract, read from its
+        // code, not under the convention.
+        !call.stack_probe
+            && if self.qualified_abi_header {
+                call.assumption.is_some()
+            } else {
+                call.convention.is_some()
+            }
+    }
+
     fn header(&mut self) {
         let function = self.function;
         let assumed: Vec<&RecoveredCall> = self
             .calls
             .calls
             .iter()
-            // The stack probe is called under its own contract, read from
-            // its code, not under the convention.
-            .filter(|call| !call.stack_probe)
-            .filter(|call| {
-                if self.qualified_abi_header {
-                    call.assumption.is_some()
-                } else {
-                    call.convention.is_some()
-                }
-            })
+            .filter(|call| self.counted_in_header(call))
             .collect();
         // What the text rests on, in one line.
         let mut parts = Vec::new();
@@ -5428,8 +5460,11 @@ impl Printer<'_> {
             ));
         }
         if self.condensed.quiet_canary_stores > 0 {
-            // The use-types layer: Darwin's guard is a variable of libSystem.
-            let guard = if self.condensed.quiet_darwin_canary {
+            // The use-types layer: Darwin's guard is a variable of libSystem,
+            // Android's a word of the thread's TLS block.
+            let guard = if self.condensed.quiet_tls_canary {
+                "at tpidr_el0+0x28"
+            } else if self.condensed.quiet_darwin_canary {
                 "__stack_chk_guard"
             } else {
                 "at fs:0x28"
@@ -6487,6 +6522,7 @@ fn emit_with(
             use_types: profile.has_exact_casts()
                 && profile.has_cast_types()
                 && profile.has_use_types(),
+            plain_forms: profile.has_use_types(),
         };
         printer.number_all(&tree.nodes);
         printer.header();

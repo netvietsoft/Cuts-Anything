@@ -4153,6 +4153,7 @@ impl<'a> Builder<'a> {
                 fragment_exits: Vec::new(),
                 vector_float_returns: false,
                 wave9_native: false,
+                tls_canary: false,
             },
             block_phis: vec![Vec::new(); blocks],
             phi_inputs: Default::default(),

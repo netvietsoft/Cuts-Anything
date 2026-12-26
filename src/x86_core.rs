@@ -117,6 +117,12 @@ fn lift_plain(instruction: &Instruction, schema_version: u32) -> (LiftStatus, Ve
     {
         return exact(effects);
     }
+    // VEX VZEROUPPER & 128-bit XMM VEX moves/bitwise/scalar FP, from IR schema 61 only.
+    if schema_version >= super::X86_VEX_SIMD_IR_SCHEMA_VERSION
+        && let Some(effects) = super::x86_simd::lift_vex_simd(instruction)
+    {
+        return exact(effects);
+    }
     if let Some(effects) = lift_core(instruction) {
         return exact(effects);
     }

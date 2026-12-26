@@ -84,6 +84,7 @@ pub struct KotlinDecompileOptions {
     pub only_kotlin: bool,
     pub semantic_names: bool,
     pub app_only: bool,
+    pub compose_clean: bool,
 }
 
 impl Default for KotlinDecompileOptions {
@@ -95,8 +96,25 @@ impl Default for KotlinDecompileOptions {
             only_kotlin: true,
             semantic_names: true,
             app_only: false,
+            compose_clean: true,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComposeScreenNode {
+    pub owner_class: String,
+    pub composable_name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub widgets_used: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_literals: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub color_literals: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub child_composables: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +159,8 @@ pub struct KotlinAstReport {
     pub files: Vec<DecompiledKotlinFile>,
     pub oss_report: OssResolutionReport,
     pub symbol_suggestions: Vec<SymbolSuggestion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub compose_screens: Vec<ComposeScreenNode>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -559,6 +579,8 @@ fn parse_string_table_types(bytes: &[u8], d2: &[String]) -> Vec<String> {
                             while pk.has_more() {
                                 if let Some(v) = pk.varint() {
                                     rec.substring_indices.push(v as i32);
+                                } else {
+                                    break;
                                 }
                             }
                         }
@@ -574,6 +596,8 @@ fn parse_string_table_types(bytes: &[u8], d2: &[String]) -> Vec<String> {
                             while pk.has_more() {
                                 if let Some(v) = pk.varint() {
                                     rec.replace_chars.push(v as i32);
+                                } else {
+                                    break;
                                 }
                             }
                         }
@@ -909,6 +933,8 @@ pub fn decode_kotlin_metadata_proto(meta: &DexKotlinMetadata) -> Option<KtClassO
                         while pk.has_more() {
                             if let Some(v) = pk.varint() {
                                 out.supertype_ids.push(v as i32);
+                            } else {
+                                break;
                             }
                         }
                     }
@@ -1497,6 +1523,265 @@ fn extract_methods_from_java_source(
     (fields, methods)
 }
 
+fn detect_composable_param_cutoff(
+    params: &[(String, String)],
+    body_lines: &[String],
+) -> Option<usize> {
+    let has_composer_param = params
+        .iter()
+        .position(|(t, _)| t.ends_with("Composer") || t == "androidx.compose.runtime.Composer");
+    if let Some(idx) = has_composer_param {
+        return Some(idx);
+    }
+    if body_lines
+        .iter()
+        .any(|l| l.contains("startRestartGroup(") || l.contains("endRestartGroup("))
+    {
+        return Some(params.len());
+    }
+    None
+}
+
+fn is_compose_boilerplate_line(line: &str) -> bool {
+    const MARKERS: &[&str] = &[
+        "startRestartGroup(",
+        "endRestartGroup(",
+        "updateScope(",
+        "isTraceInProgress(",
+        "traceEventStart(",
+        "traceEventEnd(",
+        "sourceInformation(",
+        "sourceInformationMarkerStart(",
+        "sourceInformationMarkerEnd(",
+        "skipToGroupEnd(",
+        "getSkipping(",
+        "updateChangedFlags(",
+        "startReplaceGroup(",
+        "endReplaceGroup(",
+        "startReplaceableGroup(",
+        "endReplaceableGroup(",
+    ];
+    let t = line.trim();
+    MARKERS.iter().any(|m| t.contains(m))
+        || (t.contains("$dirty")
+            && (t.contains("val ") || t.contains("var ") || t.contains("if (")))
+        || (t.starts_with("if (") && t.contains("endRestartGroup"))
+}
+
+fn extract_quoted_arg_after(line: &str, needle: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = 0usize;
+    while let Some(rel) = line[cur..].find(needle) {
+        let s = cur + rel + needle.len();
+        if let Some(end) = line[s..].find('"') {
+            let val = &line[s..s + end];
+            if !val.is_empty() && val.len() <= 128 {
+                out.push(val.to_owned());
+            }
+            cur = s + end + 1;
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+pub fn clean_composable_kotlin_source(source: &str) -> String {
+    let mut out = Vec::new();
+    let lines: Vec<&str> = source.lines().collect();
+    let mut i = 0usize;
+    while i < lines.len() {
+        let line = lines[i];
+        let t = line.trim();
+        if is_compose_boilerplate_line(t) {
+            i += 1;
+            continue;
+        }
+        // Rewrite `fun Name(..., composer: Composer, $changed: Int[, $default: Int])`
+        if let Some(fun_pos) = line.find("fun ")
+            && let Some(open_rel) = line[fun_pos..].find('(')
+            && let Some(close_rel) = line[fun_pos + open_rel..].find(')')
+            && (line.contains("Composer") || line.contains("$changed"))
+        {
+            let indent = &line[..fun_pos];
+            let p_start = fun_pos + open_rel + 1;
+            let p_end = fun_pos + open_rel + close_rel;
+            let params_raw = &line[p_start..p_end];
+            let cleaned_params: Vec<&str> = params_raw
+                .split(',')
+                .map(str::trim)
+                .filter(|p| {
+                    !p.is_empty()
+                        && !p.contains("Composer")
+                        && !p.contains("$changed")
+                        && !p.contains("$default")
+                })
+                .collect();
+            if !out
+                .last()
+                .is_some_and(|l: &String| l.trim() == "@Composable")
+            {
+                out.push(format!("{indent}@Composable"));
+            }
+            out.push(format!(
+                "{}{}{}",
+                &line[..p_start],
+                cleaned_params.join(", "),
+                &line[p_end..]
+            ));
+            i += 1;
+            continue;
+        }
+        out.push(line.to_owned());
+        i += 1;
+    }
+    out.join("\n")
+}
+
+pub fn extract_compose_screens_from_files(
+    files: &[DecompiledKotlinFile],
+) -> Vec<ComposeScreenNode> {
+    const WIDGETS: &[&str] = &[
+        "Scaffold",
+        "TopAppBar",
+        "NavigationBar",
+        "LazyColumn",
+        "LazyRow",
+        "Row",
+        "Column",
+        "Box",
+        "Text",
+        "Button",
+        "OutlinedButton",
+        "IconButton",
+        "Image",
+        "Icon",
+        "Card",
+        "ModalBottomSheet",
+        "AlertDialog",
+        "TextField",
+        "Surface",
+        "NavHost",
+    ];
+    let mut nodes = Vec::new();
+    for f in files {
+        let mut cur_name: Option<String> = None;
+        let mut pending_comp = false;
+        let mut widgets = std::collections::BTreeSet::new();
+        let mut routes = std::collections::BTreeSet::new();
+        let mut texts = Vec::new();
+        let mut colors = std::collections::BTreeSet::new();
+        let mut children = std::collections::BTreeSet::new();
+        let mut depth = 0i32;
+
+        let flush = |nodes: &mut Vec<ComposeScreenNode>,
+                     cur: &mut Option<String>,
+                     w: &mut std::collections::BTreeSet<String>,
+                     r: &mut std::collections::BTreeSet<String>,
+                     tx: &mut Vec<String>,
+                     cl: &mut std::collections::BTreeSet<String>,
+                     ch: &mut std::collections::BTreeSet<String>| {
+            if let Some(cname) = cur.take() {
+                nodes.push(ComposeScreenNode {
+                    owner_class: f.fqn.clone(),
+                    composable_name: cname,
+                    widgets_used: w.iter().cloned().collect(),
+                    routes: r.iter().cloned().collect(),
+                    text_literals: std::mem::take(tx),
+                    color_literals: cl.iter().cloned().collect(),
+                    child_composables: ch.iter().cloned().collect(),
+                });
+            }
+            w.clear();
+            r.clear();
+            tx.clear();
+            cl.clear();
+            ch.clear();
+        };
+
+        for line in f.kotlin_source.lines() {
+            let t = line.trim();
+            if t == "@Composable" {
+                pending_comp = true;
+                continue;
+            }
+            if pending_comp && let Some(fp) = t.find("fun ") {
+                let rest = &t[fp + 4..];
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                cur_name = (!name.is_empty()).then_some(name);
+                pending_comp = false;
+                depth = 0;
+            }
+            if cur_name.is_some() {
+                for &wg in WIDGETS {
+                    if t.contains(&format!("{wg}(")) || t.contains(&format!("{wg} {{")) || t == wg {
+                        widgets.insert(wg.to_owned());
+                    }
+                }
+                for rt in extract_quoted_arg_after(t, "composable(\"") {
+                    routes.insert(rt);
+                }
+                for tx in extract_quoted_arg_after(t, "Text(\"") {
+                    if texts.len() < 32 {
+                        texts.push(tx);
+                    }
+                }
+                let mut cc = 0usize;
+                while let Some(rel) = t[cc..].find("Color(0x") {
+                    let s = cc + rel;
+                    if let Some(end) = t[s..].find(')') {
+                        colors.insert(t[s..s + end + 1].to_owned());
+                        cc = s + end + 1;
+                    } else {
+                        break;
+                    }
+                }
+                if let Some(call_end) = t.find('(') {
+                    let head = t[..call_end].trim();
+                    if head.len() > 2
+                        && head.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                        && head.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                        && !WIDGETS.contains(&head)
+                    {
+                        children.insert(head.to_owned());
+                    }
+                }
+                for c in t.chars() {
+                    if c == '{' {
+                        depth += 1;
+                    } else if c == '}' {
+                        depth -= 1;
+                    }
+                }
+                if depth <= 0 && t.contains('}') {
+                    flush(
+                        &mut nodes,
+                        &mut cur_name,
+                        &mut widgets,
+                        &mut routes,
+                        &mut texts,
+                        &mut colors,
+                        &mut children,
+                    );
+                }
+            }
+        }
+        flush(
+            &mut nodes,
+            &mut cur_name,
+            &mut widgets,
+            &mut routes,
+            &mut texts,
+            &mut colors,
+            &mut children,
+        );
+    }
+    nodes
+}
+
 fn render_kotlin_source(
     fqn: &str,
     decl_kind: KotlinDeclKind,
@@ -1762,12 +2047,15 @@ fn render_kotlin_source(
         }
 
         // Strip trailing Kotlin Continuation param for suspend fun
+        let compose_cutoff = detect_composable_param_cutoff(&m.params, &m.body_lines);
         let eff_params: Vec<(String, String)> = if is_suspend
             && m.params
                 .last()
                 .is_some_and(|(t, _)| t.contains("Continuation"))
         {
             m.params[..m.params.len() - 1].to_vec()
+        } else if let Some(cut) = compose_cutoff {
+            m.params[..cut].to_vec()
         } else {
             m.params.clone()
         };
@@ -1928,6 +2216,7 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
             files: Vec::new(),
             oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), Vec::new()),
             symbol_suggestions: Vec::new(),
+            compose_screens: Vec::new(),
         });
     }
 
@@ -1993,8 +2282,11 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
             sup,
             ifaces,
         );
-        let (kotlin_source, susp_unfolded) =
+        let (mut kotlin_source, susp_unfolded) =
             crate::state_flow::unfold_kotlin_coroutines(&raw_kotlin_source);
+        if opts.compose_clean {
+            kotlin_source = clean_composable_kotlin_source(&kotlin_source);
+        }
         let susp_cnt = susp_raw + susp_unfolded;
         functions_lifted += fn_cnt;
         suspend_functions_lifted += susp_cnt;
@@ -2026,6 +2318,11 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
         oss_resolver::detect_jvm_oss(&[], &[], &[], None, opts.oss_policy, None)
     });
 
+    let compose_screens = if opts.compose_clean {
+        extract_compose_screens_from_files(&files)
+    } else {
+        Vec::new()
+    };
     Ok(KotlinAstReport {
         status: "ok".into(),
         metadata_classes_found: kotlin_metas.len(),
@@ -2037,12 +2334,23 @@ pub fn decompile_dex_kotlin_bytes_with_pkg(
         files,
         oss_report,
         symbol_suggestions: jreport.symbol_suggestions,
+        compose_screens,
     })
 }
 
 pub fn decompile_kotlin_path(
     path: &Path,
     opts: &KotlinDecompileOptions,
+) -> Result<KotlinAstReport, String> {
+    decompile_kotlin_path_with_parallel(path, opts, true)
+}
+
+/// Wave 9.2: Streaming `ZipArchive<File>` (removes 800 MB `fs::read` & 8,192 entry cap)
+/// with optional `std::thread::scope` parallel multi-DEX `class_def` ranking.
+pub fn decompile_kotlin_path_with_parallel(
+    path: &Path,
+    opts: &KotlinDecompileOptions,
+    parallel_dex: bool,
 ) -> Result<KotlinAstReport, String> {
     if crate::split_apk::is_split_container_path(path) {
         let vc = crate::split_apk::VirtualSplitContainer::open(path).map_err(|e| e.to_string())?;
@@ -2055,119 +2363,110 @@ pub fn decompile_kotlin_path(
                         && (n.starts_with("dex/classes") || n.contains("/dex/classes")))
             })
             .map_err(|e| e.to_string())?;
-        let mut merged_files = Vec::new();
-        let mut meta_total = 0usize;
-        let mut skipped_total = 0usize;
-        let mut fns_total = 0usize;
-        let mut susp_total = 0usize;
-        let mut ext_total = 0usize;
-        let mut oss_acc = Vec::new();
-        let mut sug_acc = Vec::new();
-        let cap = opts.max_classes;
-        for (_, _, blob) in dex_entries {
-            let mut slice_opts = opts.clone();
-            if let Some(m) = cap {
-                let rem = m.saturating_sub(merged_files.len());
-                if rem == 0 {
-                    break;
-                }
-                slice_opts.max_classes = Some(rem);
-            }
-            if let Ok(rep) =
-                decompile_dex_kotlin_bytes_with_pkg(&blob, &slice_opts, None, app_pkg.as_deref())
-            {
-                meta_total += rep.metadata_classes_found;
-                skipped_total += rep.oss_classes_skipped;
-                fns_total += rep.functions_lifted;
-                susp_total += rep.suspend_functions_lifted;
-                ext_total += rep.external_functions_lifted;
-                oss_acc.push(rep.oss_report);
-                sug_acc.extend(rep.symbol_suggestions);
-                for f in rep.files {
-                    if opts.app_only
-                        && opts.class_filter.is_none()
-                        && crate::dalvik_java::is_known_ad_or_framework_class(
-                            &f.fqn,
-                            app_pkg.as_deref(),
-                        )
-                    {
-                        skipped_total += 1;
-                        continue;
-                    }
-                    merged_files.push(f);
-                    if let Some(m) = cap
-                        && merged_files.len() >= m
-                    {
-                        break;
-                    }
-                }
-                if let Some(m) = cap
-                    && merged_files.len() >= m
-                {
-                    break;
-                }
-            }
-        }
-        merged_files.sort_by_key(|f| {
-            let is_sdk =
-                crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg.as_deref());
-            let is_app = app_pkg
-                .as_deref()
-                .is_some_and(|p| !p.is_empty() && f.fqn.starts_with(p));
-            if is_app && !is_sdk {
-                0u8
-            } else if !is_sdk {
-                1
-            } else {
-                2
-            }
-        });
-        if let Some(m) = opts.max_classes {
-            merged_files.truncate(m);
-        }
-        return Ok(KotlinAstReport {
-            status: "ok".into(),
-            metadata_classes_found: meta_total,
-            classes_emitted: merged_files.len(),
-            oss_classes_skipped: skipped_total,
-            functions_lifted: fns_total,
-            suspend_functions_lifted: susp_total,
-            external_functions_lifted: ext_total,
-            files: merged_files,
-            oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
-            symbol_suggestions: sug_acc,
-        });
+        let dex_blobs: Vec<Vec<u8>> = dex_entries.into_iter().map(|(_, _, b)| b).collect();
+        return decompile_multi_dex_kotlin(&dex_blobs, opts, app_pkg.as_deref(), parallel_dex);
     }
-    let bytes = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-    if bytes.starts_with(b"dex\n") {
+
+    // Read only 4-byte magic first so huge 800 MB APKs are streamed via `ZipArchive<File>`.
+    let mut magic = [0u8; 4];
+    let magic_len = fs::File::open(path)
+        .and_then(|mut f| f.read(&mut magic))
+        .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+    if magic_len >= 4 && &magic == b"dex\n" {
+        let bytes =
+            fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         return decompile_dex_kotlin_bytes(&bytes, opts, None).map_err(str::to_owned);
     }
-    // Single .class or .jar/.apk archive
+
     let mut class_blobs = Vec::new();
     let mut dex_blobs = Vec::new();
-    if bytes.starts_with(b"\xca\xfe\xba\xbe") {
+    let mut apk_pkg: Option<String> = None;
+    if magic_len >= 4 && &magic == b"\xca\xfe\xba\xbe" {
+        let bytes =
+            fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         class_blobs.push(bytes);
-    } else if bytes.starts_with(b"PK\x03\x04") {
-        let cursor = std::io::Cursor::new(bytes);
-        let mut archive = zip::ZipArchive::new(cursor)
+    } else if magic_len >= 4 && &magic == b"PK\x03\x04" {
+        let file =
+            fs::File::open(path).map_err(|e| format!("failed to open {}: {e}", path.display()))?;
+        let mut archive = zip::ZipArchive::new(file)
             .map_err(|e| format!("failed to open archive {}: {e}", path.display()))?;
-        for idx in 0..archive.len().min(8192) {
-            let Ok(mut entry) = archive.by_index(idx) else {
+
+        // Extract `package="..."` from `AndroidManifest.xml` so single-APK `app_only` prioritizes app DEX first.
+        if let Ok(mut entry) = archive.by_name("AndroidManifest.xml")
+            && entry.size() <= 8 * 1024 * 1024
+        {
+            let mut m_buf = Vec::with_capacity((entry.size() as usize).min(256 * 1024));
+            if entry.read_to_end(&mut m_buf).is_ok() {
+                apk_pkg = crate::android_axml::decode(&m_buf, false)
+                    .ok()
+                    .and_then(|rep| rep.manifest)
+                    .and_then(|m| m.package)
+                    .filter(|p| !p.is_empty());
+            }
+        }
+
+        // Fast direct lookup for `classes.dex`, `classes2.dex`..`classes128.dex` (instant even on 50k-entry APKs).
+        let mut seen_dex = BTreeSet::new();
+        for idx in 1..=128usize {
+            let name = if idx == 1 {
+                "classes.dex".to_owned()
+            } else {
+                format!("classes{idx}.dex")
+            };
+            if let Ok(mut entry) = archive.by_name(&name)
+                && entry.size() <= 128 * 1024 * 1024
+            {
+                let mut buf = Vec::with_capacity((entry.size() as usize).min(4 * 1024 * 1024));
+                if entry.read_to_end(&mut buf).is_ok() {
+                    seen_dex.insert(name);
+                    dex_blobs.push(buf);
+                }
+            }
+        }
+        // Fallback central-directory scan (up to 262,144 entries, zero payload read for assets).
+        let scan_cap = archive.len().min(262_144);
+        let mut dex_names = Vec::new();
+        let mut class_names = Vec::new();
+        for idx in 0..scan_cap {
+            let Ok(e) = archive.by_index_raw(idx) else {
                 continue;
             };
-            let Ok(ename_cow) = entry.name() else {
+            if e.is_dir() {
+                continue;
+            }
+            let Ok(name_cow) = e.name() else {
                 continue;
             };
-            let name = ename_cow.into_owned();
-            if name.starts_with("classes") && name.ends_with(".dex") {
+            let name = name_cow.into_owned();
+            if name.starts_with("classes") && name.ends_with(".dex") && !seen_dex.contains(&name) {
+                if e.size() <= 128 * 1024 * 1024 && dex_names.len() < 256 {
+                    dex_names.push(name);
+                }
+            } else if dex_blobs.is_empty()
+                && dex_names.is_empty()
+                && name.ends_with(".class")
+                && !name.ends_with("module-info.class")
+                && e.size() <= 8 * 1024 * 1024
+                && class_names.len() < 8192
+            {
+                class_names.push(name);
+            }
+        }
+        for name in dex_names {
+            if let Ok(mut entry) = archive.by_name(&name) {
                 let mut buf = Vec::new();
                 if entry.read_to_end(&mut buf).is_ok() {
                     dex_blobs.push(buf);
                 }
-            } else if name.ends_with(".class") && !name.ends_with("module-info.class") {
-                let mut buf = Vec::new();
-                if entry.read_to_end(&mut buf).is_ok() {
-                    class_blobs.push(buf);
+            }
+        }
+        if dex_blobs.is_empty() {
+            for name in class_names {
+                if let Ok(mut entry) = archive.by_name(&name) {
+                    let mut buf = Vec::new();
+                    if entry.read_to_end(&mut buf).is_ok() {
+                        class_blobs.push(buf);
+                    }
                 }
             }
         }
@@ -2179,54 +2478,7 @@ pub fn decompile_kotlin_path(
     }
 
     if !dex_blobs.is_empty() {
-        // Merge across DEX files
-        let mut merged_files = Vec::new();
-        let mut meta_total = 0usize;
-        let mut skipped_total = 0usize;
-        let mut fns_total = 0usize;
-        let mut susp_total = 0usize;
-        let mut ext_total = 0usize;
-        let mut oss_acc = Vec::new();
-        let mut sug_acc = Vec::new();
-        let cap = opts.max_classes;
-        for blob in &dex_blobs {
-            let mut slice_opts = opts.clone();
-            if let Some(m) = cap {
-                let rem = m.saturating_sub(merged_files.len());
-                if rem == 0 {
-                    break;
-                }
-                slice_opts.max_classes = Some(rem);
-            }
-            if let Ok(rep) = decompile_dex_kotlin_bytes_with_pkg(blob, &slice_opts, None, None) {
-                meta_total += rep.metadata_classes_found;
-                skipped_total += rep.oss_classes_skipped;
-                fns_total += rep.functions_lifted;
-                susp_total += rep.suspend_functions_lifted;
-                ext_total += rep.external_functions_lifted;
-                oss_acc.push(rep.oss_report);
-                sug_acc.extend(rep.symbol_suggestions);
-                merged_files.extend(rep.files);
-                if let Some(m) = cap
-                    && merged_files.len() >= m
-                {
-                    merged_files.truncate(m);
-                    break;
-                }
-            }
-        }
-        return Ok(KotlinAstReport {
-            status: "ok".into(),
-            metadata_classes_found: meta_total,
-            classes_emitted: merged_files.len(),
-            oss_classes_skipped: skipped_total,
-            functions_lifted: fns_total,
-            suspend_functions_lifted: susp_total,
-            external_functions_lifted: ext_total,
-            files: merged_files,
-            oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
-            symbol_suggestions: sug_acc,
-        });
+        return decompile_multi_dex_kotlin(&dex_blobs, opts, apk_pkg.as_deref(), parallel_dex);
     }
 
     // .class / .jar flow using jvm_java_ast + extract_jvm_kotlin_metadata
@@ -2280,8 +2532,11 @@ pub fn decompile_kotlin_path(
             jc.super_fqn.as_deref(),
             &jc.interfaces,
         );
-        let (kotlin_source, susp_unfolded) =
+        let (mut kotlin_source, susp_unfolded) =
             crate::state_flow::unfold_kotlin_coroutines(&raw_kotlin_source);
+        if opts.compose_clean {
+            kotlin_source = clean_composable_kotlin_source(&kotlin_source);
+        }
         let susp_cnt = susp_raw + susp_unfolded;
         functions_lifted += fn_cnt;
         suspend_functions_lifted += susp_cnt;
@@ -2303,6 +2558,11 @@ pub fn decompile_kotlin_path(
         });
     }
 
+    let compose_screens = if opts.compose_clean {
+        extract_compose_screens_from_files(&files)
+    } else {
+        Vec::new()
+    };
     Ok(KotlinAstReport {
         status: "ok".into(),
         metadata_classes_found: kt_metas.len(),
@@ -2314,6 +2574,7 @@ pub fn decompile_kotlin_path(
         files,
         oss_report: jreport.oss_report,
         symbol_suggestions: jreport.symbol_suggestions,
+        compose_screens,
     })
 }
 
@@ -2467,4 +2728,286 @@ public final class Greeter {
         assert!(!kt.contains("Intrinsics.checkNotNullParameter"));
         assert!(!kt.contains("/**") || kt.contains(" * "));
     }
+
+    #[test]
+    fn wave9_2_finds_classes_dex_beyond_8192_zip_entries() {
+        use std::io::Write as _;
+        let td = crate::oss_resolver::create_scoped_temp_dir("kt_big_zip").unwrap();
+        let apk_p = td.path().join("many_assets.apk");
+        {
+            let f = fs::File::create(&apk_p).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opt = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            for i in 0..8_250usize {
+                zw.start_file(format!("assets/a_{i}.bin"), opt).unwrap();
+                zw.write_all(b"x").unwrap();
+            }
+            // Place a minimal valid-magic classes.dex past index 8,250.
+            zw.start_file("classes.dex", opt).unwrap();
+            zw.write_all(b"dex\n035\0").unwrap();
+            zw.finish().unwrap();
+        }
+        // Should stream & find classes.dex past entry 8,192 (not fail with "unsupported" or "no valid JVM").
+        let res = decompile_kotlin_path(&apk_p, &KotlinDecompileOptions::default());
+        assert!(res.is_ok(), "unexpected error: {:?}", res.err());
+    }
+
+    #[test]
+    fn cleans_jetpack_compose_state_machine_and_extracts_ui_tree() {
+        let raw_kt = r#"package com.demo.ui;
+
+class HomeScreen {
+    fun HomeContent(title: String, composer: Composer, $changed: Int, $default: Int) {
+        composer = composer.startRestartGroup(12345)
+        if (ComposerKt.isTraceInProgress()) ComposerKt.traceEventStart(12345, $dirty, -1, "Home")
+        if (($dirty and 3) == 0 && composer.getSkipping()) { composer.skipToGroupEnd() }
+        Scaffold {
+            composable("home")
+            Text("Home")
+            val bg = Color(0xFF102030)
+            CustomBanner()
+        }
+        val endRestartGroup = composer.endRestartGroup()
+        if (endRestartGroup != null) endRestartGroup.updateScope { }
+    }
+}
+"#;
+        let cleaned = clean_composable_kotlin_source(raw_kt);
+        assert!(cleaned.contains("@Composable"), "{cleaned}");
+        assert!(
+            cleaned.contains("fun HomeContent(title: String)"),
+            "{cleaned}"
+        );
+        assert!(!cleaned.contains("startRestartGroup("), "{cleaned}");
+        assert!(!cleaned.contains("skipToGroupEnd("), "{cleaned}");
+        assert!(!cleaned.contains("traceEventStart("), "{cleaned}");
+        assert!(!cleaned.contains("endRestartGroup("), "{cleaned}");
+
+        let file = DecompiledKotlinFile {
+            fqn: "com.demo.ui.HomeScreen".into(),
+            package_name: "com.demo.ui".into(),
+            file_name: "HomeScreen.kt".into(),
+            relative_path: "com/demo/ui/HomeScreen.kt".into(),
+            kind: KotlinDeclKind::Class,
+            disposition: ItemDisposition::default(),
+            property_count: 0,
+            function_count: 1,
+            suspend_function_count: 0,
+            external_function_count: 0,
+            kotlin_source: cleaned,
+        };
+        let nodes = extract_compose_screens_from_files(&[file]);
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].composable_name, "HomeContent");
+        assert!(nodes[0].widgets_used.contains(&"Scaffold".to_owned()));
+        assert!(nodes[0].widgets_used.contains(&"Text".to_owned()));
+        assert!(nodes[0].routes.contains(&"home".to_owned()));
+        assert!(nodes[0].text_literals.contains(&"Home".to_owned()));
+        assert!(
+            nodes[0]
+                .color_literals
+                .contains(&"Color(0xFF102030)".to_owned())
+        );
+        assert!(
+            nodes[0]
+                .child_composables
+                .contains(&"CustomBanner".to_owned())
+        );
+    }
+}
+
+fn dex_priority_score(
+    blob: &[u8],
+    app_pkg: Option<&str>,
+    class_filter: Option<&str>,
+) -> (u8, usize) {
+    let app_slash = app_pkg
+        .filter(|p| !p.is_empty())
+        .map(|p| p.replace('.', "/"));
+    let fast_has_app = app_slash.as_ref().is_some_and(|s| {
+        let nb = s.as_bytes();
+        blob.windows(nb.len()).any(|w| w == nb)
+    });
+    let Ok(refs) = crate::dex::DalvikReferences::parse(blob) else {
+        return (3, 0);
+    };
+    let total = refs.class_count();
+    let sample = if fast_has_app || class_filter.is_some() {
+        total
+    } else {
+        total.min(2048)
+    };
+    let mut has_app = false;
+    let mut has_non_sdk = false;
+    let mut has_filter = false;
+    let filter_norm = class_filter.map(|f| f.replace('.', "/"));
+    for ci in 0..sample {
+        let Ok(cls) = refs.class_def(ci) else {
+            continue;
+        };
+        let desc = cls.descriptor.value.as_str();
+        let fqn = desc
+            .strip_prefix('L')
+            .and_then(|s| s.strip_suffix(';'))
+            .unwrap_or(desc)
+            .replace('/', ".");
+        if let Some(ref fnm) = filter_norm
+            && desc.contains(fnm.as_str())
+        {
+            has_filter = true;
+        }
+        let is_sdk = crate::dalvik_java::is_known_ad_or_framework_class(&fqn, app_pkg);
+        if !is_sdk {
+            has_non_sdk = true;
+            if app_pkg.is_some_and(|p| !p.is_empty() && fqn.starts_with(p)) {
+                has_app = true;
+            }
+        }
+    }
+    let prio = if has_filter || has_app {
+        0u8
+    } else if has_non_sdk {
+        1
+    } else {
+        2
+    };
+    (prio, total)
+}
+
+fn decompile_multi_dex_kotlin(
+    dex_blobs: &[Vec<u8>],
+    opts: &KotlinDecompileOptions,
+    app_pkg: Option<&str>,
+    parallel_dex: bool,
+) -> Result<KotlinAstReport, String> {
+    // Phase 1: Parallel `class_def` ranking on `>= 4` DEX blobs so SDK-first APKs never starve app code.
+    let mut order: Vec<(usize, u8, usize)> = if parallel_dex && dex_blobs.len() >= 4 {
+        let n_workers = std::thread::available_parallelism()
+            .map(|n| n.get().clamp(1, 4))
+            .unwrap_or(1);
+        let chunk_sz = dex_blobs.len().div_ceil(n_workers);
+        std::thread::scope(|s| {
+            let handles: Vec<_> = dex_blobs
+                .chunks(chunk_sz)
+                .enumerate()
+                .map(|(ci, chunk)| {
+                    let base = ci * chunk_sz;
+                    let flt = opts.class_filter.as_deref();
+                    s.spawn(move || {
+                        chunk
+                            .iter()
+                            .enumerate()
+                            .map(|(off, b)| {
+                                let (p, cnt) = dex_priority_score(b, app_pkg, flt);
+                                (base + off, p, cnt)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .filter_map(|h| h.join().ok())
+                .flatten()
+                .collect()
+        })
+    } else {
+        dex_blobs
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let (p, cnt) = dex_priority_score(b, app_pkg, opts.class_filter.as_deref());
+                (i, p, cnt)
+            })
+            .collect()
+    };
+    order.sort_by_key(|&(idx, prio, _)| (prio, idx));
+
+    // Phase 2: Lift winning DEX blobs first up to `opts.max_classes`.
+    let mut merged_files = Vec::new();
+    let mut meta_total = 0usize;
+    let mut skipped_total = 0usize;
+    let mut fns_total = 0usize;
+    let mut susp_total = 0usize;
+    let mut ext_total = 0usize;
+    let mut oss_acc = Vec::new();
+    let mut sug_acc = Vec::new();
+    let cap = opts.max_classes;
+    let has_app_dex = order.iter().any(|&(_, prio, _)| prio == 0);
+    for (idx, prio, _) in order {
+        if opts.app_only && opts.class_filter.is_none() && has_app_dex && prio >= 1 {
+            continue;
+        }
+        let blob = &dex_blobs[idx];
+        let mut slice_opts = opts.clone();
+        if let Some(m) = cap {
+            let rem = m.saturating_sub(merged_files.len());
+            if rem == 0 {
+                break;
+            }
+            slice_opts.max_classes = Some(rem);
+        }
+        if let Ok(rep) = decompile_dex_kotlin_bytes_with_pkg(blob, &slice_opts, None, app_pkg) {
+            meta_total += rep.metadata_classes_found;
+            skipped_total += rep.oss_classes_skipped;
+            fns_total += rep.functions_lifted;
+            susp_total += rep.suspend_functions_lifted;
+            ext_total += rep.external_functions_lifted;
+            oss_acc.push(rep.oss_report);
+            sug_acc.extend(rep.symbol_suggestions);
+            for f in rep.files {
+                if opts.app_only
+                    && opts.class_filter.is_none()
+                    && crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg)
+                {
+                    skipped_total += 1;
+                    continue;
+                }
+                merged_files.push(f);
+                if let Some(m) = cap
+                    && merged_files.len() >= m
+                {
+                    break;
+                }
+            }
+            if let Some(m) = cap
+                && merged_files.len() >= m
+            {
+                break;
+            }
+        }
+    }
+    merged_files.sort_by_key(|f| {
+        let is_sdk = crate::dalvik_java::is_known_ad_or_framework_class(&f.fqn, app_pkg);
+        let is_app = app_pkg.is_some_and(|p| !p.is_empty() && f.fqn.starts_with(p));
+        if is_app && !is_sdk {
+            0u8
+        } else if !is_sdk {
+            1
+        } else {
+            2
+        }
+    });
+    if let Some(m) = opts.max_classes {
+        merged_files.truncate(m);
+    }
+    let compose_screens = if opts.compose_clean {
+        extract_compose_screens_from_files(&merged_files)
+    } else {
+        Vec::new()
+    };
+    Ok(KotlinAstReport {
+        status: "ok".into(),
+        metadata_classes_found: meta_total,
+        classes_emitted: merged_files.len(),
+        oss_classes_skipped: skipped_total,
+        functions_lifted: fns_total,
+        suspend_functions_lifted: susp_total,
+        external_functions_lifted: ext_total,
+        files: merged_files,
+        oss_report: oss_resolver::merge_oss_reports(opts.oss_policy, Vec::new(), oss_acc),
+        symbol_suggestions: sug_acc,
+        compose_screens,
+    })
 }
