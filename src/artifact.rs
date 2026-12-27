@@ -154,6 +154,10 @@ pub enum ArtifactKind {
     IntelHex,
     #[serde(rename = "uf2_firmware")]
     Uf2Firmware,
+    #[serde(rename = "micropython_mpy")]
+    MicroPythonMpy,
+    #[serde(rename = "lvgl_binary")]
+    LvglBinary,
     Unknown,
 }
 
@@ -936,12 +940,16 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::V8Bytecode
     } else if crate::chromium_pak::has_chromium_pak_header(bytes, length) {
         ArtifactKind::ChromiumPak
-    } else if crate::esp_idf::has_esp_idf_image_header(bytes) {
+    } else if crate::esp_idf::has_esp_idf_image_header_with_len(bytes, length) {
         ArtifactKind::EspIdfImage
     } else if crate::mcu_formats::has_uf2_magic(bytes) {
         ArtifactKind::Uf2Firmware
     } else if crate::mcu_formats::has_intel_hex_header(bytes) {
         ArtifactKind::IntelHex
+    } else if crate::iot_ecosystem::has_mpy_header(bytes) {
+        ArtifactKind::MicroPythonMpy
+    } else if crate::iot_ecosystem::has_lvgl_binary_header(bytes) {
+        ArtifactKind::LvglBinary
     } else if crate::android_axml::has_magic(bytes) {
         ArtifactKind::AndroidAxml
     } else if has_arsc_magic(bytes) {

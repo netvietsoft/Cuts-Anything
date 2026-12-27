@@ -4377,6 +4377,24 @@ struct AnnotateMcuSvdRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct DecompileMicropythonMpyRequest {
+    /// SHA-256 of an imported MicroPython `.mpy` (v5/v6) bytecode file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectLvglAssetRequest {
+    /// SHA-256 of an imported LVGL v8/v9 binary image (`.bin`/`.cbin`) or LVGL binary font.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ProfileIotFirmwareRequest {
+    /// SHA-256 of an imported IoT/MCU firmware image (ESP-IDF, Arduino, Tasmota, ESPHome, WLED, Matter, Meshtastic, Xiaozhi, MicroPython, TinyGo, HEX/UF2, ELF).
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RenderCsharpAstRequest {
     /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
     binary_id: String,
@@ -18142,6 +18160,68 @@ impl Cuts {
             "annotated_source": annotated,
         }))
     }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Parse and decompile a MicroPython .mpy (v5/v6) bytecode module into qstrings, constants, instruction stream, and readable Python pseudocode."
+    )]
+    async fn decompile_micropython_mpy(
+        &self,
+        Parameters(request): Parameters<DecompileMicropythonMpyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decompile_mpy_bytes(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an LVGL v8/v9 binary image (RGB565/RGB888/ARGB8888/L8) or LVGL binary font asset and report dimensions, color format, and font table metadata."
+    )]
+    async fn inspect_lvgl_asset(
+        &self,
+        Parameters(request): Parameters<InspectLvglAssetRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decode_lvgl_binary_bytes(&bytes, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Profile an IoT/MCU firmware binary against 17 distilled open-source ecosystems (ESP-IDF, Arduino-ESP32, ESP8266, PlatformIO, MicroPython, TinyGo, ESPHome, Tasmota, WLED, ESP-Matter, Meshtastic, Xiaozhi-ESP32, LVGL, ArduinoJson, FastLED, PubSubClient), extracting hardware buses, MQTT topics, endpoints, and source hints."
+    )]
+    async fn profile_iot_firmware(
+        &self,
+        Parameters(request): Parameters<ProfileIotFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::iot_ecosystem::profile_iot_firmware_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -26086,6 +26166,7 @@ mod tests {
                 "decompile_godot_gdc",
                 "decompile_js_vm_bytecode",
                 "decompile_luau_bytecode",
+                "decompile_micropython_mpy",
                 "decompile_move_module",
                 "decompile_perl_or_tcl_bytecode",
                 "decompile_php_opcache",
@@ -26120,6 +26201,7 @@ mod tests {
                 "inspect_fileset_image",
                 "inspect_gamemaker_form",
                 "inspect_godot_pck",
+                "inspect_lvgl_asset",
                 "inspect_msi_or_cab",
                 "inspect_node_single_exe",
                 "inspect_nuitka_binary",
@@ -26143,6 +26225,7 @@ mod tests {
                 "match_similarity",
                 "preparation_status",
                 "preview_clean_code",
+                "profile_iot_firmware",
                 "pyc_sweep_progress",
                 "read_android_jni_binding",
                 "read_apfs_directory",

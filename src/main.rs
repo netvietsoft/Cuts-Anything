@@ -4063,6 +4063,38 @@ enum Command {
         #[arg(long, visible_aliases = ["output", "output-dir"])]
         out: Option<PathBuf>,
     },
+    /// Parse and decompile a MicroPython `.mpy` (v5/v6) bytecode file into readable Python pseudocode.
+    MpyDecompile {
+        path: PathBuf,
+        /// Optional path to write the recovered `.py` source file.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Decode an LVGL v8/v9 binary image (`.bin`/`.cbin`) into a standard PNG, or inspect an LVGL binary font.
+    LvglDecode {
+        path: PathBuf,
+        /// Optional path to write the decoded `.png` image.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Pack a directory of edited assets (`.gif`, `.png`, `index.json`, `srmodels.bin`, fonts) back into an Espressif `esp_mmap_assets` (`configured_assets.bin`) bundle.
+    EspAssetsPack {
+        /// Directory containing assets to pack.
+        input_dir: PathBuf,
+        /// Output `.bin` path for the flashable `esp_mmap_assets` bundle.
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Profile an IoT/MCU firmware image against 17 open-source ecosystems (ESP-IDF, Arduino, ESPHome, Tasmota, WLED, Matter, Meshtastic, Xiaozhi, MicroPython, TinyGo, LVGL, FastLED, ArduinoJson, PubSubClient) and optionally scaffold a ready-to-build PlatformIO project.
+    IotProfile {
+        path: PathBuf,
+        /// Optional output directory to generate a clean PlatformIO starter project (`platformio.ini`, `partitions.csv`, `src/main.cpp`).
+        #[arg(long, visible_aliases = ["scaffold-dir"])]
+        scaffold_pio: Option<PathBuf>,
+        /// Optional path to write the JSON profile report.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -9296,6 +9328,46 @@ fn run(command: Command) -> Result<()> {
         Command::SvdApply { svd, input, out } => {
             let rep = cuts::mcu_formats::apply_svd_to_path(&svd, &input, out.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MpyDecompile { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decompile_mpy_bytes(&bytes)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &rep.python_source)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LvglDecode { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decode_lvgl_binary_bytes(&bytes, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspAssetsPack { input_dir, out } => {
+            let rep = cuts::esp_idf::pack_esp_assets_dir(&input_dir, &out)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::IotProfile {
+            path,
+            scaffold_pio,
+            out,
+        } => {
+            let rep =
+                cuts::iot_ecosystem::profile_iot_firmware_path(&path, scaffold_pio.as_deref())?;
+            let json_out = serde_json::to_string_pretty(&rep)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &json_out)?;
+            }
+            println!("{json_out}");
         }
     }
     Ok(())

@@ -192,8 +192,9 @@ pub struct EspImageReport {
     pub elf_output_path: Option<String>,
 }
 
-/// Fast header probe for `cuts inspect` (`ArtifactKind::EspIdfImage`).
-pub fn has_esp_idf_image_header(bytes: &[u8]) -> bool {
+/// Fast header probe for `cuts inspect` (`ArtifactKind::EspIdfImage`) that works on both
+/// full files and truncated 4 KiB header windows (`file_len` = total file size on disk).
+pub fn has_esp_idf_image_header_with_len(bytes: &[u8], file_len: u64) -> bool {
     if bytes.len() < 32 || bytes[0] != ESP_IMAGE_HEADER_MAGIC {
         return false;
     }
@@ -210,9 +211,12 @@ pub fn has_esp_idf_image_header(bytes: &[u8]) -> bool {
     if entry < 0x3F00_0000 && entry != 0 {
         return false;
     }
-    // Check first segment header bounds
-    let first_len = u32::from_le_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]) as usize;
-    first_len > 0 && 32usize.saturating_add(first_len) <= bytes.len()
+    let first_len = u32::from_le_bytes([bytes[28], bytes[29], bytes[30], bytes[31]]) as u64;
+    first_len > 0 && 32u64.saturating_add(first_len) <= file_len
+}
+
+pub fn has_esp_idf_image_header(bytes: &[u8]) -> bool {
+    has_esp_idf_image_header_with_len(bytes, bytes.len() as u64)
 }
 
 fn cstr_from_fixed(buf: &[u8]) -> String {
@@ -1177,6 +1181,109 @@ pub fn unpack_esp_assets_bytes(
     })
 }
 
+fn sniff_image_dimensions(data: &[u8]) -> (u16, u16) {
+    // GIF87a / GIF89a: width @ [6..8], height @ [8..10] LE
+    if data.len() >= 10 && (data.starts_with(b"GIF89a") || data.starts_with(b"GIF87a")) {
+        let w = u16::from_le_bytes([data[6], data[7]]);
+        let h = u16::from_le_bytes([data[8], data[9]]);
+        return (w, h);
+    }
+    // PNG IHDR: width @ [16..20], height @ [20..24] BE
+    if data.len() >= 24 && data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let w = u32::from_be_bytes([data[16], data[17], data[18], data[19]]).min(65535) as u16;
+        let h = u32::from_be_bytes([data[20], data[21], data[22], data[23]]).min(65535) as u16;
+        return (w, h);
+    }
+    (0, 0)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EspAssetsPackReport {
+    pub status: String,
+    pub format: String,
+    pub files_packed: usize,
+    pub checksum_hex: String,
+    pub total_bytes: usize,
+    pub output_path: String,
+}
+
+/// Pack a directory of assets (`.gif`, `.png`, `index.json`, `srmodels.bin`, fonts, audio)
+/// back into a flashable Espressif `esp_mmap_assets` (`configured_assets.bin`) with `0x5A5A`
+/// per-asset magic markers and valid Espressif additive checksum.
+pub fn pack_esp_assets_dir(input_dir: &Path, output_bin: &Path) -> Result<EspAssetsPackReport> {
+    ensure!(
+        input_dir.is_dir(),
+        "input_dir does not exist or is not a directory: {}",
+        input_dir.display()
+    );
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    for ent in fs::read_dir(input_dir)? {
+        let ent = ent?;
+        let p = ent.path();
+        if !p.is_file() {
+            continue;
+        }
+        let name = ent.file_name().to_string_lossy().into_owned();
+        if name.len() >= 32 {
+            bail!("asset filename '{name}' exceeds esp_mmap_assets 31-byte name limit");
+        }
+        let data = fs::read(&p)?;
+        entries.push((name, data));
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    ensure!(!entries.is_empty(), "input_dir contains no files to pack");
+
+    let count = entries.len();
+    let table_len = count * 44;
+    let mut payload = Vec::new();
+    let mut table = Vec::with_capacity(table_len);
+
+    for (name, data) in &entries {
+        let rel_offset = payload.len() as u32;
+        let (w, h) = sniff_image_dimensions(data);
+        let mut desc = [0u8; 44];
+        desc[..name.len()].copy_from_slice(name.as_bytes());
+        desc[32..36].copy_from_slice(&(data.len() as u32).to_le_bytes());
+        desc[36..40].copy_from_slice(&rel_offset.to_le_bytes());
+        desc[40..42].copy_from_slice(&w.to_le_bytes());
+        desc[42..44].copy_from_slice(&h.to_le_bytes());
+        table.extend_from_slice(&desc);
+
+        // Espressif `esp_mmap_assets` prepends 2-byte `0x5A5A` magic before each asset blob
+        payload.extend_from_slice(&[0x5A, 0x5A]);
+        payload.extend_from_slice(data);
+    }
+
+    let stored_len = (table.len() + payload.len()) as u32;
+    let mut checksum: u32 = 0;
+    for &b in table.iter().chain(payload.iter()) {
+        checksum = checksum.wrapping_add(u32::from(b)) & 0xFFFF;
+    }
+
+    let mut out = Vec::with_capacity(12 + table.len() + payload.len());
+    out.extend_from_slice(&(count as u32).to_le_bytes());
+    out.extend_from_slice(&checksum.to_le_bytes());
+    out.extend_from_slice(&stored_len.to_le_bytes());
+    out.extend_from_slice(&table);
+    out.extend_from_slice(&payload);
+
+    if let Some(p) = output_bin.parent()
+        && !p.as_os_str().is_empty()
+    {
+        fs::create_dir_all(p)?;
+    }
+    fs::write(output_bin, &out)?;
+
+    Ok(EspAssetsPackReport {
+        status: "ok".to_owned(),
+        format: "esp_mmap_assets_44b".to_owned(),
+        files_packed: count,
+        checksum_hex: format!("0x{checksum:04x}"),
+        total_bytes: out.len(),
+        output_path: output_bin.display().to_string(),
+    })
+}
+
 /// High-level helper inspecting any ESP-IDF artifact (app `.bin`, bootloader `.bin`,
 /// `partition-table.bin`, full flash dump, or `nvs.bin`) from disk.
 pub fn inspect_esp_path(
@@ -1412,5 +1519,17 @@ mod tests {
             fs::read_to_string(td.path().join("config.json")).unwrap(),
             r#"{"theme":"dark","lang":"vi"}"#
         );
+
+        // Round-trip pack back into `esp_mmap_assets` and re-unpack!
+        let repacked = td.path().join("repacked_assets.bin");
+        let pack_in = td.path().join("pack_src");
+        fs::create_dir_all(&pack_in).unwrap();
+        fs::write(pack_in.join("index.json"), r#"{"ok":true}"#).unwrap();
+        let prep_pack = pack_esp_assets_dir(&pack_in, &repacked).unwrap();
+        assert_eq!(prep_pack.files_packed, 1);
+        let unpacked2 = unpack_esp_assets_bytes(&fs::read(&repacked).unwrap(), None).unwrap();
+        assert_eq!(unpacked2.total_assets, 1);
+        assert_eq!(unpacked2.assets[0].name, "index.json");
+        assert_eq!(unpacked2.assets[0].size, 11);
     }
 }

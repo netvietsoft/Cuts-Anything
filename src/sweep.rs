@@ -2950,6 +2950,12 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::Uf2Firmware => {
             "this is a Microsoft UF2 MCU firmware image: use CLI hex-convert (MCP convert_mcu_hex)"
         }
+        ArtifactKind::MicroPythonMpy => {
+            "this is MicroPython .mpy bytecode: use CLI mpy-decompile (MCP decompile_micropython_mpy)"
+        }
+        ArtifactKind::LvglBinary => {
+            "this is an LVGL v8/v9 binary image or font: use CLI lvgl-decode (MCP inspect_lvgl_asset)"
+        }
         ArtifactKind::Unknown => {
             "unrecognized input format: it has no ELF, PE, Mach-O, COFF, WebAssembly, JVM, DEX \
              or container header cuts reads, so there is no code layout to sweep. If it is raw \
