@@ -4395,6 +4395,42 @@ struct ProfileIotFirmwareRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct ReconstructMcuFirmwareRequest {
+    /// SHA-256 of an imported MCU firmware (ESP-IDF `.bin`, raw ARM Cortex-M `.bin`, HEX/SREC/UF2, ELF32, or Intel 8051).
+    binary_id: String,
+    /// Optional architecture hint (`auto`, `esp32`, `cortex-m`, `riscv`, `avr`, `8051`).
+    arch: Option<String>,
+    /// Maximum discovered functions to decompile (default 16, max 64).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectEspSrModelsRequest {
+    /// SHA-256 of an imported Espressif ESP-SR `srmodels.bin` bundle.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectP3AudioRequest {
+    /// SHA-256 of an imported Xiaozhi-ESP32 `.p3` Opus-packet audio file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileMcs51FirmwareRequest {
+    /// SHA-256 of an imported Intel 8051 / MCS-51 `.bin` or `.hex` firmware file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DiffIotFirmwareRequest {
+    /// SHA-256 of the baseline (old) firmware or `esp_mmap_assets` image.
+    old_binary_id: String,
+    /// SHA-256 of the target (new) firmware or `esp_mmap_assets` image.
+    new_binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RenderCsharpAstRequest {
     /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
     binary_id: String,
@@ -18222,6 +18258,120 @@ impl Cuts {
         })
         .await
     }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base vector loader, HEX/SREC/UF2, ELF32, or Intel 8051): discovers functions & vector tables, recovers string/ROM symbol hints, decompiles to C++ with CMSIS-SVD MMIO register annotations."
+    )]
+    async fn reconstruct_mcu_firmware(
+        &self,
+        Parameters(request): Parameters<ReconstructMcuFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let arch = request.arch;
+        let max_fns = request.max_functions.unwrap_or(16).clamp(1, 64);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware(
+                &path,
+                arch.as_deref(),
+                None,
+                max_fns,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an Espressif ESP-SR srmodels.bin WakeNet/MultiNet speech model bundle and list embedded wake-word models, file tables, and _MODEL_INFO_ snippets."
+    )]
+    async fn inspect_esp_sr_models(
+        &self,
+        Parameters(request): Parameters<InspectEspSrModelsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_esp_sr_models(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Xiaozhi-ESP32 .p3 Opus-packet audio file and report frame count, payload size, estimated duration, and average bitrate."
+    )]
+    async fn inspect_p3_audio(
+        &self,
+        Parameters(request): Parameters<InspectP3AudioRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_p3_audio_bytes(&bytes, None, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Disassemble and lift an Intel 8051 / MCS-51 (STC/Nuvoton/Silabs) home appliance firmware (.bin or .hex) into readable C pseudocode with named SFR registers and Interrupt Vector Table."
+    )]
+    async fn decompile_mcs51_firmware(
+        &self,
+        Parameters(request): Parameters<DecompileMcs51FirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::mcs51::decompile_mcs51_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Compare two IoT/MCU firmware builds or esp_mmap_assets bundles and report 4 KiB flash-page diffs, ESP-IDF segment/version deltas, asset changes, and added/removed endpoints, MQTT topics, and strings."
+    )]
+    async fn diff_iot_firmware(
+        &self,
+        Parameters(request): Parameters<DiffIotFirmwareRequest>,
+    ) -> CallToolResult {
+        let old_id = match normalize_id(&request.old_binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let new_id = match normalize_id(&request.new_binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(old_id), move |state, old_path| {
+            let old_path = old_path.context("missing verified old firmware snapshot")?;
+            let new_path = store::open_snapshot(&state.store, &new_id)?;
+            let rep = cuts::fw_diff::diff_firmware_paths(&old_path, &new_path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -26166,6 +26316,7 @@ mod tests {
                 "decompile_godot_gdc",
                 "decompile_js_vm_bytecode",
                 "decompile_luau_bytecode",
+                "decompile_mcs51_firmware",
                 "decompile_micropython_mpy",
                 "decompile_move_module",
                 "decompile_perl_or_tcl_bytecode",
@@ -26181,6 +26332,7 @@ mod tests {
                 "devirtualize_vm_function",
                 "dex_sweep_progress",
                 "diagnose_reconstruction",
+                "diff_iot_firmware",
                 "discover_tools",
                 "dump_android_axml",
                 "dump_unreal_sdk",
@@ -26198,6 +26350,7 @@ mod tests {
                 "inspect_desktop_installer",
                 "inspect_dyld_image",
                 "inspect_esp_firmware",
+                "inspect_esp_sr_models",
                 "inspect_fileset_image",
                 "inspect_gamemaker_form",
                 "inspect_godot_pck",
@@ -26205,6 +26358,7 @@ mod tests {
                 "inspect_msi_or_cab",
                 "inspect_node_single_exe",
                 "inspect_nuitka_binary",
+                "inspect_p3_audio",
                 "inspect_split_apk",
                 "inspect_state_flows",
                 "inspect_swf",
@@ -26274,6 +26428,7 @@ mod tests {
                 "read_wasm_function",
                 "read_wasm_sweep",
                 "reconstruct_apple_app",
+                "reconstruct_mcu_firmware",
                 "reconstruct_solana_anchor",
                 "reconstruct_system_architecture",
                 "recover_flatbuffers_schema",

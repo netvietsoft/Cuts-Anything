@@ -424,14 +424,18 @@ pub mod fmod_unpack;
 pub mod mobile_game_kit;
 // Wave 15 (Clean-room Spine 2D binary .skel v3.7/3.8 & v4.0-4.2 -> JSON decoder).
 pub mod spine_skel;
-// Cuts v2.0 Big Update (Wave W4, W7, W10, W11 & IoT/ESP-IDF): Chromium .pak, JS deobf, SWF AS3, SymExec, HexPat, HookGen, BinSync, ESP-IDF, MCU HEX/UF2/SVD, IoT Ecosystem.
+// Cuts v2.0 Big Update + IoT/MCU Endgame Suite: Chromium .pak, JS deobf, SWF AS3, SymExec, HexPat, HookGen, BinSync, ESP-IDF, MCU HEX/UF2/SVD, IoT Ecosystem, MCU Reconstruct (Cortex-M/ESP32/RISC-V), 2-Way IoT Modding (LVGL/LittleFS/SPIFFS/NVS/SR/P3), Intel 8051 (MCS-51), Firmware Diff.
 pub mod binsync;
 pub mod chromium_pak;
 pub mod esp_idf;
+pub mod fw_diff;
 pub mod hexpat;
 pub mod hook_gen;
 pub mod iot_ecosystem;
+pub mod iot_modding;
 pub mod js_deobf;
+pub mod mcs51;
 pub mod mcu_formats;
+pub mod mcu_reconstruct;
 pub mod swf_as3;
 pub mod symexec;

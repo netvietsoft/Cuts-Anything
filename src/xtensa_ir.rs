@@ -29,6 +29,9 @@ use crate::ir::{
 use crate::xtensa::{Insn, Op};
 
 pub(crate) const SAR: &str = "xt_sar";
+pub(crate) const LBEG: &str = "xt_lbeg";
+pub(crate) const LEND: &str = "xt_lend";
+pub(crate) const LCOUNT: &str = "xt_lcount";
 pub(crate) const A: [&str; 16] = [
     "xt_a0", "xt_a1", "xt_a2", "xt_a3", "xt_a4", "xt_a5", "xt_a6", "xt_a7", "xt_a8", "xt_a9",
     "xt_a10", "xt_a11", "xt_a12", "xt_a13", "xt_a14", "xt_a15",
@@ -500,6 +503,43 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 left,
                 right: Box::new(right),
             }])
+        }
+        "loop" | "loopnez" | "loopgtz" => {
+            let lend = instruction.target?;
+            let count = av(r(0)?);
+            let mut effects = vec![
+                Effect::Write {
+                    destination: reg(LBEG, 32),
+                    value: c32(next as i64),
+                    zero_extend_upper: false,
+                },
+                Effect::Write {
+                    destination: reg(LEND, 32),
+                    value: c32(lend as i64),
+                    zero_extend_upper: false,
+                },
+                Effect::Write {
+                    destination: reg(LCOUNT, 32),
+                    value: b32(Subtract, count.clone(), c32(1)),
+                    zero_extend_upper: false,
+                },
+            ];
+            match m {
+                "loopnez" => effects.push(Effect::RiscvBranch {
+                    target: lend,
+                    predicate: MipsPredicate::Eq,
+                    left: count,
+                    right: Box::new(c32(0)),
+                }),
+                "loopgtz" => effects.push(Effect::RiscvBranch {
+                    target: lend,
+                    predicate: MipsPredicate::Ge,
+                    left: c32(0),
+                    right: Box::new(count),
+                }),
+                _ => {}
+            }
+            exact(effects)
         }
         "j" => exact(vec![Effect::Branch {
             target: ControlTarget::Direct {

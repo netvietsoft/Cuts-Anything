@@ -4095,6 +4095,91 @@ enum Command {
         #[arg(long, visible_aliases = ["output"])]
         out: Option<PathBuf>,
     },
+    /// 1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base, HEX/SREC/UF2, ELF32, or `--arch 8051`): recovers symbols/vectors, decompiles to C++ with CMSIS-SVD MMIO register comments, and emits a PlatformIO project.
+    McuReconstruct {
+        path: PathBuf,
+        /// Optional architecture hint (`auto`, `esp32`, `cortex-m`, `riscv`, `avr`, `8051`).
+        #[arg(long, default_value = "auto")]
+        arch: String,
+        /// Output directory for reconstructed ELF32, C++ source, PlatformIO project, and JSON report.
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+        /// Maximum number of discovered functions to decompile (default 32, max 256).
+        #[arg(long, default_value_t = cuts::mcu_reconstruct::DEFAULT_MAX_FUNCTIONS)]
+        max_functions: usize,
+    },
+    /// Encode a PNG image into an LVGL v8 or v9 binary image (`rgb565`, `rgb565a8`, `rgb888`, `argb8888`, `xrgb8888`, `l8`).
+    LvglEncode {
+        path: PathBuf,
+        /// LVGL color format (`rgb565`, `rgb565a8`, `rgb888`, `argb8888`, `xrgb8888`, `l8`).
+        #[arg(long, default_value = "rgb565")]
+        format: String,
+        /// LVGL header version (`8` or `9`, default `9`).
+        #[arg(long, default_value_t = 9)]
+        lvgl_version: u8,
+        /// Output `.bin` file path.
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Inspect and unpack a LittleFS v2 image (ESP32/ESPHome/MicroPython/Arduino).
+    LittlefsUnpack {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Pack a directory of files into a flashable LittleFS v2 image.
+    LittlefsPack {
+        input_dir: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        block_size: usize,
+        #[arg(long, default_value_t = 16)]
+        block_count: usize,
+    },
+    /// Inspect and unpack a SPIFFS image (ESP8266/ESP32).
+    SpiffsUnpack {
+        path: PathBuf,
+        #[arg(long, default_value_t = 256)]
+        page_size: usize,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Edit an ESP-IDF `nvs.bin` partition (`--set ns:key=value`, `--del ns:key`) with full IEEE CRC32 recomputation.
+    EspNvsEdit {
+        path: PathBuf,
+        /// Set key-value pairs (`ns:key=value`, prefix `u32:` or `u8:` for integers).
+        #[arg(long = "set", value_name = "NS:KEY=VAL")]
+        set_ops: Vec<String>,
+        /// Delete keys (`ns:key`).
+        #[arg(long = "del", value_name = "NS:KEY")]
+        del_ops: Vec<String>,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Inspect an Espressif ESP-SR `srmodels.bin` WakeNet/MultiNet speech model bundle.
+    EspSrInspect { path: PathBuf },
+    /// Inspect a Xiaozhi-ESP32 `.p3` Opus-packet audio file and optionally export WAV preview or JSON packets.
+    P3Audio {
+        path: PathBuf,
+        #[arg(long)]
+        wav_out: Option<PathBuf>,
+        #[arg(long)]
+        packets_out: Option<PathBuf>,
+    },
+    /// Disassemble and lift an Intel 8051 / MCS-51 (STC/Nuvoton/Silabs) `.bin` or `.hex` appliance firmware to C with named SFRs.
+    Mcs51Decompile {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Compare two IoT/MCU firmware builds or `esp_mmap_assets` bundles (4 KiB flash-page diff, segment/asset delta, URL/MQTT/string diff).
+    FwDiff {
+        old: PathBuf,
+        new: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -9358,6 +9443,135 @@ fn run(command: Command) -> Result<()> {
         } => {
             let rep =
                 cuts::iot_ecosystem::profile_iot_firmware_path(&path, scaffold_pio.as_deref())?;
+            let json_out = serde_json::to_string_pretty(&rep)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &json_out)?;
+            }
+            println!("{json_out}");
+        }
+        Command::McuReconstruct {
+            path,
+            arch,
+            out,
+            max_functions,
+        } => {
+            let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware(
+                &path,
+                Some(&arch),
+                out.as_deref(),
+                max_functions,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LvglEncode {
+            path,
+            format,
+            lvgl_version,
+            out,
+        } => {
+            let png = std::fs::read(&path)?;
+            let (bin, mut rep) =
+                cuts::iot_modding::encode_png_to_lvgl_bytes(&png, &format, lvgl_version)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, &bin)?;
+            rep.output_path = Some(out.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LittlefsUnpack { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::unpack_littlefs_v2_bytes(&bytes, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LittlefsPack {
+            input_dir,
+            out,
+            block_size,
+            block_count,
+        } => {
+            let rep = cuts::iot_modding::pack_littlefs_v2_dir(
+                &input_dir,
+                &out,
+                block_size,
+                block_count,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SpiffsUnpack {
+            path,
+            page_size,
+            out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::unpack_spiffs_bytes(&bytes, page_size, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspNvsEdit {
+            path,
+            set_ops,
+            del_ops,
+            out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let mut sets = Vec::new();
+            for item in &set_ops {
+                let (ns_key, val) = item.split_once('=').ok_or_else(|| {
+                    anyhow::anyhow!("invalid --set '{item}' (expected NS:KEY=VAL)")
+                })?;
+                let (ns, key) = ns_key.split_once(':').ok_or_else(|| {
+                    anyhow::anyhow!("invalid --set '{item}' (expected NS:KEY=VAL)")
+                })?;
+                sets.push((ns.to_owned(), key.to_owned(), val.to_owned()));
+            }
+            let mut dels = Vec::new();
+            for item in &del_ops {
+                let (ns, key) = item
+                    .split_once(':')
+                    .ok_or_else(|| anyhow::anyhow!("invalid --del '{item}' (expected NS:KEY)"))?;
+                dels.push((ns.to_owned(), key.to_owned()));
+            }
+            let (patched, mut rep) = cuts::iot_modding::edit_esp_nvs_bytes(&bytes, &sets, &dels)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, patched)?;
+            rep.output_path = Some(out.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspSrInspect { path } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_esp_sr_models(&bytes)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::P3Audio {
+            path,
+            wav_out,
+            packets_out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_p3_audio_bytes(
+                &bytes,
+                wav_out.as_deref(),
+                packets_out.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Mcs51Decompile { path, out } => {
+            let rep = cuts::mcs51::decompile_mcs51_path(&path, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FwDiff { old, new, out } => {
+            let rep = cuts::fw_diff::diff_firmware_paths(&old, &new)?;
             let json_out = serde_json::to_string_pretty(&rep)?;
             if let Some(dest) = out {
                 if let Some(p) = dest.parent()
