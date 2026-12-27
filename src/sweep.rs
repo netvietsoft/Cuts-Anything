@@ -2941,6 +2941,15 @@ pub fn unsupported_input(path: &Path) -> Option<String> {
         ArtifactKind::ChromiumPak => {
             "this is a Chromium/Electron DataPack (.pak): use CLI pak-unpack (MCP unpack_chromium_pak)"
         }
+        ArtifactKind::EspIdfImage => {
+            "this is an ESP-IDF firmware image (0xE9): use CLI esp-inspect --to-elf (MCP inspect_esp_firmware) to map segments to ELF32 for Xtensa/RISC-V decompilation"
+        }
+        ArtifactKind::IntelHex => {
+            "this is an Intel HEX MCU firmware file: use CLI hex-convert (MCP convert_mcu_hex)"
+        }
+        ArtifactKind::Uf2Firmware => {
+            "this is a Microsoft UF2 MCU firmware image: use CLI hex-convert (MCP convert_mcu_hex)"
+        }
         ArtifactKind::Unknown => {
             "unrecognized input format: it has no ELF, PE, Mach-O, COFF, WebAssembly, JVM, DEX \
              or container header cuts reads, so there is no code layout to sweep. If it is raw \

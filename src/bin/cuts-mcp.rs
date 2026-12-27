@@ -4351,6 +4351,32 @@ struct BatchDecompileFunctionsRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct InspectEspFirmwareRequest {
+    /// SHA-256 of an imported ESP-IDF `.bin` app/bootloader, `partition-table.bin`, full flash dump, or `nvs.bin`.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackEspAssetsRequest {
+    /// SHA-256 of an imported `esp_mmap_assets` (`configured_assets.bin`) or LittleFS/asset partition.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ConvertMcuHexRequest {
+    /// SHA-256 of an imported Intel HEX (`.hex`), Motorola S-Record (`.srec`), or Microsoft UF2 (`.uf2`) file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AnnotateMcuSvdRequest {
+    /// Built-in chip (`esp32s3`, `esp32`, `stm32f4`, `stm32f1`) for MMIO peripheral register annotation.
+    chip: String,
+    /// Decompiled C/C++ pseudocode snippet containing raw hex MMIO addresses (e.g. `0x60004004`).
+    source: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RenderCsharpAstRequest {
     /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
     binary_id: String,
@@ -18031,6 +18057,91 @@ impl Cuts {
         })
         .await
     }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an ESP-IDF/ESP32/ESP32-S3/ESP32-C3..C6 firmware image (0xE9), partition-table.bin (0xAA50), full flash dump, or NVS key-value partition, extracting esp_app_desc metadata, segment maps, URLs/config strings, and integrity checks."
+    )]
+    async fn inspect_esp_firmware(
+        &self,
+        Parameters(request): Parameters<InspectEspFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            cuts::esp_idf::inspect_esp_path(&path, None, None)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an Espressif esp_mmap_assets (configured_assets.bin) or LittleFS/embedded IoT asset bundle and list contained JSON, fonts, icons, audio, and wake-word models."
+    )]
+    async fn unpack_esp_assets(
+        &self,
+        Parameters(request): Parameters<UnpackEspAssetsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::esp_idf::unpack_esp_assets_bytes(&bytes, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Parse an Intel HEX (.hex), Motorola S-Record (.srec), or Microsoft UF2 (.uf2) MCU firmware file and report its chip family, base load address, entry point, and flattened binary size."
+    )]
+    async fn convert_mcu_hex(
+        &self,
+        Parameters(request): Parameters<ConvertMcuHexRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let (_bin, rep) = cuts::mcu_formats::convert_mcu_image_bytes(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Annotate raw MMIO hex register addresses in decompiled MCU C/C++ pseudocode with CMSIS-SVD peripheral names (e.g., 0x60004004 -> GPIO->OUT) for esp32s3, esp32, stm32f4, or stm32f1."
+    )]
+    async fn annotate_mcu_svd(
+        &self,
+        Parameters(request): Parameters<AnnotateMcuSvdRequest>,
+    ) -> CallToolResult {
+        let svd = match cuts::mcu_formats::builtin_svd_map(&request.chip) {
+            Ok(m) => m,
+            Err(e) => return failure(e),
+        };
+        let (annotated, hits, sample) =
+            cuts::mcu_formats::annotate_source_with_svd(&request.source, &svd);
+        CallToolResult::structured(json!({
+            "status": "ok",
+            "device": svd.device_name,
+            "registers_loaded": svd.by_address.len(),
+            "annotations_applied": hits,
+            "hits_sample": sample,
+            "annotated_source": annotated,
+        }))
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -25952,6 +26063,7 @@ mod tests {
             named(|hints| hints.read_only_hint),
             [
                 "analyze_vm_dispatcher",
+                "annotate_mcu_svd",
                 "audit_adversarial_parity",
                 "audit_android_taint",
                 "audit_mobile_protectors",
@@ -25965,6 +26077,7 @@ mod tests {
                 "batch_decompile_functions",
                 "cil_sweep_progress",
                 "compute_hashes",
+                "convert_mcu_hex",
                 "convert_spine_skel",
                 "decode_obfuscated_strings",
                 "decompile_apple_metallib",
@@ -26003,6 +26116,7 @@ mod tests {
                 "inspect_component_graph",
                 "inspect_desktop_installer",
                 "inspect_dyld_image",
+                "inspect_esp_firmware",
                 "inspect_fileset_image",
                 "inspect_gamemaker_form",
                 "inspect_godot_pck",
@@ -26108,6 +26222,7 @@ mod tests {
                 "triage_memory_dump",
                 "triage_uefi",
                 "unpack_chromium_pak",
+                "unpack_esp_assets",
                 "unpack_sample",
                 "verify_cpp17_equivalence",
                 "verify_emitted_syntax",

@@ -148,6 +148,12 @@ pub enum ArtifactKind {
     MoveBytecode,
     #[serde(rename = "chromium_pak")]
     ChromiumPak,
+    #[serde(rename = "esp_idf_image")]
+    EspIdfImage,
+    #[serde(rename = "intel_hex")]
+    IntelHex,
+    #[serde(rename = "uf2_firmware")]
+    Uf2Firmware,
     Unknown,
 }
 
@@ -930,6 +936,12 @@ fn classify(file: &mut File, length: u64) -> Result<(ArtifactKind, Option<DiscLa
         ArtifactKind::V8Bytecode
     } else if crate::chromium_pak::has_chromium_pak_header(bytes, length) {
         ArtifactKind::ChromiumPak
+    } else if crate::esp_idf::has_esp_idf_image_header(bytes) {
+        ArtifactKind::EspIdfImage
+    } else if crate::mcu_formats::has_uf2_magic(bytes) {
+        ArtifactKind::Uf2Firmware
+    } else if crate::mcu_formats::has_intel_hex_header(bytes) {
+        ArtifactKind::IntelHex
     } else if crate::android_axml::has_magic(bytes) {
         ArtifactKind::AndroidAxml
     } else if has_arsc_magic(bytes) {

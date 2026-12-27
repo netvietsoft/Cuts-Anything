@@ -2876,11 +2876,13 @@ enum Command {
         #[arg(long)]
         zip_password: Option<String>,
     },
-    /// Inspect IoT firmware filesystems (SquashFS v4 `hsqs`, JFFS2 `0x1985`, UBIFS `0x06101831`).
+    /// Inspect or unpack IoT firmware filesystems (SquashFS v4 `hsqs`, JFFS2 `0x1985`, UBIFS `0x06101831`, CPIO `070701`).
     IotFs {
         path: PathBuf,
         #[arg(long)]
         zip_password: Option<String>,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
     },
     /// Append a PE32/PE32+ section (`--shift-headers`, overlay preservation, checksum update).
     PeAddSection {
@@ -4021,6 +4023,45 @@ enum Command {
         archive: PathBuf,
         #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: PathBuf,
+    },
+    /// Deeply inspect an ESP-IDF/ESP32/ESP32-S3/ESP32-C3..C6 `.bin` app/bootloader, `partition-table.bin`, full flash dump, or `nvs.bin`; optionally emit a valid Xtensa/RISC-V ELF32 (`--to-elf`) for decompilation.
+    EspInspect {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+        /// Write a synthesized little-endian ELF32 (`EM_XTENSA` / `EM_RISCV`) for `cuts inspect` / `cuts decompile` / `cuts cpp-ast`.
+        #[arg(long)]
+        to_elf: Option<PathBuf>,
+    },
+    /// Inspect or unpack Espressif `esp_mmap_assets` (`configured_assets.bin`), LittleFS, or embedded IoT asset bundles.
+    EspAssets {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Safely patch null-terminated strings in-place inside an ESP-IDF `.bin` image and recompute valid XOR checksum + SHA-256 footer.
+    EspPatch {
+        path: PathBuf,
+        /// Replacement pairs formatted as `OLD=NEW` (repeatable; `NEW` must not exceed `OLD` byte length).
+        #[arg(long = "replace", value_name = "OLD=NEW", required = true)]
+        replacements: Vec<String>,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Convert Intel HEX (`.hex`), Motorola S-Record (`.srec`/`.s19`), or Microsoft UF2 (`.uf2`) MCU firmware into a flat `.bin` image + base address report.
+    HexConvert {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Annotate raw hex MMIO addresses in decompiled MCU C/C++ code using a CMSIS-SVD `.svd` XML file or built-in chip map (`esp32s3`, `esp32`, `stm32f4`, `stm32f1`).
+    SvdApply {
+        /// Path to a `.svd` XML file or built-in chip name (`esp32s3`, `esp32`, `stm32f4`, `stm32f1`).
+        svd: String,
+        /// Input C/C++ source file or directory of reconstructed files.
+        input: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
     },
 }
 
@@ -7446,8 +7487,13 @@ fn run(command: Command) -> Result<()> {
             let rep = cuts::uefi_triage::triage_uefi_path(&path, zip_password.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
-        Command::IotFs { path, zip_password } => {
-            let rep = cuts::iot_fs::inspect_iot_path(&path, zip_password.as_deref())?;
+        Command::IotFs {
+            path,
+            zip_password,
+            out,
+        } => {
+            let rep =
+                cuts::iot_fs::unpack_iot_path(&path, zip_password.as_deref(), out.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::PeAddSection {
@@ -9198,6 +9244,57 @@ fn run(command: Command) -> Result<()> {
             output_dir,
         } => {
             let rep = cuts::studio_server::import_cutsproj(&archive, &output_dir)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspInspect { path, out, to_elf } => {
+            let rep =
+                cuts::esp_idf::inspect_esp_path(&path, out.as_deref(), to_elf.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspAssets { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::esp_idf::unpack_esp_assets_bytes(&bytes, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspPatch {
+            path,
+            replacements,
+            out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let mut pairs = Vec::with_capacity(replacements.len());
+            for item in &replacements {
+                let (old_s, new_s) = item.split_once('=').ok_or_else(|| {
+                    anyhow::anyhow!("invalid --replace '{item}' (expected OLD=NEW)")
+                })?;
+                pairs.push((old_s.to_owned(), new_s.to_owned()));
+            }
+            let (patched, mut rep) = cuts::esp_idf::patch_esp_image_strings(&bytes, &pairs)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, patched)?;
+            rep.output_path = Some(out.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HexConvert { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let (bin, mut rep) = cuts::mcu_formats::convert_mcu_image_bytes(&bytes)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, bin)?;
+                rep.output_path = Some(dest.display().to_string());
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SvdApply { svd, input, out } => {
+            let rep = cuts::mcu_formats::apply_svd_to_path(&svd, &input, out.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
     }

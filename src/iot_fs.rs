@@ -42,6 +42,8 @@ pub struct IotFsReport {
     pub status: &'static str,
     pub sample_name: String,
     pub images: Vec<IotFsImage>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extracted_files: Vec<String>,
     pub message: Option<String>,
 }
 
@@ -176,6 +178,25 @@ pub fn inspect_iot_bytes(sample_name: &str, bytes: &[u8]) -> Result<IotFsReport>
         }
     }
 
+    // 4. Scan CPIO SVR4 newc (`070701` / `070702`) archives (Linux initramfs).
+    if let Some(cpio_off) = bytes
+        .windows(6)
+        .position(|w| w == b"070701" || w == b"070702")
+    {
+        let names = list_cpio_entries(bytes, cpio_off, None).unwrap_or_default();
+        if !names.is_empty() {
+            images.push(IotFsImage {
+                fs_type: "cpio_newc",
+                offset: cpio_off,
+                compression: Some("none"),
+                block_size: None,
+                inode_count: Some(names.len() as u32),
+                bytes_used: None,
+                recovered_names: names.into_iter().take(256).collect(),
+            });
+        }
+    }
+
     Ok(IotFsReport {
         status: if images.is_empty() {
             "none_found"
@@ -184,13 +205,115 @@ pub fn inspect_iot_bytes(sample_name: &str, bytes: &[u8]) -> Result<IotFsReport>
         },
         sample_name: sample_name.to_owned(),
         images,
+        extracted_files: Vec::new(),
         message: None,
     })
 }
 
+fn parse_hex8(b: &[u8]) -> Option<usize> {
+    let s = std::str::from_utf8(b).ok()?;
+    usize::from_str_radix(s, 16).ok()
+}
+
+fn list_cpio_entries(
+    bytes: &[u8],
+    start: usize,
+    extract_dir: Option<&Path>,
+) -> Result<Vec<String>> {
+    let mut pos = start;
+    let mut out = Vec::new();
+    if let Some(dir) = extract_dir {
+        std::fs::create_dir_all(dir)?;
+    }
+    while pos + 110 <= bytes.len() && out.len() < 4096 {
+        let magic = &bytes[pos..pos + 6];
+        if magic != b"070701" && magic != b"070702" {
+            break;
+        }
+        let Some(filesize) = parse_hex8(&bytes[pos + 54..pos + 62]) else {
+            break;
+        };
+        let Some(namesize) = parse_hex8(&bytes[pos + 94..pos + 102]) else {
+            break;
+        };
+        let name_start = pos + 110;
+        let name_end = name_start.saturating_add(namesize);
+        if name_end > bytes.len() || namesize == 0 {
+            break;
+        }
+        let raw_name = &bytes[name_start..name_end];
+        let trimmed = raw_name.strip_suffix(&[0]).unwrap_or(raw_name);
+        let name = String::from_utf8_lossy(trimmed).into_owned();
+        let data_start = (name_end + 3) & !3;
+        let data_end = data_start.saturating_add(filesize);
+        if name == "TRAILER!!!" {
+            break;
+        }
+        if data_end > bytes.len() {
+            break;
+        }
+        let safe = name
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .replace("..", "_");
+        if !safe.is_empty() && safe != "." {
+            if let Some(dir) = extract_dir
+                && filesize > 0
+                && filesize <= 32 * 1024 * 1024
+            {
+                let dest = dir.join(&safe);
+                if let Some(p) = dest.parent() {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &bytes[data_start..data_end])?;
+                out.push(dest.display().to_string());
+            } else {
+                out.push(safe);
+            }
+        }
+        pos = (data_end + 3) & !3;
+    }
+    Ok(out)
+}
+
 pub fn inspect_iot_path(path: &Path, zip_password: Option<&str>) -> Result<IotFsReport> {
+    unpack_iot_path(path, zip_password, None)
+}
+
+/// Inspect and optionally unpack embedded IoT filesystems (CPIO initramfs, SquashFS raw slices,
+/// JFFS2) into `output_dir`.
+pub fn unpack_iot_path(
+    path: &Path,
+    zip_password: Option<&str>,
+    output_dir: Option<&Path>,
+) -> Result<IotFsReport> {
     let (name, bytes) = load_input_bytes_maybe_zip(path, zip_password, None)?;
-    inspect_iot_bytes(&name, &bytes)
+    let mut rep = inspect_iot_bytes(&name, &bytes)?;
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        for (idx, img) in rep.images.iter().enumerate() {
+            match img.fs_type {
+                "cpio_newc" => {
+                    let sub = dir.join(format!("cpio_{idx}"));
+                    if let Ok(files) = list_cpio_entries(&bytes, img.offset, Some(&sub)) {
+                        rep.extracted_files.extend(files);
+                    }
+                }
+                "squashfs_v4" => {
+                    let len = img
+                        .bytes_used
+                        .map(|n| n as usize)
+                        .unwrap_or_else(|| bytes.len().saturating_sub(img.offset))
+                        .min(bytes.len().saturating_sub(img.offset));
+                    let dest = dir.join(format!("squashfs_{idx}_0x{:x}.sqsh", img.offset));
+                    std::fs::write(&dest, &bytes[img.offset..img.offset + len])?;
+                    rep.extracted_files.push(dest.display().to_string());
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(rep)
 }
 
 #[cfg(test)]
