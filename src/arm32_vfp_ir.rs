@@ -43,7 +43,7 @@ fn decode_vfp_imm8_f64(imm8: u8) -> u64 {
     let sign = u64::from((imm8 >> 7) & 1) << 63;
     let b6 = u64::from((imm8 >> 6) & 1);
     let exp_low = u64::from((imm8 >> 4) & 3);
-    let exp = ((b6 ^ 1) << 10) | (b6 * 0x0ff << 2) | exp_low;
+    let exp = ((b6 ^ 1) << 10) | ((b6 * 0x0ff) << 2) | exp_low;
     let frac = u64::from(imm8 & 0xf) << 48;
     sign | (exp << 52) | frac
 }
@@ -52,7 +52,7 @@ fn decode_vfp_imm8_f32(imm8: u8) -> u32 {
     let sign = u32::from((imm8 >> 7) & 1) << 31;
     let b6 = u32::from((imm8 >> 6) & 1);
     let exp_low = u32::from((imm8 >> 4) & 3);
-    let exp = ((b6 ^ 1) << 7) | (b6 * 0x1f << 2) | exp_low;
+    let exp = ((b6 ^ 1) << 7) | ((b6 * 0x1f) << 2) | exp_low;
     let frac = u32::from(imm8 & 0xf) << 19;
     sign | (exp << 23) | frac
 }

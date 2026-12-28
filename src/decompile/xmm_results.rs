@@ -2677,7 +2677,12 @@ pub(crate) struct Aarch64VariadicSpill {
     pub spilled_only_gpr: u16,
 }
 
-/// Recognizes an unfolded AArch64 `movk` OR/AND tree inserting `__vr_offs` (`0xff80`).
+fn is_valid_vr_offs_u32(val: u32) -> bool {
+    let signed = val as i32;
+    (-128..=-16).contains(&signed) && signed % 16 == 0
+}
+
+/// Recognizes an unfolded AArch64 `movk` OR/AND tree inserting `__vr_offs` (`0xff80..=0xfff0`).
 fn is_movk_vr_offs_or(left: &crate::ir::Value, right: &crate::ir::Value, bits: u16) -> bool {
     use crate::ir::{BinaryOp, Value};
     let check = |and_side: &Value, const_side: &Value| -> bool {
@@ -2701,11 +2706,14 @@ fn is_movk_vr_offs_or(left: &crate::ir::Value, right: &crate::ir::Value, bits: u
             matches!(inner_l.as_ref(), Value::Constant { value, .. } if *value == mask)
                 || matches!(inner_r.as_ref(), Value::Constant { value, .. } if *value == mask)
         };
-        (bits == 64
-            && c_bits == 64
-            && c == 0x0000_ff80_0000_0000
-            && has_mask(0xffff_0000_ffff_ffff))
-            || (c == 0xff80_0000 && (has_mask(0x0000_ffff) || has_mask(0xffff_ffff_0000_ffff)))
+        if bits == 64 && c_bits == 64 && has_mask(0xffff_0000_ffff_ffff) {
+            let imm16 = ((c >> 32) & 0xffff) as u32;
+            return (c & 0xffff_0000_ffff_ffff) == 0 && is_valid_vr_offs_u32(0xffff_0000 | imm16);
+        }
+        let imm16 = ((c >> 16) & 0xffff) as u32;
+        (c & !0xffff_0000) == 0
+            && is_valid_vr_offs_u32(0xffff_0000 | imm16)
+            && (has_mask(0x0000_ffff) || has_mask(0xffff_ffff_0000_ffff))
     };
     check(left, right) || check(right, left)
 }
@@ -2714,10 +2722,12 @@ fn ir_value_has_vr_offs_marker(value: &crate::ir::Value) -> bool {
     use crate::ir::Value;
     match value {
         Value::Constant { value: c, bits } => {
-            (*c as u32) == 0xffff_ff80
-                || (*bits == 64 && ((*c >> 32) as u32) == 0xffff_ff80 && {
-                    let lo = (*c & 0xffff_ffff) as i32;
-                    (-64..=0).contains(&lo) && lo % 8 == 0
+            is_valid_vr_offs_u32(*c as u32)
+                || (*bits == 64 && is_valid_vr_offs_u32((*c >> 32) as u32) && {
+                    let lo_u32 = (*c & 0xffff_ffff) as u32;
+                    let lo = lo_u32 as i32;
+                    // `0xffff_ffff` is produced by `movn xD, #0x7f, lsl #32` prior to `movk xD, #__gr_offs`.
+                    lo_u32 == 0xffff_ffff || ((-64..=0).contains(&lo) && lo % 8 == 0)
                 })
         }
         Value::Read { .. } | Value::Address { .. } | Value::Aarch64Aes { .. } => false,
@@ -2780,11 +2790,15 @@ fn has_aarch64_vr_offs_marker(ir: &FunctionIr) -> bool {
             {
                 let word = u32::from_le_bytes(word_bytes);
                 let imm16 = (word >> 5) & 0xffff;
-                // `movk xD, #0xff80, lsl #32` / `movk wD, #0xff80, lsl #16` / `movn wD, #0x7f`
-                if (imm16 == 0xff80
-                    && ((word & 0xffe0_0000) == 0xf2c0_0000 || (word & 0xffe0_0000) == 0x72a0_0000))
-                    || ((word & 0xffe0_0000) == 0x1280_0000 && imm16 == 0x007f)
-                {
+                let is_movk_vr = is_valid_vr_offs_u32(0xffff_0000 | imm16)
+                    && ((word & 0xffe0_0000) == 0xf2c0_0000
+                        || (word & 0xffe0_0000) == 0x72a0_0000);
+                // `movn wD, #imm` (`0x1280_0000`) or Clang 64-bit `movn xD, #imm, lsl #32` (`0x92c0_0000`)
+                // where `~imm16` yields a valid `-(8 - K)*16` `__vr_offs` (`0x0f, 0x1f, .., 0x7f`).
+                let is_movn_vr = is_valid_vr_offs_u32(!imm16)
+                    && ((word & 0xffe0_0000) == 0x1280_0000
+                        || (word & 0xffe0_0000) == 0x92c0_0000);
+                if is_movk_vr || is_movn_vr {
                     return true;
                 }
             }
@@ -3132,6 +3146,7 @@ struct Aarch64VaSegment {
     block_start: u64,
     before_first_call: bool,
     fp_stores: BTreeSet<u64>,
+    fp_saved_mask: u16,
     gpr_stores: BTreeSet<u64>,
     gpr_saved_mask: u16,
 }
@@ -3202,19 +3217,32 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
                     }
                     slots[st.reg as usize] = Some((st.disp, st.address));
                 }
-                if dup_or_bad || slots.iter().any(Option::is_none) {
+                if dup_or_bad {
                     continue;
                 }
-                let vr_base = slots[0].expect("checked").0;
-                let contiguous =
-                    (0..8).all(|i| slots[i].expect("checked").0 == vr_base + 16 * i as i64);
-                if !contiguous {
-                    continue;
+                let mut matched_fp: Option<(BTreeSet<u64>, u16)> = None;
+                for first_fp in 0usize..8 {
+                    if !(first_fp..8).all(|r| slots[r].is_some()) {
+                        continue;
+                    }
+                    let vr_base = slots[first_fp].expect("checked").0;
+                    let contiguous = (first_fp..8)
+                        .all(|i| slots[i].expect("checked").0 == vr_base + 16 * (i - first_fp) as i64);
+                    if !contiguous {
+                        continue;
+                    }
+                    let fp_addrs: BTreeSet<u64> =
+                        (first_fp..8).map(|i| slots[i].expect("checked").1).collect();
+                    let fp_high = vr_base + 16 * (8 - first_fp) as i64;
+                    if !range_has_fixed_clash(ir, &fp_addrs, fp_base, vr_base, fp_high) {
+                        let mask = ((1u16 << 8) - 1) & !((1u16 << first_fp) - 1);
+                        matched_fp = Some((fp_addrs, mask));
+                        break;
+                    }
                 }
-                let fp_addrs: BTreeSet<u64> = slots.iter().map(|s| s.expect("checked").1).collect();
-                if range_has_fixed_clash(ir, &fp_addrs, fp_base, vr_base, vr_base + 128) {
+                let Some((fp_addrs, fp_saved_mask)) = matched_fp else {
                     continue;
-                }
+                };
                 // Match paired GPR suffix `xK..x7` (`1 <= K <= 7`).
                 let mut best_gpr: Option<(BTreeSet<u64>, u16)> = None;
                 for gpr_base in ["sp", "x29"] {
@@ -3259,6 +3287,7 @@ fn aarch64_va_segments(ir: &FunctionIr) -> Vec<Aarch64VaSegment> {
                     block_start: block.start,
                     before_first_call: before_call,
                     fp_stores: fp_addrs,
+                    fp_saved_mask,
                     gpr_stores,
                     gpr_saved_mask,
                 });
@@ -3424,6 +3453,7 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
     }
 
     let mut stores = BTreeSet::new();
+    let mut combined_fpr_mask: Option<u16> = None;
     let mut combined_gpr_mask: Option<u16> = None;
     for (position, block) in ir.blocks.iter().enumerate() {
         if !must_reached[position] {
@@ -3446,9 +3476,15 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
                         || seg.gpr_stores.contains(&instruction.address))
                 {
                     seg_checked[idx] = true;
-                    if cur_f == 0xff && (cur_g & seg.gpr_saved_mask) == seg.gpr_saved_mask {
+                    if (cur_f & seg.fp_saved_mask) == seg.fp_saved_mask
+                        && (cur_g & seg.gpr_saved_mask) == seg.gpr_saved_mask
+                    {
                         stores.extend(&seg.fp_stores);
                         stores.extend(&seg.gpr_stores);
+                        combined_fpr_mask = Some(match combined_fpr_mask {
+                            Some(prev) => prev & seg.fp_saved_mask,
+                            None => seg.fp_saved_mask,
+                        });
                         combined_gpr_mask = Some(match combined_gpr_mask {
                             Some(prev) => prev & seg.gpr_saved_mask,
                             None => seg.gpr_saved_mask,
@@ -3462,11 +3498,12 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
     if stores.is_empty() {
         return None;
     }
+    let fpr_saved_mask = combined_fpr_mask.unwrap_or(0);
     let gpr_saved_mask = combined_gpr_mask.unwrap_or(0);
     let mut holds_fpr = vec![0u16; ir.blocks.len()];
     let mut holds_gpr = vec![0u16; ir.blocks.len()];
     let mut reached = vec![false; ir.blocks.len()];
-    holds_fpr[entry] = 0xff;
+    holds_fpr[entry] = fpr_saved_mask;
     holds_gpr[entry] = gpr_saved_mask;
     reached[entry] = true;
     let mut used_fpr = 0u16;
@@ -3563,7 +3600,7 @@ pub(crate) fn aarch64_entry_variadic_spill(ir: &FunctionIr) -> Option<Aarch64Var
         if !changed {
             return Some(Aarch64VariadicSpill {
                 stores,
-                spilled_only_fpr: 0xff & !used_fpr,
+                spilled_only_fpr: fpr_saved_mask & !used_fpr,
                 spilled_only_gpr: gpr_saved_mask & !used_gpr,
             });
         }

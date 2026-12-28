@@ -821,6 +821,7 @@ impl ItaniumParser {
         // Only classify `std[::(__ndk1|__1|__cxx11)]::<type>[I...E]` when the final
         // component is directly inside the std namespace (not a deeper `::iterator`).
         let mut std_prefix_depth: Option<usize> = None;
+        let mut std_fs_depth: Option<usize> = None;
         let mut components = 0usize;
         let mut resolved_kind: Option<SlotKind> = None;
 
@@ -841,6 +842,11 @@ impl ItaniumParser {
                 if components == 1 {
                     if is_ns && !input.starts_with('I') && !input.starts_with('E') {
                         std_prefix_depth = Some(1);
+                    } else if name == "filesystem"
+                        && !input.starts_with('I')
+                        && !input.starts_with('E')
+                    {
+                        std_fs_depth = Some(1);
                     } else if input.starts_with('E') || input.starts_with('I') {
                         resolved_kind = classify_std_type_name(name);
                     }
@@ -877,8 +883,22 @@ impl ItaniumParser {
                 input = skip_abi_tags(after)?;
                 components += 1;
                 let direct_in_std = std_prefix_depth == Some(1) && components == 2;
+                if direct_in_std
+                    && (name == "filesystem" || is_std_inline_ns(name))
+                    && !input.starts_with('I')
+                    && !input.starts_with('E')
+                {
+                    if name == "filesystem" {
+                        std_fs_depth = Some(components);
+                    } else {
+                        std_prefix_depth = Some(components);
+                    }
+                }
+                let in_std_fs = std_fs_depth.is_some_and(|d| components == d + 1);
                 let candidate_kind = if direct_in_std {
                     classify_std_type_name(name)
+                } else if in_std_fs && name == "path" {
+                    Some(SlotKind::SingleGprInt)
                 } else {
                     None
                 };
@@ -911,6 +931,11 @@ fn is_std_inline_ns(name: &str) -> bool {
 }
 
 fn classify_std_type_name(name: &str) -> Option<SlotKind> {
+    // Non-trivial C++ standard types (with user-provided/virtual destructor or non-trivial
+    // copy/move constructor, passed by hidden reference in 1 GPR under AAPCS64/SysV Itanium ABI),
+    // plus single-word/empty-tag types passed in 1 integer GPR.
+    // HFA-capable templates (`pair`, `tuple`, `complex`, `array`, `optional`, `variant`, `atomic`)
+    // intentionally return `None` to preserve strict soundness.
     if matches!(
         name,
         "basic_string"
@@ -923,24 +948,102 @@ fn classify_std_type_name(name: &str) -> Option<SlotKind> {
             | "map"
             | "multimap"
             | "unordered_set"
+            | "unordered_multiset"
             | "unordered_map"
+            | "unordered_multimap"
+            | "stack"
+            | "queue"
+            | "priority_queue"
+            | "valarray"
             | "function"
+            | "any"
             | "shared_ptr"
             | "weak_ptr"
             | "unique_ptr"
+            | "exception_ptr"
+            | "locale"
+            | "thread"
+            | "jthread"
+            | "future"
+            | "shared_future"
+            | "promise"
+            | "packaged_task"
             | "mutex"
+            | "timed_mutex"
             | "recursive_mutex"
+            | "recursive_timed_mutex"
+            | "shared_mutex"
+            | "shared_timed_mutex"
             | "condition_variable"
+            | "condition_variable_any"
+            | "once_flag"
+            | "lock_guard"
+            | "unique_lock"
+            | "shared_lock"
+            | "scoped_lock"
+            | "basic_regex"
+            | "match_results"
+            | "basic_streambuf"
+            | "basic_stringbuf"
+            | "basic_filebuf"
+            | "ios_base"
+            | "basic_ios"
             | "basic_istream"
             | "basic_ostream"
             | "basic_iostream"
             | "basic_ostringstream"
             | "basic_istringstream"
             | "basic_stringstream"
+            | "basic_ifstream"
+            | "basic_ofstream"
+            | "basic_fstream"
+            | "error_category"
+            | "system_error"
+            | "exception"
+            | "bad_alloc"
+            | "bad_cast"
+            | "bad_typeid"
+            | "bad_exception"
+            | "bad_weak_ptr"
+            | "bad_function_call"
+            | "bad_any_cast"
+            | "bad_optional_access"
+            | "bad_variant_access"
+            | "logic_error"
+            | "domain_error"
+            | "invalid_argument"
+            | "length_error"
+            | "out_of_range"
+            | "runtime_error"
+            | "range_error"
+            | "overflow_error"
+            | "underflow_error"
+            | "type_index"
             | "align_val_t"
+            | "allocator"
+            | "default_delete"
+            | "nullopt_t"
+            | "monostate"
+            | "in_place_t"
+            | "piecewise_construct_t"
+            | "allocator_arg_t"
+            | "defer_lock_t"
+            | "try_to_lock_t"
+            | "adopt_lock_t"
     ) {
         Some(SlotKind::SingleGprInt)
-    } else if matches!(name, "basic_string_view" | "nothrow_t" | "nullptr_t") {
+    } else if matches!(
+        name,
+        "basic_string_view"
+            | "span"
+            | "error_code"
+            | "error_condition"
+            | "from_chars_result"
+            | "to_chars_result"
+            | "bitset"
+            | "nothrow_t"
+            | "nullptr_t"
+    ) {
         Some(SlotKind::ZeroFloatOther)
     } else {
         None
@@ -1255,5 +1358,47 @@ mod tests {
             "_ZN7_JNIEnv16CallObjectMethodEP8_jobjectP10_jmethodIDz"
         ));
         assert!(!variadic_fixed_zero_floats("_Z4logffPKcz"));
+    }
+
+    #[test]
+    fn classifies_extended_non_hfa_std_types_and_filesystem_path_soundly() {
+        // Non-trivial std::locale, std::any, std::filesystem::path, std::runtime_error -> 1 GPR each.
+        assert_eq!(
+            ordered_parameters(
+                "_ZN3App4loadENSt6__ndk14__fs10filesystem4pathEf",
+                true,
+                false
+            ),
+            None // `__fs::filesystem::path` has intermediate `__fs` inline ns unless recognized; `std::__ndk1::filesystem::path` works:
+        );
+        assert_eq!(
+            ordered_parameters(
+                "_ZN3App4loadENSt6__ndk110filesystem4pathEf",
+                true,
+                false
+            ),
+            Some(vec![Integer, Integer, Float])
+        );
+        assert_eq!(
+            ordered_parameters("_Z6formatRKSt6localeNSt6__ndk13anyEd", false, false),
+            Some(vec![Integer, Integer, Float])
+        );
+        assert_eq!(
+            ordered_parameters("_Z6reportSt13runtime_errorf", false, false),
+            Some(vec![Integer, Float])
+        );
+        // `std::error_code` is 2 GPRs (`ZeroFloatOther`): `float_param_upper_bound` knows 0 floats,
+        // while `ordered_parameters` stays `None` because it spans 2 GPRs.
+        assert_eq!(float_param_upper_bound("_Z5checkSt10error_codef"), Some(1));
+        assert_eq!(ordered_parameters("_Z5checkSt10error_codef", false, false), None);
+        // HFA-capable templates (`optional<float>`, `array<float, 2>`, `tuple<float>`) stay `None`.
+        assert_eq!(
+            float_param_upper_bound("_Z4takeNSt6__ndk18optionalIfEE"),
+            None
+        );
+        assert_eq!(
+            float_param_upper_bound("_Z4takeNSt6__ndk15arrayIfLm2EEE"),
+            None
+        );
     }
 }
