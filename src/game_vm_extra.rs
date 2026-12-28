@@ -1086,6 +1086,50 @@ pub fn decompile_luau_bytecode(bytes: &[u8]) -> Result<LuauDecompileReport> {
                     let parts: Vec<String> = (b..=c).map(|r| format!("r{r}")).collect();
                     let _ = writeln!(out, "  local r{a} = {}", parts.join(" .. "));
                 }
+                65 | 76 | 77 | 78 => {
+                    // LOP_FASTCALL / FASTCALL1 / FASTCALL2 / FASTCALL2K
+                    let bfn = match a {
+                        1 => "assert",
+                        2 => "math.abs",
+                        3 => "math.acos",
+                        4 => "math.asin",
+                        5 => "math.atan2",
+                        6 => "math.atan",
+                        7 => "math.ceil",
+                        8 => "math.cos",
+                        12 => "math.exp",
+                        13 => "math.floor",
+                        19 => "math.max",
+                        20 => "math.min",
+                        22 => "math.pow",
+                        24 => "math.round",
+                        26 => "math.sin",
+                        28 => "math.sqrt",
+                        30 => "math.clamp",
+                        45 => "bit32.band",
+                        46 => "bit32.bor",
+                        47 => "bit32.bxor",
+                        63 => "vector.create",
+                        _ => "luau_builtin",
+                    };
+                    if op == 76 {
+                        let _ = writeln!(out, "  -- fastcall1 {bfn}(r{b})");
+                    } else if op == 77 {
+                        let aux = p.insns.get(pc).copied().unwrap_or(0) as usize;
+                        pc += 1;
+                        let _ = writeln!(out, "  -- fastcall2 {bfn}(r{b}, r{})", aux & 0xFF);
+                    } else if op == 78 {
+                        let aux = p.insns.get(pc).copied().unwrap_or(0) as usize;
+                        pc += 1;
+                        let _ = writeln!(out, "  -- fastcall2k {bfn}(r{b}, {})", k(aux));
+                    } else {
+                        let _ = writeln!(out, "  -- fastcall {bfn}(...)");
+                    }
+                }
+                69 | 70 => {
+                    // LOP_DUPCLOSURE / LOP_NEWCLOSURE
+                    let _ = writeln!(out, "  local r{a} = closure_proto_{d}");
+                }
                 _ => {}
             }
         }

@@ -24,7 +24,7 @@ use crate::pbzx_xz;
 
 pub const MAX_INSTALLER_SCAN_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_7Z_UNPACK_BYTES: usize = 512 * 1024 * 1024;
-pub const MAX_CONTAINER_ENTRIES: usize = 65_536;
+pub const MAX_CONTAINER_ENTRIES: usize = 131_072;
 pub const MAX_ZIP_RATIO: u64 = 100;
 const SEVEN_Z_MAGIC: &[u8; 6] = b"7z\xbc\xaf\x27\x1c";
 const NSIS_MAGIC: &[u8; 16] = b"\xef\xbe\xad\xdeNullsoftInst";
@@ -738,32 +738,47 @@ fn extract_file_names_utf16_and_ascii(hdr_bytes: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     let is_target_file = |s: &str| -> bool {
         let low = s.to_ascii_lowercase();
-        (4..=120).contains(&low.len())
-            && (low.ends_with(".exe")
-                || low.ends_with(".dll")
-                || low.ends_with(".sys")
-                || low.ends_with(".json")
-                || low.ends_with(".asar")
-                || low.ends_with(".ini"))
-            && !low.contains(' ')
+        let has_ext = [
+            ".exe", ".dll", ".sys", ".json", ".asar", ".ini", ".7z", ".zip", ".pak", ".node",
+            ".dat", ".txt", ".xml", ".png", ".ico",
+        ]
+        .iter()
+        .any(|ext| low.ends_with(ext));
+        (4..=180).contains(&low.len())
+            && has_ext
             && !low.contains('*')
             && !low.contains('?')
+            && !low.contains("  ")
+    };
+    let normalize_nsis_prefix = |raw: &str| -> String {
+        let cleaned = raw
+            .trim_matches(['\0', ' '])
+            .replace('\u{0003}', "$INSTDIR/")
+            .replace('\u{0002}', "$TEMP/")
+            .replace('\u{0001}', "$PLUGINSDIR/")
+            .replace('\\', "/");
+        cleaned.trim_start_matches('/').to_owned()
     };
     let mut push_unique = |s: &str| {
-        let norm = s.trim_matches('\0').replace('\\', "/");
-        if is_target_file(&norm) && out.len() < 256 && !out.iter().any(|x| x == &norm) {
+        let norm = normalize_nsis_prefix(s);
+        if is_target_file(&norm) && out.len() < 512 && !out.iter().any(|x| x == &norm) {
             out.push(norm);
         }
     };
-    // UTF-16LE (both even and odd alignments) for Unicode NSIS-3.
+    // UTF-16LE (both even and odd alignments) for Unicode NSIS-3, preserving single spaces and NSIS var prefixes.
     for align in [0usize, 1] {
         if hdr_bytes.len() <= align + 4 {
             continue;
         }
         let mut cur = Vec::new();
-        for c in hdr_bytes[align..].chunks_exact(2) {
+        let mut iter = hdr_bytes[align..].chunks_exact(2);
+        while let Some(c) = iter.next() {
             let u = u16::from_le_bytes([c[0], c[1]]);
-            if (0x21..0x7f).contains(&u) {
+            if (0x01..=0x04).contains(&u) {
+                // Skip NSIS variable reference code-unit immediately following control prefix.
+                let _ = iter.next();
+                cur.push(u as u8);
+            } else if (0x20..0x7f).contains(&u) {
                 cur.push(u as u8);
             } else {
                 if cur.len() >= 4
@@ -790,7 +805,7 @@ fn extract_file_names_utf16_and_ascii(hdr_bytes: &[u8]) -> Vec<String> {
                 push_unique(s);
             }
             cur.clear();
-        } else if b.is_ascii_graphic() || b == b'\\' || b == b'.' {
+        } else if (0x20..=0x7E).contains(&b) {
             cur.push(b);
         } else {
             cur.clear();
@@ -858,35 +873,178 @@ fn parse_nsis_datablock_entries(
     nsis_magic_off: u64,
 ) -> Vec<InstallerEntry> {
     let mut entries = Vec::new();
-    let Some((hdr_bytes, _payload_off, _hlen, _comp_len, is_non_solid)) =
-        read_nsis_header_bytes(file, file_len, nsis_magic_off)
-    else {
-        return entries;
-    };
-    let sblock = if hdr_bytes.len() >= 68 {
-        let strings_off = u32::from_le_bytes(hdr_bytes[28..32].try_into().unwrap()) as usize;
-        if strings_off < hdr_bytes.len() {
-            &hdr_bytes[strings_off..]
+    let hdr_opt = read_nsis_header_bytes(file, file_len, nsis_magic_off);
+    if let Some((hdr_bytes, _payload_off, _hlen, _comp_len, is_non_solid)) = hdr_opt {
+        let sblock = if hdr_bytes.len() >= 68 {
+            let strings_off = u32::from_le_bytes(hdr_bytes[28..32].try_into().unwrap()) as usize;
+            if strings_off < hdr_bytes.len() {
+                &hdr_bytes[strings_off..]
+            } else {
+                hdr_bytes.as_slice()
+            }
         } else {
             hdr_bytes.as_slice()
+        };
+        let method = if is_non_solid {
+            "nsis_block"
+        } else {
+            "nsis_solid"
+        };
+        for nm in extract_file_names_utf16_and_ascii(sblock) {
+            entries.push(InstallerEntry {
+                virtual_path: nm,
+                size: 0,
+                offset: nsis_magic_off,
+                method: method.to_owned(),
+            });
         }
-    } else {
-        hdr_bytes.as_slice()
-    };
-    let method = if is_non_solid {
-        "nsis_block"
-    } else {
-        "nsis_solid"
-    };
-    for nm in extract_file_names_utf16_and_ascii(sblock) {
-        entries.push(InstallerEntry {
-            virtual_path: nm,
-            size: 0,
-            offset: nsis_magic_off,
-            method: method.to_owned(),
-        });
+    }
+    // Streaming scan for embedded 7z headers (`app-64.7z` / `app-32.7z`) inside large NSIS electron-builder datablocks.
+    if entries.is_empty() || file_len > 32 * 1024 * 1024 {
+        let mut scan_pos = nsis_magic_off.saturating_add(16);
+        let mut chunk = vec![0u8; 4 * 1024 * 1024];
+        let mut found_7z = 0usize;
+        while scan_pos < file_len && found_7z < 8 {
+            let take = ((file_len - scan_pos) as usize).min(chunk.len());
+            if take < 32 {
+                break;
+            }
+            if file.seek(SeekFrom::Start(scan_pos)).is_err()
+                || file.read_exact(&mut chunk[..take]).is_err()
+            {
+                break;
+            }
+            let mut local = 0usize;
+            while let Some(rel) = find_bytes(&chunk[local..take], SEVEN_Z_MAGIC) {
+                let abs = scan_pos + (local + rel) as u64;
+                if local + rel + 32 <= take
+                    && is_valid_7z_start_header(&chunk[local + rel..local + rel + 32])
+                {
+                    entries.push(InstallerEntry {
+                        virtual_path: format!("embedded_payload_{found_7z}.7z"),
+                        size: 0,
+                        offset: abs,
+                        method: "nsis_embedded_7z".to_owned(),
+                    });
+                    found_7z += 1;
+                    if found_7z >= 8 {
+                        break;
+                    }
+                }
+                local += rel + 6;
+            }
+            if take < chunk.len() {
+                break;
+            }
+            scan_pos += (take - 64) as u64;
+        }
     }
     entries
+}
+
+/// Derive a 32-byte 7zAES (`0x06F10701`) key using `2^num_cycles_power` SHA-256 rounds
+/// and decrypt CBC-mode payload using pure-Rust `aes::Aes256` (zero external crates).
+pub fn decrypt_7z_aes_cbc(
+    password: &str,
+    salt: &[u8],
+    iv: &[u8; 16],
+    num_cycles_power: u8,
+    ciphertext: &[u8],
+) -> Result<Vec<u8>> {
+    use aes::Aes256;
+    use aes::cipher::{BlockDecrypt, KeyInit, generic_array::GenericArray};
+    use sha2::{Digest, Sha256};
+
+    ensure!(
+        num_cycles_power <= 22,
+        "7zAES num_cycles_power {num_cycles_power} exceeds DoS safety cap (22)"
+    );
+    let pw_utf16: Vec<u8> = password.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let rounds = 1u64 << num_cycles_power;
+    let mut hasher = Sha256::new();
+    for c in 0..rounds {
+        hasher.update(salt);
+        hasher.update(&pw_utf16);
+        hasher.update(c.to_le_bytes());
+    }
+    let key: [u8; 32] = hasher.finalize().into();
+    let cipher = Aes256::new(GenericArray::from_slice(&key));
+    let mut out = ciphertext.to_vec();
+    let mut prev = *iv;
+    for blk in out.chunks_exact_mut(16) {
+        let mut ct_copy = [0u8; 16];
+        ct_copy.copy_from_slice(blk);
+        cipher.decrypt_block(GenericArray::from_mut_slice(blk));
+        for (b, p) in blk.iter_mut().zip(prev.iter()) {
+            *b ^= *p;
+        }
+        prev = ct_copy;
+    }
+    Ok(out)
+}
+
+fn is_plausible_zlib_payload(out: &[u8], at_overlay_start: bool) -> bool {
+    if out.starts_with(b"MZ")
+        || out.starts_with(b"PK\x03\x04")
+        || out.starts_with(SEVEN_Z_MAGIC)
+        || out.starts_with(b"MSCF")
+        || out.starts_with(b"\x7fELF")
+        || out.starts_with(b"<?xml")
+        || out.starts_with(b"<DEST>")
+        || out.starts_with(b"{")
+    {
+        return true;
+    }
+    if at_overlay_start && out.len() >= 16 {
+        return true;
+    }
+    let sample = &out[..out.len().min(256)];
+    let printable = sample
+        .iter()
+        .filter(|&&b| b.is_ascii_graphic() || b.is_ascii_whitespace())
+        .count();
+    printable * 10 >= sample.len() * 9
+}
+
+fn parse_installshield_stream_entries(
+    path: &Path,
+    ov: u64,
+    payload_end: u64,
+) -> Result<Vec<InstallerEntry>> {
+    const IS_SIG: &[u8; 14] = b"ISSetupStream\0";
+    let mut f = File::open(path)?;
+    let scan_len = payload_end.saturating_sub(ov).min(4 * 1024 * 1024) as usize;
+    let mut buf = vec![0u8; scan_len];
+    f.seek(SeekFrom::Start(ov))?;
+    f.read_exact(&mut buf)?;
+    let mut entries = Vec::new();
+    let Some(rel) = find_bytes(&buf, IS_SIG) else {
+        return Ok(entries);
+    };
+    let mut p = rel + IS_SIG.len();
+    if p + 32 <= buf.len() {
+        p += 32; // fixed header after signature
+    }
+    while p < buf.len() && entries.len() < 256 {
+        // Scan bounded UTF-16LE / ASCII filenames inside ISSetupStream header region.
+        let win_end = (p + 512).min(buf.len());
+        let names = extract_file_names_utf16_and_ascii(&buf[p..win_end]);
+        for nm in names {
+            if !entries
+                .iter()
+                .any(|e: &InstallerEntry| e.virtual_path == nm)
+            {
+                entries.push(InstallerEntry {
+                    virtual_path: nm,
+                    size: 0,
+                    offset: ov + rel as u64,
+                    method: "installshield_stream".to_owned(),
+                });
+            }
+        }
+        p = win_end;
+    }
+    Ok(entries)
 }
 
 fn find_inno_setup1_range(
@@ -1381,7 +1539,7 @@ fn parse_7z_streams_info(
                 // kPackInfo
                 pack_pos = read_7z_varu64(hdr, pos)?;
                 let num_pack = read_7z_varu64(hdr, pos)? as usize;
-                if num_pack > 4096 {
+                if num_pack > 262_144 || num_pack > hdr.len() {
                     return None;
                 }
                 while *pos < hdr.len() {
@@ -1410,7 +1568,7 @@ fn parse_7z_streams_info(
                         0x00 => break,
                         0x0b => {
                             let num_folders = read_7z_varu64(hdr, pos)? as usize;
-                            if num_folders > 4096 {
+                            if num_folders > 262_144 || num_folders > hdr.len() {
                                 return None;
                             }
                             let external = *hdr.get(*pos)?;
@@ -1783,6 +1941,23 @@ fn parse_7z_at(file: &mut File, file_len: u64, base_off: u64) -> Result<SevenZAr
             p += 1;
             match id {
                 0x00 => break,
+                0x02 => {
+                    // kArchiveProperties: skip cleanly until kEnd (0x00)
+                    while p < decoded_hdr.len() {
+                        let prop_type = decoded_hdr[p];
+                        p += 1;
+                        if prop_type == 0x00 {
+                            break;
+                        }
+                        let Some(sz) = read_7z_varu64(&decoded_hdr, &mut p) else {
+                            break;
+                        };
+                        p = p.saturating_add(sz as usize);
+                        if p > decoded_hdr.len() {
+                            break;
+                        }
+                    }
+                }
                 0x04 => {
                     if let Some((fs, subs)) =
                         parse_7z_streams_info(&decoded_hdr, &mut p, base_off, 32)
@@ -2432,6 +2607,7 @@ impl VirtualDesktopContainer {
                             .read_to_end(&mut out)
                             .is_ok()
                             && (out.len() >= 64 || (off == 0 && !out.is_empty()))
+                            && is_plausible_zlib_payload(&out, off == 0)
                         {
                             found_zlib = Some((off, out));
                             break;
@@ -2469,6 +2645,24 @@ impl VirtualDesktopContainer {
                             "Decoded {} B zlib overlay at +0x{z_rel:x} ({inner_tag})",
                             out.len()
                         )),
+                    });
+                }
+                // Check InstallShield `ISSetupStream\0` embedded stream table.
+                if let Ok(is_entries) = parse_installshield_stream_entries(path, ov, payload_end)
+                    && !is_entries.is_empty()
+                {
+                    return Ok(Self {
+                        path: path.to_path_buf(),
+                        kind: InstallerKind::InstallShield,
+                        file_size,
+                        overlay_offset: ov_off,
+                        embedded_archive_offset: Some(ov),
+                        embedded_archive_kind: Some("installshield_stream".to_owned()),
+                        entries: is_entries,
+                        seven_z: None,
+                        inner_zip_member: None,
+                        status_override: Some("complete"),
+                        note: Some("InstallShield ISSetupStream table parsed".to_owned()),
                     });
                 }
             }

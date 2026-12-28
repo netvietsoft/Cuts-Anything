@@ -2347,13 +2347,7 @@ pub mod windows_profile {
             let mut data = vec![0_usize; (len as usize).div_ceil(std::mem::size_of::<usize>())];
             // SAFETY: `data` is pointer-aligned and holds at least `len` writable bytes for `TokenOwner`.
             let filled = unsafe {
-                GetTokenInformation(
-                    token.0,
-                    TokenOwner,
-                    data.as_mut_ptr().cast(),
-                    len,
-                    &mut len,
-                )
+                GetTokenInformation(token.0, TokenOwner, data.as_mut_ptr().cast(), len, &mut len)
             };
             ensure!(filled != 0, "cannot read current process owner token");
             ensure!(

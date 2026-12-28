@@ -177,7 +177,36 @@ fn parse_swf_bytes(raw: &[u8]) -> Result<ParsedSwf> {
             );
             out
         }
-        "ZWS" => bail!("ZWS (LZMA-compressed) SWF decompression is not enabled"),
+        "ZWS" => {
+            // SWF v13+ LZMA container (`ZWS`, version, 4B uncompressed file_len,
+            // 4B compressed_len, 5B LZMA properties, compressed payload).
+            ensure!(raw.len() >= 17, "truncated ZWS LZMA SWF header");
+            let file_len = u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]) as usize;
+            let unpacked_body_len = file_len
+                .checked_sub(8)
+                .context("invalid ZWS uncompressed length (< 8)")?;
+            ensure!(
+                unpacked_body_len <= MAX_SWF_DECOMPRESSED_BYTES,
+                "decompressed ZWS SWF exceeds 256 MiB safety limit"
+            );
+            let props = raw[12];
+            let lc = u32::from(props % 9);
+            let rem = props / 9;
+            let lp = u32::from(rem % 5);
+            let pb = u32::from(rem / 5);
+            let payload = &raw[17..];
+            crate::pbzx_xz::decode_raw_lzma(lc, lp, pb, payload, unpacked_body_len)
+                .or_else(|_| {
+                    crate::pbzx_xz::decode_raw_lzma_stream(
+                        lc,
+                        lp,
+                        pb,
+                        payload,
+                        unpacked_body_len.max(64),
+                    )
+                })
+                .map_err(|e| anyhow::anyhow!("decompressing ZWS LZMA SWF stream: {e}"))?
+        }
         _ => bail!("unsupported SWF signature '{sig}'"),
     };
     let decompressed_size = body.len() + 8;
@@ -696,6 +725,23 @@ pub fn extract_swf(input: &Path, output_dir: &Path, limit: usize) -> Result<SwfE
         fs::write(
             script_dir.join("abc-inventory.json"),
             serde_json::to_string_pretty(&abc_blocks)?,
+        )?;
+    }
+    let sprite_count = parsed.tags.iter().filter(|(tt, _)| *tt == 39).count();
+    let text_tag_count = parsed
+        .tags
+        .iter()
+        .filter(|(tt, _)| matches!(*tt, 11 | 33 | 37))
+        .count();
+    if sprite_count > 0 || text_tag_count > 0 {
+        fs::write(
+            script_dir.join("timeline-summary.json"),
+            serde_json::to_string_pretty(&json!({
+                "define_sprite_count": sprite_count,
+                "define_text_count": text_tag_count,
+                "frame_count": parsed.frame_count,
+                "frame_rate": parsed.frame_rate,
+            }))?,
         )?;
     }
     let mut as3_classes_decompiled = 0usize;

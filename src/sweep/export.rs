@@ -64,8 +64,7 @@ impl MacExportParent {
         // SAFETY: `geteuid` takes no arguments and is always safe to call on Unix.
         let euid = unsafe { libc::geteuid() };
         ensure!(
-            metadata.uid() == euid
-                && metadata.permissions().mode() & 0o022 == 0,
+            metadata.uid() == euid && metadata.permissions().mode() & 0o022 == 0,
             "export parent directory is not owner-controlled"
         );
         Ok(Self {

@@ -61,6 +61,8 @@ pub struct ReadabilityMetrics {
     pub magic_flag_symbolized: f64,
     pub dse_removed: usize,
     pub mba_simplified: usize,
+    #[serde(default)]
+    pub opaque_branches_pruned: usize,
     pub emulate_equivalence: f64,
     pub zero_stub_compilable: bool,
 }
@@ -350,7 +352,10 @@ fn structure_no_goto(lines: Vec<String>) -> Vec<String> {
             && let Some(target) = target_raw.strip_suffix(';')
             && let Some(ret_val) = label_returns.get(target)
         {
-            out.push(format!("if ({}) {{", cond.trim()));
+            out.push(format!(
+                "if ({}) {{",
+                crate::decompile::bool_simplify::simplify_condition(cond.trim())
+            ));
             out.push(format!("    return {ret_val};"));
             out.push("}".to_owned());
             consumed_labels.insert(target.to_owned());
@@ -448,6 +453,147 @@ fn structure_no_goto(lines: Vec<String>) -> Vec<String> {
     out
 }
 
+fn is_safe_bv_expr(expr: &str) -> bool {
+    let e = expr.trim();
+    !e.is_empty()
+        && e.len() <= 160
+        && !e.contains('*')
+        && !e.contains('[')
+        && !e.contains("->")
+        && !e.contains('.')
+        && !e.contains('"')
+        && !e.contains('\'')
+        && !e.contains('?')
+        && !e.contains("&&")
+        && !e.contains("||")
+        && !e.contains("==")
+        && !e.contains("!=")
+        && !e.contains('<')
+        && !e.contains('>')
+        && e.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" _+-^&|~()".contains(&b))
+}
+
+fn simplify_mba_and_prune_unsat_lines(lines: Vec<String>) -> (Vec<String>, usize, usize) {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut pruned = 0usize;
+    let mut mba_extra = 0usize;
+    let mut i = 0usize;
+    while i < lines.len() {
+        let t = lines[i].trim();
+        // 1. Opaque `if (<cond>) { ... }` pruning via `bv_solver::solve_bv_constraints`.
+        if let Some(rest) = t.strip_prefix("if (")
+            && t.ends_with(") {")
+            && let Some(cond_raw) = rest.strip_suffix(") {")
+        {
+            let cond = cond_raw.trim();
+            let cond_safe = !cond.is_empty()
+                && cond.len() <= 160
+                && !cond.contains('[')
+                && !cond.contains("->")
+                && !cond.contains('.')
+                && !cond.contains('"')
+                && !cond.contains('\'')
+                && (cond.contains("==")
+                    || cond.contains("!=")
+                    || cond.contains('<')
+                    || cond.contains('>'))
+                && !cond.contains("(*")
+                && !cond.contains("*(");
+            if cond_safe
+                && let Ok(sol) = crate::bv_solver::solve_bv_constraints(cond, 64)
+                && sol.status == "unsat"
+            {
+                let mut depth = 1i32;
+                let mut j = i + 1;
+                let mut has_inline_else = false;
+                while j < lines.len() && depth > 0 {
+                    let lt = lines[j].trim();
+                    for (ci, ch) in lt.char_indices() {
+                        if ch == '{' {
+                            depth += 1;
+                        } else if ch == '}' {
+                            depth -= 1;
+                            if depth == 0 {
+                                let after = lt[ci + 1..].trim();
+                                if after.starts_with("else") && after.ends_with('{') {
+                                    has_inline_else = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+                if depth == 0 {
+                    pruned += 1;
+                    let else_start = if has_inline_else {
+                        Some(j)
+                    } else if j < lines.len()
+                        && lines[j].trim().starts_with("else")
+                        && lines[j].trim().ends_with('{')
+                    {
+                        Some(j + 1)
+                    } else {
+                        None
+                    };
+                    if let Some(mut k) = else_start {
+                        let mut edepth = 1i32;
+                        while k < lines.len() && edepth > 0 {
+                            let el = lines[k].trim();
+                            for ch in el.chars() {
+                                if ch == '{' {
+                                    edepth += 1;
+                                } else if ch == '}' {
+                                    edepth -= 1;
+                                    if edepth == 0 {
+                                        break;
+                                    }
+                                }
+                            }
+                            if edepth > 0 {
+                                out.push(lines[k].clone());
+                            }
+                            k += 1;
+                        }
+                        i = k;
+                        continue;
+                    }
+                    i = j;
+                    continue;
+                }
+            }
+        }
+        // 2. Verified MBA assignment simplification (`^`/`&`/`|`/`~` mixed with `+`/`-`).
+        if let Some((lhs, rhs_semi)) = t.split_once(" = ")
+            && let Some(rhs) = rhs_semi.strip_suffix(';')
+        {
+            let has_bw = rhs.contains('^') || rhs.contains('&') || rhs.contains('|');
+            let has_arith = rhs.contains('+') || rhs.contains('-');
+            if has_bw
+                && has_arith
+                && !rhs.contains("= ")
+                && !lhs.trim().starts_with("if ")
+                && !lhs.trim().starts_with("for ")
+                && !lhs.trim().starts_with("while ")
+                && is_safe_bv_expr(rhs)
+                && let Ok(rep) = crate::bv_solver::simplify_mba_expression(rhs.trim(), 64)
+                && rep.status == "complete"
+                && rep.verified_64bit
+                && rep.changed
+            {
+                out.push(format!("{lhs} = {};", rep.simplified));
+                mba_extra += 1;
+                i += 1;
+                continue;
+            }
+        }
+        out.push(lines[i].clone());
+        i += 1;
+    }
+    (out, pruned, mba_extra)
+}
+
 /// Run the full 7-pass Clean Hand-Written Code pipeline over a single C function string.
 pub fn clean_c_function(
     va: u64,
@@ -540,6 +686,10 @@ pub fn clean_c_function(
 
     // Pass 3: No-Goto Structuring (loops + guard clauses).
     let structured = structure_no_goto(body_lines);
+    // Pass 3b: Solver-backed opaque-branch pruning and verified MBA simplification.
+    let (structured, opaque_branches_pruned, mba_solver_extra) =
+        simplify_mba_and_prune_unsat_lines(structured);
+    let mba_simplified = mba_simplified.saturating_add(mba_solver_extra);
 
     // Pass 4: Struct recovery, magic-division folding, Win32/POSIX flags, and inline literals.
     let (struct_fields, mut lifted) = recover_struct_fields(&structured);
@@ -1009,6 +1159,7 @@ pub fn clean_c_function(
             magic_flag_symbolized,
             dse_removed,
             mba_simplified,
+            opaque_branches_pruned,
             emulate_equivalence: equiv_score,
             zero_stub_compilable: true,
         },

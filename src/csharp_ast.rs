@@ -223,10 +223,26 @@ impl<'a> CliHeaps<'a> {
             cur = (cur + nul + 1 + 3) & !3;
             let sbytes = metadata.get(off..off.checked_add(sz)?)?;
             match name {
-                b"#Strings" => strings = sbytes,
-                b"#US" => us = sbytes,
-                b"#Blob" => blob = sbytes,
-                b"#~" | b"#-" => tables = sbytes,
+                b"#Strings" => {
+                    if sbytes.len() >= strings.len() {
+                        strings = sbytes;
+                    }
+                }
+                b"#US" => {
+                    if sbytes.len() >= us.len() {
+                        us = sbytes;
+                    }
+                }
+                b"#Blob" => {
+                    if sbytes.len() >= blob.len() {
+                        blob = sbytes;
+                    }
+                }
+                b"#~" | b"#-" => {
+                    if sbytes.len() >= tables.len() {
+                        tables = sbytes;
+                    }
+                }
                 _ => {}
             }
         }
@@ -670,6 +686,36 @@ impl<'a> CliHeaps<'a> {
         }
     }
 
+    fn resolve_field_row(&self, idx: usize) -> usize {
+        if self.rows[3] > 0 {
+            self.row_bytes(3, idx)
+                .map(|rb| self.col_u32(rb, 0, self.idx_width(4)))
+                .unwrap_or(idx)
+        } else {
+            idx
+        }
+    }
+
+    fn resolve_method_row(&self, idx: usize) -> usize {
+        if self.rows[5] > 0 {
+            self.row_bytes(5, idx)
+                .map(|rb| self.col_u32(rb, 0, self.idx_width(6)))
+                .unwrap_or(idx)
+        } else {
+            idx
+        }
+    }
+
+    fn resolve_param_row(&self, idx: usize) -> usize {
+        if self.rows[7] > 0 {
+            self.row_bytes(7, idx)
+                .map(|rb| self.col_u32(rb, 0, self.idx_width(8)))
+                .unwrap_or(idx)
+        } else {
+            idx
+        }
+    }
+
     fn find_method_owner(&self, method_row: usize) -> Option<String> {
         let mw = self.idx_width(5).max(self.idx_width(6));
         let fw = self.idx_width(3).max(self.idx_width(4));
@@ -681,10 +727,18 @@ impl<'a> CliHeaps<'a> {
             let next_start = if td < self.rows[2] {
                 let nrb = self.row_bytes(2, td + 1)?;
                 self.col_u32(nrb, m_off, mw)
+            } else if self.rows[5] > 0 {
+                self.rows[5] + 1
             } else {
                 self.rows[6] + 1
             };
-            if method_row >= m_start && method_row < next_start {
+            if self.rows[5] > 0 {
+                for slot in m_start..next_start {
+                    if self.resolve_method_row(slot) == method_row {
+                        return Some(self.type_name_by_table_row(2, td));
+                    }
+                }
+            } else if method_row >= m_start && method_row < next_start {
                 return Some(self.type_name_by_table_row(2, td));
             }
         }
@@ -1894,7 +1948,13 @@ fn decompile_dotnet_pe(
             heaps
                 .row_bytes(2, td + 1)
                 .map(|nrb| heaps.col_u32(nrb, 4 + 2 * heaps.str_w + ext_w, fw))
-                .unwrap_or(heaps.rows[4] + 1)
+                .unwrap_or(if heaps.rows[3] > 0 {
+                    heaps.rows[3] + 1
+                } else {
+                    heaps.rows[4] + 1
+                })
+        } else if heaps.rows[3] > 0 {
+            heaps.rows[3] + 1
         } else {
             heaps.rows[4] + 1
         };
@@ -1903,7 +1963,13 @@ fn decompile_dotnet_pe(
             heaps
                 .row_bytes(2, td + 1)
                 .map(|nrb| heaps.col_u32(nrb, 4 + 2 * heaps.str_w + ext_w + fw, mw))
-                .unwrap_or(heaps.rows[6] + 1)
+                .unwrap_or(if heaps.rows[5] > 0 {
+                    heaps.rows[5] + 1
+                } else {
+                    heaps.rows[6] + 1
+                })
+        } else if heaps.rows[5] > 0 {
+            heaps.rows[5] + 1
         } else {
             heaps.rows[6] + 1
         };
@@ -1982,7 +2048,8 @@ fn decompile_dotnet_pe(
                 }
             }
         }
-        for fr in f_start..f_end {
+        for fr_slot in f_start..f_end {
+            let fr = heaps.resolve_field_row(fr_slot);
             if let Some(frb) = heaps.row_bytes(4, fr) {
                 let fflags = r16(frb, 0).unwrap_or(0);
                 let fname = heaps.read_str(heaps.col_u32(frb, 2, heaps.str_w));
@@ -2057,7 +2124,8 @@ fn decompile_dotnet_pe(
         // Emit methods and [DllImport] P/Invoke declarations
         let mut pinvokes_emitted = 0usize;
         let mut lifted_here = 0usize;
-        for mrow in m_start..m_end {
+        for mrow_slot in m_start..m_end {
+            let mrow = heaps.resolve_method_row(mrow_slot);
             if accessor_methods.contains(&mrow) && !pinvoke_map.contains_key(&mrow) {
                 // Skip compiler-synthesized property accessors already rendered as `{ get; set; }`.
                 continue;
@@ -2078,13 +2146,20 @@ fn decompile_dotnet_pe(
                 heaps
                     .row_bytes(6, mrow + 1)
                     .map(|nm| heaps.col_u32(nm, 8 + heaps.str_w + heaps.blob_w, pw))
-                    .unwrap_or(heaps.rows[8] + 1)
+                    .unwrap_or(if heaps.rows[7] > 0 {
+                        heaps.rows[7] + 1
+                    } else {
+                        heaps.rows[8] + 1
+                    })
+            } else if heaps.rows[7] > 0 {
+                heaps.rows[7] + 1
             } else {
                 heaps.rows[8] + 1
             };
 
             let mut param_names_map: BTreeMap<usize, String> = BTreeMap::new();
-            for pr in p_start..p_end {
+            for pr_slot in p_start..p_end {
+                let pr = heaps.resolve_param_row(pr_slot);
                 if let Some(prb) = heaps.row_bytes(8, pr) {
                     let seq = usize::from(r16(prb, 2).unwrap_or(0));
                     if seq >= 1 {
@@ -3023,20 +3098,47 @@ fn decompile_unity_il2cpp_with_parsed(
                 }
             }
         } else {
+            let is_unity_component =
+                base_s.contains("MonoBehaviour") || base_s.contains("ScriptableObject");
             for f in &ty.fields {
                 if f.name.is_empty() || folded_fields.contains(&f.name) {
                     continue;
                 }
                 let f_ty = clean_cs_type_name(f.resolved_type.as_deref().unwrap_or("object"));
+                let is_const = (f.attrs & 0x0040) != 0 && f.const_value.is_some();
+                let is_static_fld = !is_const && (f.attrs & 0x0010) != 0;
+                let is_initonly = !is_const && (f.attrs & 0x0020) != 0;
+                let vis = match f.attrs & 0x0007 {
+                    0x0001 => "private",
+                    0x0003 => "internal",
+                    0x0004 => "protected",
+                    0x0005 => "protected internal",
+                    _ => "public",
+                };
+                if vis == "private"
+                    && !is_static_fld
+                    && !is_const
+                    && (f.attrs & 0x0080) == 0
+                    && is_unity_component
+                {
+                    let _ = writeln!(cs, "{pad_mem}[UnityEngine.SerializeField]");
+                }
                 let off_note = f
                     .byte_offset
                     .map(|o| format!(" // offset 0x{o:x}"))
                     .unwrap_or_else(|| format!(" // token 0x{:08x}", f.token));
-                let _ = writeln!(
-                    cs,
-                    "{pad_mem}public {f_ty} {};{off_note}",
-                    sanitize_cs_ident(&f.name)
-                );
+                let ident = sanitize_cs_ident(&f.name);
+                if is_const {
+                    let val = f.const_value.as_deref().unwrap_or("default");
+                    let _ = writeln!(cs, "{pad_mem}{vis} const {f_ty} {ident} = {val};{off_note}");
+                } else {
+                    let static_kw = if is_static_fld { "static " } else { "" };
+                    let readonly_kw = if is_initonly { "readonly " } else { "" };
+                    let _ = writeln!(
+                        cs,
+                        "{pad_mem}{vis} {static_kw}{readonly_kw}{f_ty} {ident};{off_note}"
+                    );
+                }
             }
         }
 
@@ -3923,6 +4025,116 @@ fn is_unmapped_helper_call(
     !va_to_meta.contains_key(&va) && !va_to_meta.contains_key(&(va & !1))
 }
 
+/// Post-pass cleanup removing residual `g_<va>` string-literal pointers,
+/// `Mem.Read(this + 0xHH)` raw accesses, `Mem.Read(this.<field>)`, and
+/// `sub_<va>(` calls present in `va_to_meta` (V3-02).
+fn polish_il2cpp_residual_c_idioms(
+    line: &str,
+    field_by_off: &std::collections::HashMap<u32, String>,
+    string_literals: &BTreeMap<u64, String>,
+    va_to_meta: &std::collections::HashMap<u64, Il2CppCalleeMeta>,
+) -> String {
+    let mut s = line.to_owned();
+    // 1. Inline residual `g_<hex>` string-literal references.
+    let mut cur = 0usize;
+    while let Some(rel) = s[cur..].find("g_") {
+        let pos = cur + rel;
+        let prev_ok = pos == 0
+            || (!s.as_bytes()[pos - 1].is_ascii_alphanumeric() && s.as_bytes()[pos - 1] != b'_');
+        let hs = pos + 2;
+        let hlen = s[hs..]
+            .bytes()
+            .take_while(|b| b.is_ascii_hexdigit())
+            .count();
+        let next_ok = s
+            .as_bytes()
+            .get(hs + hlen)
+            .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+        if prev_ok
+            && hlen >= 4
+            && next_ok
+            && let Ok(va) = u64::from_str_radix(&s[hs..hs + hlen], 16)
+            && let Some(lit) = string_literals
+                .get(&va)
+                .or_else(|| string_literals.get(&(va & !7)))
+        {
+            let escaped = lit
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', "\\n")
+                .replace('\r', "\\r");
+            let rep = format!("\"{escaped}\"");
+            s.replace_range(pos..hs + hlen, &rep);
+            cur = pos + rep.len();
+        } else {
+            cur = hs;
+        }
+    }
+    // 2. Rewrite residual `Mem.Read(this + 0xHH)` / `Mem.Read(this + dec)` via `field_by_off`.
+    let mut mcur = 0usize;
+    while let Some(rel) = s[mcur..].find("Mem.Read(") {
+        let pos = mcur + rel;
+        let inner_s = pos + "Mem.Read(".len();
+        let Some(end_rel) = s[inner_s..].find(')') else {
+            break;
+        };
+        let inner = s[inner_s..inner_s + end_rel].trim().to_owned();
+        let rep = if inner.starts_with("this.") || inner.contains("->") {
+            Some(inner.replace("->", "."))
+        } else if let Some(off_raw) = inner.strip_prefix("this + ") {
+            let off_tok = off_raw.split_whitespace().next().unwrap_or("");
+            let off_val = if let Some(hx) = off_tok
+                .strip_prefix("0x")
+                .or_else(|| off_tok.strip_prefix("0X"))
+            {
+                u32::from_str_radix(hx, 16).ok()
+            } else {
+                off_tok.parse::<u32>().ok()
+            };
+            off_val
+                .and_then(|o| field_by_off.get(&o))
+                .map(|fnm| format!("this.{fnm}"))
+        } else {
+            None
+        };
+        if let Some(r) = rep {
+            s.replace_range(pos..inner_s + end_rel + 1, &r);
+            mcur = pos + r.len();
+        } else {
+            mcur = inner_s;
+        }
+    }
+    // 3. Rewrite residual `sub_<hex>(` when VA exists in `va_to_meta`.
+    let mut scur = 0usize;
+    while let Some(rel) = s[scur..].find("sub_") {
+        let pos = scur + rel;
+        let prev_ok = pos == 0
+            || (!s.as_bytes()[pos - 1].is_ascii_alphanumeric() && s.as_bytes()[pos - 1] != b'_');
+        let hs = pos + 4;
+        let hlen = s[hs..]
+            .bytes()
+            .take_while(|b| b.is_ascii_hexdigit())
+            .count();
+        if prev_ok
+            && hlen >= 3
+            && s.as_bytes().get(hs + hlen) == Some(&b'(')
+            && let Ok(va) = u64::from_str_radix(&s[hs..hs + hlen], 16)
+            && let Some(meta) = va_to_meta.get(&va).or_else(|| va_to_meta.get(&(va & !1)))
+        {
+            let rep = if meta.is_static {
+                format!("{}.{}", meta.declaring_cls, meta.method_name)
+            } else {
+                meta.method_name.clone()
+            };
+            s.replace_range(pos..hs + hlen, &rep);
+            scur = pos + rep.len();
+        } else {
+            scur = hs;
+        }
+    }
+    s
+}
+
 #[allow(clippy::too_many_arguments)]
 fn translate_il2cpp_c_to_csharp_body_v2(
     c_body: &str,
@@ -4677,6 +4889,7 @@ fn translate_il2cpp_c_to_csharp_body_v2(
                 break;
             }
         }
+        s = polish_il2cpp_residual_c_idioms(&s, &field_by_off, string_literals, va_to_meta);
         for rl in &ref_locals {
             s = s
                 .replace(&format!("({rl} == 0)"), &format!("({rl} == null)"))
@@ -4927,6 +5140,20 @@ pub fn decompile_csharp_path(
     }
     if il2cpp::has_metadata_magic(&bytes) {
         return decompile_unity_il2cpp(&bytes, None, store_root, opts);
+    }
+    // `.NET 6–9 Single-File AppHost Bundle` (`PublishSingleFile=true`).
+    if bytes.starts_with(b"MZ")
+        && let Ok((_manifest, dlls)) = crate::dotnet_bundle::extract_assemblies(&bytes)
+        && let Some((_nm, dll_bytes)) = dlls.iter().max_by_key(|(nm, b)| {
+            let low = nm.to_ascii_lowercase();
+            let is_framework = low.starts_with("system.")
+                || low.starts_with("microsoft.")
+                || low.starts_with("netstandard")
+                || low.starts_with("mscorlib");
+            (!is_framework, b.len())
+        })
+    {
+        return decompile_dotnet_pe(dll_bytes, opts);
     }
     if let Some(meta_p) = metadata_override {
         let meta_bytes =

@@ -139,11 +139,7 @@ fn decode_packed_ascii(hex: &str) -> Option<(String, usize)> {
         }
         s.push(b as char);
     }
-    if alpha >= 3 {
-        Some((s, nbytes))
-    } else {
-        None
-    }
+    if alpha >= 3 { Some((s, nbytes)) } else { None }
 }
 
 /// Lift `*(uint32_t*)ptr == 0x65646f6d` -> `std::memcmp(ptr, "mode", 4) == 0`.
@@ -173,7 +169,8 @@ fn lift_inline_ascii_compares(line: &str, stats: &mut LibcxxLiftStats) -> String
                 if let Some((ascii, nbytes)) = decode_packed_ascii(hex_str)
                     && nbytes == expected_len
                 {
-                    let replacement = format!("std::memcmp({ptr_expr}, \"{ascii}\", {nbytes}) {cmp_res}");
+                    let replacement =
+                        format!("std::memcmp({ptr_expr}, \"{ascii}\", {nbytes}) {cmp_res}");
                     let mut next = String::with_capacity(cur.len() + 16);
                     next.push_str(&cur[..start]);
                     next.push_str(&replacement);

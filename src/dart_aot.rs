@@ -116,7 +116,10 @@ fn snapshot_kind_name(kind: u64) -> &'static str {
     }
 }
 
-fn parse_snapshot_header_with_end(label: &str, bytes: &[u8]) -> Result<(DartSnapshotHeader, usize)> {
+fn parse_snapshot_header_with_end(
+    label: &str,
+    bytes: &[u8],
+) -> Result<(DartSnapshotHeader, usize)> {
     ensure!(
         bytes.len() >= 56,
         "Dart snapshot header truncated (< 56 bytes)"
@@ -330,6 +333,7 @@ enum DartHeapObj {
 #[derive(Debug, Default, Clone)]
 struct ClusteredDecodeResult {
     objects: BTreeMap<u32, DartHeapObj>,
+    #[allow(dead_code)]
     max_ref: u32,
     strings: Vec<String>,
     libraries: Vec<String>,
@@ -594,7 +598,8 @@ fn deserialize_clustered_stream(
                     ..
                 }) = objs.get(owner_ref)
                 {
-                    let fn_n = get_str(*name_ref, objs).unwrap_or_else(|| format!("fn_{owner_ref}"));
+                    let fn_n =
+                        get_str(*name_ref, objs).unwrap_or_else(|| format!("fn_{owner_ref}"));
                     let (cls, _) = resolve_owner(*f_owner, objs);
                     let label = match cls {
                         Some(c) => format!("{c}.{fn_n}"),
@@ -611,7 +616,9 @@ fn deserialize_clustered_stream(
                     .unwrap_or_else(|| format!("lib#{r}"));
                 ("library".into(), u)
             }
-            Some(DartHeapObj::Array(items)) => ("array".into(), format!("Array(len={})", items.len())),
+            Some(DartHeapObj::Array(items)) => {
+                ("array".into(), format!("Array(len={})", items.len()))
+            }
             _ => ("object".into(), format!("ref#{r}")),
         }
     };
@@ -633,7 +640,8 @@ fn deserialize_clustered_stream(
                 }
             }
             DartHeapObj::Library { url_ref, name_ref } => {
-                if let Some(u) = get_str(*url_ref, &objects).or_else(|| get_str(*name_ref, &objects))
+                if let Some(u) =
+                    get_str(*url_ref, &objects).or_else(|| get_str(*name_ref, &objects))
                     && !u.is_empty()
                     && seen_lib.insert(u.clone())
                 {
@@ -668,7 +676,9 @@ fn deserialize_clustered_stream(
                         let off = pool_hdr + idx * pool_stride;
                         let (kind, label) = match slot {
                             RawPoolSlot::TaggedObject(r) => describe_obj(*r, &objects),
-                            RawPoolSlot::Immediate(v) => ("immediate".into(), format!("0x{:x}", *v as u64)),
+                            RawPoolSlot::Immediate(v) => {
+                                ("immediate".into(), format!("0x{:x}", *v as u64))
+                            }
                             RawPoolSlot::NativeFunction(v) => {
                                 ("native_function".into(), format!("native@0x{v:x}"))
                             }
@@ -697,7 +707,9 @@ fn deserialize_clustered_stream(
         {
             code_map.insert(id, (*entry_offset, *pool_ref));
             if *owner_ref != 0 {
-                code_map.entry(*owner_ref).or_insert((*entry_offset, *pool_ref));
+                code_map
+                    .entry(*owner_ref)
+                    .or_insert((*entry_offset, *pool_ref));
             }
         }
     }
@@ -1149,13 +1161,8 @@ pub fn probe_flutter_image(path: &Path) -> Result<Option<DartAotReport>> {
         let data = read_mapped_chunked(&image, va, read_sz);
         let parsed = parse_snapshot_header_with_end("isolate", &data).ok();
         if let Some((ref hdr, stream_off)) = parsed {
-            clustered_iso = deserialize_clustered_stream(
-                &data,
-                stream_off,
-                &vm_base_objects,
-                insn_base,
-                &arch,
-            );
+            clustered_iso =
+                deserialize_clustered_stream(&data, stream_off, &vm_base_objects, insn_base, &arch);
             if let Some(ref c) = clustered_iso {
                 for s in &c.strings {
                     if strings_seen.insert(s.clone()) {
@@ -1694,17 +1701,17 @@ mod tests {
 
         let rep = inspect_standalone_snapshot(&snap);
         assert_eq!(rep.status, "complete");
-        assert_eq!(rep.libraries, vec!["package:shop_app/auth/token_guard.dart"]);
+        assert_eq!(
+            rep.libraries,
+            vec!["package:shop_app/auth/token_guard.dart"]
+        );
         assert_eq!(
             rep.classes,
             vec!["package:shop_app/auth/token_guard.dart::TokenGuard"]
         );
         assert_eq!(rep.functions.len(), 1);
         assert_eq!(rep.functions[0].name, "TokenGuard.verifySession");
-        assert_eq!(
-            rep.functions[0].owner_class.as_deref(),
-            Some("TokenGuard")
-        );
+        assert_eq!(rep.functions[0].owner_class.as_deref(), Some("TokenGuard"));
         assert_eq!(
             rep.functions[0].library_uri.as_deref(),
             Some("package:shop_app/auth/token_guard.dart")
@@ -1717,7 +1724,11 @@ mod tests {
             resolve_pool_offsets_against_pool(&[0x10, 0x18], &rep.object_pool, "aarch64", true);
         assert_eq!(resolved.len(), 2);
         assert_eq!(resolved[0].kind, "string");
-        assert!(resolved[0].value.contains("https://api.shop.example/v2/verify"));
+        assert!(
+            resolved[0]
+                .value
+                .contains("https://api.shop.example/v2/verify")
+        );
         assert_eq!(resolved[1].kind, "function");
         assert_eq!(resolved[1].value, "TokenGuard.verifySession");
     }

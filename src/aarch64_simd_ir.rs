@@ -278,7 +278,10 @@ fn gaps_three_same(word: u32) -> Option<Lifted> {
             bits,
             lane: 32,
         };
-        return Some((op, vec![read_v(rd, bits), read_v(rn, bits), read_v(rm, bits)]));
+        return Some((
+            op,
+            vec![read_v(rd, bits), read_v(rn, bits), read_v(rm, bits)],
+        ));
     }
     let signed = !unsigned;
     let pair = || vec![read_v(rn, bits), read_v(rm, bits)];

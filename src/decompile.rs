@@ -24,6 +24,7 @@ pub mod async_unlower;
 pub mod atomic;
 #[cfg(test)]
 mod bit_count_text_tests;
+pub mod bool_simplify;
 pub(crate) mod by_value;
 #[cfg(test)]
 mod call_contracts_tests;
@@ -58,10 +59,10 @@ pub mod dom;
 pub mod eh_structurer;
 pub mod emit;
 pub mod emit_text;
-pub mod float_expr;
 #[cfg(test)]
 mod emit_text_inferred_tests;
 pub mod eval;
+pub mod float_expr;
 #[cfg(test)]
 mod frame_stack_tests;
 #[cfg(test)]
@@ -101,16 +102,16 @@ pub mod protos;
 pub mod provenance;
 pub(crate) mod readable_declarations;
 pub mod readable_text;
-pub mod sdk_constants;
-pub mod semantic_names;
-pub mod stack_vars;
 pub(crate) mod resource_calls;
 pub mod return_uses;
 pub mod rules;
 pub mod sccp;
+pub mod sdk_constants;
+pub mod semantic_names;
 pub mod simplify;
 pub mod ssa_build;
 mod stack;
+pub mod stack_vars;
 pub mod stmt;
 mod structure;
 #[cfg(test)]

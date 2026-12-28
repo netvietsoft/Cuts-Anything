@@ -17486,6 +17486,354 @@ impl Cuts {
         })
         .await
     }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Token-frugal surgical AI query returning an EvidenceEnvelope (`explain`, `origin`, `guards`, `field-writes`, `vtable`)."
+    )]
+    async fn ai_query(&self, Parameters(request): Parameters<AiQueryRequest>) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let q = request.query.clone();
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::ai_query::run_ai_query(&path, &q, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect AI/ML model artifacts (`GGUF`, `safetensors`, `TFLite`, static Pickle RCE audit) and Rust `.dep-v0` SBOM offline."
+    )]
+    async fn model_inspect(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::ai_model_inspect::inspect_model_or_sbom_path(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run offline Android API-chain PathSolver, privacy taint, and vulnerability checks on an imported APK/XAPK/DEX/ART file."
+    )]
+    async fn android_audit(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::android_vuln_taint::audit_android_path(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Unpack Webpack/Browserify/Vite JS bundles and fold static obfuscator.io string escapes & lookup arrays."
+    )]
+    async fn js_webcrack(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::js_deobf_unpack::deobfuscate_and_unpack_js_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Extract stripped Go buildinfo, pclntab (Go 1.2-1.24), package classifications, and rtype/itab symbols."
+    )]
+    async fn go_resym(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::go_resym::inspect_go_resym_path(&path, 256)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Read-only Flutter / Dart AOT architecture and MASVS TLS BoringSSL marker inventory auditor."
+    )]
+    async fn flutter_audit(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::flutter_audit::audit_flutter_path(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Scan Unreal Engine 4/5 binaries for FNamePool runs and /Script/ packages (read-only schema index)."
+    )]
+    async fn ue_sdk_dump(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::ue_sdk_gen::dump_ue_sdk_path(&path, None, 256)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Detect commercial Android/DEX obfuscators and packers and fold static fill-array-data ASCII tables."
+    )]
+    async fn dex_obf_audit(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::dalvik_java::audit_dex_obfuscation_path(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Stitch cross-layer FFI bindings (Android JNI Java_* & RegisterNatives, .NET P/Invoke, Node N-API, Dart FFI)."
+    )]
+    async fn ffi_stitch(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::ffi_stitcher::stitch_ffi_path(&path, None, 128)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect Apple Assets.car (BOMStore/CSIHeader), compiled NIBArchive (.nib), or .ipa/.app UI metadata."
+    )]
+    async fn apple_car_inspect(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::apple_car_nib::unpack_ipa_project(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Recover C/C++ types and function prototypes from PDB (MSF 7.0), PE RSDS sidecar, or compressed DWARF v2-v5."
+    )]
+    async fn debug_types_export(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::pdb_dwarf_bridge::export_debug_types_path(&path, None, 256)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Pure-Rust 1..=4 variable linear and degree-2 polynomial MBA expression simplifier with 64-vector verification."
+    )]
+    async fn mba_simplify(
+        &self,
+        Parameters(request): Parameters<MbaSimplifyMcpRequest>,
+    ) -> CallToolResult {
+        match cuts::bv_solver::simplify_mba_expression(&request.expr, request.bits.unwrap_or(64)) {
+            Ok(rep) => match serde_json::to_value(rep) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(anyhow::Error::from(e)),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Pure-Rust bounded bitvector constraint solver for && / ; guarded expressions."
+    )]
+    async fn solve_guards(
+        &self,
+        Parameters(request): Parameters<SolveGuardsMcpRequest>,
+    ) -> CallToolResult {
+        match cuts::bv_solver::solve_bv_constraints(&request.guards, request.bits.unwrap_or(64)) {
+            Ok(rep) => match serde_json::to_value(rep) {
+                Ok(v) => CallToolResult::structured(v),
+                Err(e) => failure(anyhow::Error::from(e)),
+            },
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Whole-program stripped C struct & vtable synthesizer across .c sources and native binaries."
+    )]
+    async fn struct_synth(
+        &self,
+        Parameters(request): Parameters<StructSynthMcpRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let max_fn = request.max_functions.unwrap_or(48);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::struct_synth::synthesize_structs_path(&path, None, max_fn)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Clean-room .wxapkg mini-app bundle inspector (reports V1MMWX honestly as encrypted without decryption)."
+    )]
+    async fn wxapkg_inspect(
+        &self,
+        Parameters(request): Parameters<BinaryIdOnlyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::wxapkg::unpack_wxapkg_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "AST-level semantic patch diff between two verified binary_id snapshots with security tags and unified hunks."
+    )]
+    async fn semantic_diff(
+        &self,
+        Parameters(request): Parameters<SemanticDiffMcpRequest>,
+    ) -> CallToolResult {
+        let old_id = match normalize_id(&request.old_binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let new_id = match normalize_id(&request.new_binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, None, move |state, _| {
+            let old_p = cuts::store::open_snapshot(&state.store, &old_id)?;
+            let new_p = cuts::store::open_snapshot(&state.store, &new_id)?;
+            let rep = cuts::semantic_diff::diff_artifacts_semantic(&old_p, &new_p, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct MbaSimplifyMcpRequest {
+    expr: String,
+    bits: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct SolveGuardsMcpRequest {
+    guards: String,
+    bits: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct StructSynthMcpRequest {
+    binary_id: String,
+    max_functions: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct SemanticDiffMcpRequest {
+    old_binary_id: String,
+    new_binary_id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct AiQueryRequest {
+    binary_id: String,
+    query: String,
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -27566,6 +27914,7 @@ mod tests {
 
     /// The expected exit code of the test programs:
     /// (add3(1, 2, 3) + checksum("cuts-debug")) & 0x7f.
+    #[cfg(unix)]
     fn test_program_exit_code() -> u64 {
         let sum = b"cuts-debug".iter().fold(0_i64, |sum, &byte| {
             sum.wrapping_mul(31).wrapping_add(byte.into())

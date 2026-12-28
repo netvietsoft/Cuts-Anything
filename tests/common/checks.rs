@@ -1476,9 +1476,41 @@ fn fuzz_desktop_installer_seeds() -> Vec<Seed> {
     }
     name_body.extend_from_slice(&[0, 0]);
     let mut hdr = vec![
-        0x01, 0x04, 0x06, 0x00, 0x04, 0x09, 3, 4, 0, 5, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x01, 0x14,
-        0x03, 0x03, 0x01, 0x1b, 0x04, 0x01, 0x00, 0x01, 0x02, 0x03, 0x0c, 0x07, 0x00, 0x00, 0x05,
-        0x01, 0x11, name_body.len() as u8,
+        0x01,
+        0x04,
+        0x06,
+        0x00,
+        0x04,
+        0x09,
+        3,
+        4,
+        0,
+        5,
+        0x00,
+        0x07,
+        0x0b,
+        0x01,
+        0x00,
+        0x01,
+        0x14,
+        0x03,
+        0x03,
+        0x01,
+        0x1b,
+        0x04,
+        0x01,
+        0x00,
+        0x01,
+        0x02,
+        0x03,
+        0x0c,
+        0x07,
+        0x00,
+        0x00,
+        0x05,
+        0x01,
+        0x11,
+        name_body.len() as u8,
     ];
     hdr.extend_from_slice(&name_body);
     hdr.extend_from_slice(&[0x00, 0x00]);
@@ -1580,7 +1612,9 @@ fn fuzz_aab_and_xamarin_blob_seeds() -> Vec<Seed> {
     dart.extend_from_slice(b"0123456789abcdef0123456789abcdef");
     dart.extend_from_slice(b"product arm64-sysv null-safety compressed-pointers\0");
     // num_base=0 (128), num_objects=1 (129), num_clusters=1 (129), insn_table=0 (128), OneByteString (184->56,129), count=1 (129), len=4 (132), "main"
-    dart.extend_from_slice(&[128, 129, 129, 128, 56, 129, 129, 132, b'm', b'a', b'i', b'n']);
+    dart.extend_from_slice(&[
+        128, 129, 129, 128, 56, 129, 129, 132, b'm', b'a', b'i', b'n',
+    ]);
 
     vec![
         Seed::new("aab_pb_xml_seed", pb_xml),

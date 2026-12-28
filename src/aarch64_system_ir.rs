@@ -117,7 +117,9 @@ fn mte_tag_op(word: u32) -> Option<Effect> {
         };
         let rt = word & 31;
         let rn = (word >> 5) & 31;
-        let src = (rt != 31).then(|| x_value(rt)).or_else(|| (rn != 31).then(|| x_value(rn)));
+        let src = (rt != 31)
+            .then(|| x_value(rt))
+            .or_else(|| (rn != 31).then(|| x_value(rn)));
         return Some(effect(
             Aarch64SystemOp::Instruction,
             name.to_owned(),
@@ -153,7 +155,11 @@ fn mte_tag_op(word: u32) -> Option<Effect> {
     }
     // ADDG / SUBG (`1x01 0001 10 uimm6 00 uimm4 Rn Rd`).
     if word & 0xffc0_c000 == 0x9180_0000 || word & 0xffc0_c000 == 0xd180_0000 {
-        let name = if word & (1 << 30) != 0 { "subg" } else { "addg" };
+        let name = if word & (1 << 30) != 0 {
+            "subg"
+        } else {
+            "addg"
+        };
         let rd = word & 31;
         let rn = (word >> 5) & 31;
         return Some(effect(

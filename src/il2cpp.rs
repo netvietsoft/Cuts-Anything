@@ -870,7 +870,16 @@ fn parse_metadata_raw(bytes: &[u8]) -> Result<ParsedMetadata> {
     );
     ensure!(bytes.len() >= 184, "global-metadata.dat header truncated");
     let magic = r_u32(bytes, 0)?;
-    ensure!(magic == METADATA_MAGIC, "invalid global-metadata.dat magic");
+    if magic != METADATA_MAGIC {
+        let mhex = bytes[..bytes.len().min(8)]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        let entropy = crate::malware_triage::shannon_entropy(bytes);
+        bail!(
+            "encrypted_or_custom global-metadata.dat (magic=0x{mhex}, shannon_entropy={entropy:.3}); static parser refused to guess keys"
+        );
+    }
     let version = r_u32(bytes, 4)?;
     ensure!(
         (20..=39).contains(&version) || (100..=115).contains(&version),
@@ -5623,6 +5632,227 @@ pub fn recover_parsed_metadata_from_container(
     }
     let parsed = parse_metadata(&dec_bytes)?;
     Ok((parsed, native_label))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppDumperScriptMethod {
+    #[serde(rename = "Address")]
+    pub address: u64,
+    #[serde(rename = "Name")]
+    pub name: String,
+    #[serde(rename = "Signature")]
+    pub signature: String,
+    #[serde(rename = "TypeSignature")]
+    pub type_signature: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppDumperScriptString {
+    #[serde(rename = "Address")]
+    pub address: u64,
+    #[serde(rename = "Value")]
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppDumperScriptJson {
+    #[serde(rename = "ScriptMethod")]
+    pub script_method: Vec<Il2CppDumperScriptMethod>,
+    #[serde(rename = "ScriptString")]
+    pub script_string: Vec<Il2CppDumperScriptString>,
+    #[serde(rename = "ScriptMetadata")]
+    pub script_metadata: Vec<serde_json::Value>,
+    #[serde(rename = "ScriptMetadataMethod")]
+    pub script_metadata_method: Vec<serde_json::Value>,
+    #[serde(rename = "Addresses")]
+    pub addresses: Vec<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Il2CppDumpExportReport {
+    pub status: &'static str,
+    pub metadata_version: u32,
+    pub image_base_override: u64,
+    pub native_binary: Option<String>,
+    pub total_types: usize,
+    pub total_methods: usize,
+    pub script_methods_written: usize,
+    pub script_strings_written: usize,
+    pub written_files: Vec<String>,
+}
+
+fn sanitize_c_ident(raw: &str) -> String {
+    let mut s: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if s.is_empty() {
+        return "Unnamed".to_owned();
+    }
+    if s.as_bytes()[0].is_ascii_digit() {
+        s.insert(0, '_');
+    }
+    s
+}
+
+/// Export `Il2CppDumper`-compatible `script.json`, `il2cpp.h`, and `dump.cs`
+/// from a `.apk`/`.xapk`/`.apks`/folder or explicit `(binary, metadata)` pair.
+/// Applies optional `image_base_override` normalization for memory-dumped binaries (BU-17).
+pub fn export_il2cpp_dumper_bundle(
+    target: &Path,
+    explicit_metadata: Option<&Path>,
+    image_base_override: Option<u64>,
+    out_dir: &Path,
+) -> Result<Il2CppDumpExportReport> {
+    let base_sub = image_base_override.unwrap_or(0);
+    let (parsed, native_binary) = if let Some(meta_path) = explicit_metadata {
+        let raw = crate::unity_webgl::load_il2cpp_metadata_from_path(meta_path)?;
+        let (dec, _, _) = try_deobfuscate_metadata_bytes(&raw)
+            .or_else(|_| parse_metadata(&raw).map(|p| (raw.clone(), "raw".to_owned(), p)))?;
+        let p = recover_method_addresses_with_opts(target, &dec, true, None)
+            .unwrap_or_else(|_| parse_metadata(&dec).expect("validated metadata"));
+        (p, Some(target.display().to_string()))
+    } else {
+        recover_parsed_metadata_from_container(target, None)?
+    };
+
+    std::fs::create_dir_all(out_dir)
+        .with_context(|| format!("create IL2CPP dump dir {}", out_dir.display()))?;
+
+    let mut script_method = Vec::new();
+    let mut addresses = Vec::new();
+    for m in &parsed.methods {
+        if let Some(raw_va) = m.va {
+            let addr = raw_va.saturating_sub(base_sub);
+            let ret = m.return_type.as_deref().unwrap_or("void");
+            let params_str = m
+                .param_types
+                .iter()
+                .enumerate()
+                .map(|(idx, pt)| {
+                    let pn = m.param_names.get(idx).map(String::as_str).unwrap_or("arg");
+                    format!("{pt} {pn}")
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let full = m.display_name();
+            script_method.push(Il2CppDumperScriptMethod {
+                address: addr,
+                name: full.clone(),
+                signature: format!("{ret} {} ({params_str});", sanitize_c_ident(&full)),
+                type_signature: format!("{}({})", ret, m.param_types.join(",")),
+            });
+            addresses.push(addr);
+        }
+    }
+    addresses.sort_unstable();
+    addresses.dedup();
+
+    let mut script_string = Vec::new();
+    for (&raw_va, val) in &parsed.string_literal_va_map {
+        script_string.push(Il2CppDumperScriptString {
+            address: raw_va.saturating_sub(base_sub),
+            value: val.clone(),
+        });
+    }
+
+    let script_json = Il2CppDumperScriptJson {
+        script_method,
+        script_string,
+        script_metadata: Vec::new(),
+        script_metadata_method: Vec::new(),
+        addresses,
+    };
+
+    let mut header = String::from(
+        "// Generated by cuts il2cpp-dump (Il2CppDumper-compatible C struct index)\n#pragma once\n#include <stdint.h>\n\n",
+    );
+    header.push_str(
+        "typedef struct Il2CppObject {\n    void* klass;\n    void* monitor;\n} Il2CppObject;\n\n",
+    );
+
+    let mut dump_cs = format!(
+        "// Generated by cuts il2cpp-dump | Metadata v{} | Types: {} | Methods: {}\n\n",
+        parsed.version,
+        parsed.types.len(),
+        parsed.methods.len()
+    );
+
+    for ty in parsed.types.iter().take(16_384) {
+        let full_name = if ty.namespace.is_empty() {
+            ty.name.clone()
+        } else {
+            format!("{}.{}", ty.namespace, ty.name)
+        };
+        let c_name = sanitize_c_ident(&full_name);
+        header.push_str(&format!("struct {c_name}_Fields {{\n"));
+        dump_cs.push_str(&format!("// Namespace: {}\n", ty.namespace));
+        let kind = if ty.is_enum {
+            "enum"
+        } else if ty.is_valuetype {
+            "struct"
+        } else {
+            "class"
+        };
+        dump_cs.push_str(&format!("public {kind} {} {{\n", ty.name));
+        for fld in &ty.fields {
+            let fty = fld.resolved_type.as_deref().unwrap_or("void*");
+            let off_cmt = fld
+                .byte_offset
+                .map(|o| format!("0x{o:x}"))
+                .unwrap_or_else(|| "unknown".to_owned());
+            header.push_str(&format!(
+                "    uintptr_t {}; // offset {off_cmt}, type {fty}\n",
+                sanitize_c_ident(&fld.name)
+            ));
+            dump_cs.push_str(&format!("    {fty} {}; // {off_cmt}\n", fld.name));
+        }
+        header.push_str("};\n\n");
+        let start = ty.method_start as usize;
+        let end = start.saturating_add(usize::from(ty.method_count));
+        if let Some(mslice) = parsed.methods.get(start..end.min(parsed.methods.len())) {
+            for m in mslice {
+                let loc =
+                    m.va.map(|v| format!("RVA: 0x{:x}", v.saturating_sub(base_sub)))
+                        .unwrap_or_else(|| "RVA: unresolved".to_owned());
+                let ret = m.return_type.as_deref().unwrap_or("void");
+                dump_cs.push_str(&format!("    // {loc}\n    {ret} {}();\n", m.name));
+            }
+        }
+        dump_cs.push_str("}\n\n");
+    }
+
+    let script_path = out_dir.join("script.json");
+    let header_path = out_dir.join("il2cpp.h");
+    let dump_cs_path = out_dir.join("dump.cs");
+    std::fs::write(&script_path, serde_json::to_string_pretty(&script_json)?)
+        .with_context(|| format!("write {}", script_path.display()))?;
+    std::fs::write(&header_path, &header)
+        .with_context(|| format!("write {}", header_path.display()))?;
+    std::fs::write(&dump_cs_path, &dump_cs)
+        .with_context(|| format!("write {}", dump_cs_path.display()))?;
+
+    Ok(Il2CppDumpExportReport {
+        status: "complete",
+        metadata_version: parsed.version,
+        image_base_override: base_sub,
+        native_binary,
+        total_types: parsed.types.len(),
+        total_methods: parsed.methods.len(),
+        script_methods_written: script_json.script_method.len(),
+        script_strings_written: script_json.script_string.len(),
+        written_files: vec![
+            script_path.display().to_string(),
+            header_path.display().to_string(),
+            dump_cs_path.display().to_string(),
+        ],
+    })
 }
 
 #[cfg(test)]

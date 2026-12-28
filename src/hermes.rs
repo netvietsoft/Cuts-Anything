@@ -157,28 +157,43 @@ fn decode_hermes_slp_values(
                 1 => out.push("true".to_owned()),
                 2 => out.push("false".to_owned()),
                 3 => {
-                    let Some(s) = buf.get(pos..pos + 8) else {
+                    let Some(end) = pos.checked_add(8) else {
                         return out;
                     };
-                    pos += 8;
+                    let Some(s) = buf.get(pos..end) else {
+                        return out;
+                    };
+                    pos = end;
                     let v = f64::from_le_bytes(s.try_into().unwrap());
-                    out.push(format!("{v}"));
+                    if !v.is_finite() {
+                        out.push("0".to_owned());
+                    } else if v.fract() == 0.0 && v.abs() < 1e15 {
+                        out.push(format!("{}", v as i64));
+                    } else {
+                        out.push(format!("{v}"));
+                    }
                 }
                 4 => {
-                    let Some(s) = buf.get(pos..pos + 4) else {
+                    let Some(end) = pos.checked_add(4) else {
                         return out;
                     };
-                    pos += 4;
+                    let Some(s) = buf.get(pos..end) else {
+                        return out;
+                    };
+                    pos = end;
                     let idx = u32::from_le_bytes(s.try_into().unwrap()) as usize;
                     out.push(quote_js_string(
                         strings.get(idx).map(String::as_str).unwrap_or(""),
                     ));
                 }
                 5 => {
-                    let Some(s) = buf.get(pos..pos + 2) else {
+                    let Some(end) = pos.checked_add(2) else {
                         return out;
                     };
-                    pos += 2;
+                    let Some(s) = buf.get(pos..end) else {
+                        return out;
+                    };
+                    pos = end;
                     let idx = u16::from_le_bytes(s.try_into().unwrap()) as usize;
                     out.push(quote_js_string(
                         strings.get(idx).map(String::as_str).unwrap_or(""),

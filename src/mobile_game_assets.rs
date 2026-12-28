@@ -6735,3 +6735,67 @@ pub fn unpack_cocos_path_with_flags(
         output_dir: output_dir.map(|p| p.display().to_string()),
     })
 }
+
+/// Parse Cocos2d-x / TexturePacker XML `.plist` sprite-sheet `<key>frames</key>` definitions.
+/// Returns `(frame_name, [x, y, w, h], rotated)`.
+pub fn parse_cocos_plist_frames(xml_text: &str) -> Vec<(String, [u32; 4], bool)> {
+    let mut frames = Vec::new();
+    let Some(f_pos) = xml_text.find("<key>frames</key>") else {
+        return frames;
+    };
+    let rest = &xml_text[f_pos + "<key>frames</key>".len()..];
+    let Some(d_start) = rest.find("<dict>") else {
+        return frames;
+    };
+    let body = &rest[d_start + 6..];
+    let mut cur = 0usize;
+    while let Some(k_rel) = body[cur..].find("<key>") {
+        let ks = cur + k_rel + 5;
+        let Some(ke_rel) = body[ks..].find("</key>") else {
+            break;
+        };
+        let frame_name = body[ks..ks + ke_rel].trim().to_owned();
+        let after_key = ks + ke_rel + 6;
+        let Some(sub_open_rel) = body[after_key..].find("<dict>") else {
+            break;
+        };
+        let sub_open = after_key + sub_open_rel + 6;
+        let Some(sub_close_rel) = body[sub_open..].find("</dict>") else {
+            break;
+        };
+        let sub = &body[sub_open..sub_open + sub_close_rel];
+        cur = sub_open + sub_close_rel + 7;
+
+        let mut rect = [0u32; 4];
+        let mut got_rect = false;
+        for rect_key in ["<key>frame</key>", "<key>textureRect</key>"] {
+            if let Some(rp) = sub.find(rect_key)
+                && let Some(ss) = sub[rp..].find("<string>")
+                && let Some(se) = sub[rp + ss + 8..].find("</string>")
+            {
+                let raw = &sub[rp + ss + 8..rp + ss + 8 + se];
+                let nums: Vec<u32> = raw
+                    .split(|c: char| !c.is_ascii_digit())
+                    .filter(|s| !s.is_empty())
+                    .filter_map(|s| s.parse::<u32>().ok())
+                    .collect();
+                if nums.len() >= 4 {
+                    rect = [nums[0], nums[1], nums[2], nums[3]];
+                    got_rect = true;
+                    break;
+                }
+            }
+        }
+        let rotated = sub.find("<key>rotated</key>").is_some_and(|rp| {
+            let tail = &sub[rp..sub.len().min(rp + 64)];
+            tail.contains("<true/>") || tail.contains("<true />")
+        });
+        if got_rect && !frame_name.is_empty() {
+            frames.push((frame_name, rect, rotated));
+        }
+        if frames.len() >= 4096 {
+            break;
+        }
+    }
+    frames
+}

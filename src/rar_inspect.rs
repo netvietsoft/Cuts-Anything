@@ -424,6 +424,59 @@ pub fn fuzz_probe_rar_bytes(bytes: &[u8]) {
     let _ = inspect_rar_bytes(bytes, false, None);
 }
 
+/// Derive a 32-byte RAR5 AES-256 key via PBKDF2-HMAC-SHA256 (`count = 1 << lg2_count`,
+/// capped at `lg2_count <= 20` for DoS safety) and decrypt an AES-256-CBC payload.
+pub fn decrypt_rar5_aes_cbc(
+    password: &str,
+    salt: &[u8],
+    iv: &[u8; 16],
+    lg2_count: u8,
+    ciphertext: &[u8],
+) -> Result<Vec<u8>> {
+    use aes::Aes256;
+    use aes::cipher::{BlockDecrypt, KeyInit, generic_array::GenericArray};
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
+    ensure!(
+        lg2_count <= 20,
+        "RAR5 lg2_count {lg2_count} exceeds DoS safety cap (20)"
+    );
+    let iterations = 1u32 << lg2_count;
+    let pw = password.as_bytes();
+    let mut u = {
+        let mut mac = <Hmac<Sha256> as hmac::Mac>::new_from_slice(pw)
+            .map_err(|e| anyhow::anyhow!("HMAC init failed: {e}"))?;
+        mac.update(salt);
+        mac.update(&1u32.to_be_bytes());
+        let bytes: [u8; 32] = mac.finalize().into_bytes().into();
+        bytes
+    };
+    let mut key = u;
+    for _ in 1..iterations {
+        let mut mac = <Hmac<Sha256> as hmac::Mac>::new_from_slice(pw)
+            .map_err(|e| anyhow::anyhow!("HMAC init failed: {e}"))?;
+        mac.update(&u);
+        u = mac.finalize().into_bytes().into();
+        for (k, ub) in key.iter_mut().zip(u.iter()) {
+            *k ^= *ub;
+        }
+    }
+    let cipher = Aes256::new(GenericArray::from_slice(&key));
+    let mut out = ciphertext.to_vec();
+    let mut prev = *iv;
+    for blk in out.chunks_exact_mut(16) {
+        let mut ct = [0u8; 16];
+        ct.copy_from_slice(blk);
+        cipher.decrypt_block(GenericArray::from_mut_slice(blk));
+        for (b, p) in blk.iter_mut().zip(prev.iter()) {
+            *b ^= *p;
+        }
+        prev = ct;
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

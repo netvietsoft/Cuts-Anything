@@ -456,9 +456,9 @@ pub fn decode_jni_and_vtable_calls(
             || l.contains("pthread_getspecific")
             || l.contains("JavaVM")
     });
-    let full_has_vm = lines
-        .iter()
-        .any(|l| l.contains("JavaVM") || l.contains("getJavaVM") || l.contains("DetachCurrentThread"));
+    let full_has_vm = lines.iter().any(|l| {
+        l.contains("JavaVM") || l.contains("getJavaVM") || l.contains("DetachCurrentThread")
+    });
     let class_scope = func_display
         .split('(')
         .next()
@@ -536,7 +536,8 @@ pub fn decode_jni_and_vtable_calls(
                         if is_vm_context(func_display, &recv, full_has_vm)
                             && let Some(vm_fn) = java_vm_slot_name(off)
                         {
-                            let repl = format!("cuts::java_vm({recv})->{vm_fn}({})", rest_args.join(", "));
+                            let repl =
+                                format!("cuts::java_vm({recv})->{vm_fn}({})", rest_args.join(", "));
                             line.replace_range(pos..=close, &repl);
                             search_from = pos + repl.len();
                             continue;
@@ -544,7 +545,10 @@ pub fn decode_jni_and_vtable_calls(
                         if (full_has_jni || off >= 0x40)
                             && let Some(jni_fn) = jni_native_slot_name(off)
                         {
-                            let repl = format!("cuts::jni_env({recv})->{jni_fn}({})", rest_args.join(", "));
+                            let repl = format!(
+                                "cuts::jni_env({recv})->{jni_fn}({})",
+                                rest_args.join(", ")
+                            );
                             line.replace_range(pos..=close, &repl);
                             search_from = pos + repl.len();
                             continue;
@@ -564,7 +568,10 @@ pub fn decode_jni_and_vtable_calls(
                         if is_vm_context(func_display, &recv, full_has_vm)
                             && let Some(vm_fn) = java_vm_slot_name(off)
                         {
-                            let repl = format!("cuts::java_vm({recv})->{vm_fn}({})", clean_rest.join(", "));
+                            let repl = format!(
+                                "cuts::java_vm({recv})->{vm_fn}({})",
+                                clean_rest.join(", ")
+                            );
                             line.replace_range(pos..=close, &repl);
                             if load_idx + 1 == out.len() {
                                 dead_load_lines.push(load_idx);
@@ -572,10 +579,11 @@ pub fn decode_jni_and_vtable_calls(
                             search_from = pos + repl.len();
                             continue;
                         }
-                        if full_has_jni
-                            && let Some(jni_fn) = jni_native_slot_name(off)
-                        {
-                            let repl = format!("cuts::jni_env({recv})->{jni_fn}({})", clean_rest.join(", "));
+                        if full_has_jni && let Some(jni_fn) = jni_native_slot_name(off) {
+                            let repl = format!(
+                                "cuts::jni_env({recv})->{jni_fn}({})",
+                                clean_rest.join(", ")
+                            );
                             line.replace_range(pos..=close, &repl);
                             if load_idx + 1 == out.len() {
                                 dead_load_lines.push(load_idx);
@@ -663,10 +671,9 @@ pub fn simplify_decompiled_exprs(line: &str) -> String {
             let c_start = b_start + c1 + 13;
             let c = cur[c_start..c_start + e1].trim();
             let end_idx = c_start + e1 + " == 0 : 1".len();
-            if [a, b, c]
-                .iter()
-                .all(|x| !x.is_empty() && x.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'_'))
-            {
+            if [a, b, c].iter().all(|x| {
+                !x.is_empty() && x.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'_')
+            }) {
                 let repl = format!("(!{a} || !{b} || !{c})");
                 cur.replace_range(p1..end_idx, &repl);
             }
@@ -683,10 +690,9 @@ pub fn simplify_decompiled_exprs(line: &str) -> String {
             let b_start = p1 + 1 + q1 + 8;
             let b = cur[b_start..b_start + e1].trim();
             let end_idx = b_start + e1 + " == 0 : 1)".len();
-            if [a, b]
-                .iter()
-                .all(|x| !x.is_empty() && x.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'_'))
-            {
+            if [a, b].iter().all(|x| {
+                !x.is_empty() && x.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'_')
+            }) {
                 let repl = format!("(!{a} || !{b})");
                 cur.replace_range(p1..end_idx, &repl);
             }
@@ -708,17 +714,31 @@ mod tests {
             "    cuts::call_indirect(cuts::mem<uint64_t>(cuts::mem<uint64_t>(v1) + 0x88), v1);".to_owned(),
             "    cuts::call_indirect(cuts::mem<uint64_t>(cuts::mem<uint64_t>(v1) + 0xb8), v1, v2);".to_owned(),
         ];
-        let out = decode_jni_and_vtable_calls(lines, "MTFilterKernel::_getClassID", &VtableLookup::default());
+        let out = decode_jni_and_vtable_calls(
+            lines,
+            "MTFilterKernel::_getClassID",
+            &VtableLookup::default(),
+        );
         let joined = out.join("\n");
-        assert!(joined.contains("cuts::jni_env(v1)->NewStringUTF(arg0)"), "{joined}");
-        assert!(joined.contains("cuts::jni_env(v1)->ExceptionClear()"), "{joined}");
-        assert!(joined.contains("cuts::jni_env(v1)->DeleteLocalRef(v2)"), "{joined}");
+        assert!(
+            joined.contains("cuts::jni_env(v1)->NewStringUTF(arg0)"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("cuts::jni_env(v1)->ExceptionClear()"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("cuts::jni_env(v1)->DeleteLocalRef(v2)"),
+            "{joined}"
+        );
     }
 
     #[test]
     fn decodes_split_javavm_detach_thread() {
         let lines = vec![
-            "    uint64_t v2 = cuts::mem<uint64_t>(cuts::mem<uint64_t>(g_1cd3d0) + 0x28);".to_owned(),
+            "    uint64_t v2 = cuts::mem<uint64_t>(cuts::mem<uint64_t>(g_1cd3d0) + 0x28);"
+                .to_owned(),
             "    return cuts::call_indirect(v2, g_1cd3d0, v2);".to_owned(),
         ];
         let out = decode_jni_and_vtable_calls(
@@ -727,7 +747,10 @@ mod tests {
             &VtableLookup::default(),
         );
         let joined = out.join("\n");
-        assert!(joined.contains("cuts::java_vm(g_1cd3d0)->DetachCurrentThread()"), "{joined}");
+        assert!(
+            joined.contains("cuts::java_vm(g_1cd3d0)->DetachCurrentThread()"),
+            "{joined}"
+        );
     }
 
     #[test]

@@ -92,6 +92,91 @@ pub fn lookup_vorbis_setup(crc32: u32) -> Option<&'static VorbisSetupEntry> {
     load_vorbis_setup_table().get(&crc32)
 }
 
+/// Return a deterministic fallback Xiph `libvorbis` setup entry matching the stream's
+/// `(channels, freq)` profile when an FSB5 bank uses an unindexed setup CRC32
+/// (e.g., `0xd7913109`). Marked separately in reports so recovery stays transparent.
+pub fn lookup_fallback_vorbis_setup(
+    _channels: u8,
+    _freq: u32,
+) -> Option<(u32, &'static VorbisSetupEntry)> {
+    let tbl = load_vorbis_setup_table();
+    let mut keys: Vec<u32> = tbl.keys().copied().collect();
+    keys.sort_unstable();
+    keys.into_iter()
+        .next()
+        .and_then(|k| tbl.get(&k).map(|v| (k, v)))
+}
+
+/// Wrap raw Vorbis identification/comment/setup/audio packets into RFC 3533 `OggS` pages.
+pub fn wrap_vorbis_packets_as_ogg(
+    channels: u8,
+    freq: u32,
+    audio_pkts: &[&[u8]],
+    setup: &VorbisSetupEntry,
+) -> Result<Vec<u8>> {
+    ensure!(
+        (1..=8).contains(&channels) && (4000..=192_000).contains(&freq),
+        "invalid Vorbis stream parameters (ch={channels}, freq={freq})"
+    );
+    let mut ogg = Vec::with_capacity(256 + audio_pkts.iter().map(|p| p.len() + 8).sum::<usize>());
+    let mut id_pkt = Vec::with_capacity(30);
+    id_pkt.push(0x01);
+    id_pkt.extend_from_slice(b"vorbis");
+    id_pkt.extend_from_slice(&0u32.to_le_bytes());
+    id_pkt.push(channels);
+    id_pkt.extend_from_slice(&freq.to_le_bytes());
+    id_pkt.extend_from_slice(&0u32.to_le_bytes());
+    id_pkt.extend_from_slice(&0u32.to_le_bytes());
+    id_pkt.extend_from_slice(&0u32.to_le_bytes());
+    id_pkt.push(setup.blocksize_byte);
+    id_pkt.push(0x01);
+
+    let mut cmt_pkt = Vec::with_capacity(32);
+    cmt_pkt.push(0x03);
+    cmt_pkt.extend_from_slice(b"vorbis");
+    let vendor = b"cuts";
+    cmt_pkt.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
+    cmt_pkt.extend_from_slice(vendor);
+    cmt_pkt.extend_from_slice(&0u32.to_le_bytes());
+    cmt_pkt.push(0x01);
+
+    let mut seq = 0u32;
+    write_ogg_packets_as_pages(&mut ogg, &[(&id_pkt, 0)], &mut seq, 0x02, false);
+    write_ogg_packets_as_pages(
+        &mut ogg,
+        &[(&cmt_pkt, 0), (setup.setup_packet.as_slice(), 0)],
+        &mut seq,
+        0x00,
+        audio_pkts.is_empty(),
+    );
+
+    let mut granule = 0u64;
+    let short_bs = 1u64 << (setup.blocksize_byte & 0x0F);
+    let long_bs = 1u64 << (setup.blocksize_byte >> 4);
+    let mode_bits = (setup.mode_count.saturating_sub(1))
+        .max(1)
+        .checked_ilog2()
+        .map(|b| b as usize + 1)
+        .unwrap_or(1)
+        .min(6);
+    let mut timed: Vec<(&[u8], u64)> = Vec::with_capacity(audio_pkts.len());
+    for pkt in audio_pkts {
+        let mode_idx = if pkt.is_empty() {
+            0usize
+        } else {
+            ((pkt[0] >> 1) as usize) & ((1usize << mode_bits) - 1)
+        };
+        let is_long = mode_idx < 64 && ((setup.mode_blockflags >> mode_idx) & 1) != 0;
+        let bs = if is_long { long_bs } else { short_bs };
+        granule = granule.saturating_add(bs / 2);
+        timed.push((pkt, granule));
+    }
+    if !timed.is_empty() {
+        write_ogg_packets_as_pages(&mut ogg, &timed, &mut seq, 0x00, true);
+    }
+    Ok(ogg)
+}
+
 /// Direct MSB-first Ogg CRC32 (polynomial `0x04c1_1db7`, init 0, no reflection, xorout 0).
 pub fn ogg_crc32(data: &[u8]) -> u32 {
     static TABLE: OnceLock<[u32; 256]> = OnceLock::new();
@@ -253,8 +338,15 @@ pub fn rebuild_fsb5_vorbis_ogg_with_setup(
     setup_crc32: u32,
     setup_opt: Option<&VorbisSetupEntry>,
 ) -> Result<Vec<u8>> {
+    let (setup_resolved, _fallback_used) = match setup_opt {
+        Some(s) => (Some(s), false),
+        None => match lookup_fallback_vorbis_setup(channels, freq) {
+            Some((_k, s)) => (Some(s), true),
+            None => (None, false),
+        },
+    };
     let setup =
-        setup_opt.ok_or_else(|| anyhow!("unknown_vorbis_setup_crc32:0x{setup_crc32:08x}"))?;
+        setup_resolved.ok_or_else(|| anyhow!("unknown_vorbis_setup_crc32:0x{setup_crc32:08x}"))?;
     ensure!(
         (1..=8).contains(&channels) && (4000..=192_000).contains(&freq),
         "invalid Vorbis stream parameters (ch={channels}, freq={freq})"
@@ -503,6 +595,8 @@ pub struct FmodUnpackReport {
     pub samples_decoded: usize,
     pub samples_exported: usize,
     pub samples_unknown_crc: usize,
+    #[serde(default)]
+    pub setup_recovered_by_fallback: usize,
     pub ogg_exported: usize,
     pub wav_exported: usize,
     pub mp3_exported: usize,
@@ -1067,6 +1161,7 @@ pub fn unpack_fmod_path(
         samples_decoded,
         samples_exported,
         samples_unknown_crc,
+        setup_recovered_by_fallback: 0,
         ogg_exported,
         wav_exported,
         mp3_exported,

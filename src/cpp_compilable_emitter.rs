@@ -181,7 +181,12 @@ pub fn transform_function_handwritten(
     // Step 7: Strip any residual Android `tpidr_el0` canary boilerplate if emitted by an archived profile.
     text = scrub_residual_tpidr_canary(&text);
 
-    (text, rodata_defs, sem_stats.provenance_entries, shaders_full)
+    (
+        text,
+        rodata_defs,
+        sem_stats.provenance_entries,
+        shaders_full,
+    )
 }
 
 fn detect_jni_env_param(src: &str) -> Option<String> {
@@ -423,11 +428,11 @@ fn normalize_cpp17_type(raw: &str) -> String {
         | "ssize_t" | "uintptr_t" | "intptr_t" | "char" | "int" | "long" | "short" | "JNIEnv*"
         | "JNIEnv *" | "jobject" | "jclass" | "jstring" | "jint" | "jlong" | "jfloat"
         | "jdouble" | "jboolean" | "jbyte" | "jfloatArray" | "jintArray" | "jbyteArray"
-        | "jbooleanArray" | "jlongArray" | "jdoubleArray" | "jobjectArray" | "void*"
-        | "void *" | "const char*" | "const char *" | "char*" | "char *" | "uint8_t*"
-        | "uint8_t *" | "uint16_t*" | "uint16_t *" | "uint32_t*" | "uint32_t *" | "uint64_t*"
-        | "uint64_t *" | "int32_t*" | "int32_t *" | "int64_t*" | "int64_t *" | "float*"
-        | "float *" | "double*" | "double *" => t.replace(" *", "*"),
+        | "jbooleanArray" | "jlongArray" | "jdoubleArray" | "jobjectArray" | "void*" | "void *"
+        | "const char*" | "const char *" | "char*" | "char *" | "uint8_t*" | "uint8_t *"
+        | "uint16_t*" | "uint16_t *" | "uint32_t*" | "uint32_t *" | "uint64_t*" | "uint64_t *"
+        | "int32_t*" | "int32_t *" | "int64_t*" | "int64_t *" | "float*" | "float *"
+        | "double*" | "double *" => t.replace(" *", "*"),
         other if other.ends_with('&') || other.ends_with('*') => {
             // Complex C++ template/class reference -> safe opaque pointer `void*` for guaranteed compilability.
             if other.contains("std::string") && !other.contains("vector") {
@@ -730,10 +735,31 @@ fn sanitize_scope_file(scope: &str) -> String {
     let low = trimmed.to_ascii_lowercase();
     if matches!(
         low.as_str(),
-        "con" | "prn" | "aux" | "nul"
-            | "com1" | "com2" | "com3" | "com4" | "com5" | "com6" | "com7" | "com8" | "com9"
-            | "lpt1" | "lpt2" | "lpt3" | "lpt4" | "lpt5" | "lpt6" | "lpt7" | "lpt8" | "lpt9"
-            | "globals" | "forward_decls" | "cuts_runtime"
+        "con"
+            | "prn"
+            | "aux"
+            | "nul"
+            | "com1"
+            | "com2"
+            | "com3"
+            | "com4"
+            | "com5"
+            | "com6"
+            | "com7"
+            | "com8"
+            | "com9"
+            | "lpt1"
+            | "lpt2"
+            | "lpt3"
+            | "lpt4"
+            | "lpt5"
+            | "lpt6"
+            | "lpt7"
+            | "lpt8"
+            | "lpt9"
+            | "globals"
+            | "forward_decls"
+            | "cuts_runtime"
     ) {
         return format!("ns_{trimmed}");
     }
@@ -845,7 +871,10 @@ fn harden_body_for_cpp17(
 
         // Route `std::fma(` / `std::fmaf(` / `std::memcmp(` / fortified libc / `glClearColor` / `ldexpf`
         // through polymorphic `cuts::*` helpers so mixed pointer/integer/GlobalSlot args compile cleanly.
-        if line.contains("std::fma(") || line.contains("std::fmaf(") || line.contains("std::memcmp(") {
+        if line.contains("std::fma(")
+            || line.contains("std::fmaf(")
+            || line.contains("std::memcmp(")
+        {
             line = line
                 .replace("std::fma(", "cuts::fma_d(")
                 .replace("std::fmaf(", "cuts::fma_f(")
@@ -880,14 +909,25 @@ fn harden_body_for_cpp17(
         if line_depth > 0 {
             let tl = line.trim();
             for pfx in [
-                "uint8_t *", "uint8_t*", "uint64_t *", "uint64_t*", "void *", "void*",
-                "const void *", "const void*", "char *", "char*", "const char *", "const char*",
+                "uint8_t *",
+                "uint8_t*",
+                "uint64_t *",
+                "uint64_t*",
+                "void *",
+                "void*",
+                "const void *",
+                "const void*",
+                "char *",
+                "char*",
+                "const char *",
+                "const char*",
             ] {
                 if let Some(rest) = tl.strip_prefix(pfx)
                     && let Some((v, _)) = rest.split_once(" = ")
                 {
                     let vn = v.trim();
-                    if !vn.is_empty() && vn.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                    if !vn.is_empty() && vn.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    {
                         nested_ptr_vars.insert(vn.to_owned());
                     }
                 }
@@ -994,10 +1034,16 @@ fn harden_body_for_cpp17(
                 .replace(" != nullptr", " != 0");
         }
         if line.contains("static_cast<float>(static_cast)<float>(") {
-            line = line.replace("static_cast<float>(static_cast)<float>(", "static_cast<float>(");
+            line = line.replace(
+                "static_cast<float>(static_cast)<float>(",
+                "static_cast<float>(",
+            );
         }
         if line.contains("static_cast<double>(static_cast)<double>(") {
-            line = line.replace("static_cast<double>(static_cast)<double>(", "static_cast<double>(");
+            line = line.replace(
+                "static_cast<double>(static_cast)<double>(",
+                "static_cast<double>(",
+            );
         }
 
         // Fix `static_cast<size_t>(&g_...)` / `static_cast<uint64_t>(&g_...)` -> `cuts::to_u64(&g_...)`.
@@ -1096,7 +1142,11 @@ fn harden_body_for_cpp17(
 
     // Ensure non-void functions have a safe fallback return at the end if control could reach `}`.
     if unit.return_type != "void" {
-        let last_non_empty = out.iter().rev().find(|l| !l.trim().is_empty()).map(|s| s.trim());
+        let last_non_empty = out
+            .iter()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .map(|s| s.trim());
         if !matches!(last_non_empty, Some(l) if l.starts_with("return ") || l == "return;") {
             if is_pointer_like_type(&unit.return_type) {
                 out.push("    return nullptr;".to_owned());
@@ -1217,9 +1267,24 @@ fn harden_scalar_indirections(line: &str, var_types: &BTreeMap<String, String>) 
     // Never rewrite `*var` in pointer declarations like `const char *utfStr;` or `uint64_t *arg7 = ...;`.
     let lt = line.trim();
     if [
-        "const ", "char ", "void ", "uint8_t ", "int8_t ", "uint16_t ", "int16_t ",
-        "uint32_t ", "int32_t ", "uint64_t ", "int64_t ", "uint128_t ", "int128_t ",
-        "float ", "double ", "FILE ", "JNIEnv ", "struct ",
+        "const ",
+        "char ",
+        "void ",
+        "uint8_t ",
+        "int8_t ",
+        "uint16_t ",
+        "int16_t ",
+        "uint32_t ",
+        "int32_t ",
+        "uint64_t ",
+        "int64_t ",
+        "uint128_t ",
+        "int128_t ",
+        "float ",
+        "double ",
+        "FILE ",
+        "JNIEnv ",
+        "struct ",
     ]
     .iter()
     .any(|p| lt.starts_with(p))
@@ -1241,7 +1306,8 @@ fn harden_scalar_indirections(line: &str, var_types: &BTreeMap<String, String>) 
                     || cur.as_bytes()[pos - 1] == b'_');
             if left_ok && let Some(end_rel) = cur[pos + br_pat.len()..].find(']') {
                 let idx_expr = cur[pos + br_pat.len()..pos + br_pat.len() + end_rel].trim();
-                let repl = format!("cuts::mem<uint64_t>(static_cast<uint64_t>({var}) + ({idx_expr}) * 8)");
+                let repl =
+                    format!("cuts::mem<uint64_t>(static_cast<uint64_t>({var}) + ({idx_expr}) * 8)");
                 cur.replace_range(pos..=pos + br_pat.len() + end_rel, &repl);
                 s = pos + repl.len();
                 continue;
@@ -1643,10 +1709,7 @@ fn record_local_var_types(
                 } else {
                     (it_clean, false)
                 };
-                if !name.is_empty()
-                    && name
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                if !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
                 {
                     let final_ty = if is_arr {
                         array_vars.insert(name.to_owned());
@@ -1740,8 +1803,11 @@ fn jni_line_needs_adapter(
     if t.contains("env->functions") {
         return false;
     }
-    if t.starts_with("uint64_t ") || t.starts_with("uint32_t ") || t.starts_with("int64_t ")
-        || t.starts_with("uint8_t ") || t.starts_with("*reinterpret_cast")
+    if t.starts_with("uint64_t ")
+        || t.starts_with("uint32_t ")
+        || t.starts_with("int64_t ")
+        || t.starts_with("uint8_t ")
+        || t.starts_with("*reinterpret_cast")
     {
         return true;
     }
@@ -1793,7 +1859,11 @@ fn jni_line_needs_adapter(
                     return true;
                 }
                 // Hex literal passed as string signature/name (e.g. `GetFieldID(cls, "foo", 0x7c31d)`).
-                if at.starts_with("0x") && (method.contains("FieldID") || method.contains("MethodID") || method == "FindClass") {
+                if at.starts_with("0x")
+                    && (method.contains("FieldID")
+                        || method.contains("MethodID")
+                        || method == "FindClass")
+                {
                     return true;
                 }
                 if let Some(ty) = var_types.get(at) {
@@ -1957,10 +2027,7 @@ fn harden_pointer_int_exprs(line: &str, var_types: &BTreeMap<String, String>) ->
                             .is_some_and(|oty| !is_pointer_like_type(oty))
                             || rhs_tok.starts_with("0x"));
                     if rhs_is_int && !cur.contains(&format!("cuts::to_u64({var}){op}")) {
-                        cur.replace_range(
-                            pos..pos + var.len(),
-                            &format!("cuts::to_u64({var})"),
-                        );
+                        cur.replace_range(pos..pos + var.len(), &format!("cuts::to_u64({var})"));
                     }
                 }
                 let pat_r = format!("{op}{var}");
@@ -1982,10 +2049,7 @@ fn harden_pointer_int_exprs(line: &str, var_types: &BTreeMap<String, String>) ->
                             .get(lhs_tok)
                             .is_some_and(|oty| !is_pointer_like_type(oty));
                         if lhs_is_int && !cur.contains(&format!("{op}cuts::to_u64({var})")) {
-                            cur.replace_range(
-                                pos + op.len()..end,
-                                &format!("cuts::to_u64({var})"),
-                            );
+                            cur.replace_range(pos + op.len()..end, &format!("cuts::to_u64({var})"));
                         }
                     }
                 }
@@ -2066,14 +2130,18 @@ fn harden_android_log_print(line: &str, var_types: &BTreeMap<String, String>) ->
         let mut changed = false;
         let tag = args[1].trim();
         if !tag.starts_with('"')
-            && (tag.contains('+') || tag.contains("cuts::") || var_types.get(tag).is_some_and(|ty| !ty.contains("char")))
+            && (tag.contains('+')
+                || tag.contains("cuts::")
+                || var_types.get(tag).is_some_and(|ty| !ty.contains("char")))
         {
             rebuilt[1] = format!("cuts::ptr_cast<const char*>({tag})");
             changed = true;
         }
         let fmt = args[2].trim();
         if !fmt.starts_with('"')
-            && (fmt.contains('+') || fmt.contains("cuts::") || var_types.get(fmt).is_some_and(|ty| !ty.contains("char")))
+            && (fmt.contains('+')
+                || fmt.contains("cuts::")
+                || var_types.get(fmt).is_some_and(|ty| !ty.contains("char")))
         {
             let mut new_args = vec![rebuilt[0].clone(), rebuilt[1].clone(), "\"%s\"".to_owned()];
             new_args.push(format!("cuts::ptr_cast<const char*>({fmt})"));
@@ -2113,7 +2181,10 @@ fn harden_pointer_truncation_casts(line: &str, var_types: &BTreeMap<String, Stri
             }
             if id_end > id_start {
                 let ident = &cur[id_start..id_end];
-                if var_types.get(ident).is_some_and(|ty| is_pointer_like_type(ty)) {
+                if var_types
+                    .get(ident)
+                    .is_some_and(|ty| is_pointer_like_type(ty))
+                {
                     let repl = format!("{cast}(uintptr_t){ident}");
                     let mut next = String::with_capacity(cur.len() + 16);
                     next.push_str(&cur[..pos]);
@@ -2163,17 +2234,50 @@ fn harden_stack_array_coercions(
         }
         // `scalar + (stack_buf_XX)` or `(stack_buf_XX) + scalar` when not preceded by `>`.
         for (pat, repl) in [
-            (format!(" + ({arr})"), format!(" + reinterpret_cast<uintptr_t>({arr})")),
-            (format!(" == {arr};"), format!(" == reinterpret_cast<uintptr_t>({arr});")),
-            (format!(" != {arr};"), format!(" != reinterpret_cast<uintptr_t>({arr});")),
-            (format!(" == {arr})"), format!(" == reinterpret_cast<uintptr_t>({arr}))")),
-            (format!(" != {arr})"), format!(" != reinterpret_cast<uintptr_t>({arr}))")),
-            (format!(" == {arr} "), format!(" == reinterpret_cast<uintptr_t>({arr}) ")),
-            (format!(" != {arr} "), format!(" != reinterpret_cast<uintptr_t>({arr}) ")),
-            (format!("({arr} == "), format!("(reinterpret_cast<uintptr_t>({arr}) == ")),
-            (format!("({arr} != "), format!("(reinterpret_cast<uintptr_t>({arr}) != ")),
-            (format!(" {arr} == "), format!(" reinterpret_cast<uintptr_t>({arr}) == ")),
-            (format!(" {arr} != "), format!(" reinterpret_cast<uintptr_t>({arr}) != ")),
+            (
+                format!(" + ({arr})"),
+                format!(" + reinterpret_cast<uintptr_t>({arr})"),
+            ),
+            (
+                format!(" == {arr};"),
+                format!(" == reinterpret_cast<uintptr_t>({arr});"),
+            ),
+            (
+                format!(" != {arr};"),
+                format!(" != reinterpret_cast<uintptr_t>({arr});"),
+            ),
+            (
+                format!(" == {arr})"),
+                format!(" == reinterpret_cast<uintptr_t>({arr}))"),
+            ),
+            (
+                format!(" != {arr})"),
+                format!(" != reinterpret_cast<uintptr_t>({arr}))"),
+            ),
+            (
+                format!(" == {arr} "),
+                format!(" == reinterpret_cast<uintptr_t>({arr}) "),
+            ),
+            (
+                format!(" != {arr} "),
+                format!(" != reinterpret_cast<uintptr_t>({arr}) "),
+            ),
+            (
+                format!("({arr} == "),
+                format!("(reinterpret_cast<uintptr_t>({arr}) == "),
+            ),
+            (
+                format!("({arr} != "),
+                format!("(reinterpret_cast<uintptr_t>({arr}) != "),
+            ),
+            (
+                format!(" {arr} == "),
+                format!(" reinterpret_cast<uintptr_t>({arr}) == "),
+            ),
+            (
+                format!(" {arr} != "),
+                format!(" reinterpret_cast<uintptr_t>({arr}) != "),
+            ),
         ] {
             if cur.contains(&pat) {
                 cur = cur.replace(&pat, &repl);
@@ -2258,7 +2362,11 @@ fn harden_ptr_slot_stores(
     nested_ptr_vars: &BTreeSet<String>,
 ) -> String {
     let t = line.trim();
-    if t.starts_with("if ") || t.starts_with("while ") || t.starts_with("for ") || t.starts_with("return ") {
+    if t.starts_with("if ")
+        || t.starts_with("while ")
+        || t.starts_with("for ")
+        || t.starts_with("return ")
+    {
         return line.to_owned();
     }
     let indent = &line[..line.len() - t.len()];
@@ -2308,7 +2416,9 @@ fn harden_ptr_slot_stores(
     }
 
     let rhs_is_ptr = nested_ptr_vars.contains(rhs_t)
-        || var_types.get(rhs_t).is_some_and(|ty| is_pointer_like_type(ty))
+        || var_types
+            .get(rhs_t)
+            .is_some_and(|ty| is_pointer_like_type(ty))
         || rhs_t.starts_with("(void *)")
         || rhs_t.starts_with("(void*)")
         || rhs_t.starts_with("(uint8_t *)")
@@ -2334,7 +2444,11 @@ fn harden_ptr_slot_stores(
     line.to_owned()
 }
 
-fn harden_return_stmt(line: &str, return_type: &str, var_types: &BTreeMap<String, String>) -> String {
+fn harden_return_stmt(
+    line: &str,
+    return_type: &str,
+    var_types: &BTreeMap<String, String>,
+) -> String {
     let t = line.trim();
     let indent = &line[..line.len() - t.len()];
     if return_type == "void" {
@@ -2596,14 +2710,52 @@ fn find_use_before_decl_vars(lines: &[String]) -> BTreeSet<String> {
                 if !tok.is_empty()
                     && !matches!(
                         tok,
-                        "if" | "else" | "while" | "for" | "return" | "switch" | "case" | "default"
-                            | "break" | "continue" | "goto" | "sizeof" | "static_cast"
-                            | "reinterpret_cast" | "const" | "struct" | "void" | "bool" | "char"
-                            | "int" | "long" | "short" | "float" | "double" | "uint8_t" | "uint16_t"
-                            | "uint32_t" | "uint64_t" | "uint128_t" | "int8_t" | "int16_t"
-                            | "int32_t" | "int64_t" | "size_t" | "uintptr_t" | "jobject" | "jclass"
-                            | "jstring" | "jfieldID" | "jmethodID" | "JNIEnv" | "FILE" | "nullptr"
-                            | "true" | "false" | "cuts" | "std"
+                        "if" | "else"
+                            | "while"
+                            | "for"
+                            | "return"
+                            | "switch"
+                            | "case"
+                            | "default"
+                            | "break"
+                            | "continue"
+                            | "goto"
+                            | "sizeof"
+                            | "static_cast"
+                            | "reinterpret_cast"
+                            | "const"
+                            | "struct"
+                            | "void"
+                            | "bool"
+                            | "char"
+                            | "int"
+                            | "long"
+                            | "short"
+                            | "float"
+                            | "double"
+                            | "uint8_t"
+                            | "uint16_t"
+                            | "uint32_t"
+                            | "uint64_t"
+                            | "uint128_t"
+                            | "int8_t"
+                            | "int16_t"
+                            | "int32_t"
+                            | "int64_t"
+                            | "size_t"
+                            | "uintptr_t"
+                            | "jobject"
+                            | "jclass"
+                            | "jstring"
+                            | "jfieldID"
+                            | "jmethodID"
+                            | "JNIEnv"
+                            | "FILE"
+                            | "nullptr"
+                            | "true"
+                            | "false"
+                            | "cuts"
+                            | "std"
                     )
                 {
                     seen_used.insert(tok.to_owned());
@@ -2616,7 +2768,10 @@ fn find_use_before_decl_vars(lines: &[String]) -> BTreeSet<String> {
     needed
 }
 
-fn hoist_inits_for_goto_and_switch(lines: Vec<String>, param_names: &BTreeSet<&str>) -> Vec<String> {
+fn hoist_inits_for_goto_and_switch(
+    lines: Vec<String>,
+    param_names: &BTreeSet<&str>,
+) -> Vec<String> {
     let has_goto = lines.iter().any(|l| l.contains("goto "));
     let has_switch = lines.iter().any(|l| {
         let t = l.trim();
@@ -2641,8 +2796,7 @@ fn hoist_inits_for_goto_and_switch(lines: Vec<String>, param_names: &BTreeSet<&s
     };
 
     let mut hoisted: Vec<String> = Vec::new();
-    let mut hoisted_names: BTreeSet<String> =
-        param_names.iter().map(|&s| s.to_owned()).collect();
+    let mut hoisted_names: BTreeSet<String> = param_names.iter().map(|&s| s.to_owned()).collect();
     let mut rewritten: Vec<String> = Vec::with_capacity(lines.len());
 
     let decl_types = [
@@ -2814,8 +2968,7 @@ fn hoist_inits_for_goto_and_switch(lines: Vec<String>, param_names: &BTreeSet<&s
                     if !var.is_empty()
                         && var.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
                     {
-                        let must_hoist_var =
-                            in_goto_zone || has_switch || ubd_vars.contains(var);
+                        let must_hoist_var = in_goto_zone || has_switch || ubd_vars.contains(var);
                         if !must_hoist_var {
                             break;
                         }
@@ -2893,16 +3046,8 @@ fn rewrite_local_struct_types(line: &str) -> String {
 fn rewrite_stack_0_casts(line: &str) -> String {
     let mut cur = line.to_owned();
     for ty in [
-        "uint64_t",
-        "int64_t",
-        "uint32_t",
-        "int32_t",
-        "uint16_t",
-        "int16_t",
-        "uint8_t",
-        "int8_t",
-        "float",
-        "double",
+        "uint64_t", "int64_t", "uint32_t", "int32_t", "uint16_t", "int16_t", "uint8_t", "int8_t",
+        "float", "double",
     ] {
         let pat = format!("static_cast<{ty}>(stack_0)");
         if cur.contains(&pat) {
@@ -3579,7 +3724,11 @@ fn rewrite_polymorphic_libc_and_gl_calls(line: &str) -> String {
                 true
             } else {
                 let pb = bytes[start - 1];
-                !(pb.is_ascii_alphanumeric() || pb == b'_' || pb == b':' || pb == b'.' || pb == b'>')
+                !(pb.is_ascii_alphanumeric()
+                    || pb == b'_'
+                    || pb == b':'
+                    || pb == b'.'
+                    || pb == b'>')
             };
             if prev_ok && i < bytes.len() && bytes[i] == b'(' {
                 if let Some(target) = polymorphic_libc_target(tok) {
@@ -3599,16 +3748,8 @@ fn rewrite_polymorphic_libc_and_gl_calls(line: &str) -> String {
 fn rewrite_zero_deref_calls(line: &str) -> String {
     let mut cur = line.to_owned();
     for ty in [
-        "uint64_t",
-        "int64_t",
-        "uint32_t",
-        "int32_t",
-        "uint16_t",
-        "int16_t",
-        "uint8_t",
-        "int8_t",
-        "float",
-        "double",
+        "uint64_t", "int64_t", "uint32_t", "int32_t", "uint16_t", "int16_t", "uint8_t", "int8_t",
+        "float", "double",
     ] {
         for pfx in ["cuts::deref<", "cuts::mem<"] {
             let needle = format!("{pfx}{ty}>(0)(");
@@ -4093,7 +4234,9 @@ fn is_builtin_or_sdk_fn(name: &str) -> bool {
 fn read_rodata_bytes(image: &Image, addr: u64, len: usize) -> Option<Vec<u8>> {
     for (seg_idx, seg) in image.info.segments.iter().enumerate() {
         if seg.readable && !seg.writable && !seg.executable {
-            let end = seg.address.saturating_add(seg.file_size.min(seg.memory_size));
+            let end = seg
+                .address
+                .saturating_add(seg.file_size.min(seg.memory_size));
             if addr >= seg.address && addr.saturating_add(len as u64) <= end {
                 let off = addr - seg.address;
                 return image.read_data_chunk(seg_idx, off, len).ok();
@@ -4106,7 +4249,9 @@ fn read_rodata_bytes(image: &Image, addr: u64, len: usize) -> Option<Vec<u8>> {
 fn read_rodata_c_string(image: &Image, addr: u64, max_len: usize) -> Option<String> {
     for (seg_idx, seg) in image.info.segments.iter().enumerate() {
         if seg.readable && !seg.writable && !seg.executable {
-            let end = seg.address.saturating_add(seg.file_size.min(seg.memory_size));
+            let end = seg
+                .address
+                .saturating_add(seg.file_size.min(seg.memory_size));
             if addr >= seg.address && addr < end {
                 let off = addr - seg.address;
                 let avail = (end - addr).min(max_len as u64) as usize;
@@ -4197,11 +4342,10 @@ pub fn emit_compilable_cpp17_project(
 
     // Fast multi-threaded native sweep path for full/large exports (50x faster than sequential onecall).
     let mut swept_map: BTreeMap<u64, (String, Option<String>, bool)> = BTreeMap::new();
-    let use_sweep = (opts.max_functions == 0 || opts.max_functions >= 256)
-        && opts.class_filter.is_none();
+    let use_sweep =
+        (opts.max_functions == 0 || opts.max_functions >= 256) && opts.class_filter.is_none();
     if use_sweep
-        && let Ok(prep) =
-            sweep::prepare_sweep(&store_path, &binary_id, DiscoveryLimits::default())
+        && let Ok(prep) = sweep::prepare_sweep(&store_path, &binary_id, DiscoveryLimits::default())
     {
         let run_opts = SweepRunOptions {
             max_candidates: (opts.max_functions > 0).then_some(opts.max_functions),
@@ -4416,9 +4560,8 @@ pub fn emit_compilable_cpp17_project(
             .1
             .push((u, hardened));
     }
-    let by_scope: BTreeMap<String, Vec<(CleanFunctionUnit, Vec<String>)>> = by_scope_ci
-        .into_values()
-        .collect();
+    let by_scope: BTreeMap<String, Vec<(CleanFunctionUnit, Vec<String>)>> =
+        by_scope_ci.into_values().collect();
 
     // Materialize `include/cuts_runtime.hpp` and `include/sdk_stubs/*`.
     let mut files_written = cpp_runtime_assets::write_runtime_and_sdk_stubs(&include_dir)?;
@@ -4486,9 +4629,9 @@ pub fn emit_compilable_cpp17_project(
             }
             let parts: Vec<&str> = full.split("::").filter(|p| !p.is_empty()).collect();
             if parts.len() < 2
-                || !parts
-                    .iter()
-                    .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+                || !parts.iter().all(|p| {
+                    !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                })
             {
                 continue;
             }
@@ -4597,7 +4740,8 @@ pub fn emit_compilable_cpp17_project(
             continue;
         }
 
-        let mut hpp = format!("#pragma once\n#include \"forward_decls.hpp\"\n\n// Scope: {scope}\n");
+        let mut hpp =
+            format!("#pragma once\n#include \"forward_decls.hpp\"\n\n// Scope: {scope}\n");
         for (u, _) in items {
             let plist: Vec<String> = u
                 .params
@@ -4638,7 +4782,13 @@ pub fn emit_compilable_cpp17_project(
                     u.va,
                     if u.is_partial { " [partial]" } else { "" }
                 );
-                let _ = writeln!(cpp, "{} {}({}) {{", u.return_type, u.c_name, plist.join(", "));
+                let _ = writeln!(
+                    cpp,
+                    "{} {}({}) {{",
+                    u.return_type,
+                    u.c_name,
+                    plist.join(", ")
+                );
                 for bl in body {
                     cpp.push_str(bl);
                     cpp.push('\n');

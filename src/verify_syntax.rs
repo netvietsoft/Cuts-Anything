@@ -476,7 +476,10 @@ pub fn find_cpp_compiler(android_ndk: bool) -> Option<(String, PathBuf)> {
             roots.push(PathBuf::from(ndk_home));
         }
         if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
-            let ndk_base = PathBuf::from(local_app).join("Android").join("Sdk").join("ndk");
+            let ndk_base = PathBuf::from(local_app)
+                .join("Android")
+                .join("Sdk")
+                .join("ndk");
             if let Ok(rd) = fs::read_dir(&ndk_base) {
                 let mut versions: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
                 versions.sort();
@@ -497,10 +500,7 @@ pub fn find_cpp_compiler(android_ndk: bool) -> Option<(String, PathBuf)> {
                     #[cfg(not(windows))]
                     let cand = bin_dir.join(format!("aarch64-linux-android{api}-clang++"));
                     if cand.is_file() {
-                        return Some((
-                            format!("ndk-aarch64-api{api}-clang++"),
-                            cand,
-                        ));
+                        return Some((format!("ndk-aarch64-api{api}-clang++"), cand));
                     }
                 }
             }
@@ -544,7 +544,8 @@ pub fn find_cpp_compiler(android_ndk: bool) -> Option<(String, PathBuf)> {
 
 fn classify_cpp_error(line: &str) -> &'static str {
     let low = line.to_ascii_lowercase();
-    if low.contains("use of undeclared identifier") || low.contains("was not declared in this scope")
+    if low.contains("use of undeclared identifier")
+        || low.contains("was not declared in this scope")
     {
         "undeclared_identifier"
     } else if low.contains("redefinition of") || low.contains("multiple definition") {
@@ -720,7 +721,9 @@ pub fn verify_cpp17_project(
                         }
                         Err(e) => {
                             local_errs += 1;
-                            *local_tax.entry("compiler_spawn_error".to_owned()).or_default() += 1;
+                            *local_tax
+                                .entry("compiler_spawn_error".to_owned())
+                                .or_default() += 1;
                             local_msgs.push(format!("spawn {}: {e}", compiler_path.display()));
                         }
                     }

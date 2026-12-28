@@ -3153,7 +3153,9 @@ mod tests {
         assert_eq!(now, before_names());
         assert_eq!(
             current(),
-            with_wave9_native(with_mba_add(with_use_types(with_return_types(with_names(now)))))
+            with_wave9_native(with_mba_add(with_use_types(with_return_types(with_names(
+                now
+            )))))
         );
         assert_eq!(now.id, before.id | CAST_TYPES_PROFILE_OFFSET);
         assert_eq!(now.id, 0x7_ffff_b054);
@@ -4014,7 +4016,10 @@ mod tests {
             before_mba_add().id | MBA_ADD_PROFILE_OFFSET
         );
         assert_eq!(before_wave9_native().id, 0x7f_ffff_b054);
-        assert_eq!(profile(before_wave9_native().id), Some(before_wave9_native()));
+        assert_eq!(
+            profile(before_wave9_native().id),
+            Some(before_wave9_native())
+        );
         assert_eq!(
             before_wave9_native().passes,
             before_mba_add().passes.union(PassSet::MBA_ADD)

@@ -92,29 +92,77 @@ fn check_zip_ratio(name: &str, compressed: u64, size: u64) -> Result<()> {
     Ok(())
 }
 
-fn read_zip_member_bounded<R: Read + std::io::Seek>(
+/// Read a ZIP entry tolerating forged/anti-tamper CRC-32 mismatches (`Bad CRC-32`)
+/// by falling back to raw Stored/Deflated decompression bounded by `max_bytes`.
+/// Callers MUST validate the extracted payload's content magic (e.g., `dex::recognizes`).
+/// Returns `(bytes, crc_mismatch)`.
+pub(crate) fn read_zip_entry_lenient<R: Read + std::io::Seek>(
     archive: &mut ZipArchive<R>,
     index: usize,
     max_bytes: usize,
-) -> Result<Vec<u8>> {
-    let entry = archive.by_index(index)?;
-    let name = entry.name()?.into_owned();
-    let sz = entry.size();
-    let csz = entry.compressed_size();
+) -> Result<(Vec<u8>, bool)> {
+    let (name, sz, csz, method) = {
+        let raw = archive.by_index_raw(index)?;
+        (
+            raw.name()?.into_owned(),
+            raw.size(),
+            raw.compressed_size(),
+            raw.compression(),
+        )
+    };
     check_zip_ratio(&name, csz, sz)?;
     ensure!(
         sz <= max_bytes as u64,
         "archive member {name} ({sz} B) exceeds limit {max_bytes} B"
     );
+    let cap_u64 = (max_bytes as u64).saturating_add(1);
     let mut out = Vec::with_capacity((sz as usize).min(4 * 1024 * 1024));
-    let read = entry
-        .take((max_bytes as u64).saturating_add(1))
-        .read_to_end(&mut out)?;
+    match archive.by_index(index) {
+        Ok(entry) => match entry.take(cap_u64).read_to_end(&mut out) {
+            Ok(read) => {
+                ensure!(
+                    read <= max_bytes,
+                    "archive member {name} exceeded bounded read cap"
+                );
+                return Ok((out, false));
+            }
+            Err(err) => {
+                let msg = err.to_string().to_ascii_lowercase();
+                if !msg.contains("crc") && !msg.contains("checksum") {
+                    return Err(err.into());
+                }
+            }
+        },
+        Err(err) => {
+            let msg = err.to_string().to_ascii_lowercase();
+            if !msg.contains("crc") && !msg.contains("checksum") {
+                return Err(err.into());
+            }
+        }
+    }
+    // Anti-tamper CRC mismatch fallback: decompress raw stream directly.
+    out.clear();
+    let raw_entry = archive.by_index_raw(index)?;
+    let read = match method {
+        zip::CompressionMethod::Stored => raw_entry.take(cap_u64).read_to_end(&mut out)?,
+        zip::CompressionMethod::Deflated => flate2::read::DeflateDecoder::new(raw_entry)
+            .take(cap_u64)
+            .read_to_end(&mut out)?,
+        other => bail!("CRC fallback unsupported for compression method {other:?} on {name}"),
+    };
     ensure!(
         read <= max_bytes,
-        "archive member {name} exceeded bounded read cap"
+        "archive member {name} exceeded bounded read cap (lenient CRC fallback)"
     );
-    Ok(out)
+    Ok((out, true))
+}
+
+fn read_zip_member_bounded<R: Read + std::io::Seek>(
+    archive: &mut ZipArchive<R>,
+    index: usize,
+    max_bytes: usize,
+) -> Result<Vec<u8>> {
+    read_zip_entry_lenient(archive, index, max_bytes).map(|(b, _)| b)
 }
 
 fn read_zip_member_by_name_bounded<R: Read + std::io::Seek>(

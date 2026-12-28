@@ -164,6 +164,7 @@ fn p256_verify_der(pk_sec1: &[u8], msg: &[u8], sig_der: &[u8]) -> bool {
     v == r
 }
 
+use crate::malware_triage::md5_digest;
 use crate::patch::layout::pe_checksum;
 use crate::quarantine_zip::{hex_lower, sha1_digest};
 
@@ -176,6 +177,7 @@ const OID_SPC_INDIRECT_DATA: &[u8] = &[0x2B, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37,
 const OID_SPC_PE_IMAGE_DATA: &[u8] = &[0x2B, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x0F];
 const OID_SHA256: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
 const OID_SHA1: &[u8] = &[0x2B, 0x0E, 0x03, 0x02, 0x1A];
+const OID_MD5: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x02, 0x05];
 const OID_CONTENT_TYPE: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x03];
 const OID_MESSAGE_DIGEST: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x04];
 const OID_SIGNING_TIME: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x05];
@@ -186,7 +188,46 @@ const OID_EC_PUBLIC_KEY: &[u8] = &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01];
 const OID_SECP256R1: &[u8] = &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07];
 const OID_ECDSA_WITH_SHA256: &[u8] = &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02];
 const OID_RSA_ENCRYPTION: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01];
+const OID_MD5_WITH_RSA: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x04];
+const OID_SHA1_WITH_RSA: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x05];
 const OID_SHA256_WITH_RSA: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthDigestAlgo {
+    Md5,
+    Sha1,
+    Sha256,
+}
+
+impl AuthDigestAlgo {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Md5 => "md5",
+            Self::Sha1 => "sha1",
+            Self::Sha256 => "sha256",
+        }
+    }
+
+    fn from_oid(oid: &[u8]) -> Option<Self> {
+        if oid == OID_SHA256 || oid == OID_SHA256_WITH_RSA {
+            Some(Self::Sha256)
+        } else if oid == OID_SHA1 || oid == OID_SHA1_WITH_RSA {
+            Some(Self::Sha1)
+        } else if oid == OID_MD5 || oid == OID_MD5_WITH_RSA {
+            Some(Self::Md5)
+        } else {
+            None
+        }
+    }
+
+    fn digest_bytes(self, data: &[u8]) -> Vec<u8> {
+        match self {
+            Self::Md5 => md5_digest(data).to_vec(),
+            Self::Sha1 => sha1_digest(data).to_vec(),
+            Self::Sha256 => Sha256::digest(data).to_vec(),
+        }
+    }
+}
 const OID_COMMON_NAME: &[u8] = &[0x55, 0x04, 0x03];
 const OID_EXT_KEY_USAGE: &[u8] = &[0x55, 0x1D, 0x25];
 const OID_EKU_CODE_SIGNING: &[u8] = &[0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x03];
@@ -523,7 +564,13 @@ fn bu_mod_pow(base: &[u8], exp_be: &[u8], modulus: &[u8]) -> Vec<u8> {
     result
 }
 
-fn verify_rsa_pkcs1_v15(n_be: &[u8], e_be: &[u8], sig: &[u8], msg: &[u8], use_sha1: bool) -> bool {
+fn verify_rsa_pkcs1_v15(
+    n_be: &[u8],
+    e_be: &[u8],
+    sig: &[u8],
+    msg: &[u8],
+    algo: AuthDigestAlgo,
+) -> bool {
     let k = n_be.len();
     if k < 64 || k > 1024 || sig.len() != k || e_be.is_empty() {
         return false;
@@ -534,28 +581,57 @@ fn verify_rsa_pkcs1_v15(n_be: &[u8], e_be: &[u8], sig: &[u8], msg: &[u8], use_sh
         return false;
     }
     let em = bu_to_be(&bu_mod_pow(&s, e_be, &m), k);
-    // DigestInfo prefix for SHA-256 or SHA-1 (PKCS#1 v1.5).
+    // DigestInfo prefix (with and without optional ASN.1 NULL parameter) for SHA-256, SHA-1, and MD5.
     const DIGEST_INFO_SHA256: &[u8] = &[
         0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
         0x05, 0x00, 0x04, 0x20,
     ];
+    const DIGEST_INFO_SHA256_NONULL: &[u8] = &[
+        0x30, 0x2F, 0x30, 0x0B, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
+        0x04, 0x20,
+    ];
     const DIGEST_INFO_SHA1: &[u8] = &[
         0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A, 0x05, 0x00, 0x04, 0x14,
     ];
-    let (prefix, h): (&[u8], Vec<u8>) = if use_sha1 {
-        (DIGEST_INFO_SHA1, sha1_digest(msg).to_vec())
-    } else {
-        (DIGEST_INFO_SHA256, Sha256::digest(msg).to_vec())
+    const DIGEST_INFO_SHA1_NONULL: &[u8] = &[
+        0x30, 0x1F, 0x30, 0x07, 0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A, 0x04, 0x14,
+    ];
+    const DIGEST_INFO_MD5: &[u8] = &[
+        0x30, 0x20, 0x30, 0x0C, 0x06, 0x08, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x02, 0x05, 0x05,
+        0x00, 0x04, 0x10,
+    ];
+    const DIGEST_INFO_MD5_NONULL: &[u8] = &[
+        0x30, 0x1E, 0x30, 0x0A, 0x06, 0x08, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x02, 0x05, 0x04,
+        0x10,
+    ];
+    let (prefixes, h): (&[&[u8]], Vec<u8>) = match algo {
+        AuthDigestAlgo::Md5 => (
+            &[DIGEST_INFO_MD5, DIGEST_INFO_MD5_NONULL],
+            md5_digest(msg).to_vec(),
+        ),
+        AuthDigestAlgo::Sha1 => (
+            &[DIGEST_INFO_SHA1, DIGEST_INFO_SHA1_NONULL],
+            sha1_digest(msg).to_vec(),
+        ),
+        AuthDigestAlgo::Sha256 => (
+            &[DIGEST_INFO_SHA256, DIGEST_INFO_SHA256_NONULL],
+            Sha256::digest(msg).to_vec(),
+        ),
     };
-    let t_len = prefix.len() + h.len();
-    if k < t_len + 11 || em[0] != 0x00 || em[1] != 0x01 {
+    if em[0] != 0x00 || em[1] != 0x01 {
         return false;
     }
-    let sep = k - t_len - 1;
-    em[2..sep].iter().all(|&b| b == 0xFF)
-        && em[sep] == 0x00
-        && &em[sep + 1..sep + 1 + prefix.len()] == prefix
-        && &em[sep + 1 + prefix.len()..] == h.as_slice()
+    prefixes.iter().any(|prefix| {
+        let t_len = prefix.len() + h.len();
+        if k < t_len + 11 {
+            return false;
+        }
+        let sep = k - t_len - 1;
+        em[2..sep].iter().all(|&b| b == 0xFF)
+            && em[sep] == 0x00
+            && &em[sep + 1..sep + 1 + prefix.len()] == *prefix
+            && &em[sep + 1 + prefix.len()..] == h.as_slice()
+    })
 }
 
 // ============================================================================
@@ -614,10 +690,13 @@ fn parse_pe_digest_layout(bytes: &[u8]) -> Result<PeDigestLayout> {
     })
 }
 
-/// Exact Microsoft PE Authenticode Digest (SHA-256 or SHA-1):
+/// Exact Microsoft PE Authenticode Digest (MD5, SHA-1, or SHA-256):
 /// hashes the entire file **excluding** `CheckSum` (4B), `DataDirectory[4]` (8B),
 /// and trailing `WIN_CERTIFICATE` (`cert_off..cert_off+cert_sz`), **including** PE Overlay.
-pub fn compute_authenticode_digest(bytes: &[u8], sha1: bool) -> Result<Vec<u8>> {
+pub fn compute_authenticode_digest_with_algo(
+    bytes: &[u8],
+    algo: AuthDigestAlgo,
+) -> Result<Vec<u8>> {
     let lay = parse_pe_digest_layout(bytes)?;
     let hash_end = if lay.cert_off > 0 && lay.cert_off <= bytes.len() {
         lay.cert_off
@@ -633,19 +712,33 @@ pub fn compute_authenticode_digest(bytes: &[u8], sha1: bool) -> Result<Vec<u8>> 
         &bytes[lay.checksum_off + 4..lay.sec_dd_off],
         &bytes[lay.sec_dd_off + 8..hash_end],
     ];
-    if sha1 {
-        let mut buf = Vec::with_capacity(hash_end);
-        for r in ranges {
-            buf.extend_from_slice(r);
+    match algo {
+        AuthDigestAlgo::Md5 | AuthDigestAlgo::Sha1 => {
+            let mut buf = Vec::with_capacity(hash_end);
+            for r in ranges {
+                buf.extend_from_slice(r);
+            }
+            Ok(algo.digest_bytes(&buf))
         }
-        Ok(sha1_digest(&buf).to_vec())
-    } else {
-        let mut h = Sha256::new();
-        for r in ranges {
-            h.update(r);
+        AuthDigestAlgo::Sha256 => {
+            let mut h = Sha256::new();
+            for r in ranges {
+                h.update(r);
+            }
+            Ok(h.finalize().to_vec())
         }
-        Ok(h.finalize().to_vec())
     }
+}
+
+pub fn compute_authenticode_digest(bytes: &[u8], sha1: bool) -> Result<Vec<u8>> {
+    compute_authenticode_digest_with_algo(
+        bytes,
+        if sha1 {
+            AuthDigestAlgo::Sha1
+        } else {
+            AuthDigestAlgo::Sha256
+        },
+    )
 }
 
 // ============================================================================
@@ -755,6 +848,7 @@ pub(crate) fn parse_x509_cert_summary(cert_der: &[u8]) -> Option<X509CertSummary
 struct ParsedPkcs7<'a> {
     spc_algo: Option<&'static str>,
     spc_digest: Option<Vec<u8>>,
+    signer_digest_algo: Option<AuthDigestAlgo>,
     certs_raw: Vec<&'a [u8]>,
     signed_attrs_raw: Option<&'a [u8]>,
     message_digest_attr: Option<Vec<u8>>,
@@ -798,13 +892,9 @@ fn parse_pkcs7(cms: &[u8]) -> Option<ParsedPkcs7<'_>> {
             let mi_kids = parse_der_children(mi.value);
             if mi_kids.len() >= 2 {
                 if let Some(alg_oid) = parse_der_children(mi_kids[0].value).first() {
-                    spc_algo = if alg_oid.value == OID_SHA256 {
-                        Some("sha256")
-                    } else if alg_oid.value == OID_SHA1 {
-                        Some("sha1")
-                    } else {
-                        Some("other")
-                    };
+                    spc_algo = AuthDigestAlgo::from_oid(alg_oid.value)
+                        .map(AuthDigestAlgo::as_str)
+                        .or(Some("other"));
                 }
                 if mi_kids[1].tag == 0x04 {
                     spc_digest = Some(mi_kids[1].value.to_vec());
@@ -827,10 +917,16 @@ fn parse_pkcs7(cms: &[u8]) -> Option<ParsedPkcs7<'_>> {
     let mut signed_attrs_raw = None;
     let mut message_digest_attr = None;
     let mut signature = None;
+    let mut signer_digest_algo = None;
     if let Some(si_set) = sd_kids.last().filter(|n| n.tag == 0x31)
         && let Some(si) = parse_der_children(si_set.value).first()
     {
         let sk = parse_der_children(si.value);
+        if let Some(digest_alg) = sk.get(2).filter(|n| n.tag == 0x30)
+            && let Some(alg_oid) = parse_der_children(digest_alg.value).first()
+        {
+            signer_digest_algo = AuthDigestAlgo::from_oid(alg_oid.value);
+        }
         for item in &sk {
             if item.tag == 0xA0 {
                 signed_attrs_raw = Some(item.raw);
@@ -856,6 +952,7 @@ fn parse_pkcs7(cms: &[u8]) -> Option<ParsedPkcs7<'_>> {
     Some(ParsedPkcs7 {
         spc_algo,
         spc_digest,
+        signer_digest_algo,
         certs_raw,
         signed_attrs_raw,
         message_digest_attr,
@@ -864,7 +961,12 @@ fn parse_pkcs7(cms: &[u8]) -> Option<ParsedPkcs7<'_>> {
     })
 }
 
-fn verify_signature_with_spki(spki: DerNode<'_>, msg: &[u8], sig: &[u8], use_sha1: bool) -> bool {
+fn verify_signature_with_spki(
+    spki: DerNode<'_>,
+    msg: &[u8],
+    sig: &[u8],
+    algo: AuthDigestAlgo,
+) -> bool {
     let kids = parse_der_children(spki.value);
     if kids.len() < 2 || kids[1].tag != 0x03 || kids[1].value.is_empty() {
         return false;
@@ -873,7 +975,11 @@ fn verify_signature_with_spki(spki: DerNode<'_>, msg: &[u8], sig: &[u8], use_sha
     let alg_oid = parse_der_children(kids[0].value).first().map(|n| n.value);
     if alg_oid == Some(OID_EC_PUBLIC_KEY) {
         p256_verify_der(pub_bits, msg, sig)
-    } else if alg_oid == Some(OID_RSA_ENCRYPTION) || alg_oid == Some(OID_SHA256_WITH_RSA) {
+    } else if alg_oid == Some(OID_RSA_ENCRYPTION)
+        || alg_oid == Some(OID_SHA256_WITH_RSA)
+        || alg_oid == Some(OID_SHA1_WITH_RSA)
+        || alg_oid == Some(OID_MD5_WITH_RSA)
+    {
         let Some(rsa_seq) = parse_der_node(pub_bits, 0) else {
             return false;
         };
@@ -883,7 +989,7 @@ fn verify_signature_with_spki(spki: DerNode<'_>, msg: &[u8], sig: &[u8], use_sha
         }
         let n = rk[0].value.strip_prefix(&[0]).unwrap_or(rk[0].value);
         let e = rk[1].value.strip_prefix(&[0]).unwrap_or(rk[1].value);
-        verify_rsa_pkcs1_v15(n, e, sig, msg, use_sha1)
+        verify_rsa_pkcs1_v15(n, e, sig, msg, algo)
     } else {
         false
     }
@@ -999,8 +1105,18 @@ pub fn authenticode_verify(
             message: Some("Invalid PKCS#7 SignedData structure".to_owned()),
         });
     };
-    let use_sha1 = parsed.spc_algo == Some("sha1");
-    let computed = compute_authenticode_digest(bytes, use_sha1)?;
+    let spc_algo_enum = match parsed.spc_algo {
+        Some("md5") => AuthDigestAlgo::Md5,
+        Some("sha1") => AuthDigestAlgo::Sha1,
+        Some("sha256") => AuthDigestAlgo::Sha256,
+        _ => match parsed.spc_digest.as_deref().map(<[u8]>::len) {
+            Some(16) => AuthDigestAlgo::Md5,
+            Some(20) => AuthDigestAlgo::Sha1,
+            _ => AuthDigestAlgo::Sha256,
+        },
+    };
+    let signer_algo = parsed.signer_digest_algo.unwrap_or(spc_algo_enum);
+    let computed = compute_authenticode_digest_with_algo(bytes, spc_algo_enum)?;
     let valid_pe_digest = parsed.spc_digest.as_deref() == Some(computed.as_slice());
 
     // Recompute messageDigest over SpcIndirectDataContent value (inner bytes of ContentInfo[1][0]).
@@ -1013,11 +1129,7 @@ pub fn authenticode_verify(
         && let Some(spc_ctx) = parse_der_children(eci.value).get(1)
         && let Some(spc) = parse_der_node(spc_ctx.value, 0)
     {
-        let eci_hash: Vec<u8> = if use_sha1 {
-            sha1_digest(spc.value).to_vec()
-        } else {
-            Sha256::digest(spc.value).to_vec()
-        };
+        let eci_hash = signer_algo.digest_bytes(spc.value);
         valid_md_attr = parsed.message_digest_attr.as_deref() == Some(eci_hash.as_slice());
     }
 
@@ -1026,8 +1138,9 @@ pub fn authenticode_verify(
         let mut retagged = attrs.to_vec();
         retagged[0] = 0x31;
         valid_sig = parsed.certs_raw.iter().any(|cert_raw| {
-            parse_x509_summary(cert_raw)
-                .is_some_and(|(_, spki)| verify_signature_with_spki(spki, &retagged, sig, use_sha1))
+            parse_x509_summary(cert_raw).is_some_and(|(_, spki)| {
+                verify_signature_with_spki(spki, &retagged, sig, signer_algo)
+            })
         });
     }
 
@@ -1053,7 +1166,7 @@ pub fn authenticode_verify(
         status: if overall_valid { "valid" } else { "invalid" },
         present: true,
         cert_table_offset: lay.cert_off as u64,
-        digest_algorithm: if use_sha1 { "sha1" } else { "sha256" }.to_owned(),
+        digest_algorithm: spc_algo_enum.as_str().to_owned(),
         computed_pe_digest: hex_lower(&computed),
         embedded_spc_digest: parsed.spc_digest.as_deref().map(hex_lower),
         valid_pe_digest,

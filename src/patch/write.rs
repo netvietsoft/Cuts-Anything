@@ -617,7 +617,8 @@ impl ConfinedOutput {
             #[cfg(not(target_os = "macos"))]
             let initial_permissions = permissions;
             // SAFETY: `file` holds a live descriptor and `fchmod` touches no pointers.
-            let chmod_rc = unsafe { libc::fchmod(file.as_raw_fd(), initial_permissions as libc::mode_t) };
+            let chmod_rc =
+                unsafe { libc::fchmod(file.as_raw_fd(), initial_permissions as libc::mode_t) };
             if chmod_rc != 0 {
                 return Err(std::io::Error::last_os_error())
                     .context("setting staged patch permissions");
@@ -706,7 +707,8 @@ impl ConfinedOutput {
             #[cfg(target_os = "macos")]
             {
                 // SAFETY: `file` holds a live descriptor and `fchmod` touches no pointers.
-                let pub_chmod = unsafe { libc::fchmod(file.as_raw_fd(), permissions as libc::mode_t) };
+                let pub_chmod =
+                    unsafe { libc::fchmod(file.as_raw_fd(), permissions as libc::mode_t) };
                 if pub_chmod != 0 {
                     let error = std::io::Error::last_os_error();
                     if self.name_matches_file(&self.name, &file).unwrap_or(false) {
