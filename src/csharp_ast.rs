@@ -58,7 +58,7 @@ impl Default for CSharpDecompileOptions {
     fn default() -> Self {
         Self {
             max_types: None,
-            max_native_methods: 96,
+            max_native_methods: 512,
             class_filter: None,
             oss_policy: OssPolicy::Auto,
             oss_cache: None,
@@ -2616,20 +2616,10 @@ fn decompile_unity_il2cpp_with_parsed(
             matched_fqns.push(fqn.clone());
             needed_type_fqns.insert(fqn);
             needed_simple_names.insert(sanitize_cs_ident(&ty.name));
-            // Ancestor chain for lineage docs.
-            let mut cur_parent = ty.parent_index;
-            let mut hops = 0usize;
-            while hops < 8
-                && let Ok(pi) = usize::try_from(cur_parent)
-                && let Some(pt) = parsed.types.get(pi)
-            {
-                let pfqn = type_fqn_of(pt);
-                if !needed_type_fqns.insert(pfqn) {
-                    break;
-                }
-                needed_simple_names.insert(sanitize_cs_ident(&pt.name));
-                cur_parent = pt.parent_index;
-                hops += 1;
+            // Ancestor chain for lineage docs (use resolved `parent_type`, NOT raw TypeDef index!).
+            if let Some(ref pt) = ty.parent_type {
+                needed_type_fqns.insert(pt.clone());
+                needed_simple_names.insert(sanitize_cs_ident(pt.rsplit('.').next().unwrap_or(pt)));
             }
             // Referenced field types (1st hop).
             for f in &ty.fields {
@@ -2773,10 +2763,11 @@ fn decompile_unity_il2cpp_with_parsed(
             continue;
         }
         let fqn = type_fqn_of(ty);
-        let parent_fqn = usize::try_from(ty.parent_index)
-            .ok()
-            .and_then(|pi| parsed.types.get(pi))
-            .map(type_fqn_of);
+        // `Il2CppTypeDefinition.parentIndex` indexes `Il2CppMetadataRegistration.types[]`
+        // (resolved into `ty.parent_type`), NEVER `typeDefinitions[]` directly!
+        let parent_fqn = ty.parent_type.clone().filter(|p| {
+            !p.is_empty() && !p.starts_with('<') && p != &fqn
+        });
         let ms: Vec<MethodSigNode> = methods_by_type
             .get(&fqn)
             .map(|v| {
@@ -2938,6 +2929,7 @@ fn decompile_unity_il2cpp_with_parsed(
         }
     }
 
+    let mut used_rel_paths_lower: BTreeSet<String> = BTreeSet::new();
     for (ty, fqn, disp) in selected_types {
         let mut cs = format!(
             "// Unity IL2CPP Assembly: {}\nusing System;\n\n",
@@ -2994,12 +2986,14 @@ fn decompile_unity_il2cpp_with_parsed(
         if !ty.is_enum
             && !ty.is_valuetype
             && let Some(b) = base_raw
+            && !b.starts_with('<')
         {
-            bases.push(b.to_owned());
+            bases.push(clean_cs_type_name(b));
         }
         for iface in &ty.interfaces {
-            if !iface.is_empty() && !bases.contains(iface) {
-                bases.push(iface.clone());
+            let clean_i = clean_cs_type_name(iface);
+            if !clean_i.is_empty() && !clean_i.starts_with('<') && !bases.contains(&clean_i) {
+                bases.push(clean_i);
             }
         }
         let base_s = if bases.is_empty() {
@@ -3271,7 +3265,7 @@ fn decompile_unity_il2cpp_with_parsed(
         if !ty.namespace.is_empty() {
             cs.push_str("}\n");
         }
-        let rel_path = if ty.namespace.is_empty() {
+        let base_rel_path = if ty.namespace.is_empty() {
             format!("unity/Scripts/{simple_cls}.cs")
         } else {
             format!(
@@ -3279,6 +3273,25 @@ fn decompile_unity_il2cpp_with_parsed(
                 ty.namespace.replace('.', "/")
             )
         };
+        // Disambiguate Windows case-insensitive NTFS path collisions deterministically
+        // (e.g., `Foo.cs` vs `foo.cs`, or duplicate simple names across assemblies/generics).
+        let mut rel_path = base_rel_path.clone();
+        if !used_rel_paths_lower.insert(rel_path.to_ascii_lowercase()) {
+            let asm_slug: String = ty
+                .image_name
+                .trim_end_matches(".dll")
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                .collect();
+            let stem = base_rel_path.trim_end_matches(".cs");
+            let mut candidate = format!("{stem}__{asm_slug}.cs");
+            let mut seq = 2usize;
+            while !used_rel_paths_lower.insert(candidate.to_ascii_lowercase()) {
+                candidate = format!("{stem}__{seq}.cs");
+                seq += 1;
+            }
+            rel_path = candidate;
+        }
         methods_lifted += lifted_here;
         files.push(DecompiledCSharpFile {
             fqn,
@@ -4560,12 +4573,18 @@ fn translate_il2cpp_c_to_csharp_body_v2(
             continue;
         }
         if trimmed == "}" {
-            indent_depth = indent_depth.saturating_sub(1);
+            if indent_depth == 0 {
+                continue;
+            }
+            indent_depth -= 1;
             out.push(format!("{}}}", "    ".repeat(indent_depth)));
             continue;
         }
-        if trimmed.starts_with("} else") {
-            indent_depth = indent_depth.saturating_sub(1);
+        if trimmed.starts_with("} else") || trimmed.starts_with("} while") {
+            if indent_depth == 0 {
+                continue;
+            }
+            indent_depth -= 1;
         }
 
         // 0. Track `this` pointer aliases (`T *v = (T *)x0;`, `int *v1 = *(int **)x0;`)

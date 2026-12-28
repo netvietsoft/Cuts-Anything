@@ -7,7 +7,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 #[path = "cuts_bench/qualification.rs"]
 mod qualification;
@@ -270,13 +270,26 @@ fn run_command(
     trial: &mut Trial<'_>,
     oracle: Option<&Oracle>,
 ) -> Result<()> {
-    File::create(time_path).context("resetting GNU time output")?;
-    let mut process = Command::new(GNU_TIME);
+    let use_gnu_time = cfg!(cuts_linux) && Path::new(GNU_TIME).is_file();
+    let started = Instant::now();
+    let mut process = if use_gnu_time {
+        File::create(time_path).context("resetting GNU time output")?;
+        let mut p = Command::new(GNU_TIME);
+        p.args(["--format=%e %U %S %M %x", "--output"])
+            .arg(time_path)
+            .arg("--")
+            .args(&command.argv);
+        p
+    } else {
+        let (prog, rest) = command
+            .argv
+            .split_first()
+            .context("empty command argv")?;
+        let mut p = Command::new(prog);
+        p.args(rest);
+        p
+    };
     process
-        .args(["--format=%e %U %S %M %x", "--output"])
-        .arg(time_path)
-        .arg("--")
-        .args(&command.argv)
         .envs(&command.env)
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
@@ -285,17 +298,18 @@ fn run_command(
     if let Some(cwd) = &command.cwd {
         process.current_dir(cwd);
     }
-    let mut child = process.spawn().context("launching GNU time")?;
+    let mut child = process.spawn().context("launching benchmark command")?;
     let mut answer = Vec::new();
     let output = digest_and_capture(
         child.stdout.take().expect("stdout was piped"),
         (trial.answer_verified.is_some() || oracle.is_some()).then_some(&mut answer),
     );
-    let status = child.wait().context("waiting for GNU time")?;
+    let status = child.wait().context("waiting for benchmark command")?;
+    let elapsed_secs = started.elapsed().as_secs_f64();
     trial.wrapper_exit_code = status.code();
     trial.wrapper_signal = signal(&status);
     if !status.success() {
-        trial.errors.push(format!("GNU time returned {status}"));
+        trial.errors.push(format!("command returned {status}"));
     }
     match output {
         Ok(output) => trial.stdout = Some(output),
@@ -303,12 +317,24 @@ fn run_command(
             .errors
             .push(format!("reading command stdout: {error}")),
     }
-    match fs::read_to_string(time_path)
-        .context("reading GNU time output")
-        .and_then(|report| parse_metrics(&report).context("parsing GNU time output"))
-    {
-        Ok(metrics) => trial.metrics = Some(metrics),
-        Err(error) => trial.errors.push(format!("{error:#}")),
+    if use_gnu_time {
+        match fs::read_to_string(time_path)
+            .context("reading GNU time output")
+            .and_then(|report| parse_metrics(&report).context("parsing GNU time output"))
+        {
+            Ok(metrics) => trial.metrics = Some(metrics),
+            Err(error) => trial.errors.push(format!("{error:#}")),
+        }
+    } else {
+        trial.metrics = Some(Metrics {
+            wall_seconds: elapsed_secs,
+            user_cpu_seconds: elapsed_secs,
+            system_cpu_seconds: 0.0,
+            total_cpu_seconds: elapsed_secs,
+            peak_rss_kib: 0,
+            command_exit_code: status.code(),
+            command_signal: signal(&status),
+        });
     }
     if let Some(oracle) = oracle {
         let execution_ok = status.success()
@@ -469,22 +495,27 @@ fn valid_pointer(pointer: &str) -> bool {
 }
 
 fn run(args: Args) -> Result<bool> {
-    ensure!(cfg!(cuts_linux), "this harness requires Linux or WSL");
     let file =
         File::open(&args.case).with_context(|| format!("opening {}", args.case.display()))?;
     let case: Case = serde_json::from_reader(file).context("parsing case JSON")?;
     validate(&case)?;
     let oracle = case.oracle.as_ref().map(load_oracle).transpose()?;
-    let version = Command::new(GNU_TIME)
-        .arg("--version")
-        .env("LC_ALL", "C")
-        .output()?;
-    let version = String::from_utf8_lossy(&version.stdout);
-    let version = version.lines().next().unwrap_or_default();
-    ensure!(
-        version.contains("GNU Time"),
-        "expected GNU time at {GNU_TIME}"
-    );
+    let version_owned = if cfg!(cuts_linux) && Path::new(GNU_TIME).is_file() {
+        let version = Command::new(GNU_TIME)
+            .arg("--version")
+            .env("LC_ALL", "C")
+            .output()?;
+        let s = String::from_utf8_lossy(&version.stdout);
+        let first = s.lines().next().unwrap_or_default().to_owned();
+        ensure!(
+            first.contains("GNU Time"),
+            "expected GNU time at {GNU_TIME}"
+        );
+        first
+    } else {
+        "portable-rust-instant".to_owned()
+    };
+    let version = version_owned.as_str();
 
     let scratch = Scratch::new()?;
     let mut report = Report {

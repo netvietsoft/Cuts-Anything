@@ -248,10 +248,55 @@ pub fn lift_libcxx_idioms(source: &str) -> (String, LibcxxLiftStats) {
             }
         }
 
-        // Pattern 4: libc++ `std::__tree_next_iter` -> `cuts::tree_next(...)`.
+        // Pattern 4: libc++ `std::__tree_next_iter` / `__tree_min` / `__tree_balance_after_insert`
         if t.contains("__tree_next_iter") {
             let rewritten = raw_lines[i].replace("std::__tree_next_iter", "cuts::tree_next");
             out_lines.push(rewritten);
+            stats.vector_idioms_lifted += 1;
+            i += 1;
+            continue;
+        }
+
+        // Pattern 5: Lift common mangled NDK libc++ `std::string` & `std::vector` method calls
+        // (`_ZNSt6__ndk112basic_string...` -> readable comments / clean STL wrapper idioms).
+        if t.contains("_ZNSt6__ndk112basic_string") || t.contains("_ZNSt6__ndk16vector") {
+            let mut rewritten = raw_lines[i].clone();
+            let mut lifted_here = false;
+            for (needle, comment) in [
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEE6assign", "/* std::string::assign */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEE6append", "/* std::string::append */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEE9push_back", "/* std::string::push_back */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEE6resize", "/* std::string::resize */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEE7reserve", "/* std::string::reserve */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEEaSERKS5_", "/* std::string::operator= */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev", "/* std::string::~string */ "),
+                ("IcNS_11char_traitsIcEENS_9allocatorIcEEED2Ev", "/* std::string::~string */ "),
+                ("9push_back", "/* std::vector::push_back */ "),
+                ("7reserve", "/* std::vector::reserve */ "),
+                ("6resize", "/* std::vector::resize */ "),
+            ] {
+                if rewritten.contains(needle) && !rewritten.contains(comment) {
+                    let indent = &rewritten[..rewritten.len() - rewritten.trim_start().len()];
+                    let body = rewritten.trim_start();
+                    rewritten = format!("{indent}{comment}{body}");
+                    lifted_here = true;
+                    break;
+                }
+            }
+            if lifted_here {
+                stats.vector_idioms_lifted += 1;
+                out_lines.push(rewritten);
+                i += 1;
+                continue;
+            }
+        }
+
+        // Pattern 6: Annotate recognizable `std::vector` `(end - begin) >> shift` `.size()` calculations
+        if (t.contains(" - ") && (t.contains(") >> 2") || t.contains(") >> 3") || t.contains(") >> 4")))
+            && !t.contains("/* stl_size */")
+            && (t.contains("field_8") || t.contains("field_0") || t.contains(" + 8)"))
+        {
+            out_lines.push(format!("{} /* vector::size() */", raw_lines[i]));
             stats.vector_idioms_lifted += 1;
             i += 1;
             continue;

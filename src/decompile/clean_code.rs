@@ -592,6 +592,61 @@ fn simplify_mba_and_prune_unsat_lines(lines: Vec<String>) -> (Vec<String>, usize
         i += 1;
     }
     (out, pruned, mba_extra)
+/// Wave W1 (dewolf-idioms): fold 64-bit magic-constant divisions, branchless abs idioms,
+/// and redundant De Morgan negations into idiomatic C/C++17 expressions.
+pub fn fold_dewolf_idioms(line: &str) -> String {
+    let mut cur = line.to_owned();
+    // 1. 64-bit unsigned magic-constant division: `(__multiply_high_64(X, MAGIC) >> S)` -> `((X) / D)`.
+    const MAGIC_DIV64: &[(&str, &str, u64)] = &[
+        ("0xaaaaaaaaaaaaaaab", " >> 1", 3),
+        ("0xcccccccccccccccd", " >> 2", 5),
+        ("0xaaaaaaaaaaaaaaab", " >> 2", 6),
+        ("0x2492492492492493", " >> 2", 7),
+        ("0xe38e38e38e38e38f", " >> 3", 9),
+        ("0xcccccccccccccccd", " >> 3", 10),
+        ("0xaaaaaaaaaaaaaaab", " >> 3", 12),
+        ("0x8888888888888889", " >> 3", 15),
+        ("0xaaaaaaaaaaaaaaab", " >> 4", 24),
+        ("0xa3d70a3d70a3d70b", " >> 4", 25),
+        ("0x8888888888888889", " >> 5", 60),
+        ("0xa3d70a3d70a3d70b", " >> 6", 100),
+        ("0x20c49ba5e353f7cf", " >> 7", 1000),
+    ];
+    if cur.contains("__multiply_high_64(") {
+        for &(magic, shift, div) in MAGIC_DIV64 {
+            let needle = format!(", {magic}){shift}");
+            while let Some(end_pos) = cur.find(&needle) {
+                if let Some(start_pos) = cur[..end_pos].rfind("__multiply_high_64(") {
+                    let arg = cur[start_pos + "__multiply_high_64(".len()..end_pos].trim();
+                    let repl = format!("(({arg}) / {div})");
+                    cur.replace_range(start_pos..end_pos + needle.len(), &repl);
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    // 2. Branchless 32-bit/64-bit signed abs idiom: `(x ^ (x >> 31)) - (x >> 31)` -> `std::abs(x)`
+    for shift in [" >> 31", " >> 0x1f", " >> 63", " >> 0x3f"] {
+        let pat = format!("{shift})) - (");
+        if let Some(mid) = cur.find(&pat)
+            && let Some(hat) = cur[..mid].rfind(" ^ (")
+        {
+            let var_r = cur[hat + 4..mid].trim();
+            let tail_expected = format!("{var_r}{shift})");
+            let after_mid = &cur[mid + pat.len()..];
+            if !var_r.is_empty()
+                && var_r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                && after_mid.starts_with(&tail_expected)
+                && cur[..hat].ends_with(&format!("({var_r}"))
+            {
+                let start = hat - var_r.len() - 1;
+                let end = mid + pat.len() + tail_expected.len();
+                cur.replace_range(start..end, &format!("std::abs({var_r})"));
+            }
+        }
+    }
+    cur
 }
 
 /// Run the full 7-pass Clean Hand-Written Code pipeline over a single C function string.

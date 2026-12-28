@@ -512,3 +512,67 @@ fn scalar_fp16_instructions_lift_and_decompile_cleanly() {
         }] if **value == Value::Constant { value: 0x3c00, bits: 16 }
     ));
 }
+
+#[test]
+fn saturating_sqabs_sqneg_and_mte_stg_stzg_lift_and_evaluate_cleanly() {
+    use crate::ir::aarch64_intrinsic::evaluate;
+
+    // Scalar SQABS s0, s1 (0x5ea0_7820) and SQNEG d0, d1 (0x7ee0_7820):
+    let (st_abs, eff_abs) = lift(0x5ea0_7820).expect("sqabs s0, s1");
+    assert_eq!(st_abs, LiftStatus::Exact);
+    assert!(matches!(
+        eff_abs.as_slice(),
+        [Effect::Write {
+            value: Value::Aarch64Intrinsic {
+                op: Aarch64IntrinsicOp::SaturatingUnary { negate: false, bits: 32, lane: 32 },
+                ..
+            },
+            ..
+        }]
+    ));
+    // Verify i32::MIN (0x8000_0000) saturates to i32::MAX (0x7fff_ffff) under SQABS and SQNEG:
+    assert_eq!(
+        evaluate(
+            Aarch64IntrinsicOp::SaturatingUnary {
+                negate: false,
+                bits: 32,
+                lane: 32,
+            },
+            &[0x8000_0000]
+        ),
+        Some(0x7fff_ffff)
+    );
+    assert_eq!(
+        evaluate(
+            Aarch64IntrinsicOp::SaturatingUnary {
+                negate: true,
+                bits: 32,
+                lane: 32,
+            },
+            &[0x8000_0000]
+        ),
+        Some(0x7fff_ffff)
+    );
+
+    let (st_neg, _) = lift(0x7ee0_7820).expect("sqneg d0, d1");
+    assert_eq!(st_neg, LiftStatus::Exact);
+
+    // MTE `stg x0, [sp, #16]!` (pre-index: opc=00, imm9=1, op2=11, Rn=31, Xt=0 => 0xd920_1fe0):
+    let (st_stg, eff_stg) = lift(0xd920_1fe0).expect("stg x0, [sp, #16]!");
+    assert_eq!(st_stg, LiftStatus::Exact);
+    assert_eq!(writes(&eff_stg), ["sp:64"]);
+
+    // MTE `stzg x0, [x1], #32` (post-index: opc=01, imm9=2, op2=01, Rn=1, Xt=0 => 0xd960_2420):
+    let (st_stzg, eff_stzg) = lift(0xd960_2420).expect("stzg x0, [x1], #32");
+    assert_eq!(st_stzg, LiftStatus::Exact);
+    assert_eq!(eff_stzg.len(), 2);
+    assert!(matches!(
+        &eff_stzg[0],
+        Effect::Write {
+            destination: Location::Memory { bits: 128, .. },
+            value: Value::Constant { value: 0, bits: 128 },
+            ..
+        }
+    ));
+    assert_eq!(writes(&eff_stzg), ["x1:64"]);
+}

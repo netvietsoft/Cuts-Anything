@@ -256,7 +256,7 @@ pub fn evaluate_capa_rules(
         if evidence.len() >= min_req {
             let confidence = if evidence.len() >= min_req + 2 {
                 "high"
-            } else if evidence.len() >= min_req + 1 {
+            } else if evidence.len() > min_req {
                 "medium"
             } else {
                 "low"

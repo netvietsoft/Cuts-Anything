@@ -2369,6 +2369,129 @@ struct PendingProducer {
     ret_ty: JavaType,
 }
 
+/// Negate a rendered Java condition cleanly (`a == null` -> `a != null`) instead of wrapping in `!((...))`.
+fn negate_java_cond_str(cond: &str) -> String {
+    let t = cond.trim();
+    let unwrapped = if t.starts_with('(') && t.ends_with(')') {
+        let inner = &t[1..t.len() - 1];
+        let mut depth = 0i32;
+        let mut wraps_whole = true;
+        for (idx, ch) in inner.char_indices() {
+            if ch == '(' {
+                depth += 1;
+            } else if ch == ')' {
+                depth -= 1;
+                if depth < 0 && idx + 1 < inner.len() {
+                    wraps_whole = false;
+                    break;
+                }
+            }
+        }
+        if wraps_whole && depth == 0 { inner } else { t }
+    } else {
+        t
+    };
+    if let Some(inner_not) = unwrapped.strip_prefix('!')
+        && !inner_not.starts_with('=')
+    {
+        return inner_not.trim().to_owned();
+    }
+    if !unwrapped.contains(" && ") && !unwrapped.contains(" || ") {
+        for (op, inv) in [
+            (" == ", " != "),
+            (" != ", " == "),
+            (" <= ", " > "),
+            (" >= ", " < "),
+            (" < ", " >= "),
+            (" > ", " <= "),
+        ] {
+            if let Some((lhs, rhs)) = unwrapped.split_once(op) {
+                return format!("{lhs}{inv}{rhs}");
+            }
+        }
+    }
+    format!("!({unwrapped})")
+}
+
+/// Detect method-level DEX bytecode encryption (e.g., Dex2C / packer runtime-decrypted `insns`)
+/// by verifying decoded instructions against `ci.registers_size` and Dalvik opcode validity.
+fn detect_encrypted_dalvik_method(
+    code: &[u8],
+    ci: &DexCodeItem,
+    rows: &[DexInstruction],
+) -> Option<(usize, usize)> {
+    let regs = ci.registers_size;
+    if regs == 0 || rows.is_empty() {
+        return None;
+    }
+    let mut oob_regs = 0usize;
+    let mut invalid_ops = 0usize;
+    let mut insn_rows = 0usize;
+    for row in rows {
+        if row.payload.is_some() {
+            continue;
+        }
+        insn_rows += 1;
+        let off = row.unit_offset * 2;
+        let len = row.code_units * 2;
+        let Some(raw) = code.get(off..off + len) else {
+            invalid_ops += 1;
+            continue;
+        };
+        let op = raw[0];
+        if matches!(op, 0x3e..=0x43 | 0x73 | 0x79..=0x7a | 0xe3..=0xf9) {
+            invalid_ops += 1;
+            continue;
+        }
+        let aa = u16::from(raw.get(1).copied().unwrap_or(0));
+        let a = aa & 0x0f;
+        let b = aa >> 4;
+        let check = |r: u16, oob: &mut usize| {
+            if r >= regs {
+                *oob += 1;
+            }
+        };
+        match op {
+            0x01 | 0x04 | 0x07 | 0x20 | 0x21 | 0x23 | 0x32..=0x37 | 0x52..=0x5f | 0x7b..=0x8f
+            | 0xb0..=0xcf | 0xd0..=0xd7 => {
+                check(a, &mut oob_regs);
+                check(b, &mut oob_regs);
+            }
+            0x02 | 0x05 | 0x08 if len >= 4 => {
+                check(aa, &mut oob_regs);
+                check(read_u16_le(raw, 2), &mut oob_regs);
+            }
+            0x03 | 0x06 | 0x09 if len >= 6 => {
+                check(read_u16_le(raw, 2), &mut oob_regs);
+                check(read_u16_le(raw, 4), &mut oob_regs);
+            }
+            0x0a..=0x0d | 0x0f..=0x11 | 0x13..=0x1f | 0x22 | 0x26..=0x27 | 0x2b..=0x2c
+            | 0x38..=0x3d | 0x60..=0x6d => {
+                check(aa, &mut oob_regs);
+            }
+            0x12 => {
+                check(a, &mut oob_regs);
+            }
+            0x2d..=0x31 | 0x44..=0x51 | 0x90..=0xaf if len >= 4 => {
+                check(aa, &mut oob_regs);
+                check(u16::from(raw[2]), &mut oob_regs);
+                check(u16::from(raw[3]), &mut oob_regs);
+            }
+            0xd8..=0xe2 if len >= 4 => {
+                check(aa, &mut oob_regs);
+                check(u16::from(raw[2]), &mut oob_regs);
+            }
+            _ => {}
+        }
+    }
+    let bad = oob_regs + invalid_ops;
+    if bad >= 2 || (insn_rows <= 6 && bad >= 1) {
+        Some((oob_regs, invalid_ops))
+    } else {
+        None
+    }
+}
+
 fn lift_method_rows(
     code: &[u8],
     item: &DexCodeItem,
@@ -7061,7 +7184,7 @@ impl<'a, 'b> Structurer<'a, 'b> {
             let then_body = self.structurize_region(f_bb, &br_stops, lctx, depth + 1);
             return (
                 vec![JavaStmt::If {
-                    cond: format!("!({cond_str})"),
+                    cond: negate_java_cond_str(cond_str),
                     then_body,
                     else_body: Vec::new(),
                 }],
@@ -9282,38 +9405,43 @@ fn decompile_single_class(
             .as_ref()
             .map(|ov| ov.canonical_param_names.as_slice());
 
+        let mut encrypted_bytecode_diag: Option<(usize, usize)> = None;
         if let Some(ref ci) = decoded_code_item
             && !raw_rows.is_empty()
         {
             let code_start = ci.instruction_bytes_offset;
             let code_end = code_start + ci.instruction_code_units * 2;
             if let Some(code_slice) = dex_bytes.get(code_start..code_end) {
-                let flow = dalvik_flow::analyze(code_slice, &raw_rows, fully_decoded);
-                let ex = dalvik_exceptions::analyze(
-                    dex_bytes,
-                    ci,
-                    &raw_rows,
-                    &flow.transfers,
-                    fully_decoded,
-                    refs,
-                );
-                let lifted =
-                    lift_method_rows(code_slice, ci, &m, &raw_rows, &flow, Some(&ex), refs);
-                let mut blocks = build_cfg(&lifted, Some(&ex), &raw_rows, refs);
-                fold_and_inline_blocks(&mut blocks);
-                body_jca_crypto = scan_jca_crypto_in_method(&blocks);
-                let vinfo = analyze_method_variables(
-                    &blocks,
-                    ci,
-                    &m,
-                    &pdescs,
-                    &param_dbg,
-                    &local_dbg,
-                    canon_params,
-                    semantic,
-                );
-                body_blocks = blocks;
-                body_vars_info = Some(vinfo);
+                if let Some(diag) = detect_encrypted_dalvik_method(code_slice, ci, &raw_rows) {
+                    encrypted_bytecode_diag = Some(diag);
+                } else {
+                    let flow = dalvik_flow::analyze(code_slice, &raw_rows, fully_decoded);
+                    let ex = dalvik_exceptions::analyze(
+                        dex_bytes,
+                        ci,
+                        &raw_rows,
+                        &flow.transfers,
+                        fully_decoded,
+                        refs,
+                    );
+                    let lifted =
+                        lift_method_rows(code_slice, ci, &m, &raw_rows, &flow, Some(&ex), refs);
+                    let mut blocks = build_cfg(&lifted, Some(&ex), &raw_rows, refs);
+                    fold_and_inline_blocks(&mut blocks);
+                    body_jca_crypto = scan_jca_crypto_in_method(&blocks);
+                    let vinfo = analyze_method_variables(
+                        &blocks,
+                        ci,
+                        &m,
+                        &pdescs,
+                        &param_dbg,
+                        &local_dbg,
+                        canon_params,
+                        semantic,
+                    );
+                    body_blocks = blocks;
+                    body_vars_info = Some(vinfo);
+                }
             }
         }
 
@@ -9502,6 +9630,22 @@ fn decompile_single_class(
                 enum_ctor_extra_descs.push(pdescs[2..].to_vec());
                 if param_decl_list.len() >= 2 {
                     param_decl_list.drain(..2);
+                }
+            }
+            if let Some((oob_regs, invalid_ops)) = encrypted_bytecode_diag {
+                let regs = decoded_code_item.as_ref().map_or(0, |ci| ci.registers_size);
+                let units = decoded_code_item
+                    .as_ref()
+                    .map_or(0, |ci| ci.instruction_code_units);
+                let _ = writeln!(
+                    body_str,
+                    "        /* [cuts:DEX-GUARD] Bytecode fails Dalvik verifier (out_of_range_regs={oob_regs}, invalid_ops={invalid_ops}, regs={regs}, insns_units={units}); likely runtime-decrypted by native packer/Dex2C */"
+                );
+                let ret_desc = m.method.return_descriptor.value.as_str();
+                if !is_ctor && !is_clinit && ret_desc != "V" {
+                    body_str.push_str(
+                        "        throw new UnsupportedOperationException(\"Runtime-encrypted Dalvik bytecode\");\n",
+                    );
                 }
             }
         }

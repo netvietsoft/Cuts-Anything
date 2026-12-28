@@ -4227,6 +4227,228 @@ struct RenderCppAstRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct EmitCompilableCpp17Request {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Optional substring filter matching class or function names.
+    class_filter: Option<String>,
+    /// Maximum functions to emit (default 64, max 4096; 0 = all).
+    max_functions: Option<usize>,
+    /// Output style: `handwritten` (default) or `forensic`.
+    style: Option<String>,
+    /// NEON/SIMD rendering style: `vector-ops` (default) or `intrinsics`.
+    neon_style: Option<String>,
+    /// Verify object compilation with Host `clang++ -std=c++17` (default true).
+    verify_compile: Option<bool>,
+    /// Also verify `-shared` library linking across compiled object files (default false).
+    verify_link: Option<bool>,
+    /// Also verify cross-compilation with Android NDK clang++ if installed (default false).
+    verify_ndk: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuditPartialDecompilationRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Maximum functions to audit (default 256; 0 = all).
+    max_functions: Option<usize>,
+    /// Number of top unmodeled mnemonics to report (default 30, max 100).
+    top_opcodes: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VerifyCpp17EquivalenceRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Maximum scalar + memory functions to test (default 24, max 128).
+    max_functions: Option<usize>,
+    /// Deterministic test vectors per function (default 16, max 64).
+    vectors: Option<usize>,
+    /// Also verify pointer/buffer functions via post-call output memory hashes (default true).
+    include_memory_functions: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DeobfuscateJsRequest {
+    /// SHA-256 of the imported JavaScript file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackChromiumPakRequest {
+    /// SHA-256 of the imported Chromium DataPack `.pak` v4/v5 file.
+    binary_id: String,
+    /// Maximum resource entries to summarize (default 128, max 2048).
+    max_entries: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileWasmAstRequest {
+    /// SHA-256 of the imported `.wasm` or compressed WASM `.bin` file.
+    binary_id: String,
+    /// Maximum functions to decompile into C-like AST (default 32, max 256).
+    max_functions: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct RunSymexecRequest {
+    /// SHA-256 of the imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// Optional function virtual address in hex (defaults to binary entry point).
+    address: Option<String>,
+    /// Optional target branch virtual address in hex.
+    target: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct EvalHexpatRequest {
+    /// SHA-256 of the imported binary file.
+    binary_id: String,
+    /// Inline ImHex-style `.hexpat` struct template (e.g., `struct Header { u32 magic; } @ 0x0;`).
+    pattern: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct GenerateHooksRequest {
+    /// SHA-256 of the imported native binary or Android DEX/APK.
+    binary_id: String,
+    /// Hook script backend: `frida` (default), `gdb`, or `x64dbg`.
+    target: Option<String>,
+    /// Optional case-insensitive symbol substring filter.
+    filter: Option<String>,
+    /// Maximum hook targets to emit (default 32, max 128).
+    max_hooks: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DumpUnrealSdkRequest {
+    /// SHA-256 of the imported Unreal Engine 4/5 binary.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct GenerateReaDossierRequest {
+    /// SHA-256 of any imported binary, mobile APK/XAPK/AAB, SWF, WASM, or `.pak` archive.
+    binary_id: String,
+    /// Emit `GAME.md` game architecture notes in addition to `RE_DOSSIER.md` (default false).
+    game: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AuditAndroidTaintRequest {
+    /// SHA-256 of an imported Android `.apk`, `.xapk`, `.aab`, or `.dex` artifact.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct BatchDecompileFunctionsRequest {
+    /// SHA-256 of an imported native ELF, PE, or Mach-O binary.
+    binary_id: String,
+    /// List of function virtual addresses in hex (e.g., `["0x1000", "0x1080"]`, max 16).
+    addresses: Vec<String>,
+    /// Maximum pseudocode lines returned per function (default 80, max 256).
+    max_lines_per_function: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectEspFirmwareRequest {
+    /// SHA-256 of an imported ESP-IDF `.bin` app/bootloader, `partition-table.bin`, full flash dump, or `nvs.bin`.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackEspAssetsRequest {
+    /// SHA-256 of an imported `esp_mmap_assets` (`configured_assets.bin`) or LittleFS/asset partition.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ConvertMcuHexRequest {
+    /// SHA-256 of an imported Intel HEX (`.hex`), Motorola S-Record (`.srec`), or Microsoft UF2 (`.uf2`) file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct AnnotateMcuSvdRequest {
+    /// Built-in chip (`esp32s3`, `esp32`, `stm32f4`, `stm32f1`) for MMIO peripheral register annotation.
+    chip: String,
+    /// Decompiled C/C++ pseudocode snippet containing raw hex MMIO addresses (e.g. `0x60004004`).
+    source: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileMicropythonMpyRequest {
+    /// SHA-256 of an imported MicroPython `.mpy` (v5/v6) bytecode file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectLvglAssetRequest {
+    /// SHA-256 of an imported LVGL v8/v9 binary image (`.bin`/`.cbin`) or LVGL binary font.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ProfileIotFirmwareRequest {
+    /// SHA-256 of an imported IoT/MCU firmware image (ESP-IDF, Arduino, Tasmota, ESPHome, WLED, Matter, Meshtastic, Xiaozhi, MicroPython, TinyGo, HEX/UF2, ELF).
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ReconstructMcuFirmwareRequest {
+    /// SHA-256 of an imported MCU firmware (ESP-IDF `.bin`, raw ARM Cortex-M `.bin`, HEX/SREC/UF2, ELF32, or Intel 8051).
+    binary_id: String,
+    /// Optional architecture hint (`auto`, `esp32`, `cortex-m`, `riscv`, `avr`, `8051`).
+    arch: Option<String>,
+    /// Maximum discovered functions to decompile (default 16, max 128).
+    max_functions: Option<usize>,
+    /// Optional pipe-separated filter keywords (e.g. `otto|servo|chassis`).
+    filter: Option<String>,
+    /// Recursive callee traversal depth (`0..=4`, default `1`).
+    call_depth: Option<usize>,
+    /// Extract embedded HTML/GZIP Web UI pages & HTTP REST routes.
+    extract_web_ui: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ExtractEmbeddedNnWeightsRequest {
+    /// SHA-256 of an imported MCU firmware image (ESP32-S3/P4, STM32, RP2350, raw `.bin`).
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectRoboticsFirmwareRequest {
+    /// SHA-256 of an imported robotics / humanoid / drone / smart-car MCU firmware image.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectEspSrModelsRequest {
+    /// SHA-256 of an imported Espressif ESP-SR `srmodels.bin` bundle.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectP3AudioRequest {
+    /// SHA-256 of an imported Xiaozhi-ESP32 `.p3` Opus-packet audio file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecompileMcs51FirmwareRequest {
+    /// SHA-256 of an imported Intel 8051 / MCS-51 `.bin` or `.hex` firmware file.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DiffIotFirmwareRequest {
+    /// SHA-256 of the baseline (old) firmware or `esp_mmap_assets` image.
+    old_binary_id: String,
+    /// SHA-256 of the target (new) firmware or `esp_mmap_assets` image.
+    new_binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct RenderCsharpAstRequest {
     /// SHA-256 of the imported `.NET` PE, Unity `global-metadata.dat`, or `libil2cpp` binary.
     binary_id: String,
@@ -17512,6 +17734,17 @@ impl Cuts {
     async fn model_inspect(
         &self,
         Parameters(request): Parameters<BinaryIdOnlyRequest>,
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        description = "Emit a directly compilable hand-written-style CMake C++17 project (with recovered OOP structs, RTTI inheritance, .rodata global initializers, JNI/vtable decoding, and optional clang++/NDK/shared-link verification) into a store-confined directory."
+    )]
+    async fn emit_compilable_cpp17(
+        &self,
+        Parameters(request): Parameters<EmitCompilableCpp17Request>,
     ) -> CallToolResult {
         let id = match normalize_id(&request.binary_id) {
             Ok(id) => id,
@@ -17520,6 +17753,34 @@ impl Cuts {
         self.run(Lane::Read, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
             let rep = cuts::ai_model_inspect::inspect_model_or_sbom_path(&path)?;
+        let id_out = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let out_dir = state.store.join("cpp17_projects").join(&id_out);
+            let verify_link = request.verify_link.unwrap_or(false);
+            let opts = cuts::cpp_compilable_emitter::CompilableCppOptions {
+                max_functions: request.max_functions.unwrap_or(64).min(4096),
+                class_filter: request.class_filter.clone(),
+                handwritten_style: !request
+                    .style
+                    .as_deref()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("forensic")),
+                neon_style: cuts::decompile::float_expr::NeonStyle::parse(
+                    request.neon_style.as_deref().unwrap_or("vector-ops"),
+                ),
+                max_string_len: 65_536,
+                verify_compile: request.verify_compile.unwrap_or(true) || verify_link,
+                verify_level: if verify_link {
+                    cuts::verify_syntax::CppVerifyLevel::SharedLink
+                } else {
+                    cuts::verify_syntax::CppVerifyLevel::ObjectCompile
+                },
+                verify_ndk: request.verify_ndk.unwrap_or(false),
+                store_dir: Some(state.store.clone()),
+            };
+            let rep = cuts::cpp_compilable_emitter::emit_compilable_cpp17_project(
+                &path, &out_dir, &opts,
+            )?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -17532,6 +17793,91 @@ impl Cuts {
     async fn android_audit(
         &self,
         Parameters(request): Parameters<BinaryIdOnlyRequest>,
+        description = "Audit a native binary for decompilation partial rates, binary health classification (healthy, truncated_elf, vm_obfuscated), diagnostic reasons, and top unmodeled opcodes."
+    )]
+    async fn audit_partial_decompilation(
+        &self,
+        Parameters(request): Parameters<AuditPartialDecompilationRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let opts = cuts::partial_audit::PartialAuditOptions {
+                max_functions: request.max_functions.unwrap_or(256).min(100_000),
+                top_opcodes: request.top_opcodes.unwrap_or(30).clamp(1, 100),
+                store_dir: Some(state.store.clone()),
+                healthy_only: false,
+            };
+            let rep = cuts::partial_audit::audit_path(&path, &opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run differential semantic equivalence verification comparing compiled reconstructed C++17 functions (both pure scalar and memory/pointer-buffer routines) bit-for-bit against cuts::emulate on the original native binary."
+    )]
+    async fn verify_cpp17_equivalence(
+        &self,
+        Parameters(request): Parameters<VerifyCpp17EquivalenceRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let id_out = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let existing_proj = state.store.join("cpp17_projects").join(&id_out);
+            let _temp_ws;
+            let proj_dir = if existing_proj.join("src").is_dir() {
+                existing_proj
+            } else {
+                let ws = cuts::oss_resolver::create_scoped_temp_dir("mcp_cpp17_equiv")?;
+                let emit_opts = cuts::cpp_compilable_emitter::CompilableCppOptions {
+                    max_functions: 128,
+                    class_filter: None,
+                    handwritten_style: true,
+                    neon_style: cuts::decompile::float_expr::NeonStyle::VectorOps,
+                    max_string_len: 65_536,
+                    verify_compile: false,
+                    verify_level: cuts::verify_syntax::CppVerifyLevel::ObjectCompile,
+                    verify_ndk: false,
+                    store_dir: Some(state.store.clone()),
+                };
+                let _ = cuts::cpp_compilable_emitter::emit_compilable_cpp17_project(
+                    &path,
+                    ws.path(),
+                    &emit_opts,
+                )?;
+                let p = ws.path().to_path_buf();
+                _temp_ws = ws;
+                p
+            };
+            let opts = cuts::verify_equivalence::EquivalenceOptions {
+                max_functions: request.max_functions.unwrap_or(24).clamp(1, 128),
+                vectors_per_function: request.vectors.unwrap_or(16).clamp(1, 64),
+                store_dir: Some(state.store.clone()),
+                include_memory_functions: request.include_memory_functions.unwrap_or(true),
+            };
+            let rep =
+                cuts::verify_equivalence::verify_project_equivalence(&path, &proj_dir, &opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Deobfuscate obfuscated JavaScript (string arrays, hex/unicode escapes, constant folding, property normalization, and Webpack bundle module inventory)."
+    )]
+    async fn deobfuscate_js(
+        &self,
+        Parameters(request): Parameters<DeobfuscateJsRequest>,
     ) -> CallToolResult {
         let id = match normalize_id(&request.binary_id) {
             Ok(id) => id,
@@ -17541,6 +17887,14 @@ impl Cuts {
             let path = path.context("missing verified snapshot")?;
             let rep = cuts::android_vuln_taint::audit_android_path(&path)?;
             Ok(serde_json::to_value(rep)?)
+            let raw = fs::read_to_string(&path).context("reading JS snapshot as UTF-8")?;
+            let (cleaned, report) = cuts::js_deobf::deobfuscate_js_source(&raw);
+            let preview: String = cleaned.chars().take(16_384).collect();
+            Ok(json!({
+                "report": report,
+                "deobfuscated_preview": preview,
+                "truncated": cleaned.len() > preview.len(),
+            }))
         })
         .await
     }
@@ -17592,6 +17946,11 @@ impl Cuts {
     async fn flutter_audit(
         &self,
         Parameters(request): Parameters<BinaryIdOnlyRequest>,
+        description = "Inspect and list resources inside a Chromium/Electron DataPack `.pak` v4/v5 archive with MIME sniffing."
+    )]
+    async fn unpack_chromium_pak(
+        &self,
+        Parameters(request): Parameters<UnpackChromiumPakRequest>,
     ) -> CallToolResult {
         let id = match normalize_id(&request.binary_id) {
             Ok(id) => id,
@@ -17600,6 +17959,10 @@ impl Cuts {
         self.run(Lane::Heavy, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
             let rep = cuts::flutter_audit::audit_flutter_path(&path)?;
+        let max_entries = request.max_entries.unwrap_or(128).clamp(1, 2048);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::chromium_pak::unpack_chromium_pak_path(&path, None, max_entries)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -17612,6 +17975,11 @@ impl Cuts {
     async fn ue_sdk_dump(
         &self,
         Parameters(request): Parameters<BinaryIdOnlyRequest>,
+        description = "Decompile a WebAssembly `.wasm` or compressed `.bin` module into structured C-like AST functions."
+    )]
+    async fn decompile_wasm_ast(
+        &self,
+        Parameters(request): Parameters<DecompileWasmAstRequest>,
     ) -> CallToolResult {
         let id = match normalize_id(&request.binary_id) {
             Ok(id) => id,
@@ -17620,6 +17988,10 @@ impl Cuts {
         self.run(Lane::Heavy, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
             let rep = cuts::ue_sdk_gen::dump_ue_sdk_path(&path, None, 256)?;
+        let max_functions = request.max_functions.unwrap_or(32).clamp(1, 256);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::wasm::decompile_wasm_file_to_ast(&path, None, max_functions)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -17632,6 +18004,11 @@ impl Cuts {
     async fn dex_obf_audit(
         &self,
         Parameters(request): Parameters<BinaryIdOnlyRequest>,
+        description = "Run bounded symbolic execution and opaque-predicate / branch-constraint solving over a native function."
+    )]
+    async fn run_symexec(
+        &self,
+        Parameters(request): Parameters<RunSymexecRequest>,
     ) -> CallToolResult {
         let id = match normalize_id(&request.binary_id) {
             Ok(id) => id,
@@ -17756,6 +18133,213 @@ impl Cuts {
             let path = path.context("missing verified snapshot")?;
             let rep = cuts::struct_synth::synthesize_structs_path(&path, None, max_fn)?;
             Ok(serde_json::to_value(rep)?)
+        let addr_opt = match request.address.as_deref() {
+            Some(s) => match u64::from_str_radix(s.trim().trim_start_matches("0x").trim_start_matches("0X"), 16) {
+                Ok(v) => Some(v),
+                Err(e) => return failure(anyhow::anyhow!("invalid hex address '{s}': {e}")),
+            },
+            None => None,
+        };
+        let target_opt = match request.target.as_deref() {
+            Some(s) => match u64::from_str_radix(s.trim().trim_start_matches("0x").trim_start_matches("0X"), 16) {
+                Ok(v) => Some(v),
+                Err(e) => return failure(anyhow::anyhow!("invalid hex target '{s}': {e}")),
+            },
+            None => None,
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let va = match addr_opt {
+                Some(v) => v,
+                None => artifact::inspect_page(&path, 0, 1)
+                    .ok()
+                    .and_then(|p| p.image.and_then(|i| i.entry))
+                    .context("no address given and binary has no entry point")?,
+            };
+            let rep = cuts::symexec::run_symexec_on_binary(&path, va, target_opt)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Evaluate an ImHex-style `.hexpat` declarative binary struct template against an imported binary."
+    )]
+    async fn eval_hexpat(
+        &self,
+        Parameters(request): Parameters<EvalHexpatRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let pattern = request.pattern;
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::hexpat::evaluate_hexpat_bytes(&bytes, &pattern)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Generate benign Frida JS, GDB, or x64dbg function-tracing scripts from native exports or Android DEX classes."
+    )]
+    async fn generate_hooks(
+        &self,
+        Parameters(request): Parameters<GenerateHooksRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let backend = match cuts::hook_gen::HookBackend::parse(
+            request.target.as_deref().unwrap_or("frida"),
+        ) {
+            Ok(b) => b,
+            Err(e) => return failure(e),
+        };
+        let filter = request.filter;
+        let max_hooks = request.max_hooks.unwrap_or(32).clamp(1, 128);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::hook_gen::generate_hooks_for_path(
+                &path,
+                backend,
+                filter.as_deref(),
+                max_hooks,
+                None,
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Recover static Unreal Engine 4/5 C++ struct/class header layouts (`SDK_Structs.hpp`) from a game binary."
+    )]
+    async fn dump_unreal_sdk(
+        &self,
+        Parameters(request): Parameters<DumpUnrealSdkRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::unreal::dump_unreal_cpp_sdk(&bytes);
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Generate a universal Reverse-Engineering Assistant dossier (`RE_DOSSIER.md`, optional `GAME.md`, and compact AI context pack) for any imported artifact."
+    )]
+    async fn generate_rea_dossier(
+        &self,
+        Parameters(request): Parameters<GenerateReaDossierRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let game_mode = request.game.unwrap_or(false);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::app_dossier::generate_rea_dossier(
+                &path,
+                &cuts::app_dossier::ReaDossierOptions {
+                    output_dir: None,
+                    game_mode,
+                    max_items: 64,
+                },
+            )?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Run a static Android DEX/APK source-to-sink security taint and permission-to-API mapping audit with defensive remediation guidance."
+    )]
+    async fn audit_android_taint(
+        &self,
+        Parameters(request): Parameters<AuditAndroidTaintRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::taint_audit::audit_android_dex_taint(&path)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Decompile up to 16 native functions by virtual address in a single MCP round-trip to minimize AI agent latency."
+    )]
+    async fn batch_decompile_functions(
+        &self,
+        Parameters(request): Parameters<BatchDecompileFunctionsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        if request.addresses.is_empty() || request.addresses.len() > 16 {
+            return failure(anyhow::anyhow!(
+                "addresses must contain between 1 and 16 hex virtual addresses"
+            ));
+        }
+        let mut parsed_vas = Vec::with_capacity(request.addresses.len());
+        for raw in &request.addresses {
+            let trimmed = raw.trim().trim_start_matches("0x").trim_start_matches("0X");
+            match u64::from_str_radix(trimmed, 16) {
+                Ok(v) => parsed_vas.push(v),
+                Err(e) => return failure(anyhow::anyhow!("invalid hex address '{raw}': {e}")),
+            }
+        }
+        let max_lines = request.max_lines_per_function.unwrap_or(80).clamp(8, 256);
+        let id_clone = id.clone();
+        self.run(Lane::Heavy, None, Some(id), move |state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let img = image::Image::open(&path)?;
+            let mut results = Vec::with_capacity(parsed_vas.len());
+            for va in parsed_vas {
+                let (code, status) = cuts::reconstruct::decompile_one_to_clean_c(
+                    &state.store,
+                    &id_clone,
+                    &img,
+                    va,
+                    &format!("sub_{va:x}"),
+                );
+                let lines: Vec<&str> = code.lines().take(max_lines).collect();
+                results.push(json!({
+                    "address": format!("0x{va:x}"),
+                    "status": status,
+                    "truncated": code.lines().count() > max_lines,
+                    "pseudocode": lines.join("\n"),
+                }));
+            }
+            Ok(json!({
+                "status": "complete",
+                "binary_id": id_clone,
+                "count": results.len(),
+                "functions": results,
+            }))
         })
         .await
     }
@@ -17767,6 +18351,11 @@ impl Cuts {
     async fn wxapkg_inspect(
         &self,
         Parameters(request): Parameters<BinaryIdOnlyRequest>,
+        description = "Inspect an ESP-IDF/ESP32/ESP32-S3/ESP32-C3..C6 firmware image (0xE9), partition-table.bin (0xAA50), full flash dump, or NVS key-value partition, extracting esp_app_desc metadata, segment maps, URLs/config strings, and integrity checks."
+    )]
+    async fn inspect_esp_firmware(
+        &self,
+        Parameters(request): Parameters<InspectEspFirmwareRequest>,
     ) -> CallToolResult {
         let id = match normalize_id(&request.binary_id) {
             Ok(id) => id,
@@ -17775,6 +18364,27 @@ impl Cuts {
         self.run(Lane::Heavy, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
             let rep = cuts::wxapkg::unpack_wxapkg_path(&path, None)?;
+            cuts::esp_idf::inspect_esp_path(&path, None, None)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an Espressif esp_mmap_assets (configured_assets.bin) or LittleFS/embedded IoT asset bundle and list contained JSON, fonts, icons, audio, and wake-word models."
+    )]
+    async fn unpack_esp_assets(
+        &self,
+        Parameters(request): Parameters<UnpackEspAssetsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::esp_idf::unpack_esp_assets_bytes(&bytes, None)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -17787,6 +18397,249 @@ impl Cuts {
     async fn semantic_diff(
         &self,
         Parameters(request): Parameters<SemanticDiffMcpRequest>,
+        description = "Parse an Intel HEX (.hex), Motorola S-Record (.srec), or Microsoft UF2 (.uf2) MCU firmware file and report its chip family, base load address, entry point, and flattened binary size."
+    )]
+    async fn convert_mcu_hex(
+        &self,
+        Parameters(request): Parameters<ConvertMcuHexRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let (_bin, rep) = cuts::mcu_formats::convert_mcu_image_bytes(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Annotate raw MMIO hex register addresses in decompiled MCU C/C++ pseudocode with CMSIS-SVD peripheral names (e.g., 0x60004004 -> GPIO->OUT) for esp32s3, esp32, stm32f4, or stm32f1."
+    )]
+    async fn annotate_mcu_svd(
+        &self,
+        Parameters(request): Parameters<AnnotateMcuSvdRequest>,
+    ) -> CallToolResult {
+        let svd = match cuts::mcu_formats::builtin_svd_map(&request.chip) {
+            Ok(m) => m,
+            Err(e) => return failure(e),
+        };
+        let (annotated, hits, sample) =
+            cuts::mcu_formats::annotate_source_with_svd(&request.source, &svd);
+        CallToolResult::structured(json!({
+            "status": "ok",
+            "device": svd.device_name,
+            "registers_loaded": svd.by_address.len(),
+            "annotations_applied": hits,
+            "hits_sample": sample,
+            "annotated_source": annotated,
+        }))
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Parse and decompile a MicroPython .mpy (v5/v6) bytecode module into qstrings, constants, instruction stream, and readable Python pseudocode."
+    )]
+    async fn decompile_micropython_mpy(
+        &self,
+        Parameters(request): Parameters<DecompileMicropythonMpyRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decompile_mpy_bytes(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an LVGL v8/v9 binary image (RGB565/RGB888/ARGB8888/L8) or LVGL binary font asset and report dimensions, color format, and font table metadata."
+    )]
+    async fn inspect_lvgl_asset(
+        &self,
+        Parameters(request): Parameters<InspectLvglAssetRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decode_lvgl_binary_bytes(&bytes, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Profile an IoT/MCU firmware binary against 17 distilled open-source ecosystems (ESP-IDF, Arduino-ESP32, ESP8266, PlatformIO, MicroPython, TinyGo, ESPHome, Tasmota, WLED, ESP-Matter, Meshtastic, Xiaozhi-ESP32, LVGL, ArduinoJson, FastLED, PubSubClient), extracting hardware buses, MQTT topics, endpoints, and source hints."
+    )]
+    async fn profile_iot_firmware(
+        &self,
+        Parameters(request): Parameters<ProfileIotFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::iot_ecosystem::profile_iot_firmware_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base vector loader, HEX/SREC/UF2, ELF32, or Intel 8051): recovers ROM+SDK symbols & vector tables, inlines DROM strings & SVD MMIO registers, traverses helper callees (`call_depth`), and optionally extracts embedded Web UIs."
+    )]
+    async fn reconstruct_mcu_firmware(
+        &self,
+        Parameters(request): Parameters<ReconstructMcuFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let opts = cuts::mcu_reconstruct::McuReconstructOptions {
+            arch_hint: request.arch,
+            out_dir: None,
+            max_functions: request.max_functions.unwrap_or(16).clamp(1, 128),
+            filter: request.filter,
+            call_depth: request.call_depth.unwrap_or(1).min(4),
+            extract_web_ui: request.extract_web_ui.unwrap_or(false),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep =
+                cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&path, &opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Extract embedded TFLite Micro (TFL3) models and static C-array RL / MLP neural network weights (float32/int8, e.g. hrobot-firmware PPO policies) from MCU firmware."
+    )]
+    async fn extract_embedded_nn_weights(
+        &self,
+        Parameters(request): Parameters<ExtractEmbeddedNnWeightsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::robotics_ai::extract_embedded_nn_weights_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a robotics / humanoid / drone / smart-car MCU firmware for Dynamixel Protocol 2.0, CAN/FOC, PWM servos, IMU/ToF sensors, Dual-Core FreeRTOS control loops, and embedded RL policies."
+    )]
+    async fn inspect_robotics_firmware(
+        &self,
+        Parameters(request): Parameters<InspectRoboticsFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::robotics_ai::inspect_robotics_firmware_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect an Espressif ESP-SR srmodels.bin WakeNet/MultiNet speech model bundle and list embedded wake-word models, file tables, and _MODEL_INFO_ snippets."
+    )]
+    async fn inspect_esp_sr_models(
+        &self,
+        Parameters(request): Parameters<InspectEspSrModelsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_esp_sr_models(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a Xiaozhi-ESP32 .p3 Opus-packet audio file and report frame count, payload size, estimated duration, and average bitrate."
+    )]
+    async fn inspect_p3_audio(
+        &self,
+        Parameters(request): Parameters<InspectP3AudioRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_p3_audio_bytes(&bytes, None, None, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Disassemble and lift an Intel 8051 / MCS-51 (STC/Nuvoton/Silabs) home appliance firmware (.bin or .hex) into readable C pseudocode with named SFR registers and Interrupt Vector Table."
+    )]
+    async fn decompile_mcs51_firmware(
+        &self,
+        Parameters(request): Parameters<DecompileMcs51FirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::mcs51::decompile_mcs51_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Compare two IoT/MCU firmware builds or esp_mmap_assets bundles and report 4 KiB flash-page diffs, ESP-IDF segment/version deltas, asset changes, and added/removed endpoints, MQTT topics, and strings."
+    )]
+    async fn diff_iot_firmware(
+        &self,
+        Parameters(request): Parameters<DiffIotFirmwareRequest>,
     ) -> CallToolResult {
         let old_id = match normalize_id(&request.old_binary_id) {
             Ok(id) => id,
@@ -17800,6 +18653,10 @@ impl Cuts {
             let old_p = cuts::store::open_snapshot(&state.store, &old_id)?;
             let new_p = cuts::store::open_snapshot(&state.store, &new_id)?;
             let rep = cuts::semantic_diff::diff_artifacts_semantic(&old_p, &new_p, None)?;
+        self.run(Lane::Heavy, None, Some(old_id), move |state, old_path| {
+            let old_path = old_path.context("missing verified old firmware snapshot")?;
+            let new_path = store::open_snapshot(&state.store, &new_id)?;
+            let rep = cuts::fw_diff::diff_firmware_paths(&old_path, &new_path)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -17834,6 +18691,18 @@ struct SemanticDiffMcpRequest {
 struct AiQueryRequest {
     binary_id: String,
     query: String,
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Read-only probe of installed developer MCU flashing tools (esptool, probe-rs, openocd, stm32flash, avrdude, pio, ffmpeg) and visible host serial/COM ports."
+    )]
+    async fn probe_hardware_bridge(&self) -> CallToolResult {
+        let rep = cuts::hw_bridge::probe_hardware_bridge();
+        match serde_json::to_value(rep) {
+            Ok(val) => CallToolResult::structured(val),
+            Err(err) => failure(err.into()),
+        }
+    }
 }
 
 static STRUCTURED_RESULT_OVERHEAD: LazyLock<usize> = LazyLock::new(|| {
@@ -25755,16 +26624,21 @@ mod tests {
             named(|hints| hints.read_only_hint),
             [
                 "analyze_vm_dispatcher",
+                "annotate_mcu_svd",
                 "audit_adversarial_parity",
+                "audit_android_taint",
                 "audit_mobile_protectors",
+                "audit_partial_decompilation",
                 "audit_patch_diff",
                 "audit_post_quantum_crypto",
                 "audit_taint",
                 "audit_win_driver",
                 "authenticode_inspect",
                 "authenticode_verify",
+                "batch_decompile_functions",
                 "cil_sweep_progress",
                 "compute_hashes",
+                "convert_mcu_hex",
                 "convert_spine_skel",
                 "decode_obfuscated_strings",
                 "decompile_apple_metallib",
@@ -25773,6 +26647,8 @@ mod tests {
                 "decompile_godot_gdc",
                 "decompile_js_vm_bytecode",
                 "decompile_luau_bytecode",
+                "decompile_mcs51_firmware",
+                "decompile_micropython_mpy",
                 "decompile_move_module",
                 "decompile_perl_or_tcl_bytecode",
                 "decompile_php_opcache",
@@ -25780,16 +26656,24 @@ mod tests {
                 "decompile_squirrel_cnut",
                 "decompile_starknet_cairo",
                 "decompile_vb6_binary",
+                "decompile_wasm_ast",
                 "decompile_windows_script",
                 "decrypt_dalvik_strings",
+                "deobfuscate_js",
                 "devirtualize_vm_function",
                 "dex_sweep_progress",
                 "diagnose_reconstruction",
+                "diff_iot_firmware",
                 "discover_tools",
                 "dump_android_axml",
+                "dump_unreal_sdk",
+                "eval_hexpat",
                 "extract_config",
+                "extract_embedded_nn_weights",
                 "extract_iot_fs",
                 "extract_protocol_schemas",
+                "generate_hooks",
+                "generate_rea_dossier",
                 "inspect_aab_bundle",
                 "inspect_app_dossier",
                 "inspect_ccz_asset",
@@ -25797,12 +26681,17 @@ mod tests {
                 "inspect_component_graph",
                 "inspect_desktop_installer",
                 "inspect_dyld_image",
+                "inspect_esp_firmware",
+                "inspect_esp_sr_models",
                 "inspect_fileset_image",
                 "inspect_gamemaker_form",
                 "inspect_godot_pck",
+                "inspect_lvgl_asset",
                 "inspect_msi_or_cab",
                 "inspect_node_single_exe",
                 "inspect_nuitka_binary",
+                "inspect_p3_audio",
+                "inspect_robotics_firmware",
                 "inspect_split_apk",
                 "inspect_state_flows",
                 "inspect_swf",
@@ -25823,6 +26712,8 @@ mod tests {
                 "match_similarity",
                 "preparation_status",
                 "preview_clean_code",
+                "probe_hardware_bridge",
+                "profile_iot_firmware",
                 "pyc_sweep_progress",
                 "read_android_jni_binding",
                 "read_apfs_directory",
@@ -25871,6 +26762,7 @@ mod tests {
                 "read_wasm_function",
                 "read_wasm_sweep",
                 "reconstruct_apple_app",
+                "reconstruct_mcu_firmware",
                 "reconstruct_solana_anchor",
                 "reconstruct_system_architecture",
                 "recover_flatbuffers_schema",
@@ -25887,6 +26779,7 @@ mod tests {
                 "render_rust_ast",
                 "render_swift_ast",
                 "resolve_api_hashes",
+                "run_symexec",
                 "scan_crypto_signatures",
                 "scan_ps_tim",
                 "scan_ps_vag",
@@ -25900,7 +26793,10 @@ mod tests {
                 "triage_malware",
                 "triage_memory_dump",
                 "triage_uefi",
+                "unpack_chromium_pak",
+                "unpack_esp_assets",
                 "unpack_sample",
+                "verify_cpp17_equivalence",
                 "verify_emitted_syntax",
                 "verify_reconstructed_build",
                 "verify_secp256k1",

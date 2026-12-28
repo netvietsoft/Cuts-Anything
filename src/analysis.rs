@@ -1381,6 +1381,13 @@ trait CodeSource {
     fn is_executable_address(&self, address: u64) -> bool;
     fn read_code(&self, address: u64, max_len: usize) -> Result<Vec<u8>>;
 
+    /// Read a little-endian 32-bit word from mapped file-backed memory (code or rodata),
+    /// used to resolve Xtensa `-mlongcalls` (`l32r` + `callx*`) literal pool targets.
+    fn read_mapped_u32_le(&self, address: u64) -> Option<u32> {
+        let bytes = self.read_code(address, 4).ok()?;
+        (bytes.len() >= 4).then(|| u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    }
+
     fn already_decoded(&self, _address: u64) -> bool {
         false
     }
@@ -1436,6 +1443,12 @@ impl CodeSource for Image {
 
     fn read_code(&self, address: u64, max_len: usize) -> Result<Vec<u8>> {
         self.read_code(address, max_len)
+    }
+
+    fn read_mapped_u32_le(&self, address: u64) -> Option<u32> {
+        let mapped = self.read_mapped_bytes(address, 4).ok()?;
+        (mapped.bytes.len() >= 4)
+            .then(|| u32::from_le_bytes([mapped.bytes[0], mapped.bytes[1], mapped.bytes[2], mapped.bytes[3]]))
     }
 
     fn ppu_symbol_end(&self, entry: u64) -> Option<u64> {
@@ -3716,6 +3729,9 @@ fn infer_dispatches(
         ("elf", crate::riscv::RV64_ARCHITECTURE | crate::riscv::RV32_ARCHITECTURE) => {
             crate::riscv_jump_table::infer_all(image, graph)
         }
+        ("elf", arch) if crate::xtensa::is_xtensa(arch) => {
+            crate::xtensa_jump_table::infer_all(image, graph)
+        }
         _ => Vec::new(),
     }
 }
@@ -4991,9 +5007,13 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
         let mut cursor = start;
         let mut thumb_it = ThumbItState::default();
         let mut a64_tracker = Aarch64TargetTracker::default();
+        // Per-block Xtensa `l32r` literal-pool constant tracker for GCC `-mlongcalls`
+        // (`l32r aR, pool` followed by `callx0/4/8/12 aR`).
+        let mut xtensa_l32r: [Option<u32>; 16] = [None; 16];
         loop {
             if cursor != start && leaders.contains(&cursor) {
                 a64_tracker.clear();
+                xtensa_l32r = [None; 16];
             }
             if source.already_decoded(cursor) {
                 break;
@@ -5209,6 +5229,69 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                         _ => {}
                     }
                 }
+                let mut xtensa_resolved_call: Option<u64> = None;
+                if isa == InstructionSet::Xtensa
+                    && let DecodedInstruction::Xtensa(compact) = instruction
+                    && let Some(ins) = compact.instruction
+                {
+                    let m = ins.mnemonic.trim_end_matches(".n");
+                    let ops = ins.operands();
+                    match m {
+                        "l32r" => {
+                            if let (Some(crate::xtensa::Op::A(d)), Some(lit)) =
+                                (ops.first(), ins.literal)
+                            {
+                                xtensa_l32r[usize::from(*d & 15)] =
+                                    source.read_mapped_u32_le(lit);
+                            }
+                        }
+                        "mov" => {
+                            if let (
+                                Some(crate::xtensa::Op::A(d)),
+                                Some(crate::xtensa::Op::A(s)),
+                            ) = (ops.first(), ops.get(1))
+                            {
+                                xtensa_l32r[usize::from(*d & 15)] =
+                                    xtensa_l32r[usize::from(*s & 15)];
+                            }
+                        }
+                        "callx0" | "callx4" | "callx8" | "callx12" => {
+                            if let Some(crate::xtensa::Op::A(s)) = ops.first()
+                                && let Some(target) = xtensa_l32r[usize::from(*s & 15)]
+                                && target != 0
+                                && (source.is_executable_address(u64::from(target))
+                                    || (0x4000_0000..=0x4FFF_FFFF).contains(&target))
+                            {
+                                xtensa_resolved_call = Some(u64::from(target));
+                            }
+                            let win = usize::from(ins.window);
+                            if win == 0 {
+                                xtensa_l32r = [None; 16];
+                            } else {
+                                for slot in xtensa_l32r.iter_mut().skip(win.min(16)) {
+                                    *slot = None;
+                                }
+                            }
+                        }
+                        "call0" | "call4" | "call8" | "call12" => {
+                            let win = usize::from(ins.window);
+                            if win == 0 {
+                                xtensa_l32r = [None; 16];
+                            } else {
+                                for slot in xtensa_l32r.iter_mut().skip(win.min(16)) {
+                                    *slot = None;
+                                }
+                            }
+                        }
+                        "s8i" | "s16i" | "s32i" | "s32ri" | "s32e" | "nop" | "memw"
+                        | "isync" | "dsync" | "esync" | "rsync" | "ssi" | "ssx" => {}
+                        _ => {
+                            if let Some(crate::xtensa::Op::A(d)) = ops.first() {
+                                xtensa_l32r[usize::from(*d & 15)] = None;
+                            }
+                        }
+                    }
+                }
                 let mut successors = Vec::new();
                 let mut jump_table = None;
                 let mut stop = false;
@@ -5282,18 +5365,29 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                             "call"
                         }
                         FlowControl::IndirectCall => {
-                            partial = true;
-                            push_warning(
-                                &mut warnings,
-                                format!("unresolved indirect call at 0x{current:x}"),
-                            );
-                            if let Some(evidence) = noreturn.get(&current) {
-                                push_warning(&mut warnings, evidence.clone());
-                                stop = true;
+                            if let Some(target) = xtensa_resolved_call {
+                                calls.insert(current, target);
+                                if let Some(evidence) = noreturn.get(&current) {
+                                    push_warning(&mut warnings, evidence.clone());
+                                    stop = true;
+                                } else {
+                                    successors.push(next);
+                                }
+                                "call"
                             } else {
-                                successors.push(next);
+                                partial = true;
+                                push_warning(
+                                    &mut warnings,
+                                    format!("unresolved indirect call at 0x{current:x}"),
+                                );
+                                if let Some(evidence) = noreturn.get(&current) {
+                                    push_warning(&mut warnings, evidence.clone());
+                                    stop = true;
+                                } else {
+                                    successors.push(next);
+                                }
+                                "indirect_call"
                             }
-                            "indirect_call"
                         }
                         FlowControl::ConditionalBranch => {
                             if let Some(target) = instruction

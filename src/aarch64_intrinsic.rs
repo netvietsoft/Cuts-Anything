@@ -373,6 +373,14 @@ pub enum Aarch64IntrinsicOp {
         bits: u8,
         lane: u8,
     },
+    /// SQABS (`negate` false) and SQNEG (`negate` true), vector and scalar:
+    /// two's complement magnitude or negation per signed `lane`, saturating
+    /// `iN::MIN` to `iN::MAX`.
+    SaturatingUnary {
+        negate: bool,
+        bits: u8,
+        lane: u8,
+    },
 }
 
 fn mask(bits: u32) -> u128 {
@@ -548,7 +556,7 @@ impl Aarch64IntrinsicOp {
                     vec![128, 128]
                 }
             }
-            Self::CountLeading { bits, .. } => vec![b(bits)],
+            Self::CountLeading { bits, .. } | Self::SaturatingUnary { bits, .. } => vec![b(bits)],
         }
     }
 
@@ -678,6 +686,10 @@ impl Aarch64IntrinsicOp {
             Self::AddHighNarrow { lane, .. } => matches!(lane, 8 | 16 | 32),
             Self::PairwiseExtreme { bits, lane, .. } | Self::CountLeading { bits, lane, .. } => {
                 vector_shape(bits, lane) && lane <= 32
+            }
+            Self::SaturatingUnary { bits, lane, .. } => {
+                (vector_shape(bits, lane) && lane < bits)
+                    || (bits == lane && matches!(lane, 8 | 16 | 32 | 64))
             }
         }
     }
@@ -1076,6 +1088,13 @@ impl Aarch64IntrinsicOp {
                 format!(
                     "cl{}_{}",
                     if signed { 's' } else { 'z' },
+                    arrangement(bits, lane)
+                )
+            }
+            Self::SaturatingUnary { negate, bits, lane } => {
+                format!(
+                    "sq{}_{}",
+                    if negate { "neg" } else { "abs" },
                     arrangement(bits, lane)
                 )
             }
@@ -1985,6 +2004,17 @@ pub(crate) fn evaluate(op: Aarch64IntrinsicOp, operands: &[u128]) -> Option<u128
                     (v << (128 - lane)).leading_zeros().min(lane)
                 };
                 result |= put(u128::from(count), i, lane);
+            }
+            result
+        }
+        Aarch64IntrinsicOp::SaturatingUnary { negate, bits, lane } => {
+            let (bits, lane) = (u32::from(bits), u32::from(lane));
+            let a = operand(0);
+            let mut result = 0u128;
+            for i in 0..bits / lane {
+                let sv = sign_extend(get(a, i, lane), lane);
+                let target = if negate { -sv } else { sv.abs() };
+                result |= put(saturate_signed(target, lane), i, lane);
             }
             result
         }

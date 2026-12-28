@@ -1707,17 +1707,28 @@ enum V8ClassifiedObj {
     Other,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum V8TagProfile {
+    /// V8 8.x–9.x legacy snapshot bytecode layout (`kFixedRawData = 0x20..=0x3F`).
+    Legacy,
+    /// V8 10.x–13.x modern Electron/Node bytenode layout (`kFixedRawData = 0x60..=0x7F`,
+    /// `kHotObject = 0x80..=0x9F`, `kVariableRawData = 0x11`, `kWeakPrefix = 0x1A`).
+    Modern10To13,
+}
+
 struct V8SnapshotDeserializer<'a> {
     src: V8ByteSource<'a>,
     ptr_compressed: bool,
+    profile: V8TagProfile,
     objects: Vec<V8RawHeapObj>,
 }
 
 impl<'a> V8SnapshotDeserializer<'a> {
-    fn new(payload: &'a [u8], ptr_compressed: bool) -> Self {
+    fn new(payload: &'a [u8], ptr_compressed: bool, profile: V8TagProfile) -> Self {
         Self {
             src: V8ByteSource::new(payload),
             ptr_compressed,
+            profile,
             objects: Vec::new(),
         }
     }
@@ -1751,37 +1762,220 @@ impl<'a> V8SnapshotDeserializer<'a> {
             let Some(tag) = self.src.get_u8() else {
                 break;
             };
-            match tag {
-                0x00..=0x07 => {
-                    let Some(size_in_tagged) = self.src.get_int() else {
-                        break;
-                    };
-                    if self
-                        .read_heap_object(tag & 0x7, size_in_tagged, 0)
-                        .is_none()
-                    {
-                        break;
+            match self.profile {
+                V8TagProfile::Modern10To13 => match tag {
+                    0x00..=0x03 => {
+                        let Some(size_in_tagged) = self.src.get_int() else {
+                            break;
+                        };
+                        if self
+                            .read_heap_object_modern(tag & 0x3, size_in_tagged, 0)
+                            .is_none()
+                        {
+                            break;
+                        }
                     }
-                }
-                0x08..=0x0F => {
-                    if self.src.get_int().is_none() {
-                        break;
+                    0x0B => {} // kNop padding
+                    0x0C => break, // kSynchronize end-of-stream
+                    0x04 | 0x06..=0x0A | 0x0D => {
+                        if self.src.get_int().is_none() {
+                            break;
+                        }
                     }
-                }
-                0x10 => {
-                    if self.src.get_int().is_none() || self.src.get_int().is_none() {
-                        break;
+                    0x05 => {
+                        if self.src.get_int().is_none() || self.src.get_int().is_none() {
+                            break;
+                        }
                     }
-                }
-                0x11 | 0x12 | 0x14 => {
-                    if self.src.get_int().is_none() {
-                        break;
+                    0x1A | 0x40..=0x5F | 0x80..=0x9F => {}
+                    _ => break,
+                },
+                V8TagProfile::Legacy => match tag {
+                    0x00..=0x07 => {
+                        let Some(size_in_tagged) = self.src.get_int() else {
+                            break;
+                        };
+                        if self
+                            .read_heap_object(tag & 0x7, size_in_tagged, 0)
+                            .is_none()
+                        {
+                            break;
+                        }
                     }
-                }
-                0x17 | 0x18 | 0x1B | 0x1C | 0x40..=0x5F => {}
-                _ => break,
+                    0x08..=0x0F => {
+                        if self.src.get_int().is_none() {
+                            break;
+                        }
+                    }
+                    0x10 => {
+                        if self.src.get_int().is_none() || self.src.get_int().is_none() {
+                            break;
+                        }
+                    }
+                    0x11 | 0x12 | 0x14 => {
+                        if self.src.get_int().is_none() {
+                            break;
+                        }
+                    }
+                    0x17 | 0x18 | 0x1B | 0x1C | 0x40..=0x5F => {}
+                    _ => break,
+                },
             }
         }
+    }
+
+    fn read_heap_object_modern(
+        &mut self,
+        space: u8,
+        size_in_tagged: usize,
+        depth: usize,
+    ) -> Option<usize> {
+        if depth > MAX_DEPTH
+            || size_in_tagged == 0
+            || size_in_tagged > 262_144
+            || self.objects.len() >= MAX_V8_OBJECTS
+        {
+            return None;
+        }
+        let tagged_sz = self.tagged_size();
+        let total_bytes = size_in_tagged.checked_mul(tagged_sz)?;
+        if total_bytes > MAX_CODE_BYTES * 2 {
+            return None;
+        }
+        let obj_id = self.objects.len();
+        self.objects.push(V8RawHeapObj {
+            space,
+            slots: Vec::new(),
+            full_bytes: Vec::new(),
+        });
+
+        let mut slots = Vec::with_capacity(size_in_tagged.min(256));
+        let mut full_bytes = vec![0u8; total_bytes];
+
+        while slots.len() < size_in_tagged {
+            let tag = self.src.get_u8()?;
+            match tag {
+                0x00..=0x03 => {
+                    let child_slots = self.src.get_int()?;
+                    let child_id =
+                        self.read_heap_object_modern(tag & 0x3, child_slots, depth + 1)?;
+                    slots.push(V8Slot::Ref(child_id));
+                }
+                0x04 => {
+                    // kBackref
+                    let idx = self.src.get_int()?;
+                    if idx < self.objects.len() {
+                        slots.push(V8Slot::Ref(idx));
+                    } else {
+                        slots.push(V8Slot::Cache(idx as u32));
+                    }
+                }
+                0x05 => {
+                    // Two-int external/chunk reference (e.g., ReadOnly / Deferred chunk+offset)
+                    let a = self.src.get_int()? as u32;
+                    let b = self.src.get_int()? as u32;
+                    slots.push(V8Slot::RoRef(a, b));
+                }
+                0x06..=0x0A | 0x0D => {
+                    // kReadOnlyHeapRef (0x07), kStartupObjectCache, kSharedHeapObjectCache, etc.
+                    let idx = self.src.get_int()? as u32;
+                    slots.push(V8Slot::Cache(idx));
+                }
+                0x0B | 0x1A => {
+                    // kNop / kWeakPrefix (zero-slot prefix modifying next reference)
+                }
+                0x0C => break, // kSynchronize
+                0x11 => {
+                    // kVariableRawData: tagged-slot count (or byte count if larger than remaining slots)
+                    let n = self.src.get_int()?;
+                    let rem_slots = size_in_tagged.saturating_sub(slots.len());
+                    let rem_bytes = rem_slots.saturating_mul(tagged_sz);
+                    let raw_len = if n > 0 && n <= rem_slots {
+                        n.saturating_mul(tagged_sz)
+                    } else if n > 0 && n <= rem_bytes {
+                        n
+                    } else {
+                        return None;
+                    };
+                    let raw = self.src.get_bytes(raw_len)?;
+                    let byte_off = slots.len() * tagged_sz;
+                    let copy_len = raw_len.min(full_bytes.len().saturating_sub(byte_off));
+                    full_bytes[byte_off..byte_off + copy_len].copy_from_slice(&raw[..copy_len]);
+                    let slot_cnt = raw_len.div_ceil(tagged_sz);
+                    for s_i in 0..slot_cnt {
+                        let s_off = s_i * tagged_sz;
+                        let val = if tagged_sz == 4 && s_off + 4 <= raw.len() {
+                            u64::from(u32::from_le_bytes([
+                                raw[s_off],
+                                raw[s_off + 1],
+                                raw[s_off + 2],
+                                raw[s_off + 3],
+                            ]))
+                        } else if tagged_sz == 8 && s_off + 8 <= raw.len() {
+                            u64::from_le_bytes([
+                                raw[s_off],
+                                raw[s_off + 1],
+                                raw[s_off + 2],
+                                raw[s_off + 3],
+                                raw[s_off + 4],
+                                raw[s_off + 5],
+                                raw[s_off + 6],
+                                raw[s_off + 7],
+                            ])
+                        } else {
+                            0
+                        };
+                        slots.push(V8Slot::Raw(val));
+                    }
+                }
+                0x12 => {
+                    // kVariableRepeat
+                    let repeats = self.src.get_int()?;
+                    let prev = *slots.last()?;
+                    if slots.len().checked_add(repeats)? > size_in_tagged {
+                        return None;
+                    }
+                    for _ in 0..repeats {
+                        slots.push(prev);
+                    }
+                }
+                0x40..=0x5F => {
+                    // kRootArrayConstants
+                    slots.push(V8Slot::Root(u32::from(tag - 0x40)));
+                }
+                0x60..=0x7F => {
+                    // kFixedRawData: 1..=32 tagged slots
+                    let count = usize::from(tag - 0x60) + 1;
+                    if slots.len().checked_add(count)? > size_in_tagged {
+                        return None;
+                    }
+                    let raw_len = count.checked_mul(tagged_sz)?;
+                    let raw = self.src.get_bytes(raw_len)?;
+                    let byte_off = slots.len() * tagged_sz;
+                    full_bytes[byte_off..byte_off + raw_len].copy_from_slice(raw);
+                    for c in raw.chunks_exact(tagged_sz) {
+                        let val = if tagged_sz == 4 {
+                            u64::from(u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                        } else {
+                            u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])
+                        };
+                        slots.push(V8Slot::Raw(val));
+                    }
+                }
+                0x80..=0x9F => {
+                    // kHotObject (frequently reused Map/RO object reference)
+                    slots.push(V8Slot::Root(0x100 + u32::from(tag - 0x80)));
+                }
+                _ => return None,
+            }
+        }
+
+        self.objects[obj_id] = V8RawHeapObj {
+            space,
+            slots,
+            full_bytes,
+        };
+        Some(obj_id)
     }
 
     fn read_heap_object(
@@ -2061,9 +2255,10 @@ impl<'a> V8SnapshotDeserializer<'a> {
             }
             let raw_region = &obj.full_bytes[raw_byte_off..];
             let align_up = |n: usize| (n + (tagged_sz - 1)) & !(tagged_sz - 1);
-            // Match header size 8, 12, or 16 bytes before `bc_len` Ignition bytes.
+            // Match header size 14 (V8 12-13: frame_sz:u32 + param_sz:u32 + incoming:i32 + age:u16),
+            // 12, 16, or 8 bytes before `bc_len` Ignition bytes.
             let mut matched_hdr: Option<(usize, usize, Vec<u8>)> = None;
-            for hdr_bytes in [12usize, 16, 8] {
+            for hdr_bytes in [14usize, 12, 16, 8] {
                 if raw_region.len() >= hdr_bytes + bc_len
                     && align_up(hdr_bytes + bc_len) == raw_region.len()
                 {
@@ -2298,24 +2493,43 @@ impl<'a> V8SnapshotReader<'a> {
 
     /// Deserialize V8 `SnapshotByteSource` bytecode-tagged object graphs (`kNewObject`,
     /// `kBackref`, `kRootArray`, `kFixedRawData`, `SharedFunctionInfo`, `BytecodeArray`,
-    /// `FixedArray` constant pools).
+    /// `FixedArray` constant pools) across both V8 10–13 modern and V8 8–9 legacy profiles.
     fn deserialize_snapshot_byte_source(&mut self) {
-        for mode in [self.ptr_compressed, !self.ptr_compressed] {
-            let mut deser = V8SnapshotDeserializer::new(self.bytes, mode);
-            deser.deserialize_stream();
-            let (fns, strs) = deser.extract_functions_and_strings();
-            if !fns.is_empty() {
-                self.ptr_compressed = mode;
-                self.functions = fns;
-                let mut seen: BTreeSet<String> = strs.iter().cloned().collect();
-                let mut merged = strs;
-                for s in &self.pool_strings {
-                    if seen.insert(s.clone()) {
-                        merged.push(s.clone());
+        let mut best: Option<(bool, Vec<JsVmFunction>, Vec<String>)> = None;
+        for profile in [V8TagProfile::Modern10To13, V8TagProfile::Legacy] {
+            for mode in [self.ptr_compressed, !self.ptr_compressed] {
+                let mut deser = V8SnapshotDeserializer::new(self.bytes, mode, profile);
+                deser.deserialize_stream();
+                let (fns, strs) = deser.extract_functions_and_strings();
+                if !fns.is_empty() {
+                    let replace = match &best {
+                        None => true,
+                        Some((_, prev_fns, prev_strs)) => {
+                            (fns.len(), strs.len()) > (prev_fns.len(), prev_strs.len())
+                        }
+                    };
+                    if replace {
+                        best = Some((mode, fns, strs));
                     }
+                } else if best.is_none() && !strs.is_empty() {
+                    // Even when bytecode array header layout differs, prefer clean deserialized strings!
+                    let mut seen: BTreeSet<String> = strs.iter().cloned().collect();
+                    let mut merged = strs;
+                    for s in &self.pool_strings {
+                        if seen.insert(s.clone()) {
+                            merged.push(s.clone());
+                        }
+                    }
+                    self.pool_strings = merged;
                 }
-                self.pool_strings = merged;
-                return;
+            }
+        }
+        if let Some((mode, fns, strs)) = best {
+            self.ptr_compressed = mode;
+            self.functions = fns;
+            // Prefer exact deserialized V8 heap strings (zero raw-scan garbage prefixes!).
+            if !strs.is_empty() {
+                self.pool_strings = strs;
             }
         }
     }

@@ -1291,7 +1291,158 @@ fn should_strip_intrinsics_line(trimmed: &str) -> bool {
         || trimmed.contains("DefaultConstructorMarker")
 }
 
+fn escape_kotlin_ident(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "_".into();
+    }
+    if trimmed.starts_with('`') && trimmed.ends_with('`') {
+        return trimmed.to_owned();
+    }
+    const KT_HARD_KEYWORDS: &[&str] = &[
+        "as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in",
+        "interface", "is", "null", "object", "package", "return", "super", "this", "throw",
+        "true", "try", "typealias", "typeof", "val", "var", "when", "while",
+    ];
+    if KT_HARD_KEYWORDS.contains(&trimmed) || trimmed.contains('$') {
+        format!("`{trimmed}`")
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn simplify_kotlin_negations(s: &str) -> String {
+    let mut out = s.to_owned();
+    // Simplify `if (!(a == b))` -> `if (a != b)` and `if (!(a != b))` -> `if (a == b)`
+    for (pat, repl) in [
+        ("if (!(", "if ("),
+        ("while (!(", "while ("),
+    ] {
+        if let Some(pos) = out.find(pat) {
+            let inner_start = pos + pat.len();
+            if let Some(end_rel) = out[inner_start..].find("))") {
+                let inner = &out[inner_start..inner_start + end_rel];
+                let flipped = if !inner.contains("&&") && !inner.contains("||") {
+                    if let Some((l, r)) = inner.split_once(" == ") {
+                        Some(format!("{l} != {r}"))
+                    } else if let Some((l, r)) = inner.split_once(" != ") {
+                        Some(format!("{l} == {r}"))
+                    } else if let Some((l, r)) = inner.split_once(" <= ") {
+                        Some(format!("{l} > {r}"))
+                    } else if let Some((l, r)) = inner.split_once(" >= ") {
+                        Some(format!("{l} < {r}"))
+                    } else if let Some((l, r)) = inner.split_once(" < ") {
+                        Some(format!("{l} >= {r}"))
+                    } else if let Some((l, r)) = inner.split_once(" > ") {
+                        Some(format!("{l} <= {r}"))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                if let Some(f) = flipped {
+                    let mut next = String::with_capacity(out.len());
+                    next.push_str(&out[..pos]);
+                    next.push_str(repl);
+                    next.push_str(&f);
+                    next.push(')');
+                    next.push_str(&out[inner_start + end_rel + 2..]);
+                    out = next;
+                }
+            }
+        }
+    }
+    out
+}
+
+fn replace_kotlin_expr_keywords(s: &str, escaped_vars: &BTreeSet<String>) -> String {
+    let mut out = s.replace(" new ", " ");
+    if let Some(rest) = out.strip_prefix("new ") {
+        out = rest.to_owned();
+    }
+    out = out.replace("(new ", "(");
+    out = out.replace("= new ", "= ");
+    out = out.replace(", new ", ", ");
+    out = out.replace("return new ", "return ");
+    out = out.replace("throw new ", "throw ");
+    // Fold `Intrinsics.checkNotNull(x)` -> `x!!`
+    while let Some(pos) = out.find("Intrinsics.checkNotNull(") {
+        let arg_start = pos + "Intrinsics.checkNotNull(".len();
+        let mut depth = 1i32;
+        let mut end = None;
+        for (i, ch) in out[arg_start..].char_indices() {
+            if ch == '(' {
+                depth += 1;
+            } else if ch == ')' {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(arg_start + i);
+                    break;
+                }
+            }
+        }
+        if let Some(e) = end {
+            let inner = out[arg_start..e].trim();
+            let first_arg = inner.split(',').next().unwrap_or(inner).trim();
+            out = format!("{}{}!!{}", &out[..pos], first_arg, &out[e + 1..]);
+        } else {
+            break;
+        }
+    }
+    // Backtick-escape known local/param identifiers that collide with Kotlin hard keywords.
+    for kw in escaped_vars {
+        let mut res = String::with_capacity(out.len() + 8);
+        let bytes = out.as_bytes();
+        let kw_b = kw.as_bytes();
+        let mut i = 0;
+        let mut in_str = false;
+        while i < bytes.len() {
+            if bytes[i] == b'"' && (i == 0 || bytes[i - 1] != b'\\') {
+                in_str = !in_str;
+            }
+            if !in_str
+                && i + kw_b.len() <= bytes.len()
+                && &bytes[i..i + kw_b.len()] == kw_b
+                && (i == 0
+                    || (!bytes[i - 1].is_ascii_alphanumeric()
+                        && bytes[i - 1] != b'_'
+                        && bytes[i - 1] != b'`'
+                        && bytes[i - 1] != b'.'))
+                && (i + kw_b.len() == bytes.len()
+                    || (!bytes[i + kw_b.len()].is_ascii_alphanumeric()
+                        && bytes[i + kw_b.len()] != b'_'
+                        && bytes[i + kw_b.len()] != b'`'))
+            {
+                // Avoid escaping actual `val ` / `var ` declaration prefixes at start of statement.
+                let at_decl_start = (kw == "val" || kw == "var")
+                    && out[..i].trim().is_empty()
+                    && out[i + kw_b.len()..].starts_with(' ');
+                if !at_decl_start {
+                    res.push('`');
+                    res.push_str(kw);
+                    res.push('`');
+                    i += kw_b.len();
+                    continue;
+                }
+            }
+            res.push(bytes[i] as char);
+            i += 1;
+        }
+        out = res;
+    }
+    out
+}
+
 fn translate_java_stmt_to_kotlin(line: &str) -> Option<String> {
+    translate_java_stmt_to_kotlin_ctx(line, &BTreeSet::new(), false)
+}
+
+fn translate_java_stmt_to_kotlin_ctx(
+    line: &str,
+    escaped_vars: &BTreeSet<String>,
+    returns_unit: bool,
+) -> Option<String> {
     let trimmed = line.trim();
     if should_strip_intrinsics_line(trimmed) {
         return None;
@@ -1304,6 +1455,10 @@ fn translate_java_stmt_to_kotlin(line: &str) -> Option<String> {
     }
     let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
     let mut s = trimmed.trim_end_matches(';').to_owned();
+
+    if returns_unit && (s == "return Unit.INSTANCE" || s == "return kotlin.Unit.INSTANCE") {
+        return Some(format!("{indent}return"));
+    }
 
     // `switch (x) {` -> `when (x) {`
     if let Some(rest) = s.strip_prefix("switch ") {
@@ -1325,7 +1480,7 @@ fn translate_java_stmt_to_kotlin(line: &str) -> Option<String> {
             if parts.len() == 2 {
                 s = format!(
                     "val {}: {} = {rhs}",
-                    parts[1],
+                    escape_kotlin_ident(parts[1]),
                     java_type_to_kotlin(parts[0])
                 );
             }
@@ -1343,13 +1498,49 @@ fn translate_java_stmt_to_kotlin(line: &str) -> Option<String> {
         {
             s = format!(
                 "var {}: {} = {rhs}",
-                parts[1],
+                escape_kotlin_ident(parts[1]),
                 java_type_to_kotlin(parts[0])
+            );
+        }
+    } else {
+        // Uninitialized Java local declaration: `ViewDataBinding binder` -> `var binder: ViewDataBinding? = null`
+        let parts: Vec<&str> = s.split_whitespace().collect();
+        if parts.len() == 2
+            && !matches!(
+                parts[0],
+                "return" | "throw" | "if" | "while" | "for" | "else" | "package" | "import" | "case"
+            )
+            && !parts[0].contains('(')
+            && !parts[0].contains('{')
+            && !parts[1].contains('(')
+            && !parts[1].contains('{')
+            && !parts[1].contains('.')
+            && !parts[1].contains('[')
+            && parts[1]
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        {
+            let kty = java_type_to_kotlin(parts[0]);
+            let default_val = match kty.as_str() {
+                "Int" | "Short" | "Byte" => "0",
+                "Long" => "0L",
+                "Float" => "0.0f",
+                "Double" => "0.0",
+                "Boolean" => "false",
+                "Char" => "'\\u0000'",
+                _ => "null",
+            };
+            let nullable = if default_val == "null" { "?" } else { "" };
+            s = format!(
+                "var {}: {kty}{nullable} = {default_val}",
+                escape_kotlin_ident(parts[1])
             );
         }
     }
 
     s = s.replace(" instanceof ", " is ");
+    s = simplify_kotlin_negations(&s);
+    s = replace_kotlin_expr_keywords(&s, escaped_vars);
     // Simple null-coalesce `(x != null ? x : y)` -> `(x ?: y)` when direct
     let coalesced = if let Some((before, q_rest)) = s.split_once(" != null ? ")
         && let Some((_, else_p)) = q_rest.split_once(" : ")
@@ -1362,6 +1553,95 @@ fn translate_java_stmt_to_kotlin(line: &str) -> Option<String> {
         s = c;
     }
     Some(format!("{indent}{s}"))
+}
+
+fn split_kotlin_pkg_and_class(fqn: &str) -> (String, String) {
+    let segs: Vec<&str> = fqn.split('.').collect();
+    if segs.len() <= 1 {
+        return (String::new(), fqn.to_owned());
+    }
+    // Stop package at the first UpperCase outer class segment so inner classes
+    // like `androidx.databinding.ViewDataBindingKtx.ExternalSyntheticLambda0` keep
+    // `package androidx.databinding` instead of treating `ViewDataBindingKtx` as a package.
+    if let Some(cls_start) = segs
+        .iter()
+        .position(|s| s.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
+    {
+        let pkg = segs[..cls_start].join(".");
+        let cls = segs[cls_start..].join("_");
+        (pkg, cls)
+    } else {
+        match fqn.rsplit_once('.') {
+            Some((p, c)) => (p.to_owned(), c.to_owned()),
+            None => (String::new(), fqn.to_owned()),
+        }
+    }
+}
+
+fn translate_kotlin_body_lines(
+    body_lines: &[String],
+    base_indent: &str,
+    escaped_vars: &BTreeSet<String>,
+    returns_unit: bool,
+) -> Vec<String> {
+    // First track any Java local declarations whose name collides with a Kotlin keyword.
+    let mut local_escaped = escaped_vars.clone();
+    for line in body_lines {
+        let t = line.trim().trim_end_matches(';');
+        if let Some((lhs, _)) = t.split_once(" = ") {
+            let parts: Vec<&str> = lhs.split_whitespace().collect();
+            if parts.len() == 2 && escape_kotlin_ident(parts[1]).starts_with('`') {
+                local_escaped.insert(parts[1].to_owned());
+            }
+        } else {
+            let parts: Vec<&str> = t.split_whitespace().collect();
+            if parts.len() == 2 && escape_kotlin_ident(parts[1]).starts_with('`') {
+                local_escaped.insert(parts[1].to_owned());
+            }
+        }
+    }
+
+    let mut out = Vec::with_capacity(body_lines.len());
+    let mut i = 0usize;
+    while i < body_lines.len() {
+        let cur = &body_lines[i];
+        let t = cur.trim().trim_end_matches(';');
+        // Collapse `Type name;` immediately followed by `name = rhs;` -> `var name: KotlinType = rhs`
+        let parts: Vec<&str> = t.split_whitespace().collect();
+        if parts.len() == 2
+            && !t.contains('=')
+            && !t.contains('(')
+            && !matches!(parts[0], "return" | "throw" | "if" | "while" | "for" | "else")
+            && let Some(next_raw) = body_lines.get(i + 1)
+        {
+            let next_t = next_raw.trim().trim_end_matches(';');
+            let prefix = format!("{} = ", parts[1]);
+            if let Some(rhs) = next_t.strip_prefix(&prefix) {
+                let rel_indent: String = cur.chars().take_while(|c| c.is_whitespace()).collect();
+                let merged = format!("{} {} = {};", parts[0], parts[1], rhs);
+                if let Some(kl) =
+                    translate_java_stmt_to_kotlin_ctx(&merged, &local_escaped, returns_unit)
+                {
+                    if !kl.trim().is_empty() {
+                        out.push(format!("{base_indent}{rel_indent}{}", kl.trim_start()));
+                    }
+                }
+                i += 2;
+                continue;
+            }
+        }
+
+        if let Some(kl) = translate_java_stmt_to_kotlin_ctx(cur, &local_escaped, returns_unit) {
+            if !kl.trim().is_empty() {
+                // `extract_methods_from_java_source` stripped 4 spaces; inside a class body
+                // `base_indent` is `"    "` so `rel_indent` (`"    "` for top-level body stmts)
+                // becomes 8 spaces cleanly!
+                out.push(format!("{base_indent}{kl}"));
+            }
+        }
+        i += 1;
+    }
+    out
 }
 
 struct MethodExtract {
@@ -1791,10 +2071,7 @@ fn render_kotlin_source(
     super_fqn: Option<&str>,
     interfaces: &[String],
 ) -> (String, usize, usize, usize, usize) {
-    let (pkg, raw_cls) = match fqn.rsplit_once('.') {
-        Some((p, c)) => (p.to_owned(), c.to_owned()),
-        None => (String::new(), fqn.to_owned()),
-    };
+    let (pkg, raw_cls) = split_kotlin_pkg_and_class(fqn);
     let mut out = String::new();
     if !pkg.is_empty() {
         let _ = writeln!(out, "package {pkg}\n");
@@ -1924,7 +2201,11 @@ fn render_kotlin_source(
             .filter(|v| !v.contains("DefaultConstructorMarker"))
             .map(|v| format!(" = {v}"))
             .unwrap_or_default();
-        let _ = writeln!(out, "{indent}{kw_p} {fname}: {ty}{rhs}");
+        let _ = writeln!(
+            out,
+            "{indent}{kw_p} {}: {ty}{rhs}",
+            escape_kotlin_ident(fname)
+        );
         prop_count += 1;
     }
     if prop_count > 0 {
@@ -1943,20 +2224,22 @@ fn render_kotlin_source(
             {
                 continue;
             }
-            let ps: Vec<String> = m.params.iter().map(|(t, n)| format!("{n}: {t}")).collect();
-            let _ = writeln!(out, "{indent}constructor({}) {{", ps.join(", "));
-            for bl in &m.body_lines {
-                if let Some(kl) = translate_java_stmt_to_kotlin(bl) {
-                    if !kl.trim().is_empty() {
-                        let shifted = if is_facade {
-                            kl.strip_prefix("    ").unwrap_or(&kl).to_owned()
-                        } else {
-                            kl
-                        };
-                        out.push_str(&shifted);
-                        out.push('\n');
+            let mut escaped_params = BTreeSet::new();
+            let ps: Vec<String> = m
+                .params
+                .iter()
+                .map(|(t, n)| {
+                    let en = escape_kotlin_ident(n);
+                    if en.starts_with('`') {
+                        escaped_params.insert(n.clone());
                     }
-                }
+                    format!("{en}: {t}")
+                })
+                .collect();
+            let _ = writeln!(out, "{indent}constructor({}) {{", ps.join(", "));
+            for kl in translate_kotlin_body_lines(&m.body_lines, indent, &escaped_params, true) {
+                out.push_str(&kl);
+                out.push('\n');
             }
             let _ = writeln!(out, "{indent}}}\n");
             fn_count += 1;
@@ -2060,15 +2343,20 @@ fn render_kotlin_source(
             m.params.clone()
         };
 
+        let mut escaped_params = BTreeSet::new();
         let rendered_params: Vec<String> = eff_params
             .iter()
             .enumerate()
             .map(|(pi, (jty, pname))| {
                 let meta_p = kt_fn.and_then(|kf| kf.params.get(pi));
-                let kname = meta_p
+                let kname_raw = meta_p
                     .and_then(|mp| proto.map(|pr| pr.get_string(mp.name_idx)))
                     .filter(|s| !s.is_empty())
                     .unwrap_or(pname.as_str());
+                let kname = escape_kotlin_ident(kname_raw);
+                if kname.starts_with('`') {
+                    escaped_params.insert(kname_raw.to_owned());
+                }
                 let kty = meta_p
                     .and_then(|mp| {
                         proto.and_then(|pr| pr.resolve_type(mp.type_node.as_ref(), mp.type_id))
@@ -2085,38 +2373,39 @@ fn render_kotlin_source(
             })
             .and_then(|t| proto.map(|pr| pr.format_type(&t, 0)))
             .unwrap_or_else(|| m.return_type.clone());
-        let ret_suffix = if ret_ty == "Unit" {
+        let returns_unit = ret_ty == "Unit"
+            || (is_suspend
+                && ret_ty == "Any"
+                && m.body_lines
+                    .iter()
+                    .any(|l| l.trim() == "return Unit.INSTANCE;"));
+        let ret_suffix = if returns_unit {
             String::new()
         } else {
             format!(": {ret_ty}")
         };
+        let fn_name_esc = escape_kotlin_ident(&m.name);
 
         if is_external || m.body_lines.is_empty() {
             let _ = writeln!(
                 out,
-                "{mods}fun {}({}){ret_suffix}\n",
-                m.name,
+                "{mods}fun {fn_name_esc}({}){ret_suffix}\n",
                 rendered_params.join(", ")
             );
         } else {
             let _ = writeln!(
                 out,
-                "{mods}fun {}({}){ret_suffix} {{",
-                m.name,
+                "{mods}fun {fn_name_esc}({}){ret_suffix} {{",
                 rendered_params.join(", ")
             );
-            for bl in &m.body_lines {
-                if let Some(kl) = translate_java_stmt_to_kotlin(bl) {
-                    if !kl.trim().is_empty() {
-                        let shifted = if is_facade {
-                            kl.strip_prefix("    ").unwrap_or(&kl).to_owned()
-                        } else {
-                            kl
-                        };
-                        out.push_str(&shifted);
-                        out.push('\n');
-                    }
-                }
+            for kl in translate_kotlin_body_lines(
+                &m.body_lines,
+                indent,
+                &escaped_params,
+                returns_unit,
+            ) {
+                out.push_str(&kl);
+                out.push('\n');
             }
             let _ = writeln!(out, "{indent}}}\n");
         }

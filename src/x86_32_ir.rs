@@ -140,7 +140,7 @@ fn lift(instruction: &Instruction, schema_version: u32) -> (LiftStatus, Vec<Effe
     }
 
     let effects = match instruction.mnemonic() {
-        Mnemonic::Nop => Some(vec![Effect::Nop]),
+        Mnemonic::Nop | Mnemonic::Cld | Mnemonic::Std | Mnemonic::Endbr32 => Some(vec![Effect::Nop]),
         Mnemonic::Mov => lift_mov(operands),
         Mnemonic::Movsx | Mnemonic::Movzx => lift_extend(operands),
         Mnemonic::Lea => lift_lea(operands),
@@ -154,6 +154,31 @@ fn lift(instruction: &Instruction, schema_version: u32) -> (LiftStatus, Vec<Effe
         Mnemonic::And => lift_binary(operands, BinaryOp::And, FlagRule::X86Logic, true),
         Mnemonic::Or => lift_binary(operands, BinaryOp::Or, FlagRule::X86Logic, true),
         Mnemonic::Xor => lift_binary(operands, BinaryOp::Xor, FlagRule::X86Logic, true),
+        Mnemonic::Movups
+        | Mnemonic::Movupd
+        | Mnemonic::Movaps
+        | Mnemonic::Movapd
+        | Mnemonic::Movdqu
+        | Mnemonic::Movdqa
+        | Mnemonic::Xorps
+        | Mnemonic::Xorpd
+        | Mnemonic::Pxor
+        | Mnemonic::Andps
+        | Mnemonic::Andpd
+        | Mnemonic::Pand
+        | Mnemonic::Orps
+        | Mnemonic::Orpd
+        | Mnemonic::Por
+        | Mnemonic::Movd
+        | Mnemonic::Movq
+        | Mnemonic::Movss
+        | Mnemonic::Movsd
+            if schema_version >= I386_INTEGER_IR_SCHEMA_VERSION =>
+        {
+            super::x86_simd::lift(instruction)
+                .filter(|(st, _)| *st != LiftStatus::Opaque)
+                .map(|(_, eff)| eff)
+        }
         _ if schema_version >= I386_INTEGER_IR_SCHEMA_VERSION => lift_integer(operands),
         _ => None,
     };
@@ -168,7 +193,44 @@ fn lift_integer(operands: Operands<'_>) -> Option<Vec<Effect>> {
     use Mnemonic::*;
     match instruction.mnemonic() {
         Inc | Dec | Neg | Not => lift_unary(operands),
+        Mul | Imul if instruction.op_count() == 1 => {
+            let mult = operands.location(0)?;
+            let bits = location_bits(&mult);
+            Some(vec![Effect::X86WideMultiply {
+                multiplier: read(mult),
+                bits,
+                signed: instruction.mnemonic() == Imul,
+            }])
+        }
         Imul => lift_imul(operands),
+        Div | Idiv => {
+            let divisor = operands.location(0)?;
+            let bits = location_bits(&divisor);
+            Some(vec![Effect::X86Divide {
+                divisor: read(divisor),
+                bits,
+                signed: instruction.mnemonic() == Idiv,
+            }])
+        }
+        Rol | Ror => {
+            let destination = operands.location(0)?;
+            let count = operands.value(1, 8)?;
+            let bits = location_bits(&destination);
+            let value = read(destination.clone());
+            let op = if instruction.mnemonic() == Rol {
+                BinaryOp::RotateLeft
+            } else {
+                BinaryOp::RotateRight
+            };
+            Some(vec![write(destination, binary(op, value, count, bits))])
+        }
+        Bswap | Movbe => {
+            let (st, eff) = super::x86_byte_order::lift(instruction);
+            (st != LiftStatus::Opaque).then_some(eff)
+        }
+        Bt | Bts | Btr | Btc => super::x86_integer_bits::lift(instruction)
+            .filter(|(st, _)| *st != LiftStatus::Opaque)
+            .map(|(_, eff)| eff),
         Xchg => lift_xchg(operands),
         Bsf | Bsr => lift_bit_scan(operands),
         Cbw => lift_sign_extension(Register::AL, Register::AX),

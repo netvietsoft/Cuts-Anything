@@ -75,6 +75,7 @@ pub struct GoAstReport {
 const GO_STDLIB_PREFIXES: &[&str] = &[
     "runtime",
     "internal/",
+    "vendor/",
     "syscall",
     "sync",
     "reflect",
@@ -84,6 +85,29 @@ const GO_STDLIB_PREFIXES: &[&str] = &[
     "net",
     "crypto/",
     "encoding/",
+    "compress/",
+    "archive/",
+    "container/",
+    "database/",
+    "debug/",
+    "embed",
+    "expvar",
+    "go/",
+    "hash/",
+    "html/",
+    "image/",
+    "index/",
+    "iter",
+    "maps",
+    "mime",
+    "plugin",
+    "slices",
+    "testing",
+    "text/",
+    "unique",
+    "cmp",
+    "weak",
+    "structs",
     "strconv",
     "unicode",
     "math",
@@ -100,6 +124,7 @@ const GO_STDLIB_PREFIXES: &[&str] = &[
     "flag",
     "type:",
     "go:",
+    "golang.org/x/",
 ];
 
 pub fn is_go_binary_bytes(bytes: &[u8]) -> bool {
@@ -214,28 +239,39 @@ pub fn parse_go_symbol_with_types(sym: &str, known_types: &BTreeSet<String>) -> 
             func_name: sanitize_go_ident(method),
         };
     }
-    // Wave 12.5: Handle value-receiver methods `pkg/sub.Type.Method` without parens!
+    // Handle value-receiver methods `pkg/sub.Type.Method` (both exported and unexported like
+    // `compress/flate.byFreq.Len`) AND Go closures `pkg/sub.Func.func1` without creating bogus
+    // sub-package directories like `flate.byFreq/`!
     let leaf_start = clean.rfind('/').map_or(0, |i| i + 1);
     let leaf = &clean[leaf_start..];
     let dots: Vec<usize> = leaf.match_indices('.').map(|(i, _)| i).collect();
-    if dots.len() == 2 {
+    if dots.len() >= 2 {
         let pkg_leaf = &leaf[..dots[0]];
-        let ty_name = &leaf[dots[0] + 1..dots[1]];
-        let method = &leaf[dots[1] + 1..];
-        let is_val_recv = known_types.contains(ty_name)
-            || (ty_name
-                .as_bytes()
-                .first()
-                .is_some_and(|b| b.is_ascii_uppercase())
-                && !matches!(method, "func1" | "func2" | "init" | "glob"));
-        if is_val_recv && !pkg_leaf.is_empty() && !method.is_empty() {
-            let pkg_path = &clean[..leaf_start + dots[0]];
+        let mid_seg = &leaf[dots[0] + 1..dots[1]];
+        let tail = &leaf[dots[1] + 1..];
+        let pkg_path = &clean[..leaf_start + dots[0]];
+        if !pkg_leaf.is_empty() && !mid_seg.is_empty() && !tail.is_empty() {
+            let is_closure_tail = tail.starts_with("func")
+                || tail.starts_with("deferwrap")
+                || tail.starts_with("gowrap")
+                || tail == "init"
+                || tail == "glob";
+            if is_closure_tail {
+                return ParsedGoSym {
+                    package_path: pkg_path.to_owned(),
+                    package_name: sanitize_go_ident(pkg_leaf),
+                    receiver_type: None,
+                    receiver_ptr: false,
+                    func_name: sanitize_go_ident(&format!("{mid_seg}_{tail}")),
+                };
+            }
+            let _ = known_types;
             return ParsedGoSym {
                 package_path: pkg_path.to_owned(),
                 package_name: sanitize_go_ident(pkg_leaf),
-                receiver_type: Some(sanitize_go_ident(ty_name)),
+                receiver_type: Some(sanitize_go_ident(mid_seg)),
                 receiver_ptr: false,
-                func_name: sanitize_go_ident(method),
+                func_name: sanitize_go_ident(tail),
             };
         }
     }
@@ -641,7 +677,27 @@ pub fn lift_c_to_go_body_with_binary(
                 }
             }
         }
-        let rewritten = if let Some(rest) = trimmed.strip_prefix("while (")
+        // Sanitize C-only constructs into valid Go syntax to prevent syntax errors.
+        let trimmed = trimmed
+            .replace("~(", "^(")
+            .replace(" ~", " ^")
+            .replace("(void *)", "")
+            .replace("(void*)", "")
+            .replace("(char *)", "")
+            .replace("(char*)", "")
+            .replace("(int)", "")
+            .replace("(long)", "")
+            .replace("(unsigned)", "")
+            .replace("(float)", "")
+            .replace("(double)", "");
+        let rewritten = if trimmed == "do {" {
+            format!("{pad}for {{")
+        } else if let Some(rest) = trimmed.strip_prefix("} while (")
+            && let Some(end_p) = rest.rfind(')')
+        {
+            let cond = rest[..end_p].trim();
+            format!("{pad}if !({cond}) {{ break }}\n{pad}}}")
+        } else if let Some(rest) = trimmed.strip_prefix("while (")
             && let Some(end_p) = rest.rfind(") {")
         {
             format!("{pad}for {} {{", &rest[..end_p])
@@ -653,11 +709,21 @@ pub fn lift_c_to_go_body_with_binary(
             && let Some((c, r)) = rest.split_once(") return ")
         {
             format!("{pad}if {c} {{ return {r} }}")
+        } else if let Some(rest) = trimmed.strip_prefix("if (")
+            && let Some((c, _)) = rest.split_once(") return")
+        {
+            format!("{pad}if {c} {{ return }}")
         } else if trimmed.starts_with("} else if (")
             && let Some(end_p) = trimmed.rfind(") {")
         {
             let cond = &trimmed["} else if (".len()..end_p];
             format!("{pad}}} else if {cond} {{")
+        } else if let Some(rest) = trimmed.strip_prefix("++") {
+            format!("{pad}{}++", rest.trim())
+        } else if let Some(rest) = trimmed.strip_prefix("--") {
+            format!("{pad}{}--", rest.trim())
+        } else if trimmed.contains(" ? ") && trimmed.contains(" : ") {
+            format!("{pad}// ternary: {trimmed}")
         } else {
             format!("{pad}{trimmed}")
         };

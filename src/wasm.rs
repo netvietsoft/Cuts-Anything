@@ -816,6 +816,245 @@ impl Write for BoundedText {
     }
 }
 
+/// High-level WASM-to-C-like AST decompiler report (Wave W7).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WasmAstFunction {
+    pub index: u32,
+    pub name: String,
+    pub signature: String,
+    pub status: WasmStatus,
+    pub line_count: usize,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WasmAstReport {
+    pub status: String,
+    pub input_path: String,
+    pub was_compressed: bool,
+    pub raw_wasm_bytes: usize,
+    pub function_count: usize,
+    pub imported_count: usize,
+    pub exported_count: usize,
+    pub decompiled_count: usize,
+    pub functions: Vec<WasmAstFunction>,
+    pub written_files: Vec<String>,
+}
+
+fn wasm_val_type_to_c(ty: &str) -> &'static str {
+    match ty {
+        "i32" => "int32_t",
+        "i64" => "int64_t",
+        "f32" => "float",
+        "f64" => "double",
+        "v128" => "v128_t",
+        _ => "uintptr_t",
+    }
+}
+
+fn render_wasm_func_c_ast(
+    name: &str,
+    sig: Option<&WasmSignature>,
+    lines: &[WasmPseudocodeLine],
+) -> String {
+    let ret_ty = sig
+        .and_then(|s| s.results.first())
+        .map(|r| wasm_val_type_to_c(r))
+        .unwrap_or("void");
+    let params = sig
+        .map(|s| {
+            s.parameters
+                .iter()
+                .enumerate()
+                .map(|(i, p)| format!("{} p{i}", wasm_val_type_to_c(p)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_default();
+    let mut out = format!("{ret_ty} {name}({params}) {{\n");
+    let mut indent = 1usize;
+    let mut stack: Vec<String> = Vec::new();
+    for line in lines {
+        let t = line.text.trim();
+        if t.starts_with('}') {
+            indent = indent.saturating_sub(1);
+        }
+        let pad = "    ".repeat(indent);
+        if let Some(val) = t.strip_prefix("push(").and_then(|s| s.strip_suffix(");")) {
+            if stack.len() < 128 {
+                stack.push(val.to_owned());
+                continue;
+            }
+        }
+        if t == "return;" {
+            if let Some(rv) = stack.pop() {
+                let _ = writeln!(out, "{pad}return {rv};");
+            } else {
+                let _ = writeln!(out, "{pad}return;");
+            }
+            continue;
+        }
+        if !stack.is_empty() && (t.starts_with("if ") || t.starts_with("br_") || t.starts_with("call")) {
+            for (i, expr) in stack.drain(..).enumerate() {
+                let _ = writeln!(out, "{pad}auto _s{i} = {expr};");
+            }
+        }
+        let _ = writeln!(out, "{pad}{t}");
+        if t.ends_with('{') {
+            indent = (indent + 1).min(16);
+        }
+    }
+    if let Some(rv) = stack.pop() {
+        if ret_ty != "void" {
+            let _ = writeln!(out, "    return {rv};");
+        } else {
+            let _ = writeln!(out, "    (void)({rv});");
+        }
+    }
+    out.push_str("}\n");
+    out
+}
+
+/// Decompile a raw `.wasm` or gzip-compressed `.bin`/`.wasm.gz` (e.g., Playgama / Unity WebGL)
+/// into structured C-like AST functions.
+pub fn decompile_wasm_file_to_ast(
+    path: &Path,
+    output_dir: Option<&Path>,
+    max_functions: usize,
+) -> Result<WasmAstReport> {
+    use std::io::Read as _;
+    let raw = std::fs::read(path)?;
+    ensure!(
+        (raw.len() as u64) <= MAX_MODULE_BYTES,
+        "WASM input exceeds {} bytes",
+        MAX_MODULE_BYTES
+    );
+    let (wasm_bytes, was_compressed) = if raw.starts_with(&[0x1f, 0x8b]) {
+        let dec = flate2::read::GzDecoder::new(raw.as_slice());
+        let mut buf = Vec::new();
+        dec.take(MAX_MODULE_BYTES + 1).read_to_end(&mut buf)?;
+        ensure!(
+            (buf.len() as u64) <= MAX_MODULE_BYTES,
+            "decompressed WASM exceeds {} bytes",
+            MAX_MODULE_BYTES
+        );
+        (buf, true)
+    } else if raw.starts_with(b"\0asm") {
+        (raw, false)
+    } else {
+        // Fallback: try brotli decode if a web game `.bin` is brotli-compressed.
+        let dec = brotli_decompressor::Decompressor::new(raw.as_slice(), 4096);
+        let mut buf = Vec::new();
+        if dec.take(MAX_MODULE_BYTES + 1).read_to_end(&mut buf).is_ok()
+            && buf.starts_with(b"\0asm")
+        {
+            (buf, true)
+        } else {
+            (raw, false)
+        }
+    };
+
+    let limit = max_functions.clamp(1, 2048);
+    let first_page = scan(path, &wasm_bytes, 0, MAX_PAGE_ITEMS, None).page;
+    let scanned_status = first_page.status;
+    let scanned_func_count = first_page.function_count;
+    let scanned_import_count = first_page.imports.len();
+    let scanned_export_count = first_page.exports.len();
+    let import_lines: Vec<(String, String)> = first_page
+        .imports
+        .iter()
+        .filter(|imp| imp.kind == "func")
+        .map(|imp| (imp.module.clone(), imp.name.clone()))
+        .collect();
+    let mut export_names: std::collections::BTreeMap<u32, String> = std::collections::BTreeMap::new();
+    for exp in &first_page.exports {
+        if exp.kind == "func" {
+            let clean: String = exp
+                .name
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+                .collect();
+            export_names.insert(exp.index, if clean.is_empty() { format!("wasm_export_{}", exp.index) } else { clean });
+        }
+    }
+
+    let mut functions = Vec::new();
+    let mut cur_page = Some(first_page);
+    let mut pages_scanned = 0usize;
+    while let Some(page) = cur_page {
+        pages_scanned += 1;
+        for f in &page.functions {
+            if f.body.is_none() {
+                continue;
+            }
+            if functions.len() >= limit {
+                break;
+            }
+            let mut lines = Vec::new();
+            let summary = visit_pseudocode(path, &wasm_bytes, f.index, PseudocodeProfile::CURRENT, |line| {
+                if lines.len() < 4096 {
+                    lines.push(line);
+                }
+                Ok(())
+            })?;
+            let fname = export_names
+                .get(&f.index)
+                .cloned()
+                .unwrap_or_else(|| format!("wasm_func_{}", f.index));
+            let sig_str = f
+                .signature
+                .as_ref()
+                .map(|s| format!("({}) -> ({})", s.parameters.join(", "), s.results.join(", ")))
+                .unwrap_or_else(|| "() -> ()".to_owned());
+            let code = render_wasm_func_c_ast(&fname, f.signature.as_ref(), &lines);
+            functions.push(WasmAstFunction {
+                index: f.index,
+                name: fname,
+                signature: sig_str,
+                status: summary.status,
+                line_count: lines.len(),
+                code,
+            });
+        }
+        if functions.len() >= limit || pages_scanned >= 64 {
+            break;
+        }
+        cur_page = page
+            .next_offset
+            .map(|next| scan(path, &wasm_bytes, next, MAX_PAGE_ITEMS, None).page);
+    }
+
+    let mut written_files = Vec::new();
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+        let mut combined = String::from("// Reconstructed WebAssembly C-like AST by Cuts Anything v2.0\n#include <stdint.h>\n\n");
+        for (im_mod, im_name) in &import_lines {
+            let _ = writeln!(combined, "// import \"{im_mod}\" \"{im_name}\"");
+        }
+        combined.push('\n');
+        for func in &functions {
+            combined.push_str(&func.code);
+            combined.push('\n');
+        }
+        let out_c = dir.join("wasm_module.c");
+        std::fs::write(&out_c, combined)?;
+        written_files.push(out_c.display().to_string());
+    }
+
+    Ok(WasmAstReport {
+        status: format!("{:?}", scanned_status).to_ascii_lowercase(),
+        input_path: path.display().to_string(),
+        was_compressed,
+        raw_wasm_bytes: wasm_bytes.len(),
+        function_count: scanned_func_count,
+        imported_count: scanned_import_count,
+        exported_count: scanned_export_count,
+        decompiled_count: functions.len(),
+        functions,
+        written_files,
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;

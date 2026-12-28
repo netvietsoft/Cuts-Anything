@@ -737,6 +737,7 @@ fn build_studio_snapshot(ws: &Path, live_http: bool) -> (Value, usize, usize, us
         "swift": build_swift_value(ws),
         "archives": build_archives_value(ws),
         "sync_functions": build_sync_functions(&embedded_sources),
+        "iot": build_iot_value(ws),
     });
     (snap, embedded_cnt, sym_cnt, diag_cnt, twin_count)
 }
@@ -990,6 +991,333 @@ async fn archives_handler(State(state): State<Arc<StudioState>>) -> Json<Value> 
     Json(build_archives_value(&state.workspace_dir))
 }
 
+fn read_iot_json_any(ws: &Path, names: &[&str]) -> Option<Value> {
+    for n in names {
+        for base in [ws.to_path_buf(), ws.join("diagnostics")] {
+            let p = base.join(n);
+            if let Ok(raw) = fs::read_to_string(&p)
+                && let Ok(val) = serde_json::from_str::<Value>(&raw)
+            {
+                return Some(val);
+            }
+        }
+    }
+    None
+}
+
+fn collect_iot_media_previews(ws: &Path) -> Vec<Value> {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    let mut out = Vec::new();
+    let mut stack = vec![ws.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if p.is_dir() {
+                let name = ent.file_name();
+                if name != ".git" && name != "target" && stack.len() < 32 {
+                    stack.push(p);
+                }
+            } else if p.is_file() && out.len() < 24 {
+                let ext = p
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(str::to_ascii_lowercase)
+                    .unwrap_or_default();
+                let mime = match ext.as_str() {
+                    "png" => "image/png",
+                    "gif" => "image/gif",
+                    _ => continue,
+                };
+                if let Ok(bytes) = fs::read(&p)
+                    && !bytes.is_empty()
+                    && bytes.len() <= 196 * 1024
+                {
+                    let rel = p
+                        .strip_prefix(ws)
+                        .unwrap_or(&p)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    out.push(json!({
+                        "path": rel,
+                        "mime": mime,
+                        "bytes": bytes.len(),
+                        "data_uri": format!("data:{mime};base64,{}", STANDARD.encode(&bytes)),
+                    }));
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn build_iot_value(ws: &Path) -> Value {
+    let profile = read_iot_json_any(ws, &["iot_profile.json", "profile.json"]);
+    let esp = read_iot_json_any(ws, &["esp_report.json"]);
+    let reconstruct = read_iot_json_any(ws, &["cuts_reconstruct_report.json"]);
+    let partitions = read_iot_json_any(ws, &["partition_table.json", "partitions.json"]);
+    let nvs = read_iot_json_any(ws, &["nvs.json", "esp_nvs.json"]);
+    let fw_diff = read_iot_json_any(ws, &["fw_diff.json"]);
+    let srmodels = read_iot_json_any(ws, &["srmodels.json"]);
+    let robotics = read_iot_json_any(ws, &["robotics_inspect.json", "robotics.json"]);
+    let embedded_nn = read_iot_json_any(ws, &["extracted_nn_report.json", "nn_weights.json"]);
+    let web_ui = read_iot_json_any(ws, &["web_ui/web_ui_manifest.json", "web_ui_manifest.json"]);
+    let media = collect_iot_media_previews(ws);
+    let live = profile.is_some()
+        || esp.is_some()
+        || reconstruct.is_some()
+        || partitions.is_some()
+        || nvs.is_some()
+        || fw_diff.is_some()
+        || srmodels.is_some()
+        || robotics.is_some()
+        || embedded_nn.is_some()
+        || web_ui.is_some()
+        || !media.is_empty();
+    json!({
+        "status": "ok",
+        "live": live,
+        "profile": profile,
+        "esp_report": esp,
+        "reconstruct": reconstruct,
+        "partitions": partitions,
+        "nvs": nvs,
+        "fw_diff": fw_diff,
+        "srmodels": srmodels,
+        "robotics": robotics,
+        "embedded_nn": embedded_nn,
+        "web_ui": web_ui,
+        "media_previews": media,
+    })
+}
+
+async fn iot_handler(State(state): State<Arc<StudioState>>) -> Json<Value> {
+    Json(build_iot_value(&state.workspace_dir))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CfgNode {
+    pub id: String,
+    pub label: String,
+    pub line: usize,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CfgEdge {
+    pub from: String,
+    pub to: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StudioCfgResponse {
+    pub status: String,
+    pub path: String,
+    pub nodes: Vec<CfgNode>,
+    pub edges: Vec<CfgEdge>,
+    pub mermaid: String,
+}
+
+fn extract_source_cfg(rel_path: &str, content: &str) -> StudioCfgResponse {
+    let mut nodes = Vec::new();
+    let mut edges = Vec::new();
+    let mut last_id: Option<String> = None;
+    let mut seq = 0usize;
+
+    for (idx, raw) in content.lines().enumerate() {
+        if nodes.len() >= 120 {
+            break;
+        }
+        let t = raw.trim();
+        let kind = if (t.ends_with('{') || t.ends_with(") {"))
+            && t.contains('(')
+            && !t.starts_with("if")
+            && !t.starts_with("for")
+            && !t.starts_with("while")
+            && !t.starts_with("switch")
+        {
+            Some("entry")
+        } else if t.starts_with("if ") || t.starts_with("if(") || t.starts_with("else if") {
+            Some("branch")
+        } else if t.starts_with("for ")
+            || t.starts_with("for(")
+            || t.starts_with("while ")
+            || t.starts_with("while(")
+        {
+            Some("loop")
+        } else if t.starts_with("return") {
+            Some("return")
+        } else {
+            None
+        };
+        if let Some(k) = kind {
+            seq += 1;
+            let id = format!("B{seq}");
+            let label: String = t.chars().take(64).collect();
+            nodes.push(CfgNode {
+                id: id.clone(),
+                label,
+                line: idx + 1,
+                kind: k.to_owned(),
+            });
+            if let Some(prev) = &last_id {
+                let edge_lbl = if k == "loop" { "loop" } else if k == "branch" { "cond" } else { "next" };
+                edges.push(CfgEdge {
+                    from: prev.clone(),
+                    to: id.clone(),
+                    label: edge_lbl.to_owned(),
+                });
+            }
+            if k == "loop" {
+                edges.push(CfgEdge {
+                    from: id.clone(),
+                    to: id.clone(),
+                    label: "back-edge".to_owned(),
+                });
+            }
+            last_id = if k == "return" { None } else { Some(id) };
+        }
+    }
+
+    let mut mermaid = String::from("flowchart TD\n");
+    for n in &nodes {
+        let safe = n.label.replace('"', "'").replace('\n', " ");
+        mermaid.push_str(&format!("  {}[\"L{}: {}\"]\n", n.id, n.line, safe));
+    }
+    for e in &edges {
+        mermaid.push_str(&format!("  {} -->|{}| {}\n", e.from, e.label, e.to));
+    }
+
+    StudioCfgResponse {
+        status: "ok".to_owned(),
+        path: rel_path.to_owned(),
+        nodes,
+        edges,
+        mermaid,
+    }
+}
+
+async fn cfg_handler(
+    State(state): State<Arc<StudioState>>,
+    Query(q): Query<SourceQuery>,
+) -> impl IntoResponse {
+    match resolve_safe_workspace_path(&state.workspace_dir, &state.canonical_root, &q.path) {
+        Ok(canon) => match fs::read_to_string(&canon) {
+            Ok(content) => (
+                StatusCode::OK,
+                Json(
+                    serde_json::to_value(extract_source_cfg(&q.path, &content))
+                        .unwrap_or_else(|_| json!({ "status": "error" })),
+                ),
+            ),
+            Err(_) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "failed reading workspace source for CFG" })),
+            ),
+        },
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))),
+    }
+}
+
+/// Export a workspace (annotations, diagnostics, diagrams, reconstructed code) into a single `.cutsproj` archive (Wave W12).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CutsProjReport {
+    pub status: String,
+    pub archive_path: String,
+    pub files_count: usize,
+    pub total_bytes: u64,
+}
+
+pub fn export_cutsproj(workspace_dir: &Path, output_file: &Path) -> Result<CutsProjReport> {
+    use std::io::Write as _;
+    let files = collect_workspace_files(workspace_dir);
+    if let Some(parent) = output_file.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let out = fs::File::create(output_file)
+        .with_context(|| format!("creating {}", output_file.display()))?;
+    let mut zw = zip::ZipWriter::new(out);
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    let manifest = json!({
+        "format": "cutsproj-v1",
+        "version": env!("CARGO_PKG_VERSION"),
+        "file_count": files.len(),
+    });
+    zw.start_file("cutsproj.manifest.json", opts)?;
+    zw.write_all(serde_json::to_string_pretty(&manifest)?.as_bytes())?;
+
+    let mut files_count = 1usize;
+    let mut total_bytes = 0u64;
+    for entry in files.iter().take(MAX_LISTED_FILES) {
+        if entry.size > 16 * 1024 * 1024 {
+            continue;
+        }
+        let full = workspace_dir.join(&entry.path);
+        let Ok(bytes) = fs::read(&full) else {
+            continue;
+        };
+        zw.start_file(&entry.path, opts)?;
+        zw.write_all(&bytes)?;
+        files_count += 1;
+        total_bytes += bytes.len() as u64;
+    }
+    zw.finish()?;
+    Ok(CutsProjReport {
+        status: "ok".to_owned(),
+        archive_path: output_file.display().to_string(),
+        files_count,
+        total_bytes,
+    })
+}
+
+/// Safely unpack a `.cutsproj` single-file project bundle into `output_dir` with zip-slip protection.
+pub fn import_cutsproj(archive_path: &Path, output_dir: &Path) -> Result<CutsProjReport> {
+    use std::io::Read as _;
+    let f = fs::File::open(archive_path)
+        .with_context(|| format!("opening {}", archive_path.display()))?;
+    let mut zip = zip::ZipArchive::new(f)?;
+    fs::create_dir_all(output_dir)?;
+    let mut files_count = 0usize;
+    let mut total_bytes = 0u64;
+    let max_entries = zip.len().min(MAX_LISTED_FILES);
+    for i in 0..max_entries {
+        let ent = zip.by_index(i)?;
+        if ent.is_dir() {
+            continue;
+        }
+        let rel = ent.name()?.replace('\\', "/");
+        if rel.is_empty()
+            || rel.starts_with('/')
+            || rel.contains("..")
+            || rel.contains(':')
+            || rel.contains('\0')
+        {
+            continue;
+        }
+        let dest = output_dir.join(&rel);
+        if let Some(p) = dest.parent() {
+            fs::create_dir_all(p)?;
+        }
+        let mut buf = Vec::new();
+        ent.take(32 * 1024 * 1024).read_to_end(&mut buf)?;
+        fs::write(&dest, &buf)?;
+        files_count += 1;
+        total_bytes += buf.len() as u64;
+    }
+    Ok(CutsProjReport {
+        status: "ok".to_owned(),
+        archive_path: archive_path.display().to_string(),
+        files_count,
+        total_bytes,
+    })
+}
+
 async fn post_retype_handler(
     State(state): State<Arc<StudioState>>,
     Json(payload): Json<StudioRetypePayload>,
@@ -1098,6 +1426,8 @@ pub fn build_studio_router(workspace_dir: &Path) -> Result<Router> {
         .route("/api/wave7_8", get(wave7_8_handler))
         .route("/api/swift", get(swift_handler))
         .route("/api/archives", get(archives_handler))
+        .route("/api/iot", get(iot_handler))
+        .route("/api/cfg", get(cfg_handler))
         .route("/api/retype", post(post_retype_handler))
         .route(
             "/api/annotations",
@@ -1870,6 +2200,7 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
   <button type="button" class="nav-tab" data-view="swift" data-i18n="tab_swift">Swift AST</button>
   <button type="button" class="nav-tab" data-view="archives" data-i18n="tab_archives">MSI / CAB / RAR &amp; CCZ</button>
   <button type="button" class="nav-tab" data-view="bigupdate" data-i18n="tab_bigupdate">Cuts 4.0 · Ultimate Suite</button>
+  <button type="button" class="nav-tab" data-view="iot" data-i18n="tab_iot">IoT / Firmware</button>
 </nav>
 
 <main class="page-shell">
@@ -2616,6 +2947,35 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
           </thead>
           <tbody id="bu-tbody"></tbody>
         </table>
+
+  <!-- VIEW 21: IOT & EMBEDDED FIRMWARE WORKBENCH -->
+  <section class="view-section" id="view-iot">
+    <div class="surface-panel">
+      <div class="panel-head">
+        <h2 data-i18n="iot_hdr">Bàn làm việc IoT / MCU Firmware (ESP32, Cortex-M, 8051, LVGL, NVS &amp; Diff)</h2>
+      </div>
+      <div class="telemetry-strip w5-kpi-strip" id="iot-kpis"></div>
+      <div style="padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+        <div class="surface-panel" style="padding:12px">
+          <h3 style="margin:0 0 8px;font-size:13px">Hệ sinh thái, Bus phần cứng &amp; Endpoints</h3>
+          <div id="iot-stack-box" style="font-size:12px;line-height:1.6"></div>
+        </div>
+        <div class="surface-panel" style="padding:12px">
+          <h3 style="margin:0 0 8px;font-size:13px">Hàm MCU đã dịch ngược &amp; Thanh ghi SVD / Phân vùng</h3>
+          <div id="iot-funcs-box" style="max-height:240px;overflow:auto;font-size:12px"></div>
+        </div>
+        <div class="surface-panel" style="padding:12px">
+          <h3 style="margin:0 0 8px;font-size:13px">Robotics &amp; Edge-AI Policy / Xiaozhi 154-Board Matrix</h3>
+          <div id="iot-robotics-box" style="max-height:240px;overflow:auto;font-size:12px;line-height:1.6"></div>
+        </div>
+      </div>
+      <div style="padding:0 16px 12px">
+        <h3 style="margin:0 0 8px;font-size:13px">Thư viện ảnh Asset đã giải nén (LVGL PNG / GIF)</h3>
+        <div id="iot-media-grid" style="display:flex;flex-wrap:wrap;gap:10px"></div>
+      </div>
+      <div style="padding:0 16px 16px">
+        <h3 style="margin:0 0 8px;font-size:13px">Dữ liệu IoT / Firmware / Diff đầy đủ (JSON)</h3>
+        <pre class="raw-pre" id="iot-raw-pre" style="max-height:260px;overflow:auto;border:1px solid var(--border-soft);border-radius:var(--r-sm)"></pre>
       </div>
     </div>
   </section>
@@ -2824,6 +3184,8 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       bu_open_4pane: "Mở 4 Khung Đồng bộ",
       bu_col_pillar: "Trụ cột",
       bu_col_cmd: "Lệnh CLI / MCP",
+      tab_iot: "IoT / Firmware",
+      iot_hdr: "Bàn làm việc IoT / MCU Firmware (ESP32, Cortex-M, 8051, LVGL, NVS & Diff)",
       btn_retype: "Sửa kiểu C",
       rt_hdr: "Sửa kiểu C 2 chiều & Tái dịch ngược Trực tiếp (Before ↔ After)",
       rt_reset: "Khôi phục mẫu",
@@ -3087,6 +3449,8 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       bu_open_4pane: "Open 4-Pane Explorer",
       bu_col_pillar: "Pillar",
       bu_col_cmd: "CLI / MCP Command",
+      tab_iot: "IoT / Firmware",
+      iot_hdr: "IoT / MCU Firmware Workbench (ESP32, Cortex-M, 8051, LVGL, NVS & Diff)",
       btn_retype: "Retype C",
       rt_hdr: "Live 2-Way C Retype & Re-Decompilation (Before ↔ After)",
       rt_reset: "Reset Sample",
@@ -4048,6 +4412,109 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
     }
   }
 
+  function renderIotView() {
+    var iot = (SNAP && SNAP.iot) ? SNAP.iot : {};
+    var prof = iot.profile || {};
+    var rec = iot.reconstruct || {};
+    var diff = iot.fw_diff || null;
+    var media = Array.isArray(iot.media_previews) ? iot.media_previews : [];
+    var kpiEl = document.getElementById("iot-kpis");
+    if (kpiEl) {
+      var chip = rec.detected_chip || prof.detected_chip || (iot.esp_report && iot.esp_report.chip && iot.esp_report.chip.chip_name) || "N/A";
+      var arch = rec.detected_arch || prof.detected_format || "auto";
+      var fns = rec.decompiled_functions_count || 0;
+      var svd = rec.total_svd_annotations || 0;
+      kpiEl.innerHTML =
+        '<div class="kpi-card"><div class="kpi-label">Chip / MCU</div><div class="kpi-val">' + escHtml(String(chip)) + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Arch / Format</div><div class="kpi-val">' + escHtml(String(arch)) + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">MCU Functions / SVD</div><div class="kpi-val">' + escHtml(String(fns) + " / " + String(svd)) + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Asset Previews</div><div class="kpi-val">' + escHtml(String(media.length)) + '</div></div>';
+    }
+    var stackEl = document.getElementById("iot-stack-box");
+    if (stackEl) {
+      var fws = Array.isArray(prof.frameworks_and_projects) ? prof.frameworks_and_projects.map(function (x) { return x.name; }) : [];
+      var libs = Array.isArray(prof.libraries) ? prof.libraries.map(function (x) { return x.name; }) : [];
+      var buses = Array.isArray(prof.hardware_buses_and_drivers) ? prof.hardware_buses_and_drivers : [];
+      var urls = Array.isArray(prof.endpoints_and_urls) ? prof.endpoints_and_urls.slice(0, 12) : [];
+      stackEl.innerHTML =
+        '<div><strong>Frameworks:</strong> ' + escHtml(fws.join(", ") || "-") + '</div>' +
+        '<div><strong>Libraries:</strong> ' + escHtml(libs.join(", ") || "-") + '</div>' +
+        '<div><strong>HW Buses:</strong> ' + escHtml(buses.join(", ") || "-") + '</div>' +
+        '<div><strong>Endpoints:</strong> <span class="mono">' + escHtml(urls.join(" | ") || "-") + '</span></div>' +
+        (diff ? '<div><strong>Firmware Diff:</strong> ' + escHtml(String(diff.changed_4k_pages || 0) + "/" + String(diff.total_4k_pages || 0) + " pages changed (sim=" + String(diff.string_jaccard_similarity || 0) + ")") + '</div>' : '');
+    }
+    var fnEl = document.getElementById("iot-funcs-box");
+    if (fnEl) {
+      var flist = Array.isArray(rec.functions) ? rec.functions : [];
+      if (flist.length > 0) {
+        fnEl.innerHTML = flist.map(function (f) {
+          return '<div style="padding:4px 0;border-bottom:1px solid var(--border-soft)"><span class="mono">' +
+            escHtml(f.address_hex || "") + '</span> <strong>' + escHtml(f.name || "") +
+            '</strong> <span class="badge badge-info">' + escHtml(f.analysis_status || "") +
+            '</span> (insns=' + escHtml(String(f.instruction_count || 0)) + ', svd=' + escHtml(String(f.svd_hits || 0)) + ')</div>';
+        }).join("");
+      } else {
+        fnEl.innerHTML = '<div style="color:var(--ink-3)">Chạy <code>cuts mcu-reconstruct &lt;fw.bin&gt; --out &lt;dir&gt;</code> để sinh dữ liệu IoT/MCU vào workspace.</div>';
+      }
+    }
+    var robEl = document.getElementById("iot-robotics-box");
+    if (robEl) {
+      var rob = iot.robotics || null;
+      var nn = iot.embedded_nn || (rob && rob.embedded_nn_summary) || null;
+      var xz = prof.xiaozhi_matrix || null;
+      var wui = iot.web_ui || (rec && rec.web_ui) || null;
+      var parts = [];
+      if (rob) {
+        var busesR = Array.isArray(rob.actuator_buses) ? rob.actuator_buses.map(function (x) { return x.name; }) : [];
+        var sensR = Array.isArray(rob.sensors_and_imus) ? rob.sensors_and_imus.map(function (x) { return x.name; }) : [];
+        parts.push('<div><strong>Archetype:</strong> ' + escHtml(rob.robot_archetype || "-") + '</div>');
+        parts.push('<div><strong>Actuators:</strong> ' + escHtml(busesR.join(", ") || "-") + '</div>');
+        parts.push('<div><strong>IMU / Sensors:</strong> ' + escHtml(sensR.join(", ") || "-") + '</div>');
+        if (rob.dynamixel_protocol_2 && rob.dynamixel_protocol_2.detected) {
+          parts.push('<div><strong>Dynamixel 2.0:</strong> ' + escHtml((rob.dynamixel_protocol_2.servo_models || []).join(", ") || "Detected") + '</div>');
+        }
+      }
+      if (nn) {
+        var wb = Array.isArray(nn.weight_blocks) ? nn.weight_blocks.length : 0;
+        var tf = Array.isArray(nn.tflite_models) ? nn.tflite_models.length : 0;
+        parts.push('<div><strong>Edge-AI NN / RL:</strong> ' + escHtml(String(nn.total_parameters_recovered || 0) + ' params (' + String(wb) + ' f32 blocks, ' + String(tf) + ' TFL3 models)') + '</div>');
+      }
+      if (xz) {
+        parts.push('<div><strong>Xiaozhi Engine:</strong> ' + escHtml(xz.audio_engine || "-") + (xz.matched_board_dir ? ' · Board: ' + escHtml(xz.matched_board_dir) : '') + '</div>');
+      }
+      if (wui && Array.isArray(wui.pages_extracted)) {
+        parts.push('<div><strong>Embedded Web UI:</strong> ' + escHtml(String(wui.pages_extracted.length) + ' HTML pages, ' + String((wui.http_routes || []).length) + ' routes') + '</div>');
+      }
+      robEl.innerHTML = parts.length > 0 ? parts.join("") : '<div style="color:var(--ink-3)">Chạy <code>cuts robotics-inspect</code> hoặc <code>cuts mcu-nn-extract</code> để hiện hồ sơ Robotics &amp; Edge-AI.</div>';
+    }
+    var medEl = document.getElementById("iot-media-grid");
+    if (medEl) {
+      medEl.innerHTML = media.length > 0 ? media.map(function (m) {
+        return '<div style="border:1px solid var(--border-soft);border-radius:6px;padding:6px;width:116px;text-align:center">' +
+          '<img src="' + escHtml(m.data_uri) + '" alt="' + escHtml(m.path) + '" style="max-width:96px;max-height:96px;image-rendering:pixelated;display:block;margin:0 auto 4px" />' +
+          '<div class="mono" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(m.path) + '</div></div>';
+      }).join("") : '<div style="color:var(--ink-3);font-size:12px">Chưa có ảnh PNG/GIF trong workspace.</div>';
+    }
+    var rawEl = document.getElementById("iot-raw-pre");
+    if (rawEl) {
+      rawEl.textContent = JSON.stringify({
+        live: iot.live,
+        profile: prof,
+        reconstruct_summary: rec.detected_chip ? {
+          chip: rec.detected_chip,
+          arch: rec.detected_arch,
+          base: rec.base_address_hex,
+          entry: rec.entry_address_hex,
+          discovered: rec.total_discovered_functions,
+          decompiled: rec.decompiled_functions_count,
+          svd_hits: rec.total_svd_annotations,
+        } : null,
+        srmodels: iot.srmodels,
+        fw_diff: diff,
+      }, null, 2);
+    }
+  }
+
   function renderDfirViews() {
     renderTriageView();
     renderEntropyView();
@@ -4061,6 +4528,7 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
     renderRetypeView();
     renderSwiftView();
     renderArchivesView();
+    renderIotView();
   }
 
   function renderTriageView() {

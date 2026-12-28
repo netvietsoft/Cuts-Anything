@@ -143,6 +143,53 @@ fn aarch64_batch25_elf() -> Vec<u8> {
                 0xd65f_03c0,
             ],
         ),
+        // 0x1100: floatSink2(w0, x1, s0, s1) -> float (`str w0, [x1]; fadd s0, s0, s1; ret`)
+        (
+            "floatSink2",
+            0x1100,
+            &[0xb900_0020, 0x1e21_2800, 0xd65f_03c0],
+        ),
+        // 0x1120: fcselFloatReturn(w0, s0, s1) -> float (`cmp w0, #0; fcsel s0, s0, s1, gt; ret`)
+        (
+            "fcselFloatReturn",
+            0x1120,
+            &[0x7100_001f, 0x1e21_cc00, 0xd65f_03c0],
+        ),
+        // 0x1140: spareFloatArgCaller (`fadd s1, s0, s2; bl floatSink2`) where `s0` is read by `s1`
+        (
+            "spareFloatArgCaller",
+            0x1140,
+            &[
+                0xa9bf_7bfd,
+                0x1e22_2801,
+                0x97ff_ffee,
+                0xa8c1_7bfd,
+                0xd65f_03c0,
+            ],
+        ),
+        // 0x1160: partialFprVaFn (`v2..v7` suffix FPR save + Clang 64-bit `movn x8, #0x5f, lsl #32; movk x8, #0xffc8`)
+        (
+            "partialFprVaFn",
+            0x1160,
+            &[
+                0xd103_83ff,
+                0xad00_0fe2,
+                0xad01_17e4,
+                0xad02_1fe6,
+                0xa906_8be1,
+                0xa907_93e3,
+                0xa908_9be5,
+                0xf900_4fe7,
+                0x92c0_0be8,
+                0xf29f_f908,
+                0xf900_5fe8,
+                0x1e21_2800,
+                0xbd00_0000,
+                0x5280_0000,
+                0x9103_83ff,
+                0xd65f_03c0,
+            ],
+        ),
     ];
 
     let mut text = Vec::new();
@@ -330,7 +377,10 @@ fn aarch64_batch25_sound_cases_sweep_complete() {
         rows.insert(addr.to_owned(), (status.to_owned(), code));
     }
 
-    for addr in ["0x1000", "0x1010", "0x1020", "0x1060", "0x10c0", "0x10e0"] {
+    for addr in [
+        "0x1000", "0x1010", "0x1020", "0x1060", "0x10c0", "0x10e0", "0x1100", "0x1120", "0x1140",
+        "0x1160",
+    ] {
         let (status, code) = rows
             .get(addr)
             .unwrap_or_else(|| panic!("missing row for {addr} in TSV:\n{tsv}"));
@@ -354,5 +404,22 @@ fn aarch64_batch25_sound_cases_sweep_complete() {
     assert!(
         !header.contains("float") && !header.contains("double") && !header.contains("uint128_t"),
         "earlyCheckLargeVaFn header unexpectedly contains float/double/uint128_t: {header}\n{va_code}"
+    );
+
+    let (_, partial_va_code) = &rows["0x1160"];
+    let partial_va_header = partial_va_code
+        .lines()
+        .find(|line| {
+            let trimmed = line.trim();
+            !trimmed.is_empty() && !trimmed.starts_with("//")
+        })
+        .unwrap_or("");
+    assert!(
+        partial_va_header.contains("v0")
+            && partial_va_header.contains("v1")
+            && !["v2", "v3", "v4", "v5", "v6", "v7", "x1", "x2", "x3", "x4", "x5", "x6", "x7"]
+                .iter()
+                .any(|reg| partial_va_header.contains(reg)),
+        "partialFprVaFn header should declare v0/v1 without spilling v2..v7 or x1..x7: {partial_va_header}\n{partial_va_code}"
     );
 }

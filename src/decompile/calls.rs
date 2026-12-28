@@ -1329,6 +1329,15 @@ fn written_lane(function: &Function, value: ValueId, depth: u8) -> Option<FloatL
                 _ => None,
             }
         }
+        Op::Select { t, f, .. } if depth < 4 => {
+            let left = written_lane(function, *t, depth + 1)?;
+            let right = written_lane(function, *f, depth + 1)?;
+            match (left, right) {
+                (FloatLane::Register, other) | (other, FloatLane::Register) => Some(other),
+                (a, b) if a == b => Some(a),
+                _ => Some(FloatLane::Register),
+            }
+        }
         Op::Phi { inputs, .. } if depth < 4 && inputs.len() <= 16 => {
             let mut lane = None;
             for &(_, input) in inputs.iter() {
@@ -1391,7 +1400,12 @@ fn is_computed_vector_value(function: &Function, value: ValueId, depth: u8) -> b
         return false;
     }
     match &function.value(value).op {
-        Op::Bin(..) | Op::Not(_) | Op::Neg(_) | Op::Insert { .. } => true,
+        Op::Bin(..)
+        | Op::Not(_)
+        | Op::Neg(_)
+        | Op::Insert { .. }
+        | Op::Load { .. } => true,
+        Op::Ext { v, .. } => matches!(function.value(*v).bits, 64 | 128),
         Op::Intrinsic { name, .. } => !matches!(
             function.intrinsics.get(*name as usize),
             Some(super::hir::IntrinsicDef::Effect { effect, .. })
@@ -3296,7 +3310,13 @@ fn arguments_with_format(
             return None;
         }
         let (value, lane) = float_lane(function, arg.value).or_else(|| {
-            if function.wave9_native
+            if use_ordered_floats
+                && function.value(arg.value).bits == 128
+                && function.value(arg.value).class == Class::Int
+                && is_computed_vector_value(function, arg.value, 0)
+            {
+                Some((arg.value, FloatLane::Register))
+            } else if function.wave9_native
                 && function.value(arg.value).class == Class::Int
                 && matches!(function.value(arg.value).bits, 16 | 32 | 64 | 128)
             {
@@ -3638,14 +3658,20 @@ fn arguments_with_format(
                     },
                 });
             } else {
-                if !is_set || arg.spare {
+                let proven_by_callee_bound =
+                    max_floats.is_some_and(|bound| (1..=8).contains(&bound) && nsrn < usize::from(bound));
+                if !is_set || (arg.spare && !proven_by_callee_bound) {
                     break;
                 }
                 out.push(RecoveredArg {
                     place: ArgPlace::Register(var),
                     float: Some(lane),
                     value,
-                    confidence: Confidence::Medium,
+                    confidence: if arg.spare {
+                        Confidence::Low
+                    } else {
+                        Confidence::Medium
+                    },
                 });
             }
         }
@@ -4034,23 +4060,59 @@ fn describe(
                 .then(|| super::emit::whole_byte_swap(function, value))
                 .flatten()
                 .unwrap_or(value);
-            match loaded_slot(function, value)
-                .and_then(|address| Some((address, callees.slot_name(address)?)))
-            {
-                // The target is read from a fixed slot that a table binds
-                // to an import: the call goes to that import as long as
-                // nothing rewrote the slot, which is what the loader
-                // tables promise for import slots.
-                Some((address, name)) => {
-                    slot = Some(address);
-                    (
-                        CalleeKind::Symbol,
-                        Some(super::callees::c_identifier(&name)),
-                        None,
-                        Some(Callee::Slot(address)),
-                    )
+            let stripped = authenticated_pointer(function, value).unwrap_or(value);
+            let const_target = declared_format.is_some().then(|| {
+                let Op::Const(c) = function.values.get(stripped as usize)?.op else {
+                    return None;
+                };
+                let addr = u64::try_from(c.get()).ok()?;
+                if let Some(sym_name) = callees.name(addr) {
+                    Some((CalleeKind::Symbol, super::callees::c_identifier(&sym_name), addr, None))
+                } else {
+                    let inf_name = callees.inferred_name(addr)?;
+                    let ev = callees
+                        .name_evidence(addr)
+                        .or_else(|| Some("inferred".to_owned()));
+                    Some((CalleeKind::Address, super::callees::c_identifier(&inf_name), addr, ev))
                 }
-                None => (CalleeKind::Indirect, None, None, None),
+            }).flatten();
+            if let Some((ckind, cname, caddr, cev)) = const_target {
+                if cev.is_some() {
+                    inferred = cev;
+                }
+                (ckind, Some(cname), Some(caddr), Some(Callee::Address(caddr)))
+            } else {
+                match loaded_slot(function, value) {
+                    Some(address) => {
+                        if let Some(name) = callees.slot_name(address) {
+                            slot = Some(address);
+                            (
+                                CalleeKind::Symbol,
+                                Some(super::callees::c_identifier(&name)),
+                                None,
+                                Some(Callee::Slot(address)),
+                            )
+                        } else if declared_format.is_some()
+                            && let Some(lit) = callees.constant_literals()
+                            && let ptr_bits = function.value(stripped).bits
+                            && matches!(ptr_bits, 32 | 64)
+                            && let Some(method_va) = lit.read_only_value(address, ptr_bits)
+                            && let Ok(method_addr) = u64::try_from(method_va)
+                            && let Some(sym_name) = callees.name(method_addr)
+                        {
+                            inferred = Some("vtable_slot".to_owned());
+                            (
+                                CalleeKind::Symbol,
+                                Some(super::callees::c_identifier(&sym_name)),
+                                Some(method_addr),
+                                Some(Callee::Address(method_addr)),
+                            )
+                        } else {
+                            (CalleeKind::Indirect, None, None, None)
+                        }
+                    }
+                    None => (CalleeKind::Indirect, None, None, None),
+                }
             }
         }
     };
@@ -4174,7 +4236,9 @@ fn describe(
         let callee_symbol = match callee {
             Some(Callee::Import { name, .. }) => name.map(str::to_owned),
             Some(Callee::Slot(slot_addr)) => callees.raw_slot_name(slot_addr),
-            Some(Callee::Address(addr)) => callees.raw_name(addr),
+            Some(Callee::Address(addr)) => callees
+                .raw_name(addr)
+                .or_else(|| callees.defined_name(addr)),
             None => None,
         };
         arguments_with_format(

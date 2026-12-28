@@ -1332,7 +1332,7 @@ fn extract_pool_offsets_from_body(body: &[u8], arch: &str) -> Vec<u32> {
         for w_bytes in body.chunks_exact(4) {
             let w = u32::from_le_bytes([w_bytes[0], w_bytes[1], w_bytes[2], w_bytes[3]]);
             // `add rTmp, r5, #rot_imm` (`0xe285_xxxx`)
-            if (w & 0xfff0_0000) == 0xe285_0000 {
+            if (w & 0xffff_0000) == 0xe285_0000 {
                 let rd = (w >> 12) & 0xf;
                 let hi = decode_arm32_modified_imm(w & 0xfff);
                 pending_hi = Some((rd, hi, 3));

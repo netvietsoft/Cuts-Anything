@@ -863,7 +863,7 @@ fn lookup_311(opcode: u8, arg: u32) -> OpSpec {
         132 => OpSpec::new(
             "MAKE_FUNCTION",
             OpKind::MakeFunction {
-                has_qualname: true,
+                has_qualname: false,
                 arg,
             },
         ),

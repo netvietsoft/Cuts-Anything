@@ -11,9 +11,10 @@
 //! (2 or 3 bytes, the Code Density option's narrow forms included). This
 //! module maps decoder flow to the analysis' control-flow kinds and keeps a
 //! compact copy of each decode for the analysis' instruction stream.
-//! Zero-overhead loops (`loop`, `loopnez`, `loopgtz`) have an implicit
-//! back edge from the loop end that the graph cannot show: their flow is
-//! unknown, so a function that uses one is `partial` there.
+//! Zero-overhead loops (`loop`, `loopnez`, `loopgtz`) set `LBEG`/`LEND`/`LCOUNT`
+//! and conditionally skip to `LEND` (for `loopnez`/`loopgtz`) or enter the loop
+//! body (`loop`), so control flow continues through both targets without
+//! stopping the function graph as `partial`.
 
 use iced_x86::FlowControl;
 
@@ -60,8 +61,7 @@ pub(crate) fn flow_control(flow: Flow) -> Option<FlowControl> {
         Flow::IndirectBranch => FlowControl::IndirectBranch,
         Flow::Return => FlowControl::Return,
         Flow::Trap => FlowControl::Exception,
-        // The loop end's implicit back edge is not representable.
-        Flow::Loop => return None,
+        Flow::Loop => FlowControl::ConditionalBranch,
     })
 }
 
@@ -93,14 +93,11 @@ impl Compact {
     }
 
     pub(crate) fn target(&self) -> Option<u64> {
-        self.instruction
-            .filter(|i| i.flow != Flow::Loop)
-            .and_then(|i| i.target)
+        self.instruction.and_then(|i| i.target)
     }
 
     pub(crate) fn unknown_flow(&self) -> bool {
-        (self.instruction.is_none() && self.complete)
-            || self.instruction.is_some_and(|i| i.flow == Flow::Loop)
+        self.instruction.is_none() && self.complete
     }
 
     pub(crate) fn next_ip(&self, address: u64) -> u64 {

@@ -84,6 +84,22 @@ pub(super) fn lift_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
 }
 
 fn gaps_scalar(word: u32) -> Option<Lifted> {
+    // AdvSIMD scalar SQABS / SQNEG (`0 1 U 11110 size 10000 00111 10 Rn Rd`,
+    // e.g. `sqabs s0, s1` = `0x5ea0_7820`, `sqneg d0, d1` = `0x7ee0_7820`).
+    if word & 0xdf3f_fc00 == 0x5e20_7800 {
+        let unsigned = word & (1 << 29) != 0;
+        let size = (word >> 22) & 3;
+        let lane = 8u8 << size;
+        let rn = (word >> 5) & 31;
+        return Some((
+            Aarch64IntrinsicOp::SaturatingUnary {
+                negate: unsigned,
+                bits: lane,
+                lane,
+            },
+            vec![read_v(rn, lane)],
+        ));
+    }
     // ADDP Dd, Vn.2D (scalar pairwise reduce 2d).
     if word & 0xffff_fc00 == 0x5ef1_b800 {
         return Some((
@@ -123,7 +139,7 @@ fn gaps_scalar(word: u32) -> Option<Lifted> {
         }
     }
     // AdvSIMD scalar 64-bit compare against zero (`cmeq/cmge/cmgt/cmle/cmlt Dd, Dn, #0`).
-    if word & 0xdfbf_0c00 == 0x5ee0_0800 {
+    if word & 0xdffe_0c00 == 0x5ee0_0800 {
         let unsigned = word & (1 << 29) != 0;
         let opcode = (word >> 12) & 31;
         let condition = match (unsigned, opcode) {
@@ -221,10 +237,10 @@ fn gaps_two_register(word: u32) -> Option<Lifted> {
     if word & 0x9f3f_fc00 == 0x0e20_7800 {
         let lane = 8u8 << size;
         if lane < bits {
-            let op = if unsigned {
-                Aarch64IntrinsicOp::Negate { bits, lane }
-            } else {
-                Aarch64IntrinsicOp::LaneAbsolute { bits, lane }
+            let op = Aarch64IntrinsicOp::SaturatingUnary {
+                negate: unsigned,
+                bits,
+                lane,
             };
             return Some((op, vec![read_v(rn, bits)]));
         }

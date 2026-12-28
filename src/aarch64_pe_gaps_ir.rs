@@ -40,6 +40,7 @@ pub(crate) fn candidate(word: u32) -> bool {
     structure_shape(word).is_some()
         || lane_shape(word).is_some()
         || signed_register_offset(word).is_some()
+        || mte_tag_store(word).is_some()
         || super::aarch64_fp_ir::lift_negated_multiply(word).is_some()
         || super::aarch64_fp_ir::lift_scalar_gaps(word).is_some()
         || super::aarch64_vector_fp::lift_gaps(word).is_some()
@@ -48,6 +49,9 @@ pub(crate) fn candidate(word: u32) -> bool {
 }
 
 pub(super) fn lift(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
+    if let Some(lifted) = mte_tag_store(word) {
+        return Some(lifted);
+    }
     if let Some(lifted) = super::aarch64_fp_ir::lift_negated_multiply(word)
         .or_else(|| super::aarch64_fp_ir::lift_scalar_gaps(word))
     {
@@ -488,6 +492,68 @@ fn structures(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
             address.index = Some(slice);
             effects.push(write(base, 64, true, Value::Address { address, bits: 64 })?);
         }
+    }
+    Some((LiftStatus::Exact, effects))
+}
+
+/// Armv8.5-A MTE tag store instructions (`STG`, `STZG`, `ST2G`, `STZ2G`):
+/// `11011001 opc(23:22) 1 imm9(20:12) op2(11:10) Rn(9:5) Xt(4:0)` with `op2` in `0b01..=0b11`
+/// (`0b01` = post-index, `0b10` = signed offset, `0b11` = pre-index).
+/// Models 16-byte (`STZG`) and 32-byte (`STZ2G`) memory zeroing plus base register writeback.
+fn mte_tag_store(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
+    if (word & 0xff20_0000) != 0xd920_0000 {
+        return None;
+    }
+    let op2 = (word >> 10) & 3;
+    if !matches!(op2, 1..=3) {
+        return None;
+    }
+    let opc = (word >> 22) & 3;
+    let zero_data = (opc & 1) != 0;
+    let two_granules = (opc & 2) != 0;
+    let imm9 = ((word >> 12) & 0x1ff) as i32;
+    let simm = i64::from(if (imm9 & 0x100) != 0 {
+        imm9 - 512
+    } else {
+        imm9
+    }) * 16;
+    let rn = (word >> 5) & 31;
+    let post_index = op2 == 1;
+    let pre_index = op2 == 3;
+    let mem_off = if post_index { 0 } else { simm };
+
+    let mut effects = Vec::new();
+    if zero_data {
+        effects.push(Effect::Write {
+            destination: Location::Memory {
+                address: memory_address(rn, mem_off),
+                bits: 128,
+            },
+            value: Value::Constant {
+                value: 0,
+                bits: 128,
+            },
+            zero_extend_upper: false,
+        });
+        if two_granules {
+            effects.push(Effect::Write {
+                destination: Location::Memory {
+                    address: memory_address(rn, mem_off + 16),
+                    bits: 128,
+                },
+                value: Value::Constant {
+                    value: 0,
+                    bits: 128,
+                },
+                zero_extend_upper: false,
+            });
+        }
+    }
+    if (post_index || pre_index) && simm != 0 {
+        effects.push(memory_writeback(rn, simm));
+    }
+    if effects.is_empty() {
+        effects.push(Effect::Nop);
     }
     Some((LiftStatus::Exact, effects))
 }

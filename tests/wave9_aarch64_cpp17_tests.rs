@@ -197,3 +197,184 @@ jfloatArray getFaceRect(JNIEnv* env, jobject thiz, uint64_t faceData, int32_t id
     }
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn upgrade_1_2_3_runtime_operators_shared_link_and_oop_inheritance_compile() {
+    use std::collections::{BTreeMap, BTreeSet};
+    use cuts::cpp_class_recovery::{
+        ClassHierarchyInfo, ClassMethodInput, emit_class_cpp_shard, emit_class_hpp,
+        recover_class_spec_with_hierarchy,
+    };
+
+    let tmp = std::env::temp_dir().join("cuts_upgrade_123_test");
+    let _ = fs::remove_dir_all(&tmp);
+    let inc = tmp.join("include");
+    let src = tmp.join("src");
+    fs::create_dir_all(&inc).unwrap();
+    fs::create_dir_all(&src).unwrap();
+    cpp_runtime_assets::write_runtime_and_sdk_stubs(&inc).unwrap();
+
+    // #1 + #2: forward_decls + rodata_init.cpp + EGL/GLES3/FieldRef unary & cross-type ops
+    fs::write(
+        inc.join("forward_decls.hpp"),
+        r#"#pragma once
+#include "cuts_runtime.hpp"
+#include <jni.h>
+#include <android/log.h>
+#include <GLES3/gl3.h>
+#include <EGL/egl.h>
+#include "windows_cuts.h"
+
+extern cuts::GlobalSlot g_1000;
+void BaseReset_100(uint8_t* arg0);
+uint32_t DerivedRun_200(uint8_t* arg0, uint32_t arg1);
+"#,
+    )
+    .unwrap();
+    fs::write(
+        src.join("rodata_init.cpp"),
+        r#"#include "forward_decls.hpp"
+cuts::GlobalSlot g_1000 = cuts::GlobalSlot::from_words({0x67452301efcdab89ull, 0x98badcfe10325476ull});
+"#,
+    )
+    .unwrap();
+
+    // #3: Recover Base (all direct fields + static_assert(offsetof)) and Derived : public Base + virtual slot
+    let p_base = vec![("uint8_t*".to_owned(), "arg0".to_owned())];
+    let body_base = vec![
+        "    cuts::mem<uint32_t>(arg0) = 0x67452301;".to_owned(),
+        "    cuts::mem<uint64_t>(arg0 + 0x10) = g_1000;".to_owned(),
+    ];
+    let base_items = vec![ClassMethodInput {
+        va: 0x100,
+        c_name: "BaseReset_100",
+        display_name: "BaseFilter::Reset",
+        return_type: "void",
+        params: &p_base,
+        body: &body_base,
+        is_partial: false,
+    }];
+    let base_spec = recover_class_spec_with_hierarchy(
+        "BaseFilter",
+        &base_items,
+        &BTreeSet::new(),
+        None,
+        &BTreeSet::new(),
+    )
+    .expect("BaseFilter spec");
+    assert!(base_spec.all_direct_fields);
+    let base_hpp = emit_class_hpp(&base_spec, &base_items);
+    assert!(base_hpp.contains("static_assert(offsetof(BaseFilter, m_u64_10) == 0x10"), "{base_hpp}");
+    let base_cpp = emit_class_cpp_shard(&base_spec, &base_items, &base_spec.methods);
+    assert!(base_cpp.contains("this->m_u64_10 = g_1000;"), "{base_cpp}");
+    fs::write(inc.join("BaseFilter.hpp"), &base_hpp).unwrap();
+    fs::write(src.join("BaseFilter.cpp"), &base_cpp).unwrap();
+
+    let p_der = vec![
+        ("uint8_t*".to_owned(), "arg0".to_owned()),
+        ("uint32_t".to_owned(), "arg1".to_owned()),
+    ];
+    let body_der = vec![
+        "    cuts::field_at(arg0, 0x20) = arg1;".to_owned(),
+        "    cuts::AnyVal av(static_cast<uint64_t>(arg1));".to_owned(),
+        "    uint64_t neg = -cuts::field_at(arg0, 0x20);".to_owned(),
+        "    uint64_t mul = av * cuts::field_at(arg0, 0x20);".to_owned(),
+        "    float vec4[4] = {1.0f, 2.0f, 3.0f, 4.0f};".to_owned(),
+        "    cuts::field_at(arg0, 0x30) = vec4;".to_owned(),
+        "    (void)eglGetError();".to_owned(),
+        "    (void)eglGetProcAddress(\"glIsTexture\");".to_owned(),
+        "    (void)glIsTexture(1);".to_owned(),
+        "    return static_cast<uint32_t>(neg + mul + cuts::to_u64(vec4));".to_owned(),
+    ];
+    let der_items = vec![ClassMethodInput {
+        va: 0x200,
+        c_name: "DerivedRun_200",
+        display_name: "DerivedFilter::Run",
+        return_type: "uint32_t",
+        params: &p_der,
+        body: &body_der,
+        is_partial: false,
+    }];
+    let mut vslots = BTreeMap::new();
+    vslots.insert(0x200u64, 0usize);
+    let hier = ClassHierarchyInfo {
+        base_classes: vec!["BaseFilter".to_owned()],
+        virtual_slots: vslots,
+    };
+    let mut known_bases = BTreeSet::new();
+    known_bases.insert("BaseFilter".to_owned());
+    let der_spec = recover_class_spec_with_hierarchy(
+        "DerivedFilter",
+        &der_items,
+        &BTreeSet::new(),
+        Some(&hier),
+        &known_bases,
+    )
+    .expect("DerivedFilter spec");
+    assert_eq!(der_spec.base_class.as_deref(), Some("BaseFilter"));
+    let der_hpp = emit_class_hpp(&der_spec, &der_items);
+    assert!(der_hpp.contains("struct DerivedFilter : public BaseFilter"), "{der_hpp}");
+    assert!(der_hpp.contains("virtual uint32_t Run(uint32_t arg1);"), "{der_hpp}");
+    assert!(der_hpp.contains("[vtable slot #0]"), "{der_hpp}");
+    let der_cpp = emit_class_cpp_shard(&der_spec, &der_items, &der_spec.methods);
+    fs::write(inc.join("DerivedFilter.hpp"), &der_hpp).unwrap();
+    fs::write(src.join("DerivedFilter.cpp"), &der_cpp).unwrap();
+
+    // Verify full SharedLink on Host clang++ (links rodata_init.o + BaseFilter.o + DerivedFilter.o + sdk stubs!)
+    let host_link =
+        verify_syntax::verify_cpp17_project(&tmp, CppVerifyLevel::SharedLink, false).unwrap();
+    if host_link.tool != "none" {
+        assert!(host_link.valid, "host shared link failed: {host_link:?}");
+        assert_eq!(host_link.pass_rate_pct, 100.0);
+    }
+
+    // Verify full SharedLink on Android NDK clang++ (links into real libreconstructed.so!)
+    let ndk_link =
+        verify_syntax::verify_cpp17_project(&tmp, CppVerifyLevel::SharedLink, true).unwrap();
+    if ndk_link.tool != "none" {
+        assert!(ndk_link.valid, "NDK shared link failed: {ndk_link:?}");
+        assert_eq!(ndk_link.pass_rate_pct, 100.0);
+    }
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn upgrade_6_win32_sse_and_arm32_jni_support() {
+    use cuts::decompile::jni_vtable::{jni_invoke_slot_name_arm32, jni_native_slot_name_arm32};
+
+    // Win32 SDK constants
+    let win_raw = r#"
+void open_win() {
+    HANDLE h = CreateFileA("data.pk2", 0x80000000, 1, 0, 3, 0, 0);
+    void* mem = VirtualAlloc(0, 4096, 0x3000, 0x40);
+    WaitForSingleObject(h, 0xffffffff);
+}
+"#;
+    let (win_out, win_stats) = symbolize_sdk_and_fix_jni(win_raw, None);
+    assert!(win_out.contains("cuts_win32::kGenericRead"), "{win_out}");
+    assert!(win_out.contains("cuts_win32::kOpenExisting"), "{win_out}");
+    assert!(win_out.contains("cuts_win32::kMemCommit | cuts_win32::kMemReserve"), "{win_out}");
+    assert!(win_out.contains("cuts_win32::kPageExecuteReadWrite"), "{win_out}");
+    assert!(win_out.contains("cuts_win32::kInfinite"), "{win_out}");
+    assert!(win_stats.magic_constants_symbolized >= 5);
+
+    // x86 SSE/AVX & ARM32 VFP lowering
+    let fp_raw = r#"
+void x86_math(float a, float b) {
+    uint128_t v1 = __x86_mulss(xmm0=a, xmm1=0x40000000).xmm0;
+    uint128_t v2 = __x86_sse_addps(xmm0=va, xmm1=vb).xmm0;
+    uint128_t v3 = __arm_float_bits32_add(fpscr=fpscr, s0=a, s1=b).s0;
+}
+"#;
+    let (fp_out, fp_stats) = lower_float_expressions(fp_raw, NeonStyle::VectorOps);
+    assert!(fp_out.contains("(a * 2.0f)"), "{fp_out}");
+    assert!(fp_out.contains("cuts::f32x4::from_raw(va) + cuts::f32x4::from_raw(vb)"), "{fp_out}");
+    assert!(fp_out.contains("(a + b)"), "{fp_out}");
+    assert_eq!(fp_stats.intrinsics_lowered, 3);
+
+    // ARM32 ILP32 32-bit JNI & JavaVM offset tables (exact half of AArch64 LP64 offsets)
+    assert_eq!(jni_native_slot_name_arm32(0x18), Some("FindClass"));
+    assert_eq!(jni_native_slot_name_arm32(0x29c), Some("NewStringUTF"));
+    assert_eq!(jni_native_slot_name_arm32(0x44), Some("ExceptionClear"));
+    assert_eq!(jni_invoke_slot_name_arm32(0x14), Some("DetachCurrentThread"));
+}

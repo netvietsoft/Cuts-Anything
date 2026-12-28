@@ -1414,6 +1414,326 @@ fn render_redesign_gallery_html(r: &AppDossierReport) -> String {
     h
 }
 
+/// Universal Reverse-Engineering Assistant (REA) dossier options (Wave W8).
+#[derive(Debug, Clone)]
+pub struct ReaDossierOptions {
+    pub output_dir: Option<PathBuf>,
+    pub game_mode: bool,
+    pub max_items: usize,
+}
+
+impl Default for ReaDossierOptions {
+    fn default() -> Self {
+        Self {
+            output_dir: None,
+            game_mode: false,
+            max_items: 64,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReaDossierReport {
+    pub status: String,
+    pub input_path: String,
+    pub artifact_kind: String,
+    pub target_category: String,
+    pub summary_bullets: Vec<String>,
+    pub recommended_commands: Vec<String>,
+    pub ai_context_pack_bytes: usize,
+    pub re_dossier_md: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_md: Option<String>,
+    pub written_files: Vec<String>,
+}
+
+/// Generate a universal `RE_DOSSIER.md`, optional `GAME.md`, and compact `ai_context_pack.json`
+/// for any binary, mobile app, web game, or archive (Wave W8, REA-Prompts / Awesome-REA inspired).
+pub fn generate_rea_dossier(path: &Path, opts: &ReaDossierOptions) -> Result<ReaDossierReport> {
+    ensure!(path.exists(), "path does not exist: {}", path.display());
+    let mut bullets = Vec::new();
+    let mut rec_cmds = Vec::new();
+    let mut extra_json = serde_json::Map::new();
+    let mut game_md: Option<String> = None;
+
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    let (artifact_kind, target_category) = if path.is_dir() {
+        let det = crate::web_game_kit::detect_web_game_engine(path).ok();
+        if let Some(d) = det {
+            let eng = d.engine.clone();
+            bullets.push(format!("Detected web/game directory engine: `{eng}` (`{}`)", d.category));
+            bullets.push(format!(
+                "Files: {} ({} bytes) | WASM: {} B | JS: {} B | Images: {} B | Audio: {} B",
+                d.total_files, d.total_bytes, d.wasm_bytes, d.js_bytes, d.image_bytes, d.audio_bytes
+            ));
+            rec_cmds.push(format!("cuts game-kit \"{}\" --out <DIR>", path.display()));
+            let mut gmd = String::new();
+            let _ = writeln!(gmd, "# GAME.md — Reverse Engineering Game Architecture\n");
+            let _ = writeln!(gmd, "- **Input:** `{}`", path.display());
+            let _ = writeln!(gmd, "- **Engine:** `{eng}` (`{}`)", d.category);
+            let _ = writeln!(gmd, "- **Recommended Pipeline:** `{}`", d.recommended_pipeline);
+            let _ = writeln!(gmd, "- **Total Files / Bytes:** {} / {}", d.total_files, d.total_bytes);
+            let _ = writeln!(gmd, "- **WASM / JS / Images / Audio Bytes:** {} / {} / {} / {}", d.wasm_bytes, d.js_bytes, d.image_bytes, d.audio_bytes);
+            let _ = writeln!(gmd, "\n## Primary Containers\n");
+            for c in d.primary_containers.iter().take(opts.max_items) {
+                let _ = writeln!(gmd, "- `{c}`");
+            }
+            game_md = Some(gmd);
+            extra_json.insert(
+                "game_detection".to_owned(),
+                serde_json::to_value(&d).unwrap_or(serde_json::Value::Null),
+            );
+            (eng, "game_directory".to_owned())
+        } else {
+            bullets.push(format!("Directory workspace at `{}`", path.display()));
+            ("directory".to_owned(), "workspace".to_owned())
+        }
+    } else if matches!(ext.as_str(), "apk" | "xapk" | "apks" | "aab") {
+        let dossier = build_app_dossier(
+            path,
+            &AppDossierOptions {
+                export_redesign: None,
+                show_secrets: false,
+                output_dir: None,
+                max_kotlin_classes: 0,
+            },
+        )?;
+        bullets.push(format!(
+            "Package: `{}` | Primary Engine: `{}` | DEX: {} | Native `.so`: {}",
+            dossier
+                .manifest
+                .package_name
+                .as_deref()
+                .unwrap_or("unknown"),
+            dossier.engine_stack.primary_engine,
+            dossier.engine_stack.dex_count,
+            dossier.engine_stack.native_lib_count
+        ));
+        bullets.push(format!(
+            "SDKs: {} | Security/Secret findings (redacted): {} | API routes: {}",
+            dossier.sdk_monetization_inventory.len(),
+            dossier.secrets_and_security.len(),
+            dossier.data_and_protocol.primary_app_api.len()
+        ));
+        rec_cmds.push(format!(
+            "cuts android-res \"{}\" --output <DIR>",
+            path.display()
+        ));
+        rec_cmds.push(format!(
+            "cuts dex-java \"{}\" --output-dir <DIR>",
+            path.display()
+        ));
+        rec_cmds.push(format!("cuts android-taint \"{}\"", path.display()));
+        if dossier
+            .engine_stack
+            .primary_engine
+            .to_ascii_lowercase()
+            .contains("unity")
+            || opts.game_mode
+        {
+            rec_cmds.push(format!(
+                "cuts csharp-ast \"{}\" --output-dir <DIR>",
+                path.display()
+            ));
+            let mut gmd = String::new();
+            let _ = writeln!(gmd, "# GAME.md — Mobile Game Analysis\n");
+            let _ = writeln!(
+                gmd,
+                "- **Package:** `{}`",
+                dossier
+                    .manifest
+                    .package_name
+                    .as_deref()
+                    .unwrap_or("unknown")
+            );
+            let _ = writeln!(gmd, "- **Engine:** `{}`", dossier.engine_stack.primary_engine);
+            let _ = writeln!(gmd, "- **ABIs:** `{:?}`", dossier.engine_stack.native_abis);
+            let _ = writeln!(gmd, "- **SDKs:** {}", dossier.sdk_monetization_inventory.len());
+            game_md = Some(gmd);
+        }
+        extra_json.insert(
+            "mobile_summary".to_owned(),
+            serde_json::json!({
+                "package_name": dossier.manifest.package_name,
+                "primary_engine": dossier.engine_stack.primary_engine,
+                "native_abis": dossier.engine_stack.native_abis,
+                "dex_count": dossier.engine_stack.dex_count,
+                "protectors": dossier.protectors,
+                "sdk_count": dossier.sdk_monetization_inventory.len(),
+            }),
+        );
+        (ext.clone(), "mobile_app".to_owned())
+    } else if ext == "pak" {
+        let bytes = fs::read(path)?;
+        if let Ok(pak) = crate::chromium_pak::unpack_chromium_pak_bytes(&bytes, None, 0) {
+            bullets.push(format!(
+                "Chromium DataPack v{} | {} resources | encoding={}",
+                pak.version, pak.resource_count, pak.encoding
+            ));
+            rec_cmds.push(format!(
+                "cuts pak-unpack \"{}\" --output <DIR>",
+                path.display()
+            ));
+            extra_json.insert(
+                "chromium_pak".to_owned(),
+                serde_json::json!({
+                    "version": pak.version,
+                    "resource_count": pak.resource_count,
+                    "encoding": pak.encoding,
+                }),
+            );
+            ("chromium_pak".to_owned(), "electron_chromium_pack".to_owned())
+        } else {
+            ("pak".to_owned(), "binary_archive".to_owned())
+        }
+    } else {
+        let kind_str = crate::artifact::kind(path)
+            .map(|k| format!("{k:?}"))
+            .unwrap_or_else(|_| "unknown".to_owned());
+        let file_len = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        bullets.push(format!(
+            "Artifact kind: `{kind_str}` | Size: {file_len} bytes"
+        ));
+        if let Ok(insp) = crate::artifact::inspect_page(path, 0, 16)
+            && let Some(img) = insp.image
+        {
+            bullets.push(format!(
+                "Architecture: `{}` | Entry: `{:?}` | Sections/Segments: {}",
+                img.architecture,
+                img.entry.map(|e| format!("0x{e:x}")),
+                img.segments.len()
+            ));
+            extra_json.insert(
+                "native_image".to_owned(),
+                serde_json::json!({
+                    "architecture": img.architecture,
+                    "entry": img.entry.map(|e| format!("0x{e:x}")),
+                    "segment_count": img.segments.len(),
+                }),
+            );
+        }
+        if let Ok(taint) = crate::taint_audit::audit_path(path, None) {
+            bullets.push(format!(
+                "Static taint surface: {} sources, {} sinks, {} co-occurrence findings",
+                taint.sources_found.len(),
+                taint.sinks_found.len(),
+                taint.findings.len()
+            ));
+        }
+        match ext.as_str() {
+            "swf" => {
+                rec_cmds.push(format!(
+                    "cuts swf-unpack \"{}\" --output <DIR>",
+                    path.display()
+                ));
+                if opts.game_mode {
+                    game_md = Some(format!(
+                        "# GAME.md — Flash SWF Game\n\n- **Input:** `{}`\n- **Recommended:** `cuts swf-unpack \"{}\" --output <DIR>`\n",
+                        path.display(),
+                        path.display()
+                    ));
+                }
+            }
+            "wasm" | "bin" => {
+                rec_cmds.push(format!(
+                    "cuts wasm-ast \"{}\" --output-dir <DIR>",
+                    path.display()
+                ));
+            }
+            "pyc" => {
+                rec_cmds.push(format!(
+                    "cuts pyc-dump \"{}\" --output-dir <DIR>",
+                    path.display()
+                ));
+            }
+            "js" | "mjs" | "cjs" => {
+                rec_cmds.push(format!(
+                    "cuts js-deobf \"{}\" --output <FILE>",
+                    path.display()
+                ));
+            }
+            _ => {
+                rec_cmds.push(format!(
+                    "cuts cpp-ast \"{}\" --compilable --output-dir <DIR>",
+                    path.display()
+                ));
+                rec_cmds.push(format!("cuts symexec \"{}\"", path.display()));
+                rec_cmds.push(format!(
+                    "cuts hook-gen \"{}\" --target frida",
+                    path.display()
+                ));
+            }
+        }
+        let cat = if matches!(ext.as_str(), "swf" | "wasm") || opts.game_mode {
+            "game_binary".to_owned()
+        } else {
+            "native_or_bytecode".to_owned()
+        };
+        (kind_str, cat)
+    };
+
+    let mut md = String::new();
+    let _ = writeln!(md, "# RE_DOSSIER.md — Cuts Anything v2.0 Reverse-Engineering Brief\n");
+    let _ = writeln!(md, "- **Target:** `{}`", path.display());
+    let _ = writeln!(md, "- **Detected Kind:** `{artifact_kind}` (`{target_category}`)");
+    let _ = writeln!(md, "\n## Key Observations\n");
+    for b in &bullets {
+        let _ = writeln!(md, "- {b}");
+    }
+    let _ = writeln!(md, "\n## Recommended Next Cuts Commands\n");
+    for cmd in &rec_cmds {
+        let _ = writeln!(md, "- `{cmd}`");
+    }
+
+    let ai_pack = serde_json::json!({
+        "schema": "cuts-ai-context-pack/v2",
+        "input_path": path.display().to_string(),
+        "artifact_kind": artifact_kind,
+        "target_category": target_category,
+        "summary_bullets": bullets,
+        "recommended_commands": rec_cmds,
+        "details": extra_json,
+    });
+    let mut ai_pack_str = serde_json::to_string_pretty(&ai_pack)?;
+    if ai_pack_str.len() > 32 * 1024 {
+        ai_pack_str.truncate(32 * 1024);
+    }
+
+    let mut written_files = Vec::new();
+    if let Some(dir) = &opts.output_dir {
+        fs::create_dir_all(dir)?;
+        let p_md = dir.join("RE_DOSSIER.md");
+        fs::write(&p_md, &md)?;
+        written_files.push(p_md.display().to_string());
+        let p_json = dir.join("ai_context_pack.json");
+        fs::write(&p_json, &ai_pack_str)?;
+        written_files.push(p_json.display().to_string());
+        if let Some(ref g) = game_md {
+            let p_game = dir.join("GAME.md");
+            fs::write(&p_game, g)?;
+            written_files.push(p_game.display().to_string());
+        }
+    }
+
+    Ok(ReaDossierReport {
+        status: "complete".to_owned(),
+        input_path: path.display().to_string(),
+        artifact_kind,
+        target_category,
+        summary_bullets: bullets,
+        recommended_commands: rec_cmds,
+        ai_context_pack_bytes: ai_pack_str.len(),
+        re_dossier_md: md,
+        game_md,
+        written_files,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

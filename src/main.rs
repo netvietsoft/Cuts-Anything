@@ -1088,6 +1088,9 @@ enum Command {
         /// Maximum number of matched modules to output.
         #[arg(long, default_value_t = 64)]
         max_modules: usize,
+        /// Write reconstructed standalone `.py` files into this directory (Wave W4).
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: Option<PathBuf>,
         /// Print reconstructed Python pseudocode text instead of JSON.
         #[arg(long)]
         text: bool,
@@ -2400,7 +2403,7 @@ enum Command {
     /// Statically detect or unpack a UPX-compressed ELF/PE executable (NRV2B/2D/2E/LZMA + CT).
     UpxUnpack {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
         #[arg(long)]
         inspect_only: bool,
@@ -2702,7 +2705,7 @@ enum Command {
     /// Reconstruct Go native binaries (`gopclntab`) into idiomatic `.go` packages and `go.mod`.
     GoAst {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         package_filter: Option<String>,
@@ -2712,6 +2715,9 @@ enum Command {
         oss_policy: String,
         #[arg(long, default_value = ".cuts")]
         store: PathBuf,
+        /// Include full `.go` file sources in stdout JSON even when `--output-dir` is set.
+        #[arg(long)]
+        inline_source: bool,
     },
     /// Reconstruct Rust native binaries (`_R` v0 & legacy) into idiomatic `.rs` modules and `Cargo.toml`.
     RustAst {
@@ -2871,11 +2877,13 @@ enum Command {
         #[arg(long)]
         zip_password: Option<String>,
     },
-    /// Inspect IoT firmware filesystems (SquashFS v4 `hsqs`, JFFS2 `0x1985`, UBIFS `0x06101831`).
+    /// Inspect or unpack IoT firmware filesystems (SquashFS v4 `hsqs`, JFFS2 `0x1985`, UBIFS `0x06101831`, CPIO `070701`).
     IotFs {
         path: PathBuf,
         #[arg(long)]
         zip_password: Option<String>,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
     },
     /// Append a PE32/PE32+ section (`--shift-headers`, overlay preservation, checksum update).
     PeAddSection {
@@ -3116,10 +3124,10 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Inspect or extract images, sounds, SymbolClass names, and ActionScript 3 DoABC blocks from a Flash `.swf` (`FWS`/`CWS`).
+    /// Inspect or extract images, sounds, SymbolClass names, AVM1/AVM2 scripts from a Flash `.swf` (`FWS`/`CWS`/`ZWS`).
     SwfUnpack {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         limit: usize,
@@ -3912,7 +3920,7 @@ enum Command {
     /// Reconstruct Android `res/layout/*.xml`, `res/values/*.xml`, View Containers & Dagger/Hilt DI graphs.
     AndroidRes {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: PathBuf,
         #[arg(long)]
         json: bool,
@@ -3961,7 +3969,7 @@ enum Command {
         export_redesign: Option<PathBuf>,
         #[arg(long)]
         show_secrets: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
         #[arg(long, default_value_t = 64)]
         max_kotlin_classes: usize,
@@ -4008,7 +4016,7 @@ enum Command {
         natives: Vec<PathBuf>,
         #[arg(long, default_value_t = 64)]
         max_classes: usize,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         hide_synthetic: bool,
@@ -4044,7 +4052,7 @@ enum Command {
         /// Keep raw Jetpack Compose `Composer`/`$changed`/`$default` boilerplate instead of cleaning it.
         #[arg(long)]
         raw_compose: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
@@ -4061,7 +4069,7 @@ enum Command {
         oss_policy: String,
         #[arg(long)]
         oss_cache: Option<PathBuf>,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         /// Optional persistent store directory for `--compilable` (defaults to `<output_dir>/.cuts_cpp17_store`).
         #[arg(long)]
@@ -4099,6 +4107,9 @@ enum Command {
         class_filter: Option<String>,
         #[arg(long)]
         max_types: Option<usize>,
+        /// Maximum native IL2CPP method bodies to lift into C# (default 512).
+        #[arg(long, default_value_t = 512)]
+        max_native_methods: usize,
         #[arg(long, default_value = "auto")]
         oss_policy: String,
         #[arg(long)]
@@ -4109,7 +4120,7 @@ enum Command {
         /// Run balanced-brace & lexical syntax verification on emitted `.cs` files.
         #[arg(long)]
         verify_syntax: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
@@ -4126,7 +4137,7 @@ enum Command {
         /// Emit only app-author Dart libraries (exclude `dart:*` and `package:flutter/*`).
         #[arg(long)]
         app_only: bool,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["out", "output"])]
         output_dir: Option<PathBuf>,
         #[arg(long)]
         json: bool,
@@ -4166,7 +4177,7 @@ enum Command {
     /// Inspect or unpack Windows desktop installers (`NSIS-3`, `7z` LZMA/LZMA2/BCJ/BCJ2/BZip2, Squirrel `.nupkg`, Inno, WiX Burn, MSI, CAB, RAR SFX).
     InstallerUnpack {
         path: PathBuf,
-        #[arg(long)]
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
         out: Option<PathBuf>,
         #[arg(long)]
         list_only: bool,
@@ -4272,6 +4283,377 @@ enum Command {
         /// Write a self-contained offline clickable HTML snapshot (`file:///` compatible) and exit.
         #[arg(long)]
         export_html: Option<PathBuf>,
+    },
+    /// Deobfuscate JavaScript files (string arrays, hex/unicode escapes, constant folding, property cleanup, Webpack modules).
+    JsDeobf {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+    },
+    /// Inspect or unpack Chromium/Electron DataPack `.pak` v4/v5 resource bundles with MIME sniffing.
+    PakUnpack {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+        #[arg(long, default_value_t = 4096)]
+        max_entries: usize,
+    },
+    /// Remap obfuscated Java/Kotlin sources using ProGuard/R8/Tiny v2 mapping files and/or Unicode identifier auto-deobfuscation.
+    Remap {
+        path: PathBuf,
+        #[arg(long)]
+        mapping: Option<PathBuf>,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        auto_unicode: bool,
+    },
+    /// Decompile a WebAssembly `.wasm` or compressed `.bin` (e.g., Playgama/Unity WebGL) into structured C-like AST functions.
+    WasmAst {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 128)]
+        max_functions: usize,
+    },
+    /// Run bounded symbolic execution and opaque-predicate / branch-constraint solving over a native function.
+    Symexec {
+        path: PathBuf,
+        #[arg(long, value_parser = parse_address)]
+        address: Option<u64>,
+        #[arg(long, value_parser = parse_address)]
+        target: Option<u64>,
+    },
+    /// Evaluate an ImHex-style `.hexpat` declarative binary struct template (inline string or `.hexpat` file path).
+    Hexpat {
+        path: PathBuf,
+        #[arg(long)]
+        pattern: String,
+    },
+    /// Generate benign Frida JS, GDB, or x64dbg function-tracing scripts from native exports or Android DEX classes.
+    HookGen {
+        path: PathBuf,
+        #[arg(long, default_value = "frida")]
+        target: String,
+        #[arg(long)]
+        filter: Option<String>,
+        #[arg(long, default_value_t = 64)]
+        max_hooks: usize,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+    },
+    /// Recover static Unreal Engine 4/5 C++ struct/class header layouts (`SDK_Structs.hpp`) from a binary.
+    UeSdk {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+    },
+    /// Inspect or unpack a `.NET 5–9` SingleFile AppHost bundle (`<PublishSingleFile>true</PublishSingleFile>`).
+    DotnetBundle {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output-dir"])]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        list_only: bool,
+    },
+    /// Export Perfare `Il2CppDumper`-compatible `script.json` and `il2cpp.h` from an IL2CPP APK/XAPK/metadata pair.
+    Il2cppPerfareExport {
+        path: PathBuf,
+        #[arg(long)]
+        metadata: Option<PathBuf>,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: PathBuf,
+    },
+    /// Export store annotations into a BinSync-compatible JSON or TOML collaboration state with behavioral function hashes.
+    BinsyncExport {
+        binary_id: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = "analyst")]
+        user: String,
+        #[arg(long, visible_aliases = ["out"])]
+        output: PathBuf,
+        #[arg(long)]
+        toml: bool,
+    },
+    /// Import a BinSync JSON state into the local store for a binary.
+    BinsyncImport {
+        binary_id: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long)]
+        state: PathBuf,
+    },
+    /// Generate universal `RE_DOSSIER.md`, optional `GAME.md`, and compact `ai_context_pack.json` for any binary/app/game.
+    ReaDossier {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: Option<PathBuf>,
+        #[arg(long)]
+        game: bool,
+    },
+    /// Run a static Android DEX/APK source-to-sink security taint & permission-to-API mapping audit.
+    AndroidTaint { path: PathBuf },
+    /// Export the compact `CUTS_SKILL.md` AI Agent routing guide for Cuts Anything v2.0.
+    SkillExport {
+        #[arg(long, visible_aliases = ["out"])]
+        output: Option<PathBuf>,
+    },
+    /// Install or preview a `cuts-mcp` server configuration for Claude Desktop, Claude Code, Cursor, VS Code, or Antigravity.
+    McpInstall {
+        #[arg(long)]
+        client: String,
+        #[arg(long, default_value = ".cuts")]
+        store: PathBuf,
+        #[arg(long, default_value = ".")]
+        import_root: PathBuf,
+        #[arg(long, default_value = "compact")]
+        tools: String,
+        #[arg(long)]
+        print_only: bool,
+    },
+    /// Export a workspace (annotations, diagnostics, diagrams, reconstructed sources) into a single `.cutsproj` archive.
+    CutsprojExport {
+        workspace: PathBuf,
+        #[arg(long, visible_aliases = ["out"])]
+        output: PathBuf,
+    },
+    /// Unpack a `.cutsproj` single-file project bundle safely into an output directory.
+    CutsprojImport {
+        archive: PathBuf,
+        #[arg(long, visible_aliases = ["out", "output"])]
+        output_dir: PathBuf,
+    },
+    /// Deeply inspect an ESP-IDF/ESP32/ESP32-S3/ESP32-C3..C6 `.bin` app/bootloader, `partition-table.bin`, full flash dump, or `nvs.bin`; optionally emit a valid Xtensa/RISC-V ELF32 (`--to-elf`) for decompilation.
+    EspInspect {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+        /// Write a synthesized little-endian ELF32 (`EM_XTENSA` / `EM_RISCV`) for `cuts inspect` / `cuts decompile` / `cuts cpp-ast`.
+        #[arg(long)]
+        to_elf: Option<PathBuf>,
+    },
+    /// Inspect or unpack Espressif `esp_mmap_assets` (`configured_assets.bin`), LittleFS, or embedded IoT asset bundles.
+    EspAssets {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Safely patch null-terminated strings in-place inside an ESP-IDF `.bin` image and recompute valid XOR checksum + SHA-256 footer.
+    EspPatch {
+        path: PathBuf,
+        /// Replacement pairs formatted as `OLD=NEW` (repeatable; `NEW` must not exceed `OLD` byte length).
+        #[arg(long = "replace", value_name = "OLD=NEW", required = true)]
+        replacements: Vec<String>,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Convert Intel HEX (`.hex`), Motorola S-Record (`.srec`/`.s19`), or Microsoft UF2 (`.uf2`) MCU firmware into a flat `.bin` image + base address report.
+    HexConvert {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Annotate raw hex MMIO addresses in decompiled MCU C/C++ code using a CMSIS-SVD `.svd` XML file or built-in chip map (`esp32s3`, `esp32`, `stm32f4`, `stm32f1`).
+    SvdApply {
+        /// Path to a `.svd` XML file or built-in chip name (`esp32s3`, `esp32`, `stm32f4`, `stm32f1`).
+        svd: String,
+        /// Input C/C++ source file or directory of reconstructed files.
+        input: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Parse and decompile a MicroPython `.mpy` (v5/v6) bytecode file into readable Python pseudocode.
+    MpyDecompile {
+        path: PathBuf,
+        /// Optional path to write the recovered `.py` source file.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Decode an LVGL v8/v9 binary image (`.bin`/`.cbin`) into a standard PNG, or inspect an LVGL binary font.
+    LvglDecode {
+        path: PathBuf,
+        /// Optional path to write the decoded `.png` image.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Pack a directory of edited assets (`.gif`, `.png`, `index.json`, `srmodels.bin`, fonts) back into an Espressif `esp_mmap_assets` (`configured_assets.bin`) bundle.
+    EspAssetsPack {
+        /// Directory containing assets to pack.
+        input_dir: PathBuf,
+        /// Output `.bin` path for the flashable `esp_mmap_assets` bundle.
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Profile an IoT/MCU firmware image against 17 open-source ecosystems (ESP-IDF, Arduino, ESPHome, Tasmota, WLED, Matter, Meshtastic, Xiaozhi, MicroPython, TinyGo, LVGL, FastLED, ArduinoJson, PubSubClient) and optionally scaffold a ready-to-build PlatformIO project.
+    IotProfile {
+        path: PathBuf,
+        /// Optional output directory to generate a clean PlatformIO starter project (`platformio.ini`, `partitions.csv`, `src/main.cpp`).
+        #[arg(long, visible_aliases = ["scaffold-dir"])]
+        scaffold_pio: Option<PathBuf>,
+        /// Optional path to write the JSON profile report.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// 1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base, HEX/SREC/UF2, ELF32, or `--arch 8051`): recovers ROM/SDK symbols & vector tables, inlines DROM literals & SVD MMIO registers, traverses helper callees (`--call-depth`), extracts Web UIs, and emits a PlatformIO project.
+    McuReconstruct {
+        path: PathBuf,
+        /// Optional architecture hint (`auto`, `esp32`, `cortex-m`, `riscv`, `avr`, `8051`).
+        #[arg(long, default_value = "auto")]
+        arch: String,
+        /// Output directory for reconstructed ELF32, C++ source, PlatformIO project, Web UI, and JSON report.
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+        /// Maximum number of discovered functions to decompile (default 32, max 1024).
+        #[arg(long, default_value_t = cuts::mcu_reconstruct::DEFAULT_MAX_FUNCTIONS)]
+        max_functions: usize,
+        /// Pipe/comma-separated case-insensitive filter keywords to target specific modules (e.g. `otto|servo|chassis`).
+        #[arg(long)]
+        filter: Option<String>,
+        /// Recursive call-graph depth (`0..=4`, default `1`) to pull in helper callees lacking DROM strings.
+        #[arg(long, default_value_t = 1)]
+        call_depth: usize,
+        /// Also extract embedded raw/GZIP HTML Web UI pages & HTTP REST routes into `<out>/web_ui/`.
+        #[arg(long, default_value_t = false)]
+        extract_web_ui: bool,
+    },
+    /// Extract embedded TFLite Micro (`TFL3`) models and static C-array RL / MLP neural network weights (`float32`/`int8`, e.g. `hrobot-firmware` PPO policies) from MCU firmware to JSON and C headers.
+    McuNnExtract {
+        path: PathBuf,
+        /// Optional output directory for `recovered_policy_weights.h`, carved `.tflite` models, and JSON report.
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Inspect a robotics / humanoid / drone / smart-car MCU firmware for Dynamixel Protocol 2.0, CAN/FOC, PWM servos, IMU/ToF sensors, Dual-Core FreeRTOS control loops, and embedded RL policies.
+    RoboticsInspect {
+        path: PathBuf,
+        /// Optional path to write the JSON inspection report.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Encode a PNG image into an LVGL v8 or v9 binary image (`rgb565`, `rgb565a8`, `rgb888`, `argb8888`, `xrgb8888`, `l8`).
+    LvglEncode {
+        path: PathBuf,
+        /// LVGL color format (`rgb565`, `rgb565a8`, `rgb888`, `argb8888`, `xrgb8888`, `l8`).
+        #[arg(long, default_value = "rgb565")]
+        format: String,
+        /// LVGL header version (`8` or `9`, default `9`).
+        #[arg(long, default_value_t = 9)]
+        lvgl_version: u8,
+        /// Output `.bin` file path.
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Inspect and unpack a LittleFS v2 image (ESP32/ESPHome/MicroPython/Arduino).
+    LittlefsUnpack {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Pack a directory of files into a flashable LittleFS v2 image.
+    LittlefsPack {
+        input_dir: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        block_size: usize,
+        #[arg(long, default_value_t = 16)]
+        block_count: usize,
+    },
+    /// Inspect and unpack a SPIFFS image (ESP8266/ESP32).
+    SpiffsUnpack {
+        path: PathBuf,
+        #[arg(long, default_value_t = 256)]
+        page_size: usize,
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Edit an ESP-IDF `nvs.bin` partition (`--set ns:key=value`, `--del ns:key`) with full IEEE CRC32 recomputation.
+    EspNvsEdit {
+        path: PathBuf,
+        /// Set key-value pairs (`ns:key=value`, prefix `u32:` or `u8:` for integers).
+        #[arg(long = "set", value_name = "NS:KEY=VAL")]
+        set_ops: Vec<String>,
+        /// Delete keys (`ns:key`).
+        #[arg(long = "del", value_name = "NS:KEY")]
+        del_ops: Vec<String>,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Inspect an Espressif ESP-SR `srmodels.bin` WakeNet/MultiNet speech model bundle.
+    EspSrInspect { path: PathBuf },
+    /// Inspect a Xiaozhi-ESP32 `.p3` Opus-packet audio file and optionally export lossless RFC 7845 `.opus`, WAV, or JSON packets.
+    P3Audio {
+        path: PathBuf,
+        #[arg(long)]
+        opus_out: Option<PathBuf>,
+        #[arg(long)]
+        wav_out: Option<PathBuf>,
+        #[arg(long)]
+        packets_out: Option<PathBuf>,
+    },
+    /// Pack a standard RFC 7845 Ogg Opus (`.opus`) audio file losslessly into Xiaozhi-ESP32 `.p3` packet format.
+    P3Pack {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
+    /// Disassemble and lift an Intel 8051 / MCS-51 (STC/Nuvoton/Silabs) `.bin` or `.hex` appliance firmware to C with named SFRs.
+    Mcs51Decompile {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Compare two IoT/MCU firmware builds or `esp_mmap_assets` bundles (4 KiB flash-page diff, segment/asset delta, URL/MQTT/string diff).
+    FwDiff {
+        old: PathBuf,
+        new: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
+    },
+    /// Probe installed host MCU/IoT flashing tools (`esptool`, `probe-rs`, `openocd`, `stm32flash`, `avrdude`, `pio`, `ffmpeg`) and connected serial/COM ports.
+    HwProbe,
+    /// Safely dump flash from an unlocked developer board via `esptool`/`probe-rs`/`stm32flash`/`avrdude` (dry-run by default; pass `--confirm` to execute, optionally chaining `--auto-reconstruct`).
+    HwDump {
+        #[arg(long, default_value = "esptool")]
+        tool: String,
+        #[arg(long)]
+        port: Option<String>,
+        #[arg(long, default_value = "esp32s3")]
+        chip: String,
+        #[arg(long, default_value_t = 460800)]
+        baud: u32,
+        #[arg(long, default_value = "0x0")]
+        offset: String,
+        #[arg(long, default_value = "0x400000")]
+        size: String,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+        #[arg(long)]
+        auto_reconstruct: Option<PathBuf>,
+        /// Actually execute the validated hardware command (default is safe dry-run preview).
+        #[arg(long)]
+        confirm: bool,
+    },
+    /// Safely flash user-built firmware or repacked assets to an unlocked developer board via `esptool`/`probe-rs`/`stm32flash` (dry-run by default; pass `--confirm` to write flash).
+    HwFlash {
+        #[arg(long, default_value = "esptool")]
+        tool: String,
+        #[arg(long)]
+        port: Option<String>,
+        #[arg(long, default_value = "esp32s3")]
+        chip: String,
+        #[arg(long, default_value_t = 460800)]
+        baud: u32,
+        #[arg(long, default_value = "0x0")]
+        offset: String,
+        #[arg(long)]
+        input: PathBuf,
+        /// Actually write to device flash (default is safe dry-run preview).
+        #[arg(long)]
+        confirm: bool,
     },
 }
 
@@ -5517,6 +5899,7 @@ fn run(command: Command) -> Result<()> {
             scripts_only,
             code_index,
             max_modules,
+            output_dir,
             text,
         } => {
             run_pyc_dump(
@@ -5527,6 +5910,7 @@ fn run(command: Command) -> Result<()> {
                 scripts_only,
                 code_index,
                 max_modules,
+                output_dir.as_deref(),
                 text,
             )?;
         }
@@ -7408,6 +7792,7 @@ fn run(command: Command) -> Result<()> {
             max_functions,
             oss_policy,
             store,
+            inline_source,
         } => {
             let policy = cuts::oss_resolver::OssPolicy::parse(&oss_policy)?;
             let rep = cuts::go_ast::decompile_go_path(
@@ -7420,9 +7805,28 @@ fn run(command: Command) -> Result<()> {
                 },
             )?;
             if let Some(dir) = output_dir {
-                let _ = cuts::go_ast::write_go_project(&rep, &dir)?;
+                let written = cuts::go_ast::write_go_project(&rep, &dir)?;
+                if inline_source {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": rep.status,
+                            "go_version": rep.go_version,
+                            "module_path": rep.module_path,
+                            "packages_recovered": rep.packages_recovered,
+                            "functions_lifted": rep.functions_lifted,
+                            "stdlib_skipped": rep.stdlib_skipped,
+                            "files_emitted": rep.files.len(),
+                            "syntax_errors": rep.syntax_errors,
+                            "written_files": written,
+                        }))?
+                    );
+                }
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
             }
-            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::RustAst {
             path,
@@ -7681,8 +8085,13 @@ fn run(command: Command) -> Result<()> {
             let rep = cuts::uefi_triage::triage_uefi_path(&path, zip_password.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
-        Command::IotFs { path, zip_password } => {
-            let rep = cuts::iot_fs::inspect_iot_path(&path, zip_password.as_deref())?;
+        Command::IotFs {
+            path,
+            zip_password,
+            out,
+        } => {
+            let rep =
+                cuts::iot_fs::unpack_iot_path(&path, zip_password.as_deref(), out.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::PeAddSection {
@@ -7817,6 +8226,7 @@ fn run(command: Command) -> Result<()> {
                     max_functions,
                     vectors_per_function: vectors,
                     store_dir: store,
+                    include_memory_functions: true,
                 },
             )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
@@ -9524,6 +9934,7 @@ fn run(command: Command) -> Result<()> {
             metadata,
             class_filter,
             max_types,
+            max_native_methods,
             oss_policy,
             no_semantic_names,
             no_fold_properties,
@@ -9535,6 +9946,7 @@ fn run(command: Command) -> Result<()> {
             metadata.as_deref(),
             class_filter,
             max_types,
+            max_native_methods,
             &oss_policy,
             !no_semantic_names,
             !no_fold_properties,
@@ -9780,6 +10192,522 @@ fn run(command: Command) -> Result<()> {
                     cuts::studio_server::serve_studio_http(&workspace, &host, port),
                 )?;
             }
+        }
+        Command::JsDeobf { path, output } => {
+            let rep = cuts::js_deobf::deobfuscate_js_path(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PakUnpack {
+            path,
+            output,
+            list_only,
+            max_entries,
+        } => {
+            let out_opt = if list_only { None } else { output.as_deref() };
+            let rep = cuts::chromium_pak::unpack_chromium_pak_path(&path, out_opt, max_entries)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Remap {
+            path,
+            mapping,
+            output,
+            auto_unicode,
+        } => {
+            let rep = cuts::jvm_dex_deobf::remap_path_with_mapping(
+                &path,
+                mapping.as_deref(),
+                output.as_deref(),
+                auto_unicode,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::WasmAst {
+            path,
+            output_dir,
+            max_functions,
+        } => {
+            let rep =
+                cuts::wasm::decompile_wasm_file_to_ast(&path, output_dir.as_deref(), max_functions)?;
+            if output_dir.is_some() {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": rep.status,
+                        "input_path": rep.input_path,
+                        "was_compressed": rep.was_compressed,
+                        "raw_wasm_bytes": rep.raw_wasm_bytes,
+                        "function_count": rep.function_count,
+                        "imported_count": rep.imported_count,
+                        "exported_count": rep.exported_count,
+                        "decompiled_count": rep.decompiled_count,
+                        "written_files": rep.written_files,
+                    }))?
+                );
+            } else {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::Symexec {
+            path,
+            address,
+            target,
+        } => {
+            let va = match address {
+                Some(v) => v,
+                None => artifact::inspect_page(&path, 0, 1)
+                    .ok()
+                    .and_then(|p| p.image.and_then(|i| i.entry))
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("no --address provided and binary has no entry point")
+                    })?,
+            };
+            let rep = cuts::symexec::run_symexec_on_binary(&path, va, target)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Hexpat { path, pattern } => {
+            let rep = cuts::hexpat::evaluate_hexpat_path(&path, &pattern)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HookGen {
+            path,
+            target,
+            filter,
+            max_hooks,
+            output,
+        } => {
+            let backend = cuts::hook_gen::HookBackend::parse(&target)?;
+            let rep = cuts::hook_gen::generate_hooks_for_path(
+                &path,
+                backend,
+                filter.as_deref(),
+                max_hooks,
+                output.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::UeSdk { path, output } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::unreal::dump_unreal_cpp_sdk(&bytes);
+            if let Some(out) = output {
+                if let Some(parent) = out.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out, &rep.cpp_header)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DotnetBundle {
+            path,
+            output,
+            list_only,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let out_opt = if list_only { None } else { output.as_deref() };
+            let rep = cuts::dotnet_aot::unpack_dotnet_singlefile_bundle(&bytes, out_opt)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Il2cppPerfareExport {
+            path,
+            metadata,
+            output_dir,
+        } => {
+            let (parsed, native_hint) = if let Some(meta_path) = metadata {
+                let raw_meta = std::fs::read(&meta_path)?;
+                let pm = cuts::il2cpp::recover_method_addresses(&path, &raw_meta)?;
+                (pm, Some(path.display().to_string()))
+            } else {
+                cuts::il2cpp::recover_parsed_metadata_from_container(&path, None)?
+            };
+            let (methods_exported, strings_exported) =
+                cuts::il2cpp::export_perfare_script_and_header(&parsed, &output_dir)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "ok",
+                    "metadata_version": parsed.version,
+                    "native_binary": native_hint,
+                    "methods_exported": methods_exported,
+                    "strings_exported": strings_exported,
+                    "script_json": output_dir.join("script.json").display().to_string(),
+                    "il2cpp_h": output_dir.join("il2cpp.h").display().to_string(),
+                }))?
+            );
+        }
+        Command::BinsyncExport {
+            binary_id,
+            store,
+            user,
+            output,
+            toml,
+        } => {
+            let rep =
+                cuts::binsync::export_binsync_state(&store, &binary_id, &user, &output, toml)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::BinsyncImport {
+            binary_id,
+            store,
+            state,
+        } => {
+            let rep = cuts::binsync::import_binsync_state(&store, &binary_id, &state, None)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::ReaDossier {
+            path,
+            output_dir,
+            game,
+        } => {
+            let rep = cuts::app_dossier::generate_rea_dossier(
+                &path,
+                &cuts::app_dossier::ReaDossierOptions {
+                    output_dir,
+                    game_mode: game,
+                    max_items: 64,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AndroidTaint { path } => {
+            let rep = cuts::taint_audit::audit_android_dex_taint(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SkillExport { output } => {
+            let md = cuts::binsync::export_ai_skill_markdown(output.as_deref())?;
+            if let Some(p) = output {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "status": "ok",
+                        "output": p.display().to_string(),
+                        "bytes": md.len(),
+                    }))?
+                );
+            } else {
+                print!("{md}");
+            }
+        }
+        Command::McpInstall {
+            client,
+            store,
+            import_root,
+            tools,
+            print_only,
+        } => {
+            let rep =
+                cuts::binsync::install_mcp_config(&client, &store, &import_root, &tools, print_only)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CutsprojExport { workspace, output } => {
+            let rep = cuts::studio_server::export_cutsproj(&workspace, &output)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CutsprojImport {
+            archive,
+            output_dir,
+        } => {
+            let rep = cuts::studio_server::import_cutsproj(&archive, &output_dir)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspInspect { path, out, to_elf } => {
+            let rep =
+                cuts::esp_idf::inspect_esp_path(&path, out.as_deref(), to_elf.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspAssets { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::esp_idf::unpack_esp_assets_bytes(&bytes, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspPatch {
+            path,
+            replacements,
+            out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let mut pairs = Vec::with_capacity(replacements.len());
+            for item in &replacements {
+                let (old_s, new_s) = item.split_once('=').ok_or_else(|| {
+                    anyhow::anyhow!("invalid --replace '{item}' (expected OLD=NEW)")
+                })?;
+                pairs.push((old_s.to_owned(), new_s.to_owned()));
+            }
+            let (patched, mut rep) = cuts::esp_idf::patch_esp_image_strings(&bytes, &pairs)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, patched)?;
+            rep.output_path = Some(out.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HexConvert { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let (bin, mut rep) = cuts::mcu_formats::convert_mcu_image_bytes(&bytes)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, bin)?;
+                rep.output_path = Some(dest.display().to_string());
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SvdApply { svd, input, out } => {
+            let rep = cuts::mcu_formats::apply_svd_to_path(&svd, &input, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MpyDecompile { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decompile_mpy_bytes(&bytes)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &rep.python_source)?;
+            }
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LvglDecode { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_ecosystem::decode_lvgl_binary_bytes(&bytes, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspAssetsPack { input_dir, out } => {
+            let rep = cuts::esp_idf::pack_esp_assets_dir(&input_dir, &out)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::IotProfile {
+            path,
+            scaffold_pio,
+            out,
+        } => {
+            let rep =
+                cuts::iot_ecosystem::profile_iot_firmware_path(&path, scaffold_pio.as_deref())?;
+            let json_out = serde_json::to_string_pretty(&rep)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &json_out)?;
+            }
+            println!("{json_out}");
+        }
+        Command::McuReconstruct {
+            path,
+            arch,
+            out,
+            max_functions,
+            filter,
+            call_depth,
+            extract_web_ui,
+        } => {
+            let opts = cuts::mcu_reconstruct::McuReconstructOptions {
+                arch_hint: Some(arch),
+                out_dir: out,
+                max_functions,
+                filter,
+                call_depth,
+                extract_web_ui,
+            };
+            let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&path, &opts)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::McuNnExtract { path, out } => {
+            let rep =
+                cuts::robotics_ai::extract_embedded_nn_weights_path(&path, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::RoboticsInspect { path, out } => {
+            let rep =
+                cuts::robotics_ai::inspect_robotics_firmware_path(&path, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LvglEncode {
+            path,
+            format,
+            lvgl_version,
+            out,
+        } => {
+            let png = std::fs::read(&path)?;
+            let (bin, mut rep) =
+                cuts::iot_modding::encode_png_to_lvgl_bytes(&png, &format, lvgl_version)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, &bin)?;
+            rep.output_path = Some(out.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LittlefsUnpack { path, out } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::unpack_littlefs_v2_bytes(&bytes, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::LittlefsPack {
+            input_dir,
+            out,
+            block_size,
+            block_count,
+        } => {
+            let rep = cuts::iot_modding::pack_littlefs_v2_dir(
+                &input_dir,
+                &out,
+                block_size,
+                block_count,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SpiffsUnpack {
+            path,
+            page_size,
+            out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::unpack_spiffs_bytes(&bytes, page_size, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspNvsEdit {
+            path,
+            set_ops,
+            del_ops,
+            out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let mut sets = Vec::new();
+            for item in &set_ops {
+                let (ns_key, val) = item.split_once('=').ok_or_else(|| {
+                    anyhow::anyhow!("invalid --set '{item}' (expected NS:KEY=VAL)")
+                })?;
+                let (ns, key) = ns_key.split_once(':').ok_or_else(|| {
+                    anyhow::anyhow!("invalid --set '{item}' (expected NS:KEY=VAL)")
+                })?;
+                sets.push((ns.to_owned(), key.to_owned(), val.to_owned()));
+            }
+            let mut dels = Vec::new();
+            for item in &del_ops {
+                let (ns, key) = item
+                    .split_once(':')
+                    .ok_or_else(|| anyhow::anyhow!("invalid --del '{item}' (expected NS:KEY)"))?;
+                dels.push((ns.to_owned(), key.to_owned()));
+            }
+            let (patched, mut rep) = cuts::iot_modding::edit_esp_nvs_bytes(&bytes, &sets, &dels)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, patched)?;
+            rep.output_path = Some(out.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::EspSrInspect { path } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_esp_sr_models(&bytes)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::P3Audio {
+            path,
+            opus_out,
+            wav_out,
+            packets_out,
+        } => {
+            let bytes = std::fs::read(&path)?;
+            let rep = cuts::iot_modding::inspect_p3_audio_bytes(
+                &bytes,
+                opus_out.as_deref(),
+                wav_out.as_deref(),
+                packets_out.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::P3Pack { path, out } => {
+            let ogg = std::fs::read(&path)?;
+            let (p3, rep) = cuts::iot_modding::pack_ogg_opus_to_p3_bytes(&ogg)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, &p3)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Mcs51Decompile { path, out } => {
+            let rep = cuts::mcs51::decompile_mcs51_path(&path, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FwDiff { old, new, out } => {
+            let rep = cuts::fw_diff::diff_firmware_paths(&old, &new)?;
+            let json_out = serde_json::to_string_pretty(&rep)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &json_out)?;
+            }
+            println!("{json_out}");
+        }
+        Command::HwProbe => {
+            let rep = cuts::hw_bridge::probe_hardware_bridge();
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HwDump {
+            tool,
+            port,
+            chip,
+            baud,
+            offset,
+            size,
+            out,
+            auto_reconstruct,
+            confirm,
+        } => {
+            let params = cuts::hw_bridge::HwDumpParams {
+                tool,
+                port,
+                chip,
+                baud,
+                offset: cuts::hw_bridge::parse_hex_or_dec_u64(&offset)?,
+                size: cuts::hw_bridge::parse_hex_or_dec_u64(&size)?,
+                out_path: out,
+                auto_reconstruct,
+                confirm,
+            };
+            let rep = cuts::hw_bridge::run_hw_dump(&params)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HwFlash {
+            tool,
+            port,
+            chip,
+            baud,
+            offset,
+            input,
+            confirm,
+        } => {
+            let params = cuts::hw_bridge::HwFlashParams {
+                tool,
+                port,
+                chip,
+                baud,
+                offset: cuts::hw_bridge::parse_hex_or_dec_u64(&offset)?,
+                input_path: input,
+                confirm,
+            };
+            let rep = cuts::hw_bridge::run_hw_flash(&params)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
     }
     Ok(())
@@ -10341,6 +11269,7 @@ fn run_pyc_dump(
     scripts_only: bool,
     code_filter: Option<usize>,
     max_modules: usize,
+    output_dir: Option<&Path>,
     text: bool,
 ) -> Result<()> {
     let target = onecall::resolve_cli_target(store_path, target_arg, max_input_bytes)?;
@@ -10400,9 +11329,14 @@ fn run_pyc_dump(
 
     let mut output_modules = Vec::new();
     let mut rendered_text = String::new();
+    let mut written_py_files = Vec::new();
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+    }
     for ord in selected_ordinals {
         let m = &modules_meta[ord];
         let mut codes_json = Vec::new();
+        let mut codes_for_py: Vec<(usize, Vec<cuts::pyc_pseudocode::PycPseudocodeLine>)> = Vec::new();
         if text {
             rendered_text.push_str(&format!(
                 "# ================================================================\n# Module: {} ({}) [code_objects: {}]\n# ================================================================\n",
@@ -10436,7 +11370,9 @@ fn run_pyc_dump(
                     }
                 }
             }
-            if text {
+            if output_dir.is_some() {
+                codes_for_py.push((entry.code_index, lines_all));
+            } else if text {
                 if entry.code_index > 0 {
                     rendered_text.push('\n');
                 }
@@ -10452,7 +11388,36 @@ fn run_pyc_dump(
                 }));
             }
         }
-        if !text {
+        if let Some(dir) = output_dir {
+            let py_source = cuts::pyc_pseudocode::render_standalone_python_file(&codes_for_py);
+            let raw_name = if m.module_name.contains(':') {
+                m.module_name
+                    .rsplit(['/', '\\', ':'])
+                    .next()
+                    .unwrap_or("module")
+            } else {
+                m.module_name.as_str()
+            };
+            let stem: String = raw_name
+                .replace('\\', "/")
+                .trim_matches('/')
+                .trim_end_matches(".pyc")
+                .trim_end_matches(".py")
+                .replace("..", "_")
+                .chars()
+                .map(|c| match c {
+                    '<' | '>' | ':' | '"' | '|' | '?' | '*' => '_',
+                    _ => c,
+                })
+                .collect();
+            let stem = stem.trim_matches('_');
+            let rel = if stem.is_empty() {
+                format!("module_{ord}.py")
+            } else {
+                format!("{stem}.py")
+            };
+            write_rel_output(dir, &rel, &py_source, &mut written_py_files)?;
+        } else if !text {
             output_modules.push(serde_json::json!({
                 "module_ordinal": ord,
                 "module_name": m.module_name,
@@ -10466,7 +11431,17 @@ fn run_pyc_dump(
         }
     }
 
-    if text {
+    if output_dir.is_some() {
+        let report = serde_json::json!({
+            "binary_id": progress.binary_id,
+            "sweep_id": progress.sweep_id,
+            "status": progress.status,
+            "module_count": progress.module_count,
+            "code_object_count": progress.code_object_count,
+            "written_files": written_py_files,
+        });
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else if text {
         print!("{rendered_text}");
     } else {
         let report = serde_json::json!({
@@ -11854,11 +12829,13 @@ fn run_cpp_ast_cli(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn run_csharp_ast_cli(
     path: &Path,
     metadata: Option<&Path>,
     class_filter: Option<String>,
     max_types: Option<usize>,
+    max_native_methods: usize,
     oss_policy: &str,
     semantic_names: bool,
     fold_properties: bool,
@@ -11873,7 +12850,7 @@ fn run_csharp_ast_cli(
         None,
         &cuts::csharp_ast::CSharpDecompileOptions {
             max_types,
-            max_native_methods: 96,
+            max_native_methods,
             class_filter,
             oss_policy: policy,
             oss_cache: None,

@@ -1009,9 +1009,127 @@ fn newarray_type(atype: u8) -> &'static str {
     }
 }
 
-fn cond_from_branch(opcode: u8, stack: &mut Vec<String>) -> String {
-    let pop1 = |st: &mut Vec<String>| st.pop().unwrap_or_else(|| "0".into());
-    match opcode {
+#[derive(Debug, Clone)]
+struct JvmVal {
+    expr: String,
+    ty: Option<String>,
+    /// When `Some((elem_type, elems))`, this stack value is an in-progress `new T[N]`
+    /// whose elements are being populated via `dup; iconst_i; val; *astore`.
+    pending_array: Option<(String, Vec<(usize, String)>)>,
+}
+
+impl JvmVal {
+    fn new(expr: impl Into<String>, ty: Option<String>) -> Self {
+        Self {
+            expr: expr.into(),
+            ty,
+            pending_array: None,
+        }
+    }
+
+    fn rendered(&self) -> String {
+        if let Some((ref elem_ty, ref elems)) = self.pending_array
+            && !elems.is_empty()
+        {
+            let mut sorted = elems.clone();
+            sorted.sort_by_key(|(idx, _)| *idx);
+            let vals: Vec<&str> = sorted.iter().map(|(_, v)| v.as_str()).collect();
+            return format!("new {elem_ty}[]{{{}}}", vals.join(", "));
+        }
+        self.expr.clone()
+    }
+}
+
+fn fold_stringbuilder_chain(expr: &str) -> String {
+    let Some(rest) = expr.strip_prefix("new StringBuilder()") else {
+        return expr.to_owned();
+    };
+    let Some(mid) = rest.strip_suffix(".toString()") else {
+        return expr.to_owned();
+    };
+    let mut parts = Vec::new();
+    let mut cur = mid;
+    while let Some(after_dot) = cur.strip_prefix(".append(") {
+        let mut depth = 1i32;
+        let mut in_str = false;
+        let mut esc = false;
+        let mut close_idx = None;
+        for (i, ch) in after_dot.char_indices() {
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if ch == '\\' {
+                    esc = true;
+                } else if ch == '"' {
+                    in_str = false;
+                }
+                continue;
+            }
+            if ch == '"' {
+                in_str = true;
+            } else if ch == '(' {
+                depth += 1;
+            } else if ch == ')' {
+                depth -= 1;
+                if depth == 0 {
+                    close_idx = Some(i);
+                    break;
+                }
+            }
+        }
+        let Some(ci) = close_idx else {
+            return expr.to_owned();
+        };
+        parts.push(after_dot[..ci].trim().to_owned());
+        cur = &after_dot[ci + 1..];
+    }
+    if cur.is_empty() && !parts.is_empty() {
+        parts.join(" + ")
+    } else {
+        expr.to_owned()
+    }
+}
+
+fn clean_jvm_bool_cond(cond: &str) -> String {
+    let t = cond.trim();
+    let inner = t
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(t);
+    for (suffix, negated) in [(" != 0", false), (" == 0", true)] {
+        if let Some(lhs) = inner.strip_suffix(suffix) {
+            let l = lhs.trim();
+            let looks_bool = l.contains(".contains(")
+                || l.contains(".startsWith(")
+                || l.contains(".endsWith(")
+                || l.contains(".equals(")
+                || l.contains(".equalsIgnoreCase(")
+                || l.contains(".isEmpty()")
+                || l.contains(".matches(")
+                || l.contains(".exists()")
+                || l.contains(".isDirectory()")
+                || l.contains(".isFile()")
+                || l.contains(".mkdirs()")
+                || l.contains(" instanceof ");
+            if looks_bool {
+                return if negated {
+                    format!("!{l}")
+                } else {
+                    l.to_owned()
+                };
+            }
+        }
+    }
+    t.to_owned()
+}
+
+fn cond_from_branch(opcode: u8, stack: &mut Vec<JvmVal>) -> String {
+    let pop1 = |st: &mut Vec<JvmVal>| {
+        st.pop()
+            .map(|v| v.rendered())
+            .unwrap_or_else(|| "0".into())
+    };
+    let raw = match opcode {
         0x99 => format!("({} == 0)", pop1(stack)),
         0x9a => format!("({} != 0)", pop1(stack)),
         0x9b => format!("({} < 0)", pop1(stack)),
@@ -1045,16 +1163,22 @@ fn cond_from_branch(opcode: u8, stack: &mut Vec<String>) -> String {
         0xc6 => format!("({} == null)", pop1(stack)),
         0xc7 => format!("({} != null)", pop1(stack)),
         _ => "true".into(),
-    }
+    };
+    clean_jvm_bool_cond(&raw)
 }
 
 fn negate_cond(cond: &str) -> String {
     let trimmed = cond.trim();
+    if let Some(rest) = trimmed.strip_prefix('!')
+        && !rest.starts_with('=')
+    {
+        return rest.trim().to_owned();
+    }
     if let Some((l, r)) = trimmed.split_once(" == ") {
-        return format!("{l} != {r}");
+        return clean_jvm_bool_cond(&format!("{l} != {r}"));
     }
     if let Some((l, r)) = trimmed.split_once(" != ") {
-        return format!("{l} == {r}");
+        return clean_jvm_bool_cond(&format!("{l} == {r}"));
     }
     if let Some((l, r)) = trimmed.split_once(" >= ") {
         return format!("{l} < {r}");
@@ -1071,28 +1195,85 @@ fn negate_cond(cond: &str) -> String {
     format!("!({trimmed})")
 }
 
+fn types_compatible(existing: &str, incoming: &str) -> bool {
+    if existing == incoming || incoming == "Object" || existing == "Object" {
+        return true;
+    }
+    const INT_LIKE: &[&str] = &["int", "boolean", "byte", "short", "char"];
+    INT_LIKE.contains(&existing) && INT_LIKE.contains(&incoming)
+}
+
+fn infer_type_from_expr(expr: &str, fallback: &str) -> String {
+    if let Some(rest) = expr.strip_prefix("new ") {
+        if let Some(p) = rest.find('(') {
+            return rest[..p].trim().to_owned();
+        }
+        if let Some(b) = rest.find('[') {
+            return format!("{}[]", rest[..b].trim());
+        }
+    }
+    if expr.starts_with('"') && expr.ends_with('"') {
+        return "String".into();
+    }
+    fallback.to_owned()
+}
+
+fn is_primitive_java_type(ty: &str) -> bool {
+    matches!(
+        ty,
+        "int" | "long" | "float" | "double" | "boolean" | "byte" | "short" | "char"
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
 fn lift_linear_range(
     cls: &ParsedClassFile,
     ops: &[JvmOp],
+    handlers: &[ParsedExcHandler],
     start_idx: usize,
     end_idx: usize,
     slot_names: &mut BTreeMap<usize, String>,
     slot_types: &mut BTreeMap<usize, String>,
     declared_slots: &mut BTreeSet<usize>,
+    active_loops: &[(usize, usize)], // (header_pc, after_latch_pc)
+    opened_handlers: &mut BTreeSet<(u16, u16, u16)>,
     semantic_names: bool,
     indent: usize,
     is_ctor: bool,
     ret_desc: &str,
     out_lines: &mut Vec<String>,
 ) {
-    let mut stack: Vec<String> = Vec::new();
+    let mut stack: Vec<JvmVal> = Vec::new();
     let pad = "    ".repeat(indent);
     let mut used_names: BTreeSet<String> = slot_names.values().cloned().collect();
-    let mut local_slot_name = |slot: usize,
-                               hint_type: &str,
-                               role: VarRole,
-                               s_names: &mut BTreeMap<usize, String>,
-                               s_types: &mut BTreeMap<usize, String>|
+
+    // Pre-scan natural backward-goto loops strictly inside `[start_idx, end_idx)` that are not yet entered.
+    let mut loop_spans: BTreeMap<usize, usize> = BTreeMap::new(); // header_idx -> furthest latch_idx
+    for j in start_idx..end_idx {
+        if matches!(ops[j].opcode, 0xa7 | 0xc8)
+            && let InsnArg::Branch(target_pc) = ops[j].arg
+            && target_pc <= ops[j].pc
+            && !active_loops.iter().any(|(hpc, _)| *hpc == target_pc)
+            && let Some(h_idx) = ops.iter().position(|o| o.pc == target_pc)
+            && h_idx >= start_idx
+            && h_idx < j
+        {
+            loop_spans
+                .entry(h_idx)
+                .and_modify(|cur| {
+                    if j > *cur {
+                        *cur = j;
+                    }
+                })
+                .or_insert(j);
+        }
+    }
+
+    let local_slot_name = |slot: usize,
+                           hint_type: &str,
+                           role: VarRole,
+                           s_names: &mut BTreeMap<usize, String>,
+                           s_types: &mut BTreeMap<usize, String>|
      -> String {
         if let Some(n) = s_names.get(&slot) {
             return n.clone();
@@ -1102,6 +1283,7 @@ fn lift_linear_range(
             .cloned()
             .unwrap_or_else(|| hint_type.to_owned());
         let name = if semantic_names {
+            let mut local_used: BTreeSet<String> = s_names.values().cloned().collect();
             dev_polish::suggest_identifier(
                 &jtype,
                 None,
@@ -1109,12 +1291,11 @@ fn lift_linear_range(
                 role,
                 slot,
                 DocStyle::Javadoc,
-                &mut used_names,
+                &mut local_used,
             )
         } else {
             format!("var{slot}")
         };
-        used_names.insert(name.clone());
         s_names.insert(slot, name.clone());
         s_types.entry(slot).or_insert_with(|| jtype);
         name
@@ -1125,39 +1306,286 @@ fn lift_linear_range(
         let op = &ops[idx];
         let opcode = op.opcode;
 
-        // Detect simple `if (cond) { ... } else { ... }` or `while`
+        // 0. Check if a guarded `try { ... } catch (...) { ... }` block starts right here.
+        if let Some(h) = handlers.iter().find(|h| {
+            let key = (h.start_pc, h.end_pc, h.handler_pc);
+            !opened_handlers.contains(&key) && usize::from(h.start_pc) == op.pc
+        }) {
+            let try_end = ops
+                .iter()
+                .position(|o| o.pc >= usize::from(h.end_pc))
+                .unwrap_or(end_idx)
+                .min(end_idx);
+            let catch_idx = ops
+                .iter()
+                .position(|o| o.pc == usize::from(h.handler_pc))
+                .unwrap_or(try_end);
+            if try_end > idx && catch_idx <= end_idx {
+                opened_handlers.insert((h.start_pc, h.end_pc, h.handler_pc));
+                // Determine where the try block exits cleanly (often `goto after_catch` right before `catch_idx`).
+                let mut try_body_end = try_end;
+                let mut after_catch_idx = end_idx;
+                if try_end < ops.len()
+                    && matches!(ops[try_end].opcode, 0xa7 | 0xc8)
+                    && let InsnArg::Branch(after_pc) = ops[try_end].arg
+                    && let Some(ai) = ops.iter().position(|o| o.pc == after_pc)
+                    && ai > catch_idx
+                    && ai <= end_idx
+                {
+                    after_catch_idx = ai;
+                } else if try_end > idx
+                    && matches!(ops[try_end - 1].opcode, 0xa7 | 0xc8)
+                    && let InsnArg::Branch(after_pc) = ops[try_end - 1].arg
+                    && let Some(ai) = ops.iter().position(|o| o.pc == after_pc)
+                    && ai > catch_idx
+                    && ai <= end_idx
+                {
+                    try_body_end = try_end - 1;
+                    after_catch_idx = ai;
+                } else if catch_idx < end_idx {
+                    // Find shortest catch slice up to next return/throw/goto/loop-latch.
+                    let mut c_end = catch_idx + 1;
+                    while c_end < end_idx {
+                        if matches!(ops[c_end].opcode, 0xa7 | 0xc8 | 0xac..=0xb1 | 0xbf) {
+                            c_end += 1;
+                            break;
+                        }
+                        c_end += 1;
+                    }
+                    after_catch_idx = c_end.min(end_idx);
+                }
+
+                out_lines.push(format!("{pad}try {{"));
+                lift_linear_range(
+                    cls,
+                    ops,
+                    handlers,
+                    idx,
+                    try_body_end,
+                    slot_names,
+                    slot_types,
+                    declared_slots,
+                    active_loops,
+                    opened_handlers,
+                    semantic_names,
+                    indent + 1,
+                    is_ctor,
+                    ret_desc,
+                    out_lines,
+                );
+                let catch_ty = h
+                    .catch_type
+                    .as_deref()
+                    .map(shorten_java_type)
+                    .unwrap_or_else(|| "Throwable".into());
+                // Detect caught exception variable stored at `catch_idx` (`astore`)
+                let mut catch_var = "ex".to_owned();
+                let mut catch_body_start = catch_idx;
+                if catch_idx < ops.len() {
+                    let cop = ops[catch_idx].opcode;
+                    let c_slot = match (cop, &ops[catch_idx].arg) {
+                        (0x3a, InsnArg::Slot(s)) => Some(*s),
+                        (0x4b..=0x4e, _) => Some(usize::from(cop - 0x4b)),
+                        (0x57, _) => {
+                            // `pop` -> empty/ignored catch!
+                            catch_body_start = catch_idx + 1;
+                            None
+                        }
+                        _ => None,
+                    };
+                    if let Some(cs) = c_slot {
+                        catch_var = format!("ex{cs}");
+                        slot_names.insert(cs, catch_var.clone());
+                        slot_types.insert(cs, catch_ty.clone());
+                        declared_slots.insert(cs);
+                        catch_body_start = catch_idx + 1;
+                    }
+                }
+                out_lines.push(format!("{pad}}} catch ({catch_ty} {catch_var}) {{"));
+                if catch_body_start < after_catch_idx {
+                    lift_linear_range(
+                        cls,
+                        ops,
+                        handlers,
+                        catch_body_start,
+                        after_catch_idx,
+                        slot_names,
+                        slot_types,
+                        declared_slots,
+                        active_loops,
+                        opened_handlers,
+                        semantic_names,
+                        indent + 1,
+                        is_ctor,
+                        ret_desc,
+                        out_lines,
+                    );
+                }
+                out_lines.push(format!("{pad}}}"));
+                idx = after_catch_idx;
+                continue;
+            }
+        }
+
+        // 1. Check if a natural `while` loop starts at `idx` (`header_idx -> latch_idx`).
+        if let Some(&latch_idx) = loop_spans.get(&idx)
+            && latch_idx < end_idx
+        {
+            let header_pc = op.pc;
+            let after_latch_pc = ops.get(latch_idx + 1).map(|o| o.pc).unwrap_or(usize::MAX);
+            let mut next_loops = active_loops.to_vec();
+            next_loops.push((header_pc, after_latch_pc));
+
+            // Check if the loop starts with a clean condition guard jumping right to `latch_idx + 1`.
+            // (e.g., `iload i; iload n; if_icmpge after_latch`)
+            let mut body_start = idx;
+            let mut while_cond = "true".to_owned();
+            // Peek ahead up to 4 pure push ops for a header condition branch targeting `after_latch_pc`.
+            let mut peek_end = idx;
+            while peek_end < latch_idx.min(idx + 5)
+                && matches!(
+                    ops[peek_end].opcode,
+                    0x01..=0x2d | 0x85..=0x98 | 0xb2 | 0xb4 | 0xbe
+                )
+            {
+                peek_end += 1;
+            }
+            if peek_end < latch_idx
+                && matches!(ops[peek_end].opcode, 0x99..=0xa6 | 0xc6 | 0xc7)
+                && let InsnArg::Branch(tpc) = ops[peek_end].arg
+                && tpc == after_latch_pc
+            {
+                // Evaluate the small push prefix on a scratch stack to build `while (cond)` cleanly.
+                let mut hdr_lines = Vec::new();
+                lift_linear_range(
+                    cls,
+                    ops,
+                    handlers,
+                    idx,
+                    peek_end,
+                    slot_names,
+                    slot_types,
+                    declared_slots,
+                    &next_loops,
+                    opened_handlers,
+                    semantic_names,
+                    indent,
+                    is_ctor,
+                    ret_desc,
+                    &mut hdr_lines,
+                );
+                // Re-eval directly only when no side-effect lines were emitted:
+                if hdr_lines.is_empty() {
+                    let mut tmp_stack: Vec<JvmVal> = Vec::new();
+                    for pop_op in &ops[idx..peek_end] {
+                        match pop_op.opcode {
+                            0x01 => tmp_stack.push(JvmVal::new("null", None)),
+                            0x02..=0x08 => tmp_stack.push(JvmVal::new(
+                                (i32::from(pop_op.opcode) - 3).to_string(),
+                                Some("int".into()),
+                            )),
+                            0x09..=0x0a => tmp_stack.push(JvmVal::new(
+                                format!("{}L", pop_op.opcode - 0x09),
+                                Some("long".into()),
+                            )),
+                            0x15..=0x19 => {
+                                if let InsnArg::Slot(s) = pop_op.arg {
+                                    let n = local_slot_name(s, "int", VarRole::Local, slot_names, slot_types);
+                                    let t = slot_types.get(&s).cloned();
+                                    tmp_stack.push(JvmVal::new(n, t));
+                                }
+                            }
+                            0x1a..=0x2d => {
+                                let off = pop_op.opcode - 0x1a;
+                                let s = usize::from(off % 4);
+                                let hint = ["int", "long", "float", "double", "Object"]
+                                    [usize::from(off / 4)];
+                                let n = local_slot_name(s, hint, VarRole::Local, slot_names, slot_types);
+                                let t = slot_types.get(&s).cloned();
+                                tmp_stack.push(JvmVal::new(n, t));
+                            }
+                            0x94..=0x98 => {
+                                let b = tmp_stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                                let a = tmp_stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                                tmp_stack.push(JvmVal::new(format!("Long.compare({a}, {b})"), Some("int".into())));
+                            }
+                            0xbe => {
+                                let a = tmp_stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "arr".into());
+                                tmp_stack.push(JvmVal::new(format!("{a}.length"), Some("int".into())));
+                            }
+                            _ => {}
+                        }
+                    }
+                    if !tmp_stack.is_empty() {
+                        let raw_c = negate_cond(&cond_from_branch(ops[peek_end].opcode, &mut tmp_stack));
+                        // Turn `(Long.compare(a, b) < 0)` into `(a < b)`
+                        while_cond = simplify_long_compare_cond(&raw_c);
+                        body_start = peek_end + 1;
+                    }
+                }
+            }
+
+            out_lines.push(format!("{pad}while ({while_cond}) {{"));
+            lift_linear_range(
+                cls,
+                ops,
+                handlers,
+                body_start,
+                latch_idx,
+                slot_names,
+                slot_types,
+                declared_slots,
+                &next_loops,
+                opened_handlers,
+                semantic_names,
+                indent + 1,
+                is_ctor,
+                ret_desc,
+                out_lines,
+            );
+            out_lines.push(format!("{pad}}}"));
+            idx = latch_idx + 1;
+            continue;
+        }
+
+        // 2. Conditional branch structuring (`if/else`, `if (...) continue;`, `if (...) break;`)
         if matches!(opcode, 0x99..=0xa6 | 0xc6 | 0xc7)
             && let InsnArg::Branch(target_pc) = op.arg
         {
+            // Direct conditional jump back to an active loop header -> `if (cond) continue;`
+            if active_loops.iter().any(|(hpc, _)| *hpc == target_pc) {
+                let cond = simplify_long_compare_cond(&cond_from_branch(opcode, &mut stack));
+                out_lines.push(format!("{pad}if ({cond}) continue;"));
+                idx += 1;
+                continue;
+            }
+            // Direct conditional jump to an active loop exit -> `if (cond) break;`
+            if active_loops.iter().any(|(_, exit_pc)| *exit_pc == target_pc) {
+                let cond = simplify_long_compare_cond(&cond_from_branch(opcode, &mut stack));
+                out_lines.push(format!("{pad}if ({cond}) break;"));
+                idx += 1;
+                continue;
+            }
             if target_pc > op.pc {
                 if let Some(tgt_idx) = ops.iter().position(|o| o.pc == target_pc)
                     && tgt_idx <= end_idx
                 {
-                    let cond = negate_cond(&cond_from_branch(opcode, &mut stack));
-                    // Check if instruction immediately before tgt_idx is a backward `goto` (while loop)
-                    if tgt_idx > idx + 1
-                        && ops[tgt_idx - 1].opcode == 0xa7
-                        && let InsnArg::Branch(loop_start) = ops[tgt_idx - 1].arg
-                        && loop_start <= op.pc
+                    let cond = simplify_long_compare_cond(&negate_cond(&cond_from_branch(opcode, &mut stack)));
+                    // Pattern: `if (!cond) goto next; goto loop_header;` -> `if (cond) continue;`
+                    if tgt_idx == idx + 2
+                        && matches!(ops[idx + 1].opcode, 0xa7 | 0xc8)
+                        && let InsnArg::Branch(jmp_pc) = ops[idx + 1].arg
                     {
-                        out_lines.push(format!("{pad}while ({cond}) {{"));
-                        lift_linear_range(
-                            cls,
-                            ops,
-                            idx + 1,
-                            tgt_idx - 1,
-                            slot_names,
-                            slot_types,
-                            declared_slots,
-                            semantic_names,
-                            indent + 1,
-                            is_ctor,
-                            ret_desc,
-                            out_lines,
-                        );
-                        out_lines.push(format!("{pad}}}"));
-                        idx = tgt_idx;
-                        continue;
+                        if active_loops.iter().any(|(hpc, _)| *hpc == jmp_pc) {
+                            out_lines.push(format!("{pad}if ({cond}) continue;"));
+                            idx = tgt_idx;
+                            continue;
+                        }
+                        if active_loops.iter().any(|(_, exit_pc)| *exit_pc == jmp_pc) {
+                            out_lines.push(format!("{pad}if ({cond}) break;"));
+                            idx = tgt_idx;
+                            continue;
+                        }
                     }
                     // Check forward `goto` at tgt_idx - 1 -> `if (...) { ... } else { ... }`
                     if tgt_idx > idx + 1
@@ -1171,11 +1599,14 @@ fn lift_linear_range(
                         lift_linear_range(
                             cls,
                             ops,
+                            handlers,
                             idx + 1,
                             tgt_idx - 1,
                             slot_names,
                             slot_types,
                             declared_slots,
+                            active_loops,
+                            opened_handlers,
                             semantic_names,
                             indent + 1,
                             is_ctor,
@@ -1186,11 +1617,14 @@ fn lift_linear_range(
                         lift_linear_range(
                             cls,
                             ops,
+                            handlers,
                             tgt_idx,
                             else_end_idx,
                             slot_names,
                             slot_types,
                             declared_slots,
+                            active_loops,
+                            opened_handlers,
                             semantic_names,
                             indent + 1,
                             is_ctor,
@@ -1205,11 +1639,14 @@ fn lift_linear_range(
                     lift_linear_range(
                         cls,
                         ops,
+                        handlers,
                         idx + 1,
                         tgt_idx,
                         slot_names,
                         slot_types,
                         declared_slots,
+                        active_loops,
+                        opened_handlers,
                         semantic_names,
                         indent + 1,
                         is_ctor,
@@ -1221,8 +1658,8 @@ fn lift_linear_range(
                     continue;
                 }
             } else {
-                let cond = cond_from_branch(opcode, &mut stack);
-                out_lines.push(format!("{pad}if ({cond}) continue; // -> pc {}", target_pc));
+                let cond = simplify_long_compare_cond(&cond_from_branch(opcode, &mut stack));
+                out_lines.push(format!("{pad}if ({cond}) continue;"));
                 idx += 1;
                 continue;
             }
@@ -1233,7 +1670,7 @@ fn lift_linear_range(
             ref cases,
         } = op.arg
         {
-            let key = stack.pop().unwrap_or_else(|| "0".into());
+            let key = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
             out_lines.push(format!("{pad}switch ({key}) {{"));
             let mut target_pcs: Vec<(i32, usize)> = cases.clone();
             target_pcs.sort_by_key(|(_, pc)| *pc);
@@ -1275,11 +1712,14 @@ fn lift_linear_range(
                 lift_linear_range(
                     cls,
                     ops,
+                    handlers,
                     ci,
                     slice_end,
                     slot_names,
                     slot_types,
                     declared_slots,
+                    active_loops,
+                    opened_handlers,
                     semantic_names,
                     indent + 2,
                     is_ctor,
@@ -1295,11 +1735,14 @@ fn lift_linear_range(
                 lift_linear_range(
                     cls,
                     ops,
+                    handlers,
                     def_idx,
                     end_idx.min(def_idx + 12),
                     slot_names,
                     slot_types,
                     declared_slots,
+                    active_loops,
+                    opened_handlers,
                     semantic_names,
                     indent + 2,
                     is_ctor,
@@ -1314,19 +1757,41 @@ fn lift_linear_range(
 
         match opcode {
             0x00 => {}
-            0x01 => stack.push("null".into()),
-            0x02..=0x08 => stack.push((i32::from(opcode) - 3).to_string()),
-            0x09..=0x0a => stack.push(format!("{}L", opcode - 0x09)),
-            0x0b..=0x0d => stack.push(format!("{}.0f", opcode - 0x0b)),
-            0x0e..=0x0f => stack.push(format!("{}.0", opcode - 0x0e)),
+            0x01 => stack.push(JvmVal::new("null", None)),
+            0x02..=0x08 => stack.push(JvmVal::new(
+                (i32::from(opcode) - 3).to_string(),
+                Some("int".into()),
+            )),
+            0x09..=0x0a => stack.push(JvmVal::new(
+                format!("{}L", opcode - 0x09),
+                Some("long".into()),
+            )),
+            0x0b..=0x0d => stack.push(JvmVal::new(
+                format!("{}.0f", opcode - 0x0b),
+                Some("float".into()),
+            )),
+            0x0e..=0x0f => stack.push(JvmVal::new(
+                format!("{}.0", opcode - 0x0e),
+                Some("double".into()),
+            )),
             0x10 | 0x11 => {
                 if let InsnArg::I32(v) = op.arg {
-                    stack.push(v.to_string());
+                    stack.push(JvmVal::new(v.to_string(), Some("int".into())));
                 }
             }
             0x12..=0x14 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    stack.push(format_cp_constant(&cls.pool, cp_idx, None));
+                    let expr = format_cp_constant(&cls.pool, cp_idx, None);
+                    let ty = match cls.pool.get(usize::from(cp_idx)) {
+                        Some(CpEntry::String(_)) => Some("String".into()),
+                        Some(CpEntry::Integer(_)) => Some("int".into()),
+                        Some(CpEntry::Float(_)) => Some("float".into()),
+                        Some(CpEntry::Long(_)) => Some("long".into()),
+                        Some(CpEntry::Double(_)) => Some("double".into()),
+                        Some(CpEntry::Class(_)) => Some("Class<?>".into()),
+                        _ => None,
+                    };
+                    stack.push(JvmVal::new(expr, ty));
                 }
             }
             0x15..=0x19 => {
@@ -1339,7 +1804,8 @@ fn lift_linear_range(
                         _ => "Object",
                     };
                     let n = local_slot_name(s, hint, VarRole::Local, slot_names, slot_types);
-                    stack.push(n);
+                    let t = slot_types.get(&s).cloned().or_else(|| Some(hint.into()));
+                    stack.push(JvmVal::new(n, t));
                 }
             }
             0x1a..=0x2d => {
@@ -1348,12 +1814,31 @@ fn lift_linear_range(
                 let slot = usize::from(off % 4);
                 let hint = ["int", "long", "float", "double", "Object"][usize::from(group)];
                 let n = local_slot_name(slot, hint, VarRole::Local, slot_names, slot_types);
-                stack.push(n);
+                let t = slot_types.get(&slot).cloned().or_else(|| Some(hint.into()));
+                stack.push(JvmVal::new(n, t));
             }
             0x2e..=0x35 => {
-                let i = stack.pop().unwrap_or_else(|| "0".into());
-                let arr = stack.pop().unwrap_or_else(|| "arr".into());
-                stack.push(format!("{arr}[{i}]"));
+                let i = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                let arr_v = stack.pop().unwrap_or_else(|| JvmVal::new("arr", None));
+                let elem_ty = arr_v
+                    .ty
+                    .as_deref()
+                    .and_then(|t| t.strip_suffix("[]"))
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        Some(match opcode {
+                            0x2e => "int",
+                            0x2f => "long",
+                            0x30 => "float",
+                            0x31 => "double",
+                            0x33 => "byte",
+                            0x34 => "char",
+                            0x35 => "short",
+                            _ => "Object",
+                        }
+                        .to_owned())
+                    });
+                stack.push(JvmVal::new(format!("{}[{i}]", arr_v.rendered()), elem_ty));
             }
             0x36..=0x4e => {
                 let (slot, hint) = match (opcode, &op.arg) {
@@ -1377,29 +1862,104 @@ fn lift_linear_range(
                     }
                     _ => (0, "Object"),
                 };
-                let rhs = stack.pop().unwrap_or_else(|| "null".into());
-                let n = local_slot_name(slot, hint, VarRole::Local, slot_names, slot_types);
-                if declared_slots.insert(slot) {
+                let rhs_v = stack.pop().unwrap_or_else(|| JvmVal::new("null", None));
+                let rhs = fold_stringbuilder_chain(&rhs_v.rendered());
+                let inferred_ty = rhs_v
+                    .ty
+                    .filter(|t| t != "Object" && t != "void")
+                    .unwrap_or_else(|| infer_type_from_expr(&rhs, hint));
+
+                // Live-range slot splitting: if `slot` was already declared with an incompatible type
+                // (e.g., `int val5 = 0;` later reused for `String line = br.readLine();` or `File[]` reused
+                // for `BufferedReader`), allocate a brand-new typed local variable!
+                let need_split = declared_slots.contains(&slot)
+                    && slot_types.get(&slot).is_some_and(|prev_ty| {
+                        prev_ty != &inferred_ty
+                            && (!types_compatible(prev_ty, &inferred_ty)
+                                || (is_primitive_java_type(prev_ty) != is_primitive_java_type(&inferred_ty)))
+                    });
+
+                if need_split {
+                    used_names.extend(slot_names.values().cloned());
+                    let new_name = if semantic_names {
+                        dev_polish::suggest_identifier(
+                            &inferred_ty,
+                            None,
+                            None,
+                            VarRole::Local,
+                            slot,
+                            DocStyle::Javadoc,
+                            &mut used_names,
+                        )
+                    } else {
+                        let mut k = 2usize;
+                        let mut cand = format!("var{slot}_{k}");
+                        while used_names.contains(&cand) {
+                            k += 1;
+                            cand = format!("var{slot}_{k}");
+                        }
+                        cand
+                    };
+                    used_names.insert(new_name.clone());
+                    slot_names.insert(slot, new_name.clone());
+                    slot_types.insert(slot, inferred_ty.clone());
+                    out_lines.push(format!("{pad}{inferred_ty} {new_name} = {rhs};"));
+                } else if !declared_slots.contains(&slot) {
+                    // Upgrade generic `Object` slot type before first declaration!
+                    if slot_types.get(&slot).is_none_or(|t| t == "Object") && inferred_ty != "Object" {
+                        slot_types.insert(slot, inferred_ty.clone());
+                        if !slot_names.contains_key(&slot) && semantic_names {
+                            used_names.extend(slot_names.values().cloned());
+                            let n = dev_polish::suggest_identifier(
+                                &inferred_ty,
+                                None,
+                                None,
+                                VarRole::Local,
+                                slot,
+                                DocStyle::Javadoc,
+                                &mut used_names,
+                            );
+                            used_names.insert(n.clone());
+                            slot_names.insert(slot, n);
+                        }
+                    }
+                    let n = local_slot_name(slot, &inferred_ty, VarRole::Local, slot_names, slot_types);
+                    declared_slots.insert(slot);
                     let ty = slot_types
                         .get(&slot)
                         .cloned()
-                        .unwrap_or_else(|| hint.to_owned());
+                        .unwrap_or_else(|| inferred_ty.clone());
                     out_lines.push(format!("{pad}{ty} {n} = {rhs};"));
                 } else {
+                    let n = local_slot_name(slot, &inferred_ty, VarRole::Local, slot_names, slot_types);
                     out_lines.push(format!("{pad}{n} = {rhs};"));
                 }
             }
             0x4f..=0x56 => {
-                let val = stack.pop().unwrap_or_else(|| "0".into());
-                let i = stack.pop().unwrap_or_else(|| "0".into());
-                let arr = stack.pop().unwrap_or_else(|| "arr".into());
-                out_lines.push(format!("{pad}{arr}[{i}] = {val};"));
+                let val = stack
+                    .pop()
+                    .map(|v| fold_stringbuilder_chain(&v.rendered()))
+                    .unwrap_or_else(|| "0".into());
+                let i_str = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                let arr_v = stack.pop().unwrap_or_else(|| JvmVal::new("arr", None));
+                // Fold `new T[N]; dup; iconst_k; val; *astore` into pending inline array initializer!
+                if let Some((ref _elem_ty, _)) = arr_v.pending_array
+                    && let Ok(elem_idx) = i_str.parse::<usize>()
+                    && let Some(top) = stack.last_mut()
+                    && top.expr == arr_v.expr
+                    && let Some((_, ref mut elems)) = top.pending_array
+                {
+                    elems.push((elem_idx, val));
+                } else {
+                    out_lines.push(format!("{pad}{}[{i_str}] = {val};", arr_v.rendered()));
+                }
             }
             0x57 => {
-                if let Some(expr) = stack.pop()
-                    && (expr.contains('(') || expr.starts_with("new "))
-                {
-                    out_lines.push(format!("{pad}{expr};"));
+                if let Some(val) = stack.pop() {
+                    let expr = fold_stringbuilder_chain(&val.rendered());
+                    if expr.contains('(') || expr.starts_with("new ") {
+                        out_lines.push(format!("{pad}{expr};"));
+                    }
                 }
             }
             0x58 => {
@@ -1426,8 +1986,9 @@ fn lift_linear_range(
                 }
             }
             0x60..=0x73 | 0x78..=0x83 => {
-                let rhs = stack.pop().unwrap_or_else(|| "0".into());
-                let lhs = stack.pop().unwrap_or_else(|| "0".into());
+                let rhs = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                let lhs_v = stack.pop().unwrap_or_else(|| JvmVal::new("0", None));
+                let lhs = lhs_v.rendered();
                 let sym = match (opcode - 0x60) / 4 {
                     0 => "+",
                     1 => "-",
@@ -1451,11 +2012,17 @@ fn lift_linear_range(
                         _ => "^",
                     },
                 };
-                stack.push(format!("({lhs} {sym} {rhs})"));
+                let res_ty = match opcode % 4 {
+                    0 => Some("int".into()),
+                    1 => Some("long".into()),
+                    2 => Some("float".into()),
+                    _ => Some("double".into()),
+                };
+                stack.push(JvmVal::new(format!("({lhs} {sym} {rhs})"), res_ty));
             }
             0x74..=0x77 => {
-                let a = stack.pop().unwrap_or_else(|| "0".into());
-                stack.push(format!("(-{a})"));
+                let a = stack.pop().unwrap_or_else(|| JvmVal::new("0", None));
+                stack.push(JvmVal::new(format!("(-{})", a.rendered()), a.ty));
             }
             0x84 => {
                 if let InsnArg::Iinc(slot, delta) = op.arg {
@@ -1470,21 +2037,21 @@ fn lift_linear_range(
                 }
             }
             0x85..=0x93 => {
-                let a = stack.pop().unwrap_or_else(|| "0".into());
-                let cast = match opcode {
-                    0x85 | 0x8a | 0x8f => "(long)",
-                    0x86 | 0x89 | 0x90 => "(float)",
-                    0x87 | 0x8c | 0x8e => "(double)",
-                    0x88 | 0x8b | 0x8d => "(int)",
-                    0x91 => "(byte)",
-                    0x92 => "(char)",
-                    _ => "(short)",
+                let a = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                let (cast, cty) = match opcode {
+                    0x85 | 0x8a | 0x8f => ("(long)", "long"),
+                    0x86 | 0x89 | 0x90 => ("(float)", "float"),
+                    0x87 | 0x8c | 0x8e => ("(double)", "double"),
+                    0x88 | 0x8b | 0x8d => ("(int)", "int"),
+                    0x91 => ("(byte)", "byte"),
+                    0x92 => ("(char)", "char"),
+                    _ => ("(short)", "short"),
                 };
-                stack.push(format!("{cast} {a}"));
+                stack.push(JvmVal::new(format!("{cast} {a}"), Some(cty.into())));
             }
             0x94..=0x98 => {
-                let b = stack.pop().unwrap_or_else(|| "0".into());
-                let a = stack.pop().unwrap_or_else(|| "0".into());
+                let b = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                let a = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
                 let fn_name = if opcode == 0x94 {
                     "Long.compare"
                 } else if opcode <= 0x96 {
@@ -1492,17 +2059,24 @@ fn lift_linear_range(
                 } else {
                     "Double.compare"
                 };
-                stack.push(format!("{fn_name}({a}, {b})"));
+                stack.push(JvmVal::new(format!("{fn_name}({a}, {b})"), Some("int".into())));
             }
             0xa7 | 0xc8 => {
-                if let InsnArg::Branch(target_pc) = op.arg
-                    && target_pc <= op.pc
-                {
-                    out_lines.push(format!("{pad}continue; // loop -> pc {target_pc}"));
+                if let InsnArg::Branch(target_pc) = op.arg {
+                    if active_loops.iter().any(|(hpc, _)| *hpc == target_pc) {
+                        out_lines.push(format!("{pad}continue;"));
+                    } else if active_loops.iter().any(|(_, exit_pc)| *exit_pc == target_pc) {
+                        out_lines.push(format!("{pad}break;"));
+                    } else if target_pc <= op.pc {
+                        out_lines.push(format!("{pad}continue;"));
+                    }
                 }
             }
             0xac..=0xb0 => {
-                let val = stack.pop().unwrap_or_else(|| "0".into());
+                let val = stack
+                    .pop()
+                    .map(|v| fold_stringbuilder_chain(&v.rendered()))
+                    .unwrap_or_else(|| "0".into());
                 let out_val = if ret_desc == "Z" {
                     if val == "1" {
                         "true".into()
@@ -1523,13 +2097,19 @@ fn lift_linear_range(
             }
             0xb2 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let (owner, name, _) = cp_member(&cls.pool, cp_idx);
-                    stack.push(format!("{}.{name}", shorten_java_type(&owner)));
+                    let (owner, name, desc) = cp_member(&cls.pool, cp_idx);
+                    stack.push(JvmVal::new(
+                        format!("{}.{name}", shorten_java_type(&owner)),
+                        Some(descriptor_to_java_type(&desc)),
+                    ));
                 }
             }
             0xb3 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let val = stack.pop().unwrap_or_else(|| "null".into());
+                    let val = stack
+                        .pop()
+                        .map(|v| fold_stringbuilder_chain(&v.rendered()))
+                        .unwrap_or_else(|| "null".into());
                     let (owner, name, desc) = cp_member(&cls.pool, cp_idx);
                     let fval = if desc == "Z" {
                         if val == "1" {
@@ -1550,15 +2130,21 @@ fn lift_linear_range(
             }
             0xb4 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let obj = stack.pop().unwrap_or_else(|| "this".into());
-                    let (_, name, _) = cp_member(&cls.pool, cp_idx);
-                    stack.push(format!("{obj}.{name}"));
+                    let obj = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "this".into());
+                    let (_, name, desc) = cp_member(&cls.pool, cp_idx);
+                    stack.push(JvmVal::new(
+                        format!("{obj}.{name}"),
+                        Some(descriptor_to_java_type(&desc)),
+                    ));
                 }
             }
             0xb5 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let val = stack.pop().unwrap_or_else(|| "null".into());
-                    let obj = stack.pop().unwrap_or_else(|| "this".into());
+                    let val = stack
+                        .pop()
+                        .map(|v| fold_stringbuilder_chain(&v.rendered()))
+                        .unwrap_or_else(|| "null".into());
+                    let obj = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "this".into());
                     let (_, name, desc) = cp_member(&cls.pool, cp_idx);
                     let fval = if desc == "Z" {
                         if val == "1" {
@@ -1580,19 +2166,26 @@ fn lift_linear_range(
                     let (pdescs, ret) = parse_method_descriptor(&desc);
                     let mut args = Vec::with_capacity(pdescs.len());
                     for _ in 0..pdescs.len() {
-                        args.push(stack.pop().unwrap_or_else(|| "null".into()));
+                        args.push(
+                            stack
+                                .pop()
+                                .map(|v| fold_stringbuilder_chain(&v.rendered()))
+                                .unwrap_or_else(|| "null".into()),
+                        );
                     }
                     args.reverse();
                     let args_str = args.join(", ");
+                    let ret_jty = descriptor_to_java_type(&ret);
                     if opcode == 0xb8 {
                         let call = format!("{}.{name}({args_str})", shorten_java_type(&owner));
                         if ret == "V" {
                             out_lines.push(format!("{pad}{call};"));
                         } else {
-                            stack.push(call);
+                            stack.push(JvmVal::new(call, Some(ret_jty)));
                         }
                     } else {
-                        let recv = stack.pop().unwrap_or_else(|| "this".into());
+                        let recv_v = stack.pop().unwrap_or_else(|| JvmVal::new("this", None));
+                        let recv = recv_v.rendered();
                         if name == "<init>" {
                             if is_ctor && recv == "this" {
                                 if owner
@@ -1606,10 +2199,10 @@ fn lift_linear_range(
                                 }
                             } else if let Some(raw_ty) = recv.strip_prefix("__uninit_new:") {
                                 let new_expr = format!("new {raw_ty}({args_str})");
-                                // If `new T` had a preceding `dup`, update the duplicated placeholder too
-                                if stack.last().map(String::as_str) == Some(recv.as_str()) {
+                                if stack.last().map(|v| v.expr.as_str()) == Some(recv.as_str()) {
                                     if let Some(top) = stack.last_mut() {
-                                        *top = new_expr;
+                                        top.expr = new_expr;
+                                        top.ty = Some(raw_ty.to_owned());
                                     }
                                 } else {
                                     out_lines.push(format!("{pad}{new_expr};"));
@@ -1624,11 +2217,11 @@ fn lift_linear_range(
                                 } else {
                                     recv
                                 };
-                            let call = format!("{target}.{name}({args_str})");
+                            let call = fold_stringbuilder_chain(&format!("{target}.{name}({args_str})"));
                             if ret == "V" {
                                 out_lines.push(format!("{pad}{call};"));
                             } else {
-                                stack.push(call);
+                                stack.push(JvmVal::new(call, Some(ret_jty)));
                             }
                         }
                     }
@@ -1646,10 +2239,15 @@ fn lift_linear_range(
                     let (pdescs, ret) = parse_method_descriptor(&desc);
                     let mut args = Vec::with_capacity(pdescs.len());
                     for _ in 0..pdescs.len() {
-                        args.push(stack.pop().unwrap_or_else(|| "null".into()));
+                        args.push(
+                            stack
+                                .pop()
+                                .map(|v| fold_stringbuilder_chain(&v.rendered()))
+                                .unwrap_or_else(|| "null".into()),
+                        );
                     }
                     args.reverse();
-                    let bsm_is_concat = cls
+                    let bsm_owner = cls
                         .bootstraps
                         .get(usize::from(bsm_idx))
                         .and_then(|b| {
@@ -1661,7 +2259,9 @@ fn lift_linear_range(
                                 None
                             }
                         })
-                        .is_some_and(|o| o.contains("StringConcatFactory"));
+                        .unwrap_or_default();
+                    let bsm_is_concat = bsm_owner.contains("StringConcatFactory");
+                    let bsm_is_lambda = bsm_owner.contains("LambdaMetafactory");
                     let expr = if bsm_is_concat {
                         let recipe = cls
                             .bootstraps
@@ -1677,13 +2277,34 @@ fn lift_linear_range(
                         } else {
                             "\"\"".into()
                         }
+                    } else if bsm_is_lambda {
+                        let target_ref = cls
+                            .bootstraps
+                            .get(usize::from(bsm_idx))
+                            .and_then(|b| b.args.get(1))
+                            .and_then(|&a| {
+                                if let Some(CpEntry::MethodHandle(_, mref)) =
+                                    cls.pool.get(usize::from(a))
+                                {
+                                    let (o, m, _) = cp_member(&cls.pool, *mref);
+                                    Some(format!("{}::{m}", shorten_java_type(&o)))
+                                } else {
+                                    None
+                                }
+                            })
+                            .unwrap_or_else(|| format!("this::{name}"));
+                        if args.is_empty() {
+                            target_ref
+                        } else {
+                            format!("(/* captures: {} */ {target_ref})", args.join(", "))
+                        }
                     } else {
                         format!("{name}({})", args.join(", "))
                     };
                     if ret == "V" {
                         out_lines.push(format!("{pad}{expr};"));
                     } else {
-                        stack.push(expr);
+                        stack.push(JvmVal::new(expr, Some(descriptor_to_java_type(&ret))));
                     }
                 }
             }
@@ -1692,57 +2313,66 @@ fn lift_linear_range(
                     let ty = cp_class(&cls.pool, cp_idx)
                         .map(|s| shorten_java_type(&s))
                         .unwrap_or_else(|| "Object".into());
-                    stack.push(format!("__uninit_new:{ty}"));
+                    stack.push(JvmVal::new(format!("__uninit_new:{ty}"), Some(ty)));
                 }
             }
             0xbc => {
                 if let InsnArg::NewArray(atype) = op.arg {
-                    let len = stack.pop().unwrap_or_else(|| "0".into());
-                    stack.push(format!("new {}[{len}]", newarray_type(atype)));
+                    let len = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
+                    let elem = newarray_type(atype);
+                    let mut v = JvmVal::new(format!("new {elem}[{len}]"), Some(format!("{elem}[]")));
+                    v.pending_array = Some((elem.to_owned(), Vec::new()));
+                    stack.push(v);
                 }
             }
             0xbd => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let len = stack.pop().unwrap_or_else(|| "0".into());
+                    let len = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into());
                     let ty = cp_class(&cls.pool, cp_idx)
                         .map(|s| descriptor_or_internal_to_java(&s))
                         .unwrap_or_else(|| "Object".into());
-                    stack.push(format!("new {ty}[{len}]"));
+                    let mut v = JvmVal::new(format!("new {ty}[{len}]"), Some(format!("{ty}[]")));
+                    v.pending_array = Some((ty, Vec::new()));
+                    stack.push(v);
                 }
             }
             0xbe => {
-                let arr = stack.pop().unwrap_or_else(|| "arr".into());
-                stack.push(format!("{arr}.length"));
+                let arr = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "arr".into());
+                stack.push(JvmVal::new(format!("{arr}.length"), Some("int".into())));
             }
             0xbf => {
                 let exc = stack
                     .pop()
+                    .map(|v| v.rendered())
                     .unwrap_or_else(|| "new RuntimeException()".into());
                 out_lines.push(format!("{pad}throw {exc};"));
             }
             0xc0 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let val = stack.pop().unwrap_or_else(|| "null".into());
+                    let val = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "null".into());
                     let ty = cp_class(&cls.pool, cp_idx)
                         .map(|s| descriptor_or_internal_to_java(&s))
                         .unwrap_or_else(|| "Object".into());
-                    stack.push(format!("(({ty}) {val})"));
+                    stack.push(JvmVal::new(format!("(({ty}) {val})"), Some(ty)));
                 }
             }
             0xc1 => {
                 if let InsnArg::Cp(cp_idx) = op.arg {
-                    let val = stack.pop().unwrap_or_else(|| "null".into());
+                    let val = stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "null".into());
                     let ty = cp_class(&cls.pool, cp_idx)
                         .map(|s| descriptor_or_internal_to_java(&s))
                         .unwrap_or_else(|| "Object".into());
-                    stack.push(format!("({val} instanceof {ty})"));
+                    stack.push(JvmVal::new(
+                        format!("({val} instanceof {ty})"),
+                        Some("boolean".into()),
+                    ));
                 }
             }
             0xc5 => {
                 if let InsnArg::MultiArray(cp_idx, dims) = op.arg {
                     let mut counts = Vec::new();
                     for _ in 0..dims {
-                        counts.push(stack.pop().unwrap_or_else(|| "0".into()));
+                        counts.push(stack.pop().map(|v| v.rendered()).unwrap_or_else(|| "0".into()));
                     }
                     counts.reverse();
                     let raw = cp_class(&cls.pool, cp_idx)
@@ -1750,7 +2380,7 @@ fn lift_linear_range(
                         .unwrap_or_else(|| "Object[][]".into());
                     let base = raw.trim_end_matches("[]");
                     let brackets: String = counts.into_iter().map(|c| format!("[{c}]")).collect();
-                    stack.push(format!("new {base}{brackets}"));
+                    stack.push(JvmVal::new(format!("new {base}{brackets}"), Some(raw)));
                 }
             }
             0xc2 | 0xc3 => {
@@ -1760,6 +2390,24 @@ fn lift_linear_range(
         }
         idx += 1;
     }
+}
+
+fn simplify_long_compare_cond(cond: &str) -> String {
+    let t = cond.trim();
+    let inner = t
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(t);
+    for prefix in ["Long.compare(", "Float.compare(", "Double.compare("] {
+        if let Some(after) = inner.strip_prefix(prefix)
+            && let Some((args, tail)) = after.split_once(") ")
+            && let Some((lhs, rhs)) = args.split_once(", ")
+            && let Some(op_part) = tail.strip_suffix(" 0")
+        {
+            return format!("({lhs} {op_part} {rhs})");
+        }
+    }
+    t.to_owned()
 }
 
 pub(crate) fn render_parsed_class_java(
@@ -1986,87 +2634,24 @@ pub(crate) fn render_parsed_class_java(
                 .sum::<usize>()
                 + usize::from(m.access_flags & 0x0008 == 0);
             let mut declared: BTreeSet<usize> = (0..param_slots_end).collect();
-            if m.handlers.is_empty() {
-                lift_linear_range(
-                    cls,
-                    &ops,
-                    0,
-                    ops.len(),
-                    &mut slot_names,
-                    &mut slot_types,
-                    &mut declared,
-                    semantic_names,
-                    2,
-                    is_ctor,
-                    &ret_desc,
-                    &mut body_lines,
-                );
-            } else {
-                // Partition first guarded try block cleanly if present
-                let h = &m.handlers[0];
-                let try_start = ops
-                    .iter()
-                    .position(|o| o.pc >= usize::from(h.start_pc))
-                    .unwrap_or(0);
-                let try_end = ops
-                    .iter()
-                    .position(|o| o.pc >= usize::from(h.end_pc))
-                    .unwrap_or(ops.len());
-                let catch_idx = ops
-                    .iter()
-                    .position(|o| o.pc == usize::from(h.handler_pc))
-                    .unwrap_or(try_end);
-                lift_linear_range(
-                    cls,
-                    &ops,
-                    0,
-                    try_start,
-                    &mut slot_names,
-                    &mut slot_types,
-                    &mut declared,
-                    semantic_names,
-                    2,
-                    is_ctor,
-                    &ret_desc,
-                    &mut body_lines,
-                );
-                body_lines.push("        try {".into());
-                lift_linear_range(
-                    cls,
-                    &ops,
-                    try_start,
-                    try_end,
-                    &mut slot_names,
-                    &mut slot_types,
-                    &mut declared,
-                    semantic_names,
-                    3,
-                    is_ctor,
-                    &ret_desc,
-                    &mut body_lines,
-                );
-                let catch_ty = h
-                    .catch_type
-                    .as_deref()
-                    .map(shorten_java_type)
-                    .unwrap_or_else(|| "Throwable".into());
-                body_lines.push(format!("        }} catch ({catch_ty} ex) {{"));
-                lift_linear_range(
-                    cls,
-                    &ops,
-                    catch_idx.saturating_add(1),
-                    ops.len(),
-                    &mut slot_names,
-                    &mut slot_types,
-                    &mut declared,
-                    semantic_names,
-                    3,
-                    is_ctor,
-                    &ret_desc,
-                    &mut body_lines,
-                );
-                body_lines.push("        }".into());
-            }
+            let mut opened_handlers: BTreeSet<(u16, u16, u16)> = BTreeSet::new();
+            lift_linear_range(
+                cls,
+                &ops,
+                &m.handlers,
+                0,
+                ops.len(),
+                &mut slot_names,
+                &mut slot_types,
+                &mut declared,
+                &[],
+                &mut opened_handlers,
+                semantic_names,
+                2,
+                is_ctor,
+                &ret_desc,
+                &mut body_lines,
+            );
 
             for line in body_lines {
                 out.push_str(&line);
@@ -2082,15 +2667,19 @@ pub(crate) fn render_parsed_class_java(
         let ops = decode_jvm_ops(&m.code);
         let (mut slot_names, mut slot_types) = slot_param_map(cls, m, semantic_names);
         let mut declared: BTreeSet<usize> = slot_names.keys().copied().collect();
+        let mut opened_handlers: BTreeSet<(u16, u16, u16)> = BTreeSet::new();
         let mut body_lines = Vec::new();
         lift_linear_range(
             cls,
             &ops,
+            &m.handlers,
             0,
             ops.len(),
             &mut slot_names,
             &mut slot_types,
             &mut declared,
+            &[],
+            &mut opened_handlers,
             semantic_names,
             2,
             false,

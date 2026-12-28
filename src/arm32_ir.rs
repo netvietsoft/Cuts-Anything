@@ -674,7 +674,10 @@ fn direct_control(
     let target = ControlTarget::Direct { address };
     if decoded.flow() == Some(FlowControl::Call) {
         if mode == ArmMode::Arm && bytes[3] < 0xe0 {
-            return unsupported("A32 conditional call effects are unsupported");
+            return partial(
+                Effect::Call { target },
+                "ARM32 conditional call predication is approximate",
+            );
         }
         return partial(
             Effect::Call { target },

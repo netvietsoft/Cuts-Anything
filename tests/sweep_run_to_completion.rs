@@ -582,6 +582,144 @@ fn a_run_shares_one_sweep_with_concurrent_slice_callers() -> Result<()> {
     plan.assert_verified()
 }
 
+#[test]
+fn concurrent_mcp_sessions_and_cross_version_store_reopen_stay_consistent() -> Result<()> {
+    use cuts::{
+        function_index::NameQuery,
+        lookup::{self, OpenedImage},
+        native_view::ImageSource,
+        onecall::{self, Budget, DecompileOptions, IndexCache, Session, Subject},
+    };
+
+    const SOAK_LEAVES: usize = 32;
+    const ENTRY_LEN: u64 = (SOAK_LEAVES * 5 + 1) as u64;
+
+    let plan = Plan::create(SOAK_LEAVES)?;
+    let cache = IndexCache::default();
+    let (root, binary, sweep_id): (&Path, &str, &str) = (&plan.root, &plan.binary, &plan.sweep);
+
+    // Phase 1: run a multi-worker sweep while 4 concurrent `onecall::Session`
+    // threads share `IndexCache` (mirroring `cuts-mcp` serving parallel agent
+    // requests) and query `find_function`, `function_at`, `decompile`, and
+    // `sweep_progress` simultaneously.
+    thread::scope(|scope| -> Result<()> {
+        let sweep_handle = scope.spawn(move || {
+            sweep::run_sweep_to_completion(
+                root,
+                binary,
+                sweep_id,
+                &SweepRunOptions {
+                    workers: Some(3),
+                    progress_interval: Duration::from_millis(5),
+                    ..SweepRunOptions::default()
+                },
+                &mut |_| {},
+            )
+        });
+
+        let mut readers = Vec::new();
+        for reader_id in 0..4usize {
+            let cache_ref = &cache;
+            readers.push(scope.spawn(move || -> Result<()> {
+                let open = || -> Result<(PathBuf, OpenedImage)> {
+                    let snap = store::open_snapshot(root, binary)?;
+                    let img = lookup::open_image(&snap, |path| {
+                        ImageSource::resolve_in_store(root, path)
+                    })?;
+                    Ok((snap, img))
+                };
+                for step in 0..6usize {
+                    let leaf = (reader_id * 7 + step * 3) % SOAK_LEAVES;
+                    let leaf_addr = BASE + ENTRY_LEN + (leaf as u64) * 8;
+                    let mut session = Session::new(root, binary, &open);
+                    session.cache = Some(cache_ref);
+                    session.budget = Budget::unbounded();
+
+                    let at = onecall::function_at(&session, leaf_addr)?;
+                    assert_eq!(at["match"], "entry", "{at}");
+
+                    let dec = onecall::decompile(
+                        &session,
+                        &Subject::Address(leaf_addr),
+                        DecompileOptions::default(),
+                    )?;
+                    assert_eq!(dec["status"], "complete", "leaf {leaf} ({leaf_addr:#x}): {dec}");
+
+                    let query = NameQuery {
+                        text: format!("sub_{leaf_addr:x}"),
+                        contains: true,
+                        ignore_case: true,
+                    };
+                    let _ = onecall::find_function(&session, &query, 0, 8)?;
+                    let _ = sweep::sweep_progress(root, binary, sweep_id)?;
+                }
+                Ok(())
+            }));
+        }
+
+        let report = sweep_handle.join().expect("sweep worker thread")?;
+        assert_eq!(report.stop_reason, SweepStopReason::Finished);
+        assert_eq!(report.progress.pending, 0);
+        assert_eq!(report.progress.failed, 0);
+        for reader in readers {
+            reader.join().expect("session reader thread")?;
+        }
+        Ok(())
+    })?;
+
+    plan.assert_verified()?;
+    plan.assert_claims_released()?;
+
+    // Phase 2: simulate reopening a store holding older-version sidecar cache
+    // files alongside pinned artifacts, after removing the original input path
+    // and current-version quick-index caches. Current build must coexist with
+    // older-version files, rebuild its own versioned indexes cleanly, and keep
+    // all pinned sweep rows and decompilation answers intact.
+    let _ = fs::remove_file(plan.root.join("fixture.elf"));
+    let obj_dir = plan
+        .snapshot
+        .parent()
+        .context("snapshot object directory")?
+        .to_path_buf();
+    let legacy_marker = obj_dir.join("legacy-0.2.1+function-index-v1.artifact");
+    fs::write(&legacy_marker, b"legacy-cached-index-from-prior-release")?;
+    for entry in fs::read_dir(&obj_dir)? {
+        let path = entry?.path();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if name.contains("function-index") && !name.starts_with("legacy-") {
+            let _ = fs::remove_file(&path);
+        }
+    }
+
+    let fresh_cache = IndexCache::default();
+    let open_after_upgrade = || -> Result<(PathBuf, OpenedImage)> {
+        let snap = store::open_snapshot(&plan.root, &plan.binary)?;
+        let img = lookup::open_image(&snap, |path| {
+            ImageSource::resolve_in_store(&plan.root, path)
+        })?;
+        Ok((snap, img))
+    };
+    let mut upgraded_session = Session::new(&plan.root, &plan.binary, &open_after_upgrade);
+    upgraded_session.cache = Some(&fresh_cache);
+    upgraded_session.budget = Budget::unbounded();
+
+    let first_leaf_addr = BASE + ENTRY_LEN;
+    let rebuilt = onecall::decompile(
+        &upgraded_session,
+        &Subject::Address(first_leaf_addr),
+        DecompileOptions::default(),
+    )?;
+    assert_eq!(rebuilt["status"], "complete", "{rebuilt}");
+    assert!(
+        legacy_marker.is_file(),
+        "reopen must retain older-version artifacts untouched"
+    );
+    plan.assert_verified()
+}
+
 /// A harness for timing one real artifact in its own process, so an outside
 /// tool can read the process's CPU time and peak memory. It does nothing
 /// unless `CUTS_SWEEP_BENCH_STORE` names a store directory.

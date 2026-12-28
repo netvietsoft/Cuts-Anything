@@ -148,6 +148,49 @@ pub struct PeRebuildIatReport {
     pub checksum: u32,
 }
 
+/// Scylla-style static IAT thunk discovery: scans executable PE sections for indirect
+/// `CALL [mem]` (`FF 15`) and `JMP [mem]` (`FF 25`) thunks targeting valid data slots
+/// (RIP-relative on PE32+, absolute VA on PE32), returning sorted unique candidate slot RVAs.
+pub fn discover_iat_thunks(input: &[u8]) -> Result<Vec<u64>> {
+    let meta = parse_pe_meta(input)?;
+    let mut slots = std::collections::BTreeSet::new();
+    for sec in &meta.sections {
+        let ch = r_u32(input, sec.table_off + 36).unwrap_or(0);
+        if (ch & IMAGE_SCN_MEM_EXECUTE) == 0 {
+            continue;
+        }
+        let start = sec.pointer_to_raw_data as usize;
+        let len = (sec.size_of_raw_data as usize).min(input.len().saturating_sub(start));
+        let Some(code) = input.get(start..start + len) else {
+            continue;
+        };
+        let mut i = 0usize;
+        while i + 6 <= code.len() {
+            if code[i] == 0xFF && (code[i + 1] == 0x15 || code[i + 1] == 0x25) {
+                let imm = i32::from_le_bytes([code[i + 2], code[i + 3], code[i + 4], code[i + 5]]);
+                let target_rva = if meta.is_pe32_plus {
+                    let next_rva = i64::from(sec.virtual_address) + (i as i64) + 6;
+                    let rva = next_rva.wrapping_add(i64::from(imm));
+                    (rva > 0 && rva < i64::from(meta.size_of_image)).then_some(rva as u64)
+                } else {
+                    let abs = u64::from(imm as u32);
+                    abs.checked_sub(meta.image_base)
+                        .filter(|&r| r > 0 && r < u64::from(meta.size_of_image))
+                };
+                if let Some(rva) = target_rva
+                    && slots.len() < MAX_IMPORT_FUNCS
+                {
+                    slots.insert(rva);
+                }
+                i += 6;
+                continue;
+            }
+            i += 1;
+        }
+    }
+    Ok(slots.into_iter().collect())
+}
+
 #[derive(Debug, Clone)]
 struct PeSectionHdr {
     table_off: usize,
