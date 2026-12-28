@@ -556,7 +556,42 @@ pub struct LvglAssetReport {
     pub font_info: Option<serde_json::Value>,
 }
 
+/// Detect Xiaozhi-ESP32 / `esp-lvgl-font` serialized `cbin_font` (`lv_font_t` + `lv_font_fmt_txt_dsc_t`).
+pub fn has_cbin_font_header(bytes: &[u8]) -> bool {
+    if bytes.len() < 0x48 {
+        return false;
+    }
+    // `lv_font_t` starts with 3 NULL function pointers (filled at runtime by `cbin_font_create`).
+    if bytes[0..12] != [0u8; 12] {
+        return false;
+    }
+    let line_height = i32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
+    let base_line = i32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let dsc_off = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
+    if !(6..=256).contains(&line_height) || !(-64..=128).contains(&base_line) || dsc_off != 0x24 {
+        return false;
+    }
+    if bytes[28..36] != [0u8; 8] {
+        return false;
+    }
+    let bitmap_rel = u32::from_le_bytes([bytes[36], bytes[37], bytes[38], bytes[39]]) as usize;
+    let gdsc_rel = u32::from_le_bytes([bytes[40], bytes[41], bytes[42], bytes[43]]) as usize;
+    let cmaps_rel = u32::from_le_bytes([bytes[44], bytes[45], bytes[46], bytes[47]]) as usize;
+    let bf16 = u16::from_le_bytes([bytes[54], bytes[55]]);
+    let cmap_num = usize::from(bf16 & 0x01FF);
+    let bpp = (bf16 >> 9) & 0x0F;
+    let cmaps_abs = dsc_off.saturating_add(cmaps_rel);
+    matches!(bpp, 1 | 2 | 4 | 8)
+        && (1..=512).contains(&cmap_num)
+        && bitmap_rel < gdsc_rel
+        && gdsc_rel < cmaps_rel
+        && cmaps_abs.saturating_add(cmap_num.saturating_mul(20)) <= bytes.len()
+}
+
 pub fn has_lvgl_binary_header(bytes: &[u8]) -> bool {
+    if has_cbin_font_header(bytes) {
+        return true;
+    }
     if bytes.len() >= 16 && &bytes[4..8] == b"head" {
         let head_sz = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
         if (32..=512).contains(&head_sz) && head_sz <= bytes.len() {
@@ -648,11 +683,100 @@ fn lvgl_v9_cf_name(cf: u8) -> &'static str {
     }
 }
 
-/// Decode an LVGL v9/v8 binary image (`.bin`/`.cbin`) into a standard PNG, or inspect an LVGL binary font.
+/// Decode an LVGL v9/v8 binary image (`.bin`/`.cbin`) into a standard PNG, or inspect an LVGL / Xiaozhi `cbin` binary font.
 pub fn decode_lvgl_binary_bytes(
     bytes: &[u8],
     png_output: Option<&Path>,
 ) -> Result<LvglAssetReport> {
+    // Case A0: Xiaozhi / esp-lvgl-font serialized `cbin_font` (`lv_font_t` + `lv_font_fmt_txt_dsc_t`)
+    if has_cbin_font_header(bytes) {
+        let line_height = i32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
+        let base_line = i32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+        let subpx = bytes[20];
+        let underline_position = bytes[21] as i8;
+        let underline_thickness = bytes[22] as i8;
+        let dsc_off = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
+        let bitmap_abs = dsc_off.saturating_add(u32::from_le_bytes([
+            bytes[36], bytes[37], bytes[38], bytes[39],
+        ]) as usize);
+        let gdsc_abs = dsc_off.saturating_add(u32::from_le_bytes([
+            bytes[40], bytes[41], bytes[42], bytes[43],
+        ]) as usize);
+        let cmaps_abs = dsc_off.saturating_add(u32::from_le_bytes([
+            bytes[44], bytes[45], bytes[46], bytes[47],
+        ]) as usize);
+        let kern_scale = u16::from_le_bytes([bytes[52], bytes[53]]);
+        let bf16 = u16::from_le_bytes([bytes[54], bytes[55]]);
+        let cmap_num = usize::from(bf16 & 0x01FF);
+        let bpp = (bf16 >> 9) & 0x0F;
+        let kern_classes = ((bf16 >> 13) & 1) != 0;
+        let bitmap_format = (bf16 >> 14) & 3;
+
+        let mut unicode_ranges = Vec::new();
+        let mut total_glyphs: usize = 0;
+        for ci in 0..cmap_num {
+            let off = cmaps_abs + ci * 20;
+            if off + 20 > bytes.len() {
+                break;
+            }
+            let range_start =
+                u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
+            let range_len = u16::from_le_bytes([bytes[off + 4], bytes[off + 5]]);
+            let glyph_id_start = u16::from_le_bytes([bytes[off + 6], bytes[off + 7]]);
+            let list_len = u16::from_le_bytes([bytes[off + 16], bytes[off + 17]]);
+            let cmap_type = bytes[off + 18];
+            let count = if list_len > 0 {
+                usize::from(list_len)
+            } else {
+                usize::from(range_len)
+            };
+            total_glyphs = total_glyphs.max(usize::from(glyph_id_start).saturating_add(count));
+            if unicode_ranges.len() < 32 {
+                let end_cp = range_start.saturating_add(u32::from(range_len.saturating_sub(1)));
+                unicode_ranges.push(serde_json::json!({
+                    "range": format!("U+{range_start:04X}..U+{end_cp:04X}"),
+                    "range_length": range_len,
+                    "glyph_id_start": glyph_id_start,
+                    "list_length": list_len,
+                    "cmap_type": cmap_type,
+                }));
+            }
+        }
+        let approx_glyph_dsc_count = cmaps_abs.saturating_sub(gdsc_abs) / 16;
+        if total_glyphs == 0 {
+            total_glyphs = approx_glyph_dsc_count;
+        }
+        return Ok(LvglAssetReport {
+            status: "ok".to_owned(),
+            kind: "xiaozhi_cbin_font".to_owned(),
+            version: "lvgl_cbin_v9".to_owned(),
+            color_format: format!("A{bpp}"),
+            width: line_height.max(0) as u32,
+            height: line_height.max(0) as u32,
+            stride: 0,
+            payload_bytes: bytes.len(),
+            png_output_path: None,
+            font_info: Some(serde_json::json!({
+                "format": "cbin_font",
+                "line_height": line_height,
+                "base_line": base_line,
+                "subpx": subpx,
+                "underline_position": underline_position,
+                "underline_thickness": underline_thickness,
+                "bpp": bpp,
+                "cmap_count": cmap_num,
+                "glyph_count": total_glyphs,
+                "bitmap_offset_hex": format!("0x{bitmap_abs:x}"),
+                "glyph_dsc_offset_hex": format!("0x{gdsc_abs:x}"),
+                "cmaps_offset_hex": format!("0x{cmaps_abs:x}"),
+                "kern_scale": kern_scale,
+                "kern_classes": kern_classes,
+                "bitmap_format": bitmap_format,
+                "unicode_ranges": unicode_ranges,
+            })),
+        });
+    }
+
     // Case A: LVGL Binary Font (`head` chunk at offset 4)
     if bytes.len() >= 48 && &bytes[4..8] == b"head" {
         let head_len = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
@@ -837,6 +961,19 @@ pub struct DetectedIotStack {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct XiaozhiBoardMatrixInfo {
+    pub detected: bool,
+    pub audio_engine: String,
+    pub transport_protocols: Vec<String>,
+    pub extensions: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched_board_dir: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub board_family: Option<String>,
+    pub psram_requirement: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IotProfileReport {
     pub status: String,
     pub input_path: String,
@@ -851,6 +988,8 @@ pub struct IotProfileReport {
     pub source_file_hints: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub esp_app_desc: Option<esp_idf::EspAppDesc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xiaozhi_matrix: Option<XiaozhiBoardMatrixInfo>,
     pub scaffold_files_written: Vec<String>,
 }
 
@@ -1061,8 +1200,16 @@ pub fn profile_iot_firmware_path(
     }
 
     if detected_chip == "Unknown MCU" {
-        if contains_ci(&joined_lower, "esp32s3") || contains_ci(&joined_lower, "esp32-s3") {
+        if contains_ci(&joined_lower, "esp32s31") || contains_ci(&joined_lower, "esp32-s31") {
+            detected_chip = "ESP32-S31".to_owned();
+        } else if contains_ci(&joined_lower, "esp32s3") || contains_ci(&joined_lower, "esp32-s3") {
             detected_chip = "ESP32-S3".to_owned();
+        } else if contains_ci(&joined_lower, "esp32p4") || contains_ci(&joined_lower, "esp32-p4") {
+            detected_chip = "ESP32-P4".to_owned();
+        } else if contains_ci(&joined_lower, "esp32c5") || contains_ci(&joined_lower, "esp32-c5") {
+            detected_chip = "ESP32-C5".to_owned();
+        } else if contains_ci(&joined_lower, "esp32c6") || contains_ci(&joined_lower, "esp32-c6") {
+            detected_chip = "ESP32-C6".to_owned();
         } else if contains_ci(&joined_lower, "esp32c3") || contains_ci(&joined_lower, "esp32-c3") {
             detected_chip = "ESP32-C3".to_owned();
         } else if contains_ci(&joined_lower, "esp8266") {
@@ -1071,6 +1218,13 @@ pub fn profile_iot_firmware_path(
             detected_chip = "STM32".to_owned();
         }
     }
+
+    let xiaozhi_matrix = classify_xiaozhi_v25_matrix(
+        &joined_lower,
+        &detected_chip,
+        &source_hints,
+        &frameworks_and_projects,
+    );
 
     let mut scaffold_files_written = Vec::new();
     if let Some(dir) = scaffold_pio_dir {
@@ -1096,7 +1250,161 @@ pub fn profile_iot_firmware_path(
         endpoints_and_urls: endpoints.into_iter().collect(),
         source_file_hints: source_hints.into_iter().collect(),
         esp_app_desc,
+        xiaozhi_matrix,
         scaffold_files_written,
+    })
+}
+
+/// Classify Xiaozhi-ESP32 (`78/xiaozhi-esp32 v2.5.2` 154-board / 188-variant matrix):
+/// Audio Engine (`AfeAudioEngine` vs `LiteAudioEngine`), transport (`WebSocket` vs `MQTT+UDP`),
+/// extensions (`glyph-push`, `Tavily`/`Firecrawl`, `ML307`/`NT26`, `BluFi`), and board family.
+fn classify_xiaozhi_v25_matrix(
+    joined_lower: &str,
+    detected_chip: &str,
+    source_hints: &BTreeSet<String>,
+    frameworks: &[DetectedIotStack],
+) -> Option<XiaozhiBoardMatrixInfo> {
+    let is_xiaozhi = frameworks.iter().any(|f| f.name.contains("Xiaozhi"))
+        || contains_ci(joined_lower, "xiaozhi")
+        || contains_ci(joined_lower, "tenclass.net")
+        || contains_ci(joined_lower, "afe_audio")
+        || contains_ci(joined_lower, "lite_audio")
+        || contains_ci(joined_lower, "text_glyph_payload")
+        || source_hints.iter().any(|h| h.contains("main/boards/"));
+    if !is_xiaozhi {
+        return None;
+    }
+
+    let chip_low = detected_chip.to_ascii_lowercase();
+    let has_afe = contains_ci(joined_lower, "afe_audio")
+        || contains_ci(joined_lower, "afeaudioengine")
+        || contains_ci(joined_lower, "esp_afe_sr")
+        || contains_ci(joined_lower, "afe_wake_word");
+    let has_lite = contains_ci(joined_lower, "lite_audio")
+        || contains_ci(joined_lower, "liteaudioengine")
+        || contains_ci(joined_lower, "esp_wake_word");
+    let audio_engine = if has_afe {
+        "AfeAudioEngine (PSRAM + AEC/VAD/WakeNet)".to_owned()
+    } else if has_lite
+        || chip_low.contains("c3")
+        || chip_low.contains("c5")
+        || chip_low.contains("c6")
+    {
+        "LiteAudioEngine (no-PSRAM raw mono PCM)".to_owned()
+    } else {
+        "AfeAudioEngine / Standard ESP-SR".to_owned()
+    };
+
+    let mut transport_protocols = Vec::new();
+    if contains_ci(joined_lower, "websocket") || contains_ci(joined_lower, "wss://") || contains_ci(joined_lower, "ws://") {
+        transport_protocols.push("WebSocket".to_owned());
+    }
+    if (contains_ci(joined_lower, "mqtt") && contains_ci(joined_lower, "udp"))
+        || contains_ci(joined_lower, "mqtt_protocol")
+    {
+        transport_protocols.push("MQTT + Encrypted UDP (Opus)".to_owned());
+    }
+
+    let mut extensions = Vec::new();
+    if contains_ci(joined_lower, "text_glyph_payload") || contains_ci(joined_lower, "glyph-push") || contains_ci(joined_lower, "glyph_push") {
+        extensions.push("glyph-push (dynamic remote font bitmap)".to_owned());
+    }
+    if contains_ci(joined_lower, "tavily") {
+        extensions.push("MCP Tavily Web Search".to_owned());
+    }
+    if contains_ci(joined_lower, "firecrawl") {
+        extensions.push("MCP Firecrawl Web Scraper".to_owned());
+    }
+    if contains_ci(joined_lower, "ml307") || contains_ci(joined_lower, "nt26") {
+        extensions.push("4G Cellular Modem (ML307/NT26)".to_owned());
+    }
+    if contains_ci(joined_lower, "blufi") {
+        extensions.push("BluFi BLE Provisioning".to_owned());
+    }
+    if contains_ci(joined_lower, "cbin_font") || contains_ci(joined_lower, "font_noto_sans") || contains_ci(joined_lower, "font_puhui") {
+        extensions.push("Xiaozhi cbin_font".to_owned());
+    }
+    if contains_ci(joined_lower, "xiaozhi.vn") || contains_ci(joined_lower, "phatnguoi") {
+        extensions.push("Xiaozhi-VN Regional Cloud APIs".to_owned());
+    }
+
+    // Match board directory from `main/boards/<vendor>/<board>/...` or `boards/<board>/...`
+    // (skip generic `common/` base classes to find the actual hardware board directory!).
+    let mut matched_board_dir: Option<String> = None;
+    for hint in source_hints {
+        let norm = hint.replace('\\', "/");
+        if let Some(pos) = norm.find("main/boards/") {
+            let sub = &norm[pos + "main/boards/".len()..];
+            let parts: Vec<&str> = sub.split('/').collect();
+            if parts.first().copied() == Some("common") {
+                continue;
+            }
+            if parts.len() >= 3 {
+                matched_board_dir = Some(format!("{}/{}", parts[0], parts[1]));
+                break;
+            } else if parts.len() == 2 {
+                matched_board_dir = Some(parts[0].to_owned());
+                break;
+            }
+        }
+    }
+
+    const XIAOZHI_FAMILIES: &[(&str, &str)] = &[
+        ("waveshare", "Waveshare (35+ ESP32-S3/C5/C6/P4 LCD/AMOLED/ePaper boards)"),
+        ("espressif", "Espressif Official (BOX/Korvo/SparkBot/P4/S31)"),
+        ("m5stack", "M5Stack (CoreS3/AtomS3R/Cardputer/CoreP4/Tab5)"),
+        ("guition", "Guition (JC4827W543 480x272 QSPI/NV3041A)"),
+        ("otto-robot", "Otto-Robot / OttoNinja Bipedal Servo Robot"),
+        ("ottoninja", "OttoNinja Custom Servo Robot"),
+        ("alientek", "Alientek ATK-DNESP32S3 Box Series"),
+        ("bread-compact", "Bread-Compact DIY (Wi-Fi / ML307 / NT26 / Cam)"),
+        ("nologo", "NoLogo Xingzhi Cube / Metal Series"),
+        ("lilygo", "LILYGO T-CameraPlus / T-Circle / T-Display-S3"),
+        ("kevin", "Kevin Box-2 / C3 / SP-V4 / Yuying"),
+        ("magiclick", "Magiclick 2p4 / 2p5 / C3"),
+        ("movecall", "MoveCall Cuican / Moji / Moji2-C5"),
+        ("spotpear", "Spotpear SP-ESP32-S3 Box / Muma"),
+        ("zhengchen", "Zhengchen 1.54TFT / Cam / ML307"),
+        ("lceda-course-examples", "LCEDA EDA Robot Pro / Super Bear / TV Pro"),
+        ("vtg", "VTG Labs PRO MAX (ES3C28P)"),
+        ("monter", "Monter Robot Car Chassis"),
+        ("dfrobot", "DFRobot K10 / S3-AI-Cam"),
+        ("sensecap-watcher", "Seeed SenseCAP Watcher"),
+        ("maza-ai", "Maza-AI ESP32-S3 / ESP32-S31"),
+    ];
+    let search_target = matched_board_dir
+        .as_deref()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let mut board_family = None;
+    for &(key, desc) in XIAOZHI_FAMILIES {
+        if (!search_target.is_empty() && search_target.contains(key))
+            || contains_ci(joined_lower, key)
+        {
+            board_family = Some(desc.to_owned());
+            if matched_board_dir.is_none() {
+                matched_board_dir = Some(key.to_owned());
+            }
+            break;
+        }
+    }
+
+    let psram_requirement = if chip_low.contains("s3") || chip_low.contains("p4") {
+        "PSRAM required (Octal/Quad PSRAM for AfeAudioEngine + LVGL framebuffer)".to_owned()
+    } else if chip_low.contains("c3") || chip_low.contains("c5") || chip_low.contains("c6") {
+        "No PSRAM required (LiteAudioEngine profile)".to_owned()
+    } else {
+        "Board-dependent (check sdkconfig CONFIG_SPIRAM)".to_owned()
+    };
+
+    Some(XiaozhiBoardMatrixInfo {
+        detected: true,
+        audio_engine,
+        transport_protocols,
+        extensions,
+        matched_board_dir,
+        board_family,
+        psram_requirement,
     })
 }
 
@@ -1109,7 +1417,10 @@ fn emit_platformio_scaffold(
 ) -> Result<Vec<String>> {
     fs::create_dir_all(out_dir.join("src"))?;
     let (platform, board, framework) = match chip.to_ascii_lowercase().as_str() {
+        s if s.contains("s31") => ("espressif32", "esp32-s31-devkitc-1", "espidf"),
         s if s.contains("s3") => ("espressif32", "esp32-s3-devkitc-1", "espidf"),
+        s if s.contains("p4") => ("espressif32", "esp32-p4-evboard", "espidf"),
+        s if s.contains("c5") => ("espressif32", "esp32-c5-devkitc-1", "espidf"),
         s if s.contains("c3") => ("espressif32", "esp32-c3-devkitm-1", "espidf"),
         s if s.contains("c6") => ("espressif32", "esp32-c6-devkitc-1", "espidf"),
         s if s.contains("8266") => ("espressif8266", "esp12e", "arduino"),

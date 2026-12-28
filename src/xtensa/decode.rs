@@ -547,6 +547,9 @@ fn qrst(c: &Ctx, w: u32) -> Option<Insn> {
                 2 => bool_op("orb"),
                 3 => bool_op("orbc"),
                 4 => bool_op("xorb"),
+                // ESP32-S3 (Xtensa LX7) SALT option: Set AR if Less Than (unsigned / signed).
+                6 => rst("saltu"),
+                7 => rst("salt"),
                 8 => rst("mull"),
                 10 => rst("muluh"),
                 11 => rst("mulsh"),
@@ -1028,6 +1031,11 @@ fn mac16(c: &Ctx, w: u32) -> Option<Insn> {
             }
             c.insn(if op2 == 8 { "ldinc" } else { "lddec" }, n().m(r & 3).a(s))
         }
+        // ESP32-S3 TIE PIE (Processor Instruction Extensions) 24-bit SIMD instructions
+        // reside in the op0=4, op2=10..=15 space (strictly non-branching `Flow::Next`).
+        10 | 11 => c.insn("ee.pie.op", n().a(s).i(i64::from((op2 << 4) | op1))),
+        12 | 13 => c.insn("ee.pie.st", n().a(s).i(i64::from((op2 << 4) | op1))),
+        14 | 15 => c.insn("ee.pie.ld", n().a(s).i(i64::from((op2 << 4) | op1))),
         _ => return None,
     })
 }

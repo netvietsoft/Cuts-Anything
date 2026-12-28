@@ -4400,8 +4400,26 @@ struct ReconstructMcuFirmwareRequest {
     binary_id: String,
     /// Optional architecture hint (`auto`, `esp32`, `cortex-m`, `riscv`, `avr`, `8051`).
     arch: Option<String>,
-    /// Maximum discovered functions to decompile (default 16, max 64).
+    /// Maximum discovered functions to decompile (default 16, max 128).
     max_functions: Option<usize>,
+    /// Optional pipe-separated filter keywords (e.g. `otto|servo|chassis`).
+    filter: Option<String>,
+    /// Recursive callee traversal depth (`0..=4`, default `1`).
+    call_depth: Option<usize>,
+    /// Extract embedded HTML/GZIP Web UI pages & HTTP REST routes.
+    extract_web_ui: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct ExtractEmbeddedNnWeightsRequest {
+    /// SHA-256 of an imported MCU firmware image (ESP32-S3/P4, STM32, RP2350, raw `.bin`).
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct InspectRoboticsFirmwareRequest {
+    /// SHA-256 of an imported robotics / humanoid / drone / smart-car MCU firmware image.
+    binary_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -18261,7 +18279,7 @@ impl Cuts {
 
     #[tool(
         annotations(read_only_hint = true, open_world_hint = false),
-        description = "1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base vector loader, HEX/SREC/UF2, ELF32, or Intel 8051): discovers functions & vector tables, recovers string/ROM symbol hints, decompiles to C++ with CMSIS-SVD MMIO register annotations."
+        description = "1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base vector loader, HEX/SREC/UF2, ELF32, or Intel 8051): recovers ROM+SDK symbols & vector tables, inlines DROM strings & SVD MMIO registers, traverses helper callees (`call_depth`), and optionally extracts embedded Web UIs."
     )]
     async fn reconstruct_mcu_firmware(
         &self,
@@ -18271,16 +18289,58 @@ impl Cuts {
             Ok(id) => id,
             Err(error) => return failure(error),
         };
-        let arch = request.arch;
-        let max_fns = request.max_functions.unwrap_or(16).clamp(1, 64);
+        let opts = cuts::mcu_reconstruct::McuReconstructOptions {
+            arch_hint: request.arch,
+            out_dir: None,
+            max_functions: request.max_functions.unwrap_or(16).clamp(1, 128),
+            filter: request.filter,
+            call_depth: request.call_depth.unwrap_or(1).min(4),
+            extract_web_ui: request.extract_web_ui.unwrap_or(false),
+        };
         self.run(Lane::Heavy, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
-            let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware(
-                &path,
-                arch.as_deref(),
-                None,
-                max_fns,
-            )?;
+            let rep =
+                cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&path, &opts)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Extract embedded TFLite Micro (TFL3) models and static C-array RL / MLP neural network weights (float32/int8, e.g. hrobot-firmware PPO policies) from MCU firmware."
+    )]
+    async fn extract_embedded_nn_weights(
+        &self,
+        Parameters(request): Parameters<ExtractEmbeddedNnWeightsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::robotics_ai::extract_embedded_nn_weights_path(&path, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect a robotics / humanoid / drone / smart-car MCU firmware for Dynamixel Protocol 2.0, CAN/FOC, PWM servos, IMU/ToF sensors, Dual-Core FreeRTOS control loops, and embedded RL policies."
+    )]
+    async fn inspect_robotics_firmware(
+        &self,
+        Parameters(request): Parameters<InspectRoboticsFirmwareRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::robotics_ai::inspect_robotics_firmware_path(&path, None)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -26350,6 +26410,7 @@ mod tests {
                 "dump_unreal_sdk",
                 "eval_hexpat",
                 "extract_config",
+                "extract_embedded_nn_weights",
                 "extract_iot_fs",
                 "extract_protocol_schemas",
                 "generate_hooks",
@@ -26371,6 +26432,7 @@ mod tests {
                 "inspect_node_single_exe",
                 "inspect_nuitka_binary",
                 "inspect_p3_audio",
+                "inspect_robotics_firmware",
                 "inspect_split_apk",
                 "inspect_state_flows",
                 "inspect_swf",

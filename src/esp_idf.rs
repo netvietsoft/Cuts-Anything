@@ -60,6 +60,7 @@ pub fn esp_chip_info(chip_id: u16) -> EspChipInfo {
         16 => ("ESP32-H2", EspArch::Riscv32),
         18 => ("ESP32-P4", EspArch::Riscv32),
         23 => ("ESP32-C5", EspArch::Riscv32),
+        32 => ("ESP32-S31", EspArch::Riscv32),
         _ => ("ESP32-Unknown", EspArch::Xtensa),
     };
     let elf_machine = match arch {
@@ -118,8 +119,18 @@ fn classify_esp_segment(chip_id: u16, load_addr: u32) -> (&'static str, bool, bo
         5 | 12 | 13 | 16 => match load_addr {
             0x4200_0000..=0x42FF_FFFF => ("IROM_FLASH_CODE", true, false),
             0x3C00_0000..=0x3CFF_FFFF => ("DROM_FLASH_RODATA", false, false),
-            0x4037_0000..=0x403F_FFFF => ("IRAM", true, true),
+            0x4037_0000..=0x403F_FFFF | 0x4080_0000..=0x4087_FFFF => ("IRAM", true, true),
             0x3FC8_0000..=0x3FCF_FFFF => ("DRAM", false, true),
+            _ if load_addr == 0 => ("PADDING_OR_META", false, false),
+            _ => ("OTHER", false, true),
+        },
+        // ESP32-P4 (18) / ESP32-C5 (23) / ESP32-S31 (32) (next-gen RISC-V32)
+        18 | 23 | 32 => match load_addr {
+            0x4200_0000..=0x43FF_FFFF | 0x4000_0000..=0x407F_FFFF => ("IROM_FLASH_CODE", true, false),
+            0x3C00_0000..=0x3DFF_FFFF => ("DROM_FLASH_RODATA", false, false),
+            0x4080_0000..=0x408F_FFFF | 0x4FF0_0000..=0x4FFF_FFFF => ("IRAM", true, true),
+            0x3FC8_0000..=0x3FCF_FFFF | 0x4800_0000..=0x4BFF_FFFF => ("DRAM", false, true),
+            0x5010_0000..=0x5010_FFFF => ("LP_RAM", true, true),
             _ if load_addr == 0 => ("PADDING_OR_META", false, false),
             _ => ("OTHER", false, true),
         },
@@ -204,7 +215,7 @@ pub fn has_esp_idf_image_header_with_len(bytes: &[u8], file_len: u64) -> bool {
         return false;
     }
     let chip_id = u16::from_le_bytes([bytes[12], bytes[13]]);
-    if !matches!(chip_id, 0 | 2 | 5 | 9 | 12 | 13 | 16 | 18 | 23) {
+    if !matches!(chip_id, 0 | 2 | 5 | 9 | 12 | 13 | 16 | 18 | 23 | 32) {
         return false;
     }
     let entry = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
@@ -797,14 +808,20 @@ pub fn split_esp_full_flash(bytes: &[u8], out_dir: &Path) -> Result<EspPartition
     let mut rep = parse_partition_table(bytes)?;
     fs::create_dir_all(out_dir)?;
 
-    if has_esp_idf_image_header(bytes) {
-        let bl_len = parse_esp_image_bytes(bytes)
-            .map(|r| r.image_total_bytes)
-            .unwrap_or(0x8000)
-            .min(bytes.len());
-        let p = out_dir.join("bootloader.bin");
-        fs::write(&p, &bytes[..bl_len])?;
-        rep.written_files.push(p.display().to_string());
+    // Locate bootloader across all Espressif chip boot offsets:
+    //   0x0000 (ESP32-S3/C3/C2/C6/H2), 0x1000 (ESP32/S2), 0x2000 (ESP32-P4/C5/S31)
+    for bl_off in [0usize, 0x1000, 0x2000] {
+        if bytes.len() > bl_off + 32 && has_esp_idf_image_header(&bytes[bl_off..]) {
+            let slice = &bytes[bl_off..];
+            let bl_len = parse_esp_image_bytes(slice)
+                .map(|r| r.image_total_bytes)
+                .unwrap_or(0x8000usize.saturating_sub(bl_off).max(0x1000))
+                .min(slice.len());
+            let p = out_dir.join("bootloader.bin");
+            fs::write(&p, &slice[..bl_len])?;
+            rep.written_files.push(p.display().to_string());
+            break;
+        }
     }
 
     for part in &rep.partitions {

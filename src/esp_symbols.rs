@@ -1,0 +1,1247 @@
+//! ESP32 / ESP32-S3 Mask ROM Symbol Table, Whole-Image SDK Function Auto-Namer,
+//! Native Xtensa `g_42xxxxxx` DROM/ROM/SVD Literal Inliner, `std::string` SSO Folder,
+//! and Embedded Web UI Extractor.
+//!
+//! 100% safe Rust (`unsafe_code = "deny"`). Zero new external crates.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs;
+use std::io::Read as _;
+use std::path::Path;
+
+use anyhow::Result;
+use flate2::read::GzDecoder;
+use serde::{Deserialize, Serialize};
+
+use crate::esp_idf;
+
+// ============================================================================
+// 1. Official Espressif ESP32-S3 & Classic ESP32 Mask ROM Symbol Tables
+// ============================================================================
+
+/// Verified ESP32-S3 Mask ROM symbols (`esp32s3.rom.ld`, `esp32s3.rom.newlib.ld`,
+/// `esp32s3.rom.libgcc.ld`).
+pub const ESP32_S3_ROM_SYMBOLS: &[(u32, &str)] = &[
+    // ROM System / GPIO / Cache / SPI Flash / Crypto (`esp32s3.rom.ld`)
+    (0x4000_0548, "esp_rom_printf"),
+    (0x4000_0560, "esp_rom_delay_us"),
+    (0x4000_0584, "esp_rom_crc32_le"),
+    (0x4000_05A8, "esp_rom_md5_init"),
+    (0x4000_05AC, "esp_rom_md5_update"),
+    (0x4000_05B0, "esp_rom_md5_final"),
+    (0x4000_05B8, "rom_gpio_pad_input_disable"),
+    (0x4000_05C4, "rom_gpio_pad_pullup"),
+    (0x4000_05D0, "rom_gpio_pad_unhold"),
+    (0x4000_0600, "esp_rom_uart_tx_one_char"),
+    (0x4000_0604, "esp_rom_uart_rx_one_char"),
+    (0x4000_0628, "esp_rom_spiflash_read"),
+    (0x4000_062C, "esp_rom_spiflash_write"),
+    (0x4000_0630, "esp_rom_spiflash_erase_sector"),
+    (0x4000_0650, "esp_rom_gpio_pad_select_gpio"),
+    (0x4000_0660, "esp_rom_install_uart_printf"),
+    // Newlib C standard library (`esp32s3.rom.newlib.ld`)
+    (0x4000_11E8, "memset"),
+    (0x4000_11F4, "memcpy"),
+    (0x4000_1200, "memmove"),
+    (0x4000_120C, "strcpy"),
+    (0x4000_1218, "strlcpy"),
+    (0x4000_1224, "strncpy"),
+    (0x4000_1230, "strcmp"),
+    (0x4000_123C, "strncmp"),
+    (0x4000_1248, "strlen"),
+    (0x4000_1254, "strstr"),
+    (0x4000_1260, "bzero"),
+    (0x4000_12FC, "isspace"),
+    (0x4000_1314, "toupper"),
+    (0x4000_1320, "tolower"),
+    (0x4000_1344, "memchr"),
+    (0x4000_138C, "strchr"),
+    (0x4000_1404, "strrchr"),
+    (0x4000_1494, "rand_r"),
+    (0x4000_14A0, "rand"),
+    (0x4000_14D0, "atoi"),
+    // GCC runtime math & 64-bit / soft-double helpers (`esp32s3.rom.libgcc.ld`)
+    (0x4000_21B4, "__ashldi3"),
+    (0x4000_225C, "__divdi3"),
+    (0x4000_2274, "__divsf3"),
+    (0x4000_228C, "__eqdf2"),
+    (0x4000_22A4, "__extendsfdf2"),
+    (0x4000_22D4, "__fixdfsi"),
+    (0x4000_2334, "__floatsidf"),
+    (0x4000_2364, "__floatunsidf"),
+    (0x4000_23A0, "__gtdf2"),
+    (0x4000_23D0, "__lshrdi3"),
+    (0x4000_23DC, "__ltdf2"),
+    (0x4000_2418, "__modsi3"),
+    (0x4000_246C, "__nedf2"),
+];
+
+/// Verified Classic ESP32 Mask ROM symbols (`esp32.rom.ld`, `esp32.rom.newlib.ld`).
+pub const ESP32_CLASSIC_ROM_SYMBOLS: &[(u32, &str)] = &[
+    (0x4000_05B4, "ets_memcpy"),
+    (0x4000_05BC, "ets_memset"),
+    (0x4000_05C0, "ets_memmove"),
+    (0x4000_05C4, "ets_memcmp"),
+    (0x4000_7D54, "ets_printf"),
+    (0x4000_8534, "ets_delay_us"),
+    (0x4000_9200, "uart_tx_one_char"),
+    (0x4000_9264, "crc32_le"),
+    (0x4000_C2C8, "memcpy"),
+    (0x4000_C2E4, "memmove"),
+    (0x4000_C300, "memset"),
+    (0x4000_C354, "strcmp"),
+    (0x4000_C368, "strcpy"),
+    (0x4000_C394, "strlen"),
+    (0x4000_C3B4, "strncmp"),
+    (0x4000_C3E8, "strncpy"),
+    (0x4005_6E18, "atoi"),
+    (0x4005_DA7C, "MD5Init"),
+    (0x4005_DA9C, "MD5Update"),
+    (0x4005_DB1C, "MD5Final"),
+    (0x4006_2C40, "SPIWrite"),
+    (0x4006_2D04, "SPIRead"),
+];
+
+/// Return the official Mask ROM symbol table for the given ESP chip name.
+pub fn esp_rom_symbols_for_chip(chip: &str) -> &'static [(u32, &'static str)] {
+    if chip.to_ascii_uppercase().contains("S3") && !chip.to_ascii_uppercase().contains("S31") {
+        ESP32_S3_ROM_SYMBOLS
+    } else {
+        ESP32_CLASSIC_ROM_SYMBOLS
+    }
+}
+
+// ============================================================================
+// 2. Fast Whole-Image ESP-IDF / SDK / Application Symbol Recovery
+// ============================================================================
+
+#[derive(Debug, Clone)]
+pub struct EspMemoryMap<'a> {
+    bytes: &'a [u8],
+    /// `(load_addr, end_addr, file_offset, executable)`
+    segments: Vec<(u32, u32, usize, bool)>,
+}
+
+impl<'a> EspMemoryMap<'a> {
+    pub fn from_esp_report(bytes: &'a [u8], report: &esp_idf::EspImageReport) -> Self {
+        let mut segments = Vec::new();
+        for s in &report.segments {
+            if s.load_addr == 0 || s.data_len == 0 {
+                continue;
+            }
+            let avail = bytes.len().saturating_sub(s.file_offset).min(s.data_len as usize);
+            if avail == 0 {
+                continue;
+            }
+            let end = s.load_addr.saturating_add(avail as u32);
+            segments.push((s.load_addr, end, s.file_offset, s.executable));
+        }
+        Self { bytes, segments }
+    }
+
+    pub fn read_u32(&self, vaddr: u32) -> Option<u32> {
+        for &(start, end, foff, _) in &self.segments {
+            if vaddr >= start && vaddr.saturating_add(4) <= end {
+                let off = foff + (vaddr - start) as usize;
+                let s = self.bytes.get(off..off + 4)?;
+                return Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]));
+            }
+        }
+        None
+    }
+
+    pub fn read_cstr(&self, vaddr: u32, max_len: usize) -> Option<String> {
+        for &(start, end, foff, executable) in &self.segments {
+            if !executable && vaddr >= start && vaddr < end {
+                let off = foff + (vaddr - start) as usize;
+                let max_avail = ((end - vaddr) as usize).min(max_len);
+                let slice = self.bytes.get(off..off + max_avail)?;
+                let mut len = 0usize;
+                for &b in slice {
+                    if b == 0 {
+                        break;
+                    }
+                    // Allow printable ASCII plus standard format escapes (\n, \r, \t, ESC for ANSI logs)
+                    if (0x20..=0x7E).contains(&b) || matches!(b, b'\n' | b'\r' | b'\t' | 0x1B) {
+                        len += 1;
+                    } else {
+                        return None;
+                    }
+                }
+                if len >= 2 {
+                    return std::str::from_utf8(&slice[..len]).ok().map(str::to_owned);
+                }
+                return None;
+            }
+        }
+        None
+    }
+
+    pub fn is_exec_addr(&self, vaddr: u32) -> bool {
+        self.segments
+            .iter()
+            .any(|&(s, e, _, exec)| exec && vaddr >= s && vaddr < e)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct EspSymbolRecovery {
+    /// Address -> clean C identifier (ROM + SDK + Application functions).
+    pub symbols: BTreeMap<u64, String>,
+    /// Address -> DROM C-strings referenced by this function.
+    pub func_strings: BTreeMap<u64, Vec<String>>,
+    /// Address -> direct & `-mlongcalls` callee addresses inside this function.
+    pub func_calls: BTreeMap<u64, Vec<u64>>,
+    /// Sorted list of all discovered function entry points in executable segments.
+    pub all_functions: Vec<u64>,
+    pub rom_symbol_count: usize,
+    pub sdk_named_count: usize,
+    pub app_named_count: usize,
+}
+
+const MAX_SCAN_FUNCTIONS: usize = 32_768;
+
+/// Known exact C++ STL / ESP-IDF / FreeRTOS string signatures -> canonical symbol name.
+const EXACT_SUBSTRING_RULES: &[(&str, &str)] = &[
+    ("basic_string::_M_create", "std_string_M_create"),
+    ("basic_string::_M_replace", "std_string_M_replace"),
+    ("basic_string::_M_append", "std_string_M_append"),
+    ("basic_string::_M_construct", "std_string_M_construct"),
+    ("basic_string::_M_mutate", "std_string_M_mutate"),
+    ("basic_string::append", "std_string_append"),
+    ("basic_string::assign", "std_string_assign"),
+    ("basic_string::substr", "std_string_substr"),
+    ("basic_string::erase", "std_string_erase"),
+    ("basic_string::insert", "std_string_insert"),
+    ("basic_string::resize", "std_string_resize"),
+    ("basic_string::reserve", "std_string_reserve"),
+    ("basic_string::at", "std_string_at"),
+    ("basic_string::compare", "std_string_compare"),
+    ("vector::_M_realloc_insert", "std_vector_M_realloc_insert"),
+    ("vector::_M_default_append", "std_vector_M_default_append"),
+    ("vector::_M_fill_insert", "std_vector_M_fill_insert"),
+    ("vector::_M_range_check", "std_vector_M_range_check"),
+    ("bad_function_call", "std_throw_bad_function_call"),
+    ("stod", "std_stod"),
+    ("stoi", "std_stoi"),
+    ("stof", "std_stof"),
+    ("nvs_open_from_partition", "nvs_open_from_partition"),
+    ("nvs_open", "nvs_open"),
+    ("nvs_get_str", "nvs_get_str"),
+    ("nvs_set_str", "nvs_set_str"),
+    ("nvs_get_i32", "nvs_get_i32"),
+    ("nvs_set_i32", "nvs_set_i32"),
+    ("nvs_get_u32", "nvs_get_u32"),
+    ("nvs_set_u32", "nvs_set_u32"),
+    ("nvs_get_u8", "nvs_get_u8"),
+    ("nvs_set_u8", "nvs_set_u8"),
+    ("nvs_get_blob", "nvs_get_blob"),
+    ("nvs_set_blob", "nvs_set_blob"),
+    ("nvs_commit", "nvs_commit"),
+    ("nvs_close", "nvs_close"),
+    ("nvs_erase_key", "nvs_erase_key"),
+    ("nvs_erase_all", "nvs_erase_all"),
+    ("httpd_register_uri_handler", "httpd_register_uri_handler"),
+    ("httpd_resp_send_chunk", "httpd_resp_send_chunk"),
+    ("httpd_resp_send_err", "httpd_resp_send_err"),
+    ("httpd_resp_set_type", "httpd_resp_set_type"),
+    ("httpd_resp_set_hdr", "httpd_resp_set_hdr"),
+    ("httpd_resp_set_status", "httpd_resp_set_status"),
+    ("httpd_resp_send", "httpd_resp_send"),
+    ("httpd_req_recv", "httpd_req_recv"),
+    ("httpd_req_get_url_query_str", "httpd_req_get_url_query_str"),
+    ("httpd_query_key_value", "httpd_query_key_value"),
+    ("httpd_start", "httpd_start"),
+    ("httpd_stop", "httpd_stop"),
+    ("esp_http_client_perform", "esp_http_client_perform"),
+    ("esp_http_client_init", "esp_http_client_init"),
+    ("esp_http_client_cleanup", "esp_http_client_cleanup"),
+    ("esp_http_client_open", "esp_http_client_open"),
+    ("esp_http_client_set_header", "esp_http_client_set_header"),
+    ("esp_wifi_set_config", "esp_wifi_set_config"),
+    ("esp_wifi_connect", "esp_wifi_connect"),
+    ("esp_wifi_start", "esp_wifi_start"),
+    ("esp_wifi_scan_start", "esp_wifi_scan_start"),
+    ("ledc_timer_config", "ledc_timer_config"),
+    ("ledc_channel_config", "ledc_channel_config"),
+    ("ledc_set_duty", "ledc_set_duty"),
+    ("ledc_update_duty", "ledc_update_duty"),
+    ("ledc_stop", "ledc_stop"),
+    ("gpio_config", "gpio_config"),
+    ("gpio_set_level", "gpio_set_level"),
+    ("gpio_get_level", "gpio_get_level"),
+    ("gpio_set_direction", "gpio_set_direction"),
+    ("gpio_reset_pin", "gpio_reset_pin"),
+    ("i2c_master_transmit", "i2c_master_transmit"),
+    ("i2c_master_receive", "i2c_master_receive"),
+    ("i2c_new_master_bus", "i2c_new_master_bus"),
+    ("spi_bus_initialize", "spi_bus_initialize"),
+    ("uart_driver_install", "uart_driver_install"),
+    ("uart_write_bytes", "uart_write_bytes"),
+    ("uart_read_bytes", "uart_read_bytes"),
+    ("esp_lcd_panel_draw_bitmap", "esp_lcd_panel_draw_bitmap"),
+    ("esp_lcd_panel_init", "esp_lcd_panel_init"),
+    ("esp_lcd_panel_reset", "esp_lcd_panel_reset"),
+    ("esp_ota_begin", "esp_ota_begin"),
+    ("esp_ota_write", "esp_ota_write"),
+    ("esp_ota_end", "esp_ota_end"),
+    ("esp_ota_set_boot_partition", "esp_ota_set_boot_partition"),
+    ("esp_timer_create", "esp_timer_create"),
+    ("esp_timer_start_once", "esp_timer_start_once"),
+    ("esp_timer_start_periodic", "esp_timer_start_periodic"),
+    ("esp_timer_stop", "esp_timer_stop"),
+    ("xTaskCreatePinnedToCore", "xTaskCreatePinnedToCore"),
+    ("xTaskCreate", "xTaskCreate"),
+    ("vTaskDelay", "vTaskDelay"),
+    ("vTaskDelete", "vTaskDelete"),
+    ("xQueueCreate", "xQueueCreate"),
+    ("xQueueSend", "xQueueSend"),
+    ("xQueueReceive", "xQueueReceive"),
+    ("xSemaphoreTake", "xSemaphoreTake"),
+    ("xSemaphoreGive", "xSemaphoreGive"),
+    ("xEventGroupWaitBits", "xEventGroupWaitBits"),
+    ("xEventGroupSetBits", "xEventGroupSetBits"),
+    ("cJSON_AddStringToObject", "cJSON_AddStringToObject"),
+    ("cJSON_AddNumberToObject", "cJSON_AddNumberToObject"),
+    ("cJSON_AddBoolToObject", "cJSON_AddBoolToObject"),
+    ("cJSON_CreateObject", "cJSON_CreateObject"),
+    ("cJSON_CreateArray", "cJSON_CreateArray"),
+    ("cJSON_GetObjectItem", "cJSON_GetObjectItem"),
+    ("cJSON_PrintUnformatted", "cJSON_PrintUnformatted"),
+    ("cJSON_Parse", "cJSON_Parse"),
+    ("cJSON_Delete", "cJSON_Delete"),
+    ("lv_obj_create", "lv_obj_create"),
+    ("lv_label_set_text", "lv_label_set_text"),
+    ("lv_img_set_src", "lv_img_set_src"),
+    ("lv_gif_set_src", "lv_gif_set_src"),
+    ("lv_timer_create", "lv_timer_create"),
+];
+
+const SDK_FUNC_PREFIXES: &[&str] = &[
+    "esp_",
+    "nvs_",
+    "httpd_",
+    "ledc_",
+    "gpio_",
+    "i2c_",
+    "i2s_",
+    "spi_",
+    "uart_",
+    "adc_",
+    "twai_",
+    "mcpwm_",
+    "rmt_",
+    "pcnt_",
+    "wifi_",
+    "lwip_",
+    "mbedtls_",
+    "lv_",
+    "cJSON_",
+    "xTask",
+    "vTask",
+    "xQueue",
+    "xSemaphore",
+    "xEventGroup",
+    "xTimer",
+    "pvPort",
+    "vPort",
+    "heap_caps_",
+    "multi_heap_",
+    "spiffs_",
+    "lfs_",
+    "opus_",
+    "afe_",
+    "wakenet",
+];
+
+fn is_c_ident_str(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() < 4 || b.len() > 56 {
+        return false;
+    }
+    if !(b[0].is_ascii_alphabetic() || b[0] == b'_') {
+        return false;
+    }
+    b.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+pub fn sanitize_ident(raw: &str, max_len: usize) -> String {
+    let mut s = String::new();
+    for ch in raw.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            s.push(ch);
+        } else if !s.ends_with('_') && !s.is_empty() {
+            s.push('_');
+        }
+        if s.len() >= max_len {
+            break;
+        }
+    }
+    let trimmed = s.trim_matches('_').to_owned();
+    if trimmed.is_empty() {
+        String::new()
+    } else if trimmed.as_bytes()[0].is_ascii_digit() {
+        format!("fn_{trimmed}")
+    } else {
+        trimmed
+    }
+}
+
+/// Fast 1-pass whole-image scanner for ESP-IDF Xtensa / RISC-V firmware.
+/// Discovers all function boundaries, builds direct + longcall call graph, resolves ROM + SDK +
+/// application symbols in milliseconds without needing full CFG lifting per function.
+pub fn recover_esp_symbols(
+    esp_bytes: &[u8],
+    report: &esp_idf::EspImageReport,
+) -> EspSymbolRecovery {
+    let mem = EspMemoryMap::from_esp_report(esp_bytes, report);
+    let mut symbols: BTreeMap<u64, String> = BTreeMap::new();
+    for &(addr, name) in esp_rom_symbols_for_chip(&report.chip.chip_name) {
+        symbols.insert(u64::from(addr), name.to_owned());
+    }
+    let rom_symbol_count = symbols.len();
+
+    // 1. Discover ALL function prologues across every executable segment.
+    let mut seg_funcs: Vec<(usize, u32, usize, Vec<u32>)> = Vec::new();
+    let mut all_functions_set: BTreeSet<u64> = BTreeSet::new();
+    if report.entry_addr != 0 {
+        all_functions_set.insert(u64::from(report.entry_addr));
+    }
+
+    let is_xtensa = report.chip.arch == esp_idf::EspArch::Xtensa;
+    for (seg_idx, seg) in report.segments.iter().enumerate() {
+        if !seg.executable || seg.data_len == 0 {
+            continue;
+        }
+        let start_off = seg.file_offset;
+        let end_off = start_off.saturating_add(seg.data_len as usize).min(esp_bytes.len());
+        if end_off <= start_off {
+            continue;
+        }
+        let slice = &esp_bytes[start_off..end_off];
+        let mut funcs = Vec::new();
+        if is_xtensa {
+            let mut i = 0usize;
+            while i + 3 <= slice.len() && all_functions_set.len() < MAX_SCAN_FUNCTIONS {
+                if slice[i] == 0x36 && (slice[i + 1] & 0x0F) == 0x01 {
+                    let imm12 = ((u16::from(slice[i + 2])) << 4) | (u16::from(slice[i + 1]) >> 4);
+                    if (2..=256).contains(&imm12) {
+                        let vaddr = seg.load_addr.wrapping_add(i as u32);
+                        funcs.push(vaddr);
+                        all_functions_set.insert(u64::from(vaddr));
+                        i += 3;
+                        continue;
+                    }
+                }
+                i += 1;
+            }
+        } else {
+            // RISC-V32 prologues (`addi sp, sp, -N` / `c.addi16sp`)
+            let mut i = 0usize;
+            while i + 4 <= slice.len() && all_functions_set.len() < MAX_SCAN_FUNCTIONS {
+                let w32 = u32::from_le_bytes([slice[i], slice[i + 1], slice[i + 2], slice[i + 3]]);
+                let is_addi_sp = (w32 & 0x000F_FFFF) == 0x0001_0113 && (w32 & 0x8000_0000) != 0;
+                let h16 = u16::from_le_bytes([slice[i], slice[i + 1]]);
+                let is_c_addi16sp = (h16 & 0xEF83) == 0x6101 && (h16 & 0x1000) != 0;
+                if is_addi_sp || is_c_addi16sp {
+                    let vaddr = seg.load_addr.wrapping_add(i as u32);
+                    funcs.push(vaddr);
+                    all_functions_set.insert(u64::from(vaddr));
+                    i += if is_c_addi16sp { 2 } else { 4 };
+                    continue;
+                }
+                i += 2;
+            }
+        }
+        seg_funcs.push((seg_idx, seg.load_addr, start_off, funcs));
+    }
+
+    // 2. Linear pass over each function's bytes to collect `l32r` strings & call targets.
+    let mut func_strings: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+    let mut func_calls: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    let mut in_degree: BTreeMap<u64, usize> = BTreeMap::new();
+
+    for (seg_idx, seg_load, seg_foff, funcs) in &seg_funcs {
+        let seg = &report.segments[*seg_idx];
+        let seg_end_va = seg_load.saturating_add(seg.data_len);
+        for (fi, &fn_va) in funcs.iter().enumerate() {
+            let next_va = funcs
+                .get(fi + 1)
+                .copied()
+                .unwrap_or(seg_end_va)
+                .min(fn_va.saturating_add(8192));
+            let rel_start = (fn_va - *seg_load) as usize;
+            let rel_end = (next_va - *seg_load) as usize;
+            let f_start = seg_foff + rel_start;
+            let f_end = (seg_foff + rel_end).min(esp_bytes.len());
+            if f_end <= f_start {
+                continue;
+            }
+            let code = &esp_bytes[f_start..f_end];
+            let mut strings = Vec::new();
+            let mut seen_str = BTreeSet::new();
+            let mut calls = Vec::new();
+            let mut seen_call = BTreeSet::new();
+
+            if is_xtensa {
+                let mut reg_lit = [0u32; 16];
+                let mut i = 0usize;
+                while i < code.len() {
+                    let b0 = code[i];
+                    let op0 = b0 & 0x0F;
+                    let pc = fn_va.wrapping_add(i as u32);
+                    if (8..=13).contains(&op0) {
+                        // 16-bit narrow instruction
+                        i += 2;
+                        continue;
+                    }
+                    if op0 >= 14 || i + 3 > code.len() {
+                        i += 1;
+                        continue;
+                    }
+                    let b1 = code[i + 1];
+                    let b2 = code[i + 2];
+                    let w = u32::from(b0) | (u32::from(b1) << 8) | (u32::from(b2) << 16);
+                    match op0 {
+                        1 => {
+                            // `l32r aT, lit`
+                            let t = ((w >> 4) & 15) as usize;
+                            let imm16 = (w >> 8) & 0xFFFF;
+                            let off = 0xFFFC_0000u32 | (imm16 << 2);
+                            let lit_va = (pc.wrapping_add(3) & !3).wrapping_add(off);
+                            if let Some(val) = mem.read_u32(lit_va) {
+                                reg_lit[t] = val;
+                                if strings.len() < 16
+                                    && let Some(s) = mem.read_cstr(val, 140)
+                                    && seen_str.insert(s.clone())
+                                {
+                                    strings.push(s);
+                                }
+                            }
+                        }
+                        5 => {
+                            // `call0/4/8/12 target`
+                            let raw_off = ((w >> 6) as i32) << 14 >> 14;
+                            let target = (pc & !3)
+                                .wrapping_add(4)
+                                .wrapping_add((raw_off as u32).wrapping_shl(2));
+                            let t64 = u64::from(target);
+                            if seen_call.insert(t64) {
+                                calls.push(t64);
+                                *in_degree.entry(t64).or_insert(0) += 1;
+                            }
+                        }
+                        0 => {
+                            // Check `callx0/4/8/12 aS`: op1=0, op2=0, r=0, (t>>2)==3
+                            let op1 = (w >> 16) & 15;
+                            let op2 = (w >> 20) & 15;
+                            let r = (w >> 12) & 15;
+                            let t = (w >> 4) & 15;
+                            if op1 == 0 && op2 == 0 && r == 0 && (t >> 2) == 3 {
+                                let s = ((w >> 8) & 15) as usize;
+                                let target = reg_lit[s];
+                                if target >= 0x4000_0000
+                                    && (mem.is_exec_addr(target) || target < 0x4007_0000)
+                                {
+                                    let t64 = u64::from(target);
+                                    if seen_call.insert(t64) {
+                                        calls.push(t64);
+                                        *in_degree.entry(t64).or_insert(0) += 1;
+                                    }
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 3;
+                }
+            }
+
+            if !strings.is_empty() {
+                func_strings.insert(u64::from(fn_va), strings);
+            }
+            if !calls.is_empty() {
+                func_calls.insert(u64::from(fn_va), calls);
+            }
+        }
+    }
+
+    // 3. Pass A & B: Assign clean SDK & App symbol names from string evidence.
+    let mut used_names: BTreeSet<String> = symbols.values().cloned().collect();
+    let mut sdk_named_count = 0usize;
+    let mut app_named_count = 0usize;
+
+    let insert_unique = |symbols: &mut BTreeMap<u64, String>,
+                         used: &mut BTreeSet<String>,
+                         addr: u64,
+                         base: &str| {
+        if symbols.contains_key(&addr) || base.is_empty() {
+            return false;
+        }
+        let name = if used.insert(base.to_owned()) {
+            base.to_owned()
+        } else {
+            let suffixed = format!("{base}_{:06x}", addr & 0x00FF_FFFF);
+            used.insert(suffixed.clone());
+            suffixed
+        };
+        symbols.insert(addr, name);
+        true
+    };
+
+    // Pass A: Exact SDK / STL / ANSI log function matches
+    for (&addr, strs) in &func_strings {
+        let mut matched_sdk: Option<String> = None;
+
+        // A1: ANSI color ESP-IDF logger (`esp_log_write`)
+        if strs
+            .iter()
+            .any(|s| s.contains("\x1b[0;") || s.contains("[0;31m") || s.contains("[0;32m"))
+            && in_degree.get(&addr).copied().unwrap_or(0) >= 5
+        {
+            matched_sdk = Some("esp_log_write".to_owned());
+        }
+
+        // A2: Exact `__func__` / C-identifier SDK strings (highest precision)
+        if matched_sdk.is_none() {
+            for s in strs {
+                let trimmed = s.trim();
+                if is_c_ident_str(trimmed)
+                    && SDK_FUNC_PREFIXES.iter().any(|p| trimmed.starts_with(p))
+                {
+                    matched_sdk = Some(trimmed.to_owned());
+                    break;
+                }
+            }
+        }
+
+        // A3: Exact substring rules (STL `basic_string::_M_*`, `nvs_*`, `httpd_*`, `cJSON_*`, ...)
+        if matched_sdk.is_none() {
+            'outer: for s in strs {
+                for &(needle, sym_name) in EXACT_SUBSTRING_RULES {
+                    if s.contains(needle) {
+                        matched_sdk = Some(sym_name.to_owned());
+                        break 'outer;
+                    }
+                }
+            }
+        }
+
+        if let Some(name) = matched_sdk
+            && insert_unique(&mut symbols, &mut used_names, addr, &name)
+        {
+            sdk_named_count += 1;
+        }
+    }
+
+    // Pass B: Application / Module naming for all remaining functions with informative DROM strings
+    for (&addr, strs) in &func_strings {
+        if symbols.contains_key(&addr) {
+            continue;
+        }
+        // Prefer short clean tag / source path / identifier strings
+        let mut tag_part: Option<String> = None;
+        let mut detail_part: Option<String> = None;
+        for s in strs {
+            let t = s.trim();
+            if t.len() < 3 || t.starts_with("http://") || t.starts_with("https://") {
+                continue;
+            }
+            if tag_part.is_none()
+                && (t.ends_with(".cc") || t.ends_with(".cpp") || t.ends_with(".c"))
+                && let Some(stem) = t.rsplit('/').next().and_then(|f| f.split('.').next())
+            {
+                let id = sanitize_ident(stem, 24);
+                if id.len() >= 3 {
+                    tag_part = Some(id);
+                    continue;
+                }
+            }
+            if tag_part.is_none() && is_c_ident_str(t) && t.len() <= 28 {
+                tag_part = Some(t.to_owned());
+                continue;
+            }
+            if detail_part.is_none() && t.len() <= 64 && t.chars().any(|c| c.is_ascii_alphabetic()) {
+                let id = sanitize_ident(t, 28);
+                if id.len() >= 3 {
+                    detail_part = Some(id);
+                }
+            }
+        }
+        let candidate = match (tag_part, detail_part) {
+            (Some(a), Some(b)) if a.to_ascii_lowercase() != b.to_ascii_lowercase() => {
+                let merged = format!("{a}_{b}");
+                sanitize_ident(&merged, 42)
+            }
+            (Some(a), _) => a,
+            (None, Some(b)) => b,
+            (None, None) => continue,
+        };
+        if candidate.len() >= 3 && insert_unique(&mut symbols, &mut used_names, addr, &candidate) {
+            app_named_count += 1;
+        }
+    }
+
+    // Pass C: Call-graph propagation (2 passes) for unnamed hot wrapper functions
+    for _pass in 0..2 {
+        let snapshot = symbols.clone();
+        for (&addr, callees) in &func_calls {
+            if symbols.contains_key(&addr) {
+                continue;
+            }
+            let deg = in_degree.get(&addr).copied().unwrap_or(0);
+            if deg < 3 {
+                continue;
+            }
+            let callee_names: Vec<&str> = callees
+                .iter()
+                .filter_map(|c| snapshot.get(c).map(String::as_str))
+                .collect();
+            let inferred = if callee_names.iter().any(|n| n.starts_with("std_string_") || n.contains("basic_string")) {
+                Some("std_string_op")
+            } else if callee_names.contains(&"strcmp") || callee_names.contains(&"strncmp") {
+                Some("str_compare_helper")
+            } else if callee_names.contains(&"memcpy") && callee_names.contains(&"strlen") {
+                Some("str_copy_helper")
+            } else if callee_names.contains(&"memcpy") || callee_names.contains(&"memmove") {
+                Some("mem_copy_helper")
+            } else if callee_names.contains(&"memset") || callee_names.contains(&"bzero") {
+                Some("mem_zero_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("cJSON_")) {
+                Some("cjson_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("nvs_")) {
+                Some("nvs_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("httpd_")) {
+                Some("httpd_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("ledc_") || n.starts_with("gpio_")) {
+                Some("gpio_pwm_helper")
+            } else if callee_names.contains(&"esp_log_write") {
+                Some("esp_log_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("lv_")) {
+                Some("lvgl_ui_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("xQueue") || n.starts_with("xSemaphore") || n.starts_with("xTask") || n.starts_with("vTask")) {
+                Some("freertos_helper")
+            } else {
+                None
+            };
+            if let Some(base) = inferred
+                && insert_unique(&mut symbols, &mut used_names, addr, base)
+            {
+                sdk_named_count += 1;
+            }
+        }
+    }
+
+    EspSymbolRecovery {
+        symbols,
+        func_strings,
+        func_calls,
+        all_functions: all_functions_set.into_iter().collect(),
+        rom_symbol_count,
+        sdk_named_count,
+        app_named_count,
+    }
+}
+
+// ============================================================================
+// 3. Native Rust `g_42xxxxxx` Literal Inliner & `std::string` SSO Folder
+// ============================================================================
+
+fn escape_c_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for ch in s.chars().take(110) {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_ascii_control() => {
+                let _ = write!(out, "\\x{:02x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    if s.chars().count() > 110 {
+        out.push_str("...");
+    }
+    out.push('"');
+    out
+}
+
+/// Parse an 8-digit hex address immediately after `prefix` at `idx` in `src`.
+fn parse_hex8_at(bytes: &[u8], idx: usize) -> Option<u32> {
+    let slice = bytes.get(idx..idx + 8)?;
+    let s = std::str::from_utf8(slice).ok()?;
+    if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    // Ensure not followed by another hex digit or identifier char
+    if let Some(&next) = bytes.get(idx + 8)
+        && (next.is_ascii_alphanumeric() || next == b'_')
+    {
+        return None;
+    }
+    u32::from_str_radix(s, 16).ok()
+}
+
+/// Rewrite decompiled Xtensa C/C++ pseudocode natively in Rust:
+/// 1. `(*g_42xxxxxx)(` -> `<resolved_symbol>(` (resolving `-mlongcalls` literal slots!)
+/// 2. `fn_42xxxxxx(` / `sub_42xxxxxx(` / `0x4000xxxx(` -> `<resolved_symbol>(`
+/// 3. `g_42xxxxxx` -> `"DROM string"` / `0x600xxxxx` (for SVD annotation) / `&symbol_name`
+/// 4. Fold GCC Xtensa `std::string` SSO empty-init sequences into clean 1-line statements.
+pub fn polish_xtensa_c_source(
+    raw_c: &str,
+    mem: Option<&EspMemoryMap<'_>>,
+    symbols: &BTreeMap<u64, String>,
+) -> (String, usize) {
+    let mut resolved_replacements = 0usize;
+    let b = raw_c.as_bytes();
+    let mut out = String::with_capacity(raw_c.len() + 256);
+    let mut i = 0usize;
+
+    while i < b.len() {
+        // Pattern 0A: `(**(uint32_t*)0xXXXXXXXX)(` -> readable-text indirect literal-pool call!
+        if b[i..].starts_with(b"(**(uint32_t*)0x")
+            && let Some(lit_va) = parse_hex8_at(b, i + 16)
+            && b.get(i + 24..i + 26) == Some(b")(")
+        {
+            if let Some(val) = mem.and_then(|m| m.read_u32(lit_va)) {
+                if let Some(sym) = symbols.get(&u64::from(val)) {
+                    out.push_str(sym);
+                    out.push('(');
+                    resolved_replacements += 1;
+                    i += 26;
+                    continue;
+                } else if (0x4000_0000..=0x43FF_FFFF).contains(&val) {
+                    let _ = write!(out, "fn_{val:08x}(");
+                    resolved_replacements += 1;
+                    i += 26;
+                    continue;
+                }
+            }
+        }
+
+        // Pattern 0B: `*(uint32_t*)0xXXXXXXXX` -> direct literal-pool DROM string / symbol / MMIO!
+        if b[i..].starts_with(b"*(uint32_t*)0x")
+            && (i == 0 || b[i - 1] != b'*')
+            && let Some(lit_va) = parse_hex8_at(b, i + 14)
+            && let Some(m) = mem
+            && let Some(val) = m.read_u32(lit_va)
+        {
+            if let Some(s) = m.read_cstr(val, 120)
+                && s.chars().any(|c| c.is_ascii_graphic())
+            {
+                out.push_str(&escape_c_string(&s));
+                resolved_replacements += 1;
+                i += 22;
+                continue;
+            }
+            if let Some(sym) = symbols.get(&u64::from(val)) {
+                out.push_str(sym);
+                resolved_replacements += 1;
+                i += 22;
+                continue;
+            }
+            if (0x6000_0000..=0x600F_FFFF).contains(&val)
+                || (0x3FF0_0000..=0x3FFF_FFFF).contains(&val)
+            {
+                let _ = write!(out, "(volatile uint32_t*)0x{val:08x}");
+                resolved_replacements += 1;
+                i += 22;
+                continue;
+            }
+        }
+
+        // Pattern 1: `(*g_XXXXXXXX)(` -> resolved indirect literal-pool call!
+        if b[i..].starts_with(b"(*g_")
+            && let Some(lit_va) = parse_hex8_at(b, i + 4)
+            && b.get(i + 12..i + 14) == Some(b")(")
+        {
+            if let Some(val) = mem.and_then(|m| m.read_u32(lit_va)) {
+                if let Some(sym) = symbols.get(&u64::from(val)) {
+                    out.push_str(sym);
+                    out.push('(');
+                    resolved_replacements += 1;
+                    i += 14;
+                    continue;
+                } else if (0x4000_0000..=0x43FF_FFFF).contains(&val) {
+                    let _ = write!(out, "fn_{val:08x}(");
+                    i += 14;
+                    continue;
+                }
+            }
+        }
+
+        // Pattern 2: `0x4000xxxx(` or `0x42xxxxxx(` direct hex ROM/flash call
+        if b[i..].starts_with(b"0x4")
+            && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+            && let Some(va) = parse_hex8_at(b, i + 2)
+            && b.get(i + 10) == Some(&b'(')
+            && let Some(sym) = symbols.get(&u64::from(va))
+        {
+            out.push_str(sym);
+            out.push('(');
+            resolved_replacements += 1;
+            i += 11;
+            continue;
+        }
+
+        // Pattern 3: `fn_XXXXXXXX(` or `sub_XXXXXXXX(`
+        if (b[i..].starts_with(b"fn_") || b[i..].starts_with(b"sub_"))
+            && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+        {
+            let pref_len = if b[i] == b'f' { 3 } else { 4 };
+            if let Some(va) = parse_hex8_at(b, i + pref_len)
+                && let Some(sym) = symbols.get(&u64::from(va))
+            {
+                out.push_str(sym);
+                resolved_replacements += 1;
+                i += pref_len + 8;
+                continue;
+            }
+        }
+
+        // Pattern 4: `g_XXXXXXXX` literal pool address -> inline DROM string, MMIO, or symbol
+        if b[i..].starts_with(b"g_")
+            && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+            && let Some(lit_va) = parse_hex8_at(b, i + 2)
+            && let Some(m) = mem
+            && let Some(val) = m.read_u32(lit_va)
+        {
+            if let Some(s) = m.read_cstr(val, 120)
+                && s.chars().any(|c| c.is_ascii_graphic())
+            {
+                out.push_str(&escape_c_string(&s));
+                resolved_replacements += 1;
+                i += 10;
+                continue;
+            }
+            if let Some(sym) = symbols.get(&u64::from(val)) {
+                out.push_str(sym);
+                resolved_replacements += 1;
+                i += 10;
+                continue;
+            }
+            // Expose ESP32 / ESP32-S3 MMIO peripheral addresses so CMSIS-SVD annotator names them!
+            if (0x6000_0000..=0x600F_FFFF).contains(&val)
+                || (0x3FF0_0000..=0x3FFF_FFFF).contains(&val)
+            {
+                let _ = write!(out, "(volatile uint32_t*)0x{val:08x}");
+                resolved_replacements += 1;
+                i += 10;
+                continue;
+            }
+        }
+
+        // Advance one UTF-8 character safely
+        if let Some(ch) = raw_c[i..].chars().next() {
+            out.push(ch);
+            i += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+
+    let folded = fold_xtensa_std_string_sso(&out);
+    (folded, resolved_replacements)
+}
+
+/// Fold 3-line GCC Xtensa `std::string` SSO empty-constructor sequences:
+///   `*(uint32_t*)(BASE + 0xA) = BASE + 0x(A+8);`
+///   `*(uint32_t*)(BASE + 0x(A+4)) = 0;`
+///   `*(uint8_t*)(BASE + 0x(A+8)) = 0;`
+/// into a clean single-line `std_string_init_sso(BASE + 0xA);` comment/call.
+fn fold_xtensa_std_string_sso(src: &str) -> String {
+    let lines: Vec<&str> = src.lines().collect();
+    let mut out = Vec::with_capacity(lines.len());
+    let mut idx = 0usize;
+    while idx < lines.len() {
+        if idx + 2 < lines.len() {
+            let l0 = lines[idx].trim();
+            let l1 = lines[idx + 1].trim();
+            let l2 = lines[idx + 2].trim();
+            if let Some((indent, expr)) = match_sso_triple(lines[idx], l0, l1, l2) {
+                out.push(format!("{indent}std_string_init_sso({expr}); /* SSO empty string */"));
+                idx += 3;
+                continue;
+            }
+        }
+        out.push(lines[idx].to_owned());
+        idx += 1;
+    }
+    let mut joined = out.join("\n");
+    if src.ends_with('\n') {
+        joined.push('\n');
+    }
+    joined
+}
+
+fn parse_u32_mem_write(line: &str, ty: &str) -> Option<(String, String)> {
+    let prefix = format!("*({ty}*)(");
+    let rest = line.strip_prefix(&prefix)?;
+    let (lhs, rhs) = rest.split_once(") = ")?;
+    let rhs = rhs.strip_suffix(';')?.trim();
+    Some((lhs.trim().to_owned(), rhs.to_owned()))
+}
+
+fn split_base_offset(expr: &str) -> Option<(&str, i64)> {
+    if let Some((b, o)) = expr.rsplit_once(" + ") {
+        let val = parse_c_int(o.trim())?;
+        return Some((b.trim(), val));
+    }
+    if let Some((b, o)) = expr.rsplit_once(" - ") {
+        let val = parse_c_int(o.trim())?;
+        return Some((b.trim(), -val));
+    }
+    Some((expr.trim(), 0))
+}
+
+fn parse_c_int(s: &str) -> Option<i64> {
+    if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        i64::from_str_radix(hex, 16).ok()
+    } else {
+        s.parse::<i64>().ok()
+    }
+}
+
+fn match_sso_triple<'a>(
+    raw_l0: &'a str,
+    l0: &str,
+    l1: &str,
+    l2: &str,
+) -> Option<(&'a str, String)> {
+    let (lhs0, rhs0) = parse_u32_mem_write(l0, "uint32_t")?;
+    let (lhs1, rhs1) = parse_u32_mem_write(l1, "uint32_t")?;
+    let (lhs2, rhs2) = parse_u32_mem_write(l2, "uint8_t")?;
+    if rhs1 != "0" || rhs2 != "0" {
+        return None;
+    }
+    let (b0, o0) = split_base_offset(&lhs0)?;
+    let (rb0, ro0) = split_base_offset(&rhs0)?;
+    let (b1, o1) = split_base_offset(&lhs1)?;
+    let (b2, o2) = split_base_offset(&lhs2)?;
+    if b0 == rb0 && b0 == b1 && b0 == b2 && ro0 == o0 + 8 && o1 == o0 + 4 && o2 == o0 + 8 {
+        let indent_len = raw_l0.len() - raw_l0.trim_start().len();
+        return Some((&raw_l0[..indent_len], lhs0));
+    }
+    None
+}
+
+// ============================================================================
+// 4. Embedded Web UI & HTTP Route Extractor (`--extract-web-ui`)
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExtractedWebUiPage {
+    pub filename: String,
+    pub offset_hex: String,
+    pub encoding: String,
+    pub bytes: usize,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebUiExtractReport {
+    pub pages_extracted: Vec<ExtractedWebUiPage>,
+    pub http_routes: Vec<String>,
+    pub written_files: Vec<String>,
+}
+
+fn extract_html_title(html: &str) -> Option<String> {
+    let low = html.to_ascii_lowercase();
+    let s = low.find("<title>")? + 7;
+    let e = low[s..].find("</title>")? + s;
+    let title = html.get(s..e)?.trim();
+    if title.is_empty() {
+        None
+    } else {
+        Some(title.chars().take(80).collect())
+    }
+}
+
+/// Extract uncompressed and GZIP-compressed embedded HTML/JS pages and HTTP REST routes
+/// directly from firmware bytes into `<out_dir>/web_ui/`.
+pub fn extract_embedded_web_uis(
+    bytes: &[u8],
+    out_dir: Option<&Path>,
+) -> Result<WebUiExtractReport> {
+    let mut pages = Vec::new();
+    let mut written_files = Vec::new();
+    let mut seen_hashes = BTreeSet::new();
+    let mut page_idx = 0usize;
+
+    let web_dir = out_dir.map(|d| d.join("web_ui"));
+    if let Some(ref wd) = web_dir {
+        fs::create_dir_all(wd)?;
+    }
+
+    // 1. Scan raw HTML documents (`<!DOCTYPE html` / `<html` ... `</html>`)
+    let mut pos = 0usize;
+    while pos + 32 < bytes.len() && pages.len() < 32 {
+        let is_doctype = bytes[pos..].len() >= 14
+            && bytes[pos..pos + 14].eq_ignore_ascii_case(b"<!doctype html");
+        let is_html = bytes[pos..].len() >= 6
+            && (bytes[pos..pos + 6].eq_ignore_ascii_case(b"<html ")
+                || bytes[pos..pos + 6].eq_ignore_ascii_case(b"<html>"));
+        if is_doctype || is_html {
+            let max_end = (pos + 256 * 1024).min(bytes.len());
+            let window = &bytes[pos..max_end];
+            if let Some(end_rel) = window
+                .windows(7)
+                .position(|w| w.eq_ignore_ascii_case(b"</html>"))
+            {
+                let html_bytes = &window[..end_rel + 7];
+                if html_bytes.len() >= 128
+                    && let Ok(html) = std::str::from_utf8(html_bytes)
+                    && seen_hashes.insert((html.len(), html.as_bytes()[..32].to_vec()))
+                {
+                    page_idx += 1;
+                    let fname = format!("page_{page_idx:02}_raw.html");
+                    let title = extract_html_title(html);
+                    if let Some(ref wd) = web_dir {
+                        let p = wd.join(&fname);
+                        fs::write(&p, html_bytes)?;
+                        written_files.push(p.display().to_string());
+                    }
+                    pages.push(ExtractedWebUiPage {
+                        filename: fname,
+                        offset_hex: format!("0x{pos:x}"),
+                        encoding: "raw_html".to_owned(),
+                        bytes: html_bytes.len(),
+                        title,
+                    });
+                    pos += html_bytes.len();
+                    continue;
+                }
+            }
+        }
+        // 2. Scan GZIP-compressed HTML/JS/CSS (`1F 8B 08`)
+        if bytes[pos] == 0x1F && bytes[pos + 1] == 0x8B && bytes[pos + 2] == 0x08 {
+            let max_gz = (pos + 128 * 1024).min(bytes.len());
+            let mut dec = GzDecoder::new(&bytes[pos..max_gz]);
+            let mut buf = Vec::new();
+            let mut limited = dec.by_ref().take(512 * 1024);
+            if limited.read_to_end(&mut buf).is_ok()
+                && buf.len() >= 128
+                && let Ok(txt) = std::str::from_utf8(&buf)
+            {
+                let low = txt[..txt.len().min(512)].to_ascii_lowercase();
+                if low.contains("<!doctype html") || low.contains("<html") {
+                    if seen_hashes.insert((buf.len(), buf[..32].to_vec())) {
+                        page_idx += 1;
+                        let fname = format!("page_{page_idx:02}_gzip.html");
+                        let title = extract_html_title(txt);
+                        if let Some(ref wd) = web_dir {
+                            let p = wd.join(&fname);
+                            fs::write(&p, &buf)?;
+                            written_files.push(p.display().to_string());
+                        }
+                        pages.push(ExtractedWebUiPage {
+                            filename: fname,
+                            offset_hex: format!("0x{pos:x}"),
+                            encoding: "gzip_html".to_owned(),
+                            bytes: buf.len(),
+                            title,
+                        });
+                    }
+                    pos += 32;
+                    continue;
+                }
+            }
+        }
+        pos += 1;
+    }
+
+    // 3. Collect clean HTTP REST routes (`/api/...`, `/save`, `/scan`, `/status`, `/ota`, `/servo`, `/stream`...)
+    let mut routes = BTreeSet::new();
+    let mut i = 0usize;
+    let cap = bytes.len().min(16 * 1024 * 1024);
+    while i < cap && routes.len() < 128 {
+        if bytes[i] == b'/' && (i == 0 || bytes[i - 1] == 0 || bytes[i - 1] == b'"') {
+            let s = i;
+            while i < cap
+                && i - s < 64
+                && (bytes[i].is_ascii_alphanumeric()
+                    || matches!(bytes[i], b'/' | b'_' | b'-' | b'.' | b'*'))
+            {
+                i += 1;
+            }
+            if i - s >= 2
+                && (i >= cap || bytes[i] == 0 || bytes[i] == b'"' || bytes[i] == b'?')
+                && let Ok(r) = std::str::from_utf8(&bytes[s..i])
+            {
+                let is_route = r.starts_with("/api/")
+                    || matches!(
+                        r,
+                        "/save"
+                            | "/scan"
+                            | "/status"
+                            | "/config"
+                            | "/reboot"
+                            | "/reset"
+                            | "/ota"
+                            | "/upload"
+                            | "/stream"
+                            | "/capture"
+                            | "/control"
+                            | "/servo"
+                            | "/calibrate"
+                            | "/submit"
+                            | "/done"
+                            | "/advanced"
+                            | "/json/state"
+                            | "/json/info"
+                    );
+                if is_route {
+                    routes.insert(r.to_owned());
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+
+    let report = WebUiExtractReport {
+        pages_extracted: pages,
+        http_routes: routes.into_iter().collect(),
+        written_files: written_files.clone(),
+    };
+    if let Some(ref wd) = web_dir {
+        let mp = wd.join("web_ui_manifest.json");
+        fs::write(&mp, serde_json::to_string_pretty(&report)?)?;
+        let mut out = report;
+        out.written_files.push(mp.display().to_string());
+        return Ok(out);
+    }
+    Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folds_xtensa_std_string_sso_and_replaces_rom_calls() {
+        let mut syms = BTreeMap::new();
+        syms.insert(0x4000_11E8, "memset".to_owned());
+        syms.insert(0x4201_2340, "nvs_open".to_owned());
+        let raw = "\
+    0x400011e8(v1, 0, 16);
+    fn_42012340(v2, v3);
+    *(uint32_t*)(xt_a2 + 0x14) = xt_a2 + 0x1c;
+    *(uint32_t*)(xt_a2 + 0x18) = 0;
+    *(uint8_t*)(xt_a2 + 0x1c) = 0;
+";
+        let (polished, hits) = polish_xtensa_c_source(raw, None, &syms);
+        assert!(hits >= 2);
+        assert!(polished.contains("memset(v1, 0, 16);"), "{polished}");
+        assert!(polished.contains("nvs_open(v2, v3);"), "{polished}");
+        assert!(
+            polished.contains("std_string_init_sso(xt_a2 + 0x14);"),
+            "{polished}"
+        );
+    }
+}

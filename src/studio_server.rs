@@ -966,6 +966,9 @@ pub fn build_iot_value(ws: &Path) -> Value {
     let nvs = read_iot_json_any(ws, &["nvs.json", "esp_nvs.json"]);
     let fw_diff = read_iot_json_any(ws, &["fw_diff.json"]);
     let srmodels = read_iot_json_any(ws, &["srmodels.json"]);
+    let robotics = read_iot_json_any(ws, &["robotics_inspect.json", "robotics.json"]);
+    let embedded_nn = read_iot_json_any(ws, &["extracted_nn_report.json", "nn_weights.json"]);
+    let web_ui = read_iot_json_any(ws, &["web_ui/web_ui_manifest.json", "web_ui_manifest.json"]);
     let media = collect_iot_media_previews(ws);
     let live = profile.is_some()
         || esp.is_some()
@@ -974,6 +977,9 @@ pub fn build_iot_value(ws: &Path) -> Value {
         || nvs.is_some()
         || fw_diff.is_some()
         || srmodels.is_some()
+        || robotics.is_some()
+        || embedded_nn.is_some()
+        || web_ui.is_some()
         || !media.is_empty();
     json!({
         "status": "ok",
@@ -985,6 +991,9 @@ pub fn build_iot_value(ws: &Path) -> Value {
         "nvs": nvs,
         "fw_diff": fw_diff,
         "srmodels": srmodels,
+        "robotics": robotics,
+        "embedded_nn": embedded_nn,
+        "web_ui": web_ui,
         "media_previews": media,
     })
 }
@@ -2722,6 +2731,10 @@ const STUDIO_HTML_TEMPLATE: &str = r####"<!doctype html>
           <h3 style="margin:0 0 8px;font-size:13px">Hàm MCU đã dịch ngược &amp; Thanh ghi SVD / Phân vùng</h3>
           <div id="iot-funcs-box" style="max-height:240px;overflow:auto;font-size:12px"></div>
         </div>
+        <div class="surface-panel" style="padding:12px">
+          <h3 style="margin:0 0 8px;font-size:13px">Robotics &amp; Edge-AI Policy / Xiaozhi 154-Board Matrix</h3>
+          <div id="iot-robotics-box" style="max-height:240px;overflow:auto;font-size:12px;line-height:1.6"></div>
+        </div>
       </div>
       <div style="padding:0 16px 12px">
         <h3 style="margin:0 0 8px;font-size:13px">Thư viện ảnh Asset đã giải nén (LVGL PNG / GIF)</h3>
@@ -4198,6 +4211,36 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       } else {
         fnEl.innerHTML = '<div style="color:var(--ink-3)">Chạy <code>cuts mcu-reconstruct &lt;fw.bin&gt; --out &lt;dir&gt;</code> để sinh dữ liệu IoT/MCU vào workspace.</div>';
       }
+    }
+    var robEl = document.getElementById("iot-robotics-box");
+    if (robEl) {
+      var rob = iot.robotics || null;
+      var nn = iot.embedded_nn || (rob && rob.embedded_nn_summary) || null;
+      var xz = prof.xiaozhi_matrix || null;
+      var wui = iot.web_ui || (rec && rec.web_ui) || null;
+      var parts = [];
+      if (rob) {
+        var busesR = Array.isArray(rob.actuator_buses) ? rob.actuator_buses.map(function (x) { return x.name; }) : [];
+        var sensR = Array.isArray(rob.sensors_and_imus) ? rob.sensors_and_imus.map(function (x) { return x.name; }) : [];
+        parts.push('<div><strong>Archetype:</strong> ' + escHtml(rob.robot_archetype || "-") + '</div>');
+        parts.push('<div><strong>Actuators:</strong> ' + escHtml(busesR.join(", ") || "-") + '</div>');
+        parts.push('<div><strong>IMU / Sensors:</strong> ' + escHtml(sensR.join(", ") || "-") + '</div>');
+        if (rob.dynamixel_protocol_2 && rob.dynamixel_protocol_2.detected) {
+          parts.push('<div><strong>Dynamixel 2.0:</strong> ' + escHtml((rob.dynamixel_protocol_2.servo_models || []).join(", ") || "Detected") + '</div>');
+        }
+      }
+      if (nn) {
+        var wb = Array.isArray(nn.weight_blocks) ? nn.weight_blocks.length : 0;
+        var tf = Array.isArray(nn.tflite_models) ? nn.tflite_models.length : 0;
+        parts.push('<div><strong>Edge-AI NN / RL:</strong> ' + escHtml(String(nn.total_parameters_recovered || 0) + ' params (' + String(wb) + ' f32 blocks, ' + String(tf) + ' TFL3 models)') + '</div>');
+      }
+      if (xz) {
+        parts.push('<div><strong>Xiaozhi Engine:</strong> ' + escHtml(xz.audio_engine || "-") + (xz.matched_board_dir ? ' · Board: ' + escHtml(xz.matched_board_dir) : '') + '</div>');
+      }
+      if (wui && Array.isArray(wui.pages_extracted)) {
+        parts.push('<div><strong>Embedded Web UI:</strong> ' + escHtml(String(wui.pages_extracted.length) + ' HTML pages, ' + String((wui.http_routes || []).length) + ' routes') + '</div>');
+      }
+      robEl.innerHTML = parts.length > 0 ? parts.join("") : '<div style="color:var(--ink-3)">Chạy <code>cuts robotics-inspect</code> hoặc <code>cuts mcu-nn-extract</code> để hiện hồ sơ Robotics &amp; Edge-AI.</div>';
     }
     var medEl = document.getElementById("iot-media-grid");
     if (medEl) {

@@ -1229,6 +1229,28 @@ impl CalleeNames {
             .map(|entry| (&*entry.name, entry.source))
     }
 
+    /// Insert a recovered function/ROM symbol name (e.g. from ESP32 Mask ROM or
+    /// SDK string-signature recovery) if `address` is not already named by a table.
+    pub fn insert_recovered(&mut self, address: u64, name: &str) {
+        if self.functions.contains_key(&address) {
+            return;
+        }
+        let clean = c_identifier(name);
+        if clean.is_empty() {
+            return;
+        }
+        let boxed: Box<str> = clean.into_boxed_str();
+        self.functions.insert(
+            address,
+            Entry {
+                name: boxed.clone(),
+                raw: boxed,
+                library: None,
+                source: NameSource::Identified,
+            },
+        );
+    }
+
     /// Every routine `crate::libid` named, with its name and rule, by
     /// address.
     pub fn identified(&self) -> Vec<(u64, &str, &'static str)> {

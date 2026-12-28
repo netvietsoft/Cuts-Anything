@@ -13,10 +13,10 @@
 //!   ELF32 -> ELF32 -> `analysis::analyze_function` + `decompile::pipeline::run_with` ->
 //!   CMSIS-SVD MMIO register annotation -> clean C++ source + PlatformIO starter workspace.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -24,13 +24,40 @@ use serde::{Deserialize, Serialize};
 use crate::analysis::{self, AnalysisStatus, Limits};
 use crate::decompile;
 use crate::esp_idf;
+use crate::esp_symbols;
 use crate::image::Image;
 use crate::iot_ecosystem;
 use crate::mcu_formats;
 
 const MAX_MCU_INPUT_BYTES: usize = 32 * 1024 * 1024;
 pub const DEFAULT_MAX_FUNCTIONS: usize = 32;
-const HARD_MAX_FUNCTIONS: usize = 256;
+const HARD_MAX_FUNCTIONS: usize = 1024;
+
+#[derive(Debug, Clone)]
+pub struct McuReconstructOptions {
+    pub arch_hint: Option<String>,
+    pub out_dir: Option<PathBuf>,
+    pub max_functions: usize,
+    /// Optional pipe-separated case-insensitive keyword filter (e.g. `"otto|servo|chassis"`).
+    pub filter: Option<String>,
+    /// Recursive callee traversal depth from matched seed functions (`0..=4`, default `1`).
+    pub call_depth: usize,
+    /// Also extract embedded HTML/GZIP Web UI pages and HTTP REST routes into `<out>/web_ui/`.
+    pub extract_web_ui: bool,
+}
+
+impl Default for McuReconstructOptions {
+    fn default() -> Self {
+        Self {
+            arch_hint: None,
+            out_dir: None,
+            max_functions: DEFAULT_MAX_FUNCTIONS,
+            filter: None,
+            call_depth: 1,
+            extract_web_ui: false,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CortexMVectorEntry {
@@ -79,9 +106,17 @@ pub struct McuReconstructReport {
     pub decompiled_functions_count: usize,
     pub complete_functions_count: usize,
     pub total_svd_annotations: usize,
+    pub recovered_symbols_total: usize,
+    pub sdk_symbols_named: usize,
+    pub inlined_literals_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter_used: Option<String>,
+    pub call_depth_used: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cortex_m_vectors: Option<CortexMVectorTable>,
     pub rom_symbols_matched: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub web_ui: Option<esp_symbols::WebUiExtractReport>,
     pub functions: Vec<RecoveredMcuFunction>,
     pub output_files: Vec<String>,
 }
@@ -384,39 +419,9 @@ pub fn synthesize_flat_elf32(
     out
 }
 
-/// Built-in ESP32 / ESP32-S3 Mask ROM well-known symbol table (selected core functions).
+/// Built-in ESP32 / ESP32-S3 Mask ROM well-known symbol table (delegates to `esp_symbols`).
 fn esp_rom_symbols_for_chip(chip: &str) -> &'static [(u32, &'static str)] {
-    if chip.contains("S3") {
-        &[
-            (0x4000_0548, "esp_rom_printf"),
-            (0x4000_0560, "esp_rom_delay_us"),
-            (0x4000_0584, "esp_rom_crc32_le"),
-            (0x4000_05A8, "esp_rom_md5_init"),
-            (0x4000_05AC, "esp_rom_md5_update"),
-            (0x4000_05B0, "esp_rom_md5_final"),
-            (0x4000_0600, "esp_rom_uart_tx_one_char"),
-            (0x4000_0604, "esp_rom_uart_rx_one_char"),
-            (0x4000_0628, "esp_rom_spiflash_read"),
-            (0x4000_062C, "esp_rom_spiflash_write"),
-            (0x4000_0630, "esp_rom_spiflash_erase_sector"),
-            (0x4000_0650, "esp_rom_gpio_pad_select_gpio"),
-            (0x4000_0660, "esp_rom_install_uart_printf"),
-        ]
-    } else {
-        &[
-            (0x4000_7D54, "ets_printf"),
-            (0x4000_8534, "ets_delay_us"),
-            (0x4000_05B4, "ets_memcpy"),
-            (0x4000_05BC, "ets_memset"),
-            (0x4000_9264, "crc32_le"),
-            (0x4005_DA7C, "MD5Init"),
-            (0x4005_DA9C, "MD5Update"),
-            (0x4005_DB1C, "MD5Final"),
-            (0x4000_9200, "uart_tx_one_char"),
-            (0x4006_2D04, "SPIRead"),
-            (0x4006_2C40, "SPIWrite"),
-        ]
-    }
+    esp_symbols::esp_rom_symbols_for_chip(chip)
 }
 
 fn sanitize_c_ident(raw: &str) -> String {
@@ -620,10 +625,9 @@ fn collect_graph_literals(
                     if let Some(&sym) = rom_map.get(&val) {
                         rom_hits.insert(format!("{sym}@0x{val:08x}"));
                     }
-                    // Detect ESP32 / ESP32-S3 / STM32 peripheral MMIO address ranges
+                    // Detect ESP32 / ESP32-S3 peripheral MMIO address ranges (note: 0x4000_xxxx is Mask ROM on ESP32!)
                     if (0x6000_0000..=0x600F_FFFF).contains(&val)
                         || (0x3FF0_0000..=0x3FFF_FFFF).contains(&val)
-                        || (0x4000_0000..=0x4007_FFFF).contains(&val)
                     {
                         ctx.mmio_addresses.insert(val);
                     }
@@ -689,8 +693,8 @@ fn decompile_single_function(
         image,
         entry,
         Limits {
-            max_instructions: 512,
-            max_blocks: 64,
+            max_instructions: 4096,
+            max_blocks: 512,
         },
     )?;
     let profile = decompile::profile::native();
@@ -707,12 +711,39 @@ fn decompile_single_function(
     Ok((graph, code))
 }
 
-/// Execute the 1-shot MCU reconstruction pipeline on any supported firmware input.
+/// Execute the 1-shot MCU reconstruction pipeline with default options (`call_depth = 1`).
 pub fn reconstruct_mcu_firmware(
     path: &Path,
     arch_hint: Option<&str>,
     out_dir: Option<&Path>,
     max_functions: usize,
+) -> Result<McuReconstructReport> {
+    let opts = McuReconstructOptions {
+        arch_hint: arch_hint.map(str::to_owned),
+        out_dir: out_dir.map(Path::to_path_buf),
+        max_functions,
+        filter: None,
+        call_depth: 1,
+        extract_web_ui: false,
+    };
+    reconstruct_mcu_firmware_with_options(path, &opts)
+}
+
+fn is_sdk_like_symbol(name: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "esp_", "nvs_", "httpd_", "ledc_", "gpio_", "i2c_", "i2s_", "spi_", "uart_", "lv_",
+        "cJSON_", "xTask", "vTask", "xQueue", "xSemaphore", "xEventGroup", "std_", "heap_caps_",
+        "multi_heap_", "mbedtls_", "lwip_", "rom_", "ets_", "mem", "str", "__",
+    ];
+    PREFIXES.iter().any(|p| name.starts_with(p))
+}
+
+/// Execute the 1-shot MCU reconstruction pipeline with full v1.3.0 options
+/// (`--filter`, `--call-depth`, `--extract-web-ui`, whole-image ROM+SDK auto-naming,
+/// native `g_42xxxxxx` DROM/ROM/SVD inliner & `std::string` SSO folder).
+pub fn reconstruct_mcu_firmware_with_options(
+    path: &Path,
+    opts: &McuReconstructOptions,
 ) -> Result<McuReconstructReport> {
     let raw = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     ensure!(
@@ -720,8 +751,24 @@ pub fn reconstruct_mcu_firmware(
         "MCU input size {} out of range (1..={MAX_MCU_INPUT_BYTES})",
         raw.len()
     );
-    let limit_fns = max_functions.clamp(1, HARD_MAX_FUNCTIONS);
-    let hint = arch_hint.unwrap_or("auto").to_ascii_lowercase();
+    let out_dir = opts.out_dir.as_deref();
+    let limit_fns = opts.max_functions.clamp(1, HARD_MAX_FUNCTIONS);
+    let call_depth = opts.call_depth.min(4);
+    let hint = opts
+        .arch_hint
+        .as_deref()
+        .unwrap_or("auto")
+        .to_ascii_lowercase();
+    let filter_terms: Vec<String> = opts
+        .filter
+        .as_deref()
+        .map(|f| {
+            f.split(['|', ','])
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
 
     // If explicitly requested 8051/mcs51, delegate to mcs51 engine cleanly!
     if hint == "8051" || hint == "mcs51" {
@@ -761,8 +808,14 @@ pub fn reconstruct_mcu_firmware(
             decompiled_functions_count: funcs.len(),
             complete_functions_count: funcs.len(),
             total_svd_annotations: funcs.iter().map(|f| f.svd_hits).sum(),
+            recovered_symbols_total: 0,
+            sdk_symbols_named: 0,
+            inlined_literals_count: 0,
+            filter_used: opts.filter.clone(),
+            call_depth_used: 0,
             cortex_m_vectors: None,
             rom_symbols_matched: Vec::new(),
+            web_ui: None,
             functions: funcs,
             output_files,
         };
@@ -797,6 +850,8 @@ pub fn reconstruct_mcu_firmware(
     let mut cortex_m_vectors: Option<CortexMVectorTable> = None;
     let mut seeds: Vec<(u64, Option<String>)> = Vec::new();
     let mut svd_chip_key = "esp32s3";
+    let mut esp_report_opt: Option<esp_idf::EspImageReport> = None;
+    let mut esp_recovery_opt: Option<esp_symbols::EspSymbolRecovery> = None;
 
     if esp_idf::has_esp_idf_image_header(&work_bytes) {
         let (elf_bytes, esp_rep) = esp_idf::convert_esp_image_to_elf(&work_bytes)?;
@@ -811,6 +866,7 @@ pub fn reconstruct_mcu_firmware(
             .map(|s| s.load_addr)
             .min()
             .unwrap_or(entry_addr);
+        let recovery = esp_symbols::recover_esp_symbols(&work_bytes, &esp_rep);
         match esp_rep.chip.arch {
             esp_idf::EspArch::Xtensa => {
                 detected_arch = "xtensa".to_owned();
@@ -819,18 +875,88 @@ pub fn reconstruct_mcu_firmware(
                 } else {
                     "esp32"
                 };
-                for addr in discover_esp_xtensa_prologues(&work_bytes, &esp_rep, limit_fns * 4) {
-                    seeds.push((addr, None));
-                }
             }
             esp_idf::EspArch::Riscv32 => {
                 detected_arch = "riscv32".to_owned();
                 svd_chip_key = "esp32s3";
-                for addr in discover_esp_riscv_prologues(&work_bytes, &esp_rep, limit_fns * 4) {
-                    seeds.push((addr, None));
+            }
+        }
+        // Select seeds: if `--filter` is set, match functions whose DROM strings or recovered name match!
+        let mut initial_addrs: Vec<u64> = Vec::new();
+        if !filter_terms.is_empty() {
+            for &fn_addr in &recovery.all_functions {
+                let name_match = recovery.symbols.get(&fn_addr).is_some_and(|n| {
+                    let nl = n.to_ascii_lowercase();
+                    filter_terms.iter().any(|t| nl.contains(t))
+                });
+                let str_match = recovery.func_strings.get(&fn_addr).is_some_and(|strs| {
+                    strs.iter().any(|s| {
+                        let sl = s.to_ascii_lowercase();
+                        filter_terms.iter().any(|t| sl.contains(t))
+                    })
+                });
+                if name_match || str_match {
+                    initial_addrs.push(fn_addr);
+                }
+            }
+        } else if !recovery.all_functions.is_empty() {
+            initial_addrs = recovery
+                .all_functions
+                .iter()
+                .copied()
+                .take(limit_fns.saturating_mul(2))
+                .collect();
+        } else {
+            let fallback = if esp_rep.chip.arch == esp_idf::EspArch::Xtensa {
+                discover_esp_xtensa_prologues(&work_bytes, &esp_rep, limit_fns * 4)
+            } else {
+                discover_esp_riscv_prologues(&work_bytes, &esp_rep, limit_fns * 4)
+            };
+            initial_addrs = fallback;
+        }
+
+        // BFS call-graph expansion (`--call-depth 1..=4`) to pull in pure-math/PWM/PID/MLP helper callees!
+        let valid_funcs: BTreeSet<u64> = recovery.all_functions.iter().copied().collect();
+        let mut visited: BTreeSet<u64> = BTreeSet::new();
+        let mut queue: VecDeque<(u64, usize)> = VecDeque::new();
+        for addr in initial_addrs {
+            if visited.insert(addr) {
+                queue.push_back((addr, 0));
+                seeds.push((addr, recovery.symbols.get(&addr).cloned()));
+            }
+        }
+        if call_depth > 0 {
+            while let Some((cur, depth)) = queue.pop_front() {
+                if depth >= call_depth || seeds.len() >= limit_fns.saturating_mul(3) {
+                    continue;
+                }
+                if let Some(callees_vec) = recovery.func_calls.get(&cur) {
+                    for &callee in callees_vec {
+                        if !valid_funcs.contains(&callee) || visited.contains(&callee) {
+                            continue;
+                        }
+                        // Skip standard SDK/ROM routines during helper expansion so budget stays on custom logic!
+                        if recovery
+                            .symbols
+                            .get(&callee)
+                            .is_some_and(|n| is_sdk_like_symbol(n))
+                        {
+                            continue;
+                        }
+                        visited.insert(callee);
+                        queue.push_back((callee, depth + 1));
+                        let helper_name = recovery
+                            .symbols
+                            .get(&callee)
+                            .cloned()
+                            .or_else(|| Some(format!("helper_d{}_{callee:08x}", depth + 1)));
+                        seeds.push((callee, helper_name));
+                    }
                 }
             }
         }
+        esp_report_opt = Some(esp_rep);
+        esp_recovery_opt = Some(recovery);
     } else if work_bytes.starts_with(b"\x7fELF") && work_bytes.len() >= 52 {
         fs::write(&elf_path, &work_bytes)?;
         let e_machine = u16::from_le_bytes([work_bytes[18], work_bytes[19]]);
@@ -904,20 +1030,40 @@ pub fn reconstruct_mcu_firmware(
         );
     }
 
-    // Step 3: Open synthesized ELF32 with cuts Image & run real analysis + decompiler
+    // Step 3: Open synthesized ELF32 with cuts Image, inject ROM + SDK symbols into CalleeNames, & decompile
     let image = Image::open(&elf_path)?;
-    let callees = decompile::callees::CalleeNames::build(&image, None);
+    let mut callees = decompile::callees::CalleeNames::build(&image, None);
     let svd_map = mcu_formats::builtin_svd_map(svd_chip_key).ok();
     let rom_table: BTreeMap<u32, &'static str> = esp_rom_symbols_for_chip(&detected_chip)
         .iter()
         .copied()
         .collect();
-    let mut rom_hits = BTreeSet::new();
+    let mut full_symbol_map: BTreeMap<u64, String> = BTreeMap::new();
+    for (&addr, &name) in &rom_table {
+        full_symbol_map.insert(u64::from(addr), name.to_owned());
+        callees.insert_recovered(u64::from(addr), name);
+    }
+    let mut sdk_symbols_named = 0usize;
+    if let Some(ref rec) = esp_recovery_opt {
+        sdk_symbols_named = rec.sdk_named_count;
+        for (&addr, name) in &rec.symbols {
+            full_symbol_map.entry(addr).or_insert_with(|| name.clone());
+            callees.insert_recovered(addr, name);
+        }
+    }
+    let esp_mem_opt = esp_report_opt
+        .as_ref()
+        .map(|r| esp_symbols::EspMemoryMap::from_esp_report(&work_bytes, r));
 
-    let total_discovered = seeds.len();
+    let mut rom_hits = BTreeSet::new();
+    let total_discovered = esp_recovery_opt
+        .as_ref()
+        .map(|r| r.all_functions.len())
+        .unwrap_or(seeds.len());
     let mut functions = Vec::new();
     let mut complete_count = 0usize;
     let mut total_svd = 0usize;
+    let mut inlined_literals_count = 0usize;
     let mut used_names = BTreeSet::new();
 
     for (addr, explicit_name) in seeds.into_iter().take(limit_fns) {
@@ -952,7 +1098,13 @@ pub fn reconstruct_mcu_firmware(
             format!("{base_name}_{addr:x}")
         };
 
-        let enriched_c = enrich_xtensa_pseudocode(&raw_c, &lit_ctx);
+        let (polished_c, lit_hits) = if detected_arch == "xtensa" {
+            esp_symbols::polish_xtensa_c_source(&raw_c, esp_mem_opt.as_ref(), &full_symbol_map)
+        } else {
+            (raw_c, 0)
+        };
+        inlined_literals_count += lit_hits;
+        let enriched_c = enrich_xtensa_pseudocode(&polished_c, &lit_ctx);
         let (annotated_c, svd_hits) = if let Some(ref svd) = svd_map {
             let (txt, hits, _) = mcu_formats::annotate_source_with_svd(&enriched_c, svd);
             (txt, hits)
@@ -979,8 +1131,17 @@ pub fn reconstruct_mcu_firmware(
         });
     }
 
-    // Step 4: Emit complete workspace (ELF + C++ reconstructed code + PlatformIO scaffold + JSON report)
+    // Optional embedded Web UI extraction (`--extract-web-ui`)
     let mut output_files = Vec::new();
+    let web_ui = if opts.extract_web_ui {
+        let wrep = esp_symbols::extract_embedded_web_uis(&work_bytes, out_dir)?;
+        output_files.extend(wrep.written_files.clone());
+        Some(wrep)
+    } else {
+        None
+    };
+
+    // Step 4: Emit complete workspace (ELF + C++ reconstructed code + PlatformIO scaffold + JSON report)
     if let Some(dir) = out_dir {
         fs::create_dir_all(dir.join("src"))?;
 
@@ -1000,7 +1161,11 @@ pub fn reconstruct_mcu_firmware(
         // Write clean reconstructed C/C++ file with vector table & SVD comments
         let mut cpp = String::new();
         let _ = writeln!(cpp, "// Auto-reconstructed MCU Firmware by Cuts Anything (`cuts mcu-reconstruct`)");
-        let _ = writeln!(cpp, "// Chip: {detected_chip} | Arch: {detected_arch} | Base: 0x{base_addr:08x} | Entry: 0x{entry_addr:08x}");
+        let _ = writeln!(
+            cpp,
+            "// Chip: {detected_chip} | Arch: {detected_arch} | Base: 0x{base_addr:08x} | Entry: 0x{entry_addr:08x} | Recovered Symbols: {} | Inlined Literals: {inlined_literals_count}",
+            full_symbol_map.len()
+        );
         let _ = writeln!(cpp, "#include <stdint.h>\n#include <stdbool.h>\n");
         if let Some(ref vt) = cortex_m_vectors {
             let _ = writeln!(cpp, "// === ARM Cortex-M Vector Table (SP={}, Base={}) ===", vt.initial_sp_hex, vt.inferred_base_hex);
@@ -1041,8 +1206,14 @@ pub fn reconstruct_mcu_firmware(
         decompiled_functions_count: functions.len(),
         complete_functions_count: complete_count,
         total_svd_annotations: total_svd,
+        recovered_symbols_total: full_symbol_map.len(),
+        sdk_symbols_named,
+        inlined_literals_count,
+        filter_used: opts.filter.clone(),
+        call_depth_used: call_depth,
         cortex_m_vectors,
         rom_symbols_matched: rom_hits.into_iter().collect(),
+        web_ui,
         functions,
         output_files,
     };

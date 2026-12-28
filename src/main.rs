@@ -4095,18 +4095,41 @@ enum Command {
         #[arg(long, visible_aliases = ["output"])]
         out: Option<PathBuf>,
     },
-    /// 1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base, HEX/SREC/UF2, ELF32, or `--arch 8051`): recovers symbols/vectors, decompiles to C++ with CMSIS-SVD MMIO register comments, and emits a PlatformIO project.
+    /// 1-shot MCU firmware reconstructor (ESP-IDF Xtensa/RISC-V, raw ARM Cortex-M auto-base, HEX/SREC/UF2, ELF32, or `--arch 8051`): recovers ROM/SDK symbols & vector tables, inlines DROM literals & SVD MMIO registers, traverses helper callees (`--call-depth`), extracts Web UIs, and emits a PlatformIO project.
     McuReconstruct {
         path: PathBuf,
         /// Optional architecture hint (`auto`, `esp32`, `cortex-m`, `riscv`, `avr`, `8051`).
         #[arg(long, default_value = "auto")]
         arch: String,
-        /// Output directory for reconstructed ELF32, C++ source, PlatformIO project, and JSON report.
+        /// Output directory for reconstructed ELF32, C++ source, PlatformIO project, Web UI, and JSON report.
         #[arg(long, visible_aliases = ["output", "output-dir"])]
         out: Option<PathBuf>,
-        /// Maximum number of discovered functions to decompile (default 32, max 256).
+        /// Maximum number of discovered functions to decompile (default 32, max 1024).
         #[arg(long, default_value_t = cuts::mcu_reconstruct::DEFAULT_MAX_FUNCTIONS)]
         max_functions: usize,
+        /// Pipe/comma-separated case-insensitive filter keywords to target specific modules (e.g. `otto|servo|chassis`).
+        #[arg(long)]
+        filter: Option<String>,
+        /// Recursive call-graph depth (`0..=4`, default `1`) to pull in helper callees lacking DROM strings.
+        #[arg(long, default_value_t = 1)]
+        call_depth: usize,
+        /// Also extract embedded raw/GZIP HTML Web UI pages & HTTP REST routes into `<out>/web_ui/`.
+        #[arg(long, default_value_t = false)]
+        extract_web_ui: bool,
+    },
+    /// Extract embedded TFLite Micro (`TFL3`) models and static C-array RL / MLP neural network weights (`float32`/`int8`, e.g. `hrobot-firmware` PPO policies) from MCU firmware to JSON and C headers.
+    McuNnExtract {
+        path: PathBuf,
+        /// Optional output directory for `recovered_policy_weights.h`, carved `.tflite` models, and JSON report.
+        #[arg(long, visible_aliases = ["output", "output-dir"])]
+        out: Option<PathBuf>,
+    },
+    /// Inspect a robotics / humanoid / drone / smart-car MCU firmware for Dynamixel Protocol 2.0, CAN/FOC, PWM servos, IMU/ToF sensors, Dual-Core FreeRTOS control loops, and embedded RL policies.
+    RoboticsInspect {
+        path: PathBuf,
+        /// Optional path to write the JSON inspection report.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
     },
     /// Encode a PNG image into an LVGL v8 or v9 binary image (`rgb565`, `rgb565a8`, `rgb888`, `argb8888`, `xrgb8888`, `l8`).
     LvglEncode {
@@ -9509,13 +9532,29 @@ fn run(command: Command) -> Result<()> {
             arch,
             out,
             max_functions,
+            filter,
+            call_depth,
+            extract_web_ui,
         } => {
-            let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware(
-                &path,
-                Some(&arch),
-                out.as_deref(),
+            let opts = cuts::mcu_reconstruct::McuReconstructOptions {
+                arch_hint: Some(arch),
+                out_dir: out,
                 max_functions,
-            )?;
+                filter,
+                call_depth,
+                extract_web_ui,
+            };
+            let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&path, &opts)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::McuNnExtract { path, out } => {
+            let rep =
+                cuts::robotics_ai::extract_embedded_nn_weights_path(&path, out.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::RoboticsInspect { path, out } => {
+            let rep =
+                cuts::robotics_ai::inspect_robotics_firmware_path(&path, out.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::LvglEncode {

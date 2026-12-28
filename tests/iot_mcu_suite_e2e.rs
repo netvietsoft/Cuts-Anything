@@ -507,3 +507,295 @@ fn hardware_bridge_probe_and_safe_dry_run_validation() {
     assert_eq!(flash_plan.status, "dry_run");
     assert!(flash_plan.command_preview.contains("write_flash 0x800000"));
 }
+
+#[test]
+fn esp32_s31_riscv32_header_and_elf_conversion() {
+    // Synthesize a valid ESP32-S31 (chip_id = 32, dual-core RISC-V32) 0xE9 app image
+    let mut img = vec![0u8; 24];
+    img[0] = cuts::esp_idf::ESP_IMAGE_HEADER_MAGIC;
+    img[1] = 1; // 1 segment
+    img[2] = 2; // DIO
+    img[3] = 0x20; // 4 MB flash
+    img[4..8].copy_from_slice(&0x4200_0000u32.to_le_bytes()); // entry
+    img[12..14].copy_from_slice(&32u16.to_le_bytes()); // chip_id = 32 (ESP32-S31!)
+    img[23] = 0; // no trailing sha256
+
+    // Segment 0: IROM @ 0x4200_0000, 16 bytes of RISC-V32 code (`addi sp,sp,-16; ret`)
+    let seg_data: [u8; 16] = [
+        0x13, 0x01, 0x01, 0xFF, // addi sp, sp, -16
+        0x13, 0x01, 0x01, 0x01, // addi sp, sp, 16
+        0x67, 0x80, 0x00, 0x00, // ret
+        0x13, 0x00, 0x00, 0x00, // nop
+    ];
+    img.extend_from_slice(&0x4200_0000u32.to_le_bytes());
+    img.extend_from_slice(&(seg_data.len() as u32).to_le_bytes());
+    img.extend_from_slice(&seg_data);
+    let mut chk = 0xEFu8;
+    for &b in &seg_data {
+        chk ^= b;
+    }
+    while (img.len() + 1) % 16 != 0 {
+        img.push(0);
+    }
+    img.push(chk);
+
+    assert!(cuts::esp_idf::has_esp_idf_image_header(&img));
+    let (elf, rep) = cuts::esp_idf::convert_esp_image_to_elf(&img).unwrap();
+    assert_eq!(rep.chip.chip_id, 32);
+    assert_eq!(rep.chip.chip_name, "ESP32-S31");
+    assert_eq!(rep.chip.elf_machine, 243); // EM_RISCV
+    assert!(rep.checksum_valid);
+    assert!(elf.starts_with(b"\x7fELF"));
+    assert_eq!(u16::from_le_bytes([elf[18], elf[19]]), 243);
+}
+
+#[test]
+fn esp_symbols_rom_and_sdk_auto_naming_with_call_depth() {
+    let td = cuts::oss_resolver::create_scoped_temp_dir("esp_sym_depth_e2e").unwrap();
+    // Build a minimal ESP32-S3 0xE9 firmware with 2 segments:
+    //   Seg 0 (DROM @ 0x3C00_0000): "nvs_open\0" @ 0x3C00_0000, "otto_servo_walk\0" @ 0x3C00_0020
+    //   Seg 1 (IROM @ 0x4200_0000):
+    //     0x4200_0000: lit0 = 0x3C00_0020 ("otto_servo_walk")
+    //     0x4200_0004: lit1 = 0x4000_11E8 (ESP32-S3 Mask ROM `memset`!)
+    //     0x4200_0008: lit2 = 0x4200_0030 (pure-math helper function with NO strings!)
+    //     0x4200_000C: fn_main: entry a1, 32 (36 41 00); l32r a10, 0x4200_0000; l32r a8, 0x4200_0004; callx8 a8; l32r a8, 0x4200_0008; callx8 a8; retw.n
+    //     0x4200_0030: fn_helper (NO strings!): entry a1, 16 (36 21 00); addi a2, a2, 7; retw.n
+    let mut drom = vec![0u8; 64];
+    drom[0..9].copy_from_slice(b"nvs_open\0");
+    drom[32..48].copy_from_slice(b"otto_servo_walk\0");
+
+    let mut irom = vec![0u8; 0x60];
+    irom[0x00..0x04].copy_from_slice(&0x3C00_0020u32.to_le_bytes()); // lit0
+    irom[0x04..0x08].copy_from_slice(&0x4000_11E8u32.to_le_bytes()); // lit1 -> memset
+    irom[0x08..0x0C].copy_from_slice(&0x4200_0030u32.to_le_bytes()); // lit2 -> helper
+    // fn_main @ 0x4200_000C:
+    //   0x0C: entry a1, 32           (36 41 00)
+    //   0x0F: l32r a10, 0x4200_0000  (PC=0x0F -> ((0x0F+3)&!3)=0x10; off=-16 -> imm16=-4=0xFFFC -> a1 fc ff)
+    //   0x12: l32r a8, 0x4200_0004   (PC=0x12 -> ((0x12+3)&!3)=0x14; off=-16 -> imm16=-4=0xFFFC -> 81 fc ff)
+    //   0x15: callx8 a8              (e0 08 00)
+    //   0x18: l32r a8, 0x4200_0008   (PC=0x18 -> ((0x18+3)&!3)=0x18; off=-16 -> imm16=-4=0xFFFC -> 81 fc ff)
+    //   0x1B: callx8 a8              (e0 08 00)
+    //   0x1E: retw.n                 (1d f0)
+    irom[0x0C..0x20].copy_from_slice(&[
+        0x36, 0x41, 0x00, 0xA1, 0xFC, 0xFF, 0x81, 0xFC, 0xFF, 0xE0, 0x08, 0x00, 0x81, 0xFC, 0xFF,
+        0xE0, 0x08, 0x00, 0x1D, 0xF0,
+    ]);
+    // fn_helper @ 0x4200_0030 (zero strings!):
+    //   0x30: entry a1, 16           (36 21 00)
+    //   0x33: addi a2, a2, 7         (22 c2 07)
+    //   0x36: retw.n                 (1d f0)
+    irom[0x30..0x38].copy_from_slice(&[0x36, 0x21, 0x00, 0x22, 0xC2, 0x07, 0x1D, 0xF0]);
+
+    let mut img = vec![0u8; 24];
+    img[0] = cuts::esp_idf::ESP_IMAGE_HEADER_MAGIC;
+    img[1] = 2;
+    img[2] = 2;
+    img[3] = 0x20;
+    img[4..8].copy_from_slice(&0x4200_000Cu32.to_le_bytes());
+    img[12..14].copy_from_slice(&9u16.to_le_bytes()); // ESP32-S3
+    img.extend_from_slice(&0x3C00_0000u32.to_le_bytes());
+    img.extend_from_slice(&(drom.len() as u32).to_le_bytes());
+    img.extend_from_slice(&drom);
+    img.extend_from_slice(&0x4200_0000u32.to_le_bytes());
+    img.extend_from_slice(&(irom.len() as u32).to_le_bytes());
+    img.extend_from_slice(&irom);
+    let mut chk = 0xEFu8;
+    for &b in drom.iter().chain(irom.iter()) {
+        chk ^= b;
+    }
+    while (img.len() + 1) % 16 != 0 {
+        img.push(0);
+    }
+    img.push(chk);
+
+    let fw_p = td.path().join("esp32s3_otto.bin");
+    fs::write(&fw_p, &img).unwrap();
+    let opts = cuts::mcu_reconstruct::McuReconstructOptions {
+        arch_hint: Some("auto".into()),
+        out_dir: Some(td.path().join("out")),
+        max_functions: 16,
+        filter: Some("otto".into()),
+        call_depth: 2,
+        extract_web_ui: false,
+    };
+    let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&fw_p, &opts).unwrap();
+    assert_eq!(rep.detected_chip, "ESP32-S3");
+    assert_eq!(rep.decompiled_functions_count, 2, "must pull in both otto_servo_walk AND its stringless helper via call_depth=2");
+    assert!(rep.functions.iter().any(|f| f.address == 0x4200_0030), "missing stringless helper 0x4200_0030");
+    let main_fn = rep.functions.iter().find(|f| f.address == 0x4200_000C).unwrap();
+    assert!(
+        main_fn.c_code.contains("memset(") || rep.rom_symbols_matched.iter().any(|r| r.contains("memset")),
+        "expected ESP32-S3 Mask ROM memset resolution: {}",
+        main_fn.c_code
+    );
+    assert!(
+        main_fn.c_code.contains("\"otto_servo_walk\""),
+        "expected native Rust DROM string inlining: {}",
+        main_fn.c_code
+    );
+}
+
+#[test]
+fn xiaozhi_cbin_font_and_154_board_engine_detection() {
+    // 1. Build a valid Xiaozhi cbin_font (`lv_font_t` + `lv_font_fmt_txt_dsc_t` + 1 ASCII cmap)
+    let mut font = vec![0u8; 0x90];
+    // line_height = 25, base_line = 9, under_pos = -2, under_thick = 1, dsc_off = 0x24
+    font[12..16].copy_from_slice(&25i32.to_le_bytes());
+    font[16..20].copy_from_slice(&9i32.to_le_bytes());
+    font[21] = (-2i8) as u8;
+    font[22] = 1;
+    font[24..28].copy_from_slice(&0x24u32.to_le_bytes());
+    // At dsc_off = 0x24: bitmap_rel = 0x24, gdsc_rel = 0x34, cmaps_rel = 0x44
+    font[0x24..0x28].copy_from_slice(&0x24u32.to_le_bytes());
+    font[0x28..0x2C].copy_from_slice(&0x34u32.to_le_bytes());
+    font[0x2C..0x30].copy_from_slice(&0x44u32.to_le_bytes());
+    font[0x34..0x36].copy_from_slice(&16u16.to_le_bytes()); // kern_scale = 16
+    // cmap_num = 1, bpp = 4 -> (4 << 9) | 1 = 0x0801
+    font[0x36..0x38].copy_from_slice(&0x0801u16.to_le_bytes());
+    // cmap[0] @ 0x24 + 0x44 = 0x68: range_start = 0x20, range_length = 95, gid_start = 1, type = 2
+    font[0x68..0x6C].copy_from_slice(&0x20u32.to_le_bytes());
+    font[0x6C..0x6E].copy_from_slice(&95u16.to_le_bytes());
+    font[0x6E..0x70].copy_from_slice(&1u16.to_le_bytes());
+    font[0x7A] = 2;
+
+    assert!(cuts::iot_ecosystem::has_cbin_font_header(&font));
+    let dec = cuts::iot_ecosystem::decode_lvgl_binary_bytes(&font, None).unwrap();
+    assert_eq!(dec.kind, "xiaozhi_cbin_font");
+    assert_eq!(dec.color_format, "A4");
+    let finfo = dec.font_info.unwrap();
+    assert_eq!(finfo["bpp"], 4);
+    assert_eq!(finfo["cmap_count"], 1);
+    assert_eq!(finfo["glyph_count"], 96);
+
+    // 2. Profile Xiaozhi v2.5.2 board firmware with AfeAudioEngine, glyph-push, Tavily & waveshare board
+    let td = cuts::oss_resolver::create_scoped_temp_dir("xiaozhi_154_e2e").unwrap();
+    let fw = td.path().join("xz_waveshare.bin");
+    fs::write(
+        &fw,
+        b"ESP32-S3 xiaozhi AfeAudioEngine esp_afe_sr mqtt_protocol udp wss://api.tenclass.net/xiaozhi/v1/ text_glyph_payload tavily main/boards/waveshare/esp32-s3-touch-amoled-1.8/board.cc",
+    )
+    .unwrap();
+    let prof = cuts::iot_ecosystem::profile_iot_firmware_path(&fw, None).unwrap();
+    let xm = prof.xiaozhi_matrix.expect("expected xiaozhi_matrix");
+    assert!(xm.audio_engine.contains("AfeAudioEngine"));
+    assert_eq!(xm.matched_board_dir.as_deref(), Some("waveshare/esp32-s3-touch-amoled-1.8"));
+    assert!(xm.extensions.iter().any(|e| e.contains("glyph-push")));
+    assert!(xm.extensions.iter().any(|e| e.contains("Tavily")));
+}
+
+#[test]
+fn embedded_nn_extracts_tflite_and_hrobot_rl_policy_weights() {
+    let td = cuts::oss_resolver::create_scoped_temp_dir("robotics_nn_e2e").unwrap();
+    let mut fw = Vec::new();
+    // 1. Metadata strings mimicking `dejanb/hrobot-firmware` (20-DOF humanoid on ESP32-S3)
+    fw.extend_from_slice(
+        b"ESP32-S3 hrobot_policy policy_walk.h default_joint_pos action_scale obs_mean obs_std \
+          xTaskCreatePinnedToCore 1000Hz 50Hz 20ms imu.cpp ICM42688 dynamixel_bus.cpp XL330 SYNC_READ SYNC_WRITE 1000000\0\0\0\0",
+    );
+    // 2. Real Dynamixel Protocol 2.0 SYNC_WRITE packet header (FF FF FD 00 ID LEN_L LEN_H 0x83)
+    fw.extend_from_slice(&[0xFF, 0xFF, 0xFD, 0x00, 0xFE, 0x0A, 0x00, 0x83]);
+    while fw.len() % 16 != 0 {
+        fw.push(0);
+    }
+    // 3. Synthetic TFLite Micro (`TFL3`) FlatBuffers block
+    let tfl_base = fw.len();
+    let mut tfl = vec![0u8; 64];
+    tfl[0..4].copy_from_slice(&24u32.to_le_bytes()); // root table at +24
+    tfl[4..8].copy_from_slice(b"TFL3");
+    // vtable at +16 (len=8, obj_size=8, field0_off=4)
+    tfl[16..18].copy_from_slice(&8u16.to_le_bytes());
+    tfl[18..20].copy_from_slice(&8u16.to_le_bytes());
+    tfl[20..22].copy_from_slice(&4u16.to_le_bytes());
+    // root table at +24: vtable_rel = 24 - 16 = 8, field0 (version) = 3
+    tfl[24..28].copy_from_slice(&8i32.to_le_bytes());
+    tfl[28..32].copy_from_slice(&3u32.to_le_bytes());
+    tfl[36..51].copy_from_slice(b"FULLY_CONNECTED");
+    fw.extend_from_slice(&tfl);
+    assert!(fw[tfl_base + 4..tfl_base + 8] == *b"TFL3");
+    // Separator
+    fw.extend_from_slice(&[0xFF; 32]);
+    // 4. Static C-array `float32` MLP policy weights (512 weights = 32x16, zero-centered)
+    for k in 0..512usize {
+        let w = ((k as f32 * 0.37).sin()) * 0.45;
+        fw.extend_from_slice(&w.to_le_bytes());
+    }
+    fw.extend_from_slice(&[0xFF; 32]);
+
+    let fw_p = td.path().join("hrobot_s3.bin");
+    fs::write(&fw_p, &fw).unwrap();
+    let nn_out = td.path().join("nn_out");
+    let nn = cuts::robotics_ai::extract_embedded_nn_weights_path(&fw_p, Some(&nn_out)).unwrap();
+    assert_eq!(nn.tflite_models.len(), 1);
+    assert!(nn.tflite_models[0].detected_operators.iter().any(|o| o == "FULLY_CONNECTED"));
+    assert!(!nn.weight_blocks.is_empty(), "expected recovered float32 MLP policy weight block");
+    assert_eq!(nn.weight_blocks[0].element_count, 512);
+    assert!(nn_out.join("recovered_policy_weights.h").is_file());
+    assert!(nn_out.join("model_00.tflite").is_file());
+
+    let rob = cuts::robotics_ai::inspect_robotics_firmware_path(&fw_p, None).unwrap();
+    assert!(rob.dynamixel_protocol_2.detected);
+    assert!(rob.dynamixel_protocol_2.sync_read_or_write_detected);
+    assert!(rob.dynamixel_protocol_2.header_packet_hits >= 1);
+    assert!(rob.dual_core_control.freertos_pinned_cores_detected);
+    assert!(rob.sensors_and_imus.iter().any(|s| s.name.contains("ICM42688")));
+    assert!(rob.robot_archetype.contains("Humanoid"));
+}
+
+#[test]
+fn xtensa_salt_bf_and_pie_soft_lift_eliminates_unknown_continuation() {
+    let td = cuts::oss_resolver::create_scoped_temp_dir("xtensa_s3_pie_e2e").unwrap();
+    // Xtensa ESP32-S3 function containing:
+    //   0x4200_0000: entry a1, 16       (36 21 00)
+    //   0x4200_0003: saltu a9, a9, a8   (80 99 62) -> ESP32-S3 LX7 SALT option!
+    //   0x4200_0006: salt a8, a8, a5    (50 88 72)
+    //   0x4200_0009: ee.pie.ld          (34 32 ed) -> ESP32-S3 PIE SIMD op0=4, op2=0xE!
+    //   0x4200_000C: olt.s b1, f2, f3   (30 12 4b) -> FP compare -> b1
+    //   0x4200_000F: bf b1, 0x4200_0015 (76 01 02) -> PC=0x0F -> +4+2=0x15
+    //   0x4200_0012: addi a2, a2, 1     (22 c2 01)
+    //   0x4200_0015: retw.n             (1d f0)
+    let code: Vec<u8> = vec![
+        0x36, 0x21, 0x00, // entry a1, 16
+        0x80, 0x99, 0x62, // saltu a9, a9, a8
+        0x50, 0x88, 0x72, // salt a8, a8, a5
+        0x34, 0x32, 0xED, // ee.pie.ld (ESP32-S3 PIE SIMD)
+        0x30, 0x12, 0x4B, // olt.s b1, f2, f3
+        0x76, 0x01, 0x02, // bf b1, 0x4200_0015
+        0x22, 0xC2, 0x01, // addi a2, a2, 1
+        0x1D, 0xF0, // retw.n
+        0x00,
+    ];
+    let elf = cuts::mcu_reconstruct::synthesize_flat_elf32(
+        &code,
+        0x4200_0000,
+        0x4200_0000,
+        94,
+        0x300,
+        &[("s3_pie_salt_fn".to_owned(), 0x4200_0000)],
+    );
+    let elf_p = td.path().join("s3_pie.elf");
+    fs::write(&elf_p, &elf).unwrap();
+
+    let img = cuts::image::Image::open(&elf_p).unwrap();
+    let graph = cuts::analysis::analyze_function(
+        &img,
+        0x4200_0000,
+        cuts::analysis::Limits {
+            max_instructions: 64,
+            max_blocks: 16,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        graph.status,
+        cuts::analysis::AnalysisStatus::Complete,
+        "ESP32-S3 salt/saltu/ee.pie/olt.s/bf must analyze Complete: {:?}",
+        graph.warnings
+    );
+    let rec = cuts::mcu_reconstruct::reconstruct_mcu_firmware(&elf_p, None, None, 4).unwrap();
+    assert_eq!(rec.complete_functions_count, 1);
+    let text = &rec.functions[0].c_code;
+    assert!(
+        !text.contains("__unknown_continuation"),
+        "must not emit __unknown_continuation on salt/ee.pie/bf:\n{text}"
+    );
+}
