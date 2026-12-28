@@ -1552,19 +1552,17 @@ pub(crate) fn native(
                     && super::condense_canary::run_tls(&mut function, &|address| {
                         callees.name(address).as_deref() == Some("__stack_chk_fail")
                     });
-                let tpidr_canary = if !tls_canary
-                    && profile.has_wave9_native()
-                    && stats.limit.is_none()
-                {
-                    super::condense_canary::run_tpidr_el0(&mut function)
-                } else {
-                    false
-                };
+                let tpidr_canary =
+                    if !tls_canary && profile.has_wave9_native() && stats.limit.is_none() {
+                        super::condense_canary::run_tpidr_el0(&mut function)
+                    } else {
+                        false
+                    };
                 stats.constants += folded;
                 let rounds = stats.rounds;
                 let stats = super::pac::run_and_simplify(&mut function, &ir, &options, stats);
-                let pending = (folded > 0 || canary || tls_canary || tpidr_canary)
-                    && stats.rounds == rounds;
+                let pending =
+                    (folded > 0 || canary || tls_canary || tpidr_canary) && stats.rounds == rounds;
                 super::condense_canary::run_and_simplify(&mut function, &options, stats, pending)
             });
             let mut fallback = None;

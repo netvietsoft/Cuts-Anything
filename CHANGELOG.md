@@ -4,6 +4,46 @@ The entries below are grouped by development batch for the `0.1.0` preview. The 
 
 Older stores retain their saved artifacts and IDs. Sweep profiles v46 and v47 and semantic profile 36 can still change output before the first release. Pinned printed text and stored documents remain readable. Regeneration of an affected, unstored IR, SSA or HIR document can return `stale` when it would differ from the saved artifact. A new sweep uses the current analysis profile. The signed-comparison update resumed a previous ARM64 sweep with all 11 result pins matching and reopened the saved graph and semantic pages after input removal.
 
+## [4.0.0]
+
+Ultimate Suite — whole-program cross-layer lifting, solver-backed cleanup, compressed Apple asset decoding, JS source recovery, and four new clean-room analysis modules (`docs/CUTS_V4_ULTIMATE_SUITE_SPEC.md`).
+
+### Added
+- **Whole-program stripped struct & vtable synthesizer (`src/struct_synth.rs`):** `cuts struct-synth` and MCP `struct_synth` infer merged struct layouts and vtables across `.c` sources and native binaries with cross-call parameter propagation, explicit `_pad_0x...` gaps, and `synthesized_structs.h` export.
+- **AST-level semantic patch diff (`src/semantic_diff.rs`):** `cuts semantic-diff` and MCP `semantic_diff` compare `.apk`/`.xapk`/`.dex`, `.NET`/IL2CPP, `.pyc`, `.js`/`.asar`, `.c`/source, and native binaries with security-sensitive change tags, `SEMANTIC_PATCH_DIFF.md`, and unified `changes.diff`.
+- **`.wxapkg` mini-app unpacker (`src/wxapkg.rs`):** `cuts wxapkg-unpack` and MCP `wxapkg_inspect` unpack `0xBE..0xED` mini-app bundles (`app-config.json`, `game.json`, JS assets via `js_deobf_unpack`) while honestly reporting encrypted `V1MMWX` archives without decryption.
+- **Deterministic equivalence harness generator (`src/harness_gen.rs`):** `cuts harness-gen --lang c|rust` emits self-contained C (`CMakeLists.txt`, `target_fn.c`, `verify_runner.c`) or Rust (`Cargo.toml`, `src/lib.rs`, `tests/vectors.rs`) functional-equivalence harnesses with 16 SplitMix64 vectors.
+- **Cuts 4.0 · Ultimate Suite Studio (`src/studio_server.rs`):** expands the capability catalog to `28` rows and `16` filters (`struct`, `diff`, `miniapp`, `harness`).
+
+### Changed
+- **Cross-layer `ffi-stitch` (`src/ffi_stitcher.rs`):** adds `--app-only` and `--decompile-bodies`, expands container scanning from `12` to `64` DEX/`.so` entries, sorts resolved `register_natives_dynamic` / `static_jni_export` entries before applying `--limit`, and lifts matched native VAs into `stitched_implementations.c`.
+- **Solver-backed `clean-emit` & automatic debug headers (`src/decompile/clean_code.rs`, `src/project_emitter.rs`):** wires `bv_solver` to prune `unsat` opaque branches (`opaque_branches_pruned`) and simplify verified MBA assignments, and auto-loads `pdb_dwarf_bridge` headers into `<out_dir>/include/` (`debug_types_auto_loaded`).
+- **Compressed `Assets.car` pixel decoding (`src/apple_car_nib.rs`):** decodes `CELM`/`MLEC` renditions compressed with `LZFSE`, `LZVN`, `Zlib`, and `ASTC` into stride-aware PNG (`ARGB`/`BGRA`/`GA8`), keeping FairPlay `cryptid != 0` strictly reported as encrypted.
+- **SourceMap recovery & Webpack 5 splitting (`src/js_deobf_unpack.rs`, `src/electron_kit.rs`):** recovers sanitized file trees from external `.js.map` and inline base64 `sourceMappingURL` data into `<out_dir>/sourcemap_src/`, splits `webpackChunk*.push` modules with import comments, and scans `.map` files during `electron-unpack`.
+
+## [3.0.0]
+
+Cross-layer stitching, desktop/Electron 1-touch unpacking, Apple `Assets.car`/`.nib` inspection, `.pdb`/DWARF v5 C header export, and pure-Rust MBA/bitvector solving (`docs/CUTS_V3_CROSS_LAYER_AND_SOLVER_SPEC.md`).
+
+### Added
+- `cuts ffi-stitch` / MCP `ffi_stitch` (`src/ffi_stitcher.rs`) unifying Android JNI (`ACC_NATIVE`, static `Java_*`, dynamic `RegisterNatives`), .NET `[DllImport]`, Node N-API, and Dart FFI.
+- `cuts electron-unpack` (`src/electron_kit.rs`) and lifted 7z pack caps + `kArchiveProperties` handling in `src/desktop_installer.rs`.
+- `cuts ipa-project-unpack` / MCP `apple_car_inspect` (`src/apple_car_nib.rs`) for `BOMStore` `Assets.car` and compiled `NIBArchive` (`.nib`) inspection.
+- `cuts debug-types-export` / MCP `debug_types_export` (`src/pdb_dwarf_bridge.rs`) for MSF 7.0 `.pdb`, PE `RSDS`, and compressed DWARF v2–v5 headers.
+- `cuts mba-simplify`, `cuts solve-guards`, and `ai-query` `solve`/`mba` verbs (`src/bv_solver.rs`, `src/ai_query.rs`) verified across 64 SplitMix64 vectors.
+- Studio 3.0 synchronized 4-pane `VA ↔ AST` function selector (`#wb-sync-fn-select`) and `22` catalog rows / `12` filters.
+
+### Changed
+- IL2CPP post-pass idiom cleanup in `src/csharp_ast.rs`, Rust panic-registry crate SBOM recovery in `src/ai_model_inspect.rs`, and `is_go` guard in `src/go_resym.rs`.
+
+## [2.0.0]
+
+Clean-room open-source distillation update (`docs/CUTS_BIG_UPDATE_OSS_DISTILLATION_SPEC.md`).
+
+### Added
+- Surgical `ai-query`, JS `js-webcrack`, stripped Go `go-resym`, Flutter/Dart `flutter-audit`, UE4/5 `ue-sdk-dump`, Unity `il2cpp-dump`, Android `android-audit` & `dex-obf-audit`, AI/ML `model-inspect`, declarative `hex-struct`, `binsync-export`, read-only `trace-gen`, and 6-tier `check-rebuild`.
+- Compact agent skill playbook (`integrations/cuts-agent-skill/SKILL.md`) and `tests/big_update_v2.rs`.
+
 ## Unreleased
 
 ### Added (`v1.4.0` Deep RE & `v2.0.0` "99% Endgame" — `P1 → P8`)

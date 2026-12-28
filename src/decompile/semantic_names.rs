@@ -404,11 +404,12 @@ fn infer_semantic_renames(source: &str) -> BTreeMap<String, String> {
                             .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
                             .filter(|w| !w.is_empty())
                             .collect();
-                        if let Some(&candidate) = words
-                            .iter()
-                            .rev()
-                            .find(|&&w| !matches!(w.to_ascii_lowercase().as_str(), "object" | "ptr" | "pointer" | "the" | "a"))
-                            && candidate.len() >= 3
+                        if let Some(&candidate) = words.iter().rev().find(|&&w| {
+                            !matches!(
+                                w.to_ascii_lowercase().as_str(),
+                                "object" | "ptr" | "pointer" | "the" | "a"
+                            )
+                        }) && candidate.len() >= 3
                             && candidate.as_bytes()[0].is_ascii_alphabetic()
                         {
                             claim(var, candidate, &mut renames);
@@ -582,9 +583,18 @@ jfloatArray getFaceRect(JNIEnv *x0, jobject x1, uint64_t x2) {
 }
 "#;
         let (out, stats) = polish_semantic_cpp(raw, true);
-        assert!(out.contains("JNIEnv *env, jobject thiz, uint64_t faceData"), "{out}");
-        assert!(out.contains("int32_t logLevel = MTRTFILTERKERNEL_GetLogLevel();"), "{out}");
-        assert!(out.contains("jfloatArray resultArray = env->NewFloatArray(4);"), "{out}");
+        assert!(
+            out.contains("JNIEnv *env, jobject thiz, uint64_t faceData"),
+            "{out}"
+        );
+        assert!(
+            out.contains("int32_t logLevel = MTRTFILTERKERNEL_GetLogLevel();"),
+            "{out}"
+        );
+        assert!(
+            out.contains("jfloatArray resultArray = env->NewFloatArray(4);"),
+            "{out}"
+        );
         assert!(!out.contains("/* arguments inferred */"), "{out}");
         assert!(!out.contains("/* 0x7c24e */"), "{out}");
         assert!(!out.contains("// assumes:"), "{out}");

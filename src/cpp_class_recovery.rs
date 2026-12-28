@@ -139,7 +139,9 @@ fn is_valid_class_ident(name: &str) -> bool {
         || name.starts_with("std_")
         || name.starts_with("ns_")
         || name.starts_with("sub_")
-        || RESERVED_TYPE_NAMES.iter().any(|r| r.eq_ignore_ascii_case(name))
+        || RESERVED_TYPE_NAMES
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case(name))
     {
         return false;
     }
@@ -147,7 +149,10 @@ fn is_valid_class_ident(name: &str) -> bool {
     if !bytes[0].is_ascii_alphabetic() {
         return false;
     }
-    if !bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_') {
+    if !bytes
+        .iter()
+        .all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+    {
         return false;
     }
     sanitize_cpp_ident(name) == name
@@ -345,14 +350,20 @@ fn short_type_tag(ty: &str) -> &'static str {
 }
 
 fn clean_short_method_name(display_name: &str) -> Option<String> {
-    let no_args = display_name.split('(').next().unwrap_or(display_name).trim();
+    let no_args = display_name
+        .split('(')
+        .next()
+        .unwrap_or(display_name)
+        .trim();
     let short = no_args.rsplit("::").next().unwrap_or(no_args).trim();
     if short.is_empty()
         || short.starts_with('~')
         || short.starts_with("operator")
         || short.starts_with('_')
         || !short.as_bytes()[0].is_ascii_alphabetic()
-        || !short.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        || !short
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
     {
         return None;
     }
@@ -640,11 +651,7 @@ pub fn emit_class_hpp(spec: &RecoveredClassSpec, items: &[ClassMethodInput<'_>])
                 m.display_name
             );
         } else {
-            let plist: Vec<String> = m
-                .params
-                .iter()
-                .map(|(ty, n)| format!("{ty} {n}"))
-                .collect();
+            let plist: Vec<String> = m.params.iter().map(|(ty, n)| format!("{ty} {n}")).collect();
             let _ = writeln!(
                 hpp,
                 "    static {} {}({}); // 0x{:x} ({}){vslot_note}",
@@ -753,11 +760,8 @@ pub fn emit_class_cpp_shard(
             cpp.push_str("}\n\n");
 
             // ABI-compatible free-function shim matching `forward_decls.hpp`
-            let full_sig: Vec<String> = m
-                .params
-                .iter()
-                .map(|(ty, n)| format!("{ty} {n}"))
-                .collect();
+            let full_sig: Vec<String> =
+                m.params.iter().map(|(ty, n)| format!("{ty} {n}")).collect();
             let p0 = &m.params[0].1;
             let call = format!(
                 "cuts::ptr_cast<{}*>({p0})->{}({})",
@@ -766,7 +770,12 @@ pub fn emit_class_cpp_shard(
                 rest_call.join(", ")
             );
             if m.return_type == "void" {
-                let _ = writeln!(cpp, "void {}({}) {{ {call}; }}\n", m.c_name, full_sig.join(", "));
+                let _ = writeln!(
+                    cpp,
+                    "void {}({}) {{ {call}; }}\n",
+                    m.c_name,
+                    full_sig.join(", ")
+                );
             } else {
                 let _ = writeln!(
                     cpp,
@@ -777,11 +786,8 @@ pub fn emit_class_cpp_shard(
                 );
             }
         } else {
-            let full_sig: Vec<String> = m
-                .params
-                .iter()
-                .map(|(ty, n)| format!("{ty} {n}"))
-                .collect();
+            let full_sig: Vec<String> =
+                m.params.iter().map(|(ty, n)| format!("{ty} {n}")).collect();
             let full_call: Vec<&str> = m.params.iter().map(|(_, n)| n.as_str()).collect();
             let _ = writeln!(
                 cpp,
@@ -797,9 +803,19 @@ pub fn emit_class_cpp_shard(
             }
             cpp.push_str("}\n\n");
 
-            let call = format!("{}::{}({})", spec.class_name, b.member_name, full_call.join(", "));
+            let call = format!(
+                "{}::{}({})",
+                spec.class_name,
+                b.member_name,
+                full_call.join(", ")
+            );
             if m.return_type == "void" {
-                let _ = writeln!(cpp, "void {}({}) {{ {call}; }}\n", m.c_name, full_sig.join(", "));
+                let _ = writeln!(
+                    cpp,
+                    "void {}({}) {{ {call}; }}\n",
+                    m.c_name,
+                    full_sig.join(", ")
+                );
             } else {
                 let _ = writeln!(
                     cpp,
@@ -846,7 +862,15 @@ mod tests {
         let cpp = emit_class_cpp_shard(&spec, &items, &spec.methods);
         assert!(cpp.contains("void CSHA1::Reset() {"), "{cpp}");
         assert!(cpp.contains("this->m_field_18() = 0;"), "{cpp}");
-        assert!(cpp.contains("this->m_v128_0() = cuts::mem<uint128_t>(0x1670);"), "{cpp}");
-        assert!(cpp.contains("void Reset_2540(uint8_t* arg0) { cuts::ptr_cast<CSHA1*>(arg0)->Reset(); }"), "{cpp}");
+        assert!(
+            cpp.contains("this->m_v128_0() = cuts::mem<uint128_t>(0x1670);"),
+            "{cpp}"
+        );
+        assert!(
+            cpp.contains(
+                "void Reset_2540(uint8_t* arg0) { cuts::ptr_cast<CSHA1*>(arg0)->Reset(); }"
+            ),
+            "{cpp}"
+        );
     }
 }

@@ -1144,3 +1144,116 @@ pub fn verify_single_function_equivalence(
         },
     )
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RebuildGrade {
+    Verified,
+    Weak,
+    Unverified,
+    DoesNotCompile,
+    NoSource,
+    Library,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GradedFunctionEntry {
+    pub va: String,
+    pub name: String,
+    pub grade: RebuildGrade,
+    pub vectors_tested: usize,
+    pub vectors_matched: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CheckRebuildReport {
+    pub status: &'static str,
+    pub summary_counts: BTreeMap<String, usize>,
+    pub why_grouped: BTreeMap<String, usize>,
+    pub functions: Vec<GradedFunctionEntry>,
+}
+
+fn classify_mismatch_reason(msg: &str) -> &'static str {
+    let low = msg.to_ascii_lowercase();
+    if low.contains("syntax") || low.contains("compile") {
+        "syntax_error"
+    } else if low.contains("float") || low.contains("nan") {
+        "float_precision"
+    } else if low.contains("call") || low.contains("extern") || low.contains("stub") {
+        "unmodeled_external_call"
+    } else if low.contains("mem") || low.contains("ptr") || low.contains("alias") {
+        "pointer_aliasing"
+    } else if low.contains("empty") || low.contains("no source") {
+        "missing_body"
+    } else {
+        "semantic_value_mismatch"
+    }
+}
+
+pub fn grade_equivalence_report(eq: &EquivalenceReport) -> CheckRebuildReport {
+    let mut summary_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut why_grouped: BTreeMap<String, usize> = BTreeMap::new();
+    let mut functions = Vec::new();
+    for r in &eq.results {
+        let (grade, reason) = if r.vectors_tested == 0 {
+            (RebuildGrade::NoSource, Some("missing_body".to_owned()))
+        } else if r.vectors_matched == r.vectors_tested && r.vectors_tested >= 8 {
+            (RebuildGrade::Verified, None)
+        } else if r.vectors_matched == r.vectors_tested {
+            (
+                RebuildGrade::Weak,
+                Some("insufficient_test_vectors".to_owned()),
+            )
+        } else {
+            let bucket = r
+                .first_mismatch
+                .as_deref()
+                .map(classify_mismatch_reason)
+                .unwrap_or("semantic_value_mismatch");
+            (RebuildGrade::Unverified, Some(bucket.to_owned()))
+        };
+        let gk = serde_json::to_value(grade)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_else(|| "unverified".to_owned());
+        *summary_counts.entry(gk).or_insert(0) += 1;
+        if let Some(ref why) = reason {
+            *why_grouped.entry(why.clone()).or_insert(0) += 1;
+        }
+        functions.push(GradedFunctionEntry {
+            va: r.va.clone(),
+            name: r.c_name.clone(),
+            grade,
+            vectors_tested: r.vectors_tested,
+            vectors_matched: r.vectors_matched,
+            reason,
+        });
+    }
+    let has_unverified = functions.iter().any(|f| {
+        matches!(
+            f.grade,
+            RebuildGrade::Unverified | RebuildGrade::DoesNotCompile
+        )
+    });
+    CheckRebuildReport {
+        status: if has_unverified {
+            "partial"
+        } else {
+            "verified"
+        },
+        summary_counts,
+        why_grouped,
+        functions,
+    }
+}
+
+pub fn check_rebuild_project(
+    binary: &Path,
+    project_dir: &Path,
+    opts: &EquivalenceOptions,
+) -> Result<CheckRebuildReport> {
+    let eq = verify_project_equivalence(binary, project_dir, opts)?;
+    Ok(grade_equivalence_report(&eq))
+}

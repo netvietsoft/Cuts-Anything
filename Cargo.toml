@@ -1,6 +1,6 @@
 [package]
 name = "cuts"
-version = "1.2.0"
+version = "4.0.0"
 edition = "2024"
 # The oldest toolchain that builds every target with the locked dependencies
 # (ra_ap_* 0.0.360 declare 1.98); checked with `cargo +1.98.1 check --all-targets`.
@@ -96,6 +96,7 @@ sha2 = "0.10"
 sha2_fast = { package = "sha2", version = "0.11" }
 texture2ddecoder = "0.1"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync"] }
+ureq = { version = "2.12.1", default-features = false, features = ["tls"] }
 wasmparser = { version = "0.263.0", default-features = false, features = ["std", "validate", "features", "simd"] }
 yaxpeax-arch = "0.3"
 yaxpeax-arm = "0.4"

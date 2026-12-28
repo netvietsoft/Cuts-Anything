@@ -364,8 +364,14 @@ fn symbolize_call_arg(callee: &str, arg_idx: usize, raw_arg: &str) -> Option<Str
         }
         "glClear" if arg_idx == 0 => gl_clear_mask(val),
         "glActiveTexture" if arg_idx == 0 => gl_constant_name(val),
-        "glBindTexture" | "glBindFramebuffer" | "glBindRenderbuffer" | "glBindBuffer"
-        | "glEnable" | "glDisable" | "glCreateShader" | "glGenerateMipmap"
+        "glBindTexture"
+        | "glBindFramebuffer"
+        | "glBindRenderbuffer"
+        | "glBindBuffer"
+        | "glEnable"
+        | "glDisable"
+        | "glCreateShader"
+        | "glGenerateMipmap"
         | "glCheckFramebufferStatus"
             if arg_idx == 0 =>
         {
@@ -413,7 +419,10 @@ pub fn symbolize_sdk_and_fix_jni(
                 break;
             };
             let method = &cur[after_arrow..after_arrow + open_rel];
-            if !method.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            if !method
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            {
                 search = after_arrow;
                 continue;
             }
@@ -422,9 +431,7 @@ pub fn symbolize_sdk_and_fix_jni(
                 break;
             };
             let mut args = split_args(&cur[open_idx + 1..close_idx]);
-            if !args.is_empty()
-                && (args[0] == env_name || args[0] == "env" || args[0] == "x0")
-            {
+            if !args.is_empty() && (args[0] == env_name || args[0] == "env" || args[0] == "x0") {
                 args.remove(0);
                 let new_call = format!("env->{method}({})", args.join(", "));
                 let mut next = String::with_capacity(cur.len());
@@ -558,9 +565,15 @@ jfloatArray fn(JNIEnv *x0, jobject x1, uint64_t x2) {
         assert!(out.contains("__android_log_print(ANDROID_LOG_ERROR, \"FilterKernel\", \"ERROR: faceData object is NULL\")"), "{out}");
         assert!(out.contains("glActiveTexture(GL_TEXTURE0);"), "{out}");
         assert!(out.contains("glBindTexture(GL_TEXTURE_2D, tex);"), "{out}");
-        assert!(out.contains("glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);"), "{out}");
+        assert!(
+            out.contains("glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);"),
+            "{out}"
+        );
         assert!(out.contains("env->NewFloatArray(4)"), "{out}");
-        assert!(out.contains("env->SetFloatArrayRegion(v3, 0, 4, rect)"), "{out}");
+        assert!(
+            out.contains("env->SetFloatArrayRegion(v3, 0, 4, rect)"),
+            "{out}"
+        );
         assert_eq!(stats.jni_double_this_fixed, 2);
         assert_eq!(stats.variadic_args_trimmed, 2);
         assert!(stats.magic_constants_symbolized >= 6);

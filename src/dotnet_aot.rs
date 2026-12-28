@@ -1103,6 +1103,48 @@ pub fn decompile_nativeaot_bytes(
         };
         types_methods.entry(fqn).or_default().push(m);
     }
+    // Fallback for stripped .NET 8/9 NativeAOT binaries (`RTR\0` present, `StackTraceSupport=false`):
+    // synthesize grouped types from dotted namespace/type literals recovered from FrozenObjectSegment.
+    let mut synthetic_string_types: Vec<String> = Vec::new();
+    if types_methods.is_empty() && !frozen_strings.is_empty() {
+        let mut seen_synth = BTreeSet::new();
+        for s in frozen_strings.values() {
+            let t = s.trim();
+            if !(6..=96).contains(&t.len())
+                || !t.contains('.')
+                || t.contains(' ')
+                || t.contains('/')
+                || t.contains('\\')
+                || t.starts_with("System.")
+                || t.starts_with("Microsoft.")
+                || t.starts_with("Internal.")
+            {
+                continue;
+            }
+            if t.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_'))
+                && t.split('.')
+                    .all(|seg| !seg.is_empty() && seg.as_bytes()[0].is_ascii_alphabetic())
+                && seen_synth.insert(t.to_owned())
+            {
+                synthetic_string_types.push(t.to_owned());
+                if synthetic_string_types.len() >= 128 {
+                    break;
+                }
+            }
+        }
+        if synthetic_string_types.is_empty() && !method_tables.is_empty() {
+            for mt in method_tables.iter().take(64) {
+                synthetic_string_types.push(format!("NativeAotRecovered.Type_{:x}", mt.va));
+            }
+        }
+        if synthetic_string_types.is_empty() {
+            synthetic_string_types.push("NativeAotRecovered.FrozenLiteralsModule".to_owned());
+        }
+        for fqn in &synthetic_string_types {
+            types_methods.entry(fqn.clone()).or_default();
+        }
+    }
     let all_type_names: Vec<String> = types_methods.keys().cloned().collect();
     let oss_report = oss_resolver::detect_dotnet_oss(
         &all_type_names,

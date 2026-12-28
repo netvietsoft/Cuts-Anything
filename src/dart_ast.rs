@@ -604,11 +604,7 @@ pub fn decompile_dart_bytes_or_path(
 
         let mut msigs = Vec::new();
         for fh in &assigned_fns {
-            let short_fn = fh
-                .name
-                .rsplit('.')
-                .next()
-                .unwrap_or(&fh.name);
+            let short_fn = fh.name.rsplit('.').next().unwrap_or(&fh.name);
             msigs.push(MethodSigNode {
                 name: sanitize_dart_ident(short_fn),
                 arity: 2,
@@ -999,10 +995,7 @@ mod tests {
         assert!(rep.files.iter().all(|f| f.package_name == "wallet_app"));
         let wallet_src = &rep.files[0].dart_source;
         assert!(wallet_src.contains("class CheckoutBloc {"), "{wallet_src}");
-        assert!(
-            wallet_src.contains("dynamic submitOrder("),
-            "{wallet_src}"
-        );
+        assert!(wallet_src.contains("dynamic submitOrder("), "{wallet_src}");
         assert!(!wallet_src.contains("buildFrameworkWidget"));
     }
 }

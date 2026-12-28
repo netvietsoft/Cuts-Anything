@@ -1324,7 +1324,9 @@ impl Planner<'_> {
                 if tls_sp.is_some() {
                     self.plan.quiet_tls_canary = true;
                 } else if let Op::Store { v, .. } = function.value(store).op {
-                    if let Some(intr) = super::condense_canary::tpidr_el0_guard_intrinsic(function, v) {
+                    if let Some(intr) =
+                        super::condense_canary::tpidr_el0_guard_intrinsic(function, v)
+                    {
                         quiet_tpidr_intrinsics.push(intr);
                     } else {
                         self.plan.quiet_darwin_canary |=
@@ -1361,11 +1363,7 @@ impl Planner<'_> {
                         let spill_read = function.values.iter().enumerate().any(|(lid, lval)| {
                             !self.plan.quiet[lid]
                                 && matches!(lval.op, Op::Load { .. })
-                                && self
-                                    .tree
-                                    .kind
-                                    .get(lid)
-                                    .is_some_and(|k| *k != Kind::Skip)
+                                && self.tree.kind.get(lid).is_some_and(|k| *k != Kind::Skip)
                                 && matches!(lval.op, Op::Load { addr: la, .. }
                                     if entry_stack_offset(function, la, sp) == Some(spill_off))
                         });
@@ -1380,11 +1378,7 @@ impl Planner<'_> {
                     if self.plan.quiet[uid]
                         || uid as ValueId == intr
                         || res_ids.contains(&(uid as ValueId))
-                        || self
-                            .tree
-                            .kind
-                            .get(uid)
-                            .is_some_and(|k| *k == Kind::Skip)
+                        || self.tree.kind.get(uid).is_some_and(|k| *k == Kind::Skip)
                     {
                         return false;
                     }

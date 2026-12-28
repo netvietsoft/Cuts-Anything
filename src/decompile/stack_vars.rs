@@ -104,8 +104,7 @@ fn scan_stack_offsets(source: &str) -> BTreeMap<i64, StackSlot> {
                     || line.contains("glUniform")
                 {
                     ("float".to_owned(), Some(4))
-                } else if line.contains("SetIntArrayRegion") || line.contains("GetIntArrayRegion")
-                {
+                } else if line.contains("SetIntArrayRegion") || line.contains("GetIntArrayRegion") {
                     ("int32_t".to_owned(), Some(4))
                 } else if before.trim_end().ends_with("*(uint128_t*)(") {
                     ("float".to_owned(), Some(4))
@@ -204,13 +203,10 @@ pub fn promote_stack_variables(source: &str) -> (String, StackVarStats) {
                     .map(str::trim)
                     .filter(|v| {
                         !removed_locals.contains(*v)
-                            || working
-                                .lines()
-                                .filter(|l| l.trim() != t)
-                                .any(|l| {
-                                    l.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-                                        .any(|tok| tok == *v)
-                                })
+                            || working.lines().filter(|l| l.trim() != t).any(|l| {
+                                l.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                                    .any(|tok| tok == *v)
+                            })
                     })
                     .collect();
                 if remaining.is_empty() {
@@ -273,9 +269,7 @@ pub fn promote_stack_variables(source: &str) -> (String, StackVarStats) {
                                 "{indent}std::memcpy({name}, reinterpret_cast<const void*>({src_ptr}), sizeof({name}));"
                             ));
                         } else {
-                            new_lines.push(format!(
-                                "{indent}cuts::store_128({name}, {rhs});"
-                            ));
+                            new_lines.push(format!("{indent}cuts::store_128({name}, {rhs});"));
                         }
                     } else {
                         new_lines.push(line.to_owned());
@@ -298,10 +292,8 @@ pub fn promote_stack_variables(source: &str) -> (String, StackVarStats) {
                 ] {
                     let deref = format!("*({ty}*)({expr})");
                     if working.contains(&deref) {
-                        working = working.replace(
-                            &deref,
-                            &format!("*reinterpret_cast<{ty}*>({name})"),
-                        );
+                        working =
+                            working.replace(&deref, &format!("*reinterpret_cast<{ty}*>({name})"));
                     }
                 }
                 // Replace bare `sp - 0x50` without eating surrounding call/cast parens `(sp - 0x50)`!
@@ -317,10 +309,8 @@ pub fn promote_stack_variables(source: &str) -> (String, StackVarStats) {
                         if ty == slot.elem_type {
                             working = working.replace(&deref, name);
                         } else {
-                            working = working.replace(
-                                &deref,
-                                &format!("*reinterpret_cast<{ty}*>(&{name})"),
-                            );
+                            working = working
+                                .replace(&deref, &format!("*reinterpret_cast<{ty}*>(&{name})"));
                         }
                     }
                 }
@@ -422,7 +412,10 @@ where
                 };
                 defs.push(format!("{kw} {name}[4] = {{ {s0}, {s1}, {s2}, {s3} }};"));
             }
-            replacements.push((out[start..hex_end].to_owned(), format!("cuts::load_f32x4({name})")));
+            replacements.push((
+                out[start..hex_end].to_owned(),
+                format!("cuts::load_f32x4({name})"),
+            ));
             count += 1;
         }
         search_from = hex_end;
@@ -453,7 +446,10 @@ jfloatArray getFaceRect(JNIEnv *env, jobject thiz, uint64_t x2, uint32_t x3) {
         assert_eq!(stats.sp_exprs_after, 0);
         assert!(out.contains("float stack_buf_50[4] = {};"), "{out}");
         assert!(out.contains("std::memcpy(stack_buf_50,"), "{out}");
-        assert!(out.contains("env->SetFloatArrayRegion(v3, 0, 4, stack_buf_50);"), "{out}");
+        assert!(
+            out.contains("env->SetFloatArrayRegion(v3, 0, 4, stack_buf_50);"),
+            "{out}"
+        );
         assert!(!out.contains("sp - 0x50"), "{out}");
     }
 

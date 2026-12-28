@@ -682,6 +682,7 @@ const CATALOG: &[CatalogEntry] = &[
     sdk!("dotnet_bcl", ".NET Base Class Library", OssEcosystem::NuGet, "core", "NETStandard.Library:2.0.3", &["System.", "Microsoft.", "mscorlib"], ver: &[], crypto: true),
     sdk!("unity_engine", "Unity Engine Runtime Modules", OssEcosystem::NuGet, "engine", "UnityEngine.CoreModule:2022.3.0", &["UnityEngine.", "UnityEditor.", "Unity.", "TMPro."], ver: &["2021.", "2022.", "2023.", "6000."], crypto: false),
     sdk!("newtonsoft_json", "Newtonsoft.Json", OssEcosystem::NuGet, "core", "Newtonsoft.Json:13.0.3", &["Newtonsoft.Json."], ver: &["13.0.", "12.0."], crypto: false),
+    sdk!("realtaiizor_ui", "ReaLTaiizor WinForms UI", OssEcosystem::NuGet, "ui", "ReaLTaiizor:3.8.0.0", &["ReaLTaiizor."], ver: &["3.8.", "3.7."], crypto: false),
     sdk!(
         "google_protobuf_net",
         "Google.Protobuf (.NET)",

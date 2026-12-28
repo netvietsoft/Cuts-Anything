@@ -1240,7 +1240,9 @@ impl V8Const {
             Self::Bool(b) => b.to_string(),
             Self::Null => "null".to_owned(),
             Self::Undefined => "undefined".to_owned(),
-            Self::Closure(name) => format!("function {}() {{ /* closure */ }}", sanitize_js_ident(name)),
+            Self::Closure(name) => {
+                format!("function {}() {{ /* closure */ }}", sanitize_js_ident(name))
+            }
         }
     }
 
@@ -1442,7 +1444,10 @@ fn lift_v8_ignition_with_pool(
                     let _flags = read_u8(code, &mut pc);
                     acc = match constants.get(idx) {
                         Some(V8Const::Closure(cname)) => {
-                            format!("function {}() {{ /* closure */ }}", sanitize_js_ident(cname))
+                            format!(
+                                "function {}() {{ /* closure */ }}",
+                                sanitize_js_ident(cname)
+                            )
                         }
                         _ => format!(
                             "function {}() {{ /* closure */ }}",
@@ -2138,10 +2143,11 @@ impl<'a> V8SnapshotDeserializer<'a> {
                     && raw[8 + char_len..].iter().all(|&b| b == 0)
                 {
                     let str_bytes = &raw[8..8 + char_len];
-                    if str_bytes
-                        .iter()
-                        .all(|&b| (0x20..=0x7E).contains(&b) || matches!(b, b'\t' | b'\n' | b'\r') || b >= 0x80)
-                    {
+                    if str_bytes.iter().all(|&b| {
+                        (0x20..=0x7E).contains(&b)
+                            || matches!(b, b'\t' | b'\n' | b'\r')
+                            || b >= 0x80
+                    }) {
                         let s = String::from_utf8_lossy(str_bytes).into_owned();
                         if !s.is_empty() && seen_strings.insert(s.clone()) {
                             strings.push(s.clone());
@@ -2184,9 +2190,9 @@ impl<'a> V8SnapshotDeserializer<'a> {
                 // Ensure it is not actually a BytecodeArray (whose trailing slots are raw Ignition bytes,
                 // whereas FixedArray elements are mostly object Refs/Roots/Smis).
                 let has_ref_or_empty = arr_len == 0
-                    || obj.slots[2..]
-                        .iter()
-                        .any(|s| matches!(s, V8Slot::Ref(_) | V8Slot::Root(_) | V8Slot::RoRef(_, _)));
+                    || obj.slots[2..].iter().any(|s| {
+                        matches!(s, V8Slot::Ref(_) | V8Slot::Root(_) | V8Slot::RoRef(_, _))
+                    });
                 if has_ref_or_empty {
                     classified[idx] = V8ClassifiedObj::FixedArray(obj.slots[2..].to_vec());
                     continue;
@@ -2234,7 +2240,10 @@ impl<'a> V8SnapshotDeserializer<'a> {
             }
             let cpool_obj = obj.slots[1..raw_start_slot].iter().find_map(|s| match s {
                 V8Slot::Ref(target)
-                    if matches!(classified.get(*target), Some(V8ClassifiedObj::FixedArray(_))) =>
+                    if matches!(
+                        classified.get(*target),
+                        Some(V8ClassifiedObj::FixedArray(_))
+                    ) =>
                 {
                     Some(*target)
                 }
@@ -2275,13 +2284,22 @@ impl<'a> V8SnapshotDeserializer<'a> {
                     } else {
                         0
                     };
-                    let argc = if (param_raw as usize).is_multiple_of(reg_stride)
+                    let param_lo16 = (param_raw & 0xffff) as usize;
+                    let param_hi16 = (param_raw >> 16) as usize;
+                    let argc = if self.ptr_compressed
+                        && param_hi16 > 0
+                        && (1..=33).contains(&param_lo16)
+                    {
+                        param_lo16.saturating_sub(1)
+                    } else if (param_raw as usize).is_multiple_of(reg_stride)
                         && (param_raw as usize) >= reg_stride
-                        && (param_raw as usize) <= 2048
+                        && (param_raw as usize) <= 33 * reg_stride
                     {
                         ((param_raw as usize) / reg_stride).saturating_sub(1)
+                    } else if (1..=33).contains(&param_lo16) {
+                        param_lo16.saturating_sub(1)
                     } else {
-                        usize::from((param_raw & 0xffff) as u16).saturating_sub(1).min(128)
+                        0
                     };
                     let bc = raw_region[hdr_bytes..hdr_bytes + bc_len].to_vec();
                     matched_hdr = Some((argc, regc, bc));
@@ -2996,7 +3014,8 @@ mod tests {
     }
 
     #[test]
-    fn v8_snapshot_byte_source_deserializes_sfi_bytecode_and_scoped_constant_pool_without_markers() {
+    fn v8_snapshot_byte_source_deserializes_sfi_bytecode_and_scoped_constant_pool_without_markers()
+    {
         // Build a real V8 11/12 32-bit pointer-compressed (`kTaggedSize = 4`) SnapshotByteSource stream
         // with NO synthetic `V8SF`/`V8BC` markers:
         // Root SharedFunctionInfo (#0):

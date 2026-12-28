@@ -52,6 +52,8 @@ pub struct WwiseUnpackReport {
     pub entries: Vec<WwiseMediaEntry>,
     pub exported_count: usize,
     pub wav_wrapped_count: usize,
+    #[serde(default)]
+    pub ogg_decoded_count: usize,
     pub wem_raw_count: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manifest_path: Option<String>,
@@ -68,6 +70,7 @@ struct WemHeaderInfo {
     codec_name: &'static str,
     channels: u16,
     sample_rate: u32,
+    block_align: u16,
     bits_per_sample: u16,
     data_offset: usize,
     data_size: usize,
@@ -103,6 +106,7 @@ fn inspect_wem_header(wem: &[u8]) -> WemHeaderInfo {
         codec_name: "Unknown",
         channels: 0,
         sample_rate: 0,
+        block_align: 0,
         bits_per_sample: 16,
         data_offset: 0,
         data_size: 0,
@@ -126,6 +130,7 @@ fn inspect_wem_header(wem: &[u8]) -> WemHeaderInfo {
             info.codec_name = codec_name_for_tag(fmt);
             info.channels = read_u16_le(wem, body + 2).unwrap_or(0);
             info.sample_rate = read_u32_le(wem, body + 4).unwrap_or(0);
+            info.block_align = read_u16_le(wem, body + 12).unwrap_or(0);
             info.bits_per_sample = read_u16_le(wem, body + 14).unwrap_or(16);
         } else if tag == b"data" {
             info.data_offset = body;
@@ -168,22 +173,148 @@ fn wrap_pcm_wav(pcm: &[u8], channels: u16, sample_rate: u32, bits: u16) -> Vec<u
     out
 }
 
+const IMA_STEP_TABLE: [i32; 89] = [
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
+    73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449,
+    494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272,
+    2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493,
+    10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
+];
+
+const IMA_INDEX_TABLE: [i32; 16] = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+
+fn decode_ima_nibble(nibble: u8, predictor: &mut i32, step_index: &mut i32) -> i16 {
+    let step = IMA_STEP_TABLE[(*step_index).clamp(0, 88) as usize];
+    let mut diff = step >> 3;
+    if (nibble & 4) != 0 {
+        diff += step;
+    }
+    if (nibble & 2) != 0 {
+        diff += step >> 1;
+    }
+    if (nibble & 1) != 0 {
+        diff += step >> 2;
+    }
+    if (nibble & 8) != 0 {
+        *predictor -= diff;
+    } else {
+        *predictor += diff;
+    }
+    *predictor = (*predictor).clamp(-32768, 32767);
+    *step_index = (*step_index + IMA_INDEX_TABLE[(nibble & 0x0F) as usize]).clamp(0, 88);
+    *predictor as i16
+}
+
+/// Decode Wwise block-interleaved 4-bit IMA-ADPCM (`0x0002` / `0x0069`) to interleaved PCM16LE.
+fn decode_wwise_adpcm_to_pcm16(data: &[u8], channels: u16, block_align: u16) -> Option<Vec<u8>> {
+    let ch = usize::from(channels);
+    if ch == 0 || ch > 8 {
+        return None;
+    }
+    let min_block = ch.checked_mul(4)?;
+    let balign = if usize::from(block_align) >= min_block {
+        usize::from(block_align)
+    } else {
+        36 * ch
+    };
+    if data.len() < min_block {
+        return None;
+    }
+    let max_samples = (data.len() / min_block + 1) * balign * 2;
+    let mut pcm = Vec::with_capacity(max_samples.min(16 * 1024 * 1024));
+    for blk in data.chunks(balign) {
+        if blk.len() < min_block {
+            break;
+        }
+        let mut pred = [0i32; 8];
+        let mut idx = [0i32; 8];
+        for c in 0..ch {
+            let off = c * 4;
+            pred[c] = i32::from(i16::from_le_bytes([blk[off], blk[off + 1]]));
+            idx[c] = i32::from(blk[off + 2]).clamp(0, 88);
+        }
+        // Emit initial predictor sample frame.
+        for c in 0..ch {
+            pcm.extend_from_slice(&(pred[c] as i16).to_le_bytes());
+        }
+        // Interleaved 4-byte chunks per channel (8 nibbles/channel).
+        let payload = &blk[min_block..];
+        let group_size = ch * 4;
+        for grp in payload.chunks(group_size) {
+            if grp.len() < group_size {
+                break;
+            }
+            for byte_i in 0..4 {
+                for nibble_shift in [0u8, 4u8] {
+                    for c in 0..ch {
+                        let b = grp[c * 4 + byte_i];
+                        let nib = (b >> nibble_shift) & 0x0F;
+                        let sample = decode_ima_nibble(nib, &mut pred[c], &mut idx[c]);
+                        pcm.extend_from_slice(&sample.to_le_bytes());
+                    }
+                }
+            }
+        }
+    }
+    (!pcm.is_empty()).then_some(pcm)
+}
+
+/// Attempt clean-room RFC 3533 Ogg Vorbis framing for Wwise `0xFFFF` `.wem` streams.
+fn try_wrap_wwise_vorbis_ogg(data: &[u8], channels: u16, sample_rate: u32) -> Option<Vec<u8>> {
+    let ch = u8::try_from(channels).ok()?;
+    if !(1..=8).contains(&ch) || !(4000..=192_000).contains(&sample_rate) || data.len() < 4 {
+        return None;
+    }
+    let mut pkts = Vec::new();
+    let mut pos = 0usize;
+    while pos + 2 <= data.len() && pkts.len() < 131_072 {
+        let plen = u16::from_le_bytes([data[pos], data[pos + 1]]) as usize;
+        pos += 2;
+        if plen == 0 || pos.checked_add(plen).is_none_or(|e| e > data.len()) {
+            break;
+        }
+        pkts.push(&data[pos..pos + plen]);
+        pos += plen;
+    }
+    if pkts.is_empty() {
+        return None;
+    }
+    let (_crc, setup) = crate::fmod_unpack::lookup_fallback_vorbis_setup(ch, sample_rate)?;
+    crate::fmod_unpack::wrap_vorbis_packets_as_ogg(ch, sample_rate, &pkts, setup).ok()
+}
+
 fn build_media_item(bank_name: &str, id: u32, raw_wem: &[u8]) -> ParsedWwiseMedia {
     let info = inspect_wem_header(raw_wem);
-    let (ext, payload) = if info.codec_tag == 0x0001
-        && info.channels > 0
+    let has_data = info.channels > 0
         && info.sample_rate > 0
         && info.data_size > 0
         && info
             .data_offset
             .checked_add(info.data_size)
-            .is_some_and(|e| e <= raw_wem.len())
-    {
+            .is_some_and(|e| e <= raw_wem.len());
+    let (ext, payload) = if info.codec_tag == 0x0001 && has_data {
         let pcm = &raw_wem[info.data_offset..info.data_offset + info.data_size];
         (
             "wav",
             wrap_pcm_wav(pcm, info.channels, info.sample_rate, info.bits_per_sample),
         )
+    } else if matches!(info.codec_tag, 0x0002 | 0x0069) && has_data {
+        let adpcm = &raw_wem[info.data_offset..info.data_offset + info.data_size];
+        if let Some(pcm) = decode_wwise_adpcm_to_pcm16(adpcm, info.channels, info.block_align) {
+            (
+                "wav",
+                wrap_pcm_wav(&pcm, info.channels, info.sample_rate, 16),
+            )
+        } else {
+            ("wem", raw_wem.to_vec())
+        }
+    } else if info.codec_tag == 0xFFFF && has_data {
+        let vdata = &raw_wem[info.data_offset..info.data_offset + info.data_size];
+        if let Some(ogg) = try_wrap_wwise_vorbis_ogg(vdata, info.channels, info.sample_rate) {
+            ("ogg", ogg)
+        } else {
+            ("wem", raw_wem.to_vec())
+        }
     } else {
         ("wem", raw_wem.to_vec())
     };
@@ -454,6 +585,8 @@ fn process_blob(
     for mut item in items.into_iter().take(remaining) {
         if item.entry.output_ext == "wav" {
             report.wav_wrapped_count += 1;
+        } else if item.entry.output_ext == "ogg" {
+            report.ogg_decoded_count += 1;
         } else {
             report.wem_raw_count += 1;
         }
@@ -484,6 +617,7 @@ pub fn unpack_wwise_path(
         entries: Vec::new(),
         exported_count: 0,
         wav_wrapped_count: 0,
+        ogg_decoded_count: 0,
         wem_raw_count: 0,
         manifest_path: None,
     };

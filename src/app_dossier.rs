@@ -883,6 +883,12 @@ pub fn build_app_dossier(path: &Path, opts: &AppDossierOptions) -> Result<AppDos
     let has_godot = entry_paths_lower
         .iter()
         .any(|p| p.contains("libgodot") || p.ends_with(".pck"));
+    let has_micropython = entry_paths_lower.iter().any(|p| {
+        p.contains("libbdpythonvm")
+            || p.contains("libbdmicropythonvm")
+            || p.contains("libmicropython")
+            || p.contains("libpython3")
+    });
     let mut has_compose = false;
 
     for (dname, buf) in &dex_blobs {
@@ -919,6 +925,9 @@ pub fn build_app_dossier(path: &Path, opts: &AppDossierOptions) -> Result<AppDos
     }
     if has_godot {
         frameworks.insert("Godot".to_owned());
+    }
+    if has_micropython {
+        frameworks.insert("MicroPython/Embedded Python VM".to_owned());
     }
     if has_compose {
         frameworks.insert("Jetpack Compose".to_owned());

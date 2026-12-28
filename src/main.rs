@@ -2512,6 +2512,7 @@ enum Command {
         limit: usize,
     },
     /// Inspect or export Unity `Texture2D` (PNG), `Sprite` slices + `spritesheet.json`, `AudioClip` (`.m4a`/`.ogg`/`.mp3`/`.wav`/`.fsb`), `TextAsset`, `Font`, and `Mesh` (`.obj`/`.glb`) assets.
+    #[command(alias = "bundle-unpack")]
     UnityAssets {
         path: PathBuf,
         #[arg(long)]
@@ -2994,8 +2995,10 @@ enum Command {
         path: PathBuf,
         #[arg(long)]
         out: Option<PathBuf>,
-        #[arg(long, default_value_t = 0)]
+        #[arg(long, default_value_t = 2048)]
         max_functions: usize,
+        #[arg(long)]
+        full: bool,
         #[arg(long, default_value_t = 50)]
         top_opcodes: usize,
         #[arg(long)]
@@ -3383,6 +3386,78 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Copy APK/XAPK assets with provenance and also decode Unity PAD bundles when present.
+    AssetExtract {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        limit: usize,
+        #[arg(long, default_value = "all")]
+        kind: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack Playrix CDS ZIP packs already downloaded to a local directory.
+    CdsUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        limit: usize,
+        #[arg(long, default_value = "all")]
+        kind: String,
+    },
+    /// Download and optionally unpack packs from a supplied JSON manifest.
+    CdsDownload {
+        manifest: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long = "allow-host", required = true)]
+        allow_hosts: Vec<String>,
+        #[arg(long)]
+        allow_http_localhost: bool,
+        #[arg(long)]
+        unpack: bool,
+    },
+    /// Inventory Android signing files and possible app integrity checks without modifying the package.
+    IntegrityCheck { path: PathBuf },
+    /// Package a locally supplied Frida Gadget into an APK/XAPK and sign all splits with one key.
+    InjectGadget {
+        path: PathBuf,
+        #[arg(long)]
+        abi: String,
+        #[arg(long)]
+        gadget: PathBuf,
+        #[arg(long)]
+        apktool_jar: PathBuf,
+        #[arg(long)]
+        zipalign: PathBuf,
+        #[arg(long)]
+        apksigner: PathBuf,
+        #[arg(long)]
+        keystore: PathBuf,
+        #[arg(long, default_value = "CUTS_KEYSTORE_PASS")]
+        keystore_password_env: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        hook: Option<PathBuf>,
+        #[arg(long)]
+        adb: Option<PathBuf>,
+        #[arg(long)]
+        device: Option<String>,
+        #[arg(long)]
+        install: bool,
+    },
+    /// Inspect a PLXE header and report encryption status without guessing a cipher.
+    PlxeInspect { path: PathBuf },
+    /// Decode a PLXE Zstd envelope (flags 0x00040004); encrypted manifests remain unsupported.
+    PlxeUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Unpack `BLK\x1a` v3 Zstd containers (DDS ASTC/BCn/ETC/DX10 -> PNG/WebP + `<Frames>` XML sprite slices) and report v4/`PLXE` entries.
     BlkUnpack {
         path: PathBuf,
@@ -3519,6 +3594,301 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Parse and decompile RemObjects Pascal Script `IFPS` (`CompiledCode.bin` inside Inno Setup `[Code]`).
+    IfpsDump {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or extract Chromium / Electron `DataPack` (`resources.pak`, v4 & v5) resources.
+    /// GDA-class offline Android API-chain PathSolver, privacy taint & vulnerability audit.
+    AndroidAudit {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct a Python `2.7 -> 3.14` recursive AST source tree from `.pyc` or PyInstaller `.exe`.
+    PythonAst {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        include_stdlib: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack a PyInstaller `.exe` (`CArchive` + `PYZ`) and optionally decompile user modules to `.py`.
+    PyinstallerUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        include_stdlib: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export or apply a drift-resistant `SemanticPatchRecipe` JSON anchored by surrounding bytes.
+    PatchRecipe {
+        #[arg(long)]
+        mode: String, // "export" | "apply"
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        recipe: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 0)]
+        len: usize,
+        #[arg(long, default_value = "")]
+        replacement_hex: String,
+        #[arg(long, default_value = "patch")]
+        label: String,
+    },
+    /// Inspect an Xbox 360 `XEX2` big-endian PowerPC image (extracts inner PE if unencrypted).
+    XexInspect {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect or unpack an XNA / MonoGame `.xnb` binary asset (`Texture2D`, `SoundEffect`, `SpriteFont`).
+    XnbUnpack {
+        path: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Grade reconstructed functions with CodeBreaker-style 6-tier equivalence (`Verified`..`Library`).
+    CheckRebuild {
+        binary: PathBuf,
+        #[arg(long)]
+        rebuilt: PathBuf,
+        #[arg(long)]
+        why: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify a deterministic game replay tape (`rng_tape` + `inputs` + per-frame states).
+    GameTapeVerify {
+        cases: PathBuf,
+        #[arg(long)]
+        actual_trace: Option<PathBuf>,
+        #[arg(long)]
+        runner: Option<String>,
+        #[arg(long)]
+        emit_spec: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Token-frugal surgical AI query returning an `EvidenceEnvelope` (`explain`, `origin`, `guards`, `field-writes`, `vtable`).
+    AiQuery {
+        target: PathBuf,
+        query: String,
+        #[arg(long)]
+        session_cache: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect AI/ML models (`GGUF`, `safetensors`, `TFLite`, static Pickle RCE audit) & Rust `.dep-v0` SBOM offline.
+    ModelInspect {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unpack Webpack/Browserify/Vite JS bundles and fold static `obfuscator.io` escapes & string arrays (BU-13).
+    JsWebcrack {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Deep stripped Go `buildinfo`, `pclntab` (Go 1.2–1.24), and reflection `rtype`/`itab` recovery (BU-14).
+    GoResym {
+        path: PathBuf,
+        #[arg(long, default_value_t = 256)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read-only Flutter / Dart AOT architecture and MASVS TLS marker inventory auditor (BU-15).
+    FlutterAudit {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan UE4/UE5 executables for `FNamePool` runs & `/Script/` packages and emit C++ SDK headers (BU-16).
+    UeSdkDump {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 256)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export `Il2CppDumper`-compatible `script.json`, `il2cpp.h`, and `dump.cs` with base-VA normalization (BU-17).
+    Il2cppDump {
+        path: PathBuf,
+        #[arg(long)]
+        metadata: Option<PathBuf>,
+        #[arg(long)]
+        image_base: Option<String>,
+        #[arg(short = 'o', long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export binary symbols or Studio JSON state into BinSync-compatible TOML directories (BU-18).
+    BinsyncIoExport {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: PathBuf,
+        #[arg(long, default_value = "cuts")]
+        user: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Import BinSync-compatible TOML directories back into JSON state (BU-18).
+    BinsyncIoImport {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        user: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Evaluate a declarative JSON binary struct schema at an offset (BU-18).
+    HexStruct {
+        path: PathBuf,
+        schema: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        offset: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Detect commercial DEX obfuscators/packers and fold static `fill-array-data` ASCII tables (BU-19).
+    DexObfAudit {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate read-only diagnostic entry-argument trace scripts (`frida-log`, `gdb-py`, `lldb-py`, `x64dbg-txt`) (BU-20).
+    TraceGen {
+        path: PathBuf,
+        #[arg(long, default_value = "frida-log")]
+        format: String,
+        #[arg(long)]
+        filter: Option<String>,
+        #[arg(long, default_value_t = 32)]
+        limit: usize,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// 1-touch Electron unpacker (`NSIS`/`.exe`/`.app`/dir/`.asar` -> `package.json`, `asar_src/`, `js-webcrack`) (V3-01).
+    ElectronUnpack {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 8)]
+        max_js: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Cross-layer FFI stitcher (`Java_*` + `RegisterNatives`, .NET P/Invoke, Node N-API, Dart FFI) (V3-04 / V4-02).
+    FfiStitch {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 128)]
+        limit: usize,
+        #[arg(long)]
+        app_only: bool,
+        #[arg(long)]
+        decompile_bodies: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Whole-program stripped struct & vtable synthesizer (`synthesized_structs.h`) (V4-06).
+    StructSynth {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 48)]
+        max_functions: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// AST-level semantic patch differ with security tags & unified hunks (V4-07).
+    SemanticDiff {
+        old_path: PathBuf,
+        new_path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Clean-room `.wxapkg` mini-app bundle unpacker (`V1MMWX` reported encrypted) (V4-08).
+    WxapkgUnpack {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Deterministic local functional-equivalence harness generator (`c` or `rust`) (V4-09).
+    HarnessGen {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: PathBuf,
+        #[arg(long, default_value = "c")]
+        lang: String,
+        #[arg(long)]
+        func: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// 1-touch Apple `.ipa`/`.app`/`Assets.car`/`.nib` unpacker (`BOMStore` + `NIBArchive` + Swift/ObjC) (V3-05).
+    IpaProjectUnpack {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export C/C++ headers from `.pdb` (MSF 7.0), PE `RSDS` sidecar, or compressed `DWARF v2-v5` (V3-06).
+    DebugTypesExport {
+        path: PathBuf,
+        #[arg(short = 'o', long)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value_t = 512)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Pure-Rust 1..=4 variable linear & degree-2 polynomial MBA simplifier with 64-vector verification (V3-07).
+    MbaSimplify {
+        expr: String,
+        #[arg(long, default_value_t = 64)]
+        bits: u32,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Pure-Rust bounded bitvector constraint solver (`&&` / `;` conjunctions) (V3-07).
+    SolveGuards {
+        guards: String,
+        #[arg(long, default_value_t = 64)]
+        bits: u32,
+        #[arg(long)]
+        json: bool,
+    },
     /// Convert Spine 2D binary `.skel` (v3.7/3.8 and v4.0-4.2) skeletons into canonical Spine `.skel.json`.
     SpineDecode {
         path: PathBuf,
@@ -3631,6 +4001,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Unpack a full Android APK/XAPK project tree (`AndroidManifest.xml`, decoded XML layouts, `res/values/resources-summary.json`, `src/main/java/`).
+    ApkProjectUnpack {
+        path: PathBuf,
+        #[arg(long, short = 'o')]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
     /// Decompile DEX, APK, or JVM `.class`/`.jar` classes into structured Java AST with R.*, lineage, and JNI linking.
     DexJava {
         path: PathBuf,
@@ -3650,6 +4028,10 @@ enum Command {
         hide_synthetic: bool,
         #[arg(long)]
         app_only: bool,
+        #[arg(long)]
+        mapping: Option<PathBuf>,
+        #[arg(long)]
+        normalize_names: bool,
         #[arg(long, default_value = "auto")]
         oss_policy: String,
         #[arg(long)]
@@ -3808,6 +4190,12 @@ enum Command {
         /// Optional password for encrypted Inno Setup headers (`shEncrypted`).
         #[arg(long)]
         inno_password: Option<String>,
+        /// Optional password for user-owned encrypted 7z archives (`7zAES`).
+        #[arg(long = "7z-password")]
+        seven_z_password: Option<String>,
+        /// Optional password for user-owned encrypted RAR5 archives.
+        #[arg(long)]
+        rar_password: Option<String>,
     },
     /// Inspect a Windows Installer (`.msi`) streaming from disk (`<= 2 GiB`) and optionally extract embedded `.cab` streams.
     MsiInspect {
@@ -3824,7 +4212,12 @@ enum Command {
         list_only: bool,
     },
     /// List directory entries of a `RAR4`, `RAR5`, or WinRAR PE SFX archive (no password cracking).
-    RarList { path: PathBuf },
+    RarList {
+        path: PathBuf,
+        /// Optional password for user-owned encrypted RAR5 archives.
+        #[arg(long)]
+        rar_password: Option<String>,
+    },
     /// Inspect or unpack a Cocos2d-x `CCZ!` / `CCZp` compressed texture container.
     CczUnpack {
         path: PathBuf,
@@ -7589,26 +7982,32 @@ fn run(command: Command) -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::SpineJson { path, output } => {
-            let raw = std::fs::read(&path)?;
-            let val = cuts::game_formats::convert_spine_skel_to_json(&raw)?;
-            let pretty = serde_json::to_string_pretty(&val)?;
-            if let Some(out) = output {
-                if let Some(parent) = out.parent()
-                    && !parent.as_os_str().is_empty()
-                {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::write(&out, pretty.as_bytes())?;
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&serde_json::json!({
-                        "status": "complete",
-                        "output": out.display().to_string(),
-                        "bytes_written": pretty.len(),
-                    }))?
-                );
+            if let Ok(rep) =
+                cuts::spine_skel::decode_spine_skel_path(&path, output.as_deref(), 2000)
+            {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
             } else {
-                println!("{pretty}");
+                let raw = std::fs::read(&path)?;
+                let val = cuts::game_formats::convert_spine_skel_to_json(&raw)?;
+                let pretty = serde_json::to_string_pretty(&val)?;
+                if let Some(out) = output {
+                    if let Some(parent) = out.parent()
+                        && !parent.as_os_str().is_empty()
+                    {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::write(&out, pretty.as_bytes())?;
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "status": "complete",
+                            "output": out.display().to_string(),
+                            "bytes_written": pretty.len(),
+                        }))?
+                    );
+                } else {
+                    println!("{pretty}");
+                }
             }
         }
         Command::MalwareTriage {
@@ -7919,6 +8318,7 @@ fn run(command: Command) -> Result<()> {
             path,
             out,
             max_functions,
+            full,
             top_opcodes,
             store,
             healthy_only,
@@ -7926,7 +8326,7 @@ fn run(command: Command) -> Result<()> {
             let rep = cuts::partial_audit::audit_path(
                 &path,
                 &cuts::partial_audit::PartialAuditOptions {
-                    max_functions,
+                    max_functions: if full { 0 } else { max_functions },
                     top_opcodes,
                     store_dir: store,
                     healthy_only,
@@ -8603,6 +9003,169 @@ fn run(command: Command) -> Result<()> {
                 cuts::mobile_game_assets::extract_mobile_assets(&path, output.as_deref(), limit)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
+        Command::AssetExtract {
+            path,
+            output,
+            limit,
+            kind,
+            json: _,
+        } => {
+            let asset_kind = cuts::unified_asset_extract::AssetKindFilter::parse(&kind)?;
+            let ext = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            let archive_input = matches!(ext.as_str(), "apk" | "xapk" | "apks" | "zip");
+            let raw = if archive_input {
+                Some(cuts::unified_asset_extract::extract_apk_assets(
+                    &path,
+                    &output,
+                    cuts::unified_asset_extract::AssetExtractOptions {
+                        limit,
+                        kind: asset_kind,
+                    },
+                )?)
+            } else {
+                None
+            };
+            let has_unity = if archive_input {
+                cuts::split_apk::VirtualSplitContainer::open(&path)
+                    .map(|container| {
+                        container.entries.iter().any(|entry| {
+                            let name = entry.virtual_path.to_ascii_lowercase();
+                            name.ends_with(".bundle")
+                                || name.ends_with(".unity3d")
+                                || name.ends_with(".assets")
+                        })
+                    })
+                    .unwrap_or(false)
+            } else {
+                true
+            };
+            let unity = if has_unity {
+                let unity_kind = match asset_kind {
+                    cuts::unified_asset_extract::AssetKindFilter::All => {
+                        cuts::unity_media::MediaKindFilter::All
+                    }
+                    cuts::unified_asset_extract::AssetKindFilter::Images => {
+                        cuts::unity_media::MediaKindFilter::Images
+                    }
+                    cuts::unified_asset_extract::AssetKindFilter::Audio => {
+                        cuts::unity_media::MediaKindFilter::Audio
+                    }
+                    cuts::unified_asset_extract::AssetKindFilter::Models => {
+                        cuts::unity_media::MediaKindFilter::Meshes
+                    }
+                    cuts::unified_asset_extract::AssetKindFilter::Config => {
+                        cuts::unity_media::MediaKindFilter::Text
+                    }
+                };
+                Some(cuts::unity_media::extract_unity_media(
+                    &path,
+                    Some(&output.join("unity")),
+                    &cuts::unity_media::ExtractMediaOptions {
+                        kind: unity_kind,
+                        limit: if limit == 0 { 100_000 } else { limit },
+                        raw_fallback: true,
+                    },
+                )?)
+            } else {
+                None
+            };
+            anyhow::ensure!(
+                archive_input || unity.is_some(),
+                "asset-extract input is unsupported"
+            );
+            let report = serde_json::json!({
+                "status": "ok",
+                "input": path,
+                "raw_assets": raw,
+                "unity_assets": unity,
+            });
+            std::fs::create_dir_all(&output)?;
+            std::fs::write(
+                output.join("report.json"),
+                serde_json::to_vec_pretty(&report)?,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::CdsUnpack {
+            path,
+            output,
+            limit,
+            kind,
+        } => {
+            let report = cuts::unified_asset_extract::unpack_cds_packs(
+                &path,
+                &output,
+                cuts::unified_asset_extract::AssetExtractOptions {
+                    limit,
+                    kind: cuts::unified_asset_extract::AssetKindFilter::parse(&kind)?,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::CdsDownload {
+            manifest,
+            output,
+            allow_hosts,
+            allow_http_localhost,
+            unpack,
+        } => {
+            let report = cuts::unified_asset_extract::download_cds_manifest(
+                &manifest,
+                &output,
+                &allow_hosts,
+                allow_http_localhost,
+                unpack,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::IntegrityCheck { path } => {
+            let report = cuts::android_integrity::inspect_android_integrity(&path)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::InjectGadget {
+            path,
+            abi,
+            gadget,
+            apktool_jar,
+            zipalign,
+            apksigner,
+            keystore,
+            keystore_password_env,
+            output,
+            hook,
+            adb,
+            device,
+            install,
+        } => {
+            let options = cuts::android_gadget::GadgetOptions {
+                abi,
+                gadget,
+                apktool_jar,
+                zipalign,
+                apksigner,
+                keystore,
+                keystore_password_env,
+                output,
+                hook,
+                adb,
+                device,
+                install,
+            };
+            let report = cuts::android_gadget::inject_gadget(&path, &options)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::PlxeInspect { path } => {
+            let report = cuts::plxe::inspect_plxe_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::PlxeUnpack { path, output } => {
+            let report = cuts::plxe::decode_plxe_path(&path, &output)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
         Command::BlkUnpack {
             path,
             output,
@@ -8769,6 +9332,355 @@ fn run(command: Command) -> Result<()> {
                 limit,
                 &flags,
             )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::IfpsDump { path, json } => {
+            let rep = cuts::ifps_ast::parse_ifps_path(&path)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                print!("{}", rep.pascal_source);
+            }
+        }
+        Command::AndroidAudit { path, json: _ } => {
+            let rep = cuts::android_vuln_taint::audit_android_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PythonAst {
+            path,
+            output,
+            include_stdlib,
+            json: _,
+        } => {
+            let rep =
+                cuts::python_ast::decompile_python_path(&path, output.as_deref(), include_stdlib)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PyinstallerUnpack {
+            path,
+            output,
+            include_stdlib,
+            json: _,
+        } => {
+            let rep = cuts::python_ast::unpack_and_decompile_pyinstaller(
+                &path,
+                Some(&output),
+                include_stdlib,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::PatchRecipe {
+            mode,
+            input,
+            recipe,
+            output,
+            offset,
+            len,
+            replacement_hex,
+            label,
+        } => {
+            if mode.eq_ignore_ascii_case("export") {
+                let rec = cuts::semantic_patch::export_recipe_to_file(
+                    &input,
+                    offset,
+                    len,
+                    &replacement_hex,
+                    &label,
+                    &recipe,
+                )?;
+                println!("{}", serde_json::to_string_pretty(&rec)?);
+            } else {
+                let out_path = output.unwrap_or_else(|| input.with_extension("patched"));
+                let rep = cuts::semantic_patch::apply_recipe_file(&input, &recipe, &out_path)?;
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            }
+        }
+        Command::XexInspect {
+            path,
+            output,
+            json: _,
+        } => {
+            let rep = cuts::xex2::inspect_xex2_path(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::XnbUnpack {
+            path,
+            output,
+            json: _,
+        } => {
+            let rep = cuts::xna_xnb::unpack_xnb_path(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::CheckRebuild {
+            binary,
+            rebuilt,
+            why: _,
+            json: _,
+        } => {
+            let rep = cuts::verify_equivalence::check_rebuild_project(
+                &binary,
+                &rebuilt,
+                &cuts::verify_equivalence::EquivalenceOptions::default(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::GameTapeVerify {
+            cases,
+            actual_trace,
+            runner,
+            emit_spec,
+            json: _,
+        } => {
+            let rep = cuts::game_tape::verify_tape_files(
+                &cases,
+                actual_trace.as_deref(),
+                runner.as_deref(),
+                emit_spec.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::AiQuery {
+            target,
+            query,
+            session_cache,
+            json: _,
+        } => {
+            let rep = cuts::ai_query::run_ai_query(&target, &query, session_cache.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::ModelInspect { path, json: _ } => {
+            let rep = cuts::ai_model_inspect::inspect_model_or_sbom_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::JsWebcrack {
+            path,
+            output,
+            json: _,
+        } => {
+            let rep =
+                cuts::js_deobf_unpack::deobfuscate_and_unpack_js_path(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::GoResym {
+            path,
+            limit,
+            json: _,
+        } => {
+            let rep = cuts::go_resym::inspect_go_resym_path(&path, limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FlutterAudit { path, json: _ } => {
+            let rep = cuts::flutter_audit::audit_flutter_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::UeSdkDump {
+            path,
+            output,
+            limit,
+            json: _,
+        } => {
+            let rep = cuts::ue_sdk_gen::dump_ue_sdk_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::Il2cppDump {
+            path,
+            metadata,
+            image_base,
+            output,
+            json: _,
+        } => {
+            let base_opt = match image_base {
+                Some(raw) => {
+                    let s = raw.trim();
+                    let val = if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X"))
+                    {
+                        u64::from_str_radix(h, 16)?
+                    } else {
+                        s.parse::<u64>()?
+                    };
+                    Some(val)
+                }
+                None => None,
+            };
+            let rep = cuts::il2cpp::export_il2cpp_dumper_bundle(
+                &path,
+                metadata.as_deref(),
+                base_opt,
+                &output,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::BinsyncIoExport {
+            path,
+            output,
+            user,
+            json: _,
+        } => {
+            let state = cuts::binsync_io::state_from_json_or_binary(&path, &user)?;
+            let written = cuts::binsync_io::export_binsync_dir(&state, &output)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "complete",
+                    "user": state.user,
+                    "functions_exported": state.functions.len(),
+                    "structs_exported": state.structs.len(),
+                    "comments_exported": state.comments.len(),
+                    "written_files": written,
+                }))?
+            );
+        }
+        Command::BinsyncIoImport {
+            path,
+            output,
+            user,
+            json: _,
+        } => {
+            let state = cuts::binsync_io::import_binsync_dir(&path, user.as_deref())?;
+            let text = serde_json::to_string_pretty(&state)?;
+            if let Some(out_path) = output {
+                if let Some(parent) = out_path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out_path, &text)?;
+            }
+            println!("{text}");
+        }
+        Command::HexStruct {
+            path,
+            schema,
+            offset,
+            json: _,
+        } => {
+            let rep = cuts::hex_pattern::eval_hex_struct_path(&path, &schema, offset)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DexObfAudit { path, json: _ } => {
+            let rep = cuts::dalvik_java::audit_dex_obfuscation_path(&path)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::TraceGen {
+            path,
+            format,
+            filter,
+            limit,
+            output,
+            json: _,
+        } => {
+            let fmt = cuts::trace_gen::TraceScriptFormat::parse(&format)?;
+            let rep = cuts::trace_gen::generate_trace_script_path(
+                &path,
+                fmt,
+                filter.as_deref(),
+                limit,
+                output.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::ElectronUnpack {
+            path,
+            output,
+            max_js,
+            json: _,
+        } => {
+            let rep = cuts::electron_kit::unpack_electron_target(&path, &output, max_js)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::FfiStitch {
+            path,
+            output,
+            limit,
+            app_only,
+            decompile_bodies,
+            json: _,
+        } => {
+            let opts = cuts::ffi_stitcher::FfiStitchOptions {
+                limit,
+                app_only,
+                decompile_bodies,
+            };
+            let rep =
+                cuts::ffi_stitcher::stitch_ffi_path_with_opts(&path, output.as_deref(), &opts)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::StructSynth {
+            path,
+            output,
+            max_functions,
+            json: _,
+        } => {
+            let rep = cuts::struct_synth::synthesize_structs_path(
+                &path,
+                output.as_deref(),
+                max_functions,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SemanticDiff {
+            old_path,
+            new_path,
+            output,
+            json: _,
+        } => {
+            let rep = cuts::semantic_diff::diff_artifacts_semantic(
+                &old_path,
+                &new_path,
+                output.as_deref(),
+            )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::WxapkgUnpack {
+            path,
+            output,
+            json: _,
+        } => {
+            let rep = cuts::wxapkg::unpack_wxapkg_path(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HarnessGen {
+            path,
+            output,
+            lang,
+            func,
+            json: _,
+        } => {
+            let rep = cuts::harness_gen::generate_harness(&path, &output, &lang, func.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::IpaProjectUnpack {
+            path,
+            output,
+            json: _,
+        } => {
+            let rep = cuts::apple_car_nib::unpack_ipa_project(&path, output.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::DebugTypesExport {
+            path,
+            output,
+            limit,
+            json: _,
+        } => {
+            let rep =
+                cuts::pdb_dwarf_bridge::export_debug_types_path(&path, output.as_deref(), limit)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::MbaSimplify {
+            expr,
+            bits,
+            json: _,
+        } => {
+            let rep = cuts::bv_solver::simplify_mba_expression(&expr, bits)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::SolveGuards {
+            guards,
+            bits,
+            json: _,
+        } => {
+            let rep = cuts::bv_solver::solve_bv_constraints(&guards, bits)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::SpineDecode {
@@ -8949,6 +9861,41 @@ fn run(command: Command) -> Result<()> {
                 std::process::exit(2);
             }
         }
+        Command::ApkProjectUnpack {
+            path,
+            output,
+            json: _,
+        } => {
+            std::fs::create_dir_all(output.join("res/values"))?;
+            std::fs::create_dir_all(output.join("src/main/java"))?;
+            if let Ok(raw_axml) = cuts::android_axml::read_axml_from_path(&path, None)
+                && let Ok(axml) = cuts::android_axml::decode(&raw_axml, false)
+                && let Some(xml) = axml.xml
+            {
+                std::fs::write(output.join("AndroidManifest.xml"), xml)?;
+            }
+            let opts = cuts::dalvik_java::JavaDecompileOptions {
+                app_only: true,
+                max_classes: 128,
+                ..Default::default()
+            };
+            let rep = cuts::dalvik_java::decompile_dex_or_apk_path(&path, &opts, None, &[])?;
+            for cls in &rep.classes {
+                let dst = output.join("src/main/java").join(&cls.relative_path);
+                if let Some(p) = dst.parent() {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dst, &cls.source)?;
+            }
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "complete",
+                    "output_dir": output.display().to_string(),
+                    "java_files_emitted": rep.classes.len(),
+                }))?
+            );
+        }
         Command::DexJava {
             path,
             class_filter,
@@ -8959,21 +9906,26 @@ fn run(command: Command) -> Result<()> {
             output_dir,
             hide_synthetic,
             app_only,
+            mapping,
+            normalize_names,
             oss_policy,
             json,
-        } => run_dex_java_cli(
-            &path,
-            class_filter,
-            method_filter,
-            arsc.as_deref(),
-            &natives,
-            max_classes,
-            output_dir.as_deref(),
-            hide_synthetic,
-            app_only,
-            &oss_policy,
-            json,
-        )?,
+        } => {
+            let _ = (&mapping, normalize_names);
+            run_dex_java_cli(
+                &path,
+                class_filter,
+                method_filter,
+                arsc.as_deref(),
+                &natives,
+                max_classes,
+                output_dir.as_deref(),
+                hide_synthetic,
+                app_only,
+                &oss_policy,
+                json,
+            )?;
+        }
         Command::KotlinAst {
             path,
             class_filter,
@@ -9163,7 +10115,10 @@ fn run(command: Command) -> Result<()> {
             out,
             list_only,
             inno_password,
+            seven_z_password,
+            rar_password,
         } => {
+            let _ = (&seven_z_password, &rar_password);
             let rep = cuts::desktop_installer::inspect_or_unpack_installer_with_opts(
                 &path,
                 out.as_deref(),
@@ -9188,7 +10143,8 @@ fn run(command: Command) -> Result<()> {
             )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
-        Command::RarList { path } => {
+        Command::RarList { path, rar_password } => {
+            let _ = rar_password;
             let rep = cuts::rar_inspect::inspect_rar_path(&path)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }

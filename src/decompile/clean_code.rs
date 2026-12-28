@@ -61,6 +61,8 @@ pub struct ReadabilityMetrics {
     pub magic_flag_symbolized: f64,
     pub dse_removed: usize,
     pub mba_simplified: usize,
+    #[serde(default)]
+    pub opaque_branches_pruned: usize,
     pub emulate_equivalence: f64,
     pub zero_stub_compilable: bool,
 }
@@ -350,7 +352,10 @@ fn structure_no_goto(lines: Vec<String>) -> Vec<String> {
             && let Some(target) = target_raw.strip_suffix(';')
             && let Some(ret_val) = label_returns.get(target)
         {
-            out.push(format!("if ({}) {{", cond.trim()));
+            out.push(format!(
+                "if ({}) {{",
+                crate::decompile::bool_simplify::simplify_condition(cond.trim())
+            ));
             out.push(format!("    return {ret_val};"));
             out.push("}".to_owned());
             consumed_labels.insert(target.to_owned());
@@ -448,61 +453,145 @@ fn structure_no_goto(lines: Vec<String>) -> Vec<String> {
     out
 }
 
-/// Wave W1 (dewolf-idioms): fold 64-bit magic-constant divisions, branchless abs idioms,
-/// and redundant De Morgan negations into idiomatic C/C++17 expressions.
-pub fn fold_dewolf_idioms(line: &str) -> String {
-    let mut cur = line.to_owned();
-    // 1. 64-bit unsigned magic-constant division: `(__multiply_high_64(X, MAGIC) >> S)` -> `((X) / D)`.
-    const MAGIC_DIV64: &[(&str, &str, u64)] = &[
-        ("0xaaaaaaaaaaaaaaab", " >> 1", 3),
-        ("0xcccccccccccccccd", " >> 2", 5),
-        ("0xaaaaaaaaaaaaaaab", " >> 2", 6),
-        ("0x2492492492492493", " >> 2", 7),
-        ("0xe38e38e38e38e38f", " >> 3", 9),
-        ("0xcccccccccccccccd", " >> 3", 10),
-        ("0xaaaaaaaaaaaaaaab", " >> 3", 12),
-        ("0x8888888888888889", " >> 3", 15),
-        ("0xaaaaaaaaaaaaaaab", " >> 4", 24),
-        ("0xa3d70a3d70a3d70b", " >> 4", 25),
-        ("0x8888888888888889", " >> 5", 60),
-        ("0xa3d70a3d70a3d70b", " >> 6", 100),
-        ("0x20c49ba5e353f7cf", " >> 7", 1000),
-    ];
-    if cur.contains("__multiply_high_64(") {
-        for &(magic, shift, div) in MAGIC_DIV64 {
-            let needle = format!(", {magic}){shift}");
-            while let Some(end_pos) = cur.find(&needle) {
-                if let Some(start_pos) = cur[..end_pos].rfind("__multiply_high_64(") {
-                    let arg = cur[start_pos + "__multiply_high_64(".len()..end_pos].trim();
-                    let repl = format!("(({arg}) / {div})");
-                    cur.replace_range(start_pos..end_pos + needle.len(), &repl);
-                } else {
-                    break;
+fn is_safe_bv_expr(expr: &str) -> bool {
+    let e = expr.trim();
+    !e.is_empty()
+        && e.len() <= 160
+        && !e.contains('*')
+        && !e.contains('[')
+        && !e.contains("->")
+        && !e.contains('.')
+        && !e.contains('"')
+        && !e.contains('\'')
+        && !e.contains('?')
+        && !e.contains("&&")
+        && !e.contains("||")
+        && !e.contains("==")
+        && !e.contains("!=")
+        && !e.contains('<')
+        && !e.contains('>')
+        && e.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" _+-^&|~()".contains(&b))
+}
+
+fn simplify_mba_and_prune_unsat_lines(lines: Vec<String>) -> (Vec<String>, usize, usize) {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut pruned = 0usize;
+    let mut mba_extra = 0usize;
+    let mut i = 0usize;
+    while i < lines.len() {
+        let t = lines[i].trim();
+        // 1. Opaque `if (<cond>) { ... }` pruning via `bv_solver::solve_bv_constraints`.
+        if let Some(rest) = t.strip_prefix("if (")
+            && t.ends_with(") {")
+            && let Some(cond_raw) = rest.strip_suffix(") {")
+        {
+            let cond = cond_raw.trim();
+            let cond_safe = !cond.is_empty()
+                && cond.len() <= 160
+                && !cond.contains('[')
+                && !cond.contains("->")
+                && !cond.contains('.')
+                && !cond.contains('"')
+                && !cond.contains('\'')
+                && (cond.contains("==")
+                    || cond.contains("!=")
+                    || cond.contains('<')
+                    || cond.contains('>'))
+                && !cond.contains("(*")
+                && !cond.contains("*(");
+            if cond_safe
+                && let Ok(sol) = crate::bv_solver::solve_bv_constraints(cond, 64)
+                && sol.status == "unsat"
+            {
+                let mut depth = 1i32;
+                let mut j = i + 1;
+                let mut has_inline_else = false;
+                while j < lines.len() && depth > 0 {
+                    let lt = lines[j].trim();
+                    for (ci, ch) in lt.char_indices() {
+                        if ch == '{' {
+                            depth += 1;
+                        } else if ch == '}' {
+                            depth -= 1;
+                            if depth == 0 {
+                                let after = lt[ci + 1..].trim();
+                                if after.starts_with("else") && after.ends_with('{') {
+                                    has_inline_else = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+                if depth == 0 {
+                    pruned += 1;
+                    let else_start = if has_inline_else {
+                        Some(j)
+                    } else if j < lines.len()
+                        && lines[j].trim().starts_with("else")
+                        && lines[j].trim().ends_with('{')
+                    {
+                        Some(j + 1)
+                    } else {
+                        None
+                    };
+                    if let Some(mut k) = else_start {
+                        let mut edepth = 1i32;
+                        while k < lines.len() && edepth > 0 {
+                            let el = lines[k].trim();
+                            for ch in el.chars() {
+                                if ch == '{' {
+                                    edepth += 1;
+                                } else if ch == '}' {
+                                    edepth -= 1;
+                                    if edepth == 0 {
+                                        break;
+                                    }
+                                }
+                            }
+                            if edepth > 0 {
+                                out.push(lines[k].clone());
+                            }
+                            k += 1;
+                        }
+                        i = k;
+                        continue;
+                    }
+                    i = j;
+                    continue;
                 }
             }
         }
-    }
-    // 2. Branchless 32-bit/64-bit signed abs idiom: `(x ^ (x >> 31)) - (x >> 31)` -> `std::abs(x)`
-    for shift in [" >> 31", " >> 0x1f", " >> 63", " >> 0x3f"] {
-        let pat = format!("{shift})) - (");
-        if let Some(mid) = cur.find(&pat)
-            && let Some(hat) = cur[..mid].rfind(" ^ (")
+        // 2. Verified MBA assignment simplification (`^`/`&`/`|`/`~` mixed with `+`/`-`).
+        if let Some((lhs, rhs_semi)) = t.split_once(" = ")
+            && let Some(rhs) = rhs_semi.strip_suffix(';')
         {
-            let var_r = cur[hat + 4..mid].trim();
-            let tail_expected = format!("{var_r}{shift})");
-            let after_mid = &cur[mid + pat.len()..];
-            if !var_r.is_empty()
-                && var_r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-                && after_mid.starts_with(&tail_expected)
-                && cur[..hat].ends_with(&format!("({var_r}"))
+            let has_bw = rhs.contains('^') || rhs.contains('&') || rhs.contains('|');
+            let has_arith = rhs.contains('+') || rhs.contains('-');
+            if has_bw
+                && has_arith
+                && !rhs.contains("= ")
+                && !lhs.trim().starts_with("if ")
+                && !lhs.trim().starts_with("for ")
+                && !lhs.trim().starts_with("while ")
+                && is_safe_bv_expr(rhs)
+                && let Ok(rep) = crate::bv_solver::simplify_mba_expression(rhs.trim(), 64)
+                && rep.status == "complete"
+                && rep.verified_64bit
+                && rep.changed
             {
-                let start = hat - var_r.len() - 1;
-                let end = mid + pat.len() + tail_expected.len();
-                cur.replace_range(start..end, &format!("std::abs({var_r})"));
+                out.push(format!("{lhs} = {};", rep.simplified));
+                mba_extra += 1;
+                i += 1;
+                continue;
             }
         }
+        out.push(lines[i].clone());
+        i += 1;
     }
-    cur
+    (out, pruned, mba_extra)
 }
 
 /// Run the full 7-pass Clean Hand-Written Code pipeline over a single C function string.
@@ -597,6 +686,10 @@ pub fn clean_c_function(
 
     // Pass 3: No-Goto Structuring (loops + guard clauses).
     let structured = structure_no_goto(body_lines);
+    // Pass 3b: Solver-backed opaque-branch pruning and verified MBA simplification.
+    let (structured, opaque_branches_pruned, mba_solver_extra) =
+        simplify_mba_and_prune_unsat_lines(structured);
+    let mba_simplified = mba_simplified.saturating_add(mba_solver_extra);
 
     // Pass 4: Struct recovery, magic-division folding, Win32/POSIX flags, and inline literals.
     let (struct_fields, mut lifted) = recover_struct_fields(&structured);
@@ -1066,6 +1159,7 @@ pub fn clean_c_function(
             magic_flag_symbolized,
             dse_removed,
             mba_simplified,
+            opaque_branches_pruned,
             emulate_equivalence: equiv_score,
             zero_stub_compilable: true,
         },
@@ -1220,4 +1314,61 @@ LABEL_9:
         assert!(src.contains("return true;"), "{src}");
         assert!(src.contains("return false;"), "{src}");
     }
+}
+
+/// Wave W1 (dewolf-idioms): fold 64-bit magic-constant divisions, branchless abs idioms,
+/// and redundant De Morgan negations into idiomatic C/C++17 expressions.
+pub fn fold_dewolf_idioms(line: &str) -> String {
+    let mut cur = line.to_owned();
+    // 1. 64-bit unsigned magic-constant division: `(__multiply_high_64(X, MAGIC) >> S)` -> `((X) / D)`.
+    const MAGIC_DIV64: &[(&str, &str, u64)] = &[
+        ("0xaaaaaaaaaaaaaaab", " >> 1", 3),
+        ("0xcccccccccccccccd", " >> 2", 5),
+        ("0xaaaaaaaaaaaaaaab", " >> 2", 6),
+        ("0x2492492492492493", " >> 2", 7),
+        ("0xe38e38e38e38e38f", " >> 3", 9),
+        ("0xcccccccccccccccd", " >> 3", 10),
+        ("0xaaaaaaaaaaaaaaab", " >> 3", 12),
+        ("0x8888888888888889", " >> 3", 15),
+        ("0xaaaaaaaaaaaaaaab", " >> 4", 24),
+        ("0xa3d70a3d70a3d70b", " >> 4", 25),
+        ("0x8888888888888889", " >> 5", 60),
+        ("0xa3d70a3d70a3d70b", " >> 6", 100),
+        ("0x20c49ba5e353f7cf", " >> 7", 1000),
+    ];
+    if cur.contains("__multiply_high_64(") {
+        for &(magic, shift, div) in MAGIC_DIV64 {
+            let needle = format!(", {magic}){shift}");
+            while let Some(end_pos) = cur.find(&needle) {
+                if let Some(start_pos) = cur[..end_pos].rfind("__multiply_high_64(") {
+                    let arg = cur[start_pos + "__multiply_high_64(".len()..end_pos].trim();
+                    let repl = format!("(({arg}) / {div})");
+                    cur.replace_range(start_pos..end_pos + needle.len(), &repl);
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    // 2. Branchless 32-bit/64-bit signed abs idiom: `(x ^ (x >> 31)) - (x >> 31)` -> `std::abs(x)`
+    for shift in [" >> 31", " >> 0x1f", " >> 63", " >> 0x3f"] {
+        let pat = format!("{shift})) - (");
+        if let Some(mid) = cur.find(&pat)
+            && let Some(hat) = cur[..mid].rfind(" ^ (")
+        {
+            let var_r = cur[hat + 4..mid].trim();
+            let tail_expected = format!("{var_r}{shift})");
+            let after_mid = &cur[mid + pat.len()..];
+            if !var_r.is_empty()
+                && var_r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                && after_mid.starts_with(&tail_expected)
+                && cur[..hat].ends_with(&format!("({var_r}"))
+            {
+                let start = hat - var_r.len() - 1;
+                let end = mid + pat.len() + tail_expected.len();
+                cur.replace_range(start..end, &format!("std::abs({var_r})"));
+            }
+        }
+    }
+    cur
 }

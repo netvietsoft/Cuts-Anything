@@ -35,8 +35,7 @@ pub enum NeonStyle {
 
 impl NeonStyle {
     pub fn parse(raw: &str) -> Self {
-        if raw.trim().eq_ignore_ascii_case("intrinsics")
-            || raw.trim().eq_ignore_ascii_case("neon")
+        if raw.trim().eq_ignore_ascii_case("intrinsics") || raw.trim().eq_ignore_ascii_case("neon")
         {
             Self::Intrinsics
         } else {
@@ -491,7 +490,11 @@ fn lower_single_intrinsic(
             }
             op if op.contains("to_signed") => {
                 let a = f(0, stats)?;
-                let ity = if op.contains("64") { "int64_t" } else { "int32_t" };
+                let ity = if op.contains("64") {
+                    "int64_t"
+                } else {
+                    "int32_t"
+                };
                 return Some(format!("static_cast<{ity}>({a})"));
             }
             op if op.contains("to_unsigned") => {
@@ -843,12 +846,20 @@ pub fn lower_float_expressions(source: &str, neon: NeonStyle) -> (String, FloatL
                     || rhs_t.contains("std::fmaxf")
                     || rhs_t.contains(".0f")
                 {
-                    Some((format!("{indent}float {var} = {rhs_t}"), var.to_owned(), "float"))
+                    Some((
+                        format!("{indent}float {var} = {rhs_t}"),
+                        var.to_owned(),
+                        "float",
+                    ))
                 } else if rhs_t.contains("static_cast<double>")
                     || rhs_t.contains("std::fma(")
                     || rhs_t.contains("std::sqrt(")
                 {
-                    Some((format!("{indent}double {var} = {rhs_t}"), var.to_owned(), "double"))
+                    Some((
+                        format!("{indent}double {var} = {rhs_t}"),
+                        var.to_owned(),
+                        "double",
+                    ))
                 } else {
                     None
                 }

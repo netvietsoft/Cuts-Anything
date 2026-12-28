@@ -442,6 +442,9 @@ pub fn build_mobile_game_kit(
     )?;
     warnings.extend(fmod_rep.warnings);
 
+    // 2b. Wwise .bnk / .pck extraction -> audio/ (PCM/ADPCM -> .wav, Vorbis -> .ogg)
+    let _ = crate::wwise::unpack_wwise_path(input, Some(&aud_dir), opts.limit.max(1));
+
     // 3. Non-Unity / Hybrid game asset decoders
     let m_stage = staging.join("mobile");
     fs::create_dir_all(&m_stage)?;

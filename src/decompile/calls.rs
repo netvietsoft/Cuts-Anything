@@ -2179,10 +2179,8 @@ pub fn prepare(function: &mut Function, side: Option<&GraphSideInfo>) -> u32 {
         // value nothing else shows (`xmm_results`): Microsoft x64 since row 74,
         // and AAPCS64 / System V AMD64 under the Wave 9 native layer.
         let mut spare: Vec<VarId> = Vec::new();
-        let tail_float_roots = super::ssa_build::float_argument_roots(
-            convention,
-            function.wave9_native,
-        );
+        let tail_float_roots =
+            super::ssa_build::float_argument_roots(convention, function.wave9_native);
         if !tail_float_roots.is_empty()
             && let Some(sites) = side.map(|side| &side.float_sites)
         {

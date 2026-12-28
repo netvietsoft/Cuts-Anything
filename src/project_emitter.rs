@@ -54,6 +54,8 @@ pub struct CleanProjectReport {
     pub structs_deduplicated: usize,
     #[serde(default)]
     pub user_main_va: Option<u64>,
+    #[serde(default)]
+    pub debug_types_auto_loaded: bool,
     pub files_written: Vec<String>,
     pub aggregate_metrics: ReadabilityMetrics,
     #[serde(default)]
@@ -88,6 +90,7 @@ fn aggregate_metrics(items: &[CleanFunctionReport]) -> ReadabilityMetrics {
         tot.magic_flags_symbolized += m.magic_flags_symbolized;
         tot.dse_removed += m.dse_removed;
         tot.mba_simplified += m.mba_simplified;
+        tot.opaque_branches_pruned += m.opaque_branches_pruned;
     }
     let stmts = tot.total_statements.max(1) as f64;
     tot.goto_ratio = (tot.goto_count_after as f64) / stmts;
@@ -643,6 +646,32 @@ pub fn emit_clean_project(
             }
         }
     }
+    let mut debug_types_auto_loaded = false;
+    if !is_c_text {
+        let dbg_tmp = output_dir.join(".cuts_dbg_tmp");
+        if let Ok(dbg_rep) =
+            crate::pdb_dwarf_bridge::export_debug_types_path(input_path, Some(&dbg_tmp), 256)
+            && (dbg_rep.types_recovered > 0 || dbg_rep.functions_recovered > 0)
+        {
+            let src_t = dbg_tmp.join("recovered_types.h");
+            if src_t.is_file() {
+                let dst_t = inc_dir.join("debug_types.h");
+                if fs::copy(&src_t, &dst_t).is_ok() {
+                    files_written.push("include/debug_types.h".to_owned());
+                    debug_types_auto_loaded = true;
+                }
+            }
+            let src_f = dbg_tmp.join("recovered_functions.h");
+            if src_f.is_file() {
+                let dst_f = inc_dir.join("debug_functions.h");
+                if fs::copy(&src_f, &dst_f).is_ok() {
+                    files_written.push("include/debug_functions.h".to_owned());
+                }
+            }
+        }
+        let _ = fs::remove_dir_all(&dbg_tmp);
+    }
+
     let hdr_path = inc_dir.join("recovered_types.h");
     fs::write(&hdr_path, header)?;
     files_written.push("include/recovered_types.h".to_owned());
@@ -743,6 +772,7 @@ pub fn emit_clean_project(
         crt_functions_hidden,
         structs_deduplicated: wp_rep.structs_deduplicated,
         user_main_va,
+        debug_types_auto_loaded,
         files_written,
         aggregate_metrics: agg,
         compile_check,

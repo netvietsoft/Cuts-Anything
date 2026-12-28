@@ -645,11 +645,12 @@ fn ingest_apk_zip_bytes(
 ) -> Result<()> {
     let cursor = std::io::Cursor::new(zip_bytes);
     let mut zf = zip::ZipArchive::new(cursor)?;
+    let mut wanted: Vec<(String, usize)> = Vec::new();
     for i in 0..zf.len().min(262_144) {
-        let Ok(mut entry) = zf.by_index(i) else {
+        let Ok(entry) = zf.by_index_raw(i) else {
             continue;
         };
-        if entry.is_dir() || entry.size() > 256 * 1024 * 1024 {
+        if entry.is_dir() || entry.size() > crate::split_apk::MAX_INNER_APK_BYTES as u64 {
             continue;
         }
         let Ok(name_cow) = entry.name() else {
@@ -657,53 +658,66 @@ fn ingest_apk_zip_bytes(
         };
         let name = name_cow.into_owned();
         let lower = name.to_ascii_lowercase();
+        if lower == "androidmanifest.xml"
+            || lower == "resources.arsc"
+            || (lower.ends_with(".dex") && entry.size() <= MAX_SO_SCAN_BYTES as u64)
+            || (lower.ends_with(".so") && entry.size() <= MAX_SO_SCAN_BYTES as u64)
+            || (allow_nested_apks && lower.ends_with(".apk"))
+        {
+            wanted.push((name, i));
+        }
+    }
+    for (name, i) in wanted {
+        let lower = name.to_ascii_lowercase();
         let label = if label_prefix.is_empty() {
             name.clone()
         } else {
             format!("{label_prefix}!{name}")
         };
         if lower == "androidmanifest.xml" {
-            let mut raw = Vec::new();
-            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+            if let Ok((raw, _)) =
+                crate::split_apk::read_zip_entry_lenient(&mut zf, i, 32 * 1024 * 1024)
+            {
                 maybe_update_manifest(manifest_xml, manifest_is_base, &raw);
             }
         } else if lower == "resources.arsc" {
-            let mut raw = Vec::new();
-            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+            if let Ok((raw, _)) =
+                crate::split_apk::read_zip_entry_lenient(&mut zf, i, 256 * 1024 * 1024)
+            {
                 arsc_blobs.push(raw);
             }
-        } else if lower.ends_with(".dex")
-            && entry.size() <= MAX_SO_SCAN_BYTES as u64
-            && dex_blobs.len() < MAX_DEX_MEMBERS
-        {
-            let mut raw = Vec::new();
-            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() && dex::recognizes(&raw) {
+        } else if lower.ends_with(".dex") && dex_blobs.len() < MAX_DEX_MEMBERS {
+            if let Ok((raw, _)) =
+                crate::split_apk::read_zip_entry_lenient(&mut zf, i, MAX_SO_SCAN_BYTES)
+                && dex::recognizes(&raw)
+            {
                 dex_blobs.push((label, raw));
             }
-        } else if lower.ends_with(".so")
-            && entry.size() <= MAX_SO_SCAN_BYTES as u64
-            && native_blobs.len() < 64
-        {
-            let mut raw = Vec::new();
-            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+        } else if lower.ends_with(".so") && native_blobs.len() < 64 {
+            if let Ok((raw, _)) =
+                crate::split_apk::read_zip_entry_lenient(&mut zf, i, MAX_SO_SCAN_BYTES)
+            {
                 native_blobs.push((label, raw));
             }
-        } else if allow_nested_apks && lower.ends_with(".apk") {
-            let mut raw = Vec::new();
-            if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
-                && raw.starts_with(b"PK\x03\x04")
-            {
-                let _ = ingest_apk_zip_bytes(
-                    &raw,
-                    &label,
-                    manifest_xml,
-                    manifest_is_base,
-                    arsc_blobs,
-                    dex_blobs,
-                    native_blobs,
-                    false,
-                );
-            }
+        } else if allow_nested_apks
+            && lower.ends_with(".apk")
+            && let Ok((raw, _)) = crate::split_apk::read_zip_entry_lenient(
+                &mut zf,
+                i,
+                crate::split_apk::MAX_INNER_APK_BYTES,
+            )
+            && raw.starts_with(b"PK\x03\x04")
+        {
+            let _ = ingest_apk_zip_bytes(
+                &raw,
+                &label,
+                manifest_xml,
+                manifest_is_base,
+                arsc_blobs,
+                dex_blobs,
+                native_blobs,
+                false,
+            );
         }
     }
     Ok(())
@@ -833,7 +847,7 @@ pub fn decompile_dex_or_apk_path(
                 let Ok(entry) = zf.by_index_raw(i) else {
                     continue;
                 };
-                if entry.is_dir() || entry.size() > 256 * 1024 * 1024 {
+                if entry.is_dir() || entry.size() > crate::split_apk::MAX_INNER_APK_BYTES as u64 {
                     continue;
                 }
                 let Ok(name_cow) = entry.name() else {
@@ -851,48 +865,50 @@ pub fn decompile_dex_or_apk_path(
                 }
             }
             for (name, i) in wanted_idx {
-                let Ok(mut entry) = zf.by_index(i) else {
-                    continue;
-                };
                 let lower = name.to_ascii_lowercase();
                 if lower == "androidmanifest.xml" {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                    if let Ok((raw, _)) =
+                        crate::split_apk::read_zip_entry_lenient(&mut zf, i, 32 * 1024 * 1024)
+                    {
                         maybe_update_manifest(&mut manifest_xml, &mut manifest_is_base, &raw);
                     }
                 } else if lower == "resources.arsc" {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                    if let Ok((raw, _)) =
+                        crate::split_apk::read_zip_entry_lenient(&mut zf, i, 256 * 1024 * 1024)
+                    {
                         arsc_blobs.push(raw);
                     }
                 } else if lower.ends_with(".dex") && dex_blobs.len() < MAX_DEX_MEMBERS {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
+                    if let Ok((raw, _)) =
+                        crate::split_apk::read_zip_entry_lenient(&mut zf, i, MAX_SO_SCAN_BYTES)
                         && dex::recognizes(&raw)
                     {
                         dex_blobs.push((name, raw));
                     }
                 } else if lower.ends_with(".so") && native_blobs.len() < 64 {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok() {
+                    if let Ok((raw, _)) =
+                        crate::split_apk::read_zip_entry_lenient(&mut zf, i, MAX_SO_SCAN_BYTES)
+                    {
                         native_blobs.push((name, raw));
                     }
-                } else if lower.ends_with(".apk") {
-                    let mut raw = Vec::new();
-                    if std::io::Read::read_to_end(&mut entry, &mut raw).is_ok()
-                        && raw.starts_with(b"PK\x03\x04")
-                    {
-                        let _ = ingest_apk_zip_bytes(
-                            &raw,
-                            &name,
-                            &mut manifest_xml,
-                            &mut manifest_is_base,
-                            &mut arsc_blobs,
-                            &mut dex_blobs,
-                            &mut native_blobs,
-                            false,
-                        );
-                    }
+                } else if lower.ends_with(".apk")
+                    && let Ok((raw, _)) = crate::split_apk::read_zip_entry_lenient(
+                        &mut zf,
+                        i,
+                        crate::split_apk::MAX_INNER_APK_BYTES,
+                    )
+                    && raw.starts_with(b"PK\x03\x04")
+                {
+                    let _ = ingest_apk_zip_bytes(
+                        &raw,
+                        &name,
+                        &mut manifest_xml,
+                        &mut manifest_is_base,
+                        &mut arsc_blobs,
+                        &mut dex_blobs,
+                        &mut native_blobs,
+                        false,
+                    );
                 }
             }
         } else {
@@ -903,9 +919,13 @@ pub fn decompile_dex_or_apk_path(
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_else(|| "classes.dex".to_owned());
                 dex_blobs.push((label, bytes));
+            } else if let Ok(art_dexes) = crate::android_art::extract_dex_from_art_bytes(&bytes)
+                && !art_dexes.is_empty()
+            {
+                dex_blobs.extend(art_dexes);
             } else {
                 bail!(
-                    "{} is neither a valid DEX file, APK/ZIP archive, nor extracted Android directory",
+                    "{} is neither a valid DEX file, ART (ODEX/VDEX/OAT), APK/ZIP archive, nor extracted Android directory",
                     path.display()
                 );
             }
@@ -10029,6 +10049,192 @@ fn fold_array_put_initializers(ops: &mut [BlockOp]) {
             }
         }
     }
+}
+
+/// Commercial Java/Android obfuscator hit detected statically from DEX metadata/strings (BU-19).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DexObfuscatorHit {
+    pub name: String,
+    pub confidence: f32,
+    pub evidence: Vec<String>,
+}
+
+/// Aggregate DEX obfuscation & static char-array audit report (BU-19).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DexObfuscationReport {
+    pub status: &'static str,
+    pub total_classes: usize,
+    pub short_ident_ratio: f32,
+    pub detected_obfuscators: Vec<DexObfuscatorHit>,
+    pub folded_char_arrays: Vec<String>,
+}
+
+pub fn audit_dex_obfuscation_bytes(dex_buffers: &[&[u8]]) -> DexObfuscationReport {
+    let mut total_classes = 0usize;
+    let mut short_classes = 0usize;
+    let mut sample_denom = 0usize;
+    let mut hit_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut folded_char_arrays: BTreeSet<String> = BTreeSet::new();
+
+    for &raw in dex_buffers {
+        // Lightweight marker scan over raw DEX bytes (safe, read-only).
+        let markers: &[(&str, &str)] = &[
+            ("Allatori", "allatori"),
+            ("Stringer", "stringer"),
+            ("DashO", "PreEmptive"),
+            ("Zelix KlassMaster", "ZKM"),
+            ("LSParanoid", "LSParanoid"),
+            ("LSParanoid", "org/lsposed/lsparanoid"),
+            ("DexGuard", "dexguard"),
+            ("360 Jiagu Packer", "libjiagu"),
+            ("360 Jiagu Packer", "com/qihoo/util/StubApplication"),
+            ("Bangcle Packer", "libsecexe"),
+            ("SecNeo Packer", "libDexHelper"),
+        ];
+        for (obf_name, pat) in markers {
+            if raw.windows(pat.len()).any(|w| w == pat.as_bytes()) {
+                let list = hit_map.entry((*obf_name).to_owned()).or_default();
+                if list.len() < 8 {
+                    let ev = format!("marker:{pat}");
+                    if !list.contains(&ev) {
+                        list.push(ev);
+                    }
+                }
+            }
+        }
+        // Extract printable class descriptors via DEX class_defs count & simple `L...;` scan
+        let insp = dex::inspect(raw, 0, 64, 0, 0);
+        if let Some(hdr) = insp.header.as_ref() {
+            total_classes += hdr.class_defs.count;
+        }
+        if let Some(page) = insp.classes.as_ref() {
+            sample_denom += page.items.len();
+            for cls in &page.items {
+                let desc = cls
+                    .descriptor
+                    .value
+                    .trim_start_matches('L')
+                    .trim_end_matches(';');
+                let simple = desc.rsplit('/').next().unwrap_or(desc);
+                if simple.len() <= 2 && simple.bytes().all(|b| b.is_ascii_alphabetic() || b == b'_')
+                {
+                    short_classes += 1;
+                }
+            }
+        }
+        // Fold ASCII printable `fill-array-data` char/byte literal payload tables (opcode 0x0300).
+        let mut i = 0usize;
+        while i + 8 <= raw.len() && folded_char_arrays.len() < 64 {
+            if raw[i] == 0x00 && raw[i + 1] == 0x03 {
+                let elem_w = u16::from_le_bytes([raw[i + 2], raw[i + 3]]) as usize;
+                let elem_cnt =
+                    u32::from_le_bytes([raw[i + 4], raw[i + 5], raw[i + 6], raw[i + 7]]) as usize;
+                if (4..=64).contains(&elem_cnt) && (elem_w == 1 || elem_w == 2) {
+                    let byte_len = elem_cnt * elem_w;
+                    if let Some(data) = raw.get(i + 8..i + 8 + byte_len) {
+                        let chars_opt: Option<String> = if elem_w == 1 {
+                            data.iter()
+                                .all(|&b| (0x20..=0x7e).contains(&b))
+                                .then(|| String::from_utf8_lossy(data).into_owned())
+                        } else {
+                            let ok = data.chunks_exact(2).all(|c| {
+                                let u = u16::from_le_bytes([c[0], c[1]]);
+                                (0x20..=0x7e).contains(&u)
+                            });
+                            ok.then(|| {
+                                data.chunks_exact(2)
+                                    .map(|c| c[0] as char)
+                                    .collect::<String>()
+                            })
+                        };
+                        if let Some(text) = chars_opt {
+                            folded_char_arrays.insert(text);
+                        }
+                    }
+                }
+            }
+            i += 2;
+        }
+    }
+
+    let short_ident_ratio = (short_classes as f32) / (sample_denom.max(1) as f32);
+    if short_ident_ratio >= 0.35 && total_classes >= 8 {
+        hit_map
+            .entry("R8/ProGuard".to_owned())
+            .or_default()
+            .push(format!("short_ident_ratio={short_ident_ratio:.2}"));
+    }
+
+    let detected_obfuscators: Vec<DexObfuscatorHit> = hit_map
+        .into_iter()
+        .map(|(name, evidence)| {
+            let confidence = if name == "R8/ProGuard" {
+                (short_ident_ratio + 0.25).clamp(0.4, 0.95)
+            } else {
+                (0.75 + 0.1 * (evidence.len().saturating_sub(1) as f32)).min(0.98)
+            };
+            DexObfuscatorHit {
+                name,
+                confidence,
+                evidence,
+            }
+        })
+        .collect();
+
+    DexObfuscationReport {
+        status: "complete",
+        total_classes,
+        short_ident_ratio,
+        detected_obfuscators,
+        folded_char_arrays: folded_char_arrays.into_iter().collect(),
+    }
+}
+
+pub fn audit_dex_obfuscation_path(path: &Path) -> Result<DexObfuscationReport> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let mut buffers: Vec<Vec<u8>> = Vec::new();
+    if ext == "dex" {
+        buffers.push(fs::read(path).with_context(|| format!("read {}", path.display()))?);
+    } else if crate::split_apk::is_split_container_path(path) {
+        let vc = crate::split_apk::VirtualSplitContainer::open(path)?;
+        let dex_entries: Vec<String> = vc
+            .entries
+            .iter()
+            .filter(|e| e.virtual_path.ends_with(".dex"))
+            .take(16)
+            .map(|e| e.virtual_path.clone())
+            .collect();
+        for vp in dex_entries {
+            if let Ok(bytes) = vc.read_entry(&vp) {
+                buffers.push(bytes);
+            }
+        }
+    } else {
+        let f = fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
+        let mut archive = zip::ZipArchive::new(f)?;
+        for i in 0..archive.len() {
+            if buffers.len() >= 16 {
+                break;
+            }
+            let nm = archive
+                .by_index_raw(i)
+                .ok()
+                .and_then(|e| e.name().ok().map(|s| s.into_owned()))
+                .unwrap_or_default();
+            if nm.ends_with(".dex")
+                && let Ok((bytes, _)) =
+                    crate::split_apk::read_zip_entry_lenient(&mut archive, i, 64 * 1024 * 1024)
+            {
+                buffers.push(bytes);
+            }
+        }
+    }
+    let refs: Vec<&[u8]> = buffers.iter().map(Vec::as_slice).collect();
+    Ok(audit_dex_obfuscation_bytes(&refs))
 }
 
 #[cfg(test)]

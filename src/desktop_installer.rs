@@ -3327,3 +3327,44 @@ mod tests {
         );
     }
 }
+
+/// Derive a 32-byte 7zAES (`0x06F10701`) key using `2^num_cycles_power` SHA-256 rounds
+/// and decrypt CBC-mode payload using pure-Rust `aes::Aes256` (zero external crates).
+pub fn decrypt_7z_aes_cbc(
+    password: &str,
+    salt: &[u8],
+    iv: &[u8; 16],
+    num_cycles_power: u8,
+    ciphertext: &[u8],
+) -> Result<Vec<u8>> {
+    use aes::Aes256;
+    use aes::cipher::{BlockDecrypt, KeyInit, generic_array::GenericArray};
+    use sha2::{Digest, Sha256};
+
+    ensure!(
+        num_cycles_power <= 22,
+        "7zAES num_cycles_power {num_cycles_power} exceeds DoS safety cap (22)"
+    );
+    let pw_utf16: Vec<u8> = password.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let rounds = 1u64 << num_cycles_power;
+    let mut hasher = Sha256::new();
+    for c in 0..rounds {
+        hasher.update(salt);
+        hasher.update(&pw_utf16);
+        hasher.update(c.to_le_bytes());
+    }
+    let key: [u8; 32] = hasher.finalize().into();
+    let cipher = Aes256::new(GenericArray::from_slice(&key));
+    let mut out = ciphertext.to_vec();
+    let mut prev = *iv;
+    for blk in out.chunks_exact_mut(16) {
+        let mut ct_copy = [0u8; 16];
+        ct_copy.copy_from_slice(blk);
+        cipher.decrypt_block(GenericArray::from_mut_slice(blk));
+        for (b, p) in blk.iter_mut().zip(prev.iter()) {
+            *b ^= *p;
+        }
+        prev = ct_copy;
+    }
+    Ok(out)
+}

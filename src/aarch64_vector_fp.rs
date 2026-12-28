@@ -138,7 +138,13 @@ pub(super) fn lift_gaps(word: u32) -> Option<(LiftStatus, Vec<Effect>)> {
             (true, false) => ConvertToSignedTowardZero,
             (true, true) => ConvertToUnsignedTowardZero,
         };
-        return Some(vector_float(op, bits, lane_bits, vec![vector(rn, bits)], rd));
+        return Some(vector_float(
+            op,
+            bits,
+            lane_bits,
+            vec![vector(rn, bits)],
+            rd,
+        ));
     }
     // Across-lanes FP extrema (`FMAXNMV`, `FMINNMV`, `FMAXV`, `FMINV`): `.4S` and `.4H`/`.8H`.
     if let Some(op) = match word & 0xffff_fc00 {

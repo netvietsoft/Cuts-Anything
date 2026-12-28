@@ -9,7 +9,9 @@ use std::path::Path;
 
 use cuts::cpp_compilable_emitter::transform_function_handwritten;
 use cuts::cpp_runtime_assets;
-use cuts::decompile::float_expr::{NeonStyle, format_exact_f32, format_exact_f64, lower_float_expressions};
+use cuts::decompile::float_expr::{
+    NeonStyle, format_exact_f32, format_exact_f64, lower_float_expressions,
+};
 use cuts::decompile::libcxx_lifter::lift_libcxx_idioms;
 use cuts::decompile::sdk_constants::symbolize_sdk_and_fix_jni;
 use cuts::decompile::semantic_names::polish_semantic_cpp;
@@ -138,7 +140,10 @@ void bind_shader(std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>,
     assert!(s4.contains("GL_TEXTURE_MIN_FILTER"), "{s4}");
     assert!(s4.contains("GL_LINEAR"), "{s4}");
     assert!(s4.contains("GL_CLAMP_TO_EDGE"), "{s4}");
-    assert!(s4.contains("GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT"), "{s4}");
+    assert!(
+        s4.contains("GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT"),
+        "{s4}"
+    );
     assert!(!s4.contains("operator delete(ptr)"), "{s4}");
     assert_eq!(stl.sso_dtors_removed, 1);
     assert!(sdk.magic_constants_symbolized >= 7);

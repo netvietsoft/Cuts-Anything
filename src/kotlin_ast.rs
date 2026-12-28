@@ -2702,14 +2702,16 @@ pub fn decompile_kotlin_path_with_parallel(
             } else {
                 format!("classes{idx}.dex")
             };
-            if let Ok(mut entry) = archive.by_name(&name)
-                && entry.size() <= 128 * 1024 * 1024
+            if let Some(zip_idx) = archive.index_for_name(&name)
+                && let Ok((buf, _)) = crate::split_apk::read_zip_entry_lenient(
+                    &mut archive,
+                    zip_idx,
+                    128 * 1024 * 1024,
+                )
+                && crate::dex::recognizes(&buf)
             {
-                let mut buf = Vec::with_capacity((entry.size() as usize).min(4 * 1024 * 1024));
-                if entry.read_to_end(&mut buf).is_ok() {
-                    seen_dex.insert(name);
-                    dex_blobs.push(buf);
-                }
+                seen_dex.insert(name);
+                dex_blobs.push(buf);
             }
         }
         // Fallback central-directory scan (up to 262,144 entries, zero payload read for assets).

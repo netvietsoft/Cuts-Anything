@@ -37,7 +37,7 @@ pub struct PartialAuditOptions {
 impl Default for PartialAuditOptions {
     fn default() -> Self {
         Self {
-            max_functions: 0,
+            max_functions: 2048,
             top_opcodes: 50,
             store_dir: None,
             healthy_only: false,
@@ -107,7 +107,10 @@ fn normalize_reason(reason: &str) -> String {
             out.push(' ');
         }
         first = false;
-        if word.starts_with("0x") && word.len() > 2 && word[2..].bytes().all(|b| b.is_ascii_hexdigit()) {
+        if word.starts_with("0x")
+            && word.len() > 2
+            && word[2..].bytes().all(|b| b.is_ascii_hexdigit())
+        {
             out.push_str("0xADDR");
         } else if word.bytes().all(|b| b.is_ascii_digit()) {
             out.push('N');
@@ -159,8 +162,10 @@ pub fn classify_binary_health(path: &Path, bytes: &[u8]) -> (String, Option<Stri
                             Some("ELF64 program header table truncated".to_owned()),
                         );
                     }
-                    let p_offset = u64::from_le_bytes(bytes[off + 8..off + 16].try_into().unwrap_or([0; 8]));
-                    let p_filesz = u64::from_le_bytes(bytes[off + 32..off + 40].try_into().unwrap_or([0; 8]));
+                    let p_offset =
+                        u64::from_le_bytes(bytes[off + 8..off + 16].try_into().unwrap_or([0; 8]));
+                    let p_filesz =
+                        u64::from_le_bytes(bytes[off + 32..off + 40].try_into().unwrap_or([0; 8]));
                     if p_filesz > 0
                         && p_offset
                             .checked_add(p_filesz)
@@ -252,7 +257,8 @@ pub fn audit_path(target: &Path, opts: &PartialAuditOptions) -> Result<PartialAu
     let mut opcode_gaps: BTreeMap<String, (usize, String, u64)> = BTreeMap::new();
 
     let (mut total_fns, mut total_complete, mut total_partial, mut total_failed) = (0, 0, 0, 0);
-    let (mut healthy_bins, mut healthy_fns, mut healthy_complete, mut healthy_partial) = (0, 0, 0, 0);
+    let (mut healthy_bins, mut healthy_fns, mut healthy_complete, mut healthy_partial) =
+        (0, 0, 0, 0);
 
     for bin_path in &files {
         let file_name = bin_path
@@ -356,11 +362,10 @@ pub fn audit_path(target: &Path, opts: &PartialAuditOptions) -> Result<PartialAu
                         Some(DecompilationStatus::Complete)
                     ) || (res.decompilation_status.is_none()
                         && res.status == SweepResultStatus::Complete);
-                    let is_partial = matches!(
-                        res.decompilation_status,
-                        Some(DecompilationStatus::Partial)
-                    ) || (res.decompilation_status.is_none()
-                        && res.status == SweepResultStatus::Partial);
+                    let is_partial =
+                        matches!(res.decompilation_status, Some(DecompilationStatus::Partial))
+                            || (res.decompilation_status.is_none()
+                                && res.status == SweepResultStatus::Partial);
                     if is_complete {
                         b_complete += 1;
                     } else if is_partial {
@@ -489,7 +494,8 @@ pub fn audit_path(target: &Path, opts: &PartialAuditOptions) -> Result<PartialAu
         } else {
             0.0
         };
-        if health == "healthy" && b_checked >= 50 && pct >= 35.0 && unresolved_cont * 2 >= b_partial {
+        if health == "healthy" && b_checked >= 50 && pct >= 35.0 && unresolved_cont * 2 >= b_partial
+        {
             health = "vm_obfuscated".to_owned();
             health_note = Some(format!(
                 "high partial rate ({pct}%) dominated by unresolved indirect continuations"
@@ -530,7 +536,11 @@ pub fn audit_path(target: &Path, opts: &PartialAuditOptions) -> Result<PartialAu
             sample_address: format!("{addr:#x}"),
         })
         .collect();
-    top_opcodes.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.mnemonic.cmp(&b.mnemonic)));
+    top_opcodes.sort_by(|a, b| {
+        b.count
+            .cmp(&a.count)
+            .then_with(|| a.mnemonic.cmp(&b.mnemonic))
+    });
     top_opcodes.truncate(opts.top_opcodes);
 
     let total_partial_pct = if total_fns > 0 {

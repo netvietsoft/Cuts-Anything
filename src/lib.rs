@@ -425,9 +425,45 @@ pub mod fmod_unpack;
 pub mod mobile_game_kit;
 // Wave 15 (Clean-room Spine 2D binary .skel v3.7/3.8 & v4.0-4.2 -> JSON decoder).
 pub mod spine_skel;
+// Wave 16 + Big Update v1.3 modules.
+pub mod ai_model_inspect;
+pub mod android_art;
+pub mod chromium_pak;
+pub mod dotnet_bundle;
+pub mod ifps_ast;
+// Big Update v1.4 -> v2.0 modules.
+pub mod ai_query;
+pub mod android_vuln_taint;
+pub mod game_tape;
+pub mod python_ast;
+pub mod semantic_patch;
+pub mod xex2;
+pub mod xna_xnb;
+// Batch 2 OSS distillation modules (BU-13 -> BU-20).
+pub mod binsync_io;
+pub mod flutter_audit;
+pub mod go_resym;
+pub mod hex_pattern;
+pub mod js_deobf_unpack;
+pub mod trace_gen;
+pub mod ue_sdk_gen;
+// Cuts v3.0 strategic modules (V3-01 -> V3-08).
+pub mod apple_car_nib;
+pub mod bv_solver;
+pub mod electron_kit;
+pub mod ffi_stitcher;
+pub mod pdb_dwarf_bridge;
+// Cuts v4.0 ultimate suite modules (V4-01 -> V4-09).
+pub mod android_gadget;
+pub mod android_integrity;
+pub mod harness_gen;
+pub mod plxe;
+pub mod semantic_diff;
+pub mod struct_synth;
+pub mod unified_asset_extract;
+pub mod wxapkg;
 // Cuts v2.0 Big Update + IoT/MCU Endgame Suite: Chromium .pak, JS deobf, SWF AS3, SymExec, HexPat, HookGen, BinSync, ESP-IDF, MCU HEX/UF2/SVD, IoT Ecosystem, MCU Reconstruct (Cortex-M/ESP32/RISC-V), 2-Way IoT Modding (LVGL/LittleFS/SPIFFS/NVS/SR/P3), Intel 8051 (MCS-51), Firmware Diff, Hardware Bridge & Xtensa Jump Tables.
 pub mod binsync;
-pub mod chromium_pak;
 pub mod esp_idf;
 pub mod esp_symbols;
 pub mod fw_diff;

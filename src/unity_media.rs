@@ -19,6 +19,7 @@ use anyhow::{Context, Result, bail, ensure};
 use flate2::{Compression, Crc, write::ZlibEncoder};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
 use crate::unity_fs;
@@ -28,6 +29,7 @@ pub const MAX_MEDIA_ASSET_BYTES: usize = 256 * 1024 * 1024;
 const MAX_MEDIA_STREAM_BYTES: usize = 512 * 1024 * 1024;
 const MAX_SERIALIZED_TYPES: usize = 65_536;
 const MAX_SERIALIZED_OBJECTS: usize = 500_000;
+const MAX_UNITYFS_NODES: usize = 16_384;
 const MAX_TYPETREE_NODES: usize = 32_768;
 const MAX_TEXTURE_DIM: u32 = 16_384;
 const MAX_RGBA8_BYTES: usize = 128 * 1024 * 1024;
@@ -37,6 +39,7 @@ const MAX_RGBA8_BYTES: usize = 128 * 1024 * 1024;
 pub enum MediaKindFilter {
     All,
     Media,
+    Images,
     Textures,
     Sprites,
     Audio,
@@ -50,6 +53,7 @@ impl MediaKindFilter {
         match s.to_ascii_lowercase().as_str() {
             "all" | "" => Ok(Self::All),
             "media" | "h5" | "2d" => Ok(Self::Media),
+            "images" | "image" => Ok(Self::Images),
             "textures" | "texture" | "texture2d" | "png" => Ok(Self::Textures),
             "sprites" | "sprite" | "atlas" => Ok(Self::Sprites),
             "audio" | "audioclip" | "sound" => Ok(Self::Audio),
@@ -63,11 +67,14 @@ impl MediaKindFilter {
     }
 
     fn want_textures(self) -> bool {
-        matches!(self, Self::All | Self::Media | Self::Textures)
+        matches!(
+            self,
+            Self::All | Self::Media | Self::Images | Self::Textures
+        )
     }
 
     fn want_sprites(self) -> bool {
-        matches!(self, Self::All | Self::Media | Self::Sprites)
+        matches!(self, Self::All | Self::Media | Self::Images | Self::Sprites)
     }
 
     fn want_audio(self) -> bool {
@@ -268,6 +275,10 @@ pub struct ExtractedMesh {
 pub struct UnityMediaReport {
     pub status: String,
     pub source_kind: String,
+    #[serde(default)]
+    pub source_entries: Vec<UnityMediaSourceEntry>,
+    #[serde(default)]
+    pub class_format_coverage: Vec<UnityClassFormatCoverage>,
     pub unity_version: String,
     pub serialized_files_scanned: usize,
     pub streams_loaded: usize,
@@ -326,6 +337,25 @@ pub struct UnityMediaReport {
     pub manifest_path: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnityMediaSourceEntry {
+    pub split_name: String,
+    pub virtual_path: String,
+    pub byte_size: u64,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnityClassFormatCoverage {
+    pub class_id: i32,
+    pub format: String,
+    pub found: usize,
+    pub exported: usize,
+    pub unsupported: usize,
+}
+
 #[derive(Debug, Clone)]
 pub struct ExtractMediaOptions {
     pub kind: MediaKindFilter,
@@ -353,6 +383,7 @@ struct LoadedUnityMedia {
     source_kind: String,
     serialized_files: Vec<LoadedSerializedBlob>,
     streams: BTreeMap<String, Vec<u8>>,
+    source_entries: Vec<UnityMediaSourceEntry>,
 }
 
 struct DecodedTextureCache {
@@ -457,6 +488,36 @@ fn normalize_stream_key(name: &str) -> String {
     let cleaned = name.replace('\\', "/");
     let base = cleaned.rsplit('/').next().unwrap_or(&cleaned);
     base.to_ascii_lowercase()
+}
+
+fn source_scope(name: &str) -> &str {
+    name.split("::").next().unwrap_or(name)
+}
+
+fn store_stream(streams: &mut BTreeMap<String, Vec<u8>>, source: &str, key: String, data: Vec<u8>) {
+    match streams.get(&key) {
+        None => {
+            streams.insert(key, data);
+        }
+        Some(existing) if existing == &data => {}
+        Some(_) => {
+            // Keep the first basename for cross-file references, and preserve a
+            // differing resource with the same basename in another PAD split.
+            streams.insert(format!("{}::{key}", source_scope(source)), data);
+        }
+    }
+}
+
+fn find_stream<'a>(
+    streams: &'a BTreeMap<String, Vec<u8>>,
+    source: &str,
+    path: &str,
+) -> Option<&'a [u8]> {
+    let key = normalize_stream_key(path);
+    streams
+        .get(&format!("{}::{key}", source_scope(source)))
+        .or_else(|| streams.get(&key))
+        .map(Vec::as_slice)
 }
 
 fn is_stream_resource_name(lower: &str) -> bool {
@@ -651,6 +712,38 @@ fn expected_mip0_bytes(width: u32, height: u32, fmt: i32) -> Option<usize> {
     }
 }
 
+fn unique_cab_key(
+    base: &str,
+    bytes: &[u8],
+    serialized_files: &[LoadedSerializedBlob],
+    seen_cabs: &mut HashSet<String>,
+) -> Option<String> {
+    if !seen_cabs.contains(base) {
+        seen_cabs.insert(base.to_owned());
+        return Some(base.to_owned());
+    }
+    if serialized_files
+        .iter()
+        .any(|blob| blob.cab_key == base && blob.bytes == bytes)
+    {
+        return None;
+    }
+    // Different SerializedFiles can share a CAB basename in separate PAD splits.
+    // Keep both: fileID=0 resolves to this unique local key, while the original
+    // basename remains available for external PPtr references.
+    let hash = Sha256::digest(bytes);
+    let suffix = hash[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let key = format!("{base}@{suffix}");
+    if seen_cabs.insert(key.clone()) {
+        Some(key)
+    } else {
+        None
+    }
+}
+
 fn ingest_unityfs_bytes(
     bundle_source: &str,
     bytes: &[u8],
@@ -660,22 +753,14 @@ fn ingest_unityfs_bytes(
 ) {
     let len = bytes.len() as u64;
     let mut cur = Cursor::new(bytes);
-    let rep = unity_fs::inspect_reader(&mut cur, len, 0, 1024);
+    let rep = unity_fs::inspect_reader(&mut cur, len, 0, MAX_UNITYFS_NODES);
     if rep.status != "complete" {
         return;
     }
-    let bundle_label = normalize_stream_key(bundle_source);
+    let bundle_label = bundle_source.to_owned();
     for node in rep.nodes {
         let lower = node.path.to_ascii_lowercase();
         let key = normalize_stream_key(&node.path);
-        if is_stream_resource_name(&lower) {
-            if streams.contains_key(&key) {
-                continue;
-            }
-        } else if !seen_cabs.insert(key.clone()) {
-            // Skip duplicate shared `CAB-*` nodes repeated across Addressables bundles.
-            continue;
-        }
         let mut extracted = Vec::new();
         let limit = if is_stream_resource_name(&lower) {
             MAX_MEDIA_STREAM_BYTES as u64
@@ -688,11 +773,13 @@ fn ingest_unityfs_bytes(
             continue;
         }
         if is_stream_resource_name(&lower) {
-            streams.insert(key, extracted);
-        } else if looks_like_serialized_file(&extracted) {
+            store_stream(streams, bundle_source, key, extracted);
+        } else if looks_like_serialized_file(&extracted)
+            && let Some(cab_key) = unique_cab_key(&key, &extracted, serialized_files, seen_cabs)
+        {
             serialized_files.push(LoadedSerializedBlob {
-                cab_key: key,
-                bundle_source: bundle_label.clone(),
+                cab_key,
+                bundle_source: format!("{bundle_label}::{}", node.path),
                 bytes: extracted,
             });
         }
@@ -709,7 +796,7 @@ fn ingest_raw_blob(
     let lower = name.to_ascii_lowercase();
     let label = normalize_stream_key(name);
     if is_stream_resource_name(&lower) {
-        streams.insert(label, bytes);
+        store_stream(streams, name, label, bytes);
         return;
     }
     if unity_webgl::has_unity_web_data_magic(&bytes)
@@ -724,13 +811,21 @@ fn ingest_raw_blob(
                 let elower = entry.name.to_ascii_lowercase();
                 let ekey = normalize_stream_key(&entry.name);
                 if is_stream_resource_name(&elower) {
-                    streams.insert(ekey, slice.to_vec());
+                    store_stream(streams, name, ekey, slice.to_vec());
                 } else if unity_fs::has_magic(slice) {
-                    ingest_unityfs_bytes(&entry.name, slice, serialized_files, streams, seen_cabs);
-                } else if looks_like_serialized_file(slice) && seen_cabs.insert(ekey.clone()) {
+                    ingest_unityfs_bytes(
+                        &format!("{name}::{}", entry.name),
+                        slice,
+                        serialized_files,
+                        streams,
+                        seen_cabs,
+                    );
+                } else if looks_like_serialized_file(slice)
+                    && let Some(cab_key) = unique_cab_key(&ekey, slice, serialized_files, seen_cabs)
+                {
                     serialized_files.push(LoadedSerializedBlob {
-                        cab_key: ekey,
-                        bundle_source: label.clone(),
+                        cab_key,
+                        bundle_source: format!("{name}::{}", entry.name),
                         bytes: slice.to_vec(),
                     });
                 }
@@ -742,10 +837,12 @@ fn ingest_raw_blob(
         ingest_unityfs_bytes(name, &bytes, serialized_files, streams, seen_cabs);
         return;
     }
-    if looks_like_serialized_file(&bytes) && seen_cabs.insert(label.clone()) {
+    if looks_like_serialized_file(&bytes)
+        && let Some(cab_key) = unique_cab_key(&label, &bytes, serialized_files, seen_cabs)
+    {
         serialized_files.push(LoadedSerializedBlob {
-            cab_key: label.clone(),
-            bundle_source: label,
+            cab_key,
+            bundle_source: name.to_owned(),
             bytes,
         });
     }
@@ -790,7 +887,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
     if input.is_file() {
         if crate::split_apk::is_split_container_path(input) {
             let vc = crate::split_apk::VirtualSplitContainer::open(input)?;
-            let mut blobs = vc.read_entries_batch(|e| {
+            let is_candidate = |e: &crate::split_apk::SplitEntry| {
                 let lower = e.virtual_path.to_ascii_lowercase();
                 is_unity_media_archive_entry(&lower)
                     || is_stream_resource_name(&lower)
@@ -801,7 +898,57 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                     || lower.ends_with(".data.br")
                     || lower.ends_with(".data.gz")
                     || lower.ends_with(".data.unityweb")
-            })?;
+            };
+            let mut source_entries: Vec<UnityMediaSourceEntry> = vc
+                .entries
+                .iter()
+                .filter(|e| is_candidate(e))
+                .map(|e| UnityMediaSourceEntry {
+                    split_name: e.inner_apk.clone(),
+                    virtual_path: e.virtual_path.clone(),
+                    byte_size: e.size,
+                    status: "indexed".to_owned(),
+                    reason: None,
+                })
+                .collect();
+            // The fast batch reader can abort on a corrupt member. Preserve the rest
+            // of the PAD corpus by retrying entries individually only on that path.
+            let mut read_failures = HashMap::<(String, String), String>::new();
+            let mut blobs = match vc.read_entries_batch(&is_candidate) {
+                Ok(blobs) => blobs,
+                Err(batch_error) => {
+                    let mut recovered = Vec::new();
+                    for entry in vc.entries.iter().filter(|e| is_candidate(e)) {
+                        match vc.read_specific(&entry.inner_apk, &entry.virtual_path) {
+                            Ok(bytes) => recovered.push((
+                                entry.inner_apk.clone(),
+                                entry.virtual_path.clone(),
+                                bytes,
+                            )),
+                            Err(error) => {
+                                read_failures.insert(
+                                    (entry.inner_apk.clone(), entry.virtual_path.clone()),
+                                    format!("{batch_error}; retry: {error}"),
+                                );
+                            }
+                        }
+                    }
+                    recovered
+                }
+            };
+            let read_ok: HashSet<(String, String)> = blobs
+                .iter()
+                .map(|(apk, path, _)| (apk.clone(), path.clone()))
+                .collect();
+            for entry in &mut source_entries {
+                let key = (entry.split_name.clone(), entry.virtual_path.clone());
+                if read_ok.contains(&key) {
+                    entry.status = "read".to_owned();
+                } else {
+                    entry.status = "read_failed".to_owned();
+                    entry.reason = read_failures.remove(&key);
+                }
+            }
             let bundle_priority = |name: &str| -> u8 {
                 let low = name.to_ascii_lowercase();
                 if low.contains("globalgamemanagers") || low.contains("sharedassets") {
@@ -832,21 +979,23 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
             blobs.sort_by(|a, b| {
                 bundle_priority(&a.1)
                     .cmp(&bundle_priority(&b.1))
+                    .then_with(|| a.0.cmp(&b.0))
                     .then_with(|| a.1.cmp(&b.1))
             });
-            let mut split_groups: BTreeMap<String, Vec<(usize, Vec<u8>)>> = BTreeMap::new();
-            for (_, ename, buf) in blobs {
+            let mut split_groups: BTreeMap<(String, String), Vec<(usize, Vec<u8>)>> =
+                BTreeMap::new();
+            for (apk, ename, buf) in blobs {
                 let lower = ename.to_ascii_lowercase();
                 if let Some((prefix, idx_s)) = lower.rsplit_once(".split")
                     && let Ok(num) = idx_s.parse::<usize>()
                 {
                     split_groups
-                        .entry(prefix.to_owned())
+                        .entry((apk, prefix.to_owned()))
                         .or_default()
                         .push((num, buf));
                 } else {
                     ingest_raw_blob(
-                        &ename,
+                        &format!("{apk}::{ename}"),
                         buf,
                         &mut serialized_files,
                         &mut streams,
@@ -854,7 +1003,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                     );
                 }
             }
-            for (prefix, mut parts) in split_groups {
+            for ((apk, prefix), mut parts) in split_groups {
                 parts.sort_by_key(|(n, _)| *n);
                 let mut combined = Vec::new();
                 for (_, part) in parts {
@@ -863,7 +1012,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                     }
                 }
                 ingest_raw_blob(
-                    &prefix,
+                    &format!("{apk}::{prefix}"),
                     combined,
                     &mut serialized_files,
                     &mut streams,
@@ -874,6 +1023,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 source_kind: "split_apk_archive".to_owned(),
                 serialized_files,
                 streams,
+                source_entries,
             });
         }
         let ext = input
@@ -944,6 +1094,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
                 source_kind: "zip_archive".to_owned(),
                 serialized_files,
                 streams,
+                source_entries: Vec::new(),
             });
         }
 
@@ -997,6 +1148,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
             source_kind: source_kind.to_owned(),
             serialized_files,
             streams,
+            source_entries: Vec::new(),
         });
     }
 
@@ -1092,6 +1244,7 @@ fn load_unity_media_sources(input: &Path) -> Result<LoadedUnityMedia> {
         source_kind: "directory".to_owned(),
         serialized_files,
         streams,
+        source_entries: Vec::new(),
     })
 }
 
@@ -2716,6 +2869,7 @@ fn parse_mesh_asset(
     unity_version: &str,
     be: bool,
     streams: &BTreeMap<String, Vec<u8>>,
+    source: &str,
 ) -> Option<ParsedMeshData> {
     let mm = parse_unity_major_minor(unity_version);
     let mut pos = 0usize;
@@ -2835,8 +2989,7 @@ fn parse_mesh_asset(
         payload.get(pos..pos.checked_add(data_len)?)?
     } else {
         let (soff, ssz, spath) = find_mesh_stream_info(payload, pos, sf_version, be)?;
-        let skey = normalize_stream_key(&spath);
-        let buf = streams.get(&skey)?;
+        let buf = find_stream(streams, source, &spath)?;
         let start = usize::try_from(soff).ok()?;
         let end = start.checked_add(ssz as usize)?;
         buf.get(start..end)?
@@ -4646,6 +4799,83 @@ fn parse_scriptable_object_summary(
     }))
 }
 
+fn build_class_format_coverage(
+    parsed_files: &[ParsedSerializedMediaFile<'_>],
+    textures: &[ExtractedTexture],
+    sprites: &[ExtractedSprite],
+    audio: &[ExtractedAudio],
+    texts: &[ExtractedTextAsset],
+    fonts: &[ExtractedFont],
+    meshes: &[ExtractedMesh],
+) -> Vec<UnityClassFormatCoverage> {
+    let mut counts = BTreeMap::<(i32, String), (usize, usize, usize)>::new();
+    for parsed in parsed_files {
+        for object in &parsed.objects {
+            let format = match object.class_id {
+                28 => parse_texture2d(
+                    object.payload,
+                    parsed.version,
+                    &parsed.unity_version,
+                    parsed.big_endian,
+                )
+                .map(|tex| texture_format_name(tex.format_id).to_owned())
+                .unwrap_or_else(|| "unparsed".to_owned()),
+                83 => parse_audioclip(object.payload, parsed.big_endian)
+                    .map(|clip| audio_compression_format_name(clip.compression_format).to_owned())
+                    .unwrap_or_else(|| "unparsed".to_owned()),
+                213 => "sprite".to_owned(),
+                49 => "text_asset".to_owned(),
+                128 => "font".to_owned(),
+                43 => "mesh".to_owned(),
+                114 => "monobehaviour".to_owned(),
+                _ => continue,
+            };
+            counts.entry((object.class_id, format)).or_default().0 += 1;
+        }
+    }
+    let mut add_result = |class_id: i32, format: &str, status: &str| {
+        let counts = counts.entry((class_id, format.to_owned())).or_default();
+        if status == "exported" {
+            counts.1 += 1;
+        } else if matches!(
+            status,
+            "unsupported_format" | "missing_stream" | "encode_failed" | "parse_failed"
+        ) {
+            counts.2 += 1;
+        }
+    };
+    for item in textures {
+        add_result(28, &item.format_name, &item.status);
+    }
+    for item in sprites {
+        add_result(213, "sprite", &item.status);
+    }
+    for item in audio {
+        add_result(83, &item.compression_format_name, &item.status);
+    }
+    for item in texts {
+        add_result(49, "text_asset", &item.status);
+    }
+    for item in fonts {
+        add_result(128, "font", &item.status);
+    }
+    for item in meshes {
+        add_result(43, "mesh", &item.status);
+    }
+    counts
+        .into_iter()
+        .map(
+            |((class_id, format), (found, exported, unsupported))| UnityClassFormatCoverage {
+                class_id,
+                format,
+                found,
+                exported,
+                unsupported,
+            },
+        )
+        .collect()
+}
+
 /// Inspect or extract `Texture2D`, `Sprite`, `AudioClip`, `TextAsset`, `Font`, and `Mesh`
 /// assets from a Unity WebGL `.data`/`.data.br`/`.data.unityweb`, `UnityFS`, raw
 /// `SerializedFile`, `.apk`/`.zip`, or Unity build directory.
@@ -4688,8 +4918,18 @@ pub fn extract_unity_media_with_extras(
     }
     if loaded.serialized_files.is_empty() {
         return Ok(UnityMediaReport {
-            status: "no_unity_assets".to_owned(),
+            status: if loaded
+                .source_entries
+                .iter()
+                .any(|entry| entry.status == "read_failed")
+            {
+                "partial".to_owned()
+            } else {
+                "no_unity_assets".to_owned()
+            },
             source_kind: loaded.source_kind,
+            source_entries: loaded.source_entries,
+            class_format_coverage: Vec::new(),
             unity_version: String::new(),
             serialized_files_scanned: 0,
             streams_loaded: loaded.streams.len(),
@@ -4982,8 +5222,7 @@ pub fn extract_unity_media_with_extras(
                     let resolved_raw: Option<&[u8]> = if let Some(inline) = tex.raw_bytes {
                         Some(inline)
                     } else if let Some(ref spath) = tex.stream_path {
-                        let skey = normalize_stream_key(spath);
-                        loaded.streams.get(&skey).and_then(|buf| {
+                        find_stream(&loaded.streams, &parsed.bundle_source, spath).and_then(|buf| {
                             let start = usize::try_from(tex.stream_offset).ok()?;
                             let end = start.checked_add(tex.stream_size as usize)?;
                             buf.get(start..end)
@@ -5130,8 +5369,12 @@ pub fn extract_unity_media_with_extras(
                     let resolved_raw: Option<&[u8]> = if let Some(ref inline) = clip.inline_bytes {
                         Some(inline.as_slice())
                     } else if !clip.resource_source.is_empty() && clip.resource_size > 0 {
-                        let skey = normalize_stream_key(&clip.resource_source);
-                        loaded.streams.get(&skey).and_then(|buf| {
+                        find_stream(
+                            &loaded.streams,
+                            &parsed.bundle_source,
+                            &clip.resource_source,
+                        )
+                        .and_then(|buf| {
                             let start = usize::try_from(clip.resource_offset).ok()?;
                             let size = usize::try_from(clip.resource_size).ok()?;
                             let end = start.checked_add(size)?;
@@ -5303,6 +5546,7 @@ pub fn extract_unity_media_with_extras(
                     &parsed.unity_version,
                     parsed.big_endian,
                     &loaded.streams,
+                    &parsed.bundle_source,
                 ) else {
                     continue;
                 };
@@ -5908,8 +6152,26 @@ pub fn extract_unity_media_with_extras(
     }
 
     let mut report = UnityMediaReport {
-        status: "complete".to_owned(),
+        status: if loaded
+            .source_entries
+            .iter()
+            .any(|entry| entry.status == "read_failed")
+        {
+            "partial".to_owned()
+        } else {
+            "complete".to_owned()
+        },
         source_kind: loaded.source_kind,
+        source_entries: loaded.source_entries,
+        class_format_coverage: build_class_format_coverage(
+            &parsed_files,
+            &textures,
+            &sprites,
+            &audio,
+            &text_assets,
+            &fonts,
+            &meshes,
+        ),
         unity_version,
         serialized_files_scanned: parsed_files.len(),
         streams_loaded: loaded.streams.len(),
@@ -6322,6 +6584,22 @@ mod tests {
                 .ends_with(".wav")
         );
         assert_eq!(report.audio[2].detected_format, "fsb5_fadpcm_wav");
+        let rgba_coverage = report
+            .class_format_coverage
+            .iter()
+            .find(|item| item.class_id == 28 && item.format == "RGBA32")
+            .unwrap();
+        assert_eq!(rgba_coverage.found, 1);
+        assert_eq!(rgba_coverage.exported, 1);
+        assert_eq!(
+            report
+                .class_format_coverage
+                .iter()
+                .filter(|item| item.class_id == 83)
+                .map(|item| item.found)
+                .sum::<usize>(),
+            3
+        );
     }
 
     #[test]
@@ -6523,7 +6801,22 @@ mod tests {
             ("assets/bin/Data/sharedassets2.assets.split1", &sf[mid..]),
             ("assets/bin/Data/00000000000000000000000000000000", &sf),
         ]);
-        let xapk = make_zip(&[("UnityDataAssetPack.apk", &pack_apk)]);
+        let mut sf_other = sf.clone();
+        sf_other[48..59].copy_from_slice(b"6000.0.2f1\0");
+        let other_apk = make_zip(&[
+            (
+                "assets/bin/Data/sharedassets2.assets.split0",
+                &sf_other[..mid],
+            ),
+            (
+                "assets/bin/Data/sharedassets2.assets.split1",
+                &sf_other[mid..],
+            ),
+        ]);
+        let xapk = make_zip(&[
+            ("UnityDataAssetPack.apk", &pack_apk),
+            ("AddressablesAssetPack.apk", &other_apk),
+        ]);
         let xapk_path = dir.path().join("split_test.xapk");
         fs::write(&xapk_path, &xapk).unwrap();
 
@@ -6536,6 +6829,55 @@ mod tests {
             .collect();
         assert!(names.contains(&"sharedassets2.assets"));
         assert!(names.contains(&"00000000000000000000000000000000"));
+        assert!(
+            names
+                .iter()
+                .any(|name| name.starts_with("sharedassets2.assets@"))
+        );
+        assert!(loaded.serialized_files.iter().any(|blob| {
+            blob.bundle_source
+                .starts_with("AddressablesAssetPack.apk::assets/bin/data/sharedassets2.assets")
+        }));
+        assert_eq!(loaded.source_entries.len(), 5);
+        assert!(
+            loaded
+                .source_entries
+                .iter()
+                .all(|entry| entry.status == "read")
+        );
+    }
+
+    #[test]
+    fn scopes_duplicate_resource_streams_to_asset_pack() {
+        let mut streams = BTreeMap::new();
+        store_stream(
+            &mut streams,
+            "UnityDataAssetPack.apk::level.bundle",
+            "sharedassets0.resource".to_owned(),
+            b"from-data-pack".to_vec(),
+        );
+        store_stream(
+            &mut streams,
+            "AddressablesAssetPack.apk::scene.bundle",
+            "sharedassets0.resource".to_owned(),
+            b"from-addressables".to_vec(),
+        );
+        assert_eq!(
+            find_stream(
+                &streams,
+                "AddressablesAssetPack.apk::scene.bundle::CAB-test",
+                "sharedassets0.resource"
+            ),
+            Some(b"from-addressables".as_slice())
+        );
+        assert_eq!(
+            find_stream(
+                &streams,
+                "UnityDataAssetPack.apk::level.bundle::CAB-test",
+                "sharedassets0.resource"
+            ),
+            Some(b"from-data-pack".as_slice())
+        );
     }
 
     #[test]
