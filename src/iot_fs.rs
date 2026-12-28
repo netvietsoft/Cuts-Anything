@@ -117,11 +117,38 @@ fn decompress_sqsh_chunk(comp_id: u16, raw: &[u8], is_uncompressed: bool) -> Opt
     }
     match comp_id {
         1 => {
+            // gzip / zlib
             let mut out = Vec::new();
             ZlibDecoder::new(raw).read_to_end(&mut out).ok()?;
             Some(out)
         }
+        2 => {
+            // LZMA-Alone (13-byte header: props[1] + dict[4] + uncomp_size_le64[8] + stream)
+            if raw.len() < 14 {
+                return None;
+            }
+            let sz_raw = u64::from_le_bytes([
+                raw[5], raw[6], raw[7], raw[8], raw[9], raw[10], raw[11], raw[12],
+            ]);
+            let expected = if sz_raw == u64::MAX || sz_raw == 0 {
+                1024 * 1024
+            } else {
+                (sz_raw as usize).min(8 * 1024 * 1024)
+            };
+            // `upx_lzma_decompress` expects 5-byte props+dict followed by stream (or raw props)
+            let mut packed = Vec::with_capacity(raw.len() - 8);
+            packed.extend_from_slice(&raw[0..5]);
+            packed.extend_from_slice(&raw[13..]);
+            crate::upx::upx_lzma_decompress(&packed, expected).ok()
+        }
+        4 => {
+            // XZ (LZMA2 container) via built-in pure-Rust `pbzx_xz::decode`
+            let mut out = Vec::new();
+            crate::pbzx_xz::decode(raw, &mut out, 8 * 1024 * 1024).ok()?;
+            Some(out)
+        }
         6 => {
+            // zstd
             let mut dec = StreamingDecoder::new(raw).ok()?;
             let mut out = Vec::new();
             dec.read_to_end(&mut out).ok()?;

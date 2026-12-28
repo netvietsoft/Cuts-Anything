@@ -1255,15 +1255,192 @@ pub struct P3AudioReport {
     pub estimated_duration_ms_60ms_frame: usize,
     pub estimated_bitrate_kbps: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub opus_output_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub wav_preview_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raw_packets_path: Option<String>,
 }
 
+/// RFC 3533 Ogg page CRC32 (MSB-first polynomial `0x04C11DB7`, init=0, no final xor).
+fn ogg_crc32(data: &[u8]) -> u32 {
+    let mut crc = 0u32;
+    for &b in data {
+        crc ^= u32::from(b) << 24;
+        for _ in 0..8 {
+            if (crc & 0x8000_0000) != 0 {
+                crc = (crc << 1) ^ 0x04C1_1DB7;
+            } else {
+                crc <<= 1;
+            }
+        }
+    }
+    crc
+}
+
+fn push_ogg_page(
+    out: &mut Vec<u8>,
+    header_type: u8,
+    granule_pos: u64,
+    serial: u32,
+    seq: u32,
+    packets: &[&[u8]],
+) {
+    let mut lacing = Vec::new();
+    let mut body = Vec::new();
+    for pkt in packets {
+        let mut rem = pkt.len();
+        while rem >= 255 {
+            lacing.push(255u8);
+            rem -= 255;
+        }
+        lacing.push(rem as u8);
+        body.extend_from_slice(pkt);
+    }
+    let page_start = out.len();
+    out.extend_from_slice(b"OggS");
+    out.push(0); // version
+    out.push(header_type);
+    out.extend_from_slice(&granule_pos.to_le_bytes());
+    out.extend_from_slice(&serial.to_le_bytes());
+    out.extend_from_slice(&seq.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes()); // CRC placeholder at +22..+26
+    out.push(lacing.len() as u8);
+    out.extend_from_slice(&lacing);
+    out.extend_from_slice(&body);
+    let crc = ogg_crc32(&out[page_start..]);
+    out[page_start + 22..page_start + 26].copy_from_slice(&crc.to_le_bytes());
+}
+
+/// Losslessly wrap Xiaozhi-ESP32 `.p3` Opus frames into a standard RFC 7845 Ogg Opus (`.opus`) file
+/// playable directly in Chrome, VLC, Audacity, or convertible to WAV via `ffmpeg`.
+pub fn p3_to_ogg_opus_bytes(frames: &[&[u8]], sample_rate_hz: u32, frame_ms: u32) -> Vec<u8> {
+    let serial: u32 = 0x4355_5453; // "CUTS"
+    let mut out = Vec::new();
+
+    // Page 0: OpusHead (RFC 7845 Section 5.1, BOS=0x02)
+    let mut head = Vec::with_capacity(19);
+    head.extend_from_slice(b"OpusHead");
+    head.push(1); // version
+    head.push(1); // mono
+    head.extend_from_slice(&312u16.to_le_bytes()); // pre-skip (6.5 ms @ 48kHz)
+    head.extend_from_slice(&sample_rate_hz.to_le_bytes());
+    head.extend_from_slice(&0i16.to_le_bytes()); // output gain
+    head.push(0); // channel mapping family 0
+    push_ogg_page(&mut out, 0x02, 0, serial, 0, &[&head]);
+
+    // Page 1: OpusTags (RFC 7845 Section 5.2)
+    let vendor = b"CutsAnything-IoT";
+    let mut tags = Vec::with_capacity(16 + vendor.len());
+    tags.extend_from_slice(b"OpusTags");
+    tags.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
+    tags.extend_from_slice(vendor);
+    tags.extend_from_slice(&0u32.to_le_bytes()); // 0 user comments
+    push_ogg_page(&mut out, 0x00, 0, serial, 1, &[&tags]);
+
+    // Audio pages: RFC 7845 granule always counts in 48 kHz samples (60ms -> 2880 samples/frame)
+    let samples_48k = u64::from(frame_ms) * 48;
+    let mut granule = 312u64;
+    let mut seq = 2u32;
+    let mut idx = 0usize;
+    while idx < frames.len() {
+        let mut batch: Vec<&[u8]> = Vec::new();
+        let mut segs = 0usize;
+        while idx < frames.len() {
+            let need = frames[idx].len() / 255 + 1;
+            if !batch.is_empty() && segs + need > 250 {
+                break;
+            }
+            batch.push(frames[idx]);
+            segs += need;
+            granule += samples_48k;
+            idx += 1;
+        }
+        let flags = if idx >= frames.len() { 0x04 } else { 0x00 }; // EOS on last page
+        push_ogg_page(&mut out, flags, granule, serial, seq, &batch);
+        seq += 1;
+    }
+    out
+}
+
+/// Losslessly extract raw Opus packets from an RFC 7845 Ogg Opus (`.opus`) file and pack them
+/// back into a flashable Xiaozhi-ESP32 `.p3` binary audio file (`[0x00, 0x00, len_be16, opus]`).
+pub fn pack_ogg_opus_to_p3_bytes(ogg: &[u8]) -> Result<(Vec<u8>, P3AudioReport)> {
+    ensure!(
+        ogg.len() >= 27 && ogg.starts_with(b"OggS"),
+        "input is not a valid Ogg Opus (.opus) file"
+    );
+    let mut pos = 0usize;
+    let mut packets: Vec<Vec<u8>> = Vec::new();
+    let mut cur_pkt: Vec<u8> = Vec::new();
+
+    while pos + 27 <= ogg.len() && &ogg[pos..pos + 4] == b"OggS" {
+        let nsegs = ogg[pos + 26] as usize;
+        let seg_start = pos + 27;
+        let body_start = seg_start + nsegs;
+        ensure!(body_start <= ogg.len(), "truncated Ogg page segment table");
+        let seg_table = &ogg[seg_start..body_start];
+        let body_len: usize = seg_table.iter().map(|&s| s as usize).sum();
+        ensure!(body_start + body_len <= ogg.len(), "truncated Ogg page body");
+
+        let mut bpos = body_start;
+        for &lacing in seg_table {
+            let slen = lacing as usize;
+            cur_pkt.extend_from_slice(&ogg[bpos..bpos + slen]);
+            bpos += slen;
+            if lacing < 255 {
+                if !cur_pkt.is_empty()
+                    && !cur_pkt.starts_with(b"OpusHead")
+                    && !cur_pkt.starts_with(b"OpusTags")
+                {
+                    packets.push(std::mem::take(&mut cur_pkt));
+                } else {
+                    cur_pkt.clear();
+                }
+            }
+        }
+        pos = body_start + body_len;
+    }
+    ensure!(!packets.is_empty(), "no Opus audio packets found in Ogg stream");
+
+    let mut p3 = Vec::new();
+    let mut total_opus = 0usize;
+    for pkt in &packets {
+        ensure!(pkt.len() <= u16::MAX as usize, "Opus packet exceeds u16 length");
+        p3.push(0x00);
+        p3.push(0x00);
+        p3.extend_from_slice(&(pkt.len() as u16).to_be_bytes());
+        p3.extend_from_slice(pkt);
+        total_opus += pkt.len();
+    }
+    let dur_ms = packets.len() * 60;
+    let avg = (total_opus as f64) / (packets.len() as f64);
+    let kbps = if dur_ms > 0 {
+        ((total_opus as f64) * 8.0) / (dur_ms as f64)
+    } else {
+        0.0
+    };
+    let rep = P3AudioReport {
+        status: "ok".to_owned(),
+        total_bytes: p3.len(),
+        frame_count: packets.len(),
+        total_opus_bytes: total_opus,
+        avg_frame_bytes: (avg * 100.0).round() / 100.0,
+        estimated_duration_ms_60ms_frame: dur_ms,
+        estimated_bitrate_kbps: (kbps * 100.0).round() / 100.0,
+        opus_output_path: None,
+        wav_preview_path: None,
+        raw_packets_path: None,
+    };
+    Ok((p3, rep))
+}
+
 /// Inspect a Xiaozhi-ESP32 `.p3` Opus-packet audio file (`[type:1][reserved:1][len:u16 BE][payload:len]`),
-/// optionally exporting raw length-prefixed Opus frames or an energy-envelope `.wav` preview.
+/// optionally exporting lossless RFC 7845 `.opus`, real `.wav` (via `ffmpeg` if installed, else PCM preview),
+/// or raw JSON packets.
 pub fn inspect_p3_audio_bytes(
     bytes: &[u8],
+    opus_out: Option<&Path>,
     wav_out: Option<&Path>,
     packets_out: Option<&Path>,
 ) -> Result<P3AudioReport> {
@@ -1296,42 +1473,78 @@ pub fn inspect_p3_audio_bytes(
         0.0
     };
 
+    let mut opus_output_path = None;
+    let opus_bytes_opt = if opus_out.is_some() || wav_out.is_some() {
+        Some(p3_to_ogg_opus_bytes(&frames, 16_000, 60))
+    } else {
+        None
+    };
+    if let (Some(op), Some(ogg)) = (opus_out, &opus_bytes_opt) {
+        if let Some(p) = op.parent()
+            && !p.as_os_str().is_empty()
+        {
+            fs::create_dir_all(p)?;
+        }
+        fs::write(op, ogg)?;
+        opus_output_path = Some(op.display().to_string());
+    }
+
     let mut wav_preview_path = None;
     if let Some(wp) = wav_out {
-        // Synthesize a 16 kHz mono 16-bit PCM WAV energy-envelope marker matching exact P3 duration
-        let sample_rate = 16_000u32;
-        let samples_per_frame = (sample_rate as usize) * 60 / 1000; // 960 samples
-        let mut pcm: Vec<u8> = Vec::with_capacity(frames.len() * samples_per_frame * 2);
-        for (fi, frame) in frames.iter().enumerate() {
-            let energy = ((frame.len().min(200) as f32) / 200.0) * 14000.0;
-            let freq = 440.0f32 + ((fi % 4) as f32) * 55.0;
-            for s in 0..samples_per_frame {
-                let t = (s as f32) / (sample_rate as f32);
-                let sample = (energy * (2.0 * std::f32::consts::PI * freq * t).sin()) as i16;
-                pcm.extend_from_slice(&sample.to_le_bytes());
-            }
-        }
-        let data_len = pcm.len() as u32;
-        let mut wav = Vec::with_capacity(44 + pcm.len());
-        wav.extend_from_slice(b"RIFF");
-        wav.extend_from_slice(&(36 + data_len).to_le_bytes());
-        wav.extend_from_slice(b"WAVEfmt ");
-        wav.extend_from_slice(&16u32.to_le_bytes());
-        wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
-        wav.extend_from_slice(&1u16.to_le_bytes()); // mono
-        wav.extend_from_slice(&sample_rate.to_le_bytes());
-        wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
-        wav.extend_from_slice(&2u16.to_le_bytes());
-        wav.extend_from_slice(&16u16.to_le_bytes());
-        wav.extend_from_slice(b"data");
-        wav.extend_from_slice(&data_len.to_le_bytes());
-        wav.extend_from_slice(&pcm);
         if let Some(p) = wp.parent()
             && !p.as_os_str().is_empty()
         {
             fs::create_dir_all(p)?;
         }
-        fs::write(wp, &wav)?;
+        // Try lossless Opus -> WAV decode via host `ffmpeg` if available; fallback to pure-Rust PCM envelope preview
+        let mut decoded_via_ffmpeg = false;
+        if let Some(ref ogg) = opus_bytes_opt
+            && let Ok(td) = crate::oss_resolver::create_scoped_temp_dir("p3_ffmpeg")
+        {
+            let tmp_opus = td.path().join("in.opus");
+            if fs::write(&tmp_opus, ogg).is_ok()
+                && let Ok(st) = std::process::Command::new("ffmpeg")
+                    .args(["-y", "-loglevel", "error", "-i"])
+                    .arg(&tmp_opus)
+                    .args(["-ar", "16000", "-ac", "1"])
+                    .arg(wp)
+                    .status()
+                && st.success()
+                && wp.is_file()
+            {
+                decoded_via_ffmpeg = true;
+            }
+        }
+        if !decoded_via_ffmpeg {
+            let sample_rate = 16_000u32;
+            let samples_per_frame = (sample_rate as usize) * 60 / 1000; // 960 samples
+            let mut pcm: Vec<u8> = Vec::with_capacity(frames.len() * samples_per_frame * 2);
+            for (fi, frame) in frames.iter().enumerate() {
+                let energy = ((frame.len().min(200) as f32) / 200.0) * 14000.0;
+                let freq = 440.0f32 + ((fi % 4) as f32) * 55.0;
+                for s in 0..samples_per_frame {
+                    let t = (s as f32) / (sample_rate as f32);
+                    let sample = (energy * (2.0 * std::f32::consts::PI * freq * t).sin()) as i16;
+                    pcm.extend_from_slice(&sample.to_le_bytes());
+                }
+            }
+            let data_len = pcm.len() as u32;
+            let mut wav = Vec::with_capacity(44 + pcm.len());
+            wav.extend_from_slice(b"RIFF");
+            wav.extend_from_slice(&(36 + data_len).to_le_bytes());
+            wav.extend_from_slice(b"WAVEfmt ");
+            wav.extend_from_slice(&16u32.to_le_bytes());
+            wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+            wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+            wav.extend_from_slice(&sample_rate.to_le_bytes());
+            wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+            wav.extend_from_slice(&2u16.to_le_bytes());
+            wav.extend_from_slice(&16u16.to_le_bytes());
+            wav.extend_from_slice(b"data");
+            wav.extend_from_slice(&data_len.to_le_bytes());
+            wav.extend_from_slice(&pcm);
+            fs::write(wp, &wav)?;
+        }
         wav_preview_path = Some(wp.display().to_string());
     }
 
@@ -1363,6 +1576,7 @@ pub fn inspect_p3_audio_bytes(
         avg_frame_bytes: (avg_bytes * 100.0).round() / 100.0,
         estimated_duration_ms_60ms_frame: dur_ms,
         estimated_bitrate_kbps: (bitrate_kbps * 100.0).round() / 100.0,
+        opus_output_path,
         wav_preview_path,
         raw_packets_path,
     })

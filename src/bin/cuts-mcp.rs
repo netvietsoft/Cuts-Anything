@@ -18322,7 +18322,7 @@ impl Cuts {
         self.run(Lane::Heavy, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
             let bytes = fs::read(&path)?;
-            let rep = cuts::iot_modding::inspect_p3_audio_bytes(&bytes, None, None)?;
+            let rep = cuts::iot_modding::inspect_p3_audio_bytes(&bytes, None, None, None)?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -18371,6 +18371,18 @@ impl Cuts {
             Ok(serde_json::to_value(rep)?)
         })
         .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Read-only probe of installed developer MCU flashing tools (esptool, probe-rs, openocd, stm32flash, avrdude, pio, ffmpeg) and visible host serial/COM ports."
+    )]
+    async fn probe_hardware_bridge(&self) -> CallToolResult {
+        let rep = cuts::hw_bridge::probe_hardware_bridge();
+        match serde_json::to_value(rep) {
+            Ok(val) => CallToolResult::structured(val),
+            Err(err) => failure(err.into()),
+        }
     }
 }
 
@@ -26379,6 +26391,7 @@ mod tests {
                 "match_similarity",
                 "preparation_status",
                 "preview_clean_code",
+                "probe_hardware_bridge",
                 "profile_iot_firmware",
                 "pyc_sweep_progress",
                 "read_android_jni_binding",

@@ -439,34 +439,26 @@ fn sanitize_c_ident(raw: &str) -> String {
     }
 }
 
-/// Read null-terminated ASCII string at `vaddr` from an `Image` if readable.
+/// Read null-terminated ASCII string at `vaddr` from ANY mapped segment (DROM / RODATA / IROM).
 fn read_cstr_at(image: &Image, vaddr: u64) -> Option<String> {
-    let mut buf = [0u8; 96];
-    let mut len = 0usize;
-    for chunk_off in (0..96).step_by(16) {
-        let Ok(ev) = image.read_code_evidence(vaddr.wrapping_add(chunk_off as u64), 16) else {
-            break;
-        };
-        for &b in &ev.bytes {
-            if b == 0 {
-                return if len >= 3 {
-                    std::str::from_utf8(&buf[..len]).ok().map(str::to_owned)
-                } else {
-                    None
-                };
-            }
-            if !(0x20..=0x7E).contains(&b) {
-                return None;
-            }
-            buf[len] = b;
-            len += 1;
-            if len >= buf.len() {
-                break;
-            }
-        }
+    let mapped = image.read_mapped_prefix(vaddr, 96).ok()?;
+    if mapped.bytes.is_empty() {
+        return None;
     }
-    if len >= 4 {
-        std::str::from_utf8(&buf[..len]).ok().map(str::to_owned)
+    let mut len = 0usize;
+    for &b in &mapped.bytes {
+        if b == 0 {
+            break;
+        }
+        if !(0x20..=0x7E).contains(&b) {
+            return None;
+        }
+        len += 1;
+    }
+    if len >= 3 {
+        std::str::from_utf8(&mapped.bytes[..len])
+            .ok()
+            .map(str::to_owned)
     } else {
         None
     }
@@ -580,14 +572,28 @@ fn discover_cortex_m_functions(
     map.into_iter().collect()
 }
 
-/// Inspect `l32r` literal targets inside an Xtensa function graph to find a readable
-/// DROM/RODATA string hint (such as an `ESP_LOG` tag or `.cc` path) for automatic naming.
-fn infer_name_from_graph_literals(
+/// Resolved literal-pool evidence collected from `l32r` instructions in an Xtensa function.
+struct XtensaLiteralContext {
+    name_hint: Option<(String, String)>,
+    resolved_literals: BTreeMap<u64, u32>,
+    string_literals: BTreeMap<u64, String>,
+    mmio_addresses: BTreeSet<u32>,
+}
+
+/// Inspect `l32r` literal targets inside an Xtensa function graph using `Image::read_mapped_bytes`
+/// to resolve DROM C-strings, MMIO register constants (`0x600xxxxx`/`0x3FFxxxxx`), and ROM calls.
+fn collect_graph_literals(
     image: &Image,
     graph: &analysis::FunctionGraph,
     rom_map: &BTreeMap<u32, &'static str>,
     rom_hits: &mut BTreeSet<String>,
-) -> Option<(String, String)> {
+) -> XtensaLiteralContext {
+    let mut ctx = XtensaLiteralContext {
+        name_hint: None,
+        resolved_literals: BTreeMap::new(),
+        string_literals: BTreeMap::new(),
+        mmio_addresses: BTreeSet::new(),
+    };
     for &callee in &graph.call_targets {
         if let Some(&sym) = rom_map.get(&(callee as u32)) {
             rom_hits.insert(format!("{sym}@0x{callee:08x}"));
@@ -595,26 +601,44 @@ fn infer_name_from_graph_literals(
     }
     for block in &graph.blocks {
         for ins in &block.instructions {
-            // Check Xtensa `l32r aN, 0x...` -> read 32-bit literal pointer -> read C-string
             if ins.text.starts_with("l32r ")
                 && let Some(hex_pos) = ins.text.find("0x")
             {
                 let hex_str = ins.text[hex_pos + 2..]
                     .trim_end_matches(|c: char| !c.is_ascii_hexdigit());
                 if let Ok(lit_addr) = u64::from_str_radix(hex_str, 16)
-                    && let Ok(ev) = image.read_code_evidence(lit_addr, 4)
-                    && ev.bytes.len() == 4
+                    && let Ok(mapped) = image.read_mapped_bytes(lit_addr, 4)
+                    && mapped.bytes.len() == 4
                 {
-                    let ptr = u32::from_le_bytes([ev.bytes[0], ev.bytes[1], ev.bytes[2], ev.bytes[3]]);
-                    if let Some(s) = read_cstr_at(image, u64::from(ptr)) {
+                    let val = u32::from_le_bytes([
+                        mapped.bytes[0],
+                        mapped.bytes[1],
+                        mapped.bytes[2],
+                        mapped.bytes[3],
+                    ]);
+                    ctx.resolved_literals.insert(lit_addr, val);
+                    if let Some(&sym) = rom_map.get(&val) {
+                        rom_hits.insert(format!("{sym}@0x{val:08x}"));
+                    }
+                    // Detect ESP32 / ESP32-S3 / STM32 peripheral MMIO address ranges
+                    if (0x6000_0000..=0x600F_FFFF).contains(&val)
+                        || (0x3FF0_0000..=0x3FFF_FFFF).contains(&val)
+                        || (0x4000_0000..=0x4007_FFFF).contains(&val)
+                    {
+                        ctx.mmio_addresses.insert(val);
+                    }
+                    if let Some(s) = read_cstr_at(image, u64::from(val)) {
                         let clean = s.trim();
                         if clean.len() >= 3
-                            && clean.len() <= 64
+                            && clean.len() <= 80
                             && clean.chars().any(|c| c.is_ascii_alphabetic())
                         {
-                            let ident = sanitize_c_ident(clean);
-                            if ident.len() >= 3 {
-                                return Some((ident, clean.to_owned()));
+                            ctx.string_literals.insert(lit_addr, clean.to_owned());
+                            if ctx.name_hint.is_none() {
+                                let ident = sanitize_c_ident(clean);
+                                if ident.len() >= 3 {
+                                    ctx.name_hint = Some((ident, clean.to_owned()));
+                                }
                             }
                         }
                     }
@@ -622,7 +646,38 @@ fn infer_name_from_graph_literals(
             }
         }
     }
-    None
+    ctx
+}
+
+/// Enrich decompiled Xtensa C pseudocode by inlining resolved `l32r` literal constants, DROM
+/// string literals, and MMIO register hex addresses so CMSIS-SVD annotation names peripherals.
+fn enrich_xtensa_pseudocode(raw_c: &str, ctx: &XtensaLiteralContext) -> String {
+    let mut out = String::with_capacity(raw_c.len() + 256);
+    if !ctx.string_literals.is_empty() || !ctx.mmio_addresses.is_empty() {
+        for (lit_addr, s) in ctx.string_literals.iter().take(6) {
+            let _ = writeln!(out, "// l32r[0x{lit_addr:08x}] -> {s:?}");
+        }
+        for &mmio in ctx.mmio_addresses.iter().take(8) {
+            let _ = writeln!(out, "// l32r MMIO ref: 0x{mmio:08x}");
+        }
+    }
+    let mut body = raw_c.to_owned();
+    for (lit_addr, val) in &ctx.resolved_literals {
+        let needle_lo = format!("0x{lit_addr:x}");
+        let needle_pad = format!("0x{lit_addr:08x}");
+        let annot = if let Some(s) = ctx.string_literals.get(lit_addr) {
+            format!("0x{lit_addr:x} /* = {s:?} */")
+        } else {
+            format!("0x{lit_addr:x} /* = 0x{val:08x} */")
+        };
+        if body.contains(&needle_pad) {
+            body = body.replace(&needle_pad, &annot);
+        } else if body.contains(&needle_lo) {
+            body = body.replace(&needle_lo, &annot);
+        }
+    }
+    out.push_str(&body);
+    out
 }
 
 fn decompile_single_function(
@@ -881,10 +936,10 @@ pub fn reconstruct_mcu_firmware(
         if instr_count == 0 {
             continue;
         }
-        let lit_hint = infer_name_from_graph_literals(&image, &graph, &rom_table, &mut rom_hits);
+        let lit_ctx = collect_graph_literals(&image, &graph, &rom_table, &mut rom_hits);
         let base_name = if let Some(n) = explicit_name {
             n
-        } else if let Some((ref ident, _)) = lit_hint {
+        } else if let Some((ref ident, _)) = lit_ctx.name_hint {
             format!("{ident}_{addr:08x}")
         } else if addr == u64::from(entry_addr & !1) {
             "app_entry".to_owned()
@@ -897,11 +952,12 @@ pub fn reconstruct_mcu_firmware(
             format!("{base_name}_{addr:x}")
         };
 
+        let enriched_c = enrich_xtensa_pseudocode(&raw_c, &lit_ctx);
         let (annotated_c, svd_hits) = if let Some(ref svd) = svd_map {
-            let (txt, hits, _) = mcu_formats::annotate_source_with_svd(&raw_c, svd);
+            let (txt, hits, _) = mcu_formats::annotate_source_with_svd(&enriched_c, svd);
             (txt, hits)
         } else {
-            (raw_c, 0)
+            (enriched_c, 0)
         };
         total_svd += svd_hits;
         if graph.status == AnalysisStatus::Complete {
@@ -911,7 +967,7 @@ pub fn reconstruct_mcu_firmware(
             address: addr,
             address_hex: format!("0x{addr:08x}"),
             name: final_name,
-            source_hint: lit_hint.map(|(_, s)| s),
+            source_hint: lit_ctx.name_hint.map(|(_, s)| s),
             analysis_status: match graph.status {
                 AnalysisStatus::Complete => "complete".to_owned(),
                 AnalysisStatus::Partial => "partial".to_owned(),

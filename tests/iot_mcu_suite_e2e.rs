@@ -240,11 +240,24 @@ fn esp_sr_models_and_xiaozhi_p3_audio() {
         p3.extend_from_slice(&[0x00, 0x00, 0x00, 40]);
         p3.extend_from_slice(&vec![0xA0 + i; 40]);
     }
+    let opus_p = td.path().join("voice.opus");
     let wav_p = td.path().join("preview.wav");
     let pkt_p = td.path().join("packets.json");
-    let p3_rep = cuts::iot_modding::inspect_p3_audio_bytes(&p3, Some(&wav_p), Some(&pkt_p)).unwrap();
+    let p3_rep = cuts::iot_modding::inspect_p3_audio_bytes(
+        &p3,
+        Some(&opus_p),
+        Some(&wav_p),
+        Some(&pkt_p),
+    )
+    .unwrap();
     assert_eq!(p3_rep.frame_count, 5);
     assert_eq!(p3_rep.estimated_duration_ms_60ms_frame, 300);
+    let ogg_bytes = fs::read(&opus_p).unwrap();
+    assert!(ogg_bytes.starts_with(b"OggS"));
+    // Lossless round-trip: Ogg Opus -> Xiaozhi .p3 must match original byte-for-byte!
+    let (repacked_p3, pk_rep) = cuts::iot_modding::pack_ogg_opus_to_p3_bytes(&ogg_bytes).unwrap();
+    assert_eq!(pk_rep.frame_count, 5);
+    assert_eq!(repacked_p3, p3, "lossless .p3 <-> .opus round-trip must be byte-exact");
     assert!(fs::read(&wav_p).unwrap().starts_with(b"RIFF"));
     assert!(pkt_p.is_file());
 }
@@ -386,4 +399,111 @@ fn fw_diff_and_studio_iot_workbench_export() {
     let html = fs::read_to_string(&html_out).unwrap();
     assert!(html.contains("id=\"view-iot\""));
     assert!(html.contains("renderIotView"));
+}
+
+#[test]
+fn xtensa_longcalls_resolve_complete_and_capture_call_target() {
+    let td = cuts::oss_resolver::create_scoped_temp_dir("xtensa_longcall_e2e").unwrap();
+    // Layout at 0x4200_0000:
+    //   0x4200_0000: literal pool word = 0x4000_0548 (ESP32-S3 esp_rom_printf!)
+    //   0x4200_0004: entry a1, 32       (36 41 00)
+    //   0x4200_0007: l32r a8, 0x42000000
+    //     PC=0x42000007 -> ((PC+3)&!3) = 0x42000008; offset = -8 -> imm16 = -2 = 0xFFFE
+    //     l32r encoding: op0=1, t=8 -> byte0 = 0x81, imm16 LE = 0xFE, 0xFF
+    //   0x4200_000A: callx8 a8          (e0 08 00)
+    //   0x4200_000D: retw.n             (1d f0)
+    let mut code = Vec::new();
+    code.extend_from_slice(&0x4000_0548u32.to_le_bytes()); // 0x42000000
+    code.extend_from_slice(&[
+        0x36, 0x41, 0x00, // 0x42000004: entry a1, 32
+        0x81, 0xFE, 0xFF, // 0x42000007: l32r a8, 0x42000000
+        0xE0, 0x08, 0x00, // 0x4200000A: callx8 a8
+        0x1D, 0xF0, // 0x4200000D: retw.n
+        0x00,
+    ]);
+    let elf = cuts::mcu_reconstruct::synthesize_flat_elf32(
+        &code,
+        0x4200_0000,
+        0x4200_0004,
+        94, // EM_XTENSA
+        0x300,
+        &[("longcall_fn".to_owned(), 0x4200_0004)],
+    );
+    let elf_p = td.path().join("longcall.elf");
+    fs::write(&elf_p, &elf).unwrap();
+
+    let img = cuts::image::Image::open(&elf_p).unwrap();
+    let graph = cuts::analysis::analyze_function(
+        &img,
+        0x4200_0004,
+        cuts::analysis::Limits {
+            max_instructions: 64,
+            max_blocks: 16,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        graph.status,
+        cuts::analysis::AnalysisStatus::Complete,
+        "Xtensa -mlongcalls (l32r+callx8) must resolve Complete: {:?}",
+        graph.warnings
+    );
+    assert!(
+        graph.call_targets.contains(&0x4000_0548),
+        "expected resolved ROM target 0x40000548 in call_targets: {:?}",
+        graph.call_targets
+    );
+}
+
+#[test]
+fn hardware_bridge_probe_and_safe_dry_run_validation() {
+    let probe = cuts::hw_bridge::probe_hardware_bridge();
+    assert_eq!(probe.status, "ok");
+    assert!(probe.tools.iter().any(|t| t.name == "esptool"));
+
+    let td = cuts::oss_resolver::create_scoped_temp_dir("hw_bridge_e2e").unwrap();
+    let dump_plan = cuts::hw_bridge::run_hw_dump(&cuts::hw_bridge::HwDumpParams {
+        tool: "esptool".into(),
+        port: Some("COM3".into()),
+        chip: "esp32s3".into(),
+        baud: 460800,
+        offset: 0x0,
+        size: 0x400000,
+        out_path: td.path().join("dump.bin"),
+        auto_reconstruct: None,
+        confirm: false,
+    })
+    .unwrap();
+    assert_eq!(dump_plan.status, "dry_run");
+    assert!(dump_plan.dry_run);
+    assert!(dump_plan.command_preview.contains("read_flash 0x0 0x400000"));
+
+    // Unsafe shell metacharacters in port must be rejected!
+    let bad = cuts::hw_bridge::run_hw_dump(&cuts::hw_bridge::HwDumpParams {
+        tool: "esptool".into(),
+        port: Some("COM3;calc".into()),
+        chip: "esp32s3".into(),
+        baud: 460800,
+        offset: 0x0,
+        size: 0x1000,
+        out_path: td.path().join("x.bin"),
+        auto_reconstruct: None,
+        confirm: false,
+    });
+    assert!(bad.is_err(), "shell metacharacters in port must be rejected");
+
+    let fw = td.path().join("assets.bin");
+    fs::write(&fw, b"DUMMY_ASSET").unwrap();
+    let flash_plan = cuts::hw_bridge::run_hw_flash(&cuts::hw_bridge::HwFlashParams {
+        tool: "esptool".into(),
+        port: Some("COM3".into()),
+        chip: "esp32s3".into(),
+        baud: 460800,
+        offset: 0x800000,
+        input_path: fw,
+        confirm: false,
+    })
+    .unwrap();
+    assert_eq!(flash_plan.status, "dry_run");
+    assert!(flash_plan.command_preview.contains("write_flash 0x800000"));
 }

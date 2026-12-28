@@ -32,9 +32,14 @@ pub(crate) const SAR: &str = "xt_sar";
 pub(crate) const LBEG: &str = "xt_lbeg";
 pub(crate) const LEND: &str = "xt_lend";
 pub(crate) const LCOUNT: &str = "xt_lcount";
+pub(crate) const SCOMPARE1: &str = "xt_scompare1";
 pub(crate) const A: [&str; 16] = [
     "xt_a0", "xt_a1", "xt_a2", "xt_a3", "xt_a4", "xt_a5", "xt_a6", "xt_a7", "xt_a8", "xt_a9",
     "xt_a10", "xt_a11", "xt_a12", "xt_a13", "xt_a14", "xt_a15",
+];
+pub(crate) const F: [&str; 16] = [
+    "xt_f0", "xt_f1", "xt_f2", "xt_f3", "xt_f4", "xt_f5", "xt_f6", "xt_f7", "xt_f8", "xt_f9",
+    "xt_f10", "xt_f11", "xt_f12", "xt_f13", "xt_f14", "xt_f15",
 ];
 
 /// The function-level convention of an image.
@@ -447,6 +452,233 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                     bits: 32,
                 }),
             )])
+        }
+        "l32e" => exact(vec![write(
+            r(0)?,
+            read_loc(Location::Memory {
+                address: address(r(1)?, imm(2)?),
+                bits: 32,
+            }),
+        )]),
+        "s32e" => exact(vec![Effect::Write {
+            destination: Location::Memory {
+                address: address(r(1)?, imm(2)?),
+                bits: 32,
+            },
+            value: av(r(0)?),
+            zero_extend_upper: false,
+        }]),
+        // FreeRTOS atomic compare-and-swap: reads `old = *(a_s + imm)`; if `old == SCOMPARE1` writes `a_t`; returns `old` in `a_t`.
+        "s32c1i" => {
+            let t = r(0)?;
+            let mem = Location::Memory {
+                address: address(r(1)?, imm(2)?),
+                bits: 32,
+            };
+            let old = read_loc(mem.clone());
+            let new_val = select(
+                MipsPredicate::Eq,
+                old.clone(),
+                read_loc(reg(SCOMPARE1, 32)),
+                av(t),
+                old.clone(),
+            );
+            Some((
+                LiftStatus::Partial,
+                vec![
+                    Effect::Write {
+                        destination: mem,
+                        value: new_val,
+                        zero_extend_upper: false,
+                    },
+                    write(t, old),
+                ],
+            ))
+        }
+        "movsp" => exact(vec![write(r(0)?, av(r(1)?))]),
+        "clamps" => {
+            let bit = imm(2)?;
+            let hi = c32((1i64 << bit) - 1);
+            let lo = c32(-(1i64 << bit));
+            let v = av(r(1)?);
+            let clamp_hi = select(MipsPredicate::Lt, hi.clone(), v.clone(), hi, v);
+            let clamped = select(MipsPredicate::Lt, clamp_hi.clone(), lo.clone(), lo, clamp_hi);
+            exact(vec![write(r(0)?, clamped)])
+        }
+        "nsa" => exact(vec![write(
+            r(0)?,
+            Value::CountLeadingZeros {
+                value: Box::new(av(r(1)?)),
+                bits: 32,
+            },
+        )]),
+        // Special & User register transfers (`rsr`/`wsr`/`xsr`, `rur`/`wur`)
+        "rsr" | "wsr" | "xsr" => {
+            let a_reg = r(0)?;
+            let sr_num = match ops.get(1) {
+                Some(Op::Sr(n)) => *n,
+                _ => return None,
+            };
+            let sr_root: String = match sr_num {
+                0 => LBEG.to_owned(),
+                1 => LEND.to_owned(),
+                2 => LCOUNT.to_owned(),
+                3 => SAR.to_owned(),
+                12 => SCOMPARE1.to_owned(),
+                n => format!("xt_sr_{}", crate::xtensa::decode::sr_name(n).unwrap_or("unk")),
+            };
+            let sr_loc = Location::Register {
+                slice: RegisterSlice {
+                    root: sr_root.into(),
+                    low_bit: 0,
+                    bits: 32,
+                },
+            };
+            match m {
+                "rsr" => exact(vec![write(a_reg, read_loc(sr_loc))]),
+                "wsr" => exact(vec![Effect::Write {
+                    destination: sr_loc,
+                    value: av(a_reg),
+                    zero_extend_upper: false,
+                }]),
+                _ => exact(vec![
+                    write(a_reg, read_loc(sr_loc.clone())),
+                    Effect::Write {
+                        destination: sr_loc,
+                        value: av(a_reg),
+                        zero_extend_upper: false,
+                    },
+                ]),
+            }
+        }
+        "rur" | "wur" => {
+            let a_reg = r(0)?;
+            let ur_num = match ops.get(1) {
+                Some(Op::Ur(n)) => *n,
+                _ => return None,
+            };
+            let ur_loc = Location::Register {
+                slice: RegisterSlice {
+                    root: format!("xt_ur_{ur_num}").into(),
+                    low_bit: 0,
+                    bits: 32,
+                },
+            };
+            if m == "rur" {
+                exact(vec![write(a_reg, read_loc(ur_loc))])
+            } else {
+                exact(vec![Effect::Write {
+                    destination: ur_loc,
+                    value: av(a_reg),
+                    zero_extend_upper: false,
+                }])
+            }
+        }
+        // Single-precision Floating-Point Coprocessor (ESP32 / ESP32-S3 FPU)
+        "lsi" | "lsiu" => {
+            let f_reg = match ops.first() {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            let base = r(1)?;
+            let off = imm(2)?;
+            let mut effects = vec![Effect::Write {
+                destination: reg(F[usize::from(f_reg & 15)], 32),
+                value: read_loc(Location::Memory {
+                    address: address(base, off),
+                    bits: 32,
+                }),
+                zero_extend_upper: false,
+            }];
+            if m == "lsiu" {
+                effects.push(write(base, b32(Add, av(base), c32(off))));
+            }
+            exact(effects)
+        }
+        "ssi" | "ssiu" => {
+            let f_reg = match ops.first() {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            let base = r(1)?;
+            let off = imm(2)?;
+            let mut effects = vec![Effect::Write {
+                destination: Location::Memory {
+                    address: address(base, off),
+                    bits: 32,
+                },
+                value: read_loc(reg(F[usize::from(f_reg & 15)], 32)),
+                zero_extend_upper: false,
+            }];
+            if m == "ssiu" {
+                effects.push(write(base, b32(Add, av(base), c32(off))));
+            }
+            exact(effects)
+        }
+        "rfr" => {
+            let a_reg = r(0)?;
+            let f_reg = match ops.get(1) {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            exact(vec![write(a_reg, read_loc(reg(F[usize::from(f_reg & 15)], 32)))])
+        }
+        "wfr" => {
+            let f_reg = match ops.first() {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            exact(vec![Effect::Write {
+                destination: reg(F[usize::from(f_reg & 15)], 32),
+                value: av(r(1)?),
+                zero_extend_upper: false,
+            }])
+        }
+        "mov.s" => {
+            let fd = match ops.first() {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            let fs = match ops.get(1) {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            exact(vec![Effect::Write {
+                destination: reg(F[usize::from(fd & 15)], 32),
+                value: read_loc(reg(F[usize::from(fs & 15)], 32)),
+                zero_extend_upper: false,
+            }])
+        }
+        "add.s" | "sub.s" | "mul.s" => {
+            let fd = match ops.first() {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            let fs = match ops.get(1) {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            let ft = match ops.get(2) {
+                Some(Op::F(n)) => *n,
+                _ => return None,
+            };
+            let op = match m {
+                "add.s" => Add,
+                "sub.s" => Subtract,
+                _ => Multiply,
+            };
+            Some((
+                LiftStatus::Partial,
+                vec![Effect::Write {
+                    destination: reg(F[usize::from(fd & 15)], 32),
+                    value: b32(
+                        op,
+                        read_loc(reg(F[usize::from(fs & 15)], 32)),
+                        read_loc(reg(F[usize::from(ft & 15)], 32)),
+                    ),
+                    zero_extend_upper: false,
+                }],
+            ))
         }
         "entry" => exact(vec![write(r(0)?, b32(Subtract, av(r(0)?), c32(imm(1)?)))]),
         // Branches.

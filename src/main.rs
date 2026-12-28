@@ -4159,13 +4159,21 @@ enum Command {
     },
     /// Inspect an Espressif ESP-SR `srmodels.bin` WakeNet/MultiNet speech model bundle.
     EspSrInspect { path: PathBuf },
-    /// Inspect a Xiaozhi-ESP32 `.p3` Opus-packet audio file and optionally export WAV preview or JSON packets.
+    /// Inspect a Xiaozhi-ESP32 `.p3` Opus-packet audio file and optionally export lossless RFC 7845 `.opus`, WAV, or JSON packets.
     P3Audio {
         path: PathBuf,
+        #[arg(long)]
+        opus_out: Option<PathBuf>,
         #[arg(long)]
         wav_out: Option<PathBuf>,
         #[arg(long)]
         packets_out: Option<PathBuf>,
+    },
+    /// Pack a standard RFC 7845 Ogg Opus (`.opus`) audio file losslessly into Xiaozhi-ESP32 `.p3` packet format.
+    P3Pack {
+        path: PathBuf,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
     },
     /// Disassemble and lift an Intel 8051 / MCS-51 (STC/Nuvoton/Silabs) `.bin` or `.hex` appliance firmware to C with named SFRs.
     Mcs51Decompile {
@@ -4179,6 +4187,48 @@ enum Command {
         new: PathBuf,
         #[arg(long, visible_aliases = ["output"])]
         out: Option<PathBuf>,
+    },
+    /// Probe installed host MCU/IoT flashing tools (`esptool`, `probe-rs`, `openocd`, `stm32flash`, `avrdude`, `pio`, `ffmpeg`) and connected serial/COM ports.
+    HwProbe,
+    /// Safely dump flash from an unlocked developer board via `esptool`/`probe-rs`/`stm32flash`/`avrdude` (dry-run by default; pass `--confirm` to execute, optionally chaining `--auto-reconstruct`).
+    HwDump {
+        #[arg(long, default_value = "esptool")]
+        tool: String,
+        #[arg(long)]
+        port: Option<String>,
+        #[arg(long, default_value = "esp32s3")]
+        chip: String,
+        #[arg(long, default_value_t = 460800)]
+        baud: u32,
+        #[arg(long, default_value = "0x0")]
+        offset: String,
+        #[arg(long, default_value = "0x400000")]
+        size: String,
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+        #[arg(long)]
+        auto_reconstruct: Option<PathBuf>,
+        /// Actually execute the validated hardware command (default is safe dry-run preview).
+        #[arg(long)]
+        confirm: bool,
+    },
+    /// Safely flash user-built firmware or repacked assets to an unlocked developer board via `esptool`/`probe-rs`/`stm32flash` (dry-run by default; pass `--confirm` to write flash).
+    HwFlash {
+        #[arg(long, default_value = "esptool")]
+        tool: String,
+        #[arg(long)]
+        port: Option<String>,
+        #[arg(long, default_value = "esp32s3")]
+        chip: String,
+        #[arg(long, default_value_t = 460800)]
+        baud: u32,
+        #[arg(long, default_value = "0x0")]
+        offset: String,
+        #[arg(long)]
+        input: PathBuf,
+        /// Actually write to device flash (default is safe dry-run preview).
+        #[arg(long)]
+        confirm: bool,
     },
 }
 
@@ -9555,15 +9605,28 @@ fn run(command: Command) -> Result<()> {
         }
         Command::P3Audio {
             path,
+            opus_out,
             wav_out,
             packets_out,
         } => {
             let bytes = std::fs::read(&path)?;
             let rep = cuts::iot_modding::inspect_p3_audio_bytes(
                 &bytes,
+                opus_out.as_deref(),
                 wav_out.as_deref(),
                 packets_out.as_deref(),
             )?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::P3Pack { path, out } => {
+            let ogg = std::fs::read(&path)?;
+            let (p3, rep) = cuts::iot_modding::pack_ogg_opus_to_p3_bytes(&ogg)?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            std::fs::write(&out, &p3)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::Mcs51Decompile { path, out } => {
@@ -9582,6 +9645,56 @@ fn run(command: Command) -> Result<()> {
                 std::fs::write(&dest, &json_out)?;
             }
             println!("{json_out}");
+        }
+        Command::HwProbe => {
+            let rep = cuts::hw_bridge::probe_hardware_bridge();
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HwDump {
+            tool,
+            port,
+            chip,
+            baud,
+            offset,
+            size,
+            out,
+            auto_reconstruct,
+            confirm,
+        } => {
+            let params = cuts::hw_bridge::HwDumpParams {
+                tool,
+                port,
+                chip,
+                baud,
+                offset: cuts::hw_bridge::parse_hex_or_dec_u64(&offset)?,
+                size: cuts::hw_bridge::parse_hex_or_dec_u64(&size)?,
+                out_path: out,
+                auto_reconstruct,
+                confirm,
+            };
+            let rep = cuts::hw_bridge::run_hw_dump(&params)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::HwFlash {
+            tool,
+            port,
+            chip,
+            baud,
+            offset,
+            input,
+            confirm,
+        } => {
+            let params = cuts::hw_bridge::HwFlashParams {
+                tool,
+                port,
+                chip,
+                baud,
+                offset: cuts::hw_bridge::parse_hex_or_dec_u64(&offset)?,
+                input_path: input,
+                confirm,
+            };
+            let rep = cuts::hw_bridge::run_hw_flash(&params)?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
     }
     Ok(())
