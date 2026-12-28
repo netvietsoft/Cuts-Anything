@@ -1,0 +1,208 @@
+{
+  "passed": 40,
+  "total": 40,
+  "consoleErrs": [],
+  "pageErrs": [],
+  "results": [
+    {
+      "name": "i18n: setLang en",
+      "pass": true,
+      "detail": "html.lang=en"
+    },
+    {
+      "name": "i18n: setLang km",
+      "pass": true,
+      "detail": "html.lang=km"
+    },
+    {
+      "name": "i18n: setLang vi",
+      "pass": true,
+      "detail": "html.lang=vi"
+    },
+    {
+      "name": "login: PLAY NOW → lobby",
+      "pass": true,
+      "detail": "screen=lobby coins=499000"
+    },
+    {
+      "name": "modal: profile (via btnOpenProfile)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: shop (via btnTopCoins)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: shop (via btnTopBuy)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: shop (via btnTopDeal)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: settings (via btnTopSetting)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: chat (via btnTickerChat)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: events (via btnEventBanner)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: inbox (via btnBotInbox)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: events (via btnBotEvent)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: support (via btnBotSupport)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: giftcode (via btnBotGift)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "modal: chat (via btnBotChat)",
+      "pass": true,
+      "detail": "content=true"
+    },
+    {
+      "name": "table: Teang Len (game 1)",
+      "pass": true,
+      "detail": "dom=4687B action=btnTlmnPlay ok"
+    },
+    {
+      "name": "table: Kla Klouk (game 5)",
+      "pass": true,
+      "detail": "dom=4906B action=btnKkShake ok"
+    },
+    {
+      "name": "table: Ses Ku (game 7)",
+      "pass": true,
+      "detail": "dom=4687B action=btnSkShake ok"
+    },
+    {
+      "name": "table: Bear Barang (game 4)",
+      "pass": true,
+      "detail": "dom=3621B action=btnBearDeal ok"
+    },
+    {
+      "name": "table: Baccarat (game 6)",
+      "pass": true,
+      "detail": "dom=4590B action=btnBaccDeal ok"
+    },
+    {
+      "name": "table: Catte (game 9)",
+      "pass": true,
+      "detail": "dom=4197B action=btnCattePlay ok"
+    },
+    {
+      "name": "table: High Low (game 30)",
+      "pass": true,
+      "detail": "dom=6016B action=btnHlDeal ok"
+    },
+    {
+      "name": "table: Black Red (game 31)",
+      "pass": true,
+      "detail": "dom=5664B action=btnBrDeal ok"
+    },
+    {
+      "name": "mini: Big Small (11)",
+      "pass": true,
+      "detail": "dom=2892B"
+    },
+    {
+      "name": "mini: MiniPoker (10)",
+      "pass": true,
+      "detail": "dom=1967B"
+    },
+    {
+      "name": "mini: Angkor Temple (15)",
+      "pass": true,
+      "detail": "dom=2736B"
+    },
+    {
+      "name": "mini: Forbidden Dragon (16)",
+      "pass": true,
+      "detail": "dom=2739B"
+    },
+    {
+      "name": "mini: Hot Vegas (17)",
+      "pass": true,
+      "detail": "dom=2721B"
+    },
+    {
+      "name": "mini: Fruits 777 (13)",
+      "pass": true,
+      "detail": "dom=2728B"
+    },
+    {
+      "name": "mini: Easter Eggs (12)",
+      "pass": true,
+      "detail": "dom=2721B"
+    },
+    {
+      "name": "rules: teang_len",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: kla_klouk",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: baccarat",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: ses_ku",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: catte",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: big_small_card",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: red_black_card",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: big_small",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rules: minipoker",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

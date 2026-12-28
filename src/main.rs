@@ -3586,15 +3586,6 @@ enum Command {
         json: bool,
     },
     /// Inspect or extract Chromium / Electron `DataPack` (`resources.pak`, v4 & v5) resources.
-    PakUnpack {
-        path: PathBuf,
-        #[arg(long)]
-        output: Option<PathBuf>,
-        #[arg(long, default_value_t = 0)]
-        limit: usize,
-        #[arg(long)]
-        json: bool,
-    },
     /// GDA-class offline Android API-chain PathSolver, privacy taint & vulnerability audit.
     AndroidAudit {
         path: PathBuf,
@@ -3738,7 +3729,7 @@ enum Command {
         json: bool,
     },
     /// Export binary symbols or Studio JSON state into BinSync-compatible TOML directories (BU-18).
-    BinsyncExport {
+    BinsyncIoExport {
         path: PathBuf,
         #[arg(short = 'o', long)]
         output: PathBuf,
@@ -3748,7 +3739,7 @@ enum Command {
         json: bool,
     },
     /// Import BinSync-compatible TOML directories back into JSON state (BU-18).
-    BinsyncImport {
+    BinsyncIoImport {
         path: PathBuf,
         #[arg(short = 'o', long)]
         output: Option<PathBuf>,
@@ -9259,15 +9250,6 @@ fn run(command: Command) -> Result<()> {
                 print!("{}", rep.pascal_source);
             }
         }
-        Command::PakUnpack {
-            path,
-            output,
-            limit,
-            json: _,
-        } => {
-            let rep = cuts::chromium_pak::unpack_pak_path(&path, output.as_deref(), limit)?;
-            println!("{}", serde_json::to_string_pretty(&rep)?);
-        }
         Command::AndroidAudit { path, json: _ } => {
             let rep = cuts::android_vuln_taint::audit_android_path(&path)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
@@ -9436,7 +9418,7 @@ fn run(command: Command) -> Result<()> {
             )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
-        Command::BinsyncExport {
+        Command::BinsyncIoExport {
             path,
             output,
             user,
@@ -9456,7 +9438,7 @@ fn run(command: Command) -> Result<()> {
                 }))?
             );
         }
-        Command::BinsyncImport {
+        Command::BinsyncIoImport {
             path,
             output,
             user,

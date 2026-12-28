@@ -12,7 +12,7 @@ use cuts::ai_model_inspect::{
 use cuts::ai_query::run_ai_query;
 use cuts::android_vuln_taint::audit_dex_and_manifest;
 use cuts::authenticode::{AuthDigestAlgo, compute_authenticode_digest_with_algo};
-use cuts::chromium_pak::parse_pak_bytes;
+use cuts::chromium_pak::unpack_chromium_pak_bytes;
 use cuts::decompile::bool_simplify::simplify_condition;
 use cuts::desktop_installer::decrypt_7z_aes_cbc;
 use cuts::dotnet_bundle::{BUNDLE_MARKER, extract_assemblies, parse_manifest};
@@ -149,10 +149,10 @@ fn w16_12_chromium_pak_v4_v5_and_cocos_plist() {
     pak.extend_from_slice(&0u16.to_le_bytes()); // entry_idx
     pak.extend_from_slice(html);
 
-    let rep = parse_pak_bytes(&pak, None, 0).unwrap();
+    let rep = unpack_chromium_pak_bytes(&pak, None, 0).unwrap();
     assert_eq!(rep.version, 5);
-    assert_eq!(rep.entries[0].guessed_ext, "html");
-    assert_eq!(rep.entries[1].alias_of, Some(100));
+    assert_eq!(rep.entries[0].kind, "html");
+    assert!(rep.entries[1].is_alias);
 
     let plist = r#"
     <plist><dict><key>frames</key><dict>
@@ -238,6 +238,8 @@ fn bu_01_03_07_08_09b_10_11_comprehensive_suite() {
         status: "partial",
         compiler_used: "clang++".to_owned(),
         functions_tested: 2,
+        scalar_functions_tested: 2,
+        memory_functions_tested: 0,
         total_vectors: 16,
         matched_vectors: 10,
         overall_equivalence_pct: 62.5,
@@ -245,7 +247,9 @@ fn bu_01_03_07_08_09b_10_11_comprehensive_suite() {
             FunctionEquivalenceResult {
                 va: "0x1000".to_owned(),
                 c_name: "f_ok".to_owned(),
+                kind: "scalar".to_owned(),
                 vectors_tested: 8,
+                memory_buffers_matched: 8,
                 vectors_matched: 8,
                 equivalence_pct: 100.0,
                 first_mismatch: None,
@@ -253,7 +257,9 @@ fn bu_01_03_07_08_09b_10_11_comprehensive_suite() {
             FunctionEquivalenceResult {
                 va: "0x2000".to_owned(),
                 c_name: "f_bad".to_owned(),
+                kind: "scalar".to_owned(),
                 vectors_tested: 8,
+                memory_buffers_matched: 2,
                 vectors_matched: 2,
                 equivalence_pct: 25.0,
                 first_mismatch: Some("float mismatch".to_owned()),
