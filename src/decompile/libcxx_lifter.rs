@@ -312,6 +312,73 @@ pub fn lift_libcxx_idioms(source: &str) -> (String, LibcxxLiftStats) {
     (out_lines.join("\n"), stats)
 }
 
+/// Lift GCC `libstdc++` (`std::__cxx11`) 32-bit/64-bit RAII idioms and embedded
+/// ESP-IDF / FreeRTOS / STM32 HAL idioms into clean hand-written C++17.
+pub fn lift_gcc_libstdcxx_and_hal_idioms(source: &str) -> (String, LibcxxLiftStats) {
+    let (base, mut stats) = lift_libcxx_idioms(source);
+    let mut out_lines: Vec<String> = Vec::new();
+    for line in base.lines() {
+        let mut s = line.to_owned();
+        // Normalize GCC libstdc++ mangled/internal names
+        for (old, new) in [
+            ("std::_Rb_tree", "std::map"),
+            ("std::_Sp_counted_base", "std::shared_ptr_ctl"),
+            ("std_string_M_create(", "std_string_reserve("),
+            ("std_string_M_replace(", "std_string_assign("),
+            ("std_string_M_append(", "std_string_append("),
+            ("std_string_M_construct(", "std_string_construct("),
+            ("std_vector_M_realloc_insert(", "std_vector_push_back("),
+        ] {
+            if s.contains(old) {
+                s = s.replace(old, new);
+                stats.stl_types_normalized += 1;
+            }
+        }
+        // Lift `esp_log_write(level, ...)` into `ESP_LOGE`/`ESP_LOGW`/`ESP_LOGI`/`ESP_LOGD`
+        let lead_len = s.len() - s.trim_start().len();
+        let indent = s[..lead_len].to_owned();
+        if let Some(rest) = s[lead_len..].strip_prefix("esp_log_write(") {
+            let macro_name = if rest.starts_with("1,") {
+                Some(("ESP_LOGE(", rest[2..].trim_start().to_owned()))
+            } else if rest.starts_with("2,") {
+                Some(("ESP_LOGW(", rest[2..].trim_start().to_owned()))
+            } else if rest.starts_with("3,") {
+                Some(("ESP_LOGI(", rest[2..].trim_start().to_owned()))
+            } else if rest.starts_with("4,") {
+                Some(("ESP_LOGD(", rest[2..].trim_start().to_owned()))
+            } else {
+                None
+            };
+            if let Some((m, tail)) = macro_name {
+                s = format!("{indent}{m}{tail}");
+                stats.vector_idioms_lifted += 1;
+            }
+        }
+        // Lift `std_string_dtor(x);` RAII cleanup annotations
+        let trimmed_after = s[lead_len.min(s.len())..].trim();
+        if trimmed_after.starts_with("std_string_dtor(") && trimmed_after.ends_with(");") {
+            let inner = trimmed_after["std_string_dtor(".len()..trimmed_after.len() - 2].to_owned();
+            s = format!("{indent}/* ~std::string({inner}) RAII */");
+            stats.sso_dtors_removed += 1;
+        }
+        // Annotate FreeRTOS `portMAX_DELAY` (`0xffffffff`) & `ESP_OK` (`0`) idioms
+        if s.contains("0xffffffff")
+            && (s.contains("xSemaphoreTake")
+                || s.contains("xQueueReceive")
+                || s.contains("xEventGroupWaitBits"))
+        {
+            s = s.replace("0xffffffff", "portMAX_DELAY");
+            stats.vector_idioms_lifted += 1;
+        }
+        out_lines.push(s);
+    }
+    let mut joined = out_lines.join("\n");
+    if source.ends_with('\n') {
+        joined.push('\n');
+    }
+    (joined, stats)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

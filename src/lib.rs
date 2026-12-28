@@ -190,6 +190,7 @@ pub mod macho_fileset;
 pub mod macho_fixups;
 mod macho_unwind;
 pub mod mcp_json;
+pub mod mcu_emulate;
 mod mips;
 mod mips_ir;
 pub mod modern_crypto;

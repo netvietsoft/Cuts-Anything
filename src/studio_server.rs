@@ -967,9 +967,62 @@ pub fn build_iot_value(ws: &Path) -> Value {
     let fw_diff = read_iot_json_any(ws, &["fw_diff.json"]);
     let srmodels = read_iot_json_any(ws, &["srmodels.json"]);
     let robotics = read_iot_json_any(ws, &["robotics_inspect.json", "robotics.json"]);
+    let robotics_packets = read_iot_json_any(ws, &["robotics_packets.json"]);
     let embedded_nn = read_iot_json_any(ws, &["extracted_nn_report.json", "nn_weights.json"]);
     let web_ui = read_iot_json_any(ws, &["web_ui/web_ui_manifest.json", "web_ui_manifest.json"]);
+    let equivalence = read_iot_json_any(ws, &["equivalence_report.json", "verify_equiv.json"]);
     let media = collect_iot_media_previews(ws);
+    let scorecard = {
+        let sym_total = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("recovered_symbols_total").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let disc_fns = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("total_discovered_functions").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let decomp_fns = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("decompiled_functions_count").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let comp_fns = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("complete_functions_count").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let vtables = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("vtables_recovered").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let structs = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("structs_recovered").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let sdk_fields = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("interproc_sdk_fields_lifted").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let gotos_elim = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("gotos_eliminated").and_then(Value::as_u64))
+            .unwrap_or(0);
+        let cpp17_pass = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("cpp17_compile_pass").and_then(Value::as_bool));
+        let equiv_pct = equivalence
+            .as_ref()
+            .and_then(|e| e.get("overall_equivalence_pct").and_then(Value::as_f64));
+        json!({
+            "symbol_recovery_count": sym_total,
+            "symbol_recovery_pct": if disc_fns > 0 { ((sym_total.min(disc_fns) as f64) * 100.0 / (disc_fns as f64)).min(100.0) } else { 0.0 },
+            "cfg_complete_pct": if decomp_fns > 0 { (comp_fns as f64) * 100.0 / (decomp_fns as f64) } else { 0.0 },
+            "vtables_recovered": vtables,
+            "structs_recovered": structs,
+            "interproc_sdk_fields_lifted": sdk_fields,
+            "gotos_eliminated": gotos_elim,
+            "cpp17_compile_pass": cpp17_pass,
+            "behavioral_equivalence_pct": equiv_pct,
+        })
+    };
     let live = profile.is_some()
         || esp.is_some()
         || reconstruct.is_some()
@@ -978,8 +1031,10 @@ pub fn build_iot_value(ws: &Path) -> Value {
         || fw_diff.is_some()
         || srmodels.is_some()
         || robotics.is_some()
+        || robotics_packets.is_some()
         || embedded_nn.is_some()
         || web_ui.is_some()
+        || equivalence.is_some()
         || !media.is_empty();
     json!({
         "status": "ok",
@@ -992,8 +1047,11 @@ pub fn build_iot_value(ws: &Path) -> Value {
         "fw_diff": fw_diff,
         "srmodels": srmodels,
         "robotics": robotics,
+        "robotics_packets": robotics_packets,
         "embedded_nn": embedded_nn,
         "web_ui": web_ui,
+        "equivalence": equivalence,
+        "scorecard_99": scorecard,
         "media_previews": media,
     })
 }
@@ -4239,6 +4297,22 @@ window.__CUTS_SNAPSHOT__ = __CUTS_SNAPSHOT_JSON__;
       }
       if (wui && Array.isArray(wui.pages_extracted)) {
         parts.push('<div><strong>Embedded Web UI:</strong> ' + escHtml(String(wui.pages_extracted.length) + ' HTML pages, ' + String((wui.http_routes || []).length) + ' routes') + '</div>');
+      }
+      var sc = iot.scorecard_99 || null;
+      if (sc && (sc.symbol_recovery_count > 0 || sc.vtables_recovered > 0 || sc.structs_recovered > 0 || sc.cpp17_compile_pass !== null || sc.behavioral_equivalence_pct !== null)) {
+        parts.push('<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-soft)"><strong>99% Endgame Scorecard:</strong> ' +
+          escHtml('Symbols=' + String(sc.symbol_recovery_count || 0) +
+            ' · Vtables=' + String(sc.vtables_recovered || 0) +
+            ' · Structs=' + String(sc.structs_recovered || 0) +
+            ' · SDK-Fields=' + String(sc.interproc_sdk_fields_lifted || 0) +
+            ' · Gotos-Elim=' + String(sc.gotos_eliminated || 0) +
+            (sc.cpp17_compile_pass !== null ? (' · C++17=' + (sc.cpp17_compile_pass ? 'PASS' : 'FAIL')) : '') +
+            (sc.behavioral_equivalence_pct !== null ? (' · Equiv=' + String(sc.behavioral_equivalence_pct) + '%') : '')) +
+          '</div>');
+      }
+      var pkts = iot.robotics_packets || null;
+      if (pkts && Array.isArray(pkts.packets) && pkts.packets.length > 0) {
+        parts.push('<div><strong>CRC Packets:</strong> ' + escHtml(String(pkts.packets_decoded || pkts.packets.length) + ' frames (valid CRC=' + String(pkts.valid_crc_count || 0) + ')') + '</div>');
       }
       robEl.innerHTML = parts.length > 0 ? parts.join("") : '<div style="color:var(--ink-3)">Chạy <code>cuts robotics-inspect</code> hoặc <code>cuts mcu-nn-extract</code> để hiện hồ sơ Robotics &amp; Edge-AI.</div>';
     }

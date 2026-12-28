@@ -26,6 +26,7 @@ pub use super::abi::{DataModel, DeclaredConvention};
 
 #[rustfmt::skip]
 mod digest;
+pub mod embedded_sdk;
 #[rustfmt::skip]
 mod libc;
 #[rustfmt::skip]

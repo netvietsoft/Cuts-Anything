@@ -64,6 +64,9 @@ pub const MAX_HEADER_ITEMS: usize = 256;
 pub enum Arch {
     X86_64,
     Aarch64,
+    Xtensa,
+    Riscv32,
+    Arm32,
 }
 
 impl Arch {
@@ -71,6 +74,9 @@ impl Arch {
         match self {
             Arch::X86_64 => "x86_64",
             Arch::Aarch64 => "aarch64",
+            Arch::Xtensa => "xtensa",
+            Arch::Riscv32 => "riscv32",
+            Arch::Arm32 => "arm32",
         }
     }
 
@@ -78,6 +84,9 @@ impl Arch {
         match text {
             "x86_64" => Some(Arch::X86_64),
             "aarch64" => Some(Arch::Aarch64),
+            "xtensa" | "xtensa_call0" => Some(Arch::Xtensa),
+            "riscv32" => Some(Arch::Riscv32),
+            "arm32" | "arm" | "thumb" => Some(Arch::Arm32),
             _ => None,
         }
     }

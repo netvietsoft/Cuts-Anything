@@ -110,8 +110,29 @@ pub fn fold_exception_handlers(source: &str, show_unwind: bool) -> EhFoldReport 
         }
 
         // Pattern B: Itanium LSDA `__cxa_begin_catch` ... `__cxa_end_catch`.
+        // Wrap the immediately preceding non-empty call statements in `try { ... }` if none open.
         if t.contains("__cxa_begin_catch(") {
-            out_lines.push("    catch (const std::exception& ex) {".to_owned());
+            let has_open_try = out_lines.iter().rev().take(12).any(|l| l.trim().starts_with("try {"));
+            if !has_open_try {
+                // Collect up to 6 preceding statements in the current block as the guarded `try` body.
+                let mut guarded = Vec::new();
+                while let Some(prev) = out_lines.last() {
+                    let pt = prev.trim();
+                    if pt.ends_with('{') || pt == "}" || pt.starts_with("//") || guarded.len() >= 6 {
+                        break;
+                    }
+                    guarded.push(out_lines.pop().unwrap());
+                }
+                guarded.reverse();
+                out_lines.push("    try {".to_owned());
+                for g in guarded {
+                    out_lines.push(format!("    {g}"));
+                }
+                out_lines.push("    } catch (const std::exception& ex) {".to_owned());
+                try_blocks_folded += 1;
+            } else {
+                out_lines.push("    } catch (const std::exception& ex) {".to_owned());
+            }
             let mut j = i + 1;
             while j < lines.len() {
                 let lt = lines[j].trim();

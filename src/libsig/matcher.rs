@@ -452,10 +452,28 @@ fn target_of(
     reference: &super::format::Reference,
 ) -> Option<u64> {
     let at = reference.offset as usize;
+    if arch == Arch::Xtensa && reference.kind == RefKind::Call {
+        let ins = bytes.get(at..at.checked_add(3)?)?;
+        let w = u32::from(ins[0]) | (u32::from(ins[1]) << 8) | (u32::from(ins[2]) << 16);
+        let raw_off = ((w >> 6) as i32) << 14 >> 14;
+        let pc = (address as u32).wrapping_add(at as u32);
+        let target = (pc & !3)
+            .wrapping_add(4)
+            .wrapping_add((raw_off as u32).wrapping_shl(2));
+        return Some(u64::from(target));
+    }
     let word = bytes.get(at..at.checked_add(4)?)?;
     let raw = u32::from_le_bytes(word.try_into().ok()?);
     let value: i64 = match (arch, reference.kind) {
         (Arch::Aarch64, RefKind::Call) => (i64::from((raw << 6) as i32) >> 6) * 4,
+        (Arch::Arm32, RefKind::Call) => (i64::from((raw << 8) as i32) >> 8) * 4 + 8,
+        (Arch::Riscv32, RefKind::Call) => {
+            let imm20 = ((raw >> 31) & 1) << 20
+                | ((raw >> 21) & 0x3FF) << 1
+                | ((raw >> 20) & 1) << 11
+                | ((raw >> 12) & 0xFF) << 12;
+            i64::from(((imm20 << 11) as i32) >> 11)
+        }
         _ => i64::from(raw as i32),
     };
     Some(

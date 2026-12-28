@@ -89,7 +89,7 @@ pub fn build(args: &BuildArgs) -> Result<Value> {
             rows.push(json!({
                 "source": input.display().to_string(),
                 "status": "unsupported",
-                "message": "no x86-64 or AArch64 ELF or COFF object with functions",
+                "message": "no x86_64, aarch64, xtensa, riscv32, or arm32 ELF/COFF object with functions",
                 "counts": counts,
             }));
             continue;

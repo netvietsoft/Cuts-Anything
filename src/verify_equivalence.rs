@@ -288,18 +288,21 @@ fn scan_candidates(
                     .and_then(|hex| u64::from_str_radix(hex, 16).ok());
                 if let (Some(va), Some(&sig_line)) = (va, lines.get(i + 1)) {
                     let st = sig_line.trim();
-                    if let (Some(open), Some(close)) = (st.find('('), st.rfind(')'))
-                        && st.ends_with('{')
-                        && !st[..open].contains("::")
+                    let open_brace_pos = st.find('{');
+                    let is_inline_fn = open_brace_pos.is_some() && st.ends_with('}');
+                    let header_part = open_brace_pos.map_or(st, |ob| &st[..ob]);
+                    if let (Some(open), Some(close)) = (header_part.find('('), header_part.rfind(')'))
+                        && (st.ends_with('{') || is_inline_fn)
+                        && !header_part[..open].contains("::")
                     {
-                        let before = st[..open].trim();
+                        let before = header_part[..open].trim();
                         let parts: Vec<&str> = before.split_whitespace().collect();
                         if parts.len() == 2
                             && (is_scalar_int_type(parts[0]) || (include_memory && parts[0] == "void"))
                         {
                             let ret_ty = parts[0].to_owned();
                             let c_name = parts[1].to_owned();
-                            let params_str = st[open + 1..close].trim();
+                            let params_str = header_part[open + 1..close].trim();
                             let mut ptypes = Vec::new();
                             let mut pnames = Vec::new();
                             let mut pkinds = Vec::new();
@@ -327,21 +330,31 @@ fn scan_candidates(
                             }
                             let mut body = String::new();
                             let mut j = i + 2;
-                            let mut depth = 1i32;
-                            while j < lines.len() && depth > 0 {
-                                let l = lines[j];
-                                for ch in l.chars() {
-                                    if ch == '{' {
-                                        depth += 1;
-                                    } else if ch == '}' {
-                                        depth -= 1;
-                                    }
-                                }
-                                if depth > 0 {
-                                    body.push_str(l);
+                            if is_inline_fn {
+                                if let Some(ob) = open_brace_pos
+                                    && let Some(cb) = st.rfind('}')
+                                    && cb > ob
+                                {
+                                    body.push_str(st[ob + 1..cb].trim());
                                     body.push('\n');
                                 }
-                                j += 1;
+                            } else {
+                                let mut depth = 1i32;
+                                while j < lines.len() && depth > 0 {
+                                    let l = lines[j];
+                                    for ch in l.chars() {
+                                        if ch == '{' {
+                                            depth += 1;
+                                        } else if ch == '}' {
+                                            depth -= 1;
+                                        }
+                                    }
+                                    if depth > 0 {
+                                        body.push_str(l);
+                                        body.push('\n');
+                                    }
+                                    j += 1;
+                                }
                             }
 
                             // Upgrade `uint64_t argK` parameters that are cast/dereferenced as pointers
@@ -395,7 +408,11 @@ fn scan_candidates(
                                 && !has_forbidden_runtime
                                 && !has_disallowed_external_call(&body)
                             {
-                                let full_source = format!("{st}\n{body}}}\n");
+                                let full_source = if is_inline_fn {
+                                    format!("{st}\n")
+                                } else {
+                                    format!("{st}\n{body}}}\n")
+                                };
                                 if !has_ptr_param
                                     && !touches_mem
                                     && ret_ty != "void"
@@ -552,13 +569,21 @@ fn build_harness_source(
     candidates: &[EquivCandidate],
     vectors_by_cand: &[Vec<Vec<VectorArg>>],
     use_forward_decls: bool,
+    has_runtime_hpp: bool,
 ) -> String {
     let mut harness = String::new();
     harness.push_str("#include <cstdio>\n#include <cstdint>\n#include <cstring>\n");
     if use_forward_decls {
         harness.push_str("#include \"forward_decls.hpp\"\n\n");
-    } else {
+    } else if has_runtime_hpp {
         harness.push_str("#include \"cuts_runtime.hpp\"\n\n");
+    } else {
+        harness.push_str(
+            "namespace cuts {\n\
+             template <typename T, typename U>\n\
+             static inline T ptr_cast(U* p) { return reinterpret_cast<T>(p); }\n\
+             }\n\n",
+        );
     }
     harness.push_str(
         "static uint64_t cuts_fnv1a(const uint8_t* p, size_t n) {\n\
@@ -714,21 +739,31 @@ pub fn verify_project_equivalence(
         });
     }
 
-    // Open original binary in cuts store for emulation.
-    let store_holder;
-    let store_path = if let Some(ref sd) = opts.store_dir {
-        sd.clone()
+    // Detect whether the original binary is a 32-bit MCU image (Xtensa / RISC-V32 — ELF32 or raw ESP-IDF .bin)
+    // OR a 64-bit native image (x86-64 / AArch64 via `cuts::emulate`).
+    let mcu_backend = crate::mcu_emulate::load_mcu_binary_for_emulation(binary_path).ok();
+    let native_image = if mcu_backend.is_none() {
+        let store_holder;
+        let store_path = if let Some(ref sd) = opts.store_dir {
+            sd.clone()
+        } else {
+            store_holder = project_dir.join(".cuts_equiv_store");
+            store_holder.clone()
+        };
+        fs::create_dir_all(&store_path)?;
+        let snap =
+            store::snapshot_input(binary_path, &store_path, store::default_max_input_bytes())?;
+        let _p = store::open_snapshot(&store_path, &snap.binary_id)?;
+        let crate::lookup::OpenedImage::Image(image) =
+            crate::lookup::open_image_in_store(&store_path, &snap.binary_id)?
+        else {
+            anyhow::bail!(
+                "binary is not a supported native ELF/PE/Mach-O or Xtensa/RISC-V32 MCU image"
+            );
+        };
+        Some(image)
     } else {
-        store_holder = project_dir.join(".cuts_equiv_store");
-        store_holder.clone()
-    };
-    fs::create_dir_all(&store_path)?;
-    let snap = store::snapshot_input(binary_path, &store_path, store::default_max_input_bytes())?;
-    let _p = store::open_snapshot(&store_path, &snap.binary_id)?;
-    let crate::lookup::OpenedImage::Image(image) =
-        crate::lookup::open_image_in_store(&store_path, &snap.binary_id)?
-    else {
-        anyhow::bail!("binary is not a supported native ELF/PE/Mach-O image");
+        None
     };
 
     let eq_dir = project_dir.join("verification").join("equiv");
@@ -749,8 +784,9 @@ pub fn verify_project_equivalence(
         .collect();
     let uses_globals = candidates.iter().any(|c| c.full_source.contains("g_"));
     let has_fwd = project_dir.join("include").join("forward_decls.hpp").is_file();
+    let has_rt = project_dir.join("include").join("cuts_runtime.hpp").is_file();
 
-    let src = build_harness_source(&candidates, &vectors_by_cand, has_fwd && uses_globals);
+    let src = build_harness_source(&candidates, &vectors_by_cand, has_fwd && uses_globals, has_rt);
     fs::write(&harness_cpp, &src)?;
     let mut compiled_ok = compile_harness(
         &compiler_path,
@@ -767,7 +803,8 @@ pub fn verify_project_equivalence(
         let probe_exe = eq_dir.join(if cfg!(windows) { "probe.exe" } else { "probe" });
         for (c, v) in candidates.into_iter().zip(vectors_by_cand.into_iter()) {
             let need_g = has_fwd && c.full_source.contains("g_");
-            let single_src = build_harness_source(std::slice::from_ref(&c), &[v[..1].to_vec()], need_g);
+            let single_src =
+                build_harness_source(std::slice::from_ref(&c), &[v[..1].to_vec()], need_g, has_rt);
             fs::write(&probe_cpp, &single_src)?;
             if compile_harness(&compiler_path, project_dir, &probe_cpp, &probe_exe, need_g)
                 .unwrap_or(false)
@@ -782,7 +819,7 @@ pub fn verify_project_equivalence(
         vectors_by_cand = kept_vecs;
         if !candidates.is_empty() {
             let need_g = has_fwd && candidates.iter().any(|c| c.full_source.contains("g_"));
-            let src2 = build_harness_source(&candidates, &vectors_by_cand, need_g);
+            let src2 = build_harness_source(&candidates, &vectors_by_cand, need_g, has_rt);
             fs::write(&harness_cpp, &src2)?;
             compiled_ok =
                 compile_harness(&compiler_path, project_dir, &harness_cpp, &harness_exe, need_g)?;
@@ -834,18 +871,19 @@ pub fn verify_project_equivalence(
         }
     }
 
-    // Emulate every candidate on the exact same scalar + buffer vectors via `cuts::emulate::run`.
+    // Emulate every candidate on the exact same scalar + buffer vectors via either
+    // `cuts::mcu_emulate` (Xtensa / RISC-V32) or `cuts::emulate::run` (x86-64 / AArch64).
     let no_name = |_a: u64| None;
     let no_start = |_a: u64| false;
     let no_def = |_s: &str| None;
-    let env = Environment {
-        image: &image,
+    let env_opt = native_image.as_ref().map(|image| Environment {
+        image,
         callee_name: &no_name,
         function_start: &no_start,
         slot_name: &no_name,
         import_stub: &no_start,
         defined: &no_def,
-    };
+    });
 
     let mut fn_results = Vec::new();
     let mut total_vectors = 0usize;
@@ -864,106 +902,144 @@ pub fn verify_project_equivalence(
             let Some((cpp_val, cpp_buf_hashes)) = cpp_results.get(&(cidx, vidx)) else {
                 continue;
             };
-            let mut emu_args = Vec::with_capacity(args.len());
-            let mut emu_views = Vec::new();
-            for (pidx, a) in args.iter().enumerate() {
-                match a {
-                    VectorArg::Scalar(n) => emu_args.push(ArgSpec::Int(*n)),
-                    VectorArg::Buffer(bytes) => {
-                        emu_args.push(ArgSpec::Buffer {
-                            bytes: bytes.clone(),
-                            kind: "buf",
-                        });
-                        emu_views.push(View {
-                            at: AddrSpec::Arg {
-                                index: (pidx + 1) as u32,
-                                offset: 0,
-                            },
-                            length: EQUIV_BUF_LEN,
-                        });
-                    }
-                }
-            }
 
-            let req = Request {
-                entry: c.va,
-                args: emu_args,
-                registers: Vec::new(),
-                patches: Vec::new(),
-                stubs: Vec::new(),
-                builtin_stubs: true,
-                unknown_calls: Some(UnknownCalls::Stop),
-                limits: Limits {
-                    max_instructions: 50_000,
-                    max_depth: 4,
-                    ..Limits::default()
-                },
-                until: None,
-                views: emu_views,
-            };
-            let Ok(Ok(rep)) = emulate::run(&env, &req, Render::default()) else {
-                continue;
-            };
-            let stop_reason = rep
-                .body
-                .get("stop")
-                .and_then(|s| s.get("reason"))
-                .and_then(|r| r.as_str())
-                .unwrap_or(rep.status);
-            if stop_reason != "returned" {
-                continue;
-            }
-            let parse_hex_val = |v: &serde_json::Value| -> Option<u64> {
-                v.as_u64().or_else(|| {
-                    v.as_str().and_then(|s| {
-                        u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok()
-                    })
-                })
-            };
-            let emu_ret = if c.return_type == "void" {
-                Some(0u64)
-            } else {
-                rep.body
-                    .get("return")
-                    .and_then(|r| {
-                        r.get("x0")
-                            .or_else(|| r.get("rax"))
-                            .or_else(|| r.get("w0"))
-                            .or_else(|| r.get("eax"))
-                    })
-                    .and_then(parse_hex_val)
-                    .or_else(|| rep.body.get("return_value").and_then(parse_hex_val))
-                    .or_else(|| {
+            let (emu_val, emu_buf_hashes_opt): (u64, Option<Vec<u64>>) =
+                if let Some((ref mcu_mem, mcu_arch)) = mcu_backend {
+                    let mcu_args: Vec<crate::mcu_emulate::McuArg> = args
+                        .iter()
+                        .map(|a| match a {
+                            VectorArg::Scalar(n) => crate::mcu_emulate::McuArg::Scalar(*n as u32),
+                            VectorArg::Buffer(bytes) => {
+                                crate::mcu_emulate::McuArg::Buffer(bytes.clone())
+                            }
+                        })
+                        .collect();
+                    let out = if mcu_arch == "xtensa" {
+                        crate::mcu_emulate::emulate_xtensa_function(
+                            mcu_mem,
+                            c.va as u32,
+                            &mcu_args,
+                            crate::mcu_emulate::DEFAULT_MCU_MAX_STEPS,
+                        )
+                    } else {
+                        crate::mcu_emulate::emulate_riscv32_function(
+                            mcu_mem,
+                            c.va as u32,
+                            &mcu_args,
+                            crate::mcu_emulate::DEFAULT_MCU_MAX_STEPS,
+                        )
+                    };
+                    if !out.returned {
+                        continue;
+                    }
+                    let bhashes: Vec<u64> =
+                        out.output_buffers.iter().map(|b| fnv1a_64(b)).collect();
+                    (u64::from(out.return_value), Some(bhashes))
+                } else {
+                    let env = env_opt.as_ref().unwrap();
+                    let mut emu_args = Vec::with_capacity(args.len());
+                    let mut emu_views = Vec::new();
+                    for (pidx, a) in args.iter().enumerate() {
+                        match a {
+                            VectorArg::Scalar(n) => emu_args.push(ArgSpec::Int(*n)),
+                            VectorArg::Buffer(bytes) => {
+                                emu_args.push(ArgSpec::Buffer {
+                                    bytes: bytes.clone(),
+                                    kind: "buf",
+                                });
+                                emu_views.push(View {
+                                    at: AddrSpec::Arg {
+                                        index: (pidx + 1) as u32,
+                                        offset: 0,
+                                    },
+                                    length: EQUIV_BUF_LEN,
+                                });
+                            }
+                        }
+                    }
+
+                    let req = Request {
+                        entry: c.va,
+                        args: emu_args,
+                        registers: Vec::new(),
+                        patches: Vec::new(),
+                        stubs: Vec::new(),
+                        builtin_stubs: true,
+                        unknown_calls: Some(UnknownCalls::Stop),
+                        limits: Limits {
+                            max_instructions: 50_000,
+                            max_depth: 4,
+                            ..Limits::default()
+                        },
+                        until: None,
+                        views: emu_views,
+                    };
+                    let Ok(Ok(rep)) = emulate::run(env, &req, Render::default()) else {
+                        continue;
+                    };
+                    let stop_reason = rep
+                        .body
+                        .get("stop")
+                        .and_then(|s| s.get("reason"))
+                        .and_then(|r| r.as_str())
+                        .unwrap_or(rep.status);
+                    if stop_reason != "returned" {
+                        continue;
+                    }
+                    let parse_hex_val = |v: &serde_json::Value| -> Option<u64> {
+                        v.as_u64().or_else(|| {
+                            v.as_str().and_then(|s| {
+                                u64::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok()
+                            })
+                        })
+                    };
+                    let emu_ret = if c.return_type == "void" {
+                        Some(0u64)
+                    } else {
                         rep.body
-                            .get("registers")
-                            .and_then(|r| r.get("x0").or_else(|| r.get("rax")))
+                            .get("return")
+                            .and_then(|r| {
+                                r.get("x0")
+                                    .or_else(|| r.get("rax"))
+                                    .or_else(|| r.get("w0"))
+                                    .or_else(|| r.get("eax"))
+                            })
                             .and_then(parse_hex_val)
-                    })
-            };
-            let Some(emu_val) = emu_ret else {
-                continue;
-            };
+                            .or_else(|| rep.body.get("return_value").and_then(parse_hex_val))
+                            .or_else(|| {
+                                rep.body
+                                    .get("registers")
+                                    .and_then(|r| r.get("x0").or_else(|| r.get("rax")))
+                                    .and_then(parse_hex_val)
+                            })
+                    };
+                    let Some(val) = emu_ret else {
+                        continue;
+                    };
+                    let bh_opt = rep
+                        .body
+                        .get("memory")
+                        .or_else(|| rep.body.get("views"))
+                        .and_then(|v| v.as_array())
+                        .map(|views_arr| {
+                            views_arr
+                                .iter()
+                                .filter_map(|row| row.get("bytes").and_then(|b| b.as_str()))
+                                .map(|hex_s| fnv1a_64(&decode_hex_bytes(hex_s)))
+                                .collect::<Vec<u64>>()
+                        });
+                    (val, bh_opt)
+                };
 
             let mut mem_ok = true;
             let mut vec_bufs_ok = 0usize;
             if !cpp_buf_hashes.is_empty() {
-                let views_opt = rep
-                    .body
-                    .get("memory")
-                    .or_else(|| rep.body.get("views"))
-                    .and_then(|v| v.as_array());
-                if let Some(views_arr) = views_opt
-                    && views_arr.len() == cpp_buf_hashes.len()
+                if let Some(emu_hashes) = emu_buf_hashes_opt
+                    && emu_hashes.len() == cpp_buf_hashes.len()
                 {
-                    for (vi_idx, (&cpp_h, view_row)) in
-                        cpp_buf_hashes.iter().zip(views_arr.iter()).enumerate()
+                    for (vi_idx, (&cpp_h, &emu_h)) in
+                        cpp_buf_hashes.iter().zip(emu_hashes.iter()).enumerate()
                     {
-                        let Some(hex_s) = view_row.get("bytes").and_then(|b| b.as_str()) else {
-                            mem_ok = false;
-                            break;
-                        };
-                        let emu_bytes = decode_hex_bytes(hex_s);
-                        let emu_h = fnv1a_64(&emu_bytes);
                         if cpp_h == emu_h {
                             vec_bufs_ok += 1;
                         } else {
@@ -1039,4 +1115,32 @@ pub fn verify_project_equivalence(
         overall_equivalence_pct: overall_pct,
         results: fn_results,
     })
+}
+
+/// Verify a single standalone C++17 candidate function string bit-for-bit against the original
+/// binary (`x86_64`, `aarch64`, `xtensa`, `riscv32`) at virtual address `func_va`.
+pub fn verify_single_function_equivalence(
+    binary_path: &Path,
+    func_va: u64,
+    cpp_function_source: &str,
+    vectors_per_function: usize,
+) -> Result<EquivalenceReport> {
+    let td = crate::oss_resolver::create_scoped_temp_dir("verify_single_equiv")?;
+    let proj = td.path();
+    fs::create_dir_all(proj.join("src"))?;
+    fs::create_dir_all(proj.join("include"))?;
+    let body = format!(
+        "#include <cstdint>\n#include <cstddef>\n// target_fn @ 0x{func_va:x}\n{cpp_function_source}\n"
+    );
+    fs::write(proj.join("src").join("candidate.cpp"), body)?;
+    verify_project_equivalence(
+        binary_path,
+        proj,
+        &EquivalenceOptions {
+            max_functions: 1,
+            vectors_per_function: vectors_per_function.clamp(1, 64),
+            store_dir: None,
+            include_memory_functions: true,
+        },
+    )
 }

@@ -4408,6 +4408,38 @@ struct ReconstructMcuFirmwareRequest {
     call_depth: Option<usize>,
     /// Extract embedded HTML/GZIP Web UI pages & HTTP REST routes.
     extract_web_ui: Option<bool>,
+    /// Recover MCU `struct` fields (`this->m_u32_XX`) and lift GCC `libstdc++` / HAL idioms (default true).
+    recover_structs: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct DecodeRoboticsPacketsRequest {
+    /// SHA-256 of an imported binary capture or robotics firmware image (`Dynamixel 2.0`, `MAVLink v1/v2`, `CRSF`).
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackLittlefsRequest {
+    /// SHA-256 of an imported LittleFS v2 partition image.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct UnpackSpiffsRequest {
+    /// SHA-256 of an imported SPIFFS partition image.
+    binary_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct VerifyFunctionEquivalenceRequest {
+    /// SHA-256 of an imported binary (`x86_64`, `aarch64`, `xtensa`, `riscv32` ELF/PE/Mach-O or ESP-IDF `.bin`).
+    binary_id: String,
+    /// Virtual address of the function to verify (hex string like `"0x42001000"` or decimal).
+    address: String,
+    /// Standalone C++17 candidate function source to compile and compare bit-for-bit against emulation.
+    cpp_source: String,
+    /// Deterministic test vectors to run (default 16, max 64).
+    vectors: Option<usize>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -18296,6 +18328,8 @@ impl Cuts {
             filter: request.filter,
             call_depth: request.call_depth.unwrap_or(1).min(4),
             extract_web_ui: request.extract_web_ui.unwrap_or(false),
+            recover_structs: request.recover_structs.unwrap_or(true),
+            ..Default::default()
         };
         self.run(Lane::Heavy, None, Some(id), move |_state, path| {
             let path = path.context("missing verified snapshot")?;
@@ -18362,6 +18396,108 @@ impl Cuts {
             let path = path.context("missing verified snapshot")?;
             let bytes = fs::read(&path)?;
             let rep = cuts::iot_modding::inspect_esp_sr_models(&bytes)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Dissect CRC-verified binary robotics and telemetry frames (Dynamixel Protocol 2.0 with XL330/XM430 control table, MAVLink v1/v2, and CRSF/ELRS 16-channel RC) from an imported capture or firmware."
+    )]
+    async fn decode_robotics_packets(
+        &self,
+        Parameters(request): Parameters<DecodeRoboticsPacketsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::robotics_ai::decode_robotics_packets_bytes(&bytes, "auto");
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect and list embedded files inside a LittleFS v2 partition image (read-only metadata & file inventory)."
+    )]
+    async fn unpack_littlefs(
+        &self,
+        Parameters(request): Parameters<UnpackLittlefsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_modding::unpack_littlefs_v2_bytes(&bytes, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Inspect and list embedded files inside a SPIFFS partition image (read-only metadata & file inventory)."
+    )]
+    async fn unpack_spiffs(
+        &self,
+        Parameters(request): Parameters<UnpackSpiffsRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        self.run(Lane::Read, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let bytes = fs::read(&path)?;
+            let rep = cuts::iot_modding::unpack_spiffs_bytes(&bytes, 256, None)?;
+            Ok(serde_json::to_value(rep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, open_world_hint = false),
+        description = "Compile a single standalone C++17 candidate function with host clang++ and verify its return value and output buffers bit-for-bit against Cuts emulation of the original binary (x86_64, aarch64, xtensa, riscv32)."
+    )]
+    async fn verify_function_equivalence(
+        &self,
+        Parameters(request): Parameters<VerifyFunctionEquivalenceRequest>,
+    ) -> CallToolResult {
+        let id = match normalize_id(&request.binary_id) {
+            Ok(id) => id,
+            Err(error) => return failure(error),
+        };
+        let addr_clean = request.address.trim();
+        let va = if let Some(h) = addr_clean
+            .strip_prefix("0x")
+            .or_else(|| addr_clean.strip_prefix("0X"))
+        {
+            match u64::from_str_radix(h, 16) {
+                Ok(v) => v,
+                Err(e) => return failure(anyhow::anyhow!("invalid hex address '{}': {e}", request.address)),
+            }
+        } else {
+            match addr_clean.parse::<u64>() {
+                Ok(v) => v,
+                Err(e) => return failure(anyhow::anyhow!("invalid address '{}': {e}", request.address)),
+            }
+        };
+        let cpp_src = request.cpp_source;
+        let vectors = request.vectors.unwrap_or(16).clamp(1, 64);
+        self.run(Lane::Heavy, None, Some(id), move |_state, path| {
+            let path = path.context("missing verified snapshot")?;
+            let rep = cuts::verify_equivalence::verify_single_function_equivalence(
+                &path, va, &cpp_src, vectors,
+            )?;
             Ok(serde_json::to_value(rep)?)
         })
         .await
@@ -26382,6 +26518,7 @@ mod tests {
                 "convert_mcu_hex",
                 "convert_spine_skel",
                 "decode_obfuscated_strings",
+                "decode_robotics_packets",
                 "decompile_apple_metallib",
                 "decompile_beam_module",
                 "decompile_directx_hlsl",
@@ -26536,9 +26673,12 @@ mod tests {
                 "triage_uefi",
                 "unpack_chromium_pak",
                 "unpack_esp_assets",
+                "unpack_littlefs",
                 "unpack_sample",
+                "unpack_spiffs",
                 "verify_cpp17_equivalence",
                 "verify_emitted_syntax",
+                "verify_function_equivalence",
                 "verify_reconstructed_build",
                 "verify_secp256k1",
                 "wasm_sweep_progress",

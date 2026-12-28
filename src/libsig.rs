@@ -65,6 +65,41 @@ const NOTE: &str = "A library_signature name is inferred: the bytes at the start
                     low confidence rows are too short to name anything alone. Neither is shown in \
                     other answers.";
 
+/// Match one or more `.libsig` files directly against discovered function addresses of an
+/// already-opened `Image` (used by `cuts mcu-reconstruct --libsig <path>`).
+pub fn match_sig_files_against_image(
+    image: &Image,
+    candidates: &[u64],
+    set_files: &[std::path::PathBuf],
+) -> Result<std::collections::BTreeMap<u64, String>> {
+    let mut out = std::collections::BTreeMap::new();
+    let Some(arch) = image_arch(image) else {
+        return Ok(out);
+    };
+    let mut sets = Vec::new();
+    for path in set_files {
+        if let Ok(loaded) = stored::read_set_file(path) {
+            sets.push(loaded);
+        }
+    }
+    if sets.is_empty() {
+        return Ok(out);
+    }
+    let index = Index::new(sets, arch);
+    let memory = ImageMemory(image);
+    let table_names = HashMap::new();
+    let (rows, _, _) = matcher::run(&index, &memory, candidates, &table_names, || true);
+    for row in rows {
+        if row.status == "matched"
+            && row.confidence != "low"
+            && let Some(name) = row.name
+        {
+            out.insert(row.address, name);
+        }
+    }
+    Ok(out)
+}
+
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -287,7 +322,7 @@ pub fn apply(session: &Session<'_>, options: &ApplyOptions) -> Result<Value> {
             "status": "unsupported",
             "binary_id": binary_id,
             "reason": "architecture",
-            "message": format!("signatures cover x86_64 and aarch64 code; this image is {}", image.info.architecture),
+            "message": format!("signatures cover x86_64, aarch64, xtensa, riscv32, and arm32 code; this image is {}", image.info.architecture),
         }));
     };
     let family = object_format_of(&image);

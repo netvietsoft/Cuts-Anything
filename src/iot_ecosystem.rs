@@ -746,6 +746,92 @@ pub fn decode_lvgl_binary_bytes(
         if total_glyphs == 0 {
             total_glyphs = approx_glyph_dsc_count;
         }
+
+        // Optional PNG Glyph Atlas rasterizer (`--out atlas.png`): renders up to 128 glyphs
+        // (16x8 grid) from `glyph_dsc` (16B each) + `glyph_bitmap` (1/2/4/8 bpp packed MSB-first).
+        let mut png_path = None;
+        if let Some(dest) = png_output {
+            let cell_w = (line_height.clamp(12, 48) as usize).max(16) + 4;
+            let cell_h = (line_height.clamp(12, 48) as usize).max(16) + 4;
+            let cols = 16usize;
+            let rows = 8usize;
+            let atlas_w = (cols * cell_w) as u32;
+            let atlas_h = (rows * cell_h) as u32;
+            let mut rgba = vec![0u8; (atlas_w as usize) * (atlas_h as usize) * 4];
+            // Dark slate background + subtle grid lines
+            for y in 0..atlas_h as usize {
+                for x in 0..atlas_w as usize {
+                    let d = (y * (atlas_w as usize) + x) * 4;
+                    let is_grid = (x % cell_w == 0) || (y % cell_h == 0);
+                    rgba[d] = if is_grid { 42 } else { 20 };
+                    rgba[d + 1] = if is_grid { 48 } else { 24 };
+                    rgba[d + 2] = if is_grid { 60 } else { 32 };
+                    rgba[d + 3] = 255;
+                }
+            }
+            let max_g = approx_glyph_dsc_count.min(cols * rows + 1);
+            let bpp_u = (bpp as usize).clamp(1, 8);
+            let max_val = ((1u32 << bpp_u) - 1).max(1);
+            for gid in 1..max_g {
+                let goff = gdsc_abs + gid * 16;
+                if goff + 16 > bytes.len() {
+                    break;
+                }
+                let bm_idx = u32::from_le_bytes([
+                    bytes[goff],
+                    bytes[goff + 1],
+                    bytes[goff + 2],
+                    bytes[goff + 3],
+                ]) as usize;
+                let bw = u16::from_le_bytes([bytes[goff + 8], bytes[goff + 9]]) as usize;
+                let bh = u16::from_le_bytes([bytes[goff + 10], bytes[goff + 11]]) as usize;
+                if bw == 0 || bh == 0 || bw > cell_w || bh > cell_h {
+                    continue;
+                }
+                let slot = gid - 1;
+                let cx = (slot % cols) * cell_w + (cell_w.saturating_sub(bw)) / 2;
+                let cy = (slot / cols) * cell_h + (cell_h.saturating_sub(bh)) / 2;
+                let bm_start = bitmap_abs.saturating_add(bm_idx);
+                let mut bit_pos = 0usize;
+                for gy in 0..bh {
+                    for gx in 0..bw {
+                        let byte_off = bm_start + (bit_pos / 8);
+                        if byte_off >= bytes.len() {
+                            break;
+                        }
+                        let shift = 8 - bpp_u - (bit_pos % 8);
+                        let raw_px = (u32::from(bytes[byte_off]) >> shift) & max_val;
+                        bit_pos += bpp_u;
+                        if raw_px > 0 {
+                            let alpha = ((raw_px * 255) / max_val) as u8;
+                            let px = cx + gx;
+                            let py = cy + gy;
+                            if px < atlas_w as usize && py < atlas_h as usize {
+                                let d = (py * (atlas_w as usize) + px) * 4;
+                                // Alpha blend crisp white ink over dark background
+                                let a = u16::from(alpha);
+                                let inv = 255 - a;
+                                rgba[d] = ((245 * a + u16::from(rgba[d]) * inv) / 255) as u8;
+                                rgba[d + 1] =
+                                    ((248 * a + u16::from(rgba[d + 1]) * inv) / 255) as u8;
+                                rgba[d + 2] =
+                                    ((255 * a + u16::from(rgba[d + 2]) * inv) / 255) as u8;
+                                rgba[d + 3] = 255;
+                            }
+                        }
+                    }
+                }
+            }
+            let png = encode_rgba8_png(atlas_w, atlas_h, &rgba)?;
+            if let Some(p) = dest.parent()
+                && !p.as_os_str().is_empty()
+            {
+                fs::create_dir_all(p)?;
+            }
+            fs::write(dest, png)?;
+            png_path = Some(dest.display().to_string());
+        }
+
         return Ok(LvglAssetReport {
             status: "ok".to_owned(),
             kind: "xiaozhi_cbin_font".to_owned(),
@@ -755,7 +841,7 @@ pub fn decode_lvgl_binary_bytes(
             height: line_height.max(0) as u32,
             stride: 0,
             payload_bytes: bytes.len(),
-            png_output_path: None,
+            png_output_path: png_path,
             font_info: Some(serde_json::json!({
                 "format": "cbin_font",
                 "line_height": line_height,

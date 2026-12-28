@@ -201,6 +201,9 @@ fn add_object(
     let arch = match file.architecture() {
         object::Architecture::X86_64 => Arch::X86_64,
         object::Architecture::Aarch64 if format == "elf" => Arch::Aarch64,
+        object::Architecture::Xtensa if format == "elf" => Arch::Xtensa,
+        object::Architecture::Riscv32 if format == "elf" => Arch::Riscv32,
+        object::Architecture::Arm if format == "elf" => Arch::Arm32,
         other => {
             skip(counts, &format!("architecture_{other:?}").to_lowercase());
             return;
@@ -396,6 +399,28 @@ fn add_object(
             }
         }
         normalize_masks(&mut masks, group.size as u32);
+        // For Xtensa ELF objects, also mask `l32r` 16-bit literal-pool offsets (which
+        // change when the linker places `.literal` at a different distance).
+        if arch == Arch::Xtensa {
+            let mut pos = 0usize;
+            while pos < body.len() {
+                let op0 = body[pos] & 0x0F;
+                if (8..=13).contains(&op0) {
+                    pos += 2;
+                } else if op0 == 1 && pos + 3 <= body.len() {
+                    masks.push(Mask {
+                        offset: (pos + 1) as u32,
+                        bits: vec![0, 0],
+                    });
+                    pos += 3;
+                } else if op0 < 14 && pos + 3 <= body.len() {
+                    pos += 3;
+                } else {
+                    pos += 1;
+                }
+            }
+            normalize_masks(&mut masks, group.size as u32);
+        }
         // Strings first, then calls, then data; one reference per target.
         refs.sort_by_key(|item: &Reference| {
             let rank = match item.kind {
@@ -498,6 +523,47 @@ fn relocation_mask(arch: Arch, format: &str, raw: Option<u32>) -> Option<(i64, V
             };
             Some((0, keep.to_le_bytes().to_vec()))
         }
+        (Arch::Xtensa, "elf", Some(r_type)) => Some(match r_type {
+            0 => return None, // R_XTENSA_NONE
+            // R_XTENSA_SLOT0_OP (20): 24-bit call/l32r/branch; preserve op0 nibble
+            20 => (0, vec![0x0F, 0x00, 0x00]),
+            // R_XTENSA_SLOT1_OP..SLOT14_OP / ASM_EXPAND / ASM_SIMPLIFY
+            21..=35 => (0, vec![0x0F, 0x00, 0x00]),
+            // 32-bit data / PLT / diff relocations
+            _ => (0, whole(4)),
+        }),
+        (Arch::Riscv32, "elf", Some(r_type)) => match r_type {
+            0 | 51 => None, // R_RISCV_NONE, R_RISCV_RELAX
+            1 | 2 => Some((0, whole(4))),
+            // R_RISCV_BRANCH (16), R_RISCV_JAL (17): preserve 7-bit opcode
+            16 | 17 => Some((0, 0x0000_007Fu32.to_le_bytes().to_vec())),
+            // R_RISCV_CALL (18), R_RISCV_CALL_PLT (19): 8-byte `auipc` + `jalr` pair
+            18 | 19 => {
+                let mut m = Vec::with_capacity(8);
+                m.extend_from_slice(&0x0000_0FFFu32.to_le_bytes());
+                m.extend_from_slice(&0x000F_FFFFu32.to_le_bytes());
+                Some((0, m))
+            }
+            // R_RISCV_PCREL_HI20 (23), R_RISCV_HI20 (26): keep opcode + rd
+            23 | 26 => Some((0, 0x0000_0FFFu32.to_le_bytes().to_vec())),
+            // R_RISCV_PCREL_LO12_I (24), R_RISCV_LO12_I (27): keep opcode + rd + funct3 + rs1
+            24 | 27 => Some((0, 0x000F_FFFFu32.to_le_bytes().to_vec())),
+            // R_RISCV_PCREL_LO12_S (25), R_RISCV_LO12_S (28): keep opcode + funct3 + rs1 + rs2
+            25 | 28 => Some((0, 0x01FF_F07Fu32.to_le_bytes().to_vec())),
+            // R_RISCV_RVC_BRANCH (44), R_RISCV_RVC_JUMP (45): 16-bit compressed branch
+            44 | 45 => Some((0, vec![0x03, 0xE0])),
+            _ => Some((0, whole(4))),
+        },
+        (Arch::Arm32, "elf", Some(r_type)) => match r_type {
+            0 => None, // R_ARM_NONE
+            // R_ARM_THM_CALL (10), R_ARM_THM_JUMP24 (30): 32-bit Thumb-2 BL/B.W
+            10 | 30 => Some((0, vec![0x00, 0xF8, 0x00, 0xD0])),
+            // R_ARM_CALL (28), R_ARM_JUMP24 (29): 32-bit ARM BL/B (keep cond+op)
+            28 | 29 => Some((0, 0xFF00_0000u32.to_le_bytes().to_vec())),
+            // R_ARM_MOVW_ABS_NC (43), R_ARM_MOVT_ABS (44): keep cond+op+rd
+            43 | 44 => Some((0, 0xFFF0_F000u32.to_le_bytes().to_vec())),
+            _ => Some((0, whole(4))),
+        },
         _ => Some((0, whole(4))),
     }
 }
@@ -674,6 +740,118 @@ fn reference(
             adjust: tail,
             target,
         })
+    }
+}
+
+/// Recursively pack every static library (`.a`, `.lib`) and object (`.o`, `.obj`) under
+/// an SDK directory (e.g. ESP-IDF, PlatformIO, STM32Cube, Android NDK) into unified
+/// per-architecture `SigSet`s (`cuts libsig-pack-sdk`).
+pub fn pack_sdk_directory(
+    dir: &Path,
+    options: &BuildOptions,
+) -> Result<(Vec<SigSet>, BuildCounts)> {
+    ensure!(dir.is_dir(), "{} is not a directory", dir.display());
+    let mut files = Vec::new();
+    collect_sdk_lib_files(dir, 0, &mut files);
+    files.sort();
+
+    let mut counts = BuildCounts::default();
+    let mut builders: BTreeMap<(Arch, &'static str), Builder> = BTreeMap::new();
+    let mut hasher = Sha256::new();
+
+    for path in &files {
+        let Ok(meta) = std::fs::metadata(path) else {
+            continue;
+        };
+        if meta.len() == 0 || meta.len() > MAX_INPUT_BYTES {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
+        hasher.update(&bytes);
+        if bytes.starts_with(b"!<arch>\n") {
+            if let Ok(archive) = ArchiveFile::parse(bytes.as_slice()) {
+                for member in archive.members() {
+                    counts.members += 1;
+                    if counts.members as usize > MAX_MEMBERS {
+                        break;
+                    }
+                    let Ok(member) = member else { break };
+                    let mname = String::from_utf8_lossy(member.name()).into_owned();
+                    let Ok(data) = member.data(bytes.as_slice()) else {
+                        continue;
+                    };
+                    if data.len() <= MAX_MEMBER_BYTES {
+                        add_object(data, &mname, &mut builders, &mut counts);
+                    }
+                }
+            }
+        } else {
+            counts.members += 1;
+            let mname = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            add_object(&bytes, &mname, &mut builders, &mut counts);
+        }
+    }
+
+    let digest = format!("{:x}", hasher.finalize());
+    let stem = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "sdk".to_owned());
+    let several = builders.len() > 1;
+    let mut sets = Vec::new();
+    for ((arch, format), builder) in builders {
+        let mut name = options.name.clone().unwrap_or_else(|| stem.clone());
+        if several {
+            name = format!("{name}-{}-{format}", arch.as_str());
+        }
+        let mut signatures = builder.signatures;
+        signatures.sort_by(|a, b| a.name.cmp(&b.name).then(a.hash.cmp(&b.hash)));
+        counts.signatures += signatures.len() as u64;
+        sets.push(SigSet {
+            header: SetHeader {
+                name,
+                version: options
+                    .version
+                    .clone()
+                    .unwrap_or_else(|| format!("sha256:{}", &digest[..12])),
+                arch: Some(arch),
+                object_format: format.to_owned(),
+                source: dir.display().to_string(),
+                source_sha256: digest.clone(),
+                generator: options.generator.clone(),
+                compilers: builder.compilers,
+                skipped: counts.skipped.clone(),
+            },
+            signatures,
+        });
+    }
+    Ok((sets, counts))
+}
+
+fn collect_sdk_lib_files(dir: &Path, depth: usize, out: &mut Vec<std::path::PathBuf>) {
+    if depth > 6 || out.len() >= 256 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if out.len() >= 256 {
+            break;
+        }
+        let p = entry.path();
+        if p.is_dir() {
+            collect_sdk_lib_files(&p, depth + 1, out);
+        } else if let Some(ext) = p.extension().and_then(|e| e.to_str())
+            && matches!(ext.to_ascii_lowercase().as_str(), "a" | "o" | "lib" | "obj")
+        {
+            out.push(p);
+        }
     }
 }
 

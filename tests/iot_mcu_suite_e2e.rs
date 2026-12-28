@@ -617,6 +617,7 @@ fn esp_symbols_rom_and_sdk_auto_naming_with_call_depth() {
         filter: Some("otto".into()),
         call_depth: 2,
         extract_web_ui: false,
+        ..Default::default()
     };
     let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&fw_p, &opts).unwrap();
     assert_eq!(rep.detected_chip, "ESP32-S3");

@@ -32,6 +32,7 @@ const SQUASHFS_MAGIC_LE: &[u8; 4] = b"hsqs";
 const SQUASHFS_MAGIC_BE: &[u8; 4] = b"sqsh";
 const UBIFS_NODE_MAGIC: u32 = 0x0610_1831;
 const JFFS2_MAGIC_LE: u16 = 0x1985;
+const CRAMFS_MAGIC_LE: u32 = 0x28CD_3D45;
 const UIMAGE_MAGIC_BE: u32 = 0x2705_1956;
 const FDT_MAGIC_BE: u32 = 0xD00D_FEED;
 const CRAU_OTA_MAGIC: &[u8; 4] = b"CrAU";
@@ -111,6 +112,62 @@ fn uimage_comp_name(c: u8) -> &'static str {
     }
 }
 
+/// Pure-Rust LZ4 raw block decompressor (for SquashFS v4 `comp_id == 5`).
+pub fn lz4_decompress_block(raw: &[u8], max_out: usize) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(raw.len().saturating_mul(2).min(max_out));
+    let mut pos = 0usize;
+    while pos < raw.len() {
+        let token = raw[pos];
+        pos += 1;
+        let mut lit_len = (token >> 4) as usize;
+        if lit_len == 15 {
+            loop {
+                let b = *raw.get(pos)?;
+                pos += 1;
+                lit_len = lit_len.saturating_add(b as usize);
+                if b != 255 {
+                    break;
+                }
+            }
+        }
+        if pos.checked_add(lit_len)? > raw.len() || out.len().saturating_add(lit_len) > max_out {
+            return None;
+        }
+        out.extend_from_slice(&raw[pos..pos + lit_len]);
+        pos += lit_len;
+        if pos >= raw.len() {
+            break;
+        }
+        if pos + 2 > raw.len() {
+            return None;
+        }
+        let offset = u16::from_le_bytes([raw[pos], raw[pos + 1]]) as usize;
+        pos += 2;
+        if offset == 0 || offset > out.len() {
+            return None;
+        }
+        let mut match_len = ((token & 0x0F) as usize) + 4;
+        if (token & 0x0F) == 15 {
+            loop {
+                let b = *raw.get(pos)?;
+                pos += 1;
+                match_len = match_len.saturating_add(b as usize);
+                if b != 255 {
+                    break;
+                }
+            }
+        }
+        if out.len().saturating_add(match_len) > max_out {
+            return None;
+        }
+        for _ in 0..match_len {
+            let byte = out[out.len() - offset];
+            out.push(byte);
+        }
+    }
+    Some(out)
+}
+
 fn decompress_sqsh_chunk(comp_id: u16, raw: &[u8], is_uncompressed: bool) -> Option<Vec<u8>> {
     if is_uncompressed {
         return Some(raw.to_vec());
@@ -146,6 +203,10 @@ fn decompress_sqsh_chunk(comp_id: u16, raw: &[u8], is_uncompressed: bool) -> Opt
             let mut out = Vec::new();
             crate::pbzx_xz::decode(raw, &mut out, 8 * 1024 * 1024).ok()?;
             Some(out)
+        }
+        5 => {
+            // Pure-Rust LZ4 block decompression
+            lz4_decompress_block(raw, 8 * 1024 * 1024)
         }
         6 => {
             // zstd
@@ -432,6 +493,359 @@ fn extract_jffs2_files(bytes: &[u8], out_dir: &Path) -> Vec<String> {
     written
 }
 
+/// Scan UBIFS `DENT_NODE` (type=2) + `DATA_NODE` (type=1, NONE=0 / ZLIB=2) and optionally extract files.
+fn walk_ubifs_nodes(bytes: &[u8], extract_dir: Option<&Path>) -> (Vec<String>, Vec<String>) {
+    let mut dirents: BTreeMap<u64, String> = BTreeMap::new();
+    let mut blocks: BTreeMap<u64, BTreeMap<u32, Vec<u8>>> = BTreeMap::new();
+    let mut pos = 0usize;
+    while pos + 24 <= bytes.len() {
+        if read_u32_le(bytes, pos) == Some(UBIFS_NODE_MAGIC) {
+            let nlen = read_u32_le(bytes, pos + 16).unwrap_or(0) as usize;
+            let ntype = bytes[pos + 20];
+            if nlen >= 24 && pos + nlen <= bytes.len() {
+                if ntype == 2 && nlen >= 56 {
+                    // UBIFS_DENT_NODE: inum(u64 @32), name_len(u16 @50), name(@56..56+name_len)
+                    let inum = read_u64_le(bytes, pos + 32).unwrap_or(0);
+                    let name_len = read_u16_le(bytes, pos + 50).unwrap_or(0) as usize;
+                    if inum != 0
+                        && name_len > 0
+                        && 56 + name_len <= nlen
+                        && let Ok(name) =
+                            std::str::from_utf8(&bytes[pos + 56..pos + 56 + name_len])
+                    {
+                        let clean = name.trim_end_matches('\0').trim();
+                        if !clean.is_empty()
+                            && clean.chars().all(|c| c.is_ascii_graphic() || c == ' ')
+                        {
+                            dirents.insert(inum, clean.to_owned());
+                        }
+                    }
+                } else if ntype == 1 && nlen >= 48 {
+                    // UBIFS_DATA_NODE: key0=inum(u32 @24), key1=block_num|(1<<29) (u32 @28),
+                    // uncomp_size(u32 @32), compr_type(u16 @36), data(@48..nlen)
+                    let inum = u64::from(read_u32_le(bytes, pos + 24).unwrap_or(0));
+                    let key1 = read_u32_le(bytes, pos + 28).unwrap_or(0);
+                    let blk_num = key1 & 0x1FFF_FFFF;
+                    let compr_type = read_u16_le(bytes, pos + 36).unwrap_or(0);
+                    let payload = &bytes[pos + 48..pos + nlen];
+                    let dec = match compr_type {
+                        0 => Some(payload.to_vec()),
+                        2 => {
+                            let mut out = Vec::new();
+                            ZlibDecoder::new(payload)
+                                .read_to_end(&mut out)
+                                .ok()
+                                .map(|_| out)
+                        }
+                        _ => None,
+                    };
+                    if inum != 0
+                        && let Some(data) = dec
+                    {
+                        blocks.entry(inum).or_default().insert(blk_num, data);
+                    }
+                }
+                pos = pos.saturating_add(((nlen + 7) & !7).max(8));
+                continue;
+            }
+        }
+        pos += 8;
+    }
+
+    let names: Vec<String> = dirents.values().cloned().collect();
+    let mut written = Vec::new();
+    if let Some(dir) = extract_dir {
+        let _ = std::fs::create_dir_all(dir);
+        for (inum, name) in &dirents {
+            if let Some(blk_map) = blocks.get(inum) {
+                let safe = name
+                    .replace('\\', "/")
+                    .trim_matches('/')
+                    .replace("..", "_");
+                if safe.is_empty() {
+                    continue;
+                }
+                let mut content = Vec::new();
+                for data in blk_map.values() {
+                    content.extend_from_slice(data);
+                }
+                let dst = dir.join(&safe);
+                if std::fs::write(&dst, &content).is_ok() {
+                    written.push(dst.display().to_string());
+                }
+            }
+        }
+    }
+    (names, written)
+}
+
+/// Pure-Rust CramFS (`0x28cd3d45`) directory lister & zlib-block file extractor.
+fn walk_cramfs(img: &[u8], extract_dir: Option<&Path>) -> (Vec<String>, Vec<String>) {
+    let mut names = Vec::new();
+    let mut written = Vec::new();
+    if img.len() < 64 || read_u32_le(img, 0) != Some(CRAMFS_MAGIC_LE) {
+        return (names, written);
+    }
+    if let Some(d) = extract_dir {
+        let _ = std::fs::create_dir_all(d);
+    }
+    // Root inode sits at offset 48 (12 bytes).
+    let parse_inode = |off: usize| -> Option<(u16, usize, usize, usize)> {
+        if off + 12 > img.len() {
+            return None;
+        }
+        let mode = read_u16_le(img, off)?;
+        let sz_gid = read_u32_le(img, off + 4)?;
+        let size = (sz_gid & 0x00FF_FFFF) as usize;
+        let nl_off = read_u32_le(img, off + 8)?;
+        let namelen = ((nl_off & 0x3F) as usize) * 4;
+        let data_off = ((nl_off >> 6) as usize) * 4;
+        Some((mode, size, namelen, data_off))
+    };
+    let Some((root_mode, root_size, _, root_off)) = parse_inode(48) else {
+        return (names, written);
+    };
+    if (root_mode & 0xF000) != 0x4000 {
+        return (names, written);
+    }
+    let mut stack: Vec<(String, usize, usize)> = vec![(String::new(), root_off, root_size)];
+    let mut visited = BTreeSet::new();
+    while let Some((prefix, dir_off, dir_size)) = stack.pop() {
+        if !visited.insert(dir_off) || dir_off >= img.len() || names.len() >= 1024 {
+            continue;
+        }
+        let end = dir_off.saturating_add(dir_size).min(img.len());
+        let mut p = dir_off;
+        while p + 12 <= end {
+            let Some((mode, size, namelen, data_off)) = parse_inode(p) else {
+                break;
+            };
+            p += 12;
+            if namelen == 0 || p + namelen > end {
+                break;
+            }
+            let raw_name = &img[p..p + namelen];
+            let nend = raw_name.iter().position(|&b| b == 0).unwrap_or(raw_name.len());
+            let name = String::from_utf8_lossy(&raw_name[..nend]).into_owned();
+            p += namelen;
+            let safe = name.replace('\\', "/").trim_matches('/').replace("..", "_");
+            if safe.is_empty() {
+                continue;
+            }
+            let full = if prefix.is_empty() {
+                safe
+            } else {
+                format!("{prefix}/{safe}")
+            };
+            let ftype = mode & 0xF000;
+            if ftype == 0x4000 {
+                stack.push((full, data_off, size));
+            } else if ftype == 0x8000 {
+                names.push(full.clone());
+                if let Some(dir) = extract_dir {
+                    let nblocks = size.div_ceil(4096);
+                    let ptrs_end = data_off.saturating_add(nblocks * 4);
+                    if nblocks > 0 && ptrs_end <= img.len() {
+                        let mut fdata = Vec::with_capacity(size.min(8 * 1024 * 1024));
+                        let mut blk_start = ptrs_end;
+                        let mut ok = true;
+                        for bi in 0..nblocks {
+                            let Some(blk_end) = read_u32_le(img, data_off + bi * 4).map(|v| v as usize) else {
+                                ok = false;
+                                break;
+                            };
+                            if blk_end < blk_start || blk_end > img.len() {
+                                ok = false;
+                                break;
+                            }
+                            let mut out = Vec::new();
+                            if ZlibDecoder::new(&img[blk_start..blk_end])
+                                .read_to_end(&mut out)
+                                .is_ok()
+                            {
+                                fdata.extend_from_slice(&out);
+                            } else {
+                                ok = false;
+                                break;
+                            }
+                            blk_start = blk_end;
+                        }
+                        if ok {
+                            fdata.truncate(size);
+                            let dst = dir.join(&full);
+                            if let Some(parent) = dst.parent() {
+                                let _ = std::fs::create_dir_all(parent);
+                            }
+                            if std::fs::write(&dst, &fdata).is_ok() {
+                                written.push(dst.display().to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (names, written)
+}
+
+/// Pure-Rust FAT12 / FAT16 / FAT32 boot-sector parser, directory lister, and cluster-chain extractor.
+fn walk_fat_fs(img: &[u8], extract_dir: Option<&Path>) -> Option<(u8, u32, Vec<String>, Vec<String>)> {
+    if img.len() < 512 || img[510] != 0x55 || img[511] != 0xAA {
+        return None;
+    }
+    let bps = read_u16_le(img, 11)? as usize;
+    let spc = img[13] as usize;
+    let reserved_sec = read_u16_le(img, 14)? as usize;
+    let num_fats = img[16] as usize;
+    let root_entries = read_u16_le(img, 17)? as usize;
+    let tot16 = read_u16_le(img, 19)? as usize;
+    let fat16_sz = read_u16_le(img, 22)? as usize;
+    let tot32 = read_u32_le(img, 32)? as usize;
+    let fat32_sz = read_u32_le(img, 36)? as usize;
+    if !matches!(bps, 512 | 1024 | 2048 | 4096)
+        || spc == 0
+        || !spc.is_power_of_two()
+        || !(1..=2).contains(&num_fats)
+        || reserved_sec == 0
+    {
+        return None;
+    }
+    let has_sig = &img[54..57] == b"FAT" || &img[82..85] == b"FAT";
+    let fat_sz = if fat16_sz != 0 { fat16_sz } else { fat32_sz };
+    let total_sec = if tot16 != 0 { tot16 } else { tot32 };
+    if fat_sz == 0 || total_sec == 0 || (!has_sig && root_entries == 0 && fat32_sz == 0) {
+        return None;
+    }
+    let root_dir_sectors = (root_entries * 32).div_ceil(bps);
+    let first_data_sec = reserved_sec + num_fats * fat_sz + root_dir_sectors;
+    if first_data_sec >= total_sec {
+        return None;
+    }
+    let count_of_clusters = (total_sec - first_data_sec) / spc;
+    let fat_bits: u8 = if count_of_clusters < 4085 {
+        12
+    } else if count_of_clusters < 65525 {
+        16
+    } else {
+        32
+    };
+    let fat_offset = reserved_sec * bps;
+    let data_offset = first_data_sec * bps;
+    let cluster_bytes = spc * bps;
+
+    let next_cluster = |c: u32| -> Option<u32> {
+        let cu = c as usize;
+        match fat_bits {
+            12 => {
+                let off = fat_offset + cu + (cu / 2);
+                let val = read_u16_le(img, off)?;
+                let entry = if cu & 1 == 1 { val >> 4 } else { val & 0x0FFF };
+                (entry >= 2 && entry < 0x0FF8).then_some(u32::from(entry))
+            }
+            16 => {
+                let val = read_u16_le(img, fat_offset + cu * 2)?;
+                (val >= 2 && val < 0xFFF8).then_some(u32::from(val))
+            }
+            _ => {
+                let val = read_u32_le(img, fat_offset + cu * 4)? & 0x0FFF_FFFF;
+                (val >= 2 && val < 0x0FFF_FFF8).then_some(val)
+            }
+        }
+    };
+
+    let read_cluster_chain = |start_c: u32, max_len: usize| -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut cur = start_c;
+        let mut seen = BTreeSet::new();
+        while cur >= 2 && seen.insert(cur) && out.len() < max_len {
+            let off = data_offset + ((cur as usize).saturating_sub(2)) * cluster_bytes;
+            if off + cluster_bytes > img.len() {
+                break;
+            }
+            out.extend_from_slice(&img[off..off + cluster_bytes]);
+            match next_cluster(cur) {
+                Some(n) => cur = n,
+                None => break,
+            }
+        }
+        out
+    };
+
+    if let Some(d) = extract_dir {
+        let _ = std::fs::create_dir_all(d);
+    }
+
+    let mut names = Vec::new();
+    let mut written = Vec::new();
+    let mut dir_queue: Vec<(String, Vec<u8>)> = Vec::new();
+    if fat_bits == 32 {
+        let root_c = read_u32_le(img, 44).unwrap_or(2);
+        dir_queue.push((String::new(), read_cluster_chain(root_c, 256 * 1024)));
+    } else {
+        let root_off = (reserved_sec + num_fats * fat_sz) * bps;
+        let root_len = root_entries * 32;
+        if root_off + root_len <= img.len() {
+            dir_queue.push((String::new(), img[root_off..root_off + root_len].to_vec()));
+        }
+    }
+
+    while let Some((prefix, entries)) = dir_queue.pop() {
+        let mut p = 0usize;
+        while p + 32 <= entries.len() && names.len() < 1024 {
+            let first = entries[p];
+            if first == 0x00 {
+                break;
+            }
+            let attr = entries[p + 11];
+            if first == 0xE5 || attr == 0x0F || (attr & 0x08) != 0 {
+                p += 32;
+                continue;
+            }
+            let base = String::from_utf8_lossy(&entries[p..p + 8]).trim().to_owned();
+            let ext = String::from_utf8_lossy(&entries[p + 8..p + 11]).trim().to_owned();
+            let name = if ext.is_empty() {
+                base
+            } else {
+                format!("{base}.{ext}")
+            };
+            let hi = read_u16_le(&entries, p + 20).unwrap_or(0) as u32;
+            let lo = read_u16_le(&entries, p + 26).unwrap_or(0) as u32;
+            let start_c = if fat_bits == 32 { (hi << 16) | lo } else { lo };
+            let fsize = read_u32_le(&entries, p + 28).unwrap_or(0) as usize;
+            p += 32;
+            if name.is_empty() || name == "." || name == ".." {
+                continue;
+            }
+            let safe = name.replace(['/', '\\'], "_");
+            let full = if prefix.is_empty() {
+                safe
+            } else {
+                format!("{prefix}/{safe}")
+            };
+            if (attr & 0x10) != 0 {
+                if start_c >= 2 {
+                    dir_queue.push((full, read_cluster_chain(start_c, 256 * 1024)));
+                }
+            } else {
+                names.push(full.clone());
+                if let Some(dir) = extract_dir {
+                    let mut data = read_cluster_chain(start_c, fsize.saturating_add(cluster_bytes));
+                    data.truncate(fsize);
+                    let dst = dir.join(&full);
+                    if let Some(parent) = dst.parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    if std::fs::write(&dst, &data).is_ok() {
+                        written.push(dst.display().to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    Some((fat_bits, cluster_bytes as u32, names, written))
+}
+
 /// Scan lightweight Protobuf strings (partition names) inside an Android/IoT OTA `CrAU` manifest.
 fn parse_crau_ota_partitions(bytes: &[u8], off: usize) -> Vec<String> {
     let mut parts = Vec::new();
@@ -661,24 +1075,64 @@ pub fn inspect_iot_bytes(sample_name: &str, bytes: &[u8]) -> Result<IotFsReport>
         });
     }
 
-    // 3. Scan UBIFS superblock nodes (node_type 6 at +20, magic 0x0610_1831).
+    // 3. Scan UBIFS superblock nodes (node_type 6 at +20, magic 0x0610_1831) + recover DENT/DATA names.
     let mut u = 0usize;
     while u + 48 <= bytes.len() && images.len() < 24 {
         if read_u32_le(bytes, u) == Some(UBIFS_NODE_MAGIC) && bytes.get(u + 20) == Some(&6) {
             let leb_size = read_u32_le(bytes, u + 36).unwrap_or(0);
+            let (ubifs_names, _) = walk_ubifs_nodes(&bytes[u..], None);
             images.push(IotFsImage {
                 fs_type: "ubifs",
                 offset: u,
                 compression: Some("lzo_or_zlib"),
                 block_size: (leb_size > 0).then_some(leb_size),
-                inode_count: None,
+                inode_count: (!ubifs_names.is_empty()).then_some(ubifs_names.len() as u32),
                 bytes_used: None,
-                recovered_names: Vec::new(),
+                recovered_names: ubifs_names,
             });
             u += 48;
         } else {
             u += 4;
         }
+    }
+
+    // 3b. Scan CramFS (`0x28cd3d45`) embedded compressed ROM filesystems.
+    if let Some(cram_off) = bytes
+        .windows(4)
+        .position(|w| w == CRAMFS_MAGIC_LE.to_le_bytes())
+        && cram_off + 64 <= bytes.len()
+    {
+        let cram_sz = read_u32_le(bytes, cram_off + 4).unwrap_or(0) as u64;
+        let (cram_names, _) = walk_cramfs(&bytes[cram_off..], None);
+        if cram_sz >= 64 || !cram_names.is_empty() {
+            images.push(IotFsImage {
+                fs_type: "cramfs",
+                offset: cram_off,
+                compression: Some("zlib"),
+                block_size: Some(4096),
+                inode_count: Some(cram_names.len() as u32),
+                bytes_used: (cram_sz > 0).then_some(cram_sz),
+                recovered_names: cram_names,
+            });
+        }
+    }
+
+    // 3c. Scan FAT12/FAT16/FAT32 (ESP-IDF Wear-Levelling / SD / flash data partitions).
+    if let Some((fat_bits, clus_sz, fat_names, _)) = walk_fat_fs(bytes, None) {
+        let fs_label = match fat_bits {
+            12 => "fat12",
+            16 => "fat16",
+            _ => "fat32",
+        };
+        images.push(IotFsImage {
+            fs_type: fs_label,
+            offset: 0,
+            compression: Some("none"),
+            block_size: Some(clus_sz),
+            inode_count: Some(fat_names.len() as u32),
+            bytes_used: Some(bytes.len() as u64),
+            recovered_names: fat_names,
+        });
     }
 
     // 4. Scan CPIO SVR4 newc (`070701` / `070702`) archives (Linux initramfs).
@@ -901,6 +1355,22 @@ pub fn unpack_iot_path(
                     let sub = dir.join(format!("jffs2_{idx}"));
                     rep.extracted_files
                         .extend(extract_jffs2_files(&bytes[img.offset..], &sub));
+                }
+                "ubifs" => {
+                    let sub = dir.join(format!("ubifs_{idx}"));
+                    let (_, files) = walk_ubifs_nodes(&bytes[img.offset..], Some(&sub));
+                    rep.extracted_files.extend(files);
+                }
+                "cramfs" => {
+                    let sub = dir.join(format!("cramfs_{idx}"));
+                    let (_, files) = walk_cramfs(&bytes[img.offset..], Some(&sub));
+                    rep.extracted_files.extend(files);
+                }
+                "fat12" | "fat16" | "fat32" => {
+                    let sub = dir.join(format!("{}_{idx}", img.fs_type));
+                    if let Some((_, _, _, files)) = walk_fat_fs(&bytes[img.offset..], Some(&sub)) {
+                        rep.extracted_files.extend(files);
+                    }
                 }
                 "uboot_uimage" => {
                     let data_sz = read_u32_be(&bytes, img.offset + 12).unwrap_or(0) as usize;

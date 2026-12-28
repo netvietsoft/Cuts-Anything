@@ -2311,6 +2311,20 @@ enum Command {
         #[command(flatten)]
         args: cuts::libsig::cli::MatchesArgs,
     },
+    /// Recursively pack all `.a`/`.o` archives in an SDK build directory (ESP-IDF, STM32Cube, Arduino, Linux) into one cross-arch `.libsig` file (`xtensa`, `riscv32`, `arm32`, `x86_64`, `aarch64`).
+    LibsigPackSdk {
+        /// SDK build/lib directory containing `.a` or `.o` archives.
+        sdk_dir: PathBuf,
+        /// Target architecture (`xtensa`, `riscv32`, `arm32`, `x86_64`, `aarch64`, `x86`).
+        #[arg(long)]
+        arch: String,
+        /// Optional pack name (defaults to directory name).
+        #[arg(long)]
+        name: Option<String>,
+        /// Output `.libsig` file path.
+        #[arg(long, visible_aliases = ["output"])]
+        out: PathBuf,
+    },
     /// Inspect or decompile Lua 5.1-5.4 / LuaJIT / Cocos `.jsc`/`.luac` bytecode.
     LuaDump {
         path: PathBuf,
@@ -2960,7 +2974,8 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Differential equivalence verification: compile reconstructed C++17 functions and compare outputs against `cuts emulate`.
+    /// Differential equivalence verification: compile reconstructed C++17 functions and compare outputs bit-for-bit against `cuts emulate` (`x86_64`, `aarch64`, `xtensa`, `riscv32`).
+    #[command(visible_alias = "verify-equiv")]
     VerifyEquivalence {
         /// Path to the original native binary (`.so`, `.exe`, `.dll`, `.dylib`).
         binary: PathBuf,
@@ -3882,11 +3897,14 @@ enum Command {
         #[arg(long)]
         export_html: Option<PathBuf>,
     },
-    /// Deobfuscate JavaScript files (string arrays, hex/unicode escapes, constant folding, property cleanup, Webpack modules).
+    /// Deobfuscate JavaScript files (string arrays, parseInt rotation IIFE solver, RC4/base64 decoding, CFF unflattening, constant folding, property cleanup, Webpack/Vite/esbuild unbundling).
     JsDeobf {
         path: PathBuf,
         #[arg(long, visible_aliases = ["out", "output-dir"])]
         output: Option<PathBuf>,
+        /// Unpack recovered Webpack 5 / Vite / esbuild modules into this directory.
+        #[arg(long)]
+        unpack_dir: Option<PathBuf>,
     },
     /// Inspect or unpack Chromium/Electron DataPack `.pak` v4/v5 resource bundles with MIME sniffing.
     PakUnpack {
@@ -3924,11 +3942,14 @@ enum Command {
         #[arg(long, value_parser = parse_address)]
         target: Option<u64>,
     },
-    /// Evaluate an ImHex-style `.hexpat` declarative binary struct template (inline string or `.hexpat` file path).
+    /// Evaluate an ImHex-style `.hexpat` declarative binary struct template (inline string, `.hexpat` file path, or `--builtin <esp_image|cbin_font|dynamixel_pkt|pe_dos|elf32|tflite_hdr>`).
     Hexpat {
         path: PathBuf,
         #[arg(long)]
-        pattern: String,
+        pattern: Option<String>,
+        /// Use a built-in `.hexpat` template (`esp_image`, `cbin_font`, `dynamixel_pkt`, `pe_dos`, `elf32`, `tflite_hdr`).
+        #[arg(long)]
+        builtin: Option<String>,
     },
     /// Generate benign Frida JS, GDB, or x64dbg function-tracing scripts from native exports or Android DEX classes.
     HookGen {
@@ -4116,6 +4137,22 @@ enum Command {
         /// Also extract embedded raw/GZIP HTML Web UI pages & HTTP REST routes into `<out>/web_ui/`.
         #[arg(long, default_value_t = false)]
         extract_web_ui: bool,
+        /// Optional cross-arch `.libsig` file(s) (`xtensa`, `riscv32`, `arm32`) to match stripped static SDK libraries.
+        #[arg(long = "libsig")]
+        libsig_files: Vec<PathBuf>,
+        /// Disable MCU struct field recovery (`this->m_u32_XX`).
+        #[arg(long, default_value_t = false)]
+        no_recover_structs: bool,
+        /// Run host `clang++ -std=c++17 -fsyntax-only` compilation verification on the emitted MCU C++17 project.
+        #[arg(long, default_value_t = false)]
+        verify_compile: bool,
+    },
+    /// Dissect CRC-verified robotics & telemetry binary packets (`Dynamixel Protocol 2.0`, `MAVLink v1/v2`, `CRSF/ELRS RC`) from a capture or firmware dump.
+    RoboticsPacket {
+        path: PathBuf,
+        /// Optional path to write the JSON packet dissection report.
+        #[arg(long, visible_aliases = ["output"])]
+        out: Option<PathBuf>,
     },
     /// Extract embedded TFLite Micro (`TFL3`) models and static C-array RL / MLP neural network weights (`float32`/`int8`, e.g. `hrobot-firmware` PPO policies) from MCU firmware to JSON and C headers.
     McuNnExtract {
@@ -6916,6 +6953,61 @@ fn run(command: Command) -> Result<()> {
         Command::LibsigMatches { target, args } => {
             target.run(|session| cuts::libsig::cli::matches(session, &args))?
         }
+        Command::LibsigPackSdk {
+            sdk_dir,
+            arch,
+            name,
+            out,
+        } => {
+            let parsed_arch = cuts::libsig::format::Arch::parse(&arch).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "unsupported arch '{arch}' (expected x86_64, aarch64, xtensa, riscv32, arm32)"
+                )
+            })?;
+            let pack_name = name.unwrap_or_else(|| {
+                sdk_dir
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "sdk".to_owned())
+            });
+            let build_opts = cuts::libsig::generate::BuildOptions {
+                name: Some(pack_name.clone()),
+                version: None,
+                generator: format!("cuts {}", env!("CARGO_PKG_VERSION")),
+            };
+            let (sets, report) =
+                cuts::libsig::generate::pack_sdk_directory(&sdk_dir, &build_opts)?;
+            let chosen = sets
+                .into_iter()
+                .find(|s| s.header.arch == Some(parsed_arch))
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "no signatures found for arch '{}' under {}",
+                        parsed_arch.as_str(),
+                        sdk_dir.display()
+                    )
+                })?;
+            if let Some(p) = out.parent()
+                && !p.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(p)?;
+            }
+            let encoded = cuts::libsig::format::write(&chosen);
+            std::fs::write(&out, encoded)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "ok",
+                    "output": out.display().to_string(),
+                    "arch": parsed_arch.as_str(),
+                    "name": chosen.header.name,
+                    "signatures": chosen.signatures.len(),
+                    "objects_scanned": report.objects,
+                    "functions_seen": report.functions_seen,
+                    "duplicates_merged": report.duplicates_merged,
+                }))?
+            );
+        }
         Command::LuaDump {
             path,
             proto,
@@ -9219,8 +9311,16 @@ fn run(command: Command) -> Result<()> {
                 )?;
             }
         }
-        Command::JsDeobf { path, output } => {
-            let rep = cuts::js_deobf::deobfuscate_js_path(&path, output.as_deref())?;
+        Command::JsDeobf {
+            path,
+            output,
+            unpack_dir,
+        } => {
+            let rep = cuts::js_deobf::deobfuscate_js_path_with_unpack(
+                &path,
+                output.as_deref(),
+                unpack_dir.as_deref(),
+            )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::PakUnpack {
@@ -9290,8 +9390,22 @@ fn run(command: Command) -> Result<()> {
             let rep = cuts::symexec::run_symexec_on_binary(&path, va, target)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
-        Command::Hexpat { path, pattern } => {
-            let rep = cuts::hexpat::evaluate_hexpat_path(&path, &pattern)?;
+        Command::Hexpat {
+            path,
+            pattern,
+            builtin,
+        } => {
+            let spec_arg = if let Some(b) = builtin {
+                b
+            } else if let Some(p) = pattern {
+                p
+            } else {
+                anyhow::bail!(
+                    "specify either --pattern <SPEC_OR_FILE> or --builtin <{}>",
+                    cuts::hexpat::builtin_hexpat_names().join("|")
+                );
+            };
+            let rep = cuts::hexpat::evaluate_hexpat_path(&path, &spec_arg)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::HookGen {
@@ -9535,6 +9649,9 @@ fn run(command: Command) -> Result<()> {
             filter,
             call_depth,
             extract_web_ui,
+            libsig_files,
+            no_recover_structs,
+            verify_compile,
         } => {
             let opts = cuts::mcu_reconstruct::McuReconstructOptions {
                 arch_hint: Some(arch),
@@ -9543,9 +9660,26 @@ fn run(command: Command) -> Result<()> {
                 filter,
                 call_depth,
                 extract_web_ui,
+                libsig_files,
+                recover_structs: !no_recover_structs,
+                verify_compile,
             };
             let rep = cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(&path, &opts)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::RoboticsPacket { path, out } => {
+            let input_s = path.to_string_lossy().into_owned();
+            let rep = cuts::robotics_ai::decode_robotics_packets_input(&input_s, "auto")?;
+            let json_out = serde_json::to_string_pretty(&rep)?;
+            if let Some(dest) = out {
+                if let Some(p) = dest.parent()
+                    && !p.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::fs::write(&dest, &json_out)?;
+            }
+            println!("{json_out}");
         }
         Command::McuNnExtract { path, out } => {
             let rep =

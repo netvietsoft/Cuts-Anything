@@ -478,6 +478,78 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
         }
         // ESP32-S3 PIE SIMD soft-lift (straight-line vector ops; avoids halting CFG/partial)
         "ee.pie.op" | "ee.pie.ld" | "ee.pie.st" => Some((LiftStatus::Partial, vec![Effect::Nop])),
+        // MAC16 option (`ldinc`/`lddec` & `mul*`/`mula*`/`muls*` accumulator updates)
+        "ldinc" | "lddec" => {
+            let m_idx = match ops.first() {
+                Some(Op::M(n)) => *n,
+                _ => return None,
+            };
+            let base = r(1)?;
+            let step = if m == "ldinc" { 4 } else { -4 };
+            let m_loc = reg(
+                match m_idx & 3 {
+                    0 => "xt_m0",
+                    1 => "xt_m1",
+                    2 => "xt_m2",
+                    _ => "xt_m3",
+                },
+                32,
+            );
+            Some((
+                LiftStatus::Partial,
+                vec![
+                    write(base, b32(Add, av(base), c32(step))),
+                    Effect::Write {
+                        destination: m_loc,
+                        value: read_loc(Location::Memory {
+                            address: address(base, step),
+                            bits: 32,
+                        }),
+                        zero_extend_upper: false,
+                    },
+                ],
+            ))
+        }
+        _ if m.starts_with("umul.aa.")
+            || m.starts_with("mul.aa.")
+            || m.starts_with("mula.aa.")
+            || m.starts_with("muls.aa.")
+            || m.starts_with("mul.ad.")
+            || m.starts_with("mula.ad.")
+            || m.starts_with("muls.ad.")
+            || m.starts_with("mul.da.")
+            || m.starts_with("mula.da.")
+            || m.starts_with("muls.da.")
+            || m.starts_with("mul.dd.")
+            || m.starts_with("mula.dd.")
+            || m.starts_with("muls.dd.") =>
+        {
+            let acc_loc = reg("xt_acclo", 32);
+            let mut effects = Vec::new();
+            if m.ends_with(".ldinc") || m.ends_with(".lddec") {
+                let step = if m.ends_with(".ldinc") { 4 } else { -4 };
+                if let Some(Op::A(base)) = ops.get(1) {
+                    effects.push(write(*base, b32(Add, av(*base), c32(step))));
+                }
+            }
+            let rhs = match (ops.first(), ops.get(1)) {
+                (Some(Op::A(s)), Some(Op::A(t))) => b32(Multiply, av(*s), av(*t)),
+                _ => read_loc(acc_loc.clone()),
+            };
+            let next_acc = if m.starts_with("mula.") {
+                b32(Add, read_loc(acc_loc.clone()), rhs)
+            } else if m.starts_with("muls.") {
+                b32(Subtract, read_loc(acc_loc.clone()), rhs)
+            } else {
+                rhs
+            };
+            effects.push(Effect::Write {
+                destination: acc_loc,
+                value: next_acc,
+                zero_extend_upper: false,
+            });
+            Some((LiftStatus::Partial, effects))
+        }
         "sext" => {
             let bit = imm(2)?;
             let shift = c32(31 - bit);

@@ -185,6 +185,15 @@ impl<'a> EspMemoryMap<'a> {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecoveredVtable {
+    pub address: u32,
+    pub address_hex: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class_hint: Option<String>,
+    pub slots: Vec<u32>,
+}
+
 #[derive(Debug, Clone)]
 pub struct EspSymbolRecovery {
     /// Address -> clean C identifier (ROM + SDK + Application functions).
@@ -195,6 +204,8 @@ pub struct EspSymbolRecovery {
     pub func_calls: BTreeMap<u64, Vec<u64>>,
     /// Sorted list of all discovered function entry points in executable segments.
     pub all_functions: Vec<u64>,
+    /// Recovered C++ vtables in DROM/RODATA.
+    pub vtables: Vec<RecoveredVtable>,
     pub rom_symbol_count: usize,
     pub sdk_named_count: usize,
     pub app_named_count: usize,
@@ -556,6 +567,108 @@ pub fn recover_esp_symbols(
                     }
                     i += 3;
                 }
+            } else {
+                // RISC-V32 linear scanner (`ESP32-C3/C5/C6/P4/S31`):
+                // Tracks `auipc+addi` / `lui+addi` DROM strings + `jal`/`c.jal`/`jalr` calls.
+                let mut regs = [0u32; 32];
+                let mut i = 0usize;
+                while i + 2 <= code.len() {
+                    let pc = fn_va.wrapping_add(i as u32);
+                    let h16 = u16::from_le_bytes([code[i], code[i + 1]]);
+                    if (h16 & 3) != 3 {
+                        // 16-bit RVC compressed instruction
+                        if (h16 & 0xE003) == 0x2001 {
+                            // `c.jal imm12` (RV32C)
+                            let imm = (((h16 >> 12) & 1) << 11)
+                                | (((h16 >> 11) & 1) << 4)
+                                | (((h16 >> 9) & 3) << 8)
+                                | (((h16 >> 8) & 1) << 10)
+                                | (((h16 >> 7) & 1) << 6)
+                                | (((h16 >> 6) & 1) << 7)
+                                | (((h16 >> 3) & 7) << 1)
+                                | (((h16 >> 2) & 1) << 5);
+                            let soff = ((i32::from(imm) << 20) >> 20) as u32;
+                            let target = pc.wrapping_add(soff);
+                            if mem.is_exec_addr(target) {
+                                let t64 = u64::from(target);
+                                if seen_call.insert(t64) {
+                                    calls.push(t64);
+                                    *in_degree.entry(t64).or_insert(0) += 1;
+                                }
+                            }
+                        }
+                        i += 2;
+                        continue;
+                    }
+                    if i + 4 > code.len() {
+                        break;
+                    }
+                    let w = u32::from_le_bytes([code[i], code[i + 1], code[i + 2], code[i + 3]]);
+                    let opcode = w & 0x7F;
+                    let rd = ((w >> 7) & 0x1F) as usize;
+                    let funct3 = (w >> 12) & 7;
+                    let rs1 = ((w >> 15) & 0x1F) as usize;
+                    match opcode {
+                        0x17 => {
+                            // `auipc rd, imm20`
+                            if rd != 0 {
+                                regs[rd] = pc.wrapping_add(w & 0xFFFF_F000);
+                            }
+                        }
+                        0x37 => {
+                            // `lui rd, imm20`
+                            if rd != 0 {
+                                regs[rd] = w & 0xFFFF_F000;
+                            }
+                        }
+                        0x13 if funct3 == 0 => {
+                            // `addi rd, rs1, imm12`
+                            let imm12 = ((w as i32) >> 20) as u32;
+                            let val = regs[rs1].wrapping_add(imm12);
+                            if rd != 0 {
+                                regs[rd] = val;
+                            }
+                            if strings.len() < 16
+                                && let Some(s) = mem.read_cstr(val, 140)
+                                && seen_str.insert(s.clone())
+                            {
+                                strings.push(s);
+                            }
+                        }
+                        0x6F => {
+                            // `jal rd, imm20`
+                            let imm20 = (((w >> 31) & 1) << 20)
+                                | (((w >> 21) & 0x3FF) << 1)
+                                | (((w >> 20) & 1) << 11)
+                                | (((w >> 12) & 0xFF) << 12);
+                            let soff = (((imm20 << 11) as i32) >> 11) as u32;
+                            let target = pc.wrapping_add(soff);
+                            if rd == 1 && mem.is_exec_addr(target) {
+                                let t64 = u64::from(target);
+                                if seen_call.insert(t64) {
+                                    calls.push(t64);
+                                    *in_degree.entry(t64).or_insert(0) += 1;
+                                }
+                            }
+                        }
+                        0x67 if funct3 == 0 && rd == 1 => {
+                            // `jalr ra, rs1, imm12`
+                            let imm12 = ((w as i32) >> 20) as u32;
+                            let target = regs[rs1].wrapping_add(imm12) & !1;
+                            if target >= 0x4000_0000
+                                && (mem.is_exec_addr(target) || target < 0x4007_0000)
+                            {
+                                let t64 = u64::from(target);
+                                if seen_call.insert(t64) {
+                                    calls.push(t64);
+                                    *in_degree.entry(t64).or_insert(0) += 1;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 4;
+                }
             }
 
             if !strings.is_empty() {
@@ -733,11 +846,187 @@ pub fn recover_esp_symbols(
         }
     }
 
+    // Pass D: Structural Bytecode & Call-Pattern Recognizer for high-frequency stringless
+    // ESP-IDF / cJSON / libstdc++ helpers (`cJSON_Is*`, `cJSON_GetObjectItem`, `std_string_dtor`).
+    if is_xtensa {
+        for (seg_idx, seg_load, seg_foff, funcs) in &seg_funcs {
+            let seg = &report.segments[*seg_idx];
+            let seg_end_va = seg_load.saturating_add(seg.data_len);
+            for (fi, &fn_va) in funcs.iter().enumerate() {
+                let addr = u64::from(fn_va);
+                if symbols.contains_key(&addr) || func_strings.contains_key(&addr) {
+                    continue;
+                }
+                let next_va = funcs
+                    .get(fi + 1)
+                    .copied()
+                    .unwrap_or(seg_end_va)
+                    .min(fn_va.saturating_add(256));
+                let f_start = seg_foff + (fn_va - *seg_load) as usize;
+                let f_end = (seg_foff + (next_va - *seg_load) as usize).min(esp_bytes.len());
+                let code = &esp_bytes[f_start..f_end];
+                if code.len() < 8 {
+                    continue;
+                }
+                let callees_of = func_calls.get(&addr);
+                let callee_count = callees_of.map_or(0, Vec::len);
+
+                // Pattern D1: `cJSON_Is*(const cJSON *item)` (short leaf function <= 40B,
+                // reads `l32i.n a?, a2, 12` (offset 0x0c = `item->type`) & checks bit 4/8/16/32/64!)
+                if callee_count == 0 && code.len() <= 44 {
+                    let reads_off_12 = code.windows(2).any(|w| (w[0] & 0x0F) == 8 && w[1] == 0x32)
+                        || code.windows(3).any(|w| {
+                            (w[0] & 0x0F) == 2 && ((w[1] >> 4) & 0x0F) == 2 && (w[1] & 0x0F) == 2 && w[2] == 3
+                        });
+                    if reads_off_12 {
+                        let cjson_pred = if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 8)
+                            || code.windows(3).any(|w| w[2] == 8 && (w[0] & 0x0F) == 2)
+                        {
+                            Some("cJSON_IsNumber")
+                        } else if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 11)
+                            || code.windows(3).any(|w| w[2] == 16 && (w[0] & 0x0F) == 2)
+                        {
+                            Some("cJSON_IsString")
+                        } else if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 12)
+                            || code.windows(3).any(|w| w[2] == 32 && (w[0] & 0x0F) == 2)
+                        {
+                            Some("cJSON_IsArray")
+                        } else if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 13)
+                            || code.windows(3).any(|w| w[2] == 64 && (w[0] & 0x0F) == 2)
+                        {
+                            Some("cJSON_IsObject")
+                        } else {
+                            None
+                        };
+                        if let Some(cname) = cjson_pred
+                            && insert_unique(&mut symbols, &mut used_names, addr, cname)
+                        {
+                            sdk_named_count += 1;
+                            continue;
+                        }
+                    }
+                }
+
+                // Pattern D2: `std::string::~basic_string()` (short <= 48B, 1 callee, reads `*(a2+0)`
+                // and compares against `a2 + 8` (`addi.n a?, a2, 8` -> `(b0 & 0x0F)==0xB, (b0>>4)==8, (b1 & 0x0F)==2`))
+                if callee_count == 1
+                    && code.len() <= 52
+                    && in_degree.get(&addr).copied().unwrap_or(0) >= 8
+                {
+                    let has_sso_off8 = code
+                        .windows(2)
+                        .any(|w| (w[0] == 0x8B) && (w[1] & 0x0F) == 2);
+                    let reads_ptr0 = code
+                        .windows(2)
+                        .any(|w| (w[0] & 0x0F) == 8 && (w[1] & 0xF0) == 0 && (w[1] & 0x0F) == 2);
+                    if has_sso_off8
+                        && reads_ptr0
+                        && insert_unique(&mut symbols, &mut used_names, addr, "std_string_dtor")
+                    {
+                        sdk_named_count += 1;
+                        continue;
+                    }
+                }
+
+                // Pattern D3: `cJSON_GetObjectItem` (calls `strcmp` or `tolower`, reads `offset 0x20` = `item->string`)
+                if let Some(cs) = callees_of {
+                    let calls_str_cmp = cs.iter().any(|c| {
+                        symbols
+                            .get(c)
+                            .is_some_and(|n| n == "strcmp" || n == "tolower")
+                    });
+                    let reads_off_32 = code.windows(2).any(|w| (w[0] & 0x0F) == 8 && (w[1] >> 4) == 8);
+                    if calls_str_cmp
+                        && reads_off_32
+                        && in_degree.get(&addr).copied().unwrap_or(0) >= 5
+                        && insert_unique(&mut symbols, &mut used_names, addr, "cJSON_GetObjectItem")
+                    {
+                        sdk_named_count += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    // Pass E: DROM C++ Vtable Recovery (`[0, rtti_or_0, fn_0, fn_1, ...]` where fn_i are valid functions)
+    let mut vtables = Vec::new();
+    for seg in &report.segments {
+        if seg.executable || seg.data_len < 16 || seg.load_addr == 0 {
+            continue;
+        }
+        let s_off = seg.file_offset;
+        let e_off = s_off.saturating_add(seg.data_len as usize).min(esp_bytes.len());
+        let data = &esp_bytes[s_off..e_off];
+        let mut off = 8usize;
+        while off + 8 <= data.len() && vtables.len() < 256 {
+            let p0 = u32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]]);
+            let p1 = u32::from_le_bytes([data[off + 4], data[off + 5], data[off + 6], data[off + 7]]);
+            if all_functions_set.contains(&u64::from(p0))
+                && all_functions_set.contains(&u64::from(p1))
+                && p0 != p1
+            {
+                // Verify Itanium vtable prefix: offset-to-top == 0 (or small negative) at `off - 8`
+                let top_off = i32::from_le_bytes([
+                    data[off - 8],
+                    data[off - 7],
+                    data[off - 6],
+                    data[off - 5],
+                ]);
+                if (-4096..=0).contains(&top_off) {
+                    let mut slots = vec![p0, p1];
+                    let mut k = off + 8;
+                    while k + 4 <= data.len() && slots.len() < 48 {
+                        let pk = u32::from_le_bytes([data[k], data[k + 1], data[k + 2], data[k + 3]]);
+                        if all_functions_set.contains(&u64::from(pk)) {
+                            slots.push(pk);
+                            k += 4;
+                        } else {
+                            break;
+                        }
+                    }
+                    let vt_va = seg.load_addr.wrapping_add(off as u32);
+                    // Derive class hint from the first named slot's string hint if any
+                    let class_hint = slots.iter().find_map(|&sl| {
+                        func_strings.get(&u64::from(sl)).and_then(|strs| {
+                            strs.iter()
+                                .find(|s| is_c_ident_str(s.trim()) && s.len() <= 32)
+                                .cloned()
+                        })
+                    });
+                    let prefix = class_hint
+                        .as_deref()
+                        .map(|c| sanitize_ident(c, 22))
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| format!("Class_{vt_va:08x}"));
+                    for (si, &sl_va) in slots.iter().enumerate() {
+                        let sl64 = u64::from(sl_va);
+                        if !symbols.contains_key(&sl64) {
+                            let sname = format!("{prefix}_vslot_{si}");
+                            if insert_unique(&mut symbols, &mut used_names, sl64, &sname) {
+                                app_named_count += 1;
+                            }
+                        }
+                    }
+                    vtables.push(RecoveredVtable {
+                        address: vt_va,
+                        address_hex: format!("0x{vt_va:08x}"),
+                        class_hint,
+                        slots,
+                    });
+                    off = k;
+                    continue;
+                }
+            }
+            off += 4;
+        }
+    }
+
     EspSymbolRecovery {
         symbols,
         func_strings,
         func_calls,
         all_functions: all_functions_set.into_iter().collect(),
+        vtables,
         rom_symbol_count,
         sdk_named_count,
         app_named_count,

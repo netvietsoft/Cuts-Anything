@@ -70,6 +70,7 @@ pub mod go_recovery;
 pub mod hir;
 pub mod id_hash;
 pub mod inferred_types;
+pub mod interproc_types;
 mod itanium_sig;
 pub mod jni_vtable;
 pub mod lang_emit;
@@ -118,6 +119,7 @@ mod structure_causes_tests;
 pub mod structure_check;
 mod structure_merge;
 pub mod structure_tail;
+pub mod structured_sugar;
 pub mod summary;
 pub mod switch;
 #[cfg(test)]
