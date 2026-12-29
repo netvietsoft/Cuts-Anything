@@ -541,6 +541,53 @@ pub fn emulate_xtensa_function(
                     a[rd] = (((vs as i32) << shift) >> shift) as u32;
                 }
             }
+            "quou" => {
+                if let (Some(rd), Some(vs), Some(vt)) =
+                    (reg_idx(ops[0]), read_reg(ops[1], &a), read_reg(ops[2], &a))
+                    && vt != 0
+                {
+                    a[rd] = vs / vt;
+                }
+            }
+            "quos" => {
+                if let (Some(rd), Some(vs), Some(vt)) =
+                    (reg_idx(ops[0]), read_reg(ops[1], &a), read_reg(ops[2], &a))
+                    && vt != 0
+                {
+                    a[rd] = (vs as i32).wrapping_div(vt as i32) as u32;
+                }
+            }
+            "remu" => {
+                if let (Some(rd), Some(vs), Some(vt)) =
+                    (reg_idx(ops[0]), read_reg(ops[1], &a), read_reg(ops[2], &a))
+                    && vt != 0
+                {
+                    a[rd] = vs % vt;
+                }
+            }
+            "rems" => {
+                if let (Some(rd), Some(vs), Some(vt)) =
+                    (reg_idx(ops[0]), read_reg(ops[1], &a), read_reg(ops[2], &a))
+                    && vt != 0
+                {
+                    a[rd] = (vs as i32).wrapping_rem(vt as i32) as u32;
+                }
+            }
+            "nsau" => {
+                if let (Some(rd), Some(vs)) = (reg_idx(ops[0]), read_reg(ops[1], &a)) {
+                    a[rd] = vs.leading_zeros();
+                }
+            }
+            "clamps" => {
+                if let (Some(rd), Some(vs), Some(imm)) =
+                    (reg_idx(ops[0]), read_reg(ops[1], &a), imm_val(ops[2]))
+                {
+                    let b = (imm as u32).clamp(7, 22);
+                    let hi = (1i32 << (b - 1)) - 1;
+                    let lo = -(1i32 << (b - 1));
+                    a[rd] = (vs as i32).clamp(lo, hi) as u32;
+                }
+            }
             "l32r" => {
                 if let (Some(rd), Some(addr)) = (reg_idx(ops[0]), target_val(ops[1])) {
                     if let Some(v) = mem.read_u32_le(addr) {

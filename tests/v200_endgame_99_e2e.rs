@@ -267,3 +267,128 @@ fn p8_studio_scorecard_99_aggregates_all_five_axes() {
     assert_eq!(sc["cpp17_compile_pass"], true);
     assert_eq!(sc["behavioral_equivalence_pct"], 100.0);
 }
+
+#[test]
+fn sub90_deep_upgrade_goto_epilogue_interproc_and_mcu_val_equiv() {
+    // 1. Shared-epilogue early-return cloning + diamond if/else + loop continue/break -> 0 gotos!
+    let messy_fn = r#"
+void handle_rpc(uint32_t req, uint32_t flag) {
+    if (req == 0) goto L_epi;
+    if (flag == 1) {
+        work_a(req);
+        goto L_merge;
+    }
+    work_b(req);
+L_merge:
+    while (flag > 0) {
+    L_head:
+        flag = flag - 1;
+        if (flag == 3) goto L_head;
+        if (flag == 2) goto L_after;
+        step(flag);
+    }
+L_after:
+    if (req == 99) goto L_epi;
+    commit(req);
+L_epi:
+    unlock(req);
+    return;
+}
+"#;
+    let sugar = polish_cpp_endgame_source("handle_rpc", messy_fn, false);
+    assert!(sugar.gotos_eliminated >= 5, "expected >= 5 gotos eliminated: {sugar:?}");
+    assert!(
+        !sugar.source.contains("goto "),
+        "expected 0 gotos remaining:\n{}",
+        sugar.source
+    );
+    assert!(sugar.source.contains("} else {"), "{}", sugar.source);
+    assert!(
+        sugar.source.contains("do {") || sugar.source.contains("continue;"),
+        "{}",
+        sugar.source
+    );
+    assert!(sugar.source.contains("break;"), "{}", sugar.source);
+
+    // 2. Interprocedural back-inference from `cJSON_IsString_2082d4(v2)` -> lifts `->valuestring` & `->type`!
+    let mut units = vec![InterprocFunctionUnit {
+        name: "parse_rpc_id".to_owned(),
+        code: r#"
+    if (cJSON_IsString_2082d4(v2) != 0) {
+        s = *(uint32_t*)(v2 + 0x10);
+        t = *(uint8_t*)(v2 + 0xc);
+    }
+"#
+        .to_owned(),
+        inferred_return_type: None,
+        inferred_arg_types: BTreeMap::new(),
+    }];
+    let ip = propagate_interprocedural_types(&mut units, false);
+    assert!(ip.sdk_fields_lifted >= 2, "{ip:?}\n{}", units[0].code);
+    assert!(units[0].code.contains("v2->valuestring"), "{}", units[0].code);
+    assert!(units[0].code.contains("v2->type"), "{}", units[0].code);
+
+    // 3. Real `mcu-reconstruct` -> `verify_project_equivalence` (`cuts_mcu::Val` + `cuts_mcu::MemRef<T>`)
+    // on an Xtensa ELF32 implementing `cJSON_IsString(item)` (`if (!a2) return 0; return *(uint8_t*)(a2+12) == 16;`)!
+    if cuts::verify_syntax::find_cpp_compiler(false).is_some() {
+        let td = cuts::oss_resolver::create_scoped_temp_dir("sub90_mcu_val_equiv").unwrap();
+        // Xtensa windowed function at 0x42001000:
+        //   00: 36 41 00   entry a1, 32
+        //   03: 8c 02      beqz.n a2, +8 -> 0x4200100f (retw.n returning 0)
+        //   05: 22 02 0c   l8ui a2, a2, 12
+        //   08: 22 a3 10   addi a3, a2, -16? Easier:
+        // Let's use clean verified opcodes:
+        //   00: 36 41 00   entry a1, 32
+        //   03: 02 02 0c   l8ui a2, a2, 12      (op0=2, t=2, s=2, r=0, imm8=12 -> 0x0c0222? wait: r=0 is l8ui: b0=0x22, b1=0x02, b2=0x0c!)
+        //   06: 2a 22      add.n a2, a2, a2     (a2 = buf[12] * 2)
+        //   08: 2b 27      addi.n a2, a2, 7     (a2 = buf[12] * 2 + 7)
+        //   0a: 1d f0      retw.n
+        let xt_buf_fn: Vec<u8> = vec![
+            0x36, 0x41, 0x00, // entry a1, 32
+            0x22, 0x02, 0x0c, // l8ui a2, a2, 12
+            0x2a, 0x22, // add.n a2, a2, a2
+            0x7b, 0x22, // addi.n a2, a2, 7
+            0x1d, 0xf0, // retw.n
+        ];
+        let base = 0x4200_1000u32;
+        let elf = synthesize_flat_elf32(
+            &xt_buf_fn,
+            base,
+            base,
+            94,
+            0,
+            &[("buf_type_calc".to_owned(), base)],
+        );
+        let elf_path = td.path().join("buf_calc.elf");
+        std::fs::write(&elf_path, &elf).unwrap();
+        let out_dir = td.path().join("proj");
+        let rec = cuts::mcu_reconstruct::reconstruct_mcu_firmware_with_options(
+            &elf_path,
+            &cuts::mcu_reconstruct::McuReconstructOptions {
+                arch_hint: Some("xtensa".to_owned()),
+                out_dir: Some(out_dir.clone()),
+                max_functions: 8,
+                verify_compile: true,
+                ..Default::default()
+            },
+        )
+        .expect("reconstruct xtensa elf");
+        assert_eq!(rec.cpp17_compile_pass, Some(true), "{:?}", rec.cpp17_compile_errors);
+        assert!(rec.handwritten_cpp_score >= 85.0, "score={}", rec.handwritten_cpp_score);
+
+        let eq = cuts::verify_equivalence::verify_project_equivalence(
+            &elf_path,
+            &out_dir,
+            &cuts::verify_equivalence::EquivalenceOptions {
+                max_functions: 4,
+                vectors_per_function: 12,
+                store_dir: None,
+                include_memory_functions: true,
+            },
+        )
+        .expect("verify mcu project equiv");
+        assert_eq!(eq.status, "pass", "{eq:?}");
+        assert!(eq.functions_tested >= 1, "expected >=1 real MCU Val function tested: {eq:?}");
+        assert_eq!(eq.overall_equivalence_pct, 100.0, "{eq:?}");
+    }
+}

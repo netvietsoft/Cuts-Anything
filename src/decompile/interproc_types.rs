@@ -168,8 +168,106 @@ fn extract_quoted_key(arg: &str) -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
 
+/// Strip trailing hex address disambiguator (`cJSON_IsString_2082d4` -> `cJSON_IsString`)
+/// before looking up embedded SDK prototypes.
+fn lookup_sdk_proto_fuzzy(callee: &str) -> Option<&'static super::protos::embedded_sdk::EmbeddedProto> {
+    if let Some(p) = lookup_embedded_proto(callee) {
+        return Some(p);
+    }
+    if let Some((head, tail)) = callee.rsplit_once('_')
+        && (5..=8).contains(&tail.len())
+        && tail.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return lookup_embedded_proto(head);
+    }
+    None
+}
+
+/// Find every `callee(arg0, ...)` call inside a line (including inside `if (cJSON_IsString(v2) != 0)`).
+fn extract_all_calls_in_line(line: &str) -> Vec<(String, Vec<String>)> {
+    let mut found = Vec::new();
+    let b = line.as_bytes();
+    let mut i = 0usize;
+    let mut in_str = false;
+    while i < b.len() {
+        if in_str {
+            if b[i] == b'\\' && i + 1 < b.len() {
+                i += 2;
+                continue;
+            }
+            if b[i] == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b[i] == b'"' {
+            in_str = true;
+            i += 1;
+            continue;
+        }
+        if b[i] == b'/' && b.get(i + 1) == Some(&b'/') {
+            break;
+        }
+        if b[i].is_ascii_alphabetic() || b[i] == b'_' {
+            let s = i;
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
+                i += 1;
+            }
+            if i < b.len() && b[i] == b'(' {
+                let callee = &line[s..i];
+                if !matches!(
+                    callee,
+                    "if" | "while" | "for" | "switch" | "return" | "sizeof" | "catch"
+                ) {
+                    // Find matching ')'
+                    let mut depth = 0i32;
+                    let mut end_p = None;
+                    let mut j = i;
+                    let mut s_in = false;
+                    while j < b.len() {
+                        if s_in {
+                            if b[j] == b'\\' && j + 1 < b.len() {
+                                j += 2;
+                                continue;
+                            }
+                            if b[j] == b'"' {
+                                s_in = false;
+                            }
+                            j += 1;
+                            continue;
+                        }
+                        match b[j] {
+                            b'"' => s_in = true,
+                            b'(' => depth += 1,
+                            b')' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    end_p = Some(j);
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                        j += 1;
+                    }
+                    if let Some(ep) = end_p
+                        && let Some(parsed) = parse_call_expr(&line[s..=ep])
+                    {
+                        found.push(parsed);
+                    }
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    found
+}
+
 /// Lift typed SDK struct pointer dereferences on a single line for all known typed pointer vars.
-/// Handles both C cast forms (`*(uint32_t*)(v + 0x14)`, `*(double *)(v + 0x18)`) and `cuts::mem<T>(v + 0x14)`.
+/// Handles C cast forms (`*(uint32_t*)(v + 0x14)`, `*(uint8_t*)(v + 0xc)`, `*(double *)(v + 0x18)`)
+/// and both `cuts::mem<T>` and `cuts_mcu::mem<T>`.
 fn lift_typed_derefs_on_line(
     line: &str,
     var_types: &BTreeMap<String, String>,
@@ -186,6 +284,10 @@ fn lift_typed_derefs_on_line(
         let prefixes = [
             "*(uint32_t*)(",
             "*(int32_t*)(",
+            "*(uint16_t*)(",
+            "*(int16_t*)(",
+            "*(uint8_t*)(",
+            "*(int8_t*)(",
             "*(uint64_t*)(",
             "*(int64_t*)(",
             "*(int*)(",
@@ -196,13 +298,20 @@ fn lift_typed_derefs_on_line(
             "*(void**)(",
             "*(uint32_t *)(",
             "*(int32_t *)(",
+            "*(uint8_t *)(",
             "*(double *)(",
             "*(char **)(",
             "cuts::mem<uint32_t>(",
             "cuts::mem<int32_t>(",
+            "cuts::mem<uint8_t>(",
             "cuts::mem<uint64_t>(",
             "cuts::mem<double>(",
             "cuts::mem<float>(",
+            "cuts_mcu::mem<uint32_t>(",
+            "cuts_mcu::mem<int32_t>(",
+            "cuts_mcu::mem<uint8_t>(",
+            "cuts_mcu::mem<double>(",
+            "cuts_mcu::mem<float>(",
         ];
         for pref in prefixes {
             let mut search_from = 0usize;
@@ -300,10 +409,32 @@ pub fn propagate_interprocedural_types(
             // Scan lines for SDK calls, cross-module calls, alias copies, and returns.
             for line in u.code.lines() {
                 let t = line.trim();
+                // Back-infer argument variable types from any known SDK call on the line
+                // (e.g., `if (cJSON_IsString(v2) != 0)` -> `v2` is `cJSON*`!).
+                for (c_name, c_args) in extract_all_calls_in_line(t) {
+                    if let Some(proto) = lookup_sdk_proto_fuzzy(&c_name) {
+                        for (arg_i, arg_expr) in c_args.iter().enumerate() {
+                            let arg_clean = arg_expr.trim();
+                            if is_ident(arg_clean)
+                                && let Some(&(pty, _)) = proto.params.get(arg_i)
+                            {
+                                let norm_ty = pty.strip_prefix("const ").unwrap_or(pty).trim();
+                                if norm_ty.ends_with('*')
+                                    && norm_ty != "char*"
+                                    && norm_ty != "void*"
+                                    && vars.get(arg_clean).map(String::as_str) != Some(norm_ty)
+                                {
+                                    vars.insert(arg_clean.to_owned(), norm_ty.to_owned());
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
                 if let Some((lhs, rhs)) = parse_assignment(t) {
                     if let Some((callee, args)) = parse_call_expr(rhs) {
                         // Look up return type from Embedded SDK DB or module call graph.
-                        let ret_ty = lookup_embedded_proto(&callee)
+                        let ret_ty = lookup_sdk_proto_fuzzy(&callee)
                             .map(|p| p.return_type.to_owned())
                             .or_else(|| fn_return_types.get(&callee).cloned());
                         if let Some(rt) = ret_ty
@@ -358,7 +489,7 @@ pub fn propagate_interprocedural_types(
                                 }
                             }
                         }
-                        if let Some(rt) = lookup_embedded_proto(&callee)
+                        if let Some(rt) = lookup_sdk_proto_fuzzy(&callee)
                             .map(|p| p.return_type.to_owned())
                             .or_else(|| fn_return_types.get(&callee).cloned())
                             && rt != "void"

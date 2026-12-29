@@ -116,6 +116,7 @@ fn is_scalar_int_type(ty: &str) -> bool {
             | "int"
             | "jint"
             | "jlong"
+            | "cuts_mcu::Val"
     )
 }
 
@@ -186,6 +187,16 @@ fn is_u64_param_used_as_pointer(body: &str, pname: &str) -> bool {
         || body.contains(&format!("cuts::mem<float>({pname}"))
         || body.contains(&format!("cuts::mem<double>({pname}"))
         || body.contains(&format!("cuts::mem<uint128_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<uint8_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<int8_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<uint16_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<int16_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<uint32_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<int32_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<uint64_t>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<float>({pname}"))
+        || body.contains(&format!("cuts_mcu::mem<double>({pname}"))
+        || body.contains(&format!("*){pname})->"))
         || body.contains(&format!("cuts::ptr_cast<uint8_t*>({pname})"))
         || body.contains(&format!("cuts::ptr_cast<uint32_t*>({pname})"))
         || body.contains(&format!("cuts::ptr_cast<uint64_t*>({pname})"))
@@ -222,6 +233,7 @@ fn has_disallowed_external_call(body: &str) -> bool {
                             | "reinterpret_cast"
                             | "const_cast"
                     ) && !fnm.starts_with("cuts::")
+                        && !fnm.starts_with("cuts_mcu::")
                         && !fnm.starts_with("std::")
                         && !fnm.starts_with("__a64_cond_")
                         && !fnm.starts_with("__flags_aarch64_")
@@ -280,26 +292,40 @@ fn scan_candidates(
         let mut i = 0usize;
         while i < lines.len() {
             let t = lines[i].trim();
-            if t.starts_with("// ") && t.contains(" @ 0x") && !t.contains("[partial]") {
+            if t.starts_with("// ")
+                && t.contains(" @ 0x")
+                && !t.contains("[partial]")
+                && !t.contains("status=partial")
+            {
                 let va = t
                     .rsplit(" @ 0x")
                     .next()
                     .and_then(|s| s.split_whitespace().next())
                     .and_then(|hex| u64::from_str_radix(hex, 16).ok());
-                if let (Some(va), Some(&sig_line)) = (va, lines.get(i + 1)) {
+                // Skip up to 4 optional comment lines (`// String/Tag hint: ...`) before the signature.
+                let mut sig_idx = i + 1;
+                while sig_idx < lines.len()
+                    && sig_idx <= i + 4
+                    && lines[sig_idx].trim().starts_with("//")
+                {
+                    sig_idx += 1;
+                }
+                if let (Some(va), Some(&sig_line)) = (va, lines.get(sig_idx)) {
                     let st = sig_line.trim();
                     let open_brace_pos = st.find('{');
                     let is_inline_fn = open_brace_pos.is_some() && st.ends_with('}');
                     let header_part = open_brace_pos.map_or(st, |ob| &st[..ob]);
+                    let before_paren = header_part
+                        .find('(')
+                        .map(|o| header_part[..o].trim())
+                        .unwrap_or("");
+                    let parts: Vec<&str> = before_paren.split_whitespace().collect();
                     if let (Some(open), Some(close)) = (header_part.find('('), header_part.rfind(')'))
                         && (st.ends_with('{') || is_inline_fn)
-                        && !header_part[..open].contains("::")
+                        && parts.len() == 2
+                        && !parts[1].contains("::")
+                        && (is_scalar_int_type(parts[0]) || (include_memory && parts[0] == "void"))
                     {
-                        let before = header_part[..open].trim();
-                        let parts: Vec<&str> = before.split_whitespace().collect();
-                        if parts.len() == 2
-                            && (is_scalar_int_type(parts[0]) || (include_memory && parts[0] == "void"))
-                        {
                             let ret_ty = parts[0].to_owned();
                             let c_name = parts[1].to_owned();
                             let params_str = header_part[open + 1..close].trim();
@@ -329,7 +355,7 @@ fn scan_candidates(
                                 }
                             }
                             let mut body = String::new();
-                            let mut j = i + 2;
+                            let mut j = sig_idx + 1;
                             if is_inline_fn {
                                 if let Some(ob) = open_brace_pos
                                     && let Some(cb) = st.rfind('}')
@@ -357,13 +383,30 @@ fn scan_candidates(
                                 }
                             }
 
-                            // Upgrade `uint64_t argK` parameters that are cast/dereferenced as pointers
-                            // inside the body (e.g., `uint8_t *v1 = (uint8_t *)arg0;`) to `ParamKind::Pointer`
-                            // so real struct initializers & buffer routines are verified with 256-byte buffers!
+                            // For `cuts_mcu::Val` functions padded to 8 defaulted args (`_p1.._p7`),
+                            // trim unused trailing `_pK` padding parameters down to real arity.
+                            if ret_ty == "cuts_mcu::Val" {
+                                while let Some(last_nm) = pnames.last() {
+                                    if last_nm.starts_with("_p") && !body.contains(last_nm.as_str()) {
+                                        pnames.pop();
+                                        ptypes.pop();
+                                        pkinds.pop();
+                                    } else {
+                                        break;
+                                    }
+                                }
+                            }
+
+                            // Upgrade `uint64_t`/`cuts_mcu::Val` parameters that are cast/dereferenced as pointers
+                            // inside the body (e.g., `cuts_mcu::mem<uint8_t>(arg0 + 0xc)`) to `ParamKind::Pointer`
+                            // so real struct readers & buffer routines are verified with 256-byte buffers!
                             if include_memory && supported_sig {
                                 for idx in 0..ptypes.len() {
                                     if pkinds[idx] == ParamKind::Scalar
-                                        && matches!(ptypes[idx].as_str(), "uint64_t" | "int64_t")
+                                        && matches!(
+                                            ptypes[idx].as_str(),
+                                            "uint64_t" | "int64_t" | "cuts_mcu::Val"
+                                        )
                                         && is_u64_param_used_as_pointer(&body, &pnames[idx])
                                     {
                                         pkinds[idx] = ParamKind::Pointer;
@@ -381,19 +424,25 @@ fn scan_candidates(
                                 || body.contains("cuts::unreachable")
                                 || body.contains("cuts::pure_virtual_trap")
                                 || body.contains("cuts::poly_call")
+                                || body.contains("cuts_mcu::indirect_call")
+                                || body.contains("cuts_mcu::stub_call")
+                                || body.contains("__trap(")
+                                || body.contains("__unknown_continuation")
                                 || body.contains("env->")
                                 || body.contains("vm->")
                                 || body.contains("this->")
                                 || body.contains("operator new")
                                 || body.contains("operator delete")
                                 || body.contains("__android_log")
-                                || body.contains("sub_");
+                                || body.contains("sub_")
+                                || body.contains("fn_");
 
                             let has_ptr_param = pkinds.iter().any(|&k| k == ParamKind::Pointer);
                             let touches_mem = body.contains("cuts::load")
                                 || body.contains("cuts::store")
                                 || body.contains("cuts::deref")
                                 || body.contains("cuts::mem<")
+                                || body.contains("cuts_mcu::mem<")
                                 || body.contains("cuts::field_at")
                                 || body.contains("stack_buf_")
                                 || body.contains("arg0[")
@@ -402,10 +451,15 @@ fn scan_candidates(
                                 || body.contains("arg3[")
                                 || body.contains("*arg")
                                 || body.contains("->");
+                            let has_hardcoded_mcu_addr = body.contains("cuts_mcu::mem<uint32_t>(0x")
+                                || body.contains("cuts_mcu::mem<uint8_t>(0x")
+                                || body.contains("cuts_mcu::mem<uint16_t>(0x")
+                                || body.contains("cuts_mcu::mem<int32_t>(0x");
 
                             if supported_sig
                                 && ptypes.len() <= 4
                                 && !has_forbidden_runtime
+                                && !has_hardcoded_mcu_addr
                                 && !has_disallowed_external_call(&body)
                             {
                                 let full_source = if is_inline_fn {
@@ -449,7 +503,6 @@ fn scan_candidates(
                             }
                             i = j;
                             continue;
-                        }
                     }
                 }
             }
@@ -521,6 +574,12 @@ fn generate_vectors(param_kinds: &[ParamKind], count: usize) -> Vec<Vec<VectorAr
                         let b = w.to_le_bytes();
                         chunk.copy_from_slice(&b[..chunk.len()]);
                     }
+                    // Seed rich structured tag/flag bytes (e.g. cJSON::type @ +0xc: 0,1,2,4,8,16,32,64)
+                    // across the first 8 vectors so both true and false predicate branches are verified!
+                    const TAG_SEEDS: [u8; 8] = [0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40];
+                    if vidx < TAG_SEEDS.len() {
+                        buf[0x0c] = TAG_SEEDS[vidx];
+                    }
                     // Ensure NUL terminator near offset 64 for string-like routines too.
                     buf[63] = 0;
                     vec_args.push(VectorArg::Buffer(buf));
@@ -560,7 +619,7 @@ fn mask_for_type(ty: &str) -> u64 {
         "bool" => 0x1,
         "uint8_t" | "int8_t" => 0xff,
         "uint16_t" | "int16_t" => 0xffff,
-        "uint32_t" | "int32_t" | "int" | "jint" => 0xffff_ffff,
+        "uint32_t" | "int32_t" | "int" | "jint" | "cuts_mcu::Val" => 0xffff_ffff,
         _ => u64::MAX,
     }
 }
@@ -570,10 +629,13 @@ fn build_harness_source(
     vectors_by_cand: &[Vec<Vec<VectorArg>>],
     use_forward_decls: bool,
     has_runtime_hpp: bool,
+    has_mcu_shims_hpp: bool,
 ) -> String {
     let mut harness = String::new();
     harness.push_str("#include <cstdio>\n#include <cstdint>\n#include <cstring>\n");
-    if use_forward_decls {
+    if has_mcu_shims_hpp {
+        harness.push_str("#include \"mcu_sdk_shims.hpp\"\n\n");
+    } else if use_forward_decls {
         harness.push_str("#include \"forward_decls.hpp\"\n\n");
     } else if has_runtime_hpp {
         harness.push_str("#include \"cuts_runtime.hpp\"\n\n");
@@ -605,7 +667,11 @@ fn build_harness_source(
             for (pidx, (ty, val)) in c.param_types.iter().zip(args.iter()).enumerate() {
                 match val {
                     VectorArg::Scalar(n) => {
-                        call_args.push(format!("static_cast<{ty}>({n}ull)"));
+                        if ty == "cuts_mcu::Val" {
+                            call_args.push(format!("cuts_mcu::Val(static_cast<uint32_t>({n}ull))"));
+                        } else {
+                            call_args.push(format!("static_cast<{ty}>({n}ull)"));
+                        }
                     }
                     VectorArg::Buffer(bytes) => {
                         let bname = format!("buf_{cidx}_{vidx}_{pidx}");
@@ -616,10 +682,21 @@ fn build_harness_source(
                             "        alignas(16) uint8_t {bname}[{EQUIV_BUF_LEN}] = {{{}}};",
                             init_hex.join(",")
                         );
-                        if ty.contains('*') {
+                        if has_mcu_shims_hpp && ty == "cuts_mcu::Val" {
+                            let _ = writeln!(
+                                harness,
+                                "        cuts_mcu::g_equiv_buf_lo = reinterpret_cast<uintptr_t>({bname});\n\
+                                 \x20\x20\x20\x20\x20\x20\x20\x20cuts_mcu::g_equiv_buf_hi = cuts_mcu::g_equiv_buf_lo + {EQUIV_BUF_LEN}u;"
+                            );
+                            call_args.push(format!(
+                                "cuts_mcu::Val(reinterpret_cast<uintptr_t>({bname}))"
+                            ));
+                        } else if ty.contains('*') {
                             call_args.push(format!("cuts::ptr_cast<{ty}>({bname})"));
                         } else {
-                            call_args.push(format!("static_cast<{ty}>(reinterpret_cast<uintptr_t>({bname}))"));
+                            call_args.push(format!(
+                                "static_cast<{ty}>(reinterpret_cast<uintptr_t>({bname}))"
+                            ));
                         }
                         ptr_buf_names.push(bname);
                     }
@@ -628,6 +705,14 @@ fn build_harness_source(
             if c.return_type == "void" {
                 let _ = writeln!(harness, "        {}({});", c.c_name, call_args.join(", "));
                 let _ = write!(harness, "        std::printf(\"R {cidx} {vidx} 0");
+            } else if c.return_type == "cuts_mcu::Val" {
+                let _ = writeln!(
+                    harness,
+                    "        unsigned long long rv = static_cast<unsigned long long>(static_cast<uint32_t>({}({})));",
+                    c.c_name,
+                    call_args.join(", ")
+                );
+                let _ = write!(harness, "        std::printf(\"R {cidx} {vidx} %llx");
             } else {
                 let _ = writeln!(
                     harness,
@@ -785,8 +870,18 @@ pub fn verify_project_equivalence(
     let uses_globals = candidates.iter().any(|c| c.full_source.contains("g_"));
     let has_fwd = project_dir.join("include").join("forward_decls.hpp").is_file();
     let has_rt = project_dir.join("include").join("cuts_runtime.hpp").is_file();
+    let has_mcu_shims = project_dir
+        .join("include")
+        .join("mcu_sdk_shims.hpp")
+        .is_file();
 
-    let src = build_harness_source(&candidates, &vectors_by_cand, has_fwd && uses_globals, has_rt);
+    let src = build_harness_source(
+        &candidates,
+        &vectors_by_cand,
+        has_fwd && uses_globals,
+        has_rt,
+        has_mcu_shims,
+    );
     fs::write(&harness_cpp, &src)?;
     let mut compiled_ok = compile_harness(
         &compiler_path,
@@ -803,8 +898,13 @@ pub fn verify_project_equivalence(
         let probe_exe = eq_dir.join(if cfg!(windows) { "probe.exe" } else { "probe" });
         for (c, v) in candidates.into_iter().zip(vectors_by_cand.into_iter()) {
             let need_g = has_fwd && c.full_source.contains("g_");
-            let single_src =
-                build_harness_source(std::slice::from_ref(&c), &[v[..1].to_vec()], need_g, has_rt);
+            let single_src = build_harness_source(
+                std::slice::from_ref(&c),
+                &[v[..1].to_vec()],
+                need_g,
+                has_rt,
+                has_mcu_shims,
+            );
             fs::write(&probe_cpp, &single_src)?;
             if compile_harness(&compiler_path, project_dir, &probe_cpp, &probe_exe, need_g)
                 .unwrap_or(false)
@@ -819,7 +919,13 @@ pub fn verify_project_equivalence(
         vectors_by_cand = kept_vecs;
         if !candidates.is_empty() {
             let need_g = has_fwd && candidates.iter().any(|c| c.full_source.contains("g_"));
-            let src2 = build_harness_source(&candidates, &vectors_by_cand, need_g, has_rt);
+            let src2 = build_harness_source(
+                &candidates,
+                &vectors_by_cand,
+                need_g,
+                has_rt,
+                has_mcu_shims,
+            );
             fs::write(&harness_cpp, &src2)?;
             compiled_ok =
                 compile_harness(&compiler_path, project_dir, &harness_cpp, &harness_exe, need_g)?;

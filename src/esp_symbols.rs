@@ -433,7 +433,15 @@ pub fn recover_esp_symbols(
         let slice = &esp_bytes[start_off..end_off];
         let mut funcs = Vec::new();
         if is_xtensa {
-            let mut i = 0usize;
+            // Xtensa windowed functions are always 4-byte aligned (`call4/8/12` encodes target>>2).
+            // Skip the initial 1 KiB Xtensa IRAM exception vector table (`0x40080000`/`0x40378000`).
+            let vec_skip = if seg.load_addr == 0x4037_8000 || seg.load_addr == 0x4008_0000 {
+                0x440usize.min(slice.len())
+            } else {
+                0usize
+            };
+            let align_delta = ((4 - (seg.load_addr as usize & 3)) & 3).max(vec_skip);
+            let mut i = (align_delta + 3) & !3;
             while i + 3 <= slice.len() && all_functions_set.len() < MAX_SCAN_FUNCTIONS {
                 if slice[i] == 0x36 && (slice[i + 1] & 0x0F) == 0x01 {
                     let imm12 = ((u16::from(slice[i + 2])) << 4) | (u16::from(slice[i + 1]) >> 4);
@@ -441,11 +449,9 @@ pub fn recover_esp_symbols(
                         let vaddr = seg.load_addr.wrapping_add(i as u32);
                         funcs.push(vaddr);
                         all_functions_set.insert(u64::from(vaddr));
-                        i += 3;
-                        continue;
                     }
                 }
-                i += 1;
+                i += 4;
             }
         } else {
             // RISC-V32 prologues (`addi sp, sp, -N` / `c.addi16sp`)
@@ -468,10 +474,16 @@ pub fn recover_esp_symbols(
         seg_funcs.push((seg_idx, seg.load_addr, start_off, funcs));
     }
 
-    // 2. Linear pass over each function's bytes to collect `l32r` strings & call targets.
+    // 2. Linear pass over each function's bytes to collect `l32r` strings, call targets,
+    // and high-confidence callsite argument votes (`esp_log_write`, `esp_log`, `esp_log_timestamp`,
+    // `_esp_error_check_failed`).
     let mut func_strings: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     let mut func_calls: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
     let mut in_degree: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut log_write_votes: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut log_v5_votes: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut log_ts_votes: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut err_check_votes: BTreeMap<u64, usize> = BTreeMap::new();
 
     for (seg_idx, seg_load, seg_foff, funcs) in &seg_funcs {
         let seg = &report.segments[*seg_idx];
@@ -497,13 +509,23 @@ pub fn recover_esp_symbols(
 
             if is_xtensa {
                 let mut reg_lit = [0u32; 16];
+                let mut last_call_va: Option<(usize, u64)> = None;
                 let mut i = 0usize;
                 while i < code.len() {
                     let b0 = code[i];
                     let op0 = b0 & 0x0F;
                     let pc = fn_va.wrapping_add(i as u32);
                     if (8..=13).contains(&op0) {
-                        // 16-bit narrow instruction
+                        // 16-bit narrow instruction (`mov.n` propagates `reg_lit` for call args!)
+                        if op0 == 0xD && i + 1 < code.len() {
+                            let b1 = code[i + 1];
+                            let r = (b1 >> 4) & 0xF;
+                            if r == 0 {
+                                let t = (b0 >> 4) & 0xF;
+                                let s = b1 & 0xF;
+                                reg_lit[t as usize] = reg_lit[s as usize];
+                            }
+                        }
                         i += 2;
                         continue;
                     }
@@ -514,6 +536,7 @@ pub fn recover_esp_symbols(
                     let b1 = code[i + 1];
                     let b2 = code[i + 2];
                     let w = u32::from(b0) | (u32::from(b1) << 8) | (u32::from(b2) << 16);
+                    let mut called_target: Option<u64> = None;
                     match op0 {
                         1 => {
                             // `l32r aT, lit`
@@ -538,6 +561,7 @@ pub fn recover_esp_symbols(
                                 .wrapping_add(4)
                                 .wrapping_add((raw_off as u32).wrapping_shl(2));
                             let t64 = u64::from(target);
+                            called_target = Some(t64);
                             if seen_call.insert(t64) {
                                 calls.push(t64);
                                 *in_degree.entry(t64).or_insert(0) += 1;
@@ -556,6 +580,7 @@ pub fn recover_esp_symbols(
                                     && (mem.is_exec_addr(target) || target < 0x4007_0000)
                                 {
                                     let t64 = u64::from(target);
+                                    called_target = Some(t64);
                                     if seen_call.insert(t64) {
                                         calls.push(t64);
                                         *in_degree.entry(t64).or_insert(0) += 1;
@@ -564,6 +589,46 @@ pub fn recover_esp_symbols(
                             }
                         }
                         _ => {}
+                    }
+                    if let Some(t64) = called_target {
+                        // Record callsite signature votes from outgoing window registers `a11..a14`.
+                        let s11 = mem.read_cstr(reg_lit[11], 96);
+                        let s12 = mem.read_cstr(reg_lit[12], 128);
+                        if let Some(ref fmt) = s12 {
+                            if fmt.contains("(%lu) %s:")
+                                || fmt.contains("(%u) %s:")
+                                || fmt.contains("\x1b[0;3")
+                            {
+                                *log_write_votes.entry(t64).or_insert(0) += 1;
+                                if let Some((prev_off, prev_t)) = last_call_va
+                                    && i.saturating_sub(prev_off) <= 28
+                                    && prev_t != t64
+                                {
+                                    *log_ts_votes.entry(prev_t).or_insert(0) += 1;
+                                }
+                            } else if let Some(ref tag) = s11
+                                && is_c_ident_str(tag.trim())
+                                && tag.len() <= 28
+                                && (fmt.contains('%') || fmt.ends_with('\n'))
+                            {
+                                *log_v5_votes.entry(t64).or_insert(0) += 1;
+                            }
+                        }
+                        if let Some(ref file_s) = s11
+                            && (file_s.ends_with(".c")
+                                || file_s.ends_with(".cc")
+                                || file_s.ends_with(".cpp")
+                                || file_s.ends_with(".h")
+                                || file_s.ends_with(".hpp"))
+                            && mem.read_cstr(reg_lit[14], 96).is_some()
+                        {
+                            *err_check_votes.entry(t64).or_insert(0) += 1;
+                        }
+                        last_call_va = Some((i, t64));
+                        // Clear outgoing call8 window registers (`a8..a15`)
+                        for slot in &mut reg_lit[8..16] {
+                            *slot = 0;
+                        }
                     }
                     i += 3;
                 }
@@ -703,6 +768,36 @@ pub fn recover_esp_symbols(
         true
     };
 
+    // Pass A0: High-confidence callsite-voted core ESP-IDF runtime functions
+    // (`esp_log_write`, `esp_log` v5.4+, `esp_log_timestamp`, `_esp_error_check_failed`).
+    if let Some((&addr, &votes)) = log_write_votes.iter().max_by_key(|(_, v)| **v)
+        && votes >= 3
+        && insert_unique(&mut symbols, &mut used_names, addr, "esp_log_write")
+    {
+        sdk_named_count += 1;
+    }
+    if let Some((&addr, &votes)) = log_ts_votes.iter().max_by_key(|(_, v)| **v)
+        && votes >= 3
+        && insert_unique(&mut symbols, &mut used_names, addr, "esp_log_timestamp")
+    {
+        sdk_named_count += 1;
+    }
+    if let Some((&addr, &votes)) = err_check_votes.iter().max_by_key(|(_, v)| **v)
+        && votes >= 3
+        && insert_unique(&mut symbols, &mut used_names, addr, "_esp_error_check_failed")
+    {
+        sdk_named_count += 1;
+    }
+    if let Some((&addr, &votes)) = log_v5_votes
+        .iter()
+        .filter(|(a, _)| !symbols.contains_key(a))
+        .max_by_key(|(_, v)| **v)
+        && votes >= 8
+        && insert_unique(&mut symbols, &mut used_names, addr, "esp_log")
+    {
+        sdk_named_count += 1;
+    }
+
     // Pass A: Exact SDK / STL / ANSI log function matches
     for (&addr, strs) in &func_strings {
         let mut matched_sdk: Option<String> = None;
@@ -796,153 +891,500 @@ pub fn recover_esp_symbols(
         }
     }
 
-    // Pass C: Call-graph propagation (2 passes) for unnamed hot wrapper functions
-    for _pass in 0..2 {
-        let snapshot = symbols.clone();
-        for (&addr, callees) in &func_calls {
-            if symbols.contains_key(&addr) {
-                continue;
-            }
-            let deg = in_degree.get(&addr).copied().unwrap_or(0);
-            if deg < 3 {
-                continue;
-            }
-            let callee_names: Vec<&str> = callees
-                .iter()
-                .filter_map(|c| snapshot.get(c).map(String::as_str))
-                .collect();
-            let inferred = if callee_names.iter().any(|n| n.starts_with("std_string_") || n.contains("basic_string")) {
-                Some("std_string_op")
-            } else if callee_names.contains(&"strcmp") || callee_names.contains(&"strncmp") {
-                Some("str_compare_helper")
-            } else if callee_names.contains(&"memcpy") && callee_names.contains(&"strlen") {
-                Some("str_copy_helper")
-            } else if callee_names.contains(&"memcpy") || callee_names.contains(&"memmove") {
-                Some("mem_copy_helper")
-            } else if callee_names.contains(&"memset") || callee_names.contains(&"bzero") {
-                Some("mem_zero_helper")
-            } else if callee_names.iter().any(|n| n.starts_with("cJSON_")) {
-                Some("cjson_helper")
-            } else if callee_names.iter().any(|n| n.starts_with("nvs_")) {
-                Some("nvs_helper")
-            } else if callee_names.iter().any(|n| n.starts_with("httpd_")) {
-                Some("httpd_helper")
-            } else if callee_names.iter().any(|n| n.starts_with("ledc_") || n.starts_with("gpio_")) {
-                Some("gpio_pwm_helper")
-            } else if callee_names.contains(&"esp_log_write") {
-                Some("esp_log_helper")
-            } else if callee_names.iter().any(|n| n.starts_with("lv_")) {
-                Some("lvgl_ui_helper")
-            } else if callee_names.iter().any(|n| n.starts_with("xQueue") || n.starts_with("xSemaphore") || n.starts_with("xTask") || n.starts_with("vTask")) {
-                Some("freertos_helper")
-            } else {
-                None
-            };
-            if let Some(base) = inferred
-                && insert_unique(&mut symbols, &mut used_names, addr, base)
-            {
-                sdk_named_count += 1;
-            }
-        }
-    }
+    // Pass D: Decoded-Instruction Structural Recognizer (`crate::xtensa::decode::decode`)
+    // Identifies high-frequency stringless ESP-IDF / cJSON / LVGL / NVS / libstdc++ / C++ thunks
+    // with zero external files and exact Xtensa operand matching.
+    let mut cjson_delete_va: Option<u64> = None;
+    let mut nvs_lock_acq_votes: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut nvs_lock_rel_votes: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut cjson_wrapper_candidates: Vec<(u64, u64, i64)> = Vec::new();
+    let mut fn_byte_slices: BTreeMap<u64, (usize, usize)> = BTreeMap::new();
 
-    // Pass D: Structural Bytecode & Call-Pattern Recognizer for high-frequency stringless
-    // ESP-IDF / cJSON / libstdc++ helpers (`cJSON_Is*`, `cJSON_GetObjectItem`, `std_string_dtor`).
     if is_xtensa {
         for (seg_idx, seg_load, seg_foff, funcs) in &seg_funcs {
             let seg = &report.segments[*seg_idx];
             let seg_end_va = seg_load.saturating_add(seg.data_len);
             for (fi, &fn_va) in funcs.iter().enumerate() {
                 let addr = u64::from(fn_va);
-                if symbols.contains_key(&addr) || func_strings.contains_key(&addr) {
-                    continue;
-                }
                 let next_va = funcs
                     .get(fi + 1)
                     .copied()
                     .unwrap_or(seg_end_va)
-                    .min(fn_va.saturating_add(256));
+                    .min(fn_va.saturating_add(512));
                 let f_start = seg_foff + (fn_va - *seg_load) as usize;
                 let f_end = (seg_foff + (next_va - *seg_load) as usize).min(esp_bytes.len());
-                let code = &esp_bytes[f_start..f_end];
-                if code.len() < 8 {
+                if f_end > f_start + 4 {
+                    fn_byte_slices.insert(addr, (f_start, f_end));
+                }
+                if symbols.contains_key(&addr) {
                     continue;
                 }
-                let callees_of = func_calls.get(&addr);
-                let callee_count = callees_of.map_or(0, Vec::len);
+                let code = &esp_bytes[f_start..f_end];
+                if code.len() < 6 {
+                    continue;
+                }
 
-                // Pattern D1: `cJSON_Is*(const cJSON *item)` (short leaf function <= 40B,
-                // reads `l32i.n a?, a2, 12` (offset 0x0c = `item->type`) & checks bit 4/8/16/32/64!)
-                if callee_count == 0 && code.len() <= 44 {
-                    let reads_off_12 = code.windows(2).any(|w| (w[0] & 0x0F) == 8 && w[1] == 0x32)
-                        || code.windows(3).any(|w| {
-                            (w[0] & 0x0F) == 2 && ((w[1] >> 4) & 0x0F) == 2 && (w[1] & 0x0F) == 2 && w[2] == 3
-                        });
-                    if reads_off_12 {
-                        let cjson_pred = if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 8)
-                            || code.windows(3).any(|w| w[2] == 8 && (w[0] & 0x0F) == 2)
-                        {
-                            Some("cJSON_IsNumber")
-                        } else if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 11)
-                            || code.windows(3).any(|w| w[2] == 16 && (w[0] & 0x0F) == 2)
-                        {
-                            Some("cJSON_IsString")
-                        } else if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 12)
-                            || code.windows(3).any(|w| w[2] == 32 && (w[0] & 0x0F) == 2)
-                        {
-                            Some("cJSON_IsArray")
-                        } else if code.windows(2).any(|w| w[0] == 0x26 && (w[1] >> 4) == 13)
-                            || code.windows(3).any(|w| w[2] == 64 && (w[0] & 0x0F) == 2)
-                        {
-                            Some("cJSON_IsObject")
-                        } else {
-                            None
-                        };
-                        if let Some(cname) = cjson_pred
-                            && insert_unique(&mut symbols, &mut used_names, addr, cname)
-                        {
-                            sdk_named_count += 1;
+                // Decode up to 96 instructions cleanly via `crate::xtensa::decode::decode`,
+                // tolerating up to 4 alignment-padding bytes (e.g. `00 00` after inline `j .` asserts).
+                let mut insns: Vec<crate::xtensa::Insn> = Vec::with_capacity(96);
+                let mut pos = 0usize;
+                let mut skipped_pad = 0usize;
+                while pos < code.len() && insns.len() < 96 {
+                    let pc = u64::from(fn_va.wrapping_add(pos as u32));
+                    let Some(ins) = crate::xtensa::decode::decode(&code[pos..], pc) else {
+                        if skipped_pad < 6 && code[pos] == 0 {
+                            skipped_pad += 1;
+                            pos += 1;
                             continue;
                         }
+                        break;
+                    };
+                    let step = usize::from(ins.len).max(1);
+                    let is_end = ins.mnemonic == "retw"
+                        || ins.mnemonic == "retw.n"
+                        || ins.mnemonic == "ret"
+                        || ins.mnemonic == "ret.n"
+                        || ins.mnemonic == "ill"
+                        || ins.mnemonic == "ill.n";
+                    insns.push(ins);
+                    pos += step;
+                    if is_end && insns.len() >= 3 && pos + 4 >= code.len() {
+                        break;
+                    }
+                }
+                if insns.len() < 3 {
+                    continue;
+                }
+
+                let callees_of = func_calls.get(&addr);
+                let callee_count = callees_of.map_or(0, Vec::len);
+                let deg = in_degree.get(&addr).copied().unwrap_or(0);
+
+                // Collect key structural features from decoded operands (tracking `a2` aliases like `mov.n a8, a2`!).
+                let mut a2_aliases: BTreeSet<u8> = BTreeSet::from([2u8]);
+                let mut has_beqz_a2 = false;
+                let mut loads_a2_off: BTreeSet<i64> = BTreeSet::new();
+                let mut loads_any_off: BTreeSet<i64> = BTreeSet::new();
+                let mut stores_a2_off: BTreeSet<i64> = BTreeSet::new();
+                let mut imms: BTreeSet<i64> = BTreeSet::new();
+                let mut l32r_vals: BTreeSet<u32> = BTreeSet::new();
+                let mut has_ill = false;
+                let mut has_callx = false;
+                let mut has_or = false;
+                let mut has_xor = false;
+                let mut has_and = false;
+                let mut has_extui_23 = false;
+                let mut has_extui_0_3 = false;
+                let mut has_extui_0_2 = false;
+                let mut has_bb_a2_3 = false;
+                let mut has_addi_a2_8 = false;
+                let mut a12_const: Option<i64> = None;
+                let mut a10_const: Option<i64> = None;
+
+                for ins in &insns {
+                    let m = ins.mnemonic.trim_end_matches(".n");
+                    let ops = ins.operands();
+                    match m {
+                        "mov" => {
+                            if let (Some(crate::xtensa::Op::A(d)), Some(crate::xtensa::Op::A(s))) =
+                                (ops.first(), ops.get(1))
+                                && a2_aliases.contains(s)
+                            {
+                                a2_aliases.insert(*d);
+                            }
+                        }
+                        "beqz" => {
+                            if let Some(crate::xtensa::Op::A(r)) = ops.first()
+                                && a2_aliases.contains(r)
+                            {
+                                has_beqz_a2 = true;
+                            }
+                        }
+                        "l8ui" | "l16ui" | "l16si" | "l32i" => {
+                            if let (Some(crate::xtensa::Op::A(base)), Some(crate::xtensa::Op::Imm(off))) =
+                                (ops.get(1), ops.get(2))
+                            {
+                                loads_any_off.insert(*off);
+                                if a2_aliases.contains(base) {
+                                    loads_a2_off.insert(*off);
+                                }
+                            }
+                        }
+                        "s8i" | "s16i" | "s32i" => {
+                            if let (Some(crate::xtensa::Op::A(base)), Some(crate::xtensa::Op::Imm(off))) =
+                                (ops.get(1), ops.get(2))
+                                && a2_aliases.contains(base)
+                            {
+                                stores_a2_off.insert(*off);
+                            }
+                        }
+                        "movi" => {
+                            if let (Some(crate::xtensa::Op::A(d)), Some(crate::xtensa::Op::Imm(v))) =
+                                (ops.first(), ops.get(1))
+                            {
+                                imms.insert(*v);
+                                if *d == 12 {
+                                    a12_const = Some(*v);
+                                } else if *d == 10 {
+                                    a10_const = Some(*v);
+                                }
+                            }
+                        }
+                        "beqi" | "bnei" | "blti" | "bgei" | "bltui" | "bgeui" => {
+                            if let Some(crate::xtensa::Op::Imm(v)) = ops.get(1) {
+                                imms.insert(*v);
+                            }
+                        }
+                        "addi" => {
+                            if let (
+                                Some(crate::xtensa::Op::A(_)),
+                                Some(crate::xtensa::Op::A(base)),
+                                Some(crate::xtensa::Op::Imm(8)),
+                            ) = (ops.first(), ops.get(1), ops.get(2))
+                                && a2_aliases.contains(base)
+                            {
+                                has_addi_a2_8 = true;
+                            }
+                            if let Some(crate::xtensa::Op::Imm(v)) = ops.get(2) {
+                                imms.insert(*v);
+                            }
+                        }
+                        "l32r" => {
+                            if let Some(lit) = ins.literal
+                                && let Some(v) = mem.read_u32(lit as u32)
+                            {
+                                l32r_vals.insert(v);
+                            }
+                        }
+                        "ill" => has_ill = true,
+                        "callx0" | "callx4" | "callx8" | "callx12" => has_callx = true,
+                        "or" => has_or = true,
+                        "xor" => has_xor = true,
+                        "and" => has_and = true,
+                        "extui" => {
+                            if let (Some(crate::xtensa::Op::Imm(sh)), Some(crate::xtensa::Op::Imm(mw))) =
+                                (ops.get(2), ops.get(3))
+                            {
+                                if *sh == 23 && *mw == 2 {
+                                    has_extui_23 = true;
+                                } else if *sh == 0 && *mw == 3 {
+                                    has_extui_0_3 = true;
+                                } else if *sh == 0 && *mw == 2 {
+                                    has_extui_0_2 = true;
+                                }
+                            }
+                        }
+                        "bbci" | "bbsi" => {
+                            if let (Some(crate::xtensa::Op::A(r)), Some(crate::xtensa::Op::Imm(3))) =
+                                (ops.first(), ops.get(1))
+                                && a2_aliases.contains(r)
+                            {
+                                has_bb_a2_3 = true;
+                            }
+                        }
+                        _ => {}
                     }
                 }
 
-                // Pattern D2: `std::string::~basic_string()` (short <= 48B, 1 callee, reads `*(a2+0)`
-                // and compares against `a2 + 8` (`addi.n a?, a2, 8` -> `(b0 & 0x0F)==0xB, (b0>>4)==8, (b1 & 0x0F)==2`))
-                if callee_count == 1
-                    && code.len() <= 52
-                    && in_degree.get(&addr).copied().unwrap_or(0) >= 8
+                // D0: ESP-IDF v5.4+ `esp_log(esp_log_config_t cfg, const char* tag, const char* fmt, ...)`
+                if deg >= 20
+                    && callee_count == 1
+                    && (has_extui_0_3 || (has_and && imms.contains(&7)))
+                    && has_bb_a2_3
+                    && insert_unique(&mut symbols, &mut used_names, addr, "esp_log")
                 {
-                    let has_sso_off8 = code
-                        .windows(2)
-                        .any(|w| (w[0] == 0x8B) && (w[1] & 0x0F) == 2);
-                    let reads_ptr0 = code
-                        .windows(2)
-                        .any(|w| (w[0] & 0x0F) == 8 && (w[1] & 0xF0) == 0 && (w[1] & 0x0F) == 2);
-                    if has_sso_off8
-                        && reads_ptr0
-                        && insert_unique(&mut symbols, &mut used_names, addr, "std_string_dtor")
+                    sdk_named_count += 1;
+                    continue;
+                }
+
+                // D1: `cJSON_Is*(const cJSON *item)` — handles BOTH positive compare (`== K`) AND
+                // GCC Xtensa `mov.n a8, a2; beqz.n a8; l8ui a8, a8, 12; addi a8, a8, -K; moveqz a2, a9, a8`!
+                if callee_count == 0 && insns.len() <= 18 && has_beqz_a2 && loads_a2_off.contains(&12) {
+                    let cjson_pred = if imms.contains(&8) || imms.contains(&-8) {
+                        Some("cJSON_IsNumber")
+                    } else if imms.contains(&16) || imms.contains(&-16) {
+                        Some("cJSON_IsString")
+                    } else if imms.contains(&32) || imms.contains(&-32) {
+                        Some("cJSON_IsArray")
+                    } else if imms.contains(&64) || imms.contains(&-64) {
+                        Some("cJSON_IsObject")
+                    } else if imms.contains(&4) || imms.contains(&-4) {
+                        Some("cJSON_IsNull")
+                    } else if imms.contains(&3) || has_extui_0_2 {
+                        Some("cJSON_IsBool")
+                    } else if imms.contains(&2) || imms.contains(&-2) {
+                        Some("cJSON_IsTrue")
+                    } else if imms.contains(&-1) {
+                        Some("cJSON_IsFalse")
+                    } else if imms.contains(&128) || imms.contains(&-128) {
+                        Some("cJSON_IsRaw")
+                    } else {
+                        None
+                    };
+                    if let Some(cname) = cjson_pred
+                        && insert_unique(&mut symbols, &mut used_names, addr, cname)
                     {
                         sdk_named_count += 1;
                         continue;
                     }
                 }
 
-                // Pattern D3: `cJSON_GetObjectItem` (calls `strcmp` or `tolower`, reads `offset 0x20` = `item->string`)
-                if let Some(cs) = callees_of {
-                    let calls_str_cmp = cs.iter().any(|c| {
-                        symbols
-                            .get(c)
-                            .is_some_and(|n| n == "strcmp" || n == "tolower")
-                    });
-                    let reads_off_32 = code.windows(2).any(|w| (w[0] & 0x0F) == 8 && (w[1] >> 4) == 8);
-                    if calls_str_cmp
-                        && reads_off_32
-                        && in_degree.get(&addr).copied().unwrap_or(0) >= 5
-                        && insert_unique(&mut symbols, &mut used_names, addr, "cJSON_GetObjectItem")
+                // D2: `cJSON_Delete(cJSON *item)` — self-recursive, reads `+0`, `+8`, `+0xc`, `+0x10`, `+0x20`
+                // and checks `0x100` (`cJSON_IsReference`) & `0x200` (`cJSON_StringIsConst`).
+                if callees_of.is_some_and(|cs| cs.contains(&addr))
+                    && loads_any_off.contains(&0)
+                    && loads_any_off.contains(&8)
+                    && loads_any_off.contains(&12)
+                    && loads_any_off.contains(&16)
+                    && loads_any_off.contains(&32)
+                    && (imms.contains(&256) || l32r_vals.contains(&0x100) || code.windows(2).any(|w| w[1] == 0x01))
+                    && insert_unique(&mut symbols, &mut used_names, addr, "cJSON_Delete")
+                {
+                    cjson_delete_va = Some(addr);
+                    sdk_named_count += 1;
+                    continue;
+                }
+
+                // D3: Record 1-call wrappers setting `a12 = 0` or `a12 = 1` for `cJSON_GetObjectItem[CaseSensitive]`
+                if callee_count == 1
+                    && insns.len() <= 8
+                    && let Some(cval) = a12_const
+                    && (cval == 0 || cval == 1)
+                    && let Some(&target_va) = callees_of.and_then(|cs| cs.first())
+                {
+                    cjson_wrapper_candidates.push((addr, target_va, cval));
+                }
+
+                // D4: `std::__throw_bad_function_call` / `std::__throw_exception` (+ `__cxa_allocate_exception` / `__cxa_throw`)
+                if has_ill
+                    && insns.len() <= 16
+                    && callee_count == 2
+                    && a10_const == Some(4)
+                    && let Some(cs) = callees_of
+                {
+                    let _ = insert_unique(&mut symbols, &mut used_names, cs[0], "__cxa_allocate_exception");
+                    let _ = insert_unique(&mut symbols, &mut used_names, cs[1], "__cxa_throw");
+                    if insert_unique(&mut symbols, &mut used_names, addr, "std_throw_exception") {
+                        sdk_named_count += 1;
+                        continue;
+                    }
+                }
+
+                // D5: `operator new(size_t)` — clamps `size < 1` -> `1`, loops calling allocator + `__cxa_throw`
+                if deg >= 8
+                    && callee_count >= 2
+                    && insns.len() >= 14
+                    && imms.contains(&1)
+                    && a10_const == Some(4)
+                    && has_callx
+                    && insert_unique(&mut symbols, &mut used_names, addr, "operator_new")
+                {
+                    sdk_named_count += 1;
+                    continue;
+                }
+
+                // D6: `std_string_dtor` / `std::string::_M_dispose`
+                if insns.len() <= 16
+                    && deg >= 8
+                    && ((callee_count == 1 && has_addi_a2_8 && loads_a2_off.contains(&0))
+                        || (callee_count == 2
+                            && loads_a2_off.contains(&0)
+                            && loads_a2_off.contains(&8)
+                            && imms.contains(&1)))
+                    && insert_unique(&mut symbols, &mut used_names, addr, "std_string_dtor")
+                {
+                    sdk_named_count += 1;
+                    continue;
+                }
+
+                // D7: ESP-IDF NVS API wrappers loading `0x1107` (`ESP_ERR_NVS_INVALID_HANDLE`)
+                if (imms.contains(&0x1107) || l32r_vals.contains(&0x1107)) && callee_count >= 2 {
+                    let nvs_name = if loads_any_off.contains(&0x28) {
+                        "nvs_commit"
+                    } else if loads_any_off.contains(&0x34) {
+                        "nvs_set_item"
+                    } else if loads_any_off.contains(&0x38) {
+                        "nvs_get_item"
+                    } else if loads_any_off.contains(&0x30) {
+                        "nvs_erase_key"
+                    } else if loads_any_off.contains(&0x2c) {
+                        "nvs_erase_all"
+                    } else {
+                        "nvs_api_op"
+                    };
+                    if let Some(cs) = callees_of
+                        && cs.len() >= 3
+                    {
+                        *nvs_lock_acq_votes.entry(cs[0]).or_insert(0) += 1;
+                        if let Some(&last_c) = cs.last() {
+                            *nvs_lock_rel_votes.entry(last_c).or_insert(0) += 1;
+                        }
+                    }
+                    if insert_unique(&mut symbols, &mut used_names, addr, nvs_name) {
+                        sdk_named_count += 1;
+                        continue;
+                    }
+                }
+
+                // D8: LVGL v8/v9 high-frequency UI APIs (`lv_obj_add_flag`, `lv_obj_remove_flag`, `lv_label_set_text`)
+                if deg >= 10
+                    && loads_a2_off.contains(&0x24)
+                    && stores_a2_off.contains(&0x24)
+                    && has_extui_23
+                {
+                    let lv_name = if has_or && !has_xor {
+                        Some("lv_obj_add_flag")
+                    } else if has_xor && has_and {
+                        Some("lv_obj_remove_flag")
+                    } else {
+                        None
+                    };
+                    if let Some(ln) = lv_name
+                        && insert_unique(&mut symbols, &mut used_names, addr, ln)
                     {
                         sdk_named_count += 1;
+                        continue;
                     }
+                }
+                if deg >= 8
+                    && loads_a2_off.contains(&0x2c)
+                    && stores_a2_off.contains(&0x2c)
+                    && loads_a2_off.contains(&0x5c)
+                    && insert_unique(&mut symbols, &mut used_names, addr, "lv_label_set_text")
+                {
+                    sdk_named_count += 1;
+                    continue;
+                }
+
+                // D9: Tiny single-vtable dispatch thunk (`*(a2)` -> vtable -> `l32i slot` -> `callx*`)
+                if insns.len() <= 10
+                    && callee_count == 0
+                    && has_callx
+                    && loads_a2_off.contains(&0)
+                    && deg >= 4
+                {
+                    if let Some(&slot_off) = loads_any_off.iter().find(|&&o| o > 0 && o <= 0x200 && (o & 3) == 0) {
+                        let tname = format!("vcall_slot_{slot_off:02x}");
+                        if insert_unique(&mut symbols, &mut used_names, addr, &tname) {
+                            app_named_count += 1;
+                            continue;
+                        }
+                    }
+                }
+
+                // D10: `std::unique_ptr::~unique_ptr` / null-checked single-call deleter (`if (*a2) dtor(*a2)`)
+                if insns.len() <= 9
+                    && callee_count == 1
+                    && loads_a2_off.contains(&0)
+                    && deg >= 4
+                    && !has_addi_a2_8
+                    && insert_unique(&mut symbols, &mut used_names, addr, "unique_ptr_dtor")
+                {
+                    app_named_count += 1;
+                    continue;
+                }
+            }
+        }
+
+        // Resolve NVS lock acquire/release + `nvs_close` from D7 votes.
+        let nvs_acq = nvs_lock_acq_votes
+            .iter()
+            .max_by_key(|(_, v)| **v)
+            .filter(|(_, v)| **v >= 2)
+            .map(|(&a, _)| a);
+        let nvs_rel = nvs_lock_rel_votes
+            .iter()
+            .max_by_key(|(_, v)| **v)
+            .filter(|(_, v)| **v >= 2)
+            .map(|(&a, _)| a);
+        if let Some(a) = nvs_acq
+            && insert_unique(&mut symbols, &mut used_names, a, "nvs_lock_acquire")
+        {
+            sdk_named_count += 1;
+        }
+        if let Some(a) = nvs_rel
+            && insert_unique(&mut symbols, &mut used_names, a, "nvs_lock_release")
+        {
+            sdk_named_count += 1;
+        }
+        if let (Some(acq), Some(rel)) = (nvs_acq, nvs_rel) {
+            for (&addr, cs) in &func_calls {
+                if !symbols.contains_key(&addr)
+                    && cs.contains(&acq)
+                    && cs.contains(&rel)
+                    && in_degree.get(&addr).copied().unwrap_or(0) >= 5
+                    && insert_unique(&mut symbols, &mut used_names, addr, "nvs_close")
+                {
+                    sdk_named_count += 1;
+                    break;
+                }
+            }
+        }
+
+        // Resolve `cJSON_GetObjectItem` (a12=0) & `cJSON_GetObjectItemCaseSensitive` (a12=1)
+        // when two 1-call wrappers delegate to the same `get_object_item` core reading `+0x20` (`item->string`).
+        let mut by_core: BTreeMap<u64, Vec<(u64, i64)>> = BTreeMap::new();
+        for (wrap, core, flag) in cjson_wrapper_candidates {
+            by_core.entry(core).or_default().push((wrap, flag));
+        }
+        for (core, wraps) in by_core {
+            let has_0 = wraps.iter().any(|(_, f)| *f == 0);
+            let has_1 = wraps.iter().any(|(_, f)| *f == 1);
+            if !(has_0 && has_1) {
+                continue;
+            }
+            // Verify `core` reads offset `0x20` (`item->string`) and `0x0` (`item->next`) or `0x8` (`item->child`).
+            let core_is_cjson = fn_byte_slices.get(&core).is_some_and(|&(s, e)| {
+                let mut pos = 0usize;
+                let mut reads_32 = false;
+                let mut reads_0_or_8 = false;
+                let slice = &esp_bytes[s..e];
+                for _ in 0..48 {
+                    let Some(ins) = crate::xtensa::decode::decode(&slice[pos..], core + pos as u64) else {
+                        break;
+                    };
+                    let m = ins.mnemonic.trim_end_matches(".n");
+                    if matches!(m, "l32i")
+                        && let Some(crate::xtensa::Op::Imm(off)) = ins.operands().get(2)
+                    {
+                        if *off == 32 {
+                            reads_32 = true;
+                        } else if *off == 0 || *off == 8 {
+                            reads_0_or_8 = true;
+                        }
+                    }
+                    pos += usize::from(ins.len).max(1);
+                    if pos >= slice.len() {
+                        break;
+                    }
+                }
+                reads_32 && reads_0_or_8
+            });
+            if core_is_cjson {
+                let _ = insert_unique(&mut symbols, &mut used_names, core, "cJSON_get_object_item_impl");
+                for (wrap, flag) in wraps {
+                    let nm = if flag == 0 {
+                        "cJSON_GetObjectItem"
+                    } else {
+                        "cJSON_GetObjectItemCaseSensitive"
+                    };
+                    if insert_unique(&mut symbols, &mut used_names, wrap, nm) {
+                        sdk_named_count += 1;
+                    }
+                }
+            }
+        }
+
+        // Resolve `cJSON_AddToObject` wrappers calling `cJSON_Delete` on failure (`callee_count == 3`).
+        if let Some(del_va) = cjson_delete_va {
+            for (&addr, cs) in &func_calls {
+                if !symbols.contains_key(&addr)
+                    && cs.len() == 3
+                    && cs.contains(&del_va)
+                    && in_degree.get(&addr).copied().unwrap_or(0) >= 3
+                    && insert_unique(&mut symbols, &mut used_names, addr, "cJSON_AddItemToObject")
+                {
+                    sdk_named_count += 1;
                 }
             }
         }
@@ -985,14 +1427,25 @@ pub fn recover_esp_symbols(
                         }
                     }
                     let vt_va = seg.load_addr.wrapping_add(off as u32);
-                    // Derive class hint from the first named slot's string hint if any
-                    let class_hint = slots.iter().find_map(|&sl| {
-                        func_strings.get(&u64::from(sl)).and_then(|strs| {
-                            strs.iter()
-                                .find(|s| is_c_ident_str(s.trim()) && s.len() <= 32)
-                                .cloned()
+                    // Derive class hint from any slot's DROM string tag or already-recovered symbol name.
+                    let class_hint = slots
+                        .iter()
+                        .find_map(|&sl| {
+                            func_strings.get(&u64::from(sl)).and_then(|strs| {
+                                strs.iter()
+                                    .find(|s| is_c_ident_str(s.trim()) && s.len() >= 3 && s.len() <= 32)
+                                    .cloned()
+                            })
                         })
-                    });
+                        .or_else(|| {
+                            slots.iter().find_map(|&sl| {
+                                symbols
+                                    .get(&u64::from(sl))
+                                    .and_then(|nm| nm.split('_').next())
+                                    .filter(|p| p.len() >= 3 && !p.starts_with("sub") && !p.starts_with("fn"))
+                                    .map(str::to_owned)
+                            })
+                        });
                     let prefix = class_hint
                         .as_deref()
                         .map(|c| sanitize_ident(c, 22))
@@ -1018,6 +1471,138 @@ pub fn recover_esp_symbols(
                 }
             }
             off += 4;
+        }
+    }
+
+    // Pass C (v2): 4-round Callee Propagation AFTER Pass D & Pass E so every newly discovered
+    // `cJSON_*`, `esp_log*`, `nvs_*`, `lv_*`, `operator_new`, `__cxa_*`, `std_string_*`, and
+    // vtable class propagates cleanly across all wrapper functions.
+    for _pass in 0..4 {
+        let snapshot = symbols.clone();
+        let mut changed = false;
+        for (&addr, callees) in &func_calls {
+            if symbols.contains_key(&addr) {
+                continue;
+            }
+            let deg = in_degree.get(&addr).copied().unwrap_or(0);
+            if deg < 1 {
+                continue;
+            }
+            let callee_names: Vec<&str> = callees
+                .iter()
+                .filter_map(|c| snapshot.get(c).map(String::as_str))
+                .collect();
+            if callee_names.is_empty() {
+                continue;
+            }
+            let inferred = if callee_names
+                .iter()
+                .any(|n| n.starts_with("std_string_") || n.contains("basic_string"))
+            {
+                Some("std_string_op")
+            } else if callee_names.iter().any(|n| n.starts_with("cJSON_")) {
+                Some("cjson_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("nvs_")) {
+                Some("nvs_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("lv_")) {
+                Some("lvgl_ui_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("httpd_")) {
+                Some("httpd_helper")
+            } else if callee_names.iter().any(|n| n.starts_with("ledc_") || n.starts_with("gpio_")) {
+                Some("gpio_pwm_helper")
+            } else if callee_names.iter().any(|n| n == &"esp_log_write" || n == &"esp_log") {
+                Some("esp_log_helper")
+            } else if callee_names
+                .iter()
+                .any(|n| n.starts_with("xQueue") || n.starts_with("xSemaphore") || n.starts_with("xTask") || n.starts_with("vTask"))
+            {
+                Some("freertos_helper")
+            } else if callee_names.contains(&"operator_new") || callee_names.contains(&"__cxa_throw") {
+                Some("cpp_alloc_helper")
+            } else if callee_names.contains(&"strcmp") || callee_names.contains(&"strncmp") {
+                Some("str_compare_helper")
+            } else if callee_names.contains(&"memcpy") && callee_names.contains(&"strlen") {
+                Some("str_copy_helper")
+            } else if callee_names.contains(&"memcpy") || callee_names.contains(&"memmove") {
+                Some("mem_copy_helper")
+            } else if callee_names.contains(&"memset") || callee_names.contains(&"bzero") {
+                Some("mem_zero_helper")
+            } else if deg >= 2 && callee_names.len() == 1 && !callee_names[0].starts_with("vcall_") {
+                // Single-callee delegator thunk -> inherit dominant module prefix
+                callee_names[0]
+                    .split('_')
+                    .next()
+                    .filter(|p| p.len() >= 3 && !matches!(*p, "sub" | "fn" | "loc" | "Class"))
+            } else {
+                None
+            };
+            if let Some(base) = inferred {
+                let target_name = if base.ends_with("_helper") || base.ends_with("_op") {
+                    base.to_owned()
+                } else {
+                    format!("{base}_wrap")
+                };
+                if insert_unique(&mut symbols, &mut used_names, addr, &target_name) {
+                    sdk_named_count += 1;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    // Pass F: Caller-Dominated Module Helper Naming (reverse call-graph propagation).
+    // If an unnamed internal helper is called exclusively (or >= 60% of named callers) from
+    // one clear module/class prefix (e.g. `AudioService`, `Application`, `McpServer`, `Wifi`),
+    // assign `<Module>_helper_<hex6>` so internal module helpers are immediately traceable.
+    let mut callers_of: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for (&caller, callees) in &func_calls {
+        for &callee in callees {
+            callers_of.entry(callee).or_default().push(caller);
+        }
+    }
+    for _pass in 0..2 {
+        let snapshot = symbols.clone();
+        let mut changed = false;
+        for (&callee, callers) in &callers_of {
+            if symbols.contains_key(&callee) {
+                continue;
+            }
+            let mut prefix_votes: BTreeMap<String, usize> = BTreeMap::new();
+            let mut named_callers = 0usize;
+            for c in callers {
+                let Some(cname) = snapshot.get(c) else {
+                    continue;
+                };
+                named_callers += 1;
+                let pref = cname.split('_').next().unwrap_or("");
+                if pref.len() >= 3
+                    && pref.len() <= 24
+                    && !matches!(
+                        pref,
+                        "sub" | "fn" | "loc" | "Class" | "vcall" | "mem" | "str" | "cpp" | "unique"
+                    )
+                {
+                    *prefix_votes.entry(pref.to_owned()).or_insert(0) += 1;
+                }
+            }
+            if named_callers == 0 {
+                continue;
+            }
+            if let Some((best_pref, best_votes)) = prefix_votes.into_iter().max_by_key(|(_, v)| *v)
+                && best_votes * 5 >= named_callers * 3
+            {
+                let hname = format!("{best_pref}_helper");
+                if insert_unique(&mut symbols, &mut used_names, callee, &hname) {
+                    app_named_count += 1;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
         }
     }
 

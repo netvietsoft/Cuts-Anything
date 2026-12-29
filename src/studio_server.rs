@@ -1100,6 +1100,15 @@ pub fn build_iot_value(ws: &Path) -> Value {
             .as_ref()
             .and_then(|r| r.get("gotos_eliminated").and_then(Value::as_u64))
             .unwrap_or(0);
+        let named_calls_pct = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("named_calls_pct").and_then(Value::as_f64));
+        let goto_free_pct = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("goto_free_pct").and_then(Value::as_f64));
+        let handwritten_cpp_score = reconstruct
+            .as_ref()
+            .and_then(|r| r.get("handwritten_cpp_score").and_then(Value::as_f64));
         let cpp17_pass = reconstruct
             .as_ref()
             .and_then(|r| r.get("cpp17_compile_pass").and_then(Value::as_bool));
@@ -1114,6 +1123,9 @@ pub fn build_iot_value(ws: &Path) -> Value {
             "structs_recovered": structs,
             "interproc_sdk_fields_lifted": sdk_fields,
             "gotos_eliminated": gotos_elim,
+            "named_calls_pct": named_calls_pct,
+            "goto_free_pct": goto_free_pct,
+            "handwritten_cpp_score": handwritten_cpp_score,
             "cpp17_compile_pass": cpp17_pass,
             "behavioral_equivalence_pct": equiv_pct,
         })

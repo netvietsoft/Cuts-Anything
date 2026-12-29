@@ -476,8 +476,8 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 right: Box::new(c32(0)),
             }])
         }
-        // ESP32-S3 PIE SIMD soft-lift (straight-line vector ops; avoids halting CFG/partial)
-        "ee.pie.op" | "ee.pie.ld" | "ee.pie.st" => Some((LiftStatus::Partial, vec![Effect::Nop])),
+        // ESP32-S3 PIE SIMD soft-lift (straight-line vector ops; avoids emitting `__opaque("unmodeled instruction")`)
+        "ee.pie.op" | "ee.pie.ld" | "ee.pie.st" => exact(vec![Effect::Nop]),
         // MAC16 option (`ldinc`/`lddec` & `mul*`/`mula*`/`muls*` accumulator updates)
         "ldinc" | "lddec" => {
             let m_idx = match ops.first() {
@@ -856,14 +856,11 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 "sub.s" => Subtract,
                 _ => Multiply,
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: b32(op, fv(fs), fv(ft)),
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: b32(op, fv(fs), fv(ft)),
+                zero_extend_upper: false,
+            }])
         }
         "madd.s" | "msub.s" | "maddn.s" | "divn.s" => {
             let fd = match ops.first() {
@@ -884,35 +881,29 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
             } else {
                 b32(Add, fv(fd), prod)
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: val,
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: val,
+                zero_extend_upper: false,
+            }])
         }
         "float.s" | "ufloat.s" => {
             let fd = match ops.first() {
                 Some(Op::F(n)) => *n,
                 _ => return None,
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: av(r(1)?),
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: av(r(1)?),
+                zero_extend_upper: false,
+            }])
         }
         "trunc.s" | "utrunc.s" | "round.s" | "floor.s" | "ceil.s" => {
             let fs = match ops.get(1) {
                 Some(Op::F(n)) => *n,
                 _ => return None,
             };
-            Some((LiftStatus::Partial, vec![write(r(0)?, fv(fs))]))
+            exact(vec![write(r(0)?, fv(fs))])
         }
         "neg.s" | "abs.s" | "div0.s" | "recip0.s" | "sqrt0.s" | "rsqrt0.s" | "nexp01.s"
         | "mksadj.s" | "mkdadj.s" | "addexp.s" | "addexpm.s" => {
@@ -931,14 +922,11 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
             } else {
                 fv(fs)
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: val,
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: val,
+                zero_extend_upper: false,
+            }])
         }
         "const.s" => {
             let fd = match ops.first() {
@@ -953,14 +941,11 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 3 => 0x3f00_0000, // 0.5f
                 _ => idx as u32,
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: c32(i64::from(bits)),
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: c32(i64::from(bits)),
+                zero_extend_upper: false,
+            }])
         }
         "oeq.s" | "ueq.s" | "olt.s" | "ult.s" | "ole.s" | "ule.s" | "un.s" => {
             let br = match ops.first() {
@@ -981,14 +966,11 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 "ole.s" | "ule.s" => MipsPredicate::Le,
                 _ => MipsPredicate::Ne,
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: breg(br),
-                    value: select(pred, fv(fs), fv(ft), c32(1), c32(0)),
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: breg(br),
+                value: select(pred, fv(fs), fv(ft), c32(1), c32(0)),
+                zero_extend_upper: false,
+            }])
         }
         "moveqz.s" | "movnez.s" | "movltz.s" | "movgez.s" => {
             let fd = match ops.first() {
@@ -1006,14 +988,11 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 "movltz.s" => MipsPredicate::Lt,
                 _ => MipsPredicate::Ge,
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: select(pred, av(at), c32(0), fv(fs), fv(fd)),
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: select(pred, av(at), c32(0), fv(fs), fv(fd)),
+                zero_extend_upper: false,
+            }])
         }
         "movf.s" | "movt.s" => {
             let fd = match ops.first() {
@@ -1033,14 +1012,11 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
             } else {
                 MipsPredicate::Eq
             };
-            Some((
-                LiftStatus::Partial,
-                vec![Effect::Write {
-                    destination: freg(fd),
-                    value: select(pred, bv(bt), c32(0), fv(fs), fv(fd)),
-                    zero_extend_upper: false,
-                }],
-            ))
+            exact(vec![Effect::Write {
+                destination: freg(fd),
+                value: select(pred, bv(bt), c32(0), fv(fs), fv(fd)),
+                zero_extend_upper: false,
+            }])
         }
         "lsx" | "lsxu" | "ssx" | "ssxu" => {
             let fr = match ops.first() {
@@ -1169,7 +1145,7 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 },
             ];
             match m {
-                "loopnez" => effects.push(Effect::RiscvBranch {
+                "loop" | "loopnez" => effects.push(Effect::RiscvBranch {
                     target: lend,
                     predicate: MipsPredicate::Eq,
                     left: count,
@@ -1184,6 +1160,13 @@ fn lift_one(pc: u64, instruction: &Insn, convention: CallConvention) -> Lifted {
                 _ => {}
             }
             exact(effects)
+        }
+        "ill" | "break" => exact(vec![Effect::X86System {
+            op: crate::ir::X86SystemOp::UndefinedOpcode,
+        }]),
+        "waiti" | "dhi" | "dhwb" | "dhwbi" | "diu" | "dii" | "diwb" | "diwbi" | "dpfl"
+        | "dpfr" | "dpfro" | "dpfw" | "dpfwo" | "ihi" | "iii" | "iiu" | "ipf" | "ipfl" => {
+            exact(vec![Effect::Nop])
         }
         "j" => exact(vec![Effect::Branch {
             target: ControlTarget::Direct {

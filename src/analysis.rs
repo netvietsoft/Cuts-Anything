@@ -1377,6 +1377,28 @@ pub(crate) use pe_seh::HANDLER_PROVENANCE_PREFIX;
 pub(crate) use pe_seh::{CONTINUATION_ENTRY_WARNING, DETACHED_WARNING_PREFIX};
 pub(crate) use sparc_delay::{BEFORE_SLOT as SPARC_BEFORE_SLOT, SLOT_END as SPARC_SLOT_END};
 
+/// Sound Xtensa windowed-ABI noreturn boundary check: in windowed Xtensa code,
+/// `entry a1, framesize` (4-byte aligned, optionally preceded by 1..=3 zero
+/// alignment bytes) can ONLY appear at a function prologue and never mid-function.
+/// Falling through a `call`/`callx` directly into `0x00* + entry a1, N` proves
+/// the callee does not return (e.g. `_esp_error_check_failed`, `_Unwind_Resume`,
+/// `__cxa_throw`, `abort`).
+fn xtensa_next_is_function_prologue<S: CodeSource + ?Sized>(source: &S, next: u64) -> bool {
+    let pad = ((4 - (next & 3)) & 3) as usize;
+    let Ok(bytes) = source.read_code(next, pad + 3) else {
+        return false;
+    };
+    if bytes.len() < pad + 3 {
+        return false;
+    }
+    if bytes[..pad].iter().any(|&b| b != 0) {
+        return false;
+    }
+    let e = &bytes[pad..pad + 3];
+    // `entry a1, framesize` (op0=6, t=3 -> 0x36; s=1 -> low nibble 1; framesize > 0)
+    e[0] == 0x36 && (e[1] & 0x0f) == 1 && ((e[1] >> 4) != 0 || e[2] != 0)
+}
+
 trait CodeSource {
     fn is_executable_address(&self, address: u64) -> bool;
     fn read_code(&self, address: u64, max_len: usize) -> Result<Vec<u8>>;
@@ -5283,8 +5305,13 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                                 }
                             }
                         }
-                        "s8i" | "s16i" | "s32i" | "s32ri" | "s32e" | "nop" | "memw"
-                        | "isync" | "dsync" | "esync" | "rsync" | "ssi" | "ssx" => {}
+                        "s8i" | "s16i" | "s32i" | "s32ri" | "s32e" | "s32c1i" | "nop" | "memw"
+                        | "isync" | "dsync" | "esync" | "rsync" | "extw" | "ssi" | "ssx"
+                        | "ssip" | "ssxp" | "beqz" | "bnez" | "bltz" | "bgez" | "beq" | "bne"
+                        | "blt" | "bge" | "bltu" | "bgeu" | "beqi" | "bnei" | "blti" | "bgei"
+                        | "bltui" | "bgeui" | "bany" | "bnone" | "ball" | "bnall" | "bbc"
+                        | "bbs" | "bbci" | "bbsi" | "bf" | "bt" | "loop" | "loopnez"
+                        | "loopgtz" | "jx" | "wsr" | "xsr" => {}
                         _ => {
                             if let Some(crate::xtensa::Op::A(d)) = ops.first() {
                                 xtensa_l32r[usize::from(*d & 15)] = None;
@@ -5359,6 +5386,10 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                                     ),
                                 );
                                 stop = true;
+                            } else if isa == InstructionSet::Xtensa
+                                && xtensa_next_is_function_prologue(source, next)
+                            {
+                                stop = true;
                             } else {
                                 successors.push(next);
                             }
@@ -5369,6 +5400,10 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                                 calls.insert(current, target);
                                 if let Some(evidence) = noreturn.get(&current) {
                                     push_warning(&mut warnings, evidence.clone());
+                                    stop = true;
+                                } else if isa == InstructionSet::Xtensa
+                                    && xtensa_next_is_function_prologue(source, next)
+                                {
                                     stop = true;
                                 } else {
                                     successors.push(next);
@@ -5382,6 +5417,10 @@ fn analyze_seeded_with_text<const RENDER_TEXT: bool, const DEFER_X86_TEXT: bool>
                                 );
                                 if let Some(evidence) = noreturn.get(&current) {
                                     push_warning(&mut warnings, evidence.clone());
+                                    stop = true;
+                                } else if isa == InstructionSet::Xtensa
+                                    && xtensa_next_is_function_prologue(source, next)
+                                {
                                     stop = true;
                                 } else {
                                     successors.push(next);

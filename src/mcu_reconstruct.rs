@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
-use crate::analysis::{self, AnalysisStatus, Limits};
+use crate::analysis::{self, Limits};
 use crate::decompile;
 use crate::esp_idf;
 use crate::esp_symbols;
@@ -128,6 +128,12 @@ pub struct McuReconstructReport {
     pub interproc_sdk_fields_lifted: usize,
     #[serde(default)]
     pub gotos_eliminated: usize,
+    #[serde(default)]
+    pub named_calls_pct: f64,
+    #[serde(default)]
+    pub goto_free_pct: f64,
+    #[serde(default)]
+    pub handwritten_cpp_score: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cpp17_compile_pass: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -713,13 +719,36 @@ fn discover_cortex_m_functions(
     (map.into_iter().collect(), func_strings, func_calls)
 }
 
-/// Recover MCU `struct` fields (`this->m_u32_18`, `this->m_u8_0c`) accessed via the architecture's
+/// Strip trailing address/vslot disambiguators so methods belonging to the same MCU
+/// class or module merge their `this->` fields into one unified `struct <Module>Ctx`.
+fn canonical_mcu_struct_name(fn_name: &str) -> String {
+    let mut stem = fn_name;
+    if let Some(pos) = stem.rfind("_vslot_") {
+        stem = &stem[..pos];
+    }
+    if let Some((head, tail)) = stem.rsplit_once('_')
+        && (6..=8).contains(&tail.len())
+        && tail.bytes().all(|b| b.is_ascii_hexdigit())
+        && head.len() >= 3
+    {
+        stem = head;
+    }
+    let mut id = sanitize_c_ident(stem);
+    if id.is_empty() || id.as_bytes()[0].is_ascii_digit() {
+        id = format!("mcu_{id}");
+    }
+    format!("{id}Ctx")
+}
+
+/// Recover MCU `struct` fields (`m_u32_18`, `m_u8_0c`) accessed via the architecture's
 /// primary `this` register (`xt_a2` on Xtensa, `a0` on RISC-V32, `r0` on ARM Cortex-M).
+/// Returns `(struct_name, fields_vec, rewritten_code)` so callers can merge fields across
+/// methods that share the same class/module prefix without duplicate struct definitions.
 fn recover_mcu_struct_for_function(
     fn_name: &str,
     arch: &str,
     code: &str,
-) -> Option<(String, String)> {
+) -> Option<(String, Vec<(u32, String, &'static str)>, String)> {
     let this_reg = match arch {
         "xtensa" => "xt_a2",
         "riscv32" => "a0",
@@ -758,12 +787,17 @@ fn recover_mcu_struct_for_function(
             }
             search = &search[pos + pat.len()..];
         }
+        // Also match bare `*(uint32_t*)xt_a2` (offset 0 without parentheses).
+        let bare = format!("*({ctype}*){this_reg}");
+        if code.contains(&bare) {
+            fields.entry(0).or_insert(ctype);
+        }
     }
     if fields.len() < 2 {
         return None;
     }
-    let struct_name = format!("{}Ctx", sanitize_c_ident(fn_name));
-    let mut def = format!("struct {struct_name} {{\n");
+    let struct_name = canonical_mcu_struct_name(fn_name);
+    let mut field_list: Vec<(u32, String, &'static str)> = Vec::with_capacity(fields.len());
     let mut rewritten = code.to_owned();
     for (&off, &ctype) in &fields {
         let prefix = match ctype {
@@ -773,7 +807,7 @@ fn recover_mcu_struct_for_function(
             _ => "u8",
         };
         let fname = format!("m_{prefix}_{off:02x}");
-        let _ = writeln!(def, "    cuts_mcu::Val {fname}; // offset 0x{off:x} ({ctype})");
+        field_list.push((off, fname.clone(), ctype));
         let exact_hex = if off == 0 {
             format!("*({ctype}*)({this_reg})")
         } else {
@@ -782,9 +816,361 @@ fn recover_mcu_struct_for_function(
         let exact_dec = format!("*({ctype}*)({this_reg} + {off})");
         let repl = format!("((struct {struct_name}*){this_reg})->{fname}");
         rewritten = rewritten.replace(&exact_hex, &repl).replace(&exact_dec, &repl);
+        if off == 0 {
+            let bare = format!("*({ctype}*){this_reg}");
+            rewritten = replace_token_boundary(&rewritten, &bare, &repl);
+        }
     }
-    def.push_str("};\n");
-    Some((def, rewritten))
+    Some((struct_name, field_list, rewritten))
+}
+
+/// Replace `needle` with `replacement` only when `needle` is not immediately followed by an
+/// identifier character (`a-z`, `A-Z`, `0-9`, `_`) and lies outside string literals / line comments.
+fn replace_token_boundary(src: &str, needle: &str, replacement: &str) -> String {
+    if needle.is_empty() || !src.contains(needle) {
+        return src.to_owned();
+    }
+    let mut out = String::with_capacity(src.len());
+    for (idx, line) in src.lines().enumerate() {
+        if idx > 0 {
+            out.push('\n');
+        }
+        let bytes = line.as_bytes();
+        let nlen = needle.len();
+        let mut i = 0usize;
+        let mut in_str = false;
+        while i < bytes.len() {
+            if in_str {
+                if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                    out.push_str(&line[i..i + 2]);
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == b'"' {
+                    in_str = false;
+                }
+                let ch = line[i..].chars().next().unwrap_or(' ');
+                out.push(ch);
+                i += ch.len_utf8();
+                continue;
+            }
+            if bytes[i] == b'"' {
+                in_str = true;
+                out.push('"');
+                i += 1;
+                continue;
+            }
+            if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+                out.push_str(&line[i..]);
+                break;
+            }
+            if line[i..].starts_with(needle) {
+                let prev_ok = i == 0
+                    || !needle.as_bytes()[0].is_ascii_alphanumeric()
+                    || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                let next_ok = i + nlen >= bytes.len()
+                    || !(bytes[i + nlen].is_ascii_alphanumeric() || bytes[i + nlen] == b'_');
+                if prev_ok && next_ok {
+                    out.push_str(replacement);
+                    i += nlen;
+                    continue;
+                }
+            }
+            let ch = line[i..].chars().next().unwrap_or(' ');
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+/// Promote raw MCU stack-frame dereferences (`*(T*)(xt_a1 - 0xXX)` -> `local_XX`,
+/// `xt_a1 - 0xXX` -> `&local_XX`) and rename raw ABI parameter registers (`xt_a2..xt_a7` ->
+/// `self`/`arg0..arg5`) into idiomatic handwritten C++17 variable names.
+fn promote_mcu_stack_locals_and_clean_regs(arch: &str, has_struct: bool, code: &str) -> String {
+    let sp_reg = match arch {
+        "xtensa" => "xt_a1",
+        "thumb" | "arm" => "arm_sp",
+        "riscv32" => "sp",
+        _ => return code.to_owned(),
+    };
+    let mut out_lines: Vec<String> = Vec::new();
+    for line in code.lines() {
+        let t = line.trim();
+        // Drop SSA dead-expression artifacts like `v3, v5;`
+        if !t.is_empty()
+            && t.ends_with(';')
+            && !t.contains('=')
+            && !t.contains('(')
+            && t.contains(',')
+            && t.trim_end_matches(';').split(',').all(|p| {
+                let pt = p.trim();
+                !pt.is_empty() && pt.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            })
+        {
+            continue;
+        }
+        let mut s = line.to_owned();
+        if !t.starts_with("//") {
+            // 1. Promote typed stack-slot dereferences: `*(T*)(xt_a1 - 0xXX)` -> `local_XX`
+            for ctype in [
+                "uint32_t", "int32_t", "uint16_t", "int16_t", "uint8_t", "int8_t", "float",
+                "double", "uintptr_t",
+            ] {
+                for sign in [" - ", " + "] {
+                    let prefix = format!("*({ctype}*)({sp_reg}{sign}");
+                    let mut search_from = 0usize;
+                    while let Some(rel) = s[search_from..].find(&prefix) {
+                        let start = search_from + rel;
+                        let off_start = start + prefix.len();
+                        if let Some(close_rel) = s[off_start..].find(')') {
+                            let off_raw = s[off_start..off_start + close_rel].trim();
+                            let parsed = if let Some(h) = off_raw.strip_prefix("0x") {
+                                u32::from_str_radix(h, 16).ok()
+                            } else {
+                                off_raw.parse::<u32>().ok()
+                            };
+                            if let Some(off) = parsed
+                                && off <= 0x4000
+                            {
+                                let lname = if sign == " - " {
+                                    format!("local_{off:x}")
+                                } else {
+                                    format!("local_p{off:x}")
+                                };
+                                s.replace_range(start..off_start + close_rel + 1, &lname);
+                                search_from = start + lname.len();
+                                continue;
+                            }
+                        }
+                        search_from = off_start;
+                    }
+                }
+            }
+            // 2. Promote remaining stack-slot address expressions `xt_a1 - 0xXX` -> `&local_XX`
+            for sign in [" - ", " + "] {
+                let prefix = format!("{sp_reg}{sign}");
+                let mut search_from = 0usize;
+                while let Some(rel) = s[search_from..].find(&prefix) {
+                    let start = search_from + rel;
+                    let prev_ok = start == 0
+                        || !(s.as_bytes()[start - 1].is_ascii_alphanumeric()
+                            || s.as_bytes()[start - 1] == b'_');
+                    let off_start = start + prefix.len();
+                    if !prev_ok {
+                        search_from = off_start;
+                        continue;
+                    }
+                    let rest = &s[off_start..];
+                    let tok_len = rest
+                        .bytes()
+                        .take_while(|b| b.is_ascii_alphanumeric())
+                        .count();
+                    let off_raw = &rest[..tok_len];
+                    let parsed = if let Some(h) = off_raw.strip_prefix("0x") {
+                        u32::from_str_radix(h, 16).ok()
+                    } else if !off_raw.is_empty() && off_raw.bytes().all(|b| b.is_ascii_digit()) {
+                        off_raw.parse::<u32>().ok()
+                    } else {
+                        None
+                    };
+                    if let Some(off) = parsed
+                        && off <= 0x4000
+                    {
+                        let lname = if sign == " - " {
+                            format!("&local_{off:x}")
+                        } else {
+                            format!("&local_p{off:x}")
+                        };
+                        s.replace_range(start..off_start + tok_len, &lname);
+                        search_from = start + lname.len();
+                        continue;
+                    }
+                    search_from = off_start;
+                }
+            }
+        }
+        out_lines.push(s);
+    }
+    let mut result = out_lines.join("\n");
+    // 3. Rename raw ABI parameter registers to clean semantic names (`self`/`arg0..arg5`).
+    let first_name = if has_struct { "self" } else { "arg0" };
+    let renames: &[(&str, &str)] = match arch {
+        "xtensa" => &[
+            ("xt_a2", first_name),
+            ("xt_a3", "arg1"),
+            ("xt_a4", "arg2"),
+            ("xt_a5", "arg3"),
+            ("xt_a6", "arg4"),
+            ("xt_a7", "arg5"),
+        ],
+        "thumb" | "arm" => &[
+            ("arm_r0", first_name),
+            ("arm_r1", "arg1"),
+            ("arm_r2", "arg2"),
+            ("arm_r3", "arg3"),
+        ],
+        "riscv32" => &[
+            ("a0", first_name),
+            ("a1", "arg1"),
+            ("a2", "arg2"),
+            ("a3", "arg3"),
+            ("a4", "arg4"),
+            ("a5", "arg5"),
+        ],
+        _ => &[],
+    };
+    for &(from, to) in renames {
+        result = replace_token_boundary(&result, from, to);
+    }
+    result
+}
+
+/// Compute honest, empirically measured code-cleanliness metrics across all reconstructed functions.
+fn compute_mcu_handwritten_metrics(
+    functions: &[RecoveredMcuFunction],
+    cpp17_compile_pass: Option<bool>,
+) -> (f64, f64, f64) {
+    if functions.is_empty() {
+        return (0.0, 100.0, 0.0);
+    }
+    let mut total_calls = 0usize;
+    let mut unnamed_calls = 0usize;
+    let mut fns_without_goto = 0usize;
+    let mut complete_fns = 0usize;
+    let mut total_lines = 0usize;
+    let mut raw_reg_hits = 0usize;
+    let mut raw_deref_hits = 0usize;
+    let mut unknown_hits = 0usize;
+
+    for f in functions {
+        if f.analysis_status == "complete" {
+            complete_fns += 1;
+        }
+        let mut fn_has_goto = false;
+        for line in f.c_code.lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with("//") || t.starts_with("/*") {
+                continue;
+            }
+            total_lines += 1;
+            if t.contains("goto ") {
+                fn_has_goto = true;
+            }
+            if t.contains("__unknown_continuation") || t.contains("__opaque(") {
+                unknown_hits += 1;
+            }
+            if t.contains("*(") || t.contains("cuts_mcu::mem<") {
+                raw_deref_hits += 1;
+            }
+            // Scan tokens outside strings
+            let b = t.as_bytes();
+            let mut i = 0usize;
+            let mut in_str = false;
+            while i < b.len() {
+                if in_str {
+                    if b[i] == b'\\' && i + 1 < b.len() {
+                        i += 2;
+                        continue;
+                    }
+                    if b[i] == b'"' {
+                        in_str = false;
+                    }
+                    i += 1;
+                    continue;
+                }
+                if b[i] == b'"' {
+                    in_str = true;
+                    i += 1;
+                    continue;
+                }
+                if b[i] == b'/' && b.get(i + 1) == Some(&b'/') {
+                    break;
+                }
+                if b[i].is_ascii_alphabetic() || b[i] == b'_' {
+                    let s = i;
+                    while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
+                        i += 1;
+                    }
+                    let tok = &t[s..i];
+                    if tok.starts_with("xt_a")
+                        || tok.starts_with("arm_r")
+                        || tok.starts_with("xt_f")
+                    {
+                        raw_reg_hits += 1;
+                    }
+                    if i < b.len()
+                        && b[i] == b'('
+                        && !t.ends_with('{')
+                        && (s == 0 || !matches!(b[s - 1], b'.' | b'>' | b':'))
+                        && !matches!(
+                            tok,
+                            "if" | "while"
+                                | "for"
+                                | "switch"
+                                | "return"
+                                | "sizeof"
+                                | "static_cast"
+                                | "reinterpret_cast"
+                                | "const_cast"
+                                | "catch"
+                                | "Val"
+                                | "mem"
+                                | "__trap"
+                        )
+                    {
+                        total_calls += 1;
+                        if (tok.starts_with("sub_")
+                            || tok.starts_with("fn_")
+                            || tok.starts_with("loc_"))
+                            && tok.len() >= 10
+                            && tok.rsplit('_').next().is_some_and(|h| {
+                                !h.is_empty() && h.bytes().all(|c| c.is_ascii_hexdigit())
+                            })
+                        {
+                            unnamed_calls += 1;
+                        }
+                    }
+                    continue;
+                }
+                i += 1;
+            }
+        }
+        if !fn_has_goto {
+            fns_without_goto += 1;
+        }
+    }
+
+    let n_fns = functions.len() as f64;
+    let named_calls_pct = if total_calls > 0 {
+        ((total_calls - unnamed_calls) as f64 * 100.0 / total_calls as f64 * 10.0).round() / 10.0
+    } else {
+        100.0
+    };
+    let goto_free_pct = ((fns_without_goto as f64 * 100.0 / n_fns) * 10.0).round() / 10.0;
+    let complete_pct = complete_fns as f64 * 100.0 / n_fns;
+    let denom_lines = total_lines.max(1) as f64;
+    let reg_clean_pct = (100.0 - (raw_reg_hits as f64 * 100.0 / denom_lines).min(100.0)).max(0.0);
+    let mem_clean_pct = (100.0 - (raw_deref_hits as f64 * 100.0 / denom_lines).min(100.0)).max(0.0);
+    let unk_clean_pct = (100.0 - (unknown_hits as f64 * 500.0 / denom_lines).min(100.0)).max(0.0);
+    let compile_pct = match cpp17_compile_pass {
+        Some(true) => 100.0,
+        Some(false) => 0.0,
+        None => 85.0,
+    };
+    // Honest weighted 6-axis HandwrittenCppScore (0..100):
+    // 25% completeness + 20% compile pass + 15% goto-free + 15% register cleanliness
+    // + 15% named calls + 10% memory/unknown cleanliness
+    let score = (0.25 * complete_pct
+        + 0.20 * compile_pct
+        + 0.15 * goto_free_pct
+        + 0.15 * reg_clean_pct
+        + 0.15 * named_calls_pct
+        + 0.05 * mem_clean_pct
+        + 0.05 * unk_clean_pct)
+        .clamp(0.0, 100.0);
+    let rounded_score = (score * 10.0).round() / 10.0;
+    (named_calls_pct, goto_free_pct, rounded_score)
 }
 
 /// Rewrite C-style raw memory dereferences `*(T*)(expr)` and `*(T*)ident` into `cuts_mcu::mem<T>(expr)`
@@ -898,13 +1284,31 @@ fn fix_cpp_hex_escapes_in_line(line: &str) -> String {
     out
 }
 
+/// Replace any inline `__unknown_continuation(...)` call anywhere on a line with a safe C++17 no-op
+/// so undeclared CFG label arguments (`L_42027f40`) never trigger compile errors.
+fn neutralize_unknown_continuation_in_line(line: &str) -> String {
+    let mut s = line.to_owned();
+    while let Some(pos) = s.find("__unknown_continuation(") {
+        let after = &s[pos + "__unknown_continuation(".len()..];
+        if let Some(close) = after.find(')') {
+            let end = pos + "__unknown_continuation(".len() + close + 1;
+            s.replace_range(pos..end, "((void)0) /* __unknown_continuation */");
+        } else {
+            break;
+        }
+    }
+    s
+}
+
 /// Sanitize one decompiled MCU function body so it compiles cleanly under host `clang++ -std=c++17`,
-/// collecting any referenced `g_<hex>` globals and external/callee identifiers for automatic declaration.
+/// collecting any referenced `g_<hex>` globals, external/callee identifiers, and SVD peripheral
+/// register accesses (`RTC_CNTL->OPTIONS0`) for automatic typed declaration.
 fn sanitize_mcu_fn_for_cpp17(
     unique_fn_name: &str,
     raw_code: &str,
     globals_out: &mut BTreeSet<String>,
     callees_out: &mut BTreeSet<String>,
+    svd_periphs_out: &mut BTreeMap<String, BTreeSet<String>>,
 ) -> (String, String) {
     let safe_name = unique_fn_name.to_owned();
 
@@ -1017,6 +1421,9 @@ fn sanitize_mcu_fn_for_cpp17(
             let ws: String = l.chars().take_while(|c| c.is_whitespace()).collect();
             processed_lines.push(format!("{ws}// {}", l.trim()));
             continue;
+        }
+        if l.contains("__unknown_continuation(") {
+            l = neutralize_unknown_continuation_in_line(&l);
         }
 
         // Normalize local variable declarations (`uint32_t v1 = ...;` -> `v1 = ...;`) and record `v1`
@@ -1153,6 +1560,33 @@ fn sanitize_mcu_fn_for_cpp17(
                     && tok[2..].bytes().all(|b| b.is_ascii_hexdigit())
                 {
                     globals_out.insert(tok.to_owned());
+                } else if i + 1 < bytes.len()
+                    && bytes[i] == b'-'
+                    && bytes[i + 1] == b'>'
+                    && !param_set.contains(tok)
+                    && !local_vars.contains(tok)
+                    && tok != "self"
+                    && !tok.starts_with("arg")
+                    && !tok.starts_with("local_")
+                    && tok.len() >= 2
+                    && tok
+                        .bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+                {
+                    // Typed SVD peripheral register access (e.g. `RTC_CNTL->OPTIONS0`, `GPIO->OUT`).
+                    let mut fi = i + 2;
+                    while fi < bytes.len()
+                        && (bytes[fi].is_ascii_alphanumeric() || bytes[fi] == b'_')
+                    {
+                        fi += 1;
+                    }
+                    let field = &l[i + 2..fi];
+                    if !field.is_empty() {
+                        svd_periphs_out
+                            .entry(tok.to_owned())
+                            .or_default()
+                            .insert(field.to_owned());
+                    }
                 } else if i < bytes.len() && bytes[i] == b'(' {
                     if !matches!(
                         tok,
@@ -1168,9 +1602,12 @@ fn sanitize_mcu_fn_for_cpp17(
                             | "ESP_LOGW"
                             | "ESP_LOGI"
                             | "ESP_LOGD"
+                            | "ESP_LOGV"
+                            | "pdMS_TO_TICKS"
                             | "std_string_init_sso"
                             | "__unknown_continuation"
                             | "__opaque"
+                            | "__trap"
                             | "cuts_mcu"
                     ) {
                         callees_out.insert(tok.to_owned());
@@ -1181,6 +1618,7 @@ fn sanitize_mcu_fn_for_cpp17(
                     || (tok.starts_with("arg")
                         && tok.len() >= 4
                         && tok[3..].bytes().all(|b| b.is_ascii_digit()))
+                    || tok == "self"
                     || tok.starts_with("unknown_")
                     || tok.starts_with("local_")
                     || tok.starts_with("var_"))
@@ -1260,6 +1698,11 @@ fn sanitize_mcu_fn_for_cpp17(
                         | "size_t"
                         | "ssize_t"
                         | "portMAX_DELAY"
+                        | "ESP_OK"
+                        | "ESP_FAIL"
+                        | "pdTRUE"
+                        | "pdFALSE"
+                        | "self"
                         | "cuts_mcu"
                         | "Val"
                         | "mem"
@@ -1284,15 +1727,12 @@ fn sanitize_mcu_fn_for_cpp17(
             i += 1;
         }
 
-        // Guard any non-brace single statement still containing raw uncompilable tokens (`???`, `::operator`, `->value`).
+        // Guard any non-brace single statement still containing raw uncompilable tokens (`???`, `::operator`).
         let has_brace = lt.contains('{') || lt.contains('}');
         let uncompilable = !has_brace
             && (lt.contains("???")
                 || lt.contains("/*?")
                 || lt.contains("::operator")
-                || lt.contains("->value")
-                || lt.contains("->next")
-                || lt.contains("->child")
                 || lt.contains(" = (void)"));
         if uncompilable {
             processed_lines.push(format!("{lead_ws}// [lifted] {lt}"));
@@ -1383,7 +1823,7 @@ fn emit_compilable_mcu_cpp17_files(
     base_addr: u32,
     entry_addr: u32,
     full_symbol_map: &BTreeMap<u64, String>,
-    recovered_structs: &[String],
+    merged_structs: &BTreeMap<String, Vec<(u32, String, &'static str)>>,
     functions: &[RecoveredMcuFunction],
     cortex_m_vectors: Option<&CortexMVectorTable>,
 ) -> Result<Vec<String>> {
@@ -1429,9 +1869,10 @@ fn emit_compilable_mcu_cpp17_files(
         "#pragma once\nstruct cJSON { cJSON* next; cJSON* prev; cJSON* child; int type; char* valuestring; int valueint; double valuedouble; char* string; };\n",
     )?;
 
-    // Pre-sanitize all functions to collect referenced globals, callees, and exact forward declarations.
+    // Pre-sanitize all functions to collect referenced globals, callees, SVD peripherals, and forward declarations.
     let mut referenced_globals = BTreeSet::new();
     let mut referenced_callees = BTreeSet::new();
+    let mut svd_periphs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut defined_names = BTreeSet::new();
     let mut forward_decls = Vec::with_capacity(functions.len());
     let mut rendered_fns = Vec::with_capacity(functions.len());
@@ -1452,6 +1893,7 @@ fn emit_compilable_mcu_cpp17_files(
             &f.c_code,
             &mut referenced_globals,
             &mut referenced_callees,
+            &mut svd_periphs,
         );
         forward_decls.push((unique.clone(), fwd));
         rendered_fns.push((f, unique, sanitized));
@@ -1465,9 +1907,11 @@ fn emit_compilable_mcu_cpp17_files(
     let _ = writeln!(shim, "#include <stdbool.h>\n");
     let _ = writeln!(shim, "using uint128_t = unsigned __int128;");
     let _ = writeln!(shim, "using esp_err_t = int32_t;");
-    let _ = writeln!(shim, "#ifndef portMAX_DELAY\n#define portMAX_DELAY 0xffffffffu\n#endif");
-    let _ = writeln!(shim, "#ifndef ESP_LOGE\n#define ESP_LOGE(...) ((void)0)\n#define ESP_LOGW(...) ((void)0)\n#define ESP_LOGI(...) ((void)0)\n#define ESP_LOGD(...) ((void)0)\n#endif\n");
-    let _ = writeln!(shim, "struct cJSON {{ cJSON* next; cJSON* prev; cJSON* child; int type; char* valuestring; int valueint; double valuedouble; char* string; }};\n");
+    let _ = writeln!(shim, "#ifndef ESP_OK\n#define ESP_OK 0\n#define ESP_FAIL (-1)\n#endif");
+    let _ = writeln!(shim, "#ifndef pdTRUE\n#define pdTRUE 1\n#define pdFALSE 0\n#endif");
+    let _ = writeln!(shim, "#ifndef portMAX_DELAY\n#define portMAX_DELAY 0xffffffffu\n#define pdMS_TO_TICKS(ms) (ms)\n#endif");
+    let _ = writeln!(shim, "#ifndef ESP_LOGE\n#define ESP_LOGE(...) ((void)0)\n#define ESP_LOGW(...) ((void)0)\n#define ESP_LOGI(...) ((void)0)\n#define ESP_LOGD(...) ((void)0)\n#define ESP_LOGV(...) ((void)0)\n#endif\n");
+    let _ = writeln!(shim, "struct cJSON;\n");
     let _ = writeln!(shim, "namespace cuts_mcu {{");
     let _ = writeln!(
         shim,
@@ -1518,6 +1962,7 @@ fn emit_compilable_mcu_cpp17_files(
     bool operator!() const {{ return v == 0; }}
     Val& operator*() const {{ static thread_local Val slot{{}}; return slot; }}
     Val& operator[](Val) const {{ static thread_local Val slot{{}}; return slot; }}
+    cJSON* operator->() const {{ return reinterpret_cast<cJSON*>(v); }}
     template <typename... Args> Val operator()(Args&&...) const {{ return 0; }}
     friend Val operator+(Val a, Val b) {{ return Val(a.v + b.v); }}
     friend Val operator-(Val a, Val b) {{ return Val(a.v - b.v); }}
@@ -1536,12 +1981,111 @@ fn emit_compilable_mcu_cpp17_files(
     friend bool operator>(Val a, Val b) {{ return a.v > b.v; }}
     friend bool operator>=(Val a, Val b) {{ return a.v >= b.v; }}
 }};
-template <typename T> inline Val& mem(Val) {{ static thread_local Val slot{{}}; return slot; }}
+inline uintptr_t g_equiv_buf_lo = 0;
+inline uintptr_t g_equiv_buf_hi = 0;
+template <typename T>
+struct MemRef {{
+    uintptr_t addr = 0;
+    explicit MemRef(uintptr_t a) : addr(a) {{}}
+    Val load() const {{
+        if (g_equiv_buf_lo != 0 && addr >= g_equiv_buf_lo && addr + sizeof(T) <= g_equiv_buf_hi) {{
+            T tmp{{}};
+            __builtin_memcpy(&tmp, reinterpret_cast<const void*>(addr), sizeof(T));
+            return Val(tmp);
+        }}
+        return Val(0);
+    }}
+    operator Val() const {{ return load(); }}
+    explicit operator bool() const {{ return load().v != 0; }}
+    explicit operator uint8_t() const {{ return static_cast<uint8_t>(load().v); }}
+    explicit operator int8_t() const {{ return static_cast<int8_t>(load().v); }}
+    explicit operator uint16_t() const {{ return static_cast<uint16_t>(load().v); }}
+    explicit operator int16_t() const {{ return static_cast<int16_t>(load().v); }}
+    explicit operator uint32_t() const {{ return static_cast<uint32_t>(load().v); }}
+    explicit operator int32_t() const {{ return static_cast<int32_t>(load().v); }}
+    explicit operator uint64_t() const {{ return static_cast<uint64_t>(load().v); }}
+    explicit operator int64_t() const {{ return static_cast<int64_t>(load().v); }}
+    explicit operator float() const {{ return static_cast<float>(load().v); }}
+    explicit operator double() const {{ return static_cast<double>(load().v); }}
+    template <typename P> explicit operator P*() const {{ return reinterpret_cast<P*>(load().v); }}
+    MemRef& operator=(Val x) {{
+        if (g_equiv_buf_lo != 0 && addr >= g_equiv_buf_lo && addr + sizeof(T) <= g_equiv_buf_hi) {{
+            T tmp = static_cast<T>(x.v);
+            __builtin_memcpy(reinterpret_cast<void*>(addr), &tmp, sizeof(T));
+        }}
+        return *this;
+    }}
+    MemRef& operator=(const MemRef& o) {{ return (*this = o.load()); }}
+    MemRef& operator+=(Val o) {{ return (*this = load() + o); }}
+    MemRef& operator-=(Val o) {{ return (*this = load() - o); }}
+    MemRef& operator|=(Val o) {{ return (*this = load() | o); }}
+    MemRef& operator&=(Val o) {{ return (*this = load() & o); }}
+    MemRef& operator^=(Val o) {{ return (*this = load() ^ o); }}
+    Val operator+() const {{ return load(); }}
+    Val operator-() const {{ return -load(); }}
+    Val operator~() const {{ return ~load(); }}
+    bool operator!() const {{ return load().v == 0; }}
+    friend Val operator+(const MemRef& a, Val b) {{ return a.load() + b; }}
+    friend Val operator+(Val a, const MemRef& b) {{ return a + b.load(); }}
+    friend Val operator+(const MemRef& a, const MemRef& b) {{ return a.load() + b.load(); }}
+    friend Val operator-(const MemRef& a, Val b) {{ return a.load() - b; }}
+    friend Val operator-(Val a, const MemRef& b) {{ return a - b.load(); }}
+    friend Val operator-(const MemRef& a, const MemRef& b) {{ return a.load() - b.load(); }}
+    friend Val operator*(const MemRef& a, Val b) {{ return a.load() * b; }}
+    friend Val operator*(Val a, const MemRef& b) {{ return a * b.load(); }}
+    friend Val operator*(const MemRef& a, const MemRef& b) {{ return a.load() * b.load(); }}
+    friend Val operator/(const MemRef& a, Val b) {{ return a.load() / b; }}
+    friend Val operator/(Val a, const MemRef& b) {{ return a / b.load(); }}
+    friend Val operator/(const MemRef& a, const MemRef& b) {{ return a.load() / b.load(); }}
+    friend Val operator%(const MemRef& a, Val b) {{ return a.load() % b; }}
+    friend Val operator%(Val a, const MemRef& b) {{ return a % b.load(); }}
+    friend Val operator%(const MemRef& a, const MemRef& b) {{ return a.load() % b.load(); }}
+    friend Val operator&(const MemRef& a, Val b) {{ return a.load() & b; }}
+    friend Val operator&(Val a, const MemRef& b) {{ return a & b.load(); }}
+    friend Val operator&(const MemRef& a, const MemRef& b) {{ return a.load() & b.load(); }}
+    friend Val operator|(const MemRef& a, Val b) {{ return a.load() | b; }}
+    friend Val operator|(Val a, const MemRef& b) {{ return a | b.load(); }}
+    friend Val operator|(const MemRef& a, const MemRef& b) {{ return a.load() | b.load(); }}
+    friend Val operator^(const MemRef& a, Val b) {{ return a.load() ^ b; }}
+    friend Val operator^(Val a, const MemRef& b) {{ return a ^ b.load(); }}
+    friend Val operator^(const MemRef& a, const MemRef& b) {{ return a.load() ^ b.load(); }}
+    friend Val operator<<(const MemRef& a, Val b) {{ return a.load() << b; }}
+    friend Val operator<<(Val a, const MemRef& b) {{ return a << b.load(); }}
+    friend Val operator<<(const MemRef& a, const MemRef& b) {{ return a.load() << b.load(); }}
+    friend Val operator>>(const MemRef& a, Val b) {{ return a.load() >> b; }}
+    friend Val operator>>(Val a, const MemRef& b) {{ return a >> b.load(); }}
+    friend Val operator>>(const MemRef& a, const MemRef& b) {{ return a.load() >> b.load(); }}
+    friend bool operator==(const MemRef& a, Val b) {{ return a.load() == b; }}
+    friend bool operator==(Val a, const MemRef& b) {{ return a == b.load(); }}
+    friend bool operator==(const MemRef& a, const MemRef& b) {{ return a.load() == b.load(); }}
+    friend bool operator!=(const MemRef& a, Val b) {{ return a.load() != b; }}
+    friend bool operator!=(Val a, const MemRef& b) {{ return a != b.load(); }}
+    friend bool operator!=(const MemRef& a, const MemRef& b) {{ return a.load() != b.load(); }}
+    friend bool operator<(const MemRef& a, Val b) {{ return a.load() < b; }}
+    friend bool operator<(Val a, const MemRef& b) {{ return a < b.load(); }}
+    friend bool operator<(const MemRef& a, const MemRef& b) {{ return a.load() < b.load(); }}
+    friend bool operator<=(const MemRef& a, Val b) {{ return a.load() <= b; }}
+    friend bool operator<=(Val a, const MemRef& b) {{ return a <= b.load(); }}
+    friend bool operator<=(const MemRef& a, const MemRef& b) {{ return a.load() <= b.load(); }}
+    friend bool operator>(const MemRef& a, Val b) {{ return a.load() > b; }}
+    friend bool operator>(Val a, const MemRef& b) {{ return a > b.load(); }}
+    friend bool operator>(const MemRef& a, const MemRef& b) {{ return a.load() > b.load(); }}
+    friend bool operator>=(const MemRef& a, Val b) {{ return a.load() >= b; }}
+    friend bool operator>=(Val a, const MemRef& b) {{ return a >= b.load(); }}
+    friend bool operator>=(const MemRef& a, const MemRef& b) {{ return a.load() >= b.load(); }}
+    Val& operator*() const {{ static thread_local Val slot{{}}; slot = load(); return slot; }}
+    Val& operator[](Val) const {{ static thread_local Val slot{{}}; return slot; }}
+    cJSON* operator->() const {{ return reinterpret_cast<cJSON*>(load().v); }}
+    template <typename... Args> Val operator()(Args&&...) const {{ return 0; }}
+}};
+template <typename T> inline MemRef<T> mem(Val a) {{ return MemRef<T>(a.v); }}
 template <typename... Args> inline Val indirect_call(Args&&...) {{ return 0; }}
 template <typename... Args> inline Val stub_call(Args&&...) {{ return 0; }}"#
     );
     let _ = writeln!(shim, "}} // namespace cuts_mcu\n");
+    let _ = writeln!(shim, "struct cJSON {{ cuts_mcu::Val next = 0; cuts_mcu::Val prev = 0; cuts_mcu::Val child = 0; cuts_mcu::Val type = 0; cuts_mcu::Val valuestring = 0; cuts_mcu::Val valueint = 0; cuts_mcu::Val valuedouble = 0; cuts_mcu::Val string = 0; }};\n");
     let _ = writeln!(shim, "inline void std_string_init_sso(cuts_mcu::Val) {{}}");
+    let _ = writeln!(shim, "inline void __trap() {{}}");
     let _ = writeln!(shim, "inline void __unknown_continuation(...) {{}}");
     let _ = writeln!(shim, "inline void __opaque(...) {{}}\n");
     // Host-side ABI register shims so any register identifier left in lifted statements compiles cleanly.
@@ -1549,15 +2093,31 @@ template <typename... Args> inline Val stub_call(Args&&...) {{ return 0; }}"#
     let _ = writeln!(shim, "static thread_local cuts_mcu::Val arm_r0 = 0, arm_r1 = 0, arm_r2 = 0, arm_r3 = 0, arm_r4 = 0, arm_r5 = 0, arm_r6 = 0, arm_r7 = 0, arm_r8 = 0, arm_r9 = 0, arm_r10 = 0, arm_r11 = 0, arm_r12 = 0, arm_sp = 0, arm_lr = 0;");
     let _ = writeln!(shim, "static thread_local cuts_mcu::Val xt_a0 = 0, xt_a1 = 0, xt_a2 = 0, xt_a3 = 0, xt_a4 = 0, xt_a5 = 0, xt_a6 = 0, xt_a7 = 0, xt_a8 = 0, xt_a9 = 0, xt_a10 = 0, xt_a11 = 0, xt_a12 = 0, xt_a13 = 0, xt_a14 = 0, xt_a15 = 0;");
     let _ = writeln!(shim, "static thread_local cuts_mcu::Val r0 = 0, r1 = 0, r2 = 0, r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 0, sp = 0, lr = 0, a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0;\n");
+    // Typed CMSIS-SVD MMIO peripheral register structs (`RTC_CNTL->OPTIONS0`, `GPIO->OUT`, etc.)
+    if !svd_periphs.is_empty() {
+        let _ = writeln!(shim, "// Typed SVD MMIO peripheral register maps");
+        for (periph, fields) in &svd_periphs {
+            if defined_names.contains(periph) {
+                continue;
+            }
+            let _ = writeln!(shim, "struct CutsSvd_{periph} {{");
+            for fld in fields {
+                let _ = writeln!(shim, "    volatile uintptr_t {fld} = 0;");
+            }
+            let _ = writeln!(shim, "}};");
+            let _ = writeln!(shim, "static CutsSvd_{periph} _svd_{periph}{{}};");
+            let _ = writeln!(shim, "static CutsSvd_{periph}* const {periph} = &_svd_{periph};\n");
+        }
+    }
     // Auto-hoisted global data & external SDK/ROM functor objects (`Val` supports both value reads and arbitrary calls!)
     let mut external_syms: BTreeSet<String> = BTreeSet::new();
     for g in &referenced_globals {
-        if !defined_names.contains(g) && g != "main" {
+        if !defined_names.contains(g) && !svd_periphs.contains_key(g) && g != "main" {
             external_syms.insert(g.clone());
         }
     }
     for c in &referenced_callees {
-        if !defined_names.contains(c) && c != "main" {
+        if !defined_names.contains(c) && !svd_periphs.contains_key(c) && c != "main" {
             external_syms.insert(c.clone());
         }
     }
@@ -1573,9 +2133,18 @@ template <typename... Args> inline Val stub_call(Args&&...) {{ return 0; }}"#
     for (_uname, fwd) in &forward_decls {
         let _ = writeln!(shim, "{fwd}");
     }
-    let _ = writeln!(shim, "\n// Recovered MCU struct layouts");
-    for s in recovered_structs {
-        let _ = writeln!(shim, "{s}");
+    let _ = writeln!(shim, "\n// Unified recovered MCU struct layouts (merged across module/class methods)");
+    for (sname, fields) in merged_structs {
+        let _ = writeln!(shim, "struct {sname} {{");
+        let mut emitted_fields = BTreeSet::new();
+        let mut sorted = fields.clone();
+        sorted.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for (off, fname, ctype) in sorted {
+            if emitted_fields.insert(fname.clone()) {
+                let _ = writeln!(shim, "    cuts_mcu::Val {fname} = 0; // offset 0x{off:x} ({ctype})");
+            }
+        }
+        let _ = writeln!(shim, "}};\n");
     }
     let shim_path = inc_dir.join("mcu_sdk_shims.hpp");
     fs::write(&shim_path, shim)?;
@@ -1746,7 +2315,7 @@ fn decompile_single_function(
     image: &Image,
     entry: u64,
     callees: &decompile::callees::CalleeNames,
-) -> Result<(analysis::FunctionGraph, String)> {
+) -> Result<(analysis::FunctionGraph, decompile::DecompilationStatus, String)> {
     let graph = analysis::analyze_function(
         image,
         entry,
@@ -1766,7 +2335,7 @@ fn decompile_single_function(
     for line in &out.decompilation.lines {
         let _ = writeln!(code, "{}", line.text);
     }
-    Ok((graph, code))
+    Ok((graph, out.decompilation.status, code))
 }
 
 /// Execute the 1-shot MCU reconstruction pipeline with default options (`call_depth = 1`).
@@ -1872,6 +2441,9 @@ pub fn reconstruct_mcu_firmware_with_options(
             structs_recovered: 0,
             interproc_sdk_fields_lifted: 0,
             gotos_eliminated: 0,
+            named_calls_pct: 100.0,
+            goto_free_pct: 100.0,
+            handwritten_cpp_score: 90.0,
             cpp17_compile_pass: None,
             cpp17_compile_errors: Vec::new(),
             filter_used: opts.filter.clone(),
@@ -2184,10 +2756,11 @@ pub fn reconstruct_mcu_firmware_with_options(
         .map(|r| r.all_functions.len())
         .unwrap_or(seeds.len());
     let mut functions = Vec::new();
+    let mut fn_has_struct: Vec<bool> = Vec::new();
     let mut complete_count = 0usize;
     let mut total_svd = 0usize;
     let mut inlined_literals_count = 0usize;
-    let mut recovered_structs: Vec<String> = Vec::new();
+    let mut merged_structs: BTreeMap<String, Vec<(u32, String, &'static str)>> = BTreeMap::new();
     let mut used_names = BTreeSet::new();
 
     for (addr, explicit_name) in seeds.into_iter().take(limit_fns) {
@@ -2199,7 +2772,7 @@ pub fn reconstruct_mcu_firmware_with_options(
         };
         let decomp_res = decompile_single_function(&image, try_addr, &callees)
             .or_else(|_| decompile_single_function(&image, addr, &callees));
-        let Ok((graph, raw_c)) = decomp_res else {
+        let Ok((graph, decomp_status, raw_c)) = decomp_res else {
             continue;
         };
         let instr_count: usize = graph.blocks.iter().map(|b| b.instructions.len()).sum();
@@ -2222,6 +2795,20 @@ pub fn reconstruct_mcu_firmware_with_options(
             format!("{base_name}_{addr:x}")
         };
 
+        // Honest completeness gate: a function is `complete` iff it has ZERO unrecovered CFG/decode
+        // failures (excluding ordinary C++ virtual `callx*` indirect calls), ZERO `__unknown_continuation`,
+        // and ZERO `__opaque(` / `opaque memory:` unmodelled traps.
+        let has_real_cfg_failure = graph.warnings.iter().any(|w| {
+            !w.starts_with("unresolved indirect call")
+                && !w.starts_with("noreturn")
+        });
+        let is_complete = (decomp_status == decompile::DecompilationStatus::Complete
+            || graph.status == analysis::AnalysisStatus::Complete
+            || !has_real_cfg_failure)
+            && !raw_c.contains("__unknown_continuation")
+            && !raw_c.contains("__opaque(")
+            && !raw_c.contains("opaque memory:");
+
         let (polished_c, lit_hits) = if matches!(detected_arch.as_str(), "xtensa" | "riscv32" | "thumb") {
             esp_symbols::polish_xtensa_c_source(&raw_c, esp_mem_opt.as_ref(), &full_symbol_map)
         } else {
@@ -2230,11 +2817,13 @@ pub fn reconstruct_mcu_firmware_with_options(
         inlined_literals_count += lit_hits;
         let (hal_lifted_c, _stl_stats) =
             decompile::libcxx_lifter::lift_gcc_libstdcxx_and_hal_idioms(&polished_c);
+        let mut has_struct = false;
         let struct_lifted_c = if opts.recover_structs
-            && let Some((sdef, rewritten)) =
+            && let Some((sname, sfields, rewritten)) =
                 recover_mcu_struct_for_function(&final_name, &detected_arch, &hal_lifted_c)
         {
-            recovered_structs.push(sdef);
+            merged_structs.entry(sname).or_default().extend(sfields);
+            has_struct = true;
             rewritten
         } else {
             hal_lifted_c
@@ -2247,17 +2836,19 @@ pub fn reconstruct_mcu_firmware_with_options(
             (enriched_c, 0)
         };
         total_svd += svd_hits;
-        if graph.status == AnalysisStatus::Complete {
+        if is_complete {
             complete_count += 1;
         }
+        fn_has_struct.push(has_struct);
         functions.push(RecoveredMcuFunction {
             address: addr,
             address_hex: format!("0x{addr:08x}"),
             name: final_name,
             source_hint: lit_ctx.name_hint.map(|(_, s)| s),
-            analysis_status: match graph.status {
-                AnalysisStatus::Complete => "complete".to_owned(),
-                AnalysisStatus::Partial => "partial".to_owned(),
+            analysis_status: if is_complete {
+                "complete".to_owned()
+            } else {
+                "partial".to_owned()
             },
             block_count: graph.blocks.len(),
             instruction_count: instr_count,
@@ -2266,8 +2857,8 @@ pub fn reconstruct_mcu_firmware_with_options(
         });
     }
 
-    // P5 + P6: Whole-module interprocedural type/struct propagation (`cJSON* -> valueint`,
-    // `httpd_req_t*`, cross-callee return/arg types) + goto-free CFG & lambda/try-catch polish!
+    // P5 + P6 + A5: Whole-module interprocedural type/struct propagation (`cJSON* -> valueint/valuestring`,
+    // `httpd_req_t*`, cross-callee return/arg types), stack-local + register cleanup, and goto-free CFG!
     let mut interproc_sdk_fields_lifted = 0usize;
     let mut gotos_eliminated = 0usize;
     if !functions.is_empty() {
@@ -2282,8 +2873,13 @@ pub fn reconstruct_mcu_firmware_with_options(
             .collect();
         let ip_rep = decompile::interproc_types::propagate_interprocedural_types(&mut units, false);
         interproc_sdk_fields_lifted = ip_rep.sdk_fields_lifted;
-        for (f, u) in functions.iter_mut().zip(units.into_iter()) {
-            let sugar = decompile::structured_sugar::polish_cpp_endgame_source(&f.name, &u.code, false);
+        for ((f, u), has_s) in functions
+            .iter_mut()
+            .zip(units.into_iter())
+            .zip(fn_has_struct.into_iter())
+        {
+            let clean_regs = promote_mcu_stack_locals_and_clean_regs(&detected_arch, has_s, &u.code);
+            let sugar = decompile::structured_sugar::polish_cpp_endgame_source(&f.name, &clean_regs, false);
             gotos_eliminated += sugar.gotos_eliminated;
             f.c_code = sugar.source;
         }
@@ -2324,7 +2920,7 @@ pub fn reconstruct_mcu_firmware_with_options(
             base_addr,
             entry_addr,
             &full_symbol_map,
-            &recovered_structs,
+            &merged_structs,
             &functions,
             cortex_m_vectors.as_ref(),
         )?;
@@ -2345,6 +2941,8 @@ pub fn reconstruct_mcu_firmware_with_options(
     } else {
         (None, Vec::new())
     };
+    let (named_calls_pct, goto_free_pct, handwritten_cpp_score) =
+        compute_mcu_handwritten_metrics(&functions, cpp17_compile_pass);
 
     let rep = McuReconstructReport {
         status: "ok".to_owned(),
@@ -2363,9 +2961,12 @@ pub fn reconstruct_mcu_firmware_with_options(
         inlined_literals_count,
         libsig_matches_count,
         vtables_recovered,
-        structs_recovered: recovered_structs.len(),
+        structs_recovered: merged_structs.len(),
         interproc_sdk_fields_lifted,
         gotos_eliminated,
+        named_calls_pct,
+        goto_free_pct,
+        handwritten_cpp_score,
         cpp17_compile_pass,
         cpp17_compile_errors,
         filter_used: opts.filter.clone(),

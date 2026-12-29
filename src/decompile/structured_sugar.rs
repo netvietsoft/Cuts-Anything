@@ -99,6 +99,8 @@ pub fn eliminate_redundant_gotos(source: &str) -> (String, usize, usize, usize, 
     let mut do_while_recovered = 0usize;
     let mut short_circuits_folded = 0usize;
 
+    // Pass 1 + Pass 2C loop (2 outer rounds so removing a fallthrough goto in Pass 2C unlocks Case 1C `while (true)`!)
+    for _outer in 0..2 {
     // Pass 1: Backward-edge `while` loop (`L_head: if (cond) goto L_exit; ... goto L_head; L_exit:`)
     // and `do-while` loop (`L_head: ... if (cond) goto L_head;`)
     for _ in 0..8 {
@@ -203,6 +205,50 @@ pub fn eliminate_redundant_gotos(source: &str) -> (String, usize, usize, usize, 
                         break;
                     }
                 }
+                // Case 1C: Unconditional backward loop (`L_head: <balanced body> goto L_head;`)
+                // -> `while (true) { <body> }` (common in FreeRTOS spinlocks & event loops).
+                if let Some(back_idx) = (i + 1..lines.len()).find(|&k| {
+                    parse_uncond_goto(&lines[k]).as_deref() == Some(head_lbl.as_str())
+                }) {
+                    let ref_count = lines
+                        .iter()
+                        .filter(|l| l.contains(&format!("goto {head_lbl}")))
+                        .count();
+                    let body: Vec<String> = lines[i + 1..back_idx].to_vec();
+                    let mut depth = 0i32;
+                    let mut min_depth = 0i32;
+                    let mut crosses_else = false;
+                    for bl in &body {
+                        let bt = bl.trim();
+                        if depth == 0 && (bt.starts_with("} else") || bt.starts_with("else")) {
+                            crosses_else = true;
+                        }
+                        for c in bt.chars() {
+                            if c == '{' {
+                                depth += 1;
+                            } else if c == '}' {
+                                depth -= 1;
+                                min_depth = min_depth.min(depth);
+                            }
+                        }
+                    }
+                    if ref_count == 1 && depth == 0 && min_depth == 0 && !crosses_else && !body.is_empty() {
+                        let indent: String = lines[back_idx]
+                            .chars()
+                            .take_while(|c| c.is_whitespace())
+                            .collect();
+                        let mut replacement = Vec::new();
+                        replacement.push(format!("{indent}while (true) {{"));
+                        for bl in &body {
+                            replacement.push(format!("    {bl}"));
+                        }
+                        replacement.push(format!("{indent}}}"));
+                        lines.splice(i..=back_idx, replacement);
+                        gotos_eliminated += 1;
+                        changed = true;
+                        break;
+                    }
+                }
             }
             i += 1;
         }
@@ -257,6 +303,353 @@ pub fn eliminate_redundant_gotos(source: &str) -> (String, usize, usize, usize, 
             break;
         }
     }
+
+    // Pass 2B: Shared-epilogue early-return cloning (strictly sound!).
+    // When a label `L_epi:` sits at top-level function depth (inside the function body, depth == 1
+    // from the opening `{` of the function) and consists solely of 0..=5 straight-line statements
+    // ending in `return ...;` (or the function's closing `}`), clone that short epilogue directly
+    // into every `if (cond) goto L_epi;` and `goto L_epi;`!
+    {
+        let mut fn_open_idx = None;
+        for (idx, l) in lines.iter().enumerate() {
+            let t = l.trim();
+            if !t.starts_with("//") && t.contains('(') && t.ends_with('{') {
+                fn_open_idx = Some(idx);
+                break;
+            }
+        }
+        if let Some(fo) = fn_open_idx {
+            // Compute lexical brace depth before each line starting after `{`.
+            let mut depths = vec![0i32; lines.len()];
+            let mut cur_d = 0i32;
+            for (idx, l) in lines.iter().enumerate() {
+                depths[idx] = cur_d;
+                let t = l.trim();
+                if !t.starts_with("//") {
+                    for ch in t.chars() {
+                        if ch == '{' {
+                            cur_d += 1;
+                        } else if ch == '}' {
+                            cur_d -= 1;
+                        }
+                    }
+                }
+            }
+            // Find candidate top-level epilogue labels (`depths[lbl_idx] == 1`) near end of function.
+            let mut epi_candidates: Vec<(String, Vec<String>)> = Vec::new();
+            for lbl_idx in (fo + 1)..lines.len() {
+                if depths[lbl_idx] != 1 {
+                    continue;
+                }
+                let Some(lbl_name) = parse_label_def(&lines[lbl_idx]) else {
+                    continue;
+                };
+                let mut body = Vec::new();
+                let mut valid_epi = false;
+                for k in (lbl_idx + 1)..lines.len().min(lbl_idx + 8) {
+                    let lt = lines[k].trim();
+                    if lt.is_empty() || lt.starts_with("//") {
+                        continue;
+                    }
+                    if lt == "}" && depths[k] == 1 {
+                        body.push("return;".to_owned());
+                        valid_epi = true;
+                        break;
+                    }
+                    if lt.contains('{')
+                        || lt.contains('}')
+                        || lt.contains("goto ")
+                        || parse_label_def(lt).is_some()
+                        || lt.starts_with("if ")
+                        || lt.starts_with("if(")
+                        || lt.starts_with("while")
+                        || lt.starts_with("for")
+                        || lt.starts_with("switch")
+                    {
+                        break;
+                    }
+                    body.push(lt.to_owned());
+                    if lt.starts_with("return ") || lt == "return;" {
+                        valid_epi = true;
+                        break;
+                    }
+                }
+                if valid_epi && !body.is_empty() && body.len() <= 5 {
+                    epi_candidates.push((lbl_name.to_owned(), body));
+                }
+            }
+            for (epi_lbl, epi_body) in epi_candidates {
+                let mut new_lines = Vec::with_capacity(lines.len() + 16);
+                let mut did_replace = false;
+                for l in &lines {
+                    let indent: String = l.chars().take_while(|c| c.is_whitespace()).collect();
+                    if let Some((cond, target)) = parse_cond_goto(l)
+                        && target == epi_lbl
+                    {
+                        if epi_body.len() == 1 {
+                            new_lines.push(format!("{indent}if ({cond}) {}", epi_body[0]));
+                        } else {
+                            new_lines.push(format!("{indent}if ({cond}) {{"));
+                            for eb in &epi_body {
+                                new_lines.push(format!("{indent}    {eb}"));
+                            }
+                            new_lines.push(format!("{indent}}}"));
+                        }
+                        gotos_eliminated += 1;
+                        did_replace = true;
+                        continue;
+                    }
+                    if let Some(target) = parse_uncond_goto(l)
+                        && target == epi_lbl
+                    {
+                        for eb in &epi_body {
+                            new_lines.push(format!("{indent}{eb}"));
+                        }
+                        gotos_eliminated += 1;
+                        did_replace = true;
+                        continue;
+                    }
+                    new_lines.push(l.clone());
+                }
+                if did_replace {
+                    lines = new_lines;
+                }
+            }
+        }
+    }
+
+    // Pass 2C: Loop `continue;` and `break;` recovery inside `while`/`for` blocks + fallthrough goto removal.
+    for _ in 0..8 {
+        let mut changed = false;
+        // 1. Remove trivial fallthrough `goto L_x;` directly before `L_x:` (skipping empty lines,
+        // comments, and closing `}` ONLY when the matching `{` belongs to an `if`/`else`, never a loop!).
+        let mut i = 0usize;
+        while i + 1 < lines.len() {
+            if let Some(target) = parse_uncond_goto(&lines[i]) {
+                let mut k = i + 1;
+                let mut ok = true;
+                while k < lines.len() {
+                    let kt = lines[k].trim();
+                    if kt.is_empty() || kt.starts_with("//") {
+                        k += 1;
+                        continue;
+                    }
+                    if kt == "}" {
+                        // Find matching `{` backwards; only safe to fall through if it is `if`/`else`.
+                        let mut d = 1i32;
+                        let mut opener_is_if_else = false;
+                        for b in (0..k).rev() {
+                            for ch in lines[b].chars().rev() {
+                                if ch == '}' {
+                                    d += 1;
+                                } else if ch == '{' {
+                                    d -= 1;
+                                }
+                            }
+                            if d == 0 {
+                                let bt = lines[b].trim();
+                                opener_is_if_else = bt.starts_with("if (")
+                                    || bt.starts_with("if(")
+                                    || bt.starts_with("else")
+                                    || bt.starts_with("} else");
+                                break;
+                            }
+                        }
+                        if opener_is_if_else {
+                            k += 1;
+                            continue;
+                        }
+                        break;
+                    }
+                    if parse_label_def(kt) == Some(target.as_str()) {
+                        lines.remove(i);
+                        gotos_eliminated += 1;
+                        changed = true;
+                        ok = false;
+                        break;
+                    }
+                    break;
+                }
+                if !ok {
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        // 2. Replace `goto L_loop_head;` -> `continue;` and `goto L_after_loop;` -> `break;` inside loops.
+        for li in 0..lines.len() {
+            let lt = lines[li].trim();
+            if !(lt.starts_with("while (") || lt.starts_with("for (")) || !lt.ends_with('{') {
+                continue;
+            }
+            // Find matching closing brace of this loop.
+            let mut depth = 1i32;
+            let mut loop_end = None;
+            for (k, ln) in lines.iter().enumerate().skip(li + 1) {
+                for ch in ln.chars() {
+                    if ch == '{' {
+                        depth += 1;
+                    } else if ch == '}' {
+                        depth -= 1;
+                    }
+                }
+                if depth == 0 {
+                    loop_end = Some(k);
+                    break;
+                }
+            }
+            let Some(le) = loop_end else { continue };
+            let head_lbl = lines
+                .get(li + 1)
+                .and_then(|l| parse_label_def(l))
+                .map(str::to_owned);
+            let exit_lbl = lines
+                .get(le + 1)
+                .and_then(|l| parse_label_def(l))
+                .map(str::to_owned);
+            // Track nested loops/switches so `break`/`continue` only rewrites direct-loop edges.
+            let mut inner_loop_depth = 0i32;
+            for k in (li + 1)..le {
+                let kt = lines[k].trim();
+                let opens_nested = (kt.starts_with("while (")
+                    || kt.starts_with("for (")
+                    || kt.starts_with("do {")
+                    || kt.starts_with("switch ("))
+                    && kt.ends_with('{');
+                if opens_nested {
+                    inner_loop_depth += 1;
+                    continue;
+                }
+                if inner_loop_depth > 0 {
+                    for ch in kt.chars() {
+                        if ch == '{' {
+                            inner_loop_depth += 1;
+                        } else if ch == '}' {
+                            inner_loop_depth -= 1;
+                        }
+                    }
+                    continue;
+                }
+                let indent: String = lines[k].chars().take_while(|c| c.is_whitespace()).collect();
+                if let Some(ref hl) = head_lbl {
+                    if parse_uncond_goto(&lines[k]).as_deref() == Some(hl.as_str()) {
+                        lines[k] = format!("{indent}continue;");
+                        gotos_eliminated += 1;
+                        changed = true;
+                        continue;
+                    }
+                    if let Some((cond, tgt)) = parse_cond_goto(&lines[k])
+                        && tgt == *hl
+                    {
+                        lines[k] = format!("{indent}if ({cond}) continue;");
+                        gotos_eliminated += 1;
+                        changed = true;
+                        continue;
+                    }
+                }
+                if let Some(ref el) = exit_lbl {
+                    if parse_uncond_goto(&lines[k]).as_deref() == Some(el.as_str()) {
+                        lines[k] = format!("{indent}break;");
+                        gotos_eliminated += 1;
+                        changed = true;
+                        continue;
+                    }
+                    if let Some((cond, tgt)) = parse_cond_goto(&lines[k])
+                        && tgt == *el
+                    {
+                        lines[k] = format!("{indent}if ({cond}) break;");
+                        gotos_eliminated += 1;
+                        changed = true;
+                        continue;
+                    }
+                }
+            }
+        }
+        // 3. Diamond `if (cond) { ... goto L_merge; } <balanced else_body> L_merge:` -> `if (cond) { ... } else { <else_body> }`
+        let mut did_diamond = false;
+        for i in 0..lines.len() {
+            let lt = lines[i].trim();
+            if !(lt.starts_with("if (") && lt.ends_with(") {")) {
+                continue;
+            }
+            let mut depth = 1i32;
+            let mut if_close = None;
+            for (k, ln) in lines.iter().enumerate().skip(i + 1) {
+                for ch in ln.chars() {
+                    if ch == '{' {
+                        depth += 1;
+                    } else if ch == '}' {
+                        depth -= 1;
+                    }
+                }
+                if depth == 0 {
+                    if_close = Some(k);
+                    break;
+                }
+            }
+            let Some(ic) = if_close else { continue };
+            if lines[ic].trim() != "}" || ic < i + 2 {
+                continue;
+            }
+            let Some(merge_lbl) = parse_uncond_goto(&lines[ic - 1]) else {
+                continue;
+            };
+            let Some(lbl_idx) = ((ic + 1)..lines.len())
+                .find(|&k| parse_label_def(&lines[k]) == Some(merge_lbl.as_str()))
+            else {
+                continue;
+            };
+            let ref_count = lines
+                .iter()
+                .filter(|l| l.contains(&format!("goto {merge_lbl}")))
+                .count();
+            if ref_count != 1 || lbl_idx <= ic + 1 {
+                continue;
+            }
+            let else_body = &lines[ic + 1..lbl_idx];
+            let mut ed = 0i32;
+            let mut min_ed = 0i32;
+            let mut bad_else = false;
+            for el in else_body {
+                let et = el.trim();
+                if ed == 0
+                    && (et.starts_with("else")
+                        || et.starts_with("} else")
+                        || et.starts_with("case ")
+                        || et.starts_with("default:"))
+                {
+                    bad_else = true;
+                }
+                for ch in et.chars() {
+                    if ch == '{' {
+                        ed += 1;
+                    } else if ch == '}' {
+                        ed -= 1;
+                        min_ed = min_ed.min(ed);
+                    }
+                }
+            }
+            if ed == 0 && min_ed == 0 && !bad_else {
+                let indent: String = lines[ic].chars().take_while(|c| c.is_whitespace()).collect();
+                let mut repl = Vec::with_capacity(else_body.len() + 3);
+                repl.push(format!("{indent}}} else {{"));
+                for el in else_body {
+                    repl.push(format!("    {el}"));
+                }
+                repl.push(format!("{indent}}}"));
+                // Replace `goto L_merge;`, `}`, `<else_body>`, `L_merge:` cleanly.
+                lines.splice((ic - 1)..=lbl_idx, repl);
+                gotos_eliminated += 1;
+                did_diamond = true;
+                changed = true;
+                break;
+            }
+        }
+        if !changed && !did_diamond {
+            break;
+        }
+    }
+    } // end outer Pass 1 + Pass 2C fixpoint
 
     // Pass 3: Strictly sound short-circuit fold of `if (A) { if (B) { body } }` -> `if ((A) && (B)) { body }`
     // ONLY when `if (B)` has NO `else`, NO sibling statements inside `if (A)`, and `if (A)` has NO `else`.
