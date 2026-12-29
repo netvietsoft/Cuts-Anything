@@ -5,6 +5,7 @@
 //! `Seek`/`Read` so only FAT / MiniFAT / Directory metadata lives in RAM.
 //! 100% safe Rust (`unsafe_code = "deny"`). Zero network calls. Zero execution.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Cursor, Read, Seek, SeekFrom};
@@ -81,6 +82,10 @@ pub struct WixBurnPayload {
     pub id: String,
     pub file_path: String,
     pub packaging: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub download_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -764,13 +769,15 @@ fn decode_mszip_folder(blocks: &[(&[u8], usize)], max_out: usize) -> Result<Vec<
     Ok(out)
 }
 
-// --- Pure-Rust LZX Decompressor (`15..=21` bit sliding window) ---
+// --- Pure-Rust LZX Decompressor (`15..=21` bit sliding window, MS-CAB per-frame) ---
 
 struct LzxBitReader<'a> {
     data: &'a [u8],
     pos: usize,
-    buf: u32,
+    buf: u64,
     bits: u32,
+    pad_bits: u32,
+    eof_pad_bytes: usize,
 }
 
 impl<'a> LzxBitReader<'a> {
@@ -780,30 +787,55 @@ impl<'a> LzxBitReader<'a> {
             pos: 0,
             buf: 0,
             bits: 0,
+            pad_bits: 0,
+            eof_pad_bytes: 0,
         }
     }
 
     fn ensure(&mut self, n: u32) {
-        while self.bits < n && self.pos + 1 < self.data.len() {
-            // LZX reads 16-bit little-endian words into MSB-first bit buffer.
-            let w = u32::from(u16::from_le_bytes([
-                self.data[self.pos],
-                self.data[self.pos + 1],
-            ]));
-            self.pos += 2;
-            self.buf |= w << (16 - self.bits);
+        while self.bits < n {
+            let w = if self.pos + 1 < self.data.len() {
+                let v = u64::from(u16::from_le_bytes([
+                    self.data[self.pos],
+                    self.data[self.pos + 1],
+                ]));
+                self.pos += 2;
+                v
+            } else if self.pos < self.data.len() {
+                let v = u64::from(self.data[self.pos]);
+                self.pos += 1;
+                self.pad_bits = self.pad_bits.saturating_add(8);
+                self.eof_pad_bytes = self.eof_pad_bytes.saturating_add(1);
+                v
+            } else {
+                self.pad_bits = self.pad_bits.saturating_add(16);
+                self.eof_pad_bytes = self.eof_pad_bytes.saturating_add(2);
+                0
+            };
+            self.buf = (self.buf << 16) | w;
             self.bits += 16;
         }
     }
 
+    fn real_bits(&self) -> u32 {
+        self.bits.saturating_sub(self.pad_bits)
+    }
+
     fn peek(&mut self, n: u32) -> u32 {
+        if n == 0 {
+            return 0;
+        }
         self.ensure(n);
-        if n == 0 { 0 } else { self.buf >> (32 - n) }
+        ((self.buf >> (self.bits - n)) & ((1u64 << n) - 1)) as u32
     }
 
     fn skip(&mut self, n: u32) {
-        self.buf <<= n;
         self.bits = self.bits.saturating_sub(n);
+        if self.bits == 0 {
+            self.buf = 0;
+        } else if self.bits < 64 {
+            self.buf &= (1u64 << self.bits) - 1;
+        }
     }
 
     fn read(&mut self, n: u32) -> Option<u32> {
@@ -811,24 +843,33 @@ impl<'a> LzxBitReader<'a> {
             return Some(0);
         }
         self.ensure(n);
-        if self.bits < n {
+        if self.real_bits() < n {
             return None;
         }
-        let v = self.buf >> (32 - n);
+        let v = ((self.buf >> (self.bits - n)) & ((1u64 << n) - 1)) as u32;
         self.skip(n);
         Some(v)
     }
 
-    fn align_16(&mut self) {
+    /// Discard 1..=16 padding bits to reach the next 16-bit boundary before an
+    /// LZX uncompressed block's `R0/R1/R2` little-endian header, rewinding any
+    /// whole 16-bit words that were read ahead into `buf`.
+    fn align_for_uncompressed(&mut self) {
         if self.bits == 0 {
-            let _ = self.read(16);
-        } else if self.bits > 16 {
-            self.bits = 16;
-            self.buf &= 0xFFFF_0000;
-        } else {
-            self.bits = 0;
-            self.buf = 0;
+            self.ensure(16);
         }
+        let rem = self.bits & 15;
+        if rem == 0 {
+            self.skip(16);
+        } else {
+            self.skip(rem);
+        }
+        let rewind_bytes = ((self.bits / 16) as usize * 2).saturating_sub(self.eof_pad_bytes);
+        self.pos = self.pos.saturating_sub(rewind_bytes);
+        self.bits = 0;
+        self.buf = 0;
+        self.pad_bits = 0;
+        self.eof_pad_bytes = 0;
     }
 }
 
@@ -839,7 +880,27 @@ struct LzxHuffTable {
 }
 
 impl LzxHuffTable {
-    fn build(lens: &[u8], max_bits: u32) -> Result<Self> {
+    fn empty() -> Self {
+        Self {
+            max_bits: 0,
+            table: Vec::new(),
+            lens: Vec::new(),
+        }
+    }
+
+    fn build(lens: &[u8], max_allowed: u32) -> Result<Self> {
+        let max_bits = u32::from(lens.iter().copied().max().unwrap_or(0));
+        ensure!(
+            max_bits <= max_allowed,
+            "LZX Huffman code length {max_bits} exceeds {max_allowed}"
+        );
+        if max_bits == 0 {
+            return Ok(Self {
+                max_bits: 0,
+                table: Vec::new(),
+                lens: lens.to_vec(),
+            });
+        }
         let sz = 1usize << max_bits;
         let mut table = vec![u16::MAX; sz];
         let mut pos = 0usize;
@@ -863,11 +924,13 @@ impl LzxHuffTable {
     }
 
     fn decode(&self, br: &mut LzxBitReader<'_>) -> Result<usize> {
+        ensure!(self.max_bits > 0, "LZX decode on empty Huffman table");
         let idx = br.peek(self.max_bits) as usize;
         let sym = *self.table.get(idx).context("LZX huff OOB")?;
         ensure!(sym != u16::MAX, "LZX invalid Huffman code");
         let len = u32::from(*self.lens.get(usize::from(sym)).context("LZX len OOB")?);
         ensure!(len > 0, "LZX zero-length Huffman code");
+        ensure!(br.real_bits() >= len, "LZX unexpected EOF in Huffman code");
         br.skip(len);
         Ok(usize::from(sym))
     }
@@ -909,6 +972,7 @@ fn read_lzx_lengths(
             19 => {
                 let run = br.read(1).context("LZX run19")? as usize + 4;
                 let z = pre_tbl.decode(br)?;
+                ensure!(z <= 16, "LZX invalid pretree delta {z}");
                 let v = (17 + usize::from(lens[i]) - z) % 17;
                 for _ in 0..run {
                     if i < last {
@@ -917,33 +981,34 @@ fn read_lzx_lengths(
                     }
                 }
             }
-            _ => {
+            0..=16 => {
                 let v = (17 + usize::from(lens[i]) - sym) % 17;
                 lens[i] = v as u8;
                 i += 1;
             }
+            other => bail!("LZX invalid pretree symbol {other}"),
         }
     }
     Ok(())
 }
 
-fn lzx_e8_unfilter(data: &mut [u8], file_size: i32) {
-    if data.len() < 10 || file_size <= 0 {
+fn lzx_e8_unfilter_frame(frame: &mut [u8], base_pos: i32, file_size: i32) {
+    if frame.len() <= 10 || file_size <= 0 {
         return;
     }
-    let end = data.len().saturating_sub(10);
+    let end = frame.len() - 10;
     let mut i = 0usize;
     while i < end {
-        if data[i] == 0xE8 {
-            let abs = i32::from_le_bytes([data[i + 1], data[i + 2], data[i + 3], data[i + 4]]);
-            let cur_pos = i as i32;
+        if frame[i] == 0xE8 {
+            let abs = i32::from_le_bytes([frame[i + 1], frame[i + 2], frame[i + 3], frame[i + 4]]);
+            let cur_pos = base_pos.wrapping_add(i as i32);
             if abs >= -cur_pos && abs < file_size {
                 let rel = if abs >= 0 {
-                    abs - cur_pos
+                    abs.wrapping_sub(cur_pos)
                 } else {
-                    abs + file_size
+                    abs.wrapping_add(file_size)
                 };
-                data[i + 1..i + 5].copy_from_slice(&rel.to_le_bytes());
+                frame[i + 1..i + 5].copy_from_slice(&rel.to_le_bytes());
             }
             i += 5;
         } else {
@@ -952,7 +1017,11 @@ fn lzx_e8_unfilter(data: &mut [u8], file_size: i32) {
     }
 }
 
-fn decode_lzx_folder(comp_stream: &[u8], window_bits: u32, expected_len: usize) -> Result<Vec<u8>> {
+fn decode_lzx_folder_blocks(
+    blocks: &[(&[u8], usize)],
+    window_bits: u32,
+    expected_len: usize,
+) -> Result<Vec<u8>> {
     ensure!(
         (15..=21).contains(&window_bits),
         "LZX window bits {window_bits} out of range"
@@ -964,99 +1033,150 @@ fn decode_lzx_folder(comp_stream: &[u8], window_bits: u32, expected_len: usize) 
         21 => 50,
         _ => 30,
     } as usize;
+
+    // Exact MS-PATCH / MS-CAB LZX position slot base and extra-bits tables.
+    let mut extra_bits = [0u32; 51];
+    let mut pos_base = [0usize; 51];
+    let mut base = 0usize;
+    for i in 0..51 {
+        let eb = if i < 4 { 0 } else { ((i - 2) >> 1).min(17) };
+        extra_bits[i] = eb as u32;
+        pos_base[i] = base;
+        base += 1usize << eb;
+    }
+
+    // Merge split CFDATA blocks (`cbUncomp == 0`) into per-frame chunks.
+    let mut frames: Vec<(Cow<'_, [u8]>, usize)> = Vec::with_capacity(blocks.len());
+    let mut pending: Vec<u8> = Vec::new();
+    for &(comp, unc) in blocks {
+        if pending.is_empty() && unc > 0 {
+            frames.push((Cow::Borrowed(comp), unc));
+        } else {
+            pending.extend_from_slice(comp);
+            if unc > 0 {
+                frames.push((Cow::Owned(std::mem::take(&mut pending)), unc));
+            }
+        }
+    }
+
     let main_elems = 256 + 8 * num_pos_slots;
     let mut main_lens = vec![0u8; main_elems];
     let mut len_lens = vec![0u8; 249];
     let mut window = vec![0u8; win_size];
     let mut wpos = 0usize;
     let mut out = Vec::with_capacity(expected_len.min(MAX_CAB_UNPACK_BYTES));
-    let mut br = LzxBitReader::new(comp_stream);
     let mut r0 = 1usize;
     let mut r1 = 1usize;
     let mut r2 = 1usize;
 
+    let mut header_read = false;
     let mut intel_filesize = 0i32;
-    if br.read(1).unwrap_or(0) != 0 {
-        let hi = br.read(16).unwrap_or(0);
-        let lo = br.read(16).unwrap_or(0);
-        intel_filesize = ((hi << 16) | lo) as i32;
-    }
+    let mut intel_started = false;
+    let mut intel_curpos = 0i32;
+    let mut btype = 0u32;
+    let mut block_rem = 0usize;
+    let mut block_orig_len = 0usize;
+    let mut main_tbl = LzxHuffTable::empty();
+    let mut len_tbl = LzxHuffTable::empty();
+    let mut aligned_tbl: Option<LzxHuffTable> = None;
 
-    let extra_bits = |slot: usize| -> u32 {
-        if slot < 4 {
-            0
-        } else {
-            ((slot - 2) >> 1).min(17) as u32
-        }
-    };
-    let slot_base = |slot: usize| -> usize {
-        if slot < 4 {
-            slot
-        } else {
-            let eb = ((slot - 2) >> 1).min(17);
-            (2 | (slot & 1)) << eb
-        }
-    };
-
-    while out.len() < expected_len && br.pos < comp_stream.len() + 4 {
-        let btype = br.read(3).context("LZX block type")?;
-        let hi = br.read(16).context("LZX block len hi")?;
-        let lo = br.read(8).context("LZX block len lo")?;
-        let mut to_go = ((hi << 8) | lo) as usize;
-        if to_go == 0 {
+    for (frame_idx, (comp, frame_size)) in frames.into_iter().enumerate() {
+        if expected_len > 0 && out.len() >= expected_len {
             break;
         }
-        match btype {
-            3 => {
-                // Uncompressed block
-                br.align_16();
-                let read_r = |r: &mut LzxBitReader<'_>| -> Result<usize> {
-                    ensure!(r.pos + 4 <= r.data.len(), "LZX uncomp R-reg EOF");
-                    let v = u32::from_le_bytes(r.data[r.pos..r.pos + 4].try_into().unwrap());
-                    r.pos += 4;
-                    Ok(v as usize)
-                };
-                r0 = read_r(&mut br)?.max(1);
-                r1 = read_r(&mut br)?.max(1);
-                r2 = read_r(&mut br)?.max(1);
-                for _ in 0..to_go {
-                    if br.pos >= br.data.len() || out.len() >= expected_len {
-                        break;
-                    }
-                    let b = br.data[br.pos];
-                    br.pos += 1;
-                    window[wpos] = b;
-                    wpos = (wpos + 1) & (win_size - 1);
-                    out.push(b);
+        ensure!(
+            out.len().saturating_add(frame_size) <= MAX_CAB_UNPACK_BYTES,
+            "LZX folder exceeds 512 MiB cap"
+        );
+        let mut br = LzxBitReader::new(comp.as_ref());
+        if !header_read {
+            header_read = true;
+            if br.read(1).unwrap_or(0) != 0 {
+                let hi = br.read(16).context("LZX E8 filesize hi")?;
+                let lo = br.read(16).context("LZX E8 filesize lo")?;
+                intel_filesize = ((hi << 16) | lo) as i32;
+            }
+        }
+
+        let mut frame_out = Vec::with_capacity(frame_size);
+        let mut to_go_frame = frame_size;
+
+        while to_go_frame > 0 {
+            if block_rem == 0 {
+                btype = br.read(3).context("LZX block type")?;
+                let hi = br.read(16).context("LZX block len hi")?;
+                let lo = br.read(8).context("LZX block len lo")?;
+                block_rem = ((hi << 8) | lo) as usize;
+                block_orig_len = block_rem;
+                if block_rem == 0 {
+                    break;
                 }
-                if (to_go & 1) != 0 && br.pos < br.data.len() {
-                    br.pos += 1;
+                match btype {
+                    1 | 2 => {
+                        aligned_tbl = if btype == 2 {
+                            let mut al = [0u8; 8];
+                            for a in &mut al {
+                                *a = br.read(3).context("LZX aligned len")? as u8;
+                            }
+                            Some(LzxHuffTable::build(&al, 7)?)
+                        } else {
+                            None
+                        };
+                        read_lzx_lengths(&mut br, &mut main_lens, 0, 256)?;
+                        read_lzx_lengths(&mut br, &mut main_lens, 256, main_elems)?;
+                        main_tbl = LzxHuffTable::build(&main_lens, 16)?;
+                        if main_lens[0xE8] != 0 {
+                            intel_started = true;
+                        }
+                        read_lzx_lengths(&mut br, &mut len_lens, 0, 249)?;
+                        len_tbl = LzxHuffTable::build(&len_lens, 16)?;
+                    }
+                    3 => {
+                        intel_started = true;
+                        aligned_tbl = None;
+                        br.align_for_uncompressed();
+                        ensure!(br.pos + 12 <= br.data.len(), "LZX uncomp R-reg EOF");
+                        r0 = u32::from_le_bytes(br.data[br.pos..br.pos + 4].try_into().unwrap())
+                            as usize;
+                        r1 = u32::from_le_bytes(br.data[br.pos + 4..br.pos + 8].try_into().unwrap())
+                            as usize;
+                        r2 = u32::from_le_bytes(
+                            br.data[br.pos + 8..br.pos + 12].try_into().unwrap(),
+                        ) as usize;
+                        br.pos += 12;
+                    }
+                    other => bail!("invalid LZX block type {other}"),
                 }
             }
-            1 | 2 => {
-                let aligned_tbl = if btype == 2 {
-                    let mut al = [0u8; 8];
-                    for a in &mut al {
-                        *a = br.read(3).context("LZX aligned len")? as u8;
-                    }
-                    Some(LzxHuffTable::build(&al, 7)?)
-                } else {
-                    None
-                };
-                read_lzx_lengths(&mut br, &mut main_lens, 0, 256)?;
-                read_lzx_lengths(&mut br, &mut main_lens, 256, main_elems)?;
-                read_lzx_lengths(&mut br, &mut len_lens, 0, 249)?;
-                let main_tbl = LzxHuffTable::build(&main_lens, 16)?;
-                let len_tbl = LzxHuffTable::build(&len_lens, 16)?;
 
-                while to_go > 0 && out.len() < expected_len {
+            let this_run = block_rem.min(to_go_frame);
+            if btype == 3 {
+                ensure!(
+                    br.pos + this_run <= br.data.len(),
+                    "LZX uncompressed block truncated"
+                );
+                let slice = &br.data[br.pos..br.pos + this_run];
+                br.pos += this_run;
+                for &b in slice {
+                    window[wpos] = b;
+                    wpos = (wpos + 1) & (win_size - 1);
+                }
+                frame_out.extend_from_slice(slice);
+                block_rem -= this_run;
+                to_go_frame -= this_run;
+                if block_rem == 0 && (block_orig_len & 1) != 0 && br.pos < br.data.len() {
+                    br.pos += 1;
+                }
+            } else {
+                let mut produced = 0usize;
+                while produced < this_run {
                     let sym = main_tbl.decode(&mut br)?;
                     if sym < 256 {
                         let b = sym as u8;
                         window[wpos] = b;
                         wpos = (wpos + 1) & (win_size - 1);
-                        out.push(b);
-                        to_go -= 1;
+                        frame_out.push(b);
+                        produced += 1;
                     } else {
                         let rel = sym - 256;
                         let mut mlen = (rel & 7) + 2;
@@ -1064,6 +1184,7 @@ fn decode_lzx_folder(comp_stream: &[u8], window_bits: u32, expected_len: usize) 
                             mlen += len_tbl.decode(&mut br)?;
                         }
                         let slot = rel >> 3;
+                        ensure!(slot < num_pos_slots, "LZX position slot {slot} OOB");
                         let offset = match slot {
                             0 => r0,
                             1 => {
@@ -1075,7 +1196,7 @@ fn decode_lzx_folder(comp_stream: &[u8], window_bits: u32, expected_len: usize) 
                                 r0
                             }
                             _ => {
-                                let eb = extra_bits(slot);
+                                let eb = extra_bits[slot];
                                 let off_add = if let Some(ref at) = aligned_tbl
                                     && eb >= 3
                                 {
@@ -1085,35 +1206,48 @@ fn decode_lzx_folder(comp_stream: &[u8], window_bits: u32, expected_len: usize) 
                                 } else {
                                     br.read(eb).context("LZX verb bits")? as usize
                                 };
-                                let off = slot_base(slot) + off_add - 2;
+                                let off = pos_base[slot] + off_add - 2;
                                 r2 = r1;
                                 r1 = r0;
-                                r0 = off.max(1);
+                                r0 = off;
                                 r0
                             }
                         };
+                        ensure!(
+                            offset > 0 && offset <= win_size,
+                            "LZX invalid match offset {offset}"
+                        );
                         for _ in 0..mlen {
-                            if out.len() >= expected_len {
-                                break;
-                            }
                             let src_idx = wpos.wrapping_sub(offset) & (win_size - 1);
                             let b = window[src_idx];
                             window[wpos] = b;
                             wpos = (wpos + 1) & (win_size - 1);
-                            out.push(b);
+                            frame_out.push(b);
                         }
-                        to_go = to_go.saturating_sub(mlen);
+                        produced += mlen;
                     }
                 }
+                block_rem = block_rem.saturating_sub(produced);
+                to_go_frame = to_go_frame.saturating_sub(produced);
             }
-            other => bail!("invalid LZX block type {other}"),
         }
+
+        if intel_filesize != 0 && intel_started && frame_size > 10 && frame_idx < 32_768 {
+            lzx_e8_unfilter_frame(&mut frame_out, intel_curpos, intel_filesize);
+        }
+        intel_curpos = intel_curpos.saturating_add(frame_size as i32);
+        out.extend_from_slice(&frame_out);
     }
 
-    if intel_filesize != 0 {
-        lzx_e8_unfilter(&mut out, intel_filesize);
+    if expected_len > 0 && out.len() > expected_len {
+        out.truncate(expected_len);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+fn decode_lzx_folder(comp_stream: &[u8], window_bits: u32, expected_len: usize) -> Result<Vec<u8>> {
+    decode_lzx_folder_blocks(&[(comp_stream, expected_len)], window_bits, expected_len)
 }
 
 fn read_cab_folder_bytes(
@@ -1124,7 +1258,6 @@ fn read_cab_folder_bytes(
 ) -> Result<Vec<u8>> {
     let mut pos = folder.cf_data_off as usize;
     let mut blocks: Vec<(&[u8], usize)> = Vec::with_capacity(usize::from(folder.num_data));
-    let mut combined_comp = Vec::new();
     for _ in 0..folder.num_data {
         let Some(dh) = bytes.get(pos..pos + 8) else {
             break;
@@ -1137,9 +1270,6 @@ fn read_cab_folder_bytes(
         };
         pos += cb_data;
         blocks.push((payload, cb_uncomp));
-        if (folder.comp_type & 0x000F) == 3 {
-            combined_comp.extend_from_slice(payload);
-        }
     }
     match folder.comp_type & 0x000F {
         0 => {
@@ -1156,11 +1286,7 @@ fn read_cab_folder_bytes(
         1 => decode_mszip_folder(&blocks, MAX_CAB_UNPACK_BYTES),
         3 => {
             let win_bits = u32::from((folder.comp_type >> 8) & 0x1F);
-            decode_lzx_folder(
-                &combined_comp,
-                win_bits,
-                expected_len.min(MAX_CAB_UNPACK_BYTES),
-            )
+            decode_lzx_folder_blocks(&blocks, win_bits, expected_len.min(MAX_CAB_UNPACK_BYTES))
         }
         other => bail!("unsupported CAB compression method {other}"),
     }
@@ -1171,6 +1297,15 @@ pub fn inspect_or_unpack_cab_slice(
     bytes: &[u8],
     out_dir: Option<&Path>,
     list_only: bool,
+) -> Result<CabArchiveReport> {
+    inspect_or_unpack_cab_slice_mapped(bytes, out_dir, list_only, None)
+}
+
+fn inspect_or_unpack_cab_slice_mapped(
+    bytes: &[u8],
+    out_dir: Option<&Path>,
+    list_only: bool,
+    name_map: Option<&BTreeMap<String, String>>,
 ) -> Result<CabArchiveReport> {
     let (ver, folders, entries, data_res) = parse_cab_header(bytes)?;
     let comp = folders
@@ -1203,7 +1338,11 @@ pub fn inspect_or_unpack_cab_slice(
                 let start = e.offset_in_folder as usize;
                 let end = start.saturating_add(e.size as usize);
                 if let Some(sl) = fbuf.get(start..end) {
-                    let rel = sanitize_rel_path(&e.name);
+                    let mapped = name_map
+                        .and_then(|m| m.get(&e.name))
+                        .map(String::as_str)
+                        .unwrap_or(&e.name);
+                    let rel = sanitize_rel_path(mapped);
                     let dst = dir.join(&rel);
                     if let Some(p) = dst.parent() {
                         fs::create_dir_all(p)?;
@@ -1261,8 +1400,16 @@ pub fn parse_wixburn_section(sec_bytes: &[u8]) -> Option<(u32, u64, u64, Vec<u32
     }
     let version = read_u32_le(sec_bytes, 4).unwrap_or(0);
     let stub_size = u64::from(read_u32_le(sec_bytes, 24)?);
-    // Word 7 (`+28`) holds the exact attached-container offset (past Authenticode on signed bundles).
-    let attached_off_hdr = u64::from(read_u32_le(sec_bytes, 28).unwrap_or(0));
+    // WiX Burn `.wixburn` layout (src/burn/engine/section.cpp):
+    //   +24: cbStub (offset of UX container 0)
+    //   +28: dwOriginalChecksum (pre-sign PE checksum — NOT an offset)
+    //   +32: dwOriginalSignatureOffset (offset of embedded engine Authenticode cert after UX CAB)
+    //   +36: dwOriginalSignatureSize (size of embedded engine Authenticode cert)
+    //   +40: dwContainerFormat (1 = CAB)
+    //   +44: cContainers
+    //   +48: rgcbContainers[cContainers]
+    let orig_sig_off = u64::from(read_u32_le(sec_bytes, 32).unwrap_or(0));
+    let orig_sig_sz = u64::from(read_u32_le(sec_bytes, 36).unwrap_or(0));
     let cnt = read_u32_le(sec_bytes, 44).unwrap_or(0) as usize;
     let mut sizes = Vec::with_capacity(cnt.min(64));
     for i in 0..cnt.min(64) {
@@ -1270,7 +1417,41 @@ pub fn parse_wixburn_section(sec_bytes: &[u8]) -> Option<(u32, u64, u64, Vec<u32
             sizes.push(s);
         }
     }
-    Some((version, stub_size, attached_off_hdr, sizes))
+    let ux_sz = u64::from(sizes.first().copied().unwrap_or(0));
+    let attached_off = if orig_sig_off != 0 && orig_sig_sz != 0 {
+        orig_sig_off.saturating_add(orig_sig_sz)
+    } else {
+        stub_size.saturating_add(ux_sz)
+    };
+    Some((version, stub_size, attached_off, sizes))
+}
+
+fn resolve_wixburn_attached_start(
+    file: &mut File,
+    file_len: u64,
+    stub_size: u64,
+    ux_sz: u64,
+    attached_off_hdr: u64,
+) -> u64 {
+    let fallback_off = stub_size.saturating_add(ux_sz);
+    let aligned_hdr = (attached_off_hdr.saturating_add(7)) & !7;
+    let candidates = [attached_off_hdr, aligned_hdr, fallback_off];
+    let mut sig = [0u8; 4];
+    for cand in candidates {
+        if cand >= fallback_off
+            && cand.saturating_add(4) <= file_len
+            && file.seek(SeekFrom::Start(cand)).is_ok()
+            && file.read_exact(&mut sig).is_ok()
+            && sig == MSCF_MAGIC
+        {
+            return cand;
+        }
+    }
+    if attached_off_hdr >= fallback_off && attached_off_hdr < file_len {
+        attached_off_hdr
+    } else {
+        fallback_off
+    }
 }
 
 pub fn inspect_wixburn_pe(path: &Path) -> Result<Option<WixBurnReport>> {
@@ -1354,28 +1535,30 @@ pub fn inspect_wixburn_pe(path: &Path) -> Result<Option<WixBurnReport>> {
         }
     }
 
-    // Check attached container cabinet (`container 1`); prefer `+28` header offset (past Authenticode).
+    // Check all attached container cabinets (`container 1..N`); container 1 follows `orig_sig_off + orig_sig_sz` (past engine Authenticode).
     if cab_sizes.len() >= 2 {
-        let fallback_off = stub_size.saturating_add(u64::from(cab_sizes[0]));
-        let cand_offsets = if attached_off_hdr >= fallback_off && attached_off_hdr < file_len {
-            vec![attached_off_hdr, fallback_off]
-        } else {
-            vec![fallback_off]
-        };
-        let a_sz = u64::from(cab_sizes[1]);
-        for a_off in cand_offsets {
-            if a_off.saturating_add(64) <= file_len && a_sz >= 36 {
-                let read_len = a_sz.min(4 * 1024 * 1024) as usize;
-                let mut cab_head = vec![0u8; read_len];
-                file.seek(SeekFrom::Start(a_off))?;
-                if file.read_exact(&mut cab_head).is_ok()
-                    && cab_head.starts_with(&MSCF_MAGIC)
-                    && let Ok((_v, _f, ents, _r)) = parse_cab_header(&cab_head)
-                {
-                    attached_cab_entries = ents;
-                    break;
-                }
+        let mut cur_off = resolve_wixburn_attached_start(
+            &mut file,
+            file_len,
+            stub_size,
+            u64::from(cab_sizes[0]),
+            attached_off_hdr,
+        );
+        for &raw_sz in &cab_sizes[1..] {
+            let a_sz = u64::from(raw_sz);
+            if a_sz < 36 || cur_off.saturating_add(64) > file_len {
+                break;
             }
+            let read_len = a_sz.min(4 * 1024 * 1024).min(file_len - cur_off) as usize;
+            let mut cab_head = vec![0u8; read_len];
+            file.seek(SeekFrom::Start(cur_off))?;
+            if file.read_exact(&mut cab_head).is_ok()
+                && cab_head.starts_with(&MSCF_MAGIC)
+                && let Ok((_v, _f, ents, _r)) = parse_cab_header(&cab_head)
+            {
+                attached_cab_entries.extend(ents);
+            }
+            cur_off = cur_off.saturating_add(a_sz);
         }
     }
 
@@ -1464,34 +1647,110 @@ pub fn extract_wixburn_cabs_to_dir(path: &Path, out_dir: &Path) -> Result<Vec<St
         return Ok(Vec::new());
     };
     let mut written = Vec::new();
-    let mut candidates = Vec::new();
-    if let Some(&ux_sz) = cab_sizes.first()
-        && u64::from(ux_sz) <= MAX_CAB_UNPACK_BYTES as u64
-    {
-        candidates.push(("ux", stub_size, u64::from(ux_sz)));
-    }
-    if cab_sizes.len() >= 2 && u64::from(cab_sizes[1]) <= MAX_CAB_UNPACK_BYTES as u64 {
-        let fallback_off = stub_size.saturating_add(u64::from(cab_sizes[0]));
-        let a_off = if attached_off_hdr >= fallback_off && attached_off_hdr < file_len {
-            attached_off_hdr
-        } else {
-            fallback_off
-        };
-        candidates.push(("attached", a_off, u64::from(cab_sizes[1])));
-    }
-    for (tag, off, sz) in candidates {
-        if off.saturating_add(sz) > file_len || sz < 36 {
-            continue;
+    let mut name_map: BTreeMap<String, String> = BTreeMap::new();
+
+    // 1. Extract UX container (`cab_sizes[0]` at `stub_size`) and parse `BurnManifest` (`0`)
+    //    so `u0..uN` and `a0..aN` map cleanly to their real logical filenames (e.g. `skyPC-0.14.9-X64.msi`).
+    if let Some(&ux_sz_u32) = cab_sizes.first() {
+        let ux_sz = u64::from(ux_sz_u32);
+        if ux_sz >= 36
+            && ux_sz <= MAX_CAB_UNPACK_BYTES as u64
+            && stub_size.saturating_add(ux_sz) <= file_len
+        {
+            let mut ux_buf = vec![0u8; ux_sz as usize];
+            file.seek(SeekFrom::Start(stub_size))?;
+            if file.read_exact(&mut ux_buf).is_ok() && ux_buf.starts_with(&MSCF_MAGIC) {
+                if let Ok((_v, folders, entries, data_res)) = parse_cab_header(&ux_buf)
+                    && let Some(f0) = folders.first()
+                {
+                    let exp: usize = entries
+                        .iter()
+                        .filter(|e| e.folder_index == 0)
+                        .map(|e| (e.offset_in_folder as usize).saturating_add(e.size as usize))
+                        .max()
+                        .unwrap_or(0);
+                    if let Ok(unpacked) = read_cab_folder_bytes(&ux_buf, f0, data_res, exp) {
+                        for e in &entries {
+                            if e.name == "0" || e.name.to_ascii_lowercase().contains("manifest.xml")
+                            {
+                                let s = e.offset_in_folder as usize;
+                                let end = s.saturating_add(e.size as usize);
+                                if let Some(xml_bytes) = unpacked.get(s..end) {
+                                    let xml = decode_burn_xml_bytes(xml_bytes);
+                                    if xml.contains("<BurnManifest") {
+                                        if e.name == "0" {
+                                            name_map.insert(
+                                                "0".to_owned(),
+                                                "BurnManifest.xml".to_owned(),
+                                            );
+                                        }
+                                        let mut parsed_payloads = Vec::new();
+                                        parse_burn_manifest_payloads(&xml, &mut parsed_payloads);
+                                        for p in parsed_payloads {
+                                            if let Some(sp) = p.source_path
+                                                && !sp.is_empty()
+                                                && !p.file_path.is_empty()
+                                            {
+                                                name_map.insert(sp, p.file_path);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                let sub = out_dir.join("ux");
+                let rep = inspect_or_unpack_cab_slice_mapped(
+                    &ux_buf,
+                    Some(&sub),
+                    false,
+                    Some(&name_map),
+                )?;
+                for wf in rep.written_files {
+                    written.push(format!("ux/{wf}"));
+                }
+            }
         }
-        let mut buf = vec![0u8; sz as usize];
-        file.seek(SeekFrom::Start(off))?;
-        if file.read_exact(&mut buf).is_ok() && buf.starts_with(&MSCF_MAGIC) {
-            let sub = out_dir.join(tag);
-            if let Ok(rep) = inspect_or_unpack_cab_slice(&buf, Some(&sub), false) {
+    }
+
+    // 2. Extract ALL attached containers (`cab_sizes[1..]`), applying the BurnManifest SourcePath -> FilePath map.
+    if cab_sizes.len() >= 2 {
+        let mut cur_off = resolve_wixburn_attached_start(
+            &mut file,
+            file_len,
+            stub_size,
+            u64::from(cab_sizes[0]),
+            attached_off_hdr,
+        );
+        for (idx, &raw_sz) in cab_sizes[1..].iter().enumerate() {
+            let sz = u64::from(raw_sz);
+            if sz < 36
+                || sz > MAX_CAB_UNPACK_BYTES as u64
+                || cur_off.saturating_add(sz) > file_len
+            {
+                break;
+            }
+            let mut buf = vec![0u8; sz as usize];
+            file.seek(SeekFrom::Start(cur_off))?;
+            if file.read_exact(&mut buf).is_ok() && buf.starts_with(&MSCF_MAGIC) {
+                let tag = if idx == 0 {
+                    "attached".to_owned()
+                } else {
+                    format!("attached_{}", idx + 1)
+                };
+                let sub = out_dir.join(&tag);
+                let rep = inspect_or_unpack_cab_slice_mapped(
+                    &buf,
+                    Some(&sub),
+                    false,
+                    Some(&name_map),
+                )?;
                 for wf in rep.written_files {
                     written.push(format!("{tag}/{wf}"));
                 }
             }
+            cur_off = cur_off.saturating_add(sz);
         }
     }
     Ok(written)
@@ -1506,6 +1765,8 @@ fn parse_burn_manifest_payloads(xml: &str, out: &mut Vec<WixBurnPayload>) {
         };
         let tag = &xml[start..=start + end_rel];
         let id = extract_xml_attr(tag, "Id").unwrap_or("").to_owned();
+        let source_path = extract_xml_attr(tag, "SourcePath").map(str::to_owned);
+        let container = extract_xml_attr(tag, "Container").map(str::to_owned);
         let file_path = extract_xml_attr(tag, "FilePath")
             .or_else(|| extract_xml_attr(tag, "SourcePath"))
             .unwrap_or("")
@@ -1520,6 +1781,8 @@ fn parse_burn_manifest_payloads(xml: &str, out: &mut Vec<WixBurnPayload>) {
                 id,
                 file_path,
                 packaging,
+                source_path,
+                container,
                 download_url,
                 size,
             });
@@ -1687,5 +1950,158 @@ mod tests {
         let rep = inspect_msi_path(&msi_p, None).unwrap();
         assert_eq!(rep.status, "complete");
         assert_eq!(rep.cab_streams, vec!["Data1.cab"]);
+    }
+
+    fn make_uncompressed_multi_cab(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut combined = Vec::new();
+        let mut offsets = Vec::with_capacity(files.len());
+        for &(_, data) in files {
+            offsets.push(combined.len() as u32);
+            combined.extend_from_slice(data);
+        }
+        let coff_files = 36u32 + 8;
+        let cffiles_len: usize = files.iter().map(|(n, _)| 16 + n.len() + 1).sum();
+        let cfdata_off = coff_files + cffiles_len as u32;
+        let total = cfdata_off as usize + 8 + combined.len();
+
+        let mut cab = vec![0u8; total];
+        cab[0..4].copy_from_slice(&MSCF_MAGIC);
+        cab[8..12].copy_from_slice(&(total as u32).to_le_bytes());
+        cab[16..20].copy_from_slice(&coff_files.to_le_bytes());
+        cab[24] = 3;
+        cab[25] = 1;
+        cab[26..28].copy_from_slice(&1u16.to_le_bytes()); // 1 folder
+        cab[28..30].copy_from_slice(&(files.len() as u16).to_le_bytes());
+        // CFFOLDER (NONE compression = 0)
+        cab[36..40].copy_from_slice(&cfdata_off.to_le_bytes());
+        cab[40..42].copy_from_slice(&1u16.to_le_bytes());
+        cab[42..44].copy_from_slice(&0u16.to_le_bytes());
+        // CFFILEs
+        let mut fp = coff_files as usize;
+        for (idx, &(name, data)) in files.iter().enumerate() {
+            cab[fp..fp + 4].copy_from_slice(&(data.len() as u32).to_le_bytes());
+            cab[fp + 4..fp + 8].copy_from_slice(&offsets[idx].to_le_bytes());
+            cab[fp + 16..fp + 16 + name.len()].copy_from_slice(name.as_bytes());
+            fp += 16 + name.len() + 1;
+        }
+        // CFDATA
+        let dp = cfdata_off as usize;
+        cab[dp + 4..dp + 6].copy_from_slice(&(combined.len() as u16).to_le_bytes());
+        cab[dp + 6..dp + 8].copy_from_slice(&(combined.len() as u16).to_le_bytes());
+        cab[dp + 8..dp + 8 + combined.len()].copy_from_slice(&combined);
+        cab
+    }
+
+    #[test]
+    fn lzx_multiframe_e8_and_wixburn_signed_multi_container_roundtrip() {
+        // 1. Multi-frame LZX uncompressed block spanning 2 frames + split CFDATA (`cbUncomp == 0`)
+        //    with Intel E8 translation (`intel_filesize = 12_000_000`).
+        //    Bits: 1 (E8=1) | 0x00B7_1B00 (32-bit filesize = 12_000_000) | 011 (btype=3)
+        //          | 24-bit block_len = 25 (0x000019) | 4 zero pad bits (total 64 bits = 4 words).
+        let mut w_bits: u64 = 0;
+        let mut push_bits = |val: u64, n: u32| {
+            w_bits = (w_bits << n) | (val & ((1u64 << n) - 1));
+        };
+        push_bits(1, 1); // E8 present
+        push_bits(12_000_000, 32);
+        push_bits(3, 3); // btype = UNCOMPRESSED
+        push_bits(25, 24); // block_len = 25 (spans frame 0 = 13 B + frame 1 = 12 B)
+        push_bits(0, 4); // pad to 16-bit boundary
+        let mut f0 = Vec::new();
+        for shift in [48u32, 32, 16, 0] {
+            f0.extend_from_slice(&(((w_bits >> shift) & 0xFFFF) as u16).to_le_bytes());
+        }
+        f0.extend_from_slice(&1u32.to_le_bytes()); // R0
+        f0.extend_from_slice(&1u32.to_le_bytes()); // R1
+        f0.extend_from_slice(&1u32.to_le_bytes()); // R2
+        // Frame 0 payload (13 bytes): 0xE8 at pos 0 with encoded abs_target = 0x100 => rel = 0x100 - 0 = 0x100
+        let mut raw_f0 = vec![0xE8, 0x00, 0x01, 0x00, 0x00];
+        raw_f0.extend_from_slice(b"ABCDEFGH"); // total 13 bytes
+        f0.extend_from_slice(&raw_f0);
+
+        // Frame 1 payload (12 bytes): 0xE8 at frame-local 0 (global pos 13) with abs = 0x100 => rel = 0x100 - 13 = 0xF3
+        let mut raw_f1 = vec![0xE8, 0x00, 0x01, 0x00, 0x00];
+        raw_f1.extend_from_slice(b"1234567"); // total 12 bytes
+        // Plus 1-byte odd alignment pad for total block_len=25
+        let mut f1 = raw_f1.clone();
+        f1.push(0x00);
+
+        // Split frame 0 across two CFDATA blocks (`cbUncomp == 0` then `cbUncomp == 13`)
+        let split_at = 10;
+        let blocks: Vec<(&[u8], usize)> = vec![
+            (&f0[..split_at], 0),
+            (&f0[split_at..], 13),
+            (&f1[..], 12),
+        ];
+        let dec = decode_lzx_folder_blocks(&blocks, 21, 25).unwrap();
+        assert_eq!(dec.len(), 25);
+        assert_eq!(&dec[0..5], &[0xE8, 0x00, 0x01, 0x00, 0x00]); // rel = 0x100
+        assert_eq!(&dec[5..13], b"ABCDEFGH");
+        assert_eq!(&dec[13..18], &[0xE8, 0xF3, 0x00, 0x00, 0x00]); // rel = 0x100 - 13 = 0xF3
+        assert_eq!(&dec[18..25], b"1234567");
+
+        // 2. Signed WiX Burn v2 multi-container PE with `.wixburn` (`dwOriginalChecksum` at +28,
+        //    embedded engine Authenticode cert between UX CAB and Attached CAB at +32/+36).
+        let xml = concat!(
+            r#"<?xml version="1.0" encoding="utf-8"?><BurnManifest EngineVersion="7.0.0.0">"#,
+            r#"<UX><Payload Id="ico" FilePath="App.ico" SourcePath="u0" /></UX>"#,
+            r#"<Payload Id="X64" FilePath="App-X64.msi" FileSize="7" Packaging="embedded" SourcePath="a0" Container="WixAttachedContainer" />"#,
+            r#"<Payload Id="Arm64" FilePath="App-ARM64.msi" FileSize="9" Packaging="embedded" SourcePath="a1" Container="WixAttachedContainer" />"#,
+            r#"</BurnManifest>"#,
+        );
+        let ux_cab = make_uncompressed_multi_cab(&[("0", xml.as_bytes()), ("u0", b"ICODATA")]);
+        let att_cab = make_uncompressed_multi_cab(&[("a0", b"X64_MSI"), ("a1", b"ARM64_MSI")]);
+
+        let stub_size = 0x600usize;
+        let fake_sig_len = 64usize;
+        let orig_sig_off = stub_size + ux_cab.len();
+
+        let mut pe = vec![0u8; stub_size];
+        pe[0..2].copy_from_slice(b"MZ");
+        pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        let lf = 0x80usize;
+        pe[lf..lf + 4].copy_from_slice(b"PE\0\0");
+        pe[lf + 6..lf + 8].copy_from_slice(&1u16.to_le_bytes()); // 1 section: `.wixburn`
+        pe[lf + 20..lf + 22].copy_from_slice(&0xE0u16.to_le_bytes());
+        pe[lf + 24..lf + 26].copy_from_slice(&0x010Bu16.to_le_bytes());
+        let sh = lf + 24 + 0xE0;
+        pe[sh..sh + 8].copy_from_slice(b".wixburn");
+        pe[sh + 16..sh + 20].copy_from_slice(&0x200u32.to_le_bytes()); // SizeOfRawData
+        pe[sh + 20..sh + 24].copy_from_slice(&0x400u32.to_le_bytes()); // PointerToRawData
+
+        // Populate `.wixburn` header at 0x400
+        let wb = 0x400usize;
+        pe[wb..wb + 4].copy_from_slice(&WIXBURN_MAGIC.to_le_bytes());
+        pe[wb + 4..wb + 8].copy_from_slice(&2u32.to_le_bytes()); // v2
+        pe[wb + 24..wb + 28].copy_from_slice(&(stub_size as u32).to_le_bytes());
+        pe[wb + 28..wb + 32].copy_from_slice(&0x0013_04B7u32.to_le_bytes()); // dwOriginalChecksum (decoy!)
+        pe[wb + 32..wb + 36].copy_from_slice(&(orig_sig_off as u32).to_le_bytes());
+        pe[wb + 36..wb + 40].copy_from_slice(&(fake_sig_len as u32).to_le_bytes());
+        pe[wb + 40..wb + 44].copy_from_slice(&1u32.to_le_bytes()); // CAB
+        pe[wb + 44..wb + 48].copy_from_slice(&2u32.to_le_bytes()); // 2 containers
+        pe[wb + 48..wb + 52].copy_from_slice(&(ux_cab.len() as u32).to_le_bytes());
+        pe[wb + 52..wb + 56].copy_from_slice(&(att_cab.len() as u32).to_le_bytes());
+
+        pe.extend_from_slice(&ux_cab);
+        pe.extend_from_slice(&vec![0x58u8; fake_sig_len]); // embedded engine Authenticode blob
+        pe.extend_from_slice(&att_cab);
+
+        let td = crate::oss_resolver::create_scoped_temp_dir("wixburn_v2_test").unwrap();
+        let setup_p = td.path().join("demo-setup.exe");
+        fs::write(&setup_p, &pe).unwrap();
+
+        let rep = inspect_wixburn_pe(&setup_p).unwrap().unwrap();
+        assert_eq!(rep.version, 2);
+        assert_eq!(rep.container_count, 2);
+        assert_eq!(rep.payloads.len(), 3);
+        assert_eq!(rep.attached_cab_entries.len(), 2);
+
+        let out_dir = td.path().join("out");
+        let written = extract_wixburn_cabs_to_dir(&setup_p, &out_dir).unwrap();
+        assert_eq!(written.len(), 4, "{written:?}");
+        assert_eq!(fs::read(out_dir.join("ux/BurnManifest.xml")).unwrap(), xml.as_bytes());
+        assert_eq!(fs::read(out_dir.join("ux/App.ico")).unwrap(), b"ICODATA");
+        assert_eq!(fs::read(out_dir.join("attached/App-X64.msi")).unwrap(), b"X64_MSI");
+        assert_eq!(fs::read(out_dir.join("attached/App-ARM64.msi")).unwrap(), b"ARM64_MSI");
     }
 }

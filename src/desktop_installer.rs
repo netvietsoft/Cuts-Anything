@@ -2187,26 +2187,50 @@ impl VirtualDesktopContainer {
 
         // Wave 9.3: Check WiX Burn `.wixburn` section first.
         if let Ok(Some(wb)) = crate::msi_cab::inspect_wixburn_pe(path) {
+            let cab_sizes_by_name: std::collections::BTreeMap<&str, u64> = wb
+                .attached_cab_entries
+                .iter()
+                .map(|c| (c.name.as_str(), u64::from(c.size)))
+                .collect();
+            let mut mapped_sources: std::collections::BTreeSet<&str> =
+                std::collections::BTreeSet::new();
             let mut entries: Vec<InstallerEntry> = wb
                 .payloads
                 .iter()
-                .map(|p| InstallerEntry {
-                    virtual_path: if p.file_path.is_empty() {
-                        p.id.clone()
-                    } else {
-                        p.file_path.replace('\\', "/")
-                    },
-                    size: p.size.unwrap_or(0),
-                    offset: wb.stub_size,
-                    method: p.packaging.clone(),
+                .map(|p| {
+                    if let Some(ref sp) = p.source_path {
+                        mapped_sources.insert(sp.as_str());
+                    }
+                    let size = p
+                        .size
+                        .or_else(|| {
+                            p.source_path
+                                .as_deref()
+                                .and_then(|sp| cab_sizes_by_name.get(sp).copied())
+                        })
+                        .unwrap_or(0);
+                    InstallerEntry {
+                        virtual_path: if p.file_path.is_empty() {
+                            p.id.clone()
+                        } else {
+                            p.file_path.replace('\\', "/")
+                        },
+                        size,
+                        offset: wb.stub_size,
+                        method: p.packaging.clone(),
+                    }
                 })
-                .chain(wb.attached_cab_entries.iter().map(|c| InstallerEntry {
-                    virtual_path: c.name.clone(),
-                    size: u64::from(c.size),
-                    offset: wb.stub_size,
-                    method: "wix_cab".to_owned(),
-                }))
                 .collect();
+            for c in &wb.attached_cab_entries {
+                if !mapped_sources.contains(c.name.as_str()) {
+                    entries.push(InstallerEntry {
+                        virtual_path: c.name.clone(),
+                        size: u64::from(c.size),
+                        offset: wb.stub_size,
+                        method: "wix_cab".to_owned(),
+                    });
+                }
+            }
             if entries.is_empty() {
                 for uxm in &wb.ux_entries {
                     entries.push(InstallerEntry {
